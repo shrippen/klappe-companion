@@ -30,7 +30,7 @@ Bildern und spricht mit keiner Kamera.
 | Take | Eine Aufnahme mit Klappe, Uhrzeit und den Werten der Feldvorlage. |
 | Neue Einstellung | Wechsel auf die nächste Einstellung; fragt zusätzlich die Felder der Ebene „Neue Einstellung“ ab. |
 | Splat | Scan eines Raums für den Gaussian Splat (Osmo 360, Nikon-Fotos), mit eigener Klappe `S<n>`. |
-| Feldvorlage | Je Projekt die Liste der Felder je Ebene (Take, Neue Einstellung, Splat): Art, Name, Regeln, Exportschlüssel. |
+| Feldvorlage | Je Projekt die Liste der Felder je Ebene (Drehtag, Take, Neue Einstellung, Splat): Art, Name, Regeln, Exportschlüssel. |
 | Objektivliste | Je Projekt die Objektive (Name, Brennweite, Optik/Squeeze), aus denen am Set gewählt wird. |
 | HDRI | Belichtungsreihe der Osmo 360 am Platz der Darsteller. |
 
@@ -43,7 +43,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 - **LF-01 Muss** Hierarchie: Projekt → Drehtag → Takes und Splats. Kein Durchlauf.
 - **LF-02 Muss** Startansicht: der aktuelle Drehtag; unten Reiter Takes, Splats, Offen, Export
   (Entwurf D2). Der Reiter Takes öffnet den zuletzt angelegten Take des Drehtags; hat der Drehtag
-  noch keinen, das Blatt „Neue Einstellung“ für Take 1.
+  noch keinen, das Blatt „Neue Einstellung“ für Take 1. Antippen des Drehtags im Kopf öffnet die
+  Felder der Ebene Drehtag.
 - **LF-03 Muss** Drehtag anlegen (Name wie `DT05`, Datum automatisch, änderbar) und wechseln.
 
 ### Take (Entwurf A2)
@@ -59,13 +60,14 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Shutter (Winkel oder Zeit), Farbtemperatur (K), Fokus Start und Fokus Ende (Text), Fokusring (Gravur
   oder Band), Stativ (Haken), Kamerahöhe Objektivmitte (cm, nur wenn Stativ). Pflicht: Objektiv, Blende,
   ISO, FPS, Shutter, Farbtemperatur, Kamerahöhe (wenn sichtbar). Die Reihenfolge der Standardvorlage ist
-  die des Beispiels in 6.1; der Take-Bildschirm gruppiert nach Art (Haken oben, dann Objektiv, Zahlen,
-  Texte) und hält innerhalb einer Gruppe die Reihenfolge der Vorlage.
-- **LF-16 Muss** Eine Klappe darf im Drehtag nur einmal vorkommen. Doppelt (z. B. Take per − auf eine
-  vorhandene Nummer gestellt) bleibt erlaubt, wird aber am Take und in „Offen“ gewarnt; im Export
-  bekommt der spätere Ordner `_2`, `_3` usw.
+  die des Beispiels in 6.1; der Take-Bildschirm gruppiert nach Art (Haken und Ja/Nein oben, dann
+  Objektiv, Auswahl, Zahlen, Texte und Uhrzeiten). Shutter ist ein Text (Winkel oder Zeit, `"180°"`),
+  Fokusring eine Auswahl und hält innerhalb einer Gruppe die Reihenfolge der Vorlage.
 - **LF-15 Muss** Ein Take passt ohne Scrollen auf einen Handybildschirm, solange die Vorlage nicht mehr
   als die Standardfelder hat; Hauptaktionen unten.
+- **LF-16 Muss** Eine Klappe, die im Drehtag schon vorkommt (z. B. Take per − auf eine vorhandene Nummer
+  gestellt), ist erlaubt, wird aber am Take und in „Offen“ gewarnt. Im Export bekommt der Ordner des
+  später angelegten Takes `_2`, `_3` usw.
 
 ### Neue Einstellung (Entwurf A3)
 
@@ -98,10 +100,12 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Fassung 1 liegen als ausgeschaltete Felder bereit:
   - Take: Hero-Profil, Osmo-Profil (Text), Fokusring Ø und Strich (mm), Träger (Tape/Papier), Osmo fest
     am Rig, Fokusring ganz in einem Bildkreis, Klappe hörbar, brauchbar (Haken), Muster von und bis,
-    Zeitversatz (s), VFX-Aufgaben und Notiz (Text; Frames stehen im Text).
+    Zeitversatz (s), VFX-Aufgaben und Notiz (Text; Frames stehen im Text), Bewegung (Hand, Gimbal,
+    Dolly, Kran, Schwenk), Osmo-Objektiv sieht Fokusring (vorne/hinten), Fahrt über die ganze Skala,
+    in Klecks eingerichtet (Haken).
   - Neue Einstellung: HDRI-Position (Text), HDRI-Höhe (cm), HDRI-ISO, HDRI-Weißabgleich (K), Anzahl
     Belichtungen, Belichtungszeiten (Text), erste und letzte Datei (Text), HDRI-Uhrzeit, Kamera (Body),
-    Auflösung.
+    Auflösung, ISO und Weißabgleich fest, Farbkarte in einem HDRI-Bild (Haken), Notiz der Einstellung.
   - Drehtag: Ordnerstruktur angelegt, Daten an zwei Orten gesichert, Clean Plate gedreht (Haken),
     Clipname Clean Plate (Text).
 - **LF-43 Muss** Werte sind je Feld gespeichert. Eine Änderung der Vorlage während des Drehs lässt
@@ -112,10 +116,11 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 
 ### Vollständigkeit
 
-- **LF-50 Muss** Ein Take ohne Wert in einem Pflichtfeld gilt als unvollständig; ein Splat mit offener
-  Erinnerung ebenso.
-- **LF-51 Muss** Übersicht „Offen“ je Drehtag: unvollständige Takes und Splats mit den fehlenden
-  Feldern, antippen springt hin.
+- **LF-50 Muss** Ein Take ohne Wert in einem Pflichtfeld (auch der Ebene Neue Einstellung) gilt als
+  unvollständig; ein Splat mit offener Erinnerung ebenso; der Drehtag, wenn ein Pflichtfeld der Ebene
+  Drehtag leer ist.
+- **LF-51 Muss** Übersicht „Offen“ je Drehtag: der Drehtag selbst, unvollständige Takes und Splats mit
+  den fehlenden Feldern, antippen springt hin.
 
 ### Export und Import
 
@@ -125,6 +130,7 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   <Drehtag>/
     Takes/<Bild>_<Einstellung>_T<Take>/take.yaml   je Take, Abschnitt 6.1
     Splats/S<n>/splat.yaml                          je Splat, Abschnitt 6.2
+    drehtag.yaml                                    Felder der Ebene Drehtag, Abschnitt 6.2
     datenblatt.json                                 alle Daten des Drehtags (Abschnitt 6.3)
     takes.csv                                       ein Take je Zeile, eine Spalte je Feld
   ```
@@ -162,14 +168,15 @@ Einstellung; Punkte im Schlüssel bilden die Verschachtelung.
 
 - Reihenfolge: `schema`, `klappe`, `drehtag`, `uhrzeit`, dann die Take-Felder in der Reihenfolge der
   Vorlage, dann die Felder der Neuen Einstellung. Eine verschachtelte Gruppe steht dort, wo ihr erster
-  Schlüssel steht; `hero.datei` und `witness.datei` sind der erste Schlüssel ihrer Gruppe.
+  Schlüssel steht; `hero.datei` und `witness.datei` sind der erste Schlüssel ihrer Gruppe. Hat eine
+  der beiden Gruppen kein eingeschaltetes Feld, steht sie mit nur `datei` direkt nach `uhrzeit`.
 - Ein Feld der Art Objektiv mit dem Exportschlüssel `K` schreibt `K.name`, `K.brennweite_mm`,
   `K.anamorph`, `K.squeeze` (`null` bei sphärisch). Andere Felder dürfen in dieselbe Gruppe schreiben
   (`objektiv.blende`).
 - Der Präfix `einstellung_neu.` ist Teil der Exportschlüssel der Standardvorlage, kein Automatismus.
 - Die Standardvorlage nimmt die Schlüssel der Fassung 1, wo es den Wert dort gab (`hero.iso`,
-  `objektiv.blende` …); neu sind `kamera.stativ`, `witness.lief`, `muster.drin`, `fokus.*`,
-  `fokusring.art`, `einstellung_neu.*`.
+  `objektiv.blende`, `fokusring.art` …); neu sind `kamera.stativ`, `witness.lief`, `muster.drin`,
+  `fokus.*`, `einstellung_neu.*`.
 - Felder ohne Wert als `null`, jeder Text in Anführungszeichen, Zahlen mit Punkt.
 
 ```yaml
@@ -202,7 +209,10 @@ einstellung_neu:               # Felder der Ebene „Neue Einstellung“ dieser 
   hdri: true
 ```
 
-### 6.2 `splat.yaml` (je Splat)
+### 6.2 `splat.yaml` (je Splat) und `drehtag.yaml`
+
+`drehtag.yaml` hat `schema`, `drehtag` und die eingeschalteten Felder der Ebene Drehtag nach ihren
+Exportschlüsseln (Regeln wie 6.1). `splat.yaml`:
 
 ```yaml
 schema: 2

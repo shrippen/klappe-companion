@@ -70,8 +70,9 @@ the fields the project's template asks, and an export for the VFX pipeline. Such
 - JNI, intents and the Storage Access Framework exist only in `app/platform/` and
   `app/android/`. Rust has no JNI and no hand-written unsafe code.
 - Texts shown to the user come from the catalogue in `services/src/i18n`, German and English,
-  never from code or QML. The sheet's points, fields and choices are named once, by key,
-  beside their type in the module crate; pages, PDF and the list of gaps look the key up.
+  never from code or QML. The fields of the standard template, their choices and the field
+  kinds are named once, by key, in the module crate; pages, PDF and the list of gaps look the
+  key up. A field the project adds carries the name the user gave it.
 - Colours, fonts and components come from Kante; a missing one is added in Kante.
 
 ## Where new things go
@@ -80,8 +81,10 @@ A change that needs more places than listed is a finding for the audit.
 
 | Change | Touch |
 |---|---|
-| New field or checklist point on the data sheet | `crates/vfx/` (data, its key, whether completeness counts it, the exports that carry it, tests); `crates/services/src/vfx/` (the edit, and `klappe.rs` if Klappe keeps it); its name in `i18n/`; `crates/bridge/src/vfx/` (the property or call); the page in `app/qml/vfx/`. |
-| New rule (warning, pre-fill, clip name pattern, what counts as open) | `crates/vfx/` and its tests only. A page changes only if it shows something new. |
+| New field asked on set | No code: the project adds it to its field template in the app. |
+| New field in the standard template | `crates/vfx/` (the standard template and its tests); its name in `i18n/`. |
+| New kind of field (how it is entered, stored and exported) | `crates/vfx/` (the kind, its value, validation, export, tests); `crates/services/src/vfx/` (its view); `i18n/`; the input row in `app/qml/vfx/`. |
+| New rule (warning, carrying over, what counts as open) | `crates/vfx/` and its tests only. A page changes only if it shows something new. |
 | New export format or changed export file | `crates/vfx/` (the writer, returns bytes; its place in the ZIP); `crates/services/src/vfx/` and a call in `crates/bridge/src/vfx/` only if the page offers it separately. |
 | Change to the stored data (new document, renamed field) | `crates/vfx/` (data, schema number, reading the older schema once a release exists); `crates/store/` only if the way documents are kept changes. |
 | New page or dialog of a module | `app/qml/<module>/`; its texts in `i18n/`; a call in `crates/services/src/<module>/` and `crates/bridge/src/<module>/` if it needs new data. |
