@@ -67,7 +67,9 @@ qt_add_qml_module(companion
         qml/vfx/NameDialog.qml
         qml/vfx/NewSetupSheet.qml
         qml/vfx/NumberCell.qml
+        qml/vfx/OpaqueBack.qml
         qml/vfx/OpenPane.qml
+        qml/vfx/PageCache.qml
         qml/vfx/ProjectPage.qml
         qml/vfx/SectionCard.qml
         qml/vfx/SectionHead.qml

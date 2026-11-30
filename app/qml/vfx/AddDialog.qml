@@ -56,6 +56,8 @@ Item {
         rejectText: { Texts.language; return Texts.t("ui.cancel") }
         onAccepted: root.done(root.offered)
 
+        OpaqueBack { dialog: offer }
+
         QQC2.Label {
             width: parent.width
             text: { Texts.language; return Data.fill(Texts.t("ui.name.taken"), [root.offeredName]) }

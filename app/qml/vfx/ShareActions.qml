@@ -18,6 +18,18 @@ ColumnLayout {
     property string mime: "application/octet-stream"
     // What the last try said: "" until one was made.
     property string note: ""
+    // Makes the file on the tap and returns its path ("" if it failed): the share sheet then opens
+    // at once (LF-60). Without it the buttons work on `path`.
+    property var make: null
+    // The file a tap works on: freshly made, else `path`.
+    property string target: ""
+    // The share button's text; "" is the catalogue's "Teilen".
+    property string shareText: ""
+
+    function ready() {
+        actions.target = actions.make ? actions.make() : actions.path
+        return actions.target !== ""
+    }
 
     Layout.fillWidth: true
     spacing: KanteStyle.unit(8)
@@ -32,24 +44,28 @@ ColumnLayout {
 
         fileMode: FileDialog.SaveFile
         currentFolder: StandardPaths.standardLocations(StandardPaths.DocumentsLocation)[0]
-        onAccepted: actions.note = Platform.copyOut(actions.path, dialog.selectedFile) ? actions.tr("ui.saved") : actions.tr("ui.save.failed")
+        onAccepted: actions.note = Platform.copyOut(actions.target, dialog.selectedFile) ? actions.tr("ui.saved") : actions.tr("ui.save.failed")
     }
 
     KanteButton {
         visible: Platform.canShare
-        enabled: actions.path !== ""
+        enabled: actions.make !== null || actions.path !== ""
         Layout.fillWidth: true
         size: KanteButton.Size.Large
         emphasis: KanteButton.Emphasis.Primary
-        text: actions.tr("ui.share")
-        onClicked: actions.note = Platform.share(actions.path, actions.mime) ? "" : actions.tr("ui.share.failed")
+        text: actions.shareText !== "" ? actions.shareText : actions.tr("ui.share")
+        onClicked: actions.note = actions.ready() && Platform.share(actions.target, actions.mime) ? "" : actions.tr("ui.share.failed")
     }
     KanteButton {
-        enabled: actions.path !== ""
+        enabled: actions.make !== null || actions.path !== ""
         Layout.fillWidth: true
         size: KanteButton.Size.Large
         text: actions.tr("ui.save.folder")
         onClicked: {
+            if (!actions.ready()) {
+                actions.note = actions.tr("ui.save.failed")
+                return
+            }
             dialog.selectedFile = dialog.currentFolder + "/" + encodeURIComponent(actions.fileName)
             dialog.open()
         }

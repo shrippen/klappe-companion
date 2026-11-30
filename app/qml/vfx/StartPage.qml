@@ -56,7 +56,36 @@ Kirigami.Page {
         start.refresh()
     }
 
+    // A change came while the page was hidden (a kept page, see PageCache): read when shown.
+    property bool dirty: false
+    onVisibleChanged: {
+        if (start.visible && start.dirty) {
+            start.dirty = false
+            start.refresh()
+        }
+    }
+
+    // A kept page is opened for a day: the choices of the last time are gone.
+    function reuse() {
+        start.dirty = false
+        start.batch++
+        start.takeId = ""
+        start.splatId = ""
+        start.tab = 0
+        takePane.sheetOpen = false
+        start.batch--
+        start.load()
+    }
+
     function refresh() {
+        if (!start.visible) {
+            start.dirty = true
+            return
+        }
+        start.load()
+    }
+
+    function load() {
         if (!Vfx.ready || start.batch > 0) {
             return
         }

@@ -21,7 +21,7 @@ VfxPage {
 
     title: view ? view.label : ""
 
-    onReload: page.view = Data.parse(Vfx.fieldView(page.fieldId))
+    onReload: page.view = page.fieldId === "" ? null : Data.parse(Vfx.fieldView(page.fieldId))
 
     function edit(part) {
         Vfx.editField(page.fieldId, JSON.stringify(part))
