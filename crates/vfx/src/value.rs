@@ -25,7 +25,7 @@ fn shutter_text(text: &str) -> String {
         return format!("{number}{DEGREE}");
     }
 
-    text.to_string()
+    text.replace(',', ".")
 }
 
 /// One filter on a take, with the strength chosen from its list; none for a filter without
