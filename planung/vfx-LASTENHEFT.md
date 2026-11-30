@@ -2,7 +2,7 @@
 
 Fassung 2.1 · Stand 30.11.2026 · Auftraggeber: VFX-Supervisor „Mythos Wartburg“ · Status: Entwurf, vom
 Eigentümer zu bestätigen. Fassung 1 (Durchlauf, Clipnamen am Set) steht in der Git-Geschichte.
-Neu in 2.1 (Rückmeldung nach dem ersten Anschauen): Startseite mit Projekten, Bild mit Buchstaben,
+Neu in 2.1 (Rückmeldung nach dem ersten Anschauen): Startseite mit Projekten, Uhrzeit mit Datum, Bild mit Buchstaben,
 Vorschläge für Zahlenfelder, Fokus als Bereich, ZIP direkt teilen, Papierkorb und Rückgängig,
 flüssige Übergänge.
 
@@ -63,7 +63,9 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 - **LF-11 Muss** „Nächster Take“ mit einem Tipp: Take + 1, gleiche Bild- und Einstellungsnummer; jedes
   Feld mit „übernehmen“ bekommt den Wert des vorigen Takes, die anderen bleiben leer.
 - **LF-12 Muss** Gegenüber dem vorigen Take geänderte Werte sind markiert (nicht nur durch Farbe).
-- **LF-13 Muss** Uhrzeit des Takes automatisch beim Anlegen, änderbar.
+- **LF-13 Muss** Uhrzeit des Takes automatisch beim Anlegen, änderbar. Jede Uhrzeit (Take, Splat,
+  Zeitfelder) wird mit ihrem Datum eingegeben; das Datum ist vorausgefüllt (das eigene Datum des
+  Eintrags, sonst das des Drehtags) und änderbar, „jetzt“ setzt beides. Die App rät kein Datum.
 - **LF-14 Muss** Standardfelder je Take (Standardvorlage, LF-42), alle mit „übernehmen“:
   Muster drin (Haken), Osmo lief (Haken), Objektiv (aus der Objektivliste), ISO, Blende, FPS,
   Shutter (Winkel oder Zeit), Farbtemperatur (K), Fokus von–bis (ein Bereich in einer Zeile: Start und Ende, Text), Fokusring (Gravur
