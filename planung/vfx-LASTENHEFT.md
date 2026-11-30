@@ -1,7 +1,10 @@
 # Lastenheft: VFX-Datenblatt (Modul der Klappe Companion, Android)
 
-Fassung 2 · Stand 30.11.2026 · Auftraggeber: VFX-Supervisor „Mythos Wartburg“ · Status: Entwurf, vom
+Fassung 2.1 · Stand 30.11.2026 · Auftraggeber: VFX-Supervisor „Mythos Wartburg“ · Status: Entwurf, vom
 Eigentümer zu bestätigen. Fassung 1 (Durchlauf, Clipnamen am Set) steht in der Git-Geschichte.
+Neu in 2.1 (Rückmeldung nach dem ersten Anschauen): Startseite mit Projekten, Bild mit Buchstaben,
+Vorschläge für Zahlenfelder, Fokus als Bereich, ZIP direkt teilen, Papierkorb und Rückgängig,
+flüssige Übergänge.
 
 Entwürfe der Oberfläche: Leinwand „Klappe Companion – Eingabe am Set“
 (https://claude.ai/artifact/S3wqxHNGzxrjwR9DvWikYZ, privat), Reihe „Nach Rückmeldung“: A2 Take, A3 Neue
@@ -40,8 +43,13 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 
 ### Struktur und Navigation
 
-- **LF-01 Muss** Hierarchie: Projekt → Drehtag → Takes und Splats. Kein Durchlauf.
-- **LF-02 Muss** Startansicht: der aktuelle Drehtag; unten Reiter Takes, Splats, Offen, Export
+- **LF-01 Muss** Hierarchie: Projekt → Drehtag → Takes und Splats. Kein Durchlauf. Mehrere Projekte
+  auf dem Gerät, in der App angelegt; jedes mit eigener Feldvorlage, Objektivliste und Drehtagen.
+- **LF-04 Muss** Startseite der App: oben groß „Weiter: <Projekt> · <Drehtag>“ (zuletzt benutzt, ein
+  Tipp); darunter die Projekte (zuletzt benutzt zuerst) und „Neues Projekt“; ein Projekt antippen
+  zeigt seine Drehtage (neuester zuerst) und „Neuer Drehtag“. Ein neues Projekt bekommt die
+  Standardvorlage. Projekt umbenennen und löschen (LF-63). Später: aus einem Klappe-Projekt anlegen.
+- **LF-02 Muss** Drehtag-Ansicht: unten Reiter Takes, Splats, Offen, Export
   (Entwurf D2). Der Reiter Takes öffnet den zuletzt angelegten Take des Drehtags; hat der Drehtag
   noch keinen, das Blatt „Neue Einstellung“ für Take 1. Antippen des Drehtags im Kopf öffnet die
   Felder der Ebene Drehtag.
@@ -50,19 +58,22 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 ### Take (Entwurf A2)
 
 - **LF-10 Muss** Oben die Klappe: Bild, Einstellung, Take, groß. Take mit −/+ änderbar, Bild und
-  Einstellung antippbar.
+  Einstellung antippbar. Bild nimmt Ziffern und Buchstaben (`12`, `12A`, Tastatur mit Buchstaben);
+  Einstellung und Take nur Ziffern (Zifferntastatur).
 - **LF-11 Muss** „Nächster Take“ mit einem Tipp: Take + 1, gleiche Bild- und Einstellungsnummer; jedes
   Feld mit „übernehmen“ bekommt den Wert des vorigen Takes, die anderen bleiben leer.
 - **LF-12 Muss** Gegenüber dem vorigen Take geänderte Werte sind markiert (nicht nur durch Farbe).
 - **LF-13 Muss** Uhrzeit des Takes automatisch beim Anlegen, änderbar.
 - **LF-14 Muss** Standardfelder je Take (Standardvorlage, LF-42), alle mit „übernehmen“:
   Muster drin (Haken), Osmo lief (Haken), Objektiv (aus der Objektivliste), ISO, Blende, FPS,
-  Shutter (Winkel oder Zeit), Farbtemperatur (K), Fokus Start und Fokus Ende (Text), Fokusring (Gravur
+  Shutter (Winkel oder Zeit), Farbtemperatur (K), Fokus von–bis (ein Bereich in einer Zeile: Start und Ende, Text), Fokusring (Gravur
   oder Band), Stativ (Haken), Kamerahöhe Objektivmitte (cm, nur wenn Stativ). Pflicht: Objektiv, Blende,
   ISO, FPS, Shutter, Farbtemperatur, Kamerahöhe (wenn sichtbar). Die Reihenfolge der Standardvorlage ist
   die des Beispiels in 6.1; der Take-Bildschirm gruppiert nach Art (Haken und Ja/Nein oben, dann
   Objektiv, Auswahl, Zahlen, Texte und Uhrzeiten) und hält innerhalb einer Gruppe die Reihenfolge der
-  Vorlage. Shutter ist ein Text (Winkel oder Zeit, `"180°"`), Fokusring eine Auswahl.
+  Vorlage. Shutter ist ein Text (Winkel oder Zeit, `"180°"`), Fokusring eine Auswahl. Einheiten am
+  Feld: ISO ohne, Blende `f/`, FPS `fps`, Shutter `°` (eine Zeit wie `1/50` steht ohne Gradzeichen),
+  Farbtemperatur `K`, Höhe `cm`.
 - **LF-15 Muss** Ein Take passt ohne Scrollen auf einen Handybildschirm, solange die Vorlage nicht mehr
   als die Standardfelder hat; Hauptaktionen unten.
 - **LF-16 Muss** Eine Klappe, die im Drehtag schon vorkommt (z. B. Take per − auf eine vorhandene Nummer
@@ -93,7 +104,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 - **LF-40 Muss** Je Projekt eine Feldvorlage mit vier Ebenen: Drehtag (einmal je Tag), Take, Neue
   Einstellung, Splat. Je Feld:
   Name, Art, Reihenfolge, an/aus, „übernehmen“ (nur Take), Pflicht für den Export, Bedingung (nur
-  anzeigen, wenn ein Haken-Feld gesetzt ist), Exportschlüssel.
+  anzeigen, wenn ein Haken-Feld gesetzt ist), Exportschlüssel, Einheit (Zahl und Text), Tastatur (Ziffern
+  oder Text), Vorschläge (LF-46).
 - **LF-41 Muss** Arten: Haken, Ja/Nein-Frage, Text, Zahl mit Einheit, Auswahl (feste Werte), Objektiv
   (aus der Objektivliste), Uhrzeit.
 - **LF-42 Muss** Die Standardvorlage enthält die Felder aus LF-14, LF-20 und LF-31. Die Felder der
@@ -113,6 +125,15 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 - **LF-44 Muss** Objektivliste je Projekt: Name, Brennweite (mm), Optik (sphärisch, anamorph 1,33x,
   anamorph 2x, eigener Squeeze).
 - **LF-45 Soll** Feldvorlage und Objektivliste aus einem Klappe-Projekt laden.
+- **LF-46 Muss** Vorschläge: ein Zahl- oder Textfeld kann eine Liste fester Werte anbieten, als Chips
+  unter dem Feld, ein Tipp setzt den Wert; eigene Eingabe bleibt immer möglich. Standard: ISO 100, 200,
+  400, 800, 1600, 3200, 6400; Blende 1,4, 2, 2,8, 4, 5,6, 8, 11, 16; FPS 23,976, 24, 25, 30, 48, 50,
+  60, 120; Shutter 45°, 90°, 172,8°, 180°, 360°; Farbtemperatur 2700, 3200, 4300, 5600, 6500. Die
+  Liste ist je Feld in der Vorlage änderbar.
+- **LF-47 Muss** Die Einstellungen eines Felds (Entwurf G) sind auf schnelle Bedienung am Set geprüft:
+  jede Einstellung, die die Eingabe am Take ändert (Art, Einheit, Tastatur, Vorschläge, übernehmen,
+  Pflicht), ist mit höchstens zwei Tipps erreichbar; selten Gebrauchtes (Exportschlüssel, Bedingung)
+  steht darunter.
 
 ### Vollständigkeit
 
@@ -124,8 +145,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 
 ### Export und Import
 
-- **LF-60 Muss** Export je Drehtag als ZIP über das Android-Teilen-Menü und „In Ordner speichern“
-  (Storage Access Framework):
+- **LF-60 Muss** Export je Drehtag als ZIP: „ZIP teilen“ erstellt das ZIP und öffnet sofort das
+  Android-Teilen-Menü (ein Tipp); daneben „In Ordner speichern“ (Storage Access Framework):
   ```
   <Drehtag>/
     Takes/<Bild>_<Einstellung>_T<Take>/take.yaml   je Take, Abschnitt 6.1
@@ -137,14 +158,20 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Vor dem Export nennt die App die Lücken (LF-50); Export bleibt möglich.
 - **LF-61 Muss** Sicherung aller Daten des Geräts als eine JSON-Datei und Import davon (ersetzen oder
   zusammenführen nach eindeutigen IDs).
+- **LF-63 Muss** Nichts geht durch Löschen verloren. Jedes Löschen (Take, Splat, Drehtag, Objektiv,
+  Feld, Projekt) zeigt einige Sekunden „Rückgängig“; das Gelöschte liegt 14 Tage im Papierkorb
+  (in den Einstellungen), wiederherstellbar, und wird erst danach endgültig entfernt. Ein Import
+  „Ersetzen“ legt die bisherigen Daten vorher als Sicherung in den Papierkorb. Wertänderungen lassen
+  sich nicht rückgängig machen.
 - **LF-62 Soll** `datenblatt.pdf` je Drehtag: eine Tabelle der Takes mit einer Spalte je
   eingeschaltetem Take-Feld, dazu die Splats.
 
 ## 5. Nichtfunktionale Anforderungen
 
 - **NF-01 Muss** Vollständig offline; keine Anmeldung, kein Server, keine Werbung, kein Tracking.
-- **NF-02 Muss** Jede Eingabe sofort lokal gespeichert (kein Speichern-Knopf); App-Abbruch oder Akku leer
-  verliert nichts.
+- **NF-02 Muss** Jede Eingabe sofort lokal gespeichert (kein Speichern-Knopf); App-Abbruch, Akku leer
+  oder Absturz mitten im Schreiben verliert nichts außer höchstens der Eingabe, die gerade getippt
+  wurde. Ist der Speicher voll, sagt die App es, und der zuletzt gespeicherte Stand bleibt lesbar.
 - **NF-03 Muss** Dunkles Design als Vorgabe, gedimmt für dunkle Sets; keine grellen Flächen; helles
   umschaltbar.
 - **NF-04 Muss** Tippziele mindestens 48 dp, Einhandbedienung (Hauptaktionen unten), Zahlenfelder mit
@@ -153,8 +180,9 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 - **NF-06 Muss** Android 10 oder neuer, Hochformat.
 - **NF-07 Muss** Oberfläche Deutsch und Englisch; Zahlen mit Komma in der deutschen Anzeige, im Export
   mit Punkt.
-- **NF-08 Muss** Ein Tipp auf „Nächster Take“ oder einen Reiter zeigt die neue Ansicht in unter 300 ms
-  (gemessen auf einem Pixel 4); Start bis zum letzten Take unter 2 s.
+- **NF-08 Muss** Ein Tipp auf „Nächster Take“, einen Reiter oder einen Wechsel zu einer anderen Seite
+  (auch Einstellungen, Vorlage, Feld) zeigt die neue Ansicht in unter 300 ms, ohne sichtbares Flackern
+  oder Springen (gemessen auf einem Pixel 4); Start bis zum letzten Take unter 2 s.
 - **NF-09 Muss** Datenformat versioniert (`schema` in JSON und YAML); spätere Fassungen lesen ältere
   Exporte.
 
@@ -248,7 +276,13 @@ Entitäten (Drehtag, Take, Antworten je Einstellung, Splat) mit stabilen IDs (UU
 - Take per − auf eine vorhandene Nummer stellen: Warnung; im ZIP zwei Ordner, `…_T2` und `…_T2_2`.
 - Ein Feld in der Vorlage ausschalten: es verschwindet aus dem Take und aus `take.yaml`; einschalten: der
   alte Wert ist wieder da.
-- Flugmodus während der ganzen Eingabe; App hart beenden – keine Daten fehlen.
+- Flugmodus während der ganzen Eingabe; App hart beenden – keine Daten fehlen. Ebenso beim Beenden
+  mitten im Schreiben (Test mit vielen Abbrüchen) und bei vollem Speicher.
+- Einen Take, einen Drehtag und ein Projekt löschen: „Rückgängig“ bringt sie zurück; nach einem
+  Neustart aus dem Papierkorb wiederherstellbar.
+- „ZIP teilen“ öffnet das Teilen-Menü; das geteilte ZIP lässt sich entpacken und hat die Struktur aus
+  LF-60.
+- Zwei Projekte mit eigener Vorlage; Wechsel über die Startseite.
 - Der ZIP-Export eines Drehtags ergibt die Struktur aus LF-60; jede `take.yaml` lässt sich mit PyYAML laden
   und enthält die festen Schlüssel aus 6.1.
 - JSON-Sicherung exportieren, App-Daten löschen, importieren: alle Daten wieder da.
