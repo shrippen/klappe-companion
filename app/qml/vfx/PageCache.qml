@@ -6,8 +6,9 @@ import org.kde.kirigami as Kirigami
 // incubated one by one in the idle time after the start, hidden in `pool`. A tap before one is
 // ready makes it from its file as before.
 // The take view is not kept: on the Pixel 4 pushing a kept one took 1.1 s, making it 0.5 s.
+// The settings are not kept either: they hold the last backup and import, and are made fast.
 //
-//   start  ──► [SettingsPage] ─► [TemplatePage] ─► [FieldPage]   (one each, in pool)
+//   start  ──► [TemplatePage] ─► [FieldPage]   (one each, in pool)
 //   open(from, name, props): props set on the page, page.reuse() reads its data, push the item
 QtObject {
     id: cache
@@ -19,7 +20,7 @@ QtObject {
 
     readonly property var items: ({})
     readonly property var inUse: ({})
-    readonly property var warmed: ["SettingsPage", "TemplatePage"]
+    readonly property var warmed: ["TemplatePage"]
     property var queue: []
     // Hides the pool again once the warm pages have been drawn.
     readonly property Timer cool: Timer {
@@ -29,7 +30,6 @@ QtObject {
 
     function preload() {
         cache.queue = [
-            { name: "SettingsPage", props: { app: cache.app } },
             { name: "TemplatePage", props: {} },
             { name: "FieldPage", props: { fieldId: "" } }
         ]
@@ -56,7 +56,7 @@ QtObject {
         cache.pool.visible = true
         for (const name of cache.warmed) {
             const page = cache.items[name]
-            if (page) {
+            if (page && !cache.inUse[name]) {
                 page.width = cache.pool.width
                 page.height = cache.pool.height
                 page.reuse()
