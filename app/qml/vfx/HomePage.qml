@@ -32,7 +32,7 @@ Kirigami.Page {
     // The days of a project open on the take screen, which belongs to the current project.
     function openDay(projectId, dayId) {
         if (Vfx.openDay(projectId, dayId)) {
-            home.Kirigami.PageStack.push(Qt.resolvedUrl("StartPage.qml"), { dayId: dayId, projectId: projectId })
+            home.Window.window.pages.open(home, "StartPage", { dayId: dayId, projectId: projectId })
         }
     }
 

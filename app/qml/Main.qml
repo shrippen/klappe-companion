@@ -28,10 +28,10 @@ Kirigami.ApplicationWindow {
         return Texts.t(key)
     }
 
-    function showPage(file, props) {
+    function showPage(name, props) {
         drawer.close()
         root.pageStack.pop(root.pageStack.get(0))
-        root.pageStack.push(Qt.resolvedUrl(file), props)
+        root.pages.open(root.pageStack.get(0), name, props)
     }
 
     function showModule(file) {
@@ -67,6 +67,23 @@ Kirigami.ApplicationWindow {
     // The first module's start page (the projects), made in place (a page pushed by url is made
     // without a parent).
     pageStack.initialPage: HomePage { id: homePage }
+    pageStack.onPageRemoved: page => root.pages.release(page)
+    // The heavy pages, made once in the idle time after the start (NF-08).
+    readonly property PageCache pages: PageCache { pool: pool }
+    Item {
+        id: pool
+
+        // Out of sight beside the window; visible only while PageCache warms the pages.
+        x: -width
+        width: root.width
+        height: root.height
+        visible: false
+    }
+    Timer {
+        interval: 500
+        running: Vfx.ready
+        onTriggered: root.pages.preload()
+    }
     // The start pages have no bar (their head is their own); the pages above them have theirs.
     pageStack.globalToolBar.style: pageStack.depth > 1 ? Kirigami.ApplicationHeaderStyle.Titles : Kirigami.ApplicationHeaderStyle.None
 
@@ -134,13 +151,13 @@ Kirigami.ApplicationWindow {
                 Layout.fillWidth: true
                 density: KanteListRow.Density.Comfortable
                 text: root.tr("ui.settings")
-                onClicked: root.showPage("vfx/SettingsPage.qml", { app: root })
+                onClicked: root.showPage("SettingsPage", { app: root })
             }
             KanteListRow {
                 Layout.fillWidth: true
                 density: KanteListRow.Density.Comfortable
                 text: root.tr("ui.about")
-                onClicked: root.showPage("vfx/AboutPage.qml", {})
+                onClicked: root.showPage("AboutPage", {})
             }
         }
     }

@@ -6,8 +6,8 @@ import Companion.Bridge
 import "data.js" as Data
 
 // LF-60: the day as a ZIP. The gaps are named first (LF-50); the export stays possible. The ZIP
-// is made on a tap, never on every change of the data; the share dialog and "In Ordner
-// speichern" work on the file in the outbox.
+// is made on the tap of "ZIP teilen" (share sheet at once) or "In Ordner speichern", never on
+// every change of the data.
 Item {
     id: pane
 
@@ -34,13 +34,15 @@ Item {
     }
     onActiveChanged: refreshIfStale()
 
+    // Builds the ZIP and returns its path, "" if it failed.
     function make() {
         const made = Data.parse(Vfx.exportDay(pane.start.shownDay))
         if (!made) {
-            return
+            return ""
         }
         pane.gaps = made.gaps
         pane.path = made.path
+        return made.path
     }
 
     Flickable {
@@ -111,14 +113,6 @@ Item {
                 autoHide: false
                 text: pane.tr("ui.export.complete")
             }
-            KanteButton {
-                Layout.fillWidth: true
-                Layout.preferredHeight: KanteStyle.unit(56)
-                size: KanteButton.Size.Large
-                emphasis: pane.path === "" ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Normal
-                text: pane.tr("ui.export.make")
-                onClicked: pane.make()
-            }
             Text {
                 visible: pane.path !== ""
                 Layout.fillWidth: true
@@ -127,10 +121,11 @@ Item {
                 font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, false)
             }
             ShareActions {
-                visible: pane.path !== ""
                 path: pane.path
-                fileName: Data.baseName(pane.path)
+                fileName: pane.path !== "" ? Data.baseName(pane.path) : pane.start.shownDay + ".zip"
                 mime: "application/zip"
+                make: pane.make
+                shareText: pane.tr("ui.export.share")
             }
         }
     }
