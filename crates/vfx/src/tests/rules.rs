@@ -185,7 +185,7 @@ fn the_previous_take_is_the_one_created_right_before_in_the_day() {
         .add_take(fx.day, slate("12", "5", 1), at(STAMP_A))
         .unwrap();
     let a2 = fx.sheet.next_take(a1, at(STAMP_A)).unwrap();
-    let other_day = fx.sheet.add_day("DT06", at(STAMP_A)).id();
+    let other_day = fx.sheet.add_day("DT06", at(STAMP_A)).unwrap().id();
     let c1 = fx
         .sheet
         .add_take(other_day, slate("1", "1", 1), at(STAMP_A))

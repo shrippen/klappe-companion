@@ -118,8 +118,8 @@ fn days_of_one_name_made_on_two_devices_stay_two_days() {
     let mut a = Rep::new(1, origin.clone());
     let mut b = Rep::new(2, origin);
 
-    let day_a = a.edit(10, |s, now| s.add_day("DT05", now).id());
-    let day_b = b.edit(12, |s, now| s.add_day("DT05", now).id());
+    let day_a = a.edit(10, |s, now| s.add_day("DT05", now).unwrap().id());
+    let day_b = b.edit(12, |s, now| s.add_day("DT05", now).unwrap().id());
     let t_a1 = a.take(20, day_a, slate("1", "1", 1));
     let t_b1 = b.take(21, day_b, slate("1", "1", 2));
     let merged = join(&a.sheet, &b.sheet);
@@ -402,7 +402,7 @@ fn three() -> (Rep, Rep, Rep) {
     b.edit(106, |s, now| s.settings = Reg::new(scan, now.mark));
 
     c.edit(100, |s, now| s.remove(EntityKind::Take, take, now).unwrap());
-    let day_c = c.edit(101, |s, now| s.add_day("DT06", now).id());
+    let day_c = c.edit(101, |s, now| s.add_day("DT06", now).unwrap().id());
     c.take(102, day_c, slate("1", "1", 1));
     c.edit(103, |s, now| {
         s.edit_lens(

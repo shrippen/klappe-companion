@@ -12,7 +12,7 @@ Kirigami.Page {
     id: home
 
     // What the bridge's `homeView` gave: `{resume, projects}`.
-    property var view: ({ resume: null, projects: [] })
+    property var view: ({ resume: null, projects: [], unreadable: [] })
     // The projects of one name that can be joined (LF-05).
     property var offers: []
     readonly property bool empty: home.view.projects.length === 0
@@ -24,7 +24,7 @@ Kirigami.Page {
 
     function refresh() {
         if (Vfx.ready) {
-            home.view = Data.parse(Vfx.homeView()) ?? { resume: null, projects: [] }
+            home.view = Data.parse(Vfx.homeView()) ?? { resume: null, projects: [], unreadable: [] }
             home.offers = Data.parse(Vfx.joinOffers()) ?? []
         }
     }
@@ -46,7 +46,8 @@ Kirigami.Page {
     padding: 0
     globalToolBarStyle: Kirigami.ApplicationHeaderStyle.None
     background: Rectangle { color: KanteStyle.backgroundColor }
-    property Item kanteScope: KanteScope { target: home }
+    // Shallow: a page sliding in is not swept (NF-08, 2.2 s -> 0.62 s on the Pixel 4).
+    property Item kanteScope: KanteScope { target: home; shallow: true }
 
     Connections {
         target: Vfx
@@ -115,6 +116,25 @@ Kirigami.Page {
                     color: KanteStyle.strongTextColor
                     font: KanteStyle.labelFont()
                 }
+            }
+        }
+
+        // Project documents that could not be read; they stay on the device untouched.
+        Rectangle {
+            visible: home.view.unreadable.length > 0
+            Layout.fillWidth: true
+            implicitHeight: notice.implicitHeight + 2 * KanteStyle.unit(12)
+            color: KanteStyle.tint2Color
+
+            Text {
+                id: notice
+
+                anchors.fill: parent
+                anchors.margins: KanteStyle.unit(12)
+                wrapMode: Text.Wrap
+                text: Data.fill(home.tr("ui.home.unreadable"), [home.view.unreadable.join(", ")])
+                color: KanteStyle.warningColor
+                font: KanteStyle.defaultFont
             }
         }
 

@@ -98,7 +98,7 @@ fn days_of_other_names_and_deleted_days_are_not_offered() {
     });
     let dev = s.a.merged(&s.b, 3);
     let mut flat = dev.flat(s.project);
-    flat.add_day("DT07", dev.now(40));
+    flat.add_day("DT07", dev.now(40)).unwrap();
 
     assert_eq!(flat.day_offers(), vec![(s.d1, s.d2)]);
 }

@@ -23,8 +23,9 @@ the fields the project's template asks, and an export for the VFX pipeline. Such
 | `crates/bridge/` | The objects QML talks to (`Companion.Bridge`), a folder per module (`src/vfx/`). Thin: turns a call from QML into one call of `services/` and its answer into properties and lists. No rules, no files. |
 | `crates/services/` | The session, the one door for every page: opens the app's data and a Klappe project, hands out data ready to show, takes each edit, saves it at once, exports, imports, writes the sheet into a Klappe project. Holds all texts (`src/i18n/`, German and English). A folder per module (`src/vfx/`). |
 | `crates/vfx/` | The VFX data sheet without window, files or system: its data, the project's field template, its rules (next take and new setup carrying values over, what changed, completeness, the list of open points, warnings), the export formats as bytes (`take.yaml`, `splat.yaml`, `datenblatt.json`, `takes.csv`, the ZIP, later the PDF), backup and merge, joining entries of the same name (`joined/`: stored apart, read as one, edits written back), and reading older schema versions. |
-| `crates/store/` | The only block that reads or writes the app's own files: named YAML documents in the data folder, written atomically, and finished files in the outbox folder. Knows no module. |
+| `crates/store/` | The only block that reads or writes the app's own files: named YAML documents in the data folder, written atomically, the app's own safety copies (backup files in `<data>/auto/`, flat, never shared), and finished files in the outbox folder. Knows no module. |
 | Klappe's `klappe-model`, `klappe-store` | Klappe's project data and the only door to a Klappe project folder, used as they are (Git dependency on the Klappe repository), never copied. |
+| `app/tests/` | QML tests (Qt Quick Test, `scripts/qml-tests.sh`) of the shell and the pages, run offscreen against a test double of `Companion.Bridge` and `Companion.Platform` (QML singletons with neutral values, `app/tests/Companion/`). No logic of the app. |
 | `scripts/` | Build and sync scripts. |
 
 ## Layers
@@ -60,6 +61,9 @@ the fields the project's template asks, and an export for the VFX pipeline. Such
   Klappe's crates. Those never call each other; `services/` carries data between them.
 - Only `store/` touches the app's files, and only inside the two folders it was given at
   start. Only `klappe-store` touches a Klappe project folder. Module crates touch no file.
+- Safety copy: when the session opens (once a day) and before an import replaces the data,
+  `services/` has `store/` write a backup into `<data>/auto/`; the newest 7 are kept. A project
+  document that cannot be read is skipped, kept as it is, and named on the home page; an import that brings that project first moves the file aside into `auto/`.
 - Every accepted input is saved by the session at once; there is no save step in any layer
   above it.
 - Module crates stand side by side and do not depend on each other or on Klappe's crates.
@@ -93,6 +97,7 @@ A change that needs more places than listed is a finding for the audit.
 | New thing the device must do (permission, sensor, system dialog) | `app/platform/` (the interface and one implementation per system); `app/android/` (manifest, Java helper); the call in the page. |
 | New module | A crate `crates/<module>/`; a folder each in `crates/services/src/`, `crates/bridge/src/` and `app/qml/`; its texts in `i18n/`; one entry in the module list of `Main.qml`; a row in this file. |
 | New component or colour | Kante first (its own repository), then `scripts/sync-kante.sh`; never in `app/qml/Kante`. |
+| Fix or rule that only shows in the running pages (speed of a push, scopes) | A test in `app/tests/`; a call the double lacks goes into `app/tests/Companion/`. |
 | New fact about the app itself (version, licences) | `crates/bridge/src/app_info.rs` and the shell. |
 
 ## Known deviations

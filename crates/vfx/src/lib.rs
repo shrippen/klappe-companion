@@ -19,8 +19,8 @@ mod value;
 
 pub use error::VfxError;
 pub use export::{
-    backup_json, check_schema, day_folder, day_json, day_zip, drehtag_yaml, restore, splat_yaml,
-    take_yaml, takes_csv,
+    backup_json, check_schema, day_folder, day_json, day_zip, day_zip_stem, drehtag_yaml, restore,
+    splat_yaml, take_yaml, takes_csv,
 };
 pub use jiff::civil::{Date, Time};
 pub use joined::{join_projects, project_offers, read_as_one, view_ids, write_back};
@@ -31,7 +31,7 @@ pub use model::{
     Belongs, Day, Deleted, Entity, Filter, FilterSpec, Lens, LensSpec, Optics, Settings,
     SetupAnswers, Sheet, Slate, Splat, Take, EXPORT_SCHEMA, SCHEMA,
 };
-pub use projects::{find_project, same_name, Added};
+pub use projects::{clean_name, find_project, same_name, Added};
 pub use rules::{
     default_date, EntityKind, FieldEdit, FilterEdit, Gap, GapKind, LensEdit, LightWarning, Open,
     SplatEdit, Target,

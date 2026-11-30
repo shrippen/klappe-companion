@@ -8,6 +8,7 @@
 
 use uuid::Uuid;
 
+use crate::error::VfxError;
 use crate::mark::{Now, Reg};
 use crate::model::{Day, Entity, Sheet};
 
@@ -36,6 +37,17 @@ pub fn same_name(a: &str, b: &str) -> bool {
     a.trim().to_lowercase() == b.trim().to_lowercase()
 }
 
+/// A day's or project's name as stored: trimmed; empty is refused, as the ZIP of the day
+/// would be named after it.
+pub fn clean_name(name: &str) -> Result<String, VfxError> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(VfxError::EmptyName);
+    }
+
+    Ok(name.to_string())
+}
+
 /// The shown project of this name among `sheets`.
 pub fn find_project<'a>(sheets: &'a [Sheet], name: &str) -> Option<&'a Sheet> {
     sheets
@@ -44,6 +56,16 @@ pub fn find_project<'a>(sheets: &'a [Sheet], name: &str) -> Option<&'a Sheet> {
 }
 
 impl Sheet {
+    /// Renames the project; an empty name is refused.
+    pub fn rename(&mut self, name: &str, now: Now) -> Result<(), VfxError> {
+        let name = clean_name(name)?;
+        if self.project.v != name {
+            self.project = Reg::new(name, now.mark);
+        }
+
+        Ok(())
+    }
+
     /// A project is shown while it is not deleted, and after a deletion while it holds a
     /// day with entries the deleting device did not know (LF-61): deleting marks the days
     /// it knew, so a day that is shown now came later.

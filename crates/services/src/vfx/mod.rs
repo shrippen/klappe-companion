@@ -12,6 +12,7 @@ pub use companion_vfx::{Added, EntityKind, FieldEdit, FilterEdit, Kind, LensEdit
 pub use join::{JoinNotes, Offer, OfferKind};
 pub use parse::{entity_kind, field_kind, import_mode, level};
 pub use projects::{HomeView, ProjectItem, Resume};
+pub(crate) use transfer::AutoCopy;
 pub use transfer::{Export, ImportMode};
 pub use views::{
     DayItem, DayView, FieldDetail, FieldRow, FilterItem, KindView, LensItem, LensRow, NewSetupView,

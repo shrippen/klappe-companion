@@ -42,7 +42,7 @@ fn names_cannot_leave_the_folders() {
             "{name}"
         );
         assert!(
-            matches!(store.put_outbox(name, b"x"), Err(StoreError::Name(_))),
+            matches!(store.put_outbox_new(name, b"x"), Err(StoreError::Name(_))),
             "{name}"
         );
     }
@@ -51,7 +51,7 @@ fn names_cannot_leave_the_folders() {
 #[test]
 fn outbox_round_trip() {
     let (_dir, store) = store();
-    let path = store.put_outbox("export.zip", b"PK").unwrap();
+    let path = store.put_outbox_new("export.zip", b"PK").unwrap();
 
     assert!(path.ends_with("out/export.zip"));
     assert_eq!(store.read_outbox("export.zip").unwrap(), b"PK");
@@ -68,8 +68,56 @@ fn names_lists_the_documents_with_a_prefix_sorted() {
         store.save(name, &doc).unwrap();
     }
     std::fs::write(dir.path().join("data/project-c.yaml.tmp"), "half").unwrap();
-    store.put_outbox("project-out.yaml", b"x").unwrap();
+    store.put_outbox_new("project-out.yaml", b"x").unwrap();
 
     assert_eq!(store.names("project-").unwrap(), ["project-a", "project-b"]);
     assert!(store.names("none").unwrap().is_empty());
+}
+
+#[test]
+fn a_new_outbox_file_never_replaces_one() {
+    let (_dir, store) = store();
+
+    let a = store.put_outbox_new("b.json", b"1").unwrap();
+    let b = store.put_outbox_new("b.json", b"2").unwrap();
+    let c = store.put_outbox_new("b.json", b"3").unwrap();
+
+    assert_eq!(a.file_name().unwrap(), "b.json");
+    assert_eq!(b.file_name().unwrap(), "b-2.json");
+    assert_eq!(c.file_name().unwrap(), "b-3.json");
+    assert_eq!(std::fs::read(a).unwrap(), b"1");
+}
+
+#[test]
+fn safety_copies_are_listed_sorted_and_removed() {
+    let (_dir, store) = store();
+    assert!(store.auto_names().unwrap().is_empty());
+
+    store.put_auto("b", b"x").unwrap();
+    store.put_auto("a", b"x").unwrap();
+    assert_eq!(store.auto_names().unwrap(), ["a", "b"]);
+    assert!(store.names("").unwrap().is_empty());
+
+    store.remove_auto("a").unwrap();
+    store.remove_auto("a").unwrap();
+    assert_eq!(store.auto_names().unwrap(), ["b"]);
+}
+
+#[test]
+fn a_document_is_copied_to_the_safety_folder_byte_for_byte() {
+    let (dir, store) = store();
+    let bytes = b"schema: 5\nnot: [ours\n";
+    std::fs::write(dir.path().join("data/project-x.yaml"), bytes).unwrap();
+
+    store
+        .copy_to_auto("project-x", "unreadable-project-x.yaml")
+        .unwrap();
+
+    let copy = std::fs::read(dir.path().join("data/auto/unreadable-project-x.yaml")).unwrap();
+    assert_eq!(copy, bytes);
+    assert_eq!(
+        std::fs::read(dir.path().join("data/project-x.yaml")).unwrap(),
+        bytes
+    );
+    assert!(store.copy_to_auto("missing", "m.yaml").is_err());
 }

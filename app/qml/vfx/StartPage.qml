@@ -152,7 +152,8 @@ Kirigami.Page {
     padding: 0
     globalToolBarStyle: Kirigami.ApplicationHeaderStyle.None
     background: Rectangle { color: KanteStyle.backgroundColor }
-    property Item kanteScope: KanteScope { target: start }
+    // Shallow: a page sliding in is not swept (NF-08, 2.2 s -> 0.62 s on the Pixel 4).
+    property Item kanteScope: KanteScope { target: start; shallow: true }
 
     Connections {
         target: Vfx

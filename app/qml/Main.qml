@@ -112,7 +112,8 @@ Kirigami.ApplicationWindow {
         property: "opaqueSurfaces"
         value: true
     }
-    KanteWindowScope { window: root }
+    // Pages carry their own scopes: the window does not watch every item of a new page (NF-08).
+    KanteWindowScope { window: root; shallow: true }
 
     Connections {
         target: Vfx
