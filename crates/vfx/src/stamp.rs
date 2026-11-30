@@ -15,7 +15,6 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::error::VfxError;
 
 const FORMAT: &str = "%Y-%m-%dT%H:%M:%S%:z";
-const MINUTE_FORMAT: &str = "%Y-%m-%dT%H:%M";
 /// Length of `+01:00`.
 const OFFSET_TEXT: usize = 6;
 const SECS_PER_HOUR: i32 = 3600;
@@ -43,11 +42,6 @@ impl Stamp {
     /// Wall clock in the stored offset.
     pub fn local(&self) -> DateTime {
         self.at.to_zoned(TimeZone::fixed(self.offset)).datetime()
-    }
-
-    /// Local date and time to the minute, `2026-12-03T21:30`.
-    pub fn local_minute(&self) -> String {
-        self.local().strftime(MINUTE_FORMAT).to_string()
     }
 
     /// Seconds from `other` to `self`.

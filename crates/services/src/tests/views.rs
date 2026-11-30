@@ -1,166 +1,336 @@
-//! The views.
+//! What the pages get.
 
-use serde_json::json;
+use std::time::Instant;
 
 use super::*;
-use crate::vfx::EntityKind;
+use crate::vfx::{FieldEdit, Kind, Level};
 
-#[test]
-fn the_start_view_shows_the_newest_day_and_the_last_edited_setup() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, day, run, setup) = with_setup(&dir);
-    let other = session.add_setup(run).unwrap();
-    let take = session.add_take(setup).unwrap();
-    session
-        .patch(EntityKind::Take, take, json!({"useful": true}))
-        .unwrap();
-    drop(session);
-    let mut later = open_at(dir.path(), "2026-12-04T09:00:00+01:00");
-    let next_day = later.add_day("DT06").unwrap();
-    later
-        .patch(EntityKind::Setup, other, json!({"scene": "3"}))
-        .unwrap();
+/// A take with the 6.1 values; a second take of the same setup after it.
+fn filled(dir: &TempDir) -> (Session, Uuid, Uuid, Uuid) {
+    let (mut session, day, first) = with_take(dir);
+    let lens = session.add_lens("SIRUI 75 mm 1,33x").unwrap();
+    for (field, value) in [
+        ("iso", json!(800)),
+        ("kelvin", json!(3200)),
+        ("fps", json!(25)),
+        ("shutter", json!("180°")),
+        ("lens", json!(lens.to_string())),
+        ("aperture", json!(2.8)),
+        ("ring", json!("band")),
+    ] {
+        set(&mut session, EntityKind::Take, first, field, value);
+    }
+    let second = session.next_take(first).unwrap();
 
-    let view = later.start_view().unwrap();
+    (session, day, first, second)
+}
 
-    let shown = view.day.unwrap();
-    assert_eq!(shown.id, next_day);
-    assert_ne!(shown.id, day);
-    assert_eq!(view.last_setup, Some(other));
-    assert_eq!(later.day_view(day).unwrap().runs[0].setups.len(), 2);
+fn row<'a>(rows: &'a [crate::vfx::FieldRow], id: &str) -> &'a crate::vfx::FieldRow {
+    rows.iter().find(|r| r.id == id).unwrap()
 }
 
 #[test]
-fn the_start_view_of_an_empty_sheet_is_empty() {
+fn a_take_view_lists_the_visible_fields_with_texts_and_flags() {
     let dir = TempDir::new().unwrap();
+    let (mut session, _, first, second) = filled(&dir);
+    set(&mut session, EntityKind::Take, second, "aperture", json!(4));
 
-    let view = open(&dir).start_view().unwrap();
+    let view = session.take_view(second).unwrap();
 
-    assert!(view.day.is_none() && view.last_setup.is_none());
-}
-
-#[test]
-fn the_run_view_has_progress_texts_and_warnings() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, _, run, setup) = with_setup(&dir);
-    session.add_take(setup).unwrap();
-    session
-        .patch(
-            EntityKind::Run,
-            run,
-            json!({"scan": {"in_light": true, "time": "2026-12-03T10:00:00+01:00"}}),
-        )
-        .unwrap();
-
-    let view = session.run_view(run).unwrap();
-
-    let scan = &view.sections[0];
-    assert_eq!((scan.id.as_str(), scan.title.as_str()), ("scan", "Scan"));
-    assert_eq!((scan.done, scan.total, scan.complete), (1, 5, false));
-    assert_eq!(scan.points[0].field, Some("scan.in_light"));
-    assert_eq!(scan.points[0].text, "Scan im Licht des Drehs");
-    // Scan 10:00 and take 21:30: too far apart, and day against night.
-    assert_eq!(view.warnings.len(), 2);
-    assert!(view.warnings[0].text.starts_with("Scan in anderem Licht"));
-    assert!(view
-        .labels
+    let ids: Vec<_> = view.fields.iter().map(|f| f.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        [
+            "iso",
+            "kelvin",
+            "fps",
+            "shutter",
+            "lens",
+            "aperture",
+            "tripod",
+            "osmo",
+            "focus_start",
+            "focus_end",
+            "ring",
+            "pattern"
+        ]
+    );
+    assert_eq!(view.previous, Some(first));
+    assert_eq!(view.slate.take, 2);
+    let aperture = row(&view.fields, "aperture");
+    assert_eq!(
+        (aperture.label.as_str(), aperture.changed, aperture.gap),
+        ("Blende", true, false)
+    );
+    assert_eq!(aperture.value, Some(json!(4.0)));
+    assert!(!row(&view.fields, "iso").changed);
+    // Empty and required: a gap; empty and not required: none.
+    assert!(!row(&view.fields, "iso").gap);
+    assert!(!row(&view.fields, "tripod").gap);
+    let kelvin = row(&view.fields, "kelvin");
+    assert_eq!(kelvin.kind.unit.as_deref(), Some("K"));
+    assert!(kelvin.required);
+    let ring = row(&view.fields, "ring");
+    let options: Vec<_> = ring
+        .kind
+        .options
         .iter()
-        .any(|l| l.field == "scan.time" && l.text == "Uhrzeit des Scans"));
+        .map(|o| (o.value.as_str(), o.text.as_str()))
+        .collect();
+    assert_eq!(options, [("band", "Band"), ("graviert", "Gravur")]);
+    let lens = row(&view.fields, "lens");
+    assert_eq!(lens.kind.lenses.len(), 1);
+    assert_eq!(lens.kind.lenses[0].name, "SIRUI 75 mm 1,33x");
+    assert!(!view.incomplete);
 }
 
 #[test]
-fn the_setup_view_lists_gaps_takes_and_lenses() {
+fn a_take_view_shows_gaps_the_height_with_the_tripod_and_the_setup_answers() {
     let dir = TempDir::new().unwrap();
-    let (mut session, _, _, setup) = with_setup(&dir);
-    let take = session.add_take(setup).unwrap();
-    session
-        .patch(
-            EntityKind::Take,
-            take,
-            json!({"hero_clip": "A001", "clap_audible": true}),
-        )
-        .unwrap();
-    session.add_lens("Nikkor 35").unwrap();
+    let (mut session, _, first, _) = filled(&dir);
+    set(
+        &mut session,
+        EntityKind::Take,
+        first,
+        "iso",
+        serde_json::Value::Null,
+    );
+    assert!(session
+        .take_view(first)
+        .unwrap()
+        .fields
+        .iter()
+        .all(|f| f.id != "height"));
 
-    let view = session.setup_view(setup).unwrap();
+    set(&mut session, EntityKind::Take, first, "tripod", json!(true));
 
+    let view = session.take_view(first).unwrap();
+    assert!(row(&view.fields, "iso").gap);
+    assert!(row(&view.fields, "height").gap);
+    assert_eq!(row(&view.fields, "height").kind.unit.as_deref(), Some("cm"));
     assert!(view.incomplete);
-    assert!(view
-        .gaps
-        .iter()
-        .any(|g| g.text == "Objektiv" && g.place.starts_with('/')));
-    let row = &view.takes[0];
-    assert!(row.hero_clip && row.clap_audible && !row.osmo_clip && !row.useful);
-    assert_eq!(view.lenses.len(), 1);
-    let optics = view.choices.iter().find(|c| c.field == "optics").unwrap();
-    assert_eq!(optics.options[0].value, "spherical");
-    assert_eq!(optics.options[0].text, "Sphärisch");
-    assert_eq!(view.sections.len(), 4);
+    assert_eq!(view.setup_fields.len(), 1);
+    assert_eq!(view.setup_fields[0].label, "HDRI mitgenommen?");
+    assert_eq!(view.setup_fields[0].kind.name, "yes_no");
 }
 
 #[test]
-fn the_take_view_shows_only_its_own_points() {
+fn the_warnings_come_as_texts() {
     let dir = TempDir::new().unwrap();
-    let (mut session, _, _, setup) = with_setup(&dir);
-    let first = session.add_take(setup).unwrap();
-    session.add_take(setup).unwrap();
+    let (mut session, day, first, _) = filled(&dir);
+    let splat = session.add_splat(day).unwrap();
+    session
+        .set_splat_time(splat, "2026-12-03T18:00:00+01:00")
+        .unwrap();
+    session
+        .set_time(first, "2026-12-03T20:30:00+01:00")
+        .unwrap();
+    session.add_take(day, "12", "4", 1).unwrap();
 
     let view = session.take_view(first).unwrap();
 
-    assert_eq!(view.section.total, 4);
-    assert_eq!(view.setup_id, setup);
-    assert_eq!(view.data["name"], "Take1");
+    assert_eq!(view.warnings.len(), 3, "{:?}", view.warnings);
+    assert!(view.warnings.iter().any(|w| w.contains("Tag/Nacht")));
+    assert!(view.warnings.iter().any(|w| w.contains("doppelt")));
 }
 
 #[test]
-fn the_open_list_names_each_point_and_where_it_is() {
+fn the_new_setup_view_proposes_the_next_number_and_offers_the_lens() {
     let dir = TempDir::new().unwrap();
-    let (mut session, day, run, setup) = with_setup(&dir);
-    session
-        .patch(EntityKind::Run, run, json!({"name": "Saal"}))
+    let (session, _, _, second) = filled(&dir);
+
+    let view = session.new_setup_view(second).unwrap();
+
+    assert_eq!(view.proposed, "5");
+    assert_eq!(view.fields.len(), 1);
+    assert_eq!(view.fields[0].id, "hdri");
+    let lens = view.lens.unwrap();
+    assert_eq!(lens.id, "lens");
+    assert!(lens.value.is_some());
+}
+
+#[test]
+fn the_day_view_has_rows_and_counts() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, first, second) = filled(&dir);
+    let splat = session.add_splat(day).unwrap();
+    session.set_splat_room(splat, "Salon").unwrap();
+    // Take 2 lacks nothing; make it incomplete.
+    set(
+        &mut session,
+        EntityKind::Take,
+        second,
+        "fps",
+        serde_json::Value::Null,
+    );
+
+    let view = session.day_view(day).unwrap();
+
+    assert_eq!(
+        (view.take_count, view.splat_count, view.open_count),
+        (2, 1, 2)
+    );
+    assert_eq!(view.takes[0].id, first);
+    assert!(!view.takes[0].incomplete && view.takes[1].incomplete);
+    assert_eq!(view.splats[0].label, "S1");
+    assert!(view.splats[0].incomplete);
+    assert_eq!(session.day_list().len(), 1);
+}
+
+#[test]
+fn the_open_view_names_what_is_missing() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, _, second) = filled(&dir);
+    set(
+        &mut session,
+        EntityKind::Take,
+        second,
+        "fps",
+        serde_json::Value::Null,
+    );
+    session.add_splat(day).unwrap();
+
+    let view = session.open_view(day).unwrap();
+
+    assert_eq!(view.items.len(), 2);
+    assert_eq!(view.items[0].id, second);
+    assert_eq!(
+        (
+            view.items[0].place.as_str(),
+            view.items[0].missing.as_slice()
+        ),
+        ("12/4 T2", ["FPS".to_string()].as_slice())
+    );
+    assert_eq!(view.items[1].place, "S1");
+    assert_eq!(view.items[1].missing.len(), 5);
+    assert_eq!(view.items[1].missing[0], "Kalibriermuster liegt im Raum");
+}
+
+#[test]
+fn the_splat_view_shows_the_reminders() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, _) = with_take(&dir);
+    let splat = session.add_splat(day).unwrap();
+    set(
+        &mut session,
+        EntityKind::Splat,
+        splat,
+        "splat_osmo",
+        json!(true),
+    );
+
+    let view = session.splat_view(splat).unwrap();
+
+    assert_eq!(view.fields.len(), 5);
+    assert!(view.fields.iter().all(|f| f.kind.name == "check"));
+    assert!(!row(&view.fields, "splat_osmo").gap && row(&view.fields, "splat_nikon").gap);
+    assert!(view.incomplete);
+}
+
+#[test]
+fn the_template_and_field_views_name_everything() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, _) = with_take(&dir);
+    let field = session
+        .add_field(Level::Take, "Filter", Kind::Text)
         .unwrap();
     session
-        .patch(
-            EntityKind::Setup,
-            setup,
-            json!({"scene": "12", "number": "4"}),
+        .edit_field(
+            "iso",
+            FieldEdit {
+                enabled: Some(false),
+                ..FieldEdit::default()
+            },
         )
         .unwrap();
-    let take = session.add_take(setup).unwrap();
 
-    let list = session.open_list(day).unwrap();
+    let view = session.template_view(Level::Take);
 
-    assert!(list.iter().any(|i| i.id == run && i.place == "Saal"));
-    let clip = list
+    assert_eq!(view.title, "Take");
+    assert_eq!(view.fields.len(), 13 + 18 + 1);
+    let iso = view.fields.iter().find(|f| f.id == "iso").unwrap();
+    assert!(!iso.enabled && !iso.user);
+    let last = view.fields.last().unwrap();
+    assert_eq!(
+        (last.id.as_str(), last.label.as_str(), last.user),
+        (field.as_str(), "Filter", true)
+    );
+
+    let detail = session.field_view("height").unwrap();
+    assert_eq!(detail.label, "Kamerahöhe Objektivmitte");
+    assert_eq!(detail.condition.as_deref(), Some("tripod"));
+    assert_eq!(detail.export_key, "kamera.hoehe_cm");
+    assert!(detail
+        .condition_choices
         .iter()
-        .find(|i| i.id == take && i.text == "Hero-Clipname");
-    assert_eq!(clip.unwrap().place, "12/4 Take1");
-    assert_eq!(clip.unwrap().kind, EntityKind::Take);
+        .any(|c| c.value == "osmo" && c.text == "Osmo lief"));
+    assert!(detail.condition_choices.iter().all(|c| c.value != "height"));
+    assert!(session.field_view("nope").is_err());
 }
 
 #[test]
-fn the_language_switches_the_texts() {
+fn the_lens_list_has_the_optics_text() {
     let dir = TempDir::new().unwrap();
-    let (mut session, _, run, _) = with_setup(&dir);
+    let (mut session, _, _) = with_take(&dir);
+    let lens = session.add_lens("SIRUI").unwrap();
+    let edit = crate::vfx::LensEdit {
+        optics: Some(crate::vfx::Optics::Anamorphic133),
+        ..Default::default()
+    };
+    session.edit_lens(lens, edit).unwrap();
 
-    session.set_language(Language::English).unwrap();
+    let list = session.lens_list();
 
-    let view = session.run_view(run).unwrap();
     assert_eq!(
-        view.sections[0].points[0].text,
-        "Scan in the light of the shoot"
+        (list[0].optics.as_str(), list[0].optics_text.as_str()),
+        ("anamorphic133", "Anamorph 1,33x")
     );
 }
 
 #[test]
-fn the_lens_view_has_labels_and_choices() {
+fn the_day_fields_view_shows_enabled_day_fields_only() {
     let dir = TempDir::new().unwrap();
-    let mut session = open(&dir);
-    let lens = session.add_lens("SIRUI").unwrap();
+    let (mut session, day, _) = with_take(&dir);
+    assert!(session.day_fields(day).unwrap().is_empty());
 
-    let view = session.lens_view(lens).unwrap();
+    session
+        .edit_field(
+            "after_backup",
+            FieldEdit {
+                enabled: Some(true),
+                required: Some(true),
+                ..FieldEdit::default()
+            },
+        )
+        .unwrap();
 
-    assert_eq!(view.data["name"], "SIRUI");
-    assert_eq!(view.choices.len(), 3);
-    assert_eq!(session.lens_list()[0].name, "SIRUI");
+    let rows = session.day_fields(day).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert!(rows[0].gap);
+    assert!(session.day_view(day).unwrap().incomplete);
+}
+
+/// NF-08: a take view of a big day is cheap. Release builds are 10x faster than the
+/// bound, which is generous so a debug build passes and a slip to O(n²) does not.
+#[test]
+fn a_take_view_of_a_sheet_with_300_takes_is_cheap() {
+    const DEBUG_BOUND_MS: u128 = 50;
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, mut take) = with_take(&dir);
+    let mut n = 0;
+    while session.sheet().takes.len() < 300 {
+        n += 1;
+        take = session.next_take(take).unwrap();
+        if n % 30 == 0 {
+            take = session.new_setup(take, &n.to_string()).unwrap();
+        }
+    }
+    assert_eq!(session.sheet().takes.len(), 300);
+
+    let start = Instant::now();
+    let view = session.take_view(take).unwrap();
+    let ms = start.elapsed().as_millis();
+
+    assert!(!view.fields.is_empty());
+    assert!(ms < DEBUG_BOUND_MS, "take_view took {ms} ms");
 }

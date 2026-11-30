@@ -1,16 +1,14 @@
-use uuid::Uuid;
+//! take.yaml, splat.yaml, drehtag.yaml, JSON, CSV, ZIP, backup.
 
 use super::*;
 
-// ---- exports ----
-
 const SPEC_EXAMPLE: &str = r#"
-schema: 1
-take: Take3
-einstellung: {szene: "12", einstellung: "4", drehtag: "DT05", datum: "2026-12-03"}
+schema: 2
+klappe: {bild: "12", einstellung: "4", take: 3}
+drehtag: {name: "DT05", datum: "2026-12-03"}
+uhrzeit: "2026-12-03T22:13:00+01:00"
 hero:
-  datei: DSC_6531.MP4
-  farbraum: "N-Log N-Gamut"
+  datei: null                  # über die Klappe zugeordnet
   iso: 800
   weissabgleich_k: 3200
   fps: 25
@@ -22,77 +20,88 @@ objektiv:
   squeeze: 1.33
   blende: 2.8
 kamera:
-  bewegung: stativ
-  hoehe_cm: 142
+  stativ: true
+  hoehe_cm: 142                # nur bei Stativ, sonst null
 witness:
-  datei: CAM_20261203221500_0003_D.OSV
-  farbraum: "DJI D-Log M (gemessen)"
-fokusring:
-  art: band
-  durchmesser_mm: 78
-  strich_mm: 0.5
-  traeger: tape
-  osmo_objektiv: 1
-  notiz: ""
-muster: {von_s: 0.0, bis_s: 6.0}
-versatz_s: null
-vfx:
-  - {art: geist, frames: [450, 603], was: "Hand durchscheinend"}
-haken:
-  muster_nah_an_osmo: true
-  klappe_hoerbar: true
-  brauchbar: true
-hdri:
-  position: "Tischmitte"
-  hoehe_cm: 120
-  iso: 100
-  weissabgleich_k: 3200
-  belichtungszeiten_s: [0.0005, 0.002, 0.008, 0.033, 0.125, 0.5]
-  dateien: ["CAM_20261203220100_0001_D.JPG", "CAM_20261203220110_0006_D.JPG"]
-scan:
-  uhrzeit: "2026-12-03T21:30"
-  im_drehlicht: true
-  muster_im_scan: true
-notizen: ""
+  datei: null                  # über die Klappe zugeordnet
+  lief: true
+fokus: {start: "2,4 m", ende: "1,1 m"}
+fokusring: {art: "band"}       # band | graviert
+muster: {drin: true}
+einstellung_neu:               # Felder der Ebene „Neue Einstellung“ dieser Einstellung
+  hdri: true
 "#;
 
+const GOLDEN: &str = r#"schema: 2
+klappe:
+  bild: "12"
+  einstellung: "4"
+  take: 3
+drehtag:
+  name: "DT05"
+  datum: "2026-12-03"
+uhrzeit: "2026-12-03T22:13:00+01:00"
+hero:
+  datei: null
+  iso: 800
+  weissabgleich_k: 3200
+  fps: 25
+  shutter: "180°"
+objektiv:
+  name: "SIRUI 75 mm 1,33x"
+  brennweite_mm: 75
+  anamorph: true
+  squeeze: 1.33
+  blende: 2.8
+kamera:
+  stativ: true
+  hoehe_cm: 142
+witness:
+  datei: null
+  lief: true
+fokus:
+  start: "2,4 m"
+  ende: "1,1 m"
+fokusring:
+  art: "band"
+muster:
+  drin: true
+einstellung_neu:
+  hdri: true
+"#;
+
+type Yaml = serde_yaml_ng::Value;
+
+fn parse(text: &str) -> Yaml {
+    serde_yaml_ng::from_str(text).unwrap()
+}
+
 /// Every number as a float, so `75` and `75.0` compare equal.
-fn norm(v: serde_yaml_ng::Value) -> serde_yaml_ng::Value {
-    use serde_yaml_ng::Value;
+fn norm(v: Yaml) -> Yaml {
     match v {
-        Value::Number(n) => Value::Number(n.as_f64().unwrap().into()),
-        Value::Sequence(s) => Value::Sequence(s.into_iter().map(norm).collect()),
-        Value::Mapping(m) => Value::Mapping(m.into_iter().map(|(k, v)| (k, norm(v))).collect()),
+        Yaml::Number(n) => Yaml::Number(n.as_f64().unwrap().into()),
+        Yaml::Mapping(m) => Yaml::Mapping(m.into_iter().map(|(k, v)| (k, norm(v))).collect()),
         other => other,
     }
 }
 
 /// Key paths in file order.
-fn key_paths(v: &serde_yaml_ng::Value, prefix: &str, out: &mut Vec<String>) {
-    use serde_yaml_ng::Value;
-    match v {
-        Value::Mapping(m) => {
-            for (k, v) in m {
-                let path = format!("{prefix}/{}", k.as_str().unwrap());
-                out.push(path.clone());
-                key_paths(v, &path, out);
-            }
-        }
-        Value::Sequence(s) => {
-            for item in s {
-                key_paths(item, &format!("{prefix}[]"), out);
-            }
-        }
-        _ => {}
+fn key_paths(v: &Yaml, prefix: &str, out: &mut Vec<String>) {
+    let Yaml::Mapping(m) = v else {
+        return;
+    };
+    for (k, v) in m {
+        let path = format!("{prefix}/{}", k.as_str().unwrap());
+        out.push(path.clone());
+        key_paths(v, &path, out);
     }
 }
 
 #[test]
-fn take_yaml_is_the_schema_of_6_1() {
-    let (sheet, take) = spec_sheet();
-    let text = take_yaml(&sheet, take).unwrap();
-    let got: serde_yaml_ng::Value = serde_yaml_ng::from_str(&text).unwrap();
-    let want: serde_yaml_ng::Value = serde_yaml_ng::from_str(SPEC_EXAMPLE).unwrap();
+fn take_yaml_is_the_example_of_6_1_in_content_and_key_order() {
+    let (fx, take) = spec_sheet();
+    let got = parse(&take_yaml(&fx.sheet, take).unwrap());
+    let want = parse(SPEC_EXAMPLE);
     let (mut got_keys, mut want_keys) = (Vec::new(), Vec::new());
     key_paths(&got, "", &mut got_keys);
     key_paths(&want, "", &mut want_keys);
@@ -103,74 +112,314 @@ fn take_yaml_is_the_schema_of_6_1() {
 
 #[test]
 fn take_yaml_golden_text() {
-    let (sheet, take) = spec_sheet();
+    let (fx, take) = spec_sheet();
 
-    assert_eq!(take_yaml(&sheet, take).unwrap(), GOLDEN);
+    assert_eq!(take_yaml(&fx.sheet, take).unwrap(), GOLDEN);
 }
 
 #[test]
-fn take_yaml_spherical_and_empty_values_are_null() {
-    let (mut sheet, take) = spec_sheet();
-    sheet.lenses[0].optics = Some(Optik::Spherical);
-    let (setup, lens) = (sheet.setups[0].id, sheet.lenses[0].id);
-    sheet.apply_lens(setup, lens, at(STAMP_A)).unwrap();
-    sheet.setups[0].movement = Some(Bewegung::Hand);
-    sheet.setups[0].iso = None;
-    sheet.runs[0].scan.time = None;
-    let text = take_yaml(&sheet, take).unwrap();
-    let v: serde_yaml_ng::Value = serde_yaml_ng::from_str(&text).unwrap();
+fn take_yaml_spherical_hidden_and_empty_values() {
+    let (mut fx, take) = spec_sheet();
+    fx.sheet.lenses[0].optics = Optics::Spherical;
+    set(
+        &mut fx.sheet,
+        EntityKind::Take,
+        take,
+        "tripod",
+        json!(false),
+    );
+    set(&mut fx.sheet, EntityKind::Take, take, "iso", Json::Null);
+    set(&mut fx.sheet, EntityKind::Take, take, "osmo", Json::Null);
+    set(&mut fx.sheet, EntityKind::Take, take, "ring", Json::Null);
 
-    assert_eq!(v["objektiv"]["anamorph"], serde_yaml_ng::Value::Bool(false));
+    let text = take_yaml(&fx.sheet, take).unwrap();
+
+    let v = parse(&text);
+    assert_eq!(v["objektiv"]["anamorph"], Yaml::Bool(false));
     assert!(v["objektiv"]["squeeze"].is_null());
+    // The height has a value but its condition (tripod) is off: null.
     assert!(v["kamera"]["hoehe_cm"].is_null());
     assert!(v["hero"]["iso"].is_null());
-    assert!(v["scan"]["uhrzeit"].is_null());
-    assert!(text.contains("squeeze: null"));
+    assert!(v["fokusring"]["art"].is_null());
+    // An unticked check is false.
+    assert_eq!(v["witness"]["lief"], Yaml::Bool(false));
+    assert!(text.contains("  squeeze: null\n"));
 }
 
 #[test]
-fn csv_has_header_and_one_row_per_take() {
-    let fx = fixture();
-    let csv = takes_csv(&fx.sheet, fx.runs[0]).unwrap();
-    let lines: Vec<_> = csv.lines().collect();
-
-    assert_eq!(lines.len(), 1 + 6);
-    assert!(lines[0].starts_with("scene,setup,take,time,hero_clip,osmo_clip"));
-    assert!(lines[1].starts_with("12,4,Take1,2026-12-03T21:30:00+01:00,DSC_6529.MP4,CAM_"));
-    assert!(!csv.contains(';'));
-}
-
-#[test]
-fn csv_quotes_notes_with_commas_and_vfx_tasks() {
+fn an_empty_take_has_the_fixed_keys_and_nulls() {
     let mut fx = fixture();
-    fx.sheet.takes[0].notes = "a, \"b\"".to_string();
-    fx.sheet.takes[0].vfx = vec![VfxTask {
-        art: VfxArt::Ghost,
-        from_frame: Some(450),
-        to_frame: Some(603),
-        text: "Hand".to_string(),
-    }];
-    let csv = takes_csv(&fx.sheet, fx.runs[0]).unwrap();
+    let take = fx
+        .sheet
+        .add_take(fx.day, slate("1", "2", 3), at(STAMP_A))
+        .unwrap();
 
-    assert!(csv.contains(",geist 450-603 Hand,,\"a, \"\"b\"\"\"\n"));
+    let v = parse(&take_yaml(&fx.sheet, take).unwrap());
+
+    assert_eq!(v["schema"], Yaml::Number(2.into()));
+    assert_eq!(v["klappe"]["take"], Yaml::Number(3.into()));
+    assert_eq!(v["uhrzeit"].as_str(), Some(STAMP_A));
+    assert!(v["hero"]["datei"].is_null() && v["witness"]["datei"].is_null());
+    assert!(v["objektiv"]["name"].is_null());
+    assert!(v["einstellung_neu"]["hdri"].is_null());
 }
 
 #[test]
-fn json_holds_the_run_with_ids_and_timestamps() {
-    let fx = fixture();
-    let json = sheet_json(&fx.sheet, fx.runs[0]).unwrap();
-    let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+fn a_group_without_fields_goes_right_after_uhrzeit() {
+    let mut fx = fixture();
+    for field in ["iso", "kelvin", "fps", "shutter", "osmo"] {
+        let off = FieldEdit {
+            enabled: Some(false),
+            ..FieldEdit::default()
+        };
+        fx.sheet.edit_field(&id(field), off, at(STAMP_A)).unwrap();
+    }
+    let take = fx
+        .sheet
+        .add_take(fx.day, slate("1", "1", 1), at(STAMP_A))
+        .unwrap();
 
-    assert_eq!(v["schema"], 1);
-    assert_eq!(v["runs"].as_array().unwrap().len(), 1);
-    assert_eq!(v["setups"].as_array().unwrap().len(), 2);
-    assert_eq!(v["takes"].as_array().unwrap().len(), 6);
-    assert_eq!(v["lenses"].as_array().unwrap().len(), 2);
-    assert_eq!(v["days"][0]["name"], "DT05");
-    assert_eq!(v["runs"][0]["id"], fx.runs[0].to_string());
-    assert_eq!(v["runs"][0]["created"], STAMP_A);
-    assert_eq!(v["takes"][0]["hero_clip"], "DSC_6529.MP4");
-    assert!(restore(&json).is_ok());
+    let mut keys = Vec::new();
+    key_paths(&parse(&take_yaml(&fx.sheet, take).unwrap()), "", &mut keys);
+
+    assert_eq!(
+        keys[..10],
+        [
+            "/schema",
+            "/klappe",
+            "/klappe/bild",
+            "/klappe/einstellung",
+            "/klappe/take",
+            "/drehtag",
+            "/drehtag/name",
+            "/drehtag/datum",
+            "/uhrzeit",
+            "/hero"
+        ]
+    );
+    assert_eq!(keys[10], "/hero/datei");
+    assert_eq!(keys[11], "/witness");
+}
+
+#[test]
+fn new_setup_answers_are_written_into_every_take_of_the_setup() {
+    let (mut fx, take) = spec_sheet();
+    let second = fx.sheet.next_take(take, at(STAMP_A)).unwrap();
+
+    let v = parse(&take_yaml(&fx.sheet, second).unwrap());
+
+    assert_eq!(v["einstellung_neu"]["hdri"], Yaml::Bool(true));
+    assert_eq!(v["klappe"]["take"], Yaml::Number(4.into()));
+}
+
+#[test]
+fn switching_a_field_off_and_on_again_brings_the_value_back() {
+    let (mut fx, take) = spec_sheet();
+    let flip = |sheet: &mut Sheet, on: bool| {
+        let edit = FieldEdit {
+            enabled: Some(on),
+            ..FieldEdit::default()
+        };
+        sheet
+            .edit_field(&id("aperture"), edit, at(STAMP_A))
+            .unwrap();
+    };
+
+    flip(&mut fx.sheet, false);
+    let off = parse(&take_yaml(&fx.sheet, take).unwrap());
+    assert!(off["objektiv"]
+        .as_mapping()
+        .unwrap()
+        .get("blende")
+        .is_none());
+
+    flip(&mut fx.sheet, true);
+    let on = parse(&take_yaml(&fx.sheet, take).unwrap());
+    assert_eq!(on["objektiv"]["blende"].as_f64(), Some(2.8));
+}
+
+#[test]
+fn a_user_field_is_exported_at_its_key() {
+    let (mut fx, take) = spec_sheet();
+    let field = fx
+        .sheet
+        .add_field(Level::Take, "Filter", Kind::Text, at(STAMP_A))
+        .unwrap();
+    let edit = FieldEdit {
+        export_key: Some("filter.nd".to_string()),
+        ..FieldEdit::default()
+    };
+    fx.sheet.edit_field(&field, edit, at(STAMP_A)).unwrap();
+    set(
+        &mut fx.sheet,
+        EntityKind::Take,
+        take,
+        &field.0,
+        json!("ND 0.6"),
+    );
+
+    let text = take_yaml(&fx.sheet, take).unwrap();
+
+    assert!(text.contains("filter:\n  nd: \"ND 0.6\"\n"), "{text}");
+}
+
+#[test]
+fn numbers_use_a_point_and_whole_numbers_none() {
+    let (mut fx, take) = spec_sheet();
+    set(
+        &mut fx.sheet,
+        EntityKind::Take,
+        take,
+        "aperture",
+        json!(0.5),
+    );
+    set(&mut fx.sheet, EntityKind::Take, take, "fps", json!(23.976));
+
+    let text = take_yaml(&fx.sheet, take).unwrap();
+
+    assert!(text.contains("  blende: 0.5\n") && text.contains("  fps: 23.976\n"));
+    assert!(text.contains("  iso: 800\n"));
+}
+
+#[test]
+fn splat_yaml_is_6_2() {
+    let mut fx = fixture();
+    let splat = fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
+    fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
+    let third = fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
+    let edit = SplatEdit {
+        room: Some("Salon".to_string()),
+        light: Some("Nacht".to_string()),
+        time: Some(Some(at("2026-12-03T21:30:00+01:00"))),
+    };
+    fx.sheet.edit_splat(third, edit, at(STAMP_A)).unwrap();
+    for (field, on) in [
+        ("splat_pattern", true),
+        ("splat_colorcard", false),
+        ("splat_light", true),
+        ("splat_osmo", true),
+    ] {
+        set(&mut fx.sheet, EntityKind::Splat, third, field, json!(on));
+    }
+
+    let text = splat_yaml(&fx.sheet, third).unwrap();
+
+    let want = r#"schema: 2
+splat: "S3"
+drehtag:
+  name: "DT05"
+  datum: "2026-12-03"
+raum: "Salon"
+licht: "Nacht"
+uhrzeit: "2026-12-03T21:30:00+01:00"
+erinnerung:
+  kalibriermuster: true
+  farbtafel: false
+  licht_wie_dreh: true
+  osmo: true
+  nikon: false
+"#;
+    assert_eq!(text, want);
+    let blank = parse(&splat_yaml(&fx.sheet, splat).unwrap());
+    assert!(blank["uhrzeit"].is_null());
+    assert_eq!(blank["splat"].as_str(), Some("S1"));
+}
+
+#[test]
+fn drehtag_yaml_holds_the_enabled_day_fields() {
+    let mut fx = fixture();
+    let on = FieldEdit {
+        enabled: Some(true),
+        ..FieldEdit::default()
+    };
+    for field in ["after_backup", "after_clean_plate_clip"] {
+        fx.sheet
+            .edit_field(&id(field), on.clone(), at(STAMP_A))
+            .unwrap();
+    }
+    set(
+        &mut fx.sheet,
+        EntityKind::Day,
+        fx.day,
+        "after_backup",
+        json!(true),
+    );
+    set(
+        &mut fx.sheet,
+        EntityKind::Day,
+        fx.day,
+        "after_clean_plate_clip",
+        json!("no"),
+    );
+
+    let text = drehtag_yaml(&fx.sheet, fx.day).unwrap();
+
+    let want = r#"schema: 2
+drehtag:
+  name: "DT05"
+  datum: "2026-12-03"
+nachher:
+  sicherung: true
+  clean_plate_clip: "no"
+"#;
+    assert_eq!(text, want);
+}
+
+#[test]
+fn csv_has_a_column_per_enabled_take_field() {
+    let (mut fx, take) = spec_sheet();
+    set(
+        &mut fx.sheet,
+        EntityKind::Take,
+        take,
+        "focus_start",
+        json!("2,4 m, \"links\""),
+    );
+    fx.sheet.next_take(take, at(STAMP_A)).unwrap();
+
+    let csv = takes_csv(&fx.sheet, fx.day).unwrap();
+
+    let lines: Vec<_> = csv.lines().collect();
+    assert_eq!(
+        lines[0],
+        "bild,einstellung,take,uhrzeit,hero.iso,hero.weissabgleich_k,hero.fps,hero.shutter,objektiv,objektiv.blende,kamera.stativ,kamera.hoehe_cm,witness.lief,fokus.start,fokus.ende,fokusring.art,muster.drin,einstellung_neu.hdri"
+    );
+    assert_eq!(
+        lines[1],
+        format!("12,4,3,{TAKE_TIME},800,3200,25,180°,\"SIRUI 75 mm 1,33x\",2.8,true,142,true,\"2,4 m, \"\"links\"\"\",\"1,1 m\",band,true,true")
+    );
+    assert_eq!(lines.len(), 3, "header and two takes");
+}
+
+#[test]
+fn json_holds_the_day_with_template_lenses_and_answers() {
+    let (mut fx, _) = spec_sheet();
+    let other = fx.sheet.add_day("DT06", at(STAMP_A));
+    let elsewhere = fx
+        .sheet
+        .add_take(other, slate("1", "1", 1), at(STAMP_A))
+        .unwrap();
+    set(
+        &mut fx.sheet,
+        EntityKind::Take,
+        elsewhere,
+        "lens",
+        json!(fx.nikkor.to_string()),
+    );
+
+    let back = restore(&day_json(&fx.sheet, fx.day).unwrap()).unwrap();
+
+    assert_eq!(back.schema, SCHEMA);
+    assert_eq!(back.project, "Mythos Wartburg");
+    assert_eq!(back.template, fx.sheet.template);
+    assert_eq!(back.settings, fx.sheet.settings);
+    assert_eq!(
+        (back.days.len(), back.takes.len(), back.setups.len()),
+        (1, 1, 1)
+    );
+    // Only the lens the day uses.
+    assert_eq!(back.lenses.len(), 1);
+    assert_eq!(back.lenses[0].id, fx.sirui);
 }
 
 /// Entries of a stored ZIP, read back through the local headers.
@@ -190,271 +439,172 @@ fn unzip(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
     out
 }
 
-#[test]
-fn zip_has_the_tree_of_lf_70() {
-    let fx = fixture();
-    let zip = run_zip(&fx.sheet, fx.runs[0]).unwrap();
-    let names: Vec<_> = unzip(&zip).into_iter().map(|(n, _)| n).collect();
-
-    assert_eq!(names[0], "Saal_Nacht/Splat/Nikon/.keep");
-    assert_eq!(names[1], "Saal_Nacht/Splat/Osmo/.keep");
-    assert!(names.contains(&"Saal_Nacht/Takes/Take1/take.yaml".to_string()));
-    assert!(names.contains(&"Saal_Nacht/Takes/Take3/take.yaml".to_string()));
-    // Setup 5 repeats Take1..Take3: made unique by scene and setup.
-    assert!(names.contains(&"Saal_Nacht/Takes/Take1_12_5/take.yaml".to_string()));
-    assert!(names.contains(&"Saal_Nacht/datenblatt.json".to_string()));
-    assert!(names.contains(&"Saal_Nacht/takes.csv".to_string()));
-    assert_eq!(names.len(), 2 + 6 + 2);
-}
-
-#[test]
-fn acceptance_day_exports_8_takes_with_all_keys() {
-    let fx = fixture();
-    let (spec, _) = spec_sheet();
-    let (spec_take, _) = (spec.takes[0].id, ());
-    let want: serde_yaml_ng::Value = serde_yaml_ng::from_str(SPEC_EXAMPLE).unwrap();
-    let mut want_keys = Vec::new();
-    key_paths(&want, "", &mut want_keys);
-    let mut yamls = 0;
-
-    for run in fx.runs {
-        for (name, data) in unzip(&run_zip(&fx.sheet, run).unwrap()) {
-            if !name.ends_with("/take.yaml") {
-                continue;
-            }
-            yamls += 1;
-            let v: serde_yaml_ng::Value = serde_yaml_ng::from_slice(&data).unwrap();
-            let mut keys = Vec::new();
-            key_paths(&v, "", &mut keys);
-            // `vfx:` has no entries here, so its two inner keys are not in the file.
-            keys.extend(["/vfx[]/art", "/vfx[]/frames", "/vfx[]/was"].map(String::from));
-            keys.sort();
-            let mut expected = want_keys.clone();
-            expected.sort();
-            assert_eq!(keys, expected, "{name}");
-        }
+/// A day of 3 setups and 12 takes, two splats.
+pub(super) fn acceptance_day() -> Fx {
+    let (mut fx, first) = spec_sheet();
+    let mut last = first;
+    for _ in 0..3 {
+        last = fx.sheet.next_take(last, at(STAMP_A)).unwrap();
     }
-    let _ = spec_take;
+    for setup in ["5", "6"] {
+        let mut take = fx.sheet.new_setup(last, setup, at(STAMP_A)).unwrap();
+        for _ in 0..3 {
+            take = fx.sheet.next_take(take, at(STAMP_A)).unwrap();
+        }
+        last = take;
+    }
+    fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
+    fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
 
-    assert_eq!(yamls, 8);
+    fx
 }
 
 #[test]
-fn zip_of_unknown_run_is_an_error() {
+fn zip_has_the_tree_of_lf_60() {
+    let fx = acceptance_day();
+    assert_eq!(fx.sheet.takes.len(), 12);
+
+    let zip = day_zip(&fx.sheet, fx.day).unwrap();
+
+    let names: Vec<_> = unzip(&zip).into_iter().map(|(n, _)| n).collect();
+    assert_eq!(names[0], "DT05/Takes/12_4_T3/take.yaml");
+    assert!(names.contains(&"DT05/Takes/12_5_T1/take.yaml".to_string()));
+    assert!(names.contains(&"DT05/Takes/12_6_T4/take.yaml".to_string()));
+    assert!(names.contains(&"DT05/Splats/S1/splat.yaml".to_string()));
+    assert!(names.contains(&"DT05/Splats/S2/splat.yaml".to_string()));
+    for file in ["drehtag.yaml", "datenblatt.json", "takes.csv"] {
+        assert!(names.contains(&format!("DT05/{file}")), "{file}");
+    }
+    assert_eq!(names.len(), 12 + 2 + 3);
+}
+
+#[test]
+fn every_take_yaml_of_the_zip_has_the_fixed_keys() {
+    let fx = acceptance_day();
+
+    for (name, bytes) in unzip(&day_zip(&fx.sheet, fx.day).unwrap()) {
+        if !name.ends_with("take.yaml") {
+            continue;
+        }
+        let v = parse(std::str::from_utf8(&bytes).unwrap());
+        for key in ["schema", "klappe", "drehtag", "uhrzeit"] {
+            assert!(!v[key].is_null(), "{name}: {key}");
+        }
+        assert!(v["hero"]["datei"].is_null() && v["witness"]["datei"].is_null());
+    }
+}
+
+#[test]
+fn twin_slates_get_numbered_folders() {
+    let (mut fx, _) = spec_sheet();
+    fx.sheet
+        .add_take(fx.day, slate("12", "4", 3), at(STAMP_A))
+        .unwrap();
+    fx.sheet
+        .add_take(fx.day, slate("12", "4", 3), at(STAMP_A))
+        .unwrap();
+    // "12/4" and "12_4" are one name once cleaned.
+    fx.sheet
+        .add_take(fx.day, slate("12", "4/", 3), at(STAMP_A))
+        .unwrap();
+
+    let zip = day_zip(&fx.sheet, fx.day).unwrap();
+
+    let names: Vec<_> = unzip(&zip).into_iter().map(|(n, _)| n).collect();
+    for folder in ["12_4_T3", "12_4_T3_2", "12_4_T3_3", "12_4__T3"] {
+        let name = format!("DT05/Takes/{folder}/take.yaml");
+        assert!(names.contains(&name), "{name} in {names:?}");
+    }
+}
+
+#[test]
+fn folder_names_cannot_leave_the_tree() {
+    let (mut fx, take) = spec_sheet();
+    fx.sheet.days[0].name = "../DT:05".to_string();
+    fx.sheet
+        .set_slate(take, slate("..", "a/b", 1), at(STAMP_A))
+        .unwrap();
+
+    let zip = day_zip(&fx.sheet, fx.day).unwrap();
+
+    let names: Vec<_> = unzip(&zip).into_iter().map(|(n, _)| n).collect();
+    assert_eq!(day_folder(&fx.sheet.days[0]), "_DT_05");
+    assert!(names
+        .iter()
+        .all(|n| n.starts_with("_DT_05/") && !n.contains("..")));
+    assert!(names.contains(&"_DT_05/Takes/x_a_b_T1/take.yaml".to_string()));
+}
+
+#[test]
+fn zip_of_an_unknown_day_is_an_error() {
     let fx = fixture();
 
     assert!(matches!(
-        run_zip(&fx.sheet, Uuid::new_v4()),
+        day_zip(&fx.sheet, Uuid::new_v4()),
         Err(VfxError::NotFound { .. })
     ));
 }
 
-#[test]
-fn zip_folder_names_cannot_leave_the_tree() {
-    let mut fx = fixture();
-    fx.sheet.runs[0].name = "../x/y".to_string();
-    fx.sheet.takes[0].name = "a/b".to_string();
-    let names: Vec<_> = unzip(&run_zip(&fx.sheet, fx.runs[0]).unwrap())
-        .into_iter()
-        .map(|(n, _)| n)
-        .collect();
-
-    assert!(names.iter().all(|n| n.starts_with("_x_y/")));
-    assert!(names.contains(&"_x_y/Takes/a_b/take.yaml".to_string()));
-}
-
-#[test]
-fn sheet_survives_a_yaml_round_trip() {
-    let mut fx = fixture();
-    fx.sheet.setups[0].hero_profile = Some(Profil::Custom("Rec.709".to_string()));
-    fx.sheet.setups[1].hero_profile = Some(Profil::NLog);
-    fx.sheet.runs[0].scan.time = Some(at("2026-12-03T21:30:00-05:00"));
-    let yaml = serde_yaml_ng::to_string(&fx.sheet).unwrap();
-    let back: Sheet = serde_yaml_ng::from_str(&yaml).unwrap();
-
-    assert_eq!(back, fx.sheet);
-    assert!(yaml.contains("schema: 1"));
-    assert!(yaml.contains("scan_gap_h: 2.0"));
-}
-
-#[test]
-fn backup_round_trip_and_schema_check() {
-    let fx = fixture();
-    let json = backup_json(&fx.sheet).unwrap();
-
-    assert_eq!(restore(&json).unwrap(), fx.sheet);
-
-    let newer = json.replacen("\"schema\": 1", "\"schema\": 2", 1);
-
-    assert!(matches!(
-        restore(&newer),
-        Err(VfxError::SchemaTooNew { found: 2, max: 1 })
-    ));
-    assert!(matches!(restore("{}"), Err(VfxError::NoSchema)));
-    assert!(matches!(restore("nope"), Err(VfxError::Json(_))));
-}
-
-#[test]
-fn merge_adds_new_ids_and_newer_changes_win() {
-    let fx = fixture();
-    let mut theirs = fx.sheet.clone();
-    let mut mine = fx.sheet.clone();
-    let later = at("2026-12-04T09:00:00+01:00");
-    let earlier = at("2026-12-01T09:00:00+01:00");
-
-    theirs.runs[0].room = "newer".to_string();
-    theirs.runs[0].changed = later;
-    theirs.runs[1].room = "older".to_string();
-    theirs.runs[1].changed = earlier;
-    let extra = Lens::new("Extra", later);
-    let extra_id = extra.id;
-    theirs.lenses.push(extra);
-    mine.runs[1].changed = at(STAMP_A);
-
-    merge(&mut mine, theirs);
-
-    assert_eq!(mine.runs[0].room, "newer");
-    assert_eq!(mine.runs[1].room, "Saal");
-    assert!(mine.lens(extra_id).is_ok());
-    assert_eq!(mine.takes.len(), 8);
-    assert_eq!(mine.setups.len(), 3);
-}
-
-/// Not the comments and flow style of 6.1, but the same keys, order and values; strings quoted.
-const GOLDEN: &str = r#"schema: 1
-take: "Take3"
-einstellung:
-  szene: "12"
-  einstellung: "4"
-  drehtag: "DT05"
-  datum: "2026-12-03"
-hero:
-  datei: "DSC_6531.MP4"
-  farbraum: "N-Log N-Gamut"
-  iso: 800
-  weissabgleich_k: 3200
-  fps: 25.0
-  shutter: "180°"
-objektiv:
-  name: "SIRUI 75 mm 1,33x"
-  brennweite_mm: 75.0
-  anamorph: true
-  squeeze: 1.33
-  blende: 2.8
-kamera:
-  bewegung: "stativ"
-  hoehe_cm: 142.0
-witness:
-  datei: "CAM_20261203221500_0003_D.OSV"
-  farbraum: "DJI D-Log M (gemessen)"
-fokusring:
-  art: "band"
-  durchmesser_mm: 78.0
-  strich_mm: 0.5
-  traeger: "tape"
-  osmo_objektiv: 1
-  notiz: ""
-muster:
-  von_s: 0.0
-  bis_s: 6.0
-versatz_s: null
-vfx:
-- art: "geist"
-  frames:
-  - 450
-  - 603
-  was: "Hand durchscheinend"
-haken:
-  muster_nah_an_osmo: true
-  klappe_hoerbar: true
-  brauchbar: true
-hdri:
-  position: "Tischmitte"
-  hoehe_cm: 120.0
-  iso: 100
-  weissabgleich_k: 3200
-  belichtungszeiten_s:
-  - 0.0005
-  - 0.002
-  - 0.008
-  - 0.033
-  - 0.125
-  - 0.5
-  dateien:
-  - "CAM_20261203220100_0001_D.JPG"
-  - "CAM_20261203220110_0006_D.JPG"
-scan:
-  uhrzeit: "2026-12-03T21:30"
-  im_drehlicht: true
-  muster_im_scan: true
-notizen: ""
-"#;
-
-/// Writes take.yaml files and a ZIP into the directory of `EXPORT_DIR` for a check with
-/// PyYAML and `zipfile`: `EXPORT_DIR=<dir> cargo test -p companion-vfx -- --ignored`.
-/// `take.yaml` is the spec take, `lookalike-<n>.yaml` has free text YAML 1.1 misreads.
+/// Writes exports into `EXPORT_DIR` for a check with PyYAML and `zipfile`:
+/// `EXPORT_DIR=<dir> cargo test -p companion-vfx -- --ignored`. `take.yaml` is the spec
+/// take; `lookalike-<n>.yaml` has free text YAML 1.1 misreads.
 #[test]
 #[ignore = "writes files for the PyYAML check"]
 fn write_exports_for_python() {
     let dir = std::path::PathBuf::from(std::env::var("EXPORT_DIR").unwrap());
     std::fs::create_dir_all(&dir).unwrap();
-    let (mut sheet, take) = spec_sheet();
-    std::fs::write(dir.join("take.yaml"), take_yaml(&sheet, take).unwrap()).unwrap();
+    let (mut fx, take) = spec_sheet();
+    std::fs::write(dir.join("take.yaml"), take_yaml(&fx.sheet, take).unwrap()).unwrap();
 
     for (n, value) in LOOKALIKES.iter().enumerate() {
-        sheet.takes[0].notes = value.to_string();
-        sheet.setups[0].shutter = Some(value.to_string());
-        sheet.setups[0].number = value.to_string();
+        lookalike(&mut fx, take, value);
         let name = format!("lookalike-{n}.yaml");
-        std::fs::write(dir.join(name), take_yaml(&sheet, take).unwrap()).unwrap();
+        std::fs::write(dir.join(name), take_yaml(&fx.sheet, take).unwrap()).unwrap();
     }
 
-    sheet.takes[0].notes = "erste Zeile\ndatum: 2026-12-03 falsch".to_string();
-    sheet.setups[0].scene = "2026-12-03 \"Nacht\"".to_string();
-    std::fs::write(dir.join("hard.yaml"), take_yaml(&sheet, take).unwrap()).unwrap();
+    lookalike(&mut fx, take, "erste Zeile\ndatum: 2026-12-03 \"falsch\"");
+    std::fs::write(dir.join("hard.yaml"), take_yaml(&fx.sheet, take).unwrap()).unwrap();
 
-    let fx = fixture();
-    std::fs::write(dir.join("run.zip"), run_zip(&fx.sheet, fx.runs[0]).unwrap()).unwrap();
+    let day = acceptance_day();
+    std::fs::write(dir.join("day.zip"), day_zip(&day.sheet, day.day).unwrap()).unwrap();
 }
 
 /// Free text that YAML 1.1 loaders read as a bool, date, sexagesimal or int.
 const LOOKALIKES: [&str; 5] = ["no", "on", "2026-12-03", "1:30", "1_000"];
 
-#[test]
-fn multiline_note_round_trips() {
-    let (mut sheet, take) = spec_sheet();
-    let note = "erste Zeile\ndatum: 2026-12-03 falsch";
-    sheet.takes[0].notes = note.to_string();
-    let text = take_yaml(&sheet, take).unwrap();
-    let v: serde_yaml_ng::Value = serde_yaml_ng::from_str(&text).unwrap();
-
-    assert_eq!(v["notizen"].as_str(), Some(note));
-}
-
-#[test]
-fn scene_with_quotes_parses() {
-    let (mut sheet, take) = spec_sheet();
-    let scene = "2026-12-03 \"Nacht\"";
-    sheet.setups[0].scene = scene.to_string();
-    let text = take_yaml(&sheet, take).unwrap();
-    let v: serde_yaml_ng::Value = serde_yaml_ng::from_str(&text).unwrap();
-
-    assert_eq!(v["einstellung"]["szene"].as_str(), Some(scene));
+/// `text` as picture, setup, shutter and a free text field.
+fn lookalike(fx: &mut Fx, take: Uuid, text: &str) {
+    fx.sheet
+        .set_slate(take, slate(text, text, 3), at(STAMP_A))
+        .unwrap();
+    set(
+        &mut fx.sheet,
+        EntityKind::Take,
+        take,
+        "shutter",
+        json!(text),
+    );
+    set(
+        &mut fx.sheet,
+        EntityKind::Take,
+        take,
+        "focus_start",
+        json!(text),
+    );
 }
 
 #[test]
 fn lookalike_strings_are_double_quoted() {
     for value in LOOKALIKES {
-        let (mut sheet, take) = spec_sheet();
-        sheet.takes[0].notes = value.to_string();
-        sheet.setups[0].shutter = Some(value.to_string());
-        sheet.setups[0].number = value.to_string();
-        let text = take_yaml(&sheet, take).unwrap();
+        let (mut fx, take) = spec_sheet();
+        lookalike(&mut fx, take, value);
+        let text = take_yaml(&fx.sheet, take).unwrap();
 
         for line in [
-            format!("notizen: \"{value}\"\n"),
+            format!("  bild: \"{value}\"\n"),
+            format!("  einstellung: \"{value}\"\n"),
             format!("  shutter: \"{value}\"\n"),
-            format!("einstellung: \"{value}\"\n"),
+            format!("  start: \"{value}\"\n"),
         ] {
             assert!(text.contains(&line), "{value}: {line:?} missing in\n{text}");
         }
@@ -462,24 +612,32 @@ fn lookalike_strings_are_double_quoted() {
 }
 
 #[test]
-fn every_string_is_double_quoted() {
-    let (sheet, take) = spec_sheet();
-    let text = take_yaml(&sheet, take).unwrap();
+fn hard_text_round_trips() {
+    let (mut fx, take) = spec_sheet();
+    let note = "erste Zeile\ndatum: 2026-12-03 \"falsch\"\u{2028}Ende";
+    lookalike(&mut fx, take, note);
 
-    assert!(text.contains("  datum: \"2026-12-03\"\n"));
-    assert!(text.contains("  uhrzeit: \"2026-12-03T21:30\"\n"));
-    assert!(text.contains("take: \"Take3\"\n"));
+    let v = parse(&take_yaml(&fx.sheet, take).unwrap());
+
+    assert_eq!(v["fokus"]["start"].as_str(), Some(note));
+    assert_eq!(v["klappe"]["bild"].as_str(), Some(note));
 }
 
 #[test]
-fn run_folder_replaces_what_a_file_name_cannot_hold() {
-    let (mut sheet, _) = spec_sheet();
-    sheet.runs[0].name = "Saal:Nacht".to_string();
-    let names: Vec<_> = unzip(&run_zip(&sheet, sheet.runs[0].id).unwrap())
-        .into_iter()
-        .map(|(n, _)| n)
-        .collect();
+fn a_key_a_loader_would_misread_is_quoted() {
+    let (mut fx, take) = spec_sheet();
+    let field = fx
+        .sheet
+        .add_field(Level::Take, "Ja", Kind::Check, at(STAMP_A))
+        .unwrap();
+    let edit = FieldEdit {
+        export_key: Some("no.1".to_string()),
+        ..FieldEdit::default()
+    };
+    fx.sheet.edit_field(&field, edit, at(STAMP_A)).unwrap();
 
-    assert_eq!(run_folder(&sheet.runs[0]), "Saal_Nacht");
-    assert!(names.iter().all(|n| n.starts_with("Saal_Nacht/")));
+    let text = take_yaml(&fx.sheet, take).unwrap();
+
+    assert!(text.contains("\"no\":\n  \"1\": false\n"), "{text}");
+    assert!(parse(&text)["no"]["1"] == Yaml::Bool(false));
 }

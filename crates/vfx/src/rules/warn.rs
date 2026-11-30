@@ -1,4 +1,4 @@
-//! Scan light warning (LF-21). Never blocks; the UI shows the text for the key.
+//! The light warning of LF-32. Never blocks; the page shows the text for the key.
 
 use uuid::Uuid;
 
@@ -8,42 +8,37 @@ use crate::stamp::Stamp;
 
 const SECS_PER_HOUR: f64 = 3600.0;
 
-/// Why the scan may not match the take's light.
+/// Why the last splat may not match the take's light.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ScanWarning {
-    /// Scan and take are further apart than `Settings::scan_gap_h`.
+pub enum LightWarning {
+    /// Splat and take are further apart than `Settings::scan_gap_h`.
     GapTooLarge,
     /// One is inside the daylight window, the other is not.
     DayNightChange,
 }
 
-impl ScanWarning {
+impl LightWarning {
+    pub const ALL: [LightWarning; 2] = [LightWarning::GapTooLarge, LightWarning::DayNightChange];
+
     pub fn key(&self) -> &'static str {
         match self {
-            ScanWarning::GapTooLarge => "vfx.warn.scan_gap",
-            ScanWarning::DayNightChange => "vfx.warn.scan_day_night",
+            LightWarning::GapTooLarge => "vfx.warn.light_gap",
+            LightWarning::DayNightChange => "vfx.warn.light_day_night",
         }
     }
 }
 
-/// A warning about one take.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Warning {
-    pub take_id: Uuid,
-    pub kind: ScanWarning,
-}
-
 impl Settings {
-    /// Warnings for a scan taken at `scan` and a take at `take`; local time of each stamp's
-    /// own offset decides day or night.
-    pub fn scan_light(&self, scan: &Stamp, take: &Stamp) -> Vec<ScanWarning> {
+    /// Warnings for a splat at `splat` and a take at `take`; the local time of each
+    /// stamp's own offset decides day or night.
+    pub fn light(&self, splat: &Stamp, take: &Stamp) -> Vec<LightWarning> {
         let mut out = Vec::new();
-        let gap_secs = scan.secs_since(take).abs() as f64;
+        let gap_secs = take.secs_since(splat).abs() as f64;
         if gap_secs > self.scan_gap_h * SECS_PER_HOUR {
-            out.push(ScanWarning::GapTooLarge);
+            out.push(LightWarning::GapTooLarge);
         }
-        if self.is_day(scan) != self.is_day(take) {
-            out.push(ScanWarning::DayNightChange);
+        if self.is_day(splat) != self.is_day(take) {
+            out.push(LightWarning::DayNightChange);
         }
 
         out
@@ -61,23 +56,16 @@ impl Settings {
 }
 
 impl Sheet {
-    /// Warnings for every take of a run; none while the run has no scan time.
-    pub fn scan_warnings(&self, run_id: Uuid) -> Result<Vec<Warning>, VfxError> {
-        let Some(scan) = self.run(run_id)?.scan.time else {
-            return Ok(Vec::new());
-        };
+    /// Warnings for a take against the last splat of its day that has a time at or before
+    /// the take's; none without one.
+    pub fn light_warnings(&self, take_id: Uuid) -> Result<Vec<LightWarning>, VfxError> {
+        let take = self.take(take_id)?;
+        let last = self
+            .splats_of(take.day_id)
+            .filter_map(|s| s.time)
+            .filter(|t| *t <= take.time)
+            .max();
 
-        let mut out = Vec::new();
-        for setup in self.setups_of(run_id) {
-            for take in self.takes_of(setup.id) {
-                let kinds = self.settings.scan_light(&scan, &take.time);
-                out.extend(kinds.into_iter().map(|kind| Warning {
-                    take_id: take.id,
-                    kind,
-                }));
-            }
-        }
-
-        Ok(out)
+        Ok(last.map_or_else(Vec::new, |at| self.settings.light(&at, &take.time)))
     }
 }

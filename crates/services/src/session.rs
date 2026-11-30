@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use companion_store::Store;
-use companion_vfx::{Sheet, Stamp, VfxError, SCHEMA};
+use companion_vfx::{check_schema, Sheet, Stamp};
 use serde_yaml_ng::Value;
 
 use crate::clock::Clock;
@@ -88,19 +88,13 @@ impl Session {
     }
 }
 
-/// Reads the saved sheet; a newer schema than this app knows is refused before parsing.
+/// Reads the saved sheet; another schema than this app knows is refused before parsing.
 fn load(store: &Store) -> Result<Option<Sheet>, ServiceError> {
     let Some(doc) = store.load::<Value>(DOC)? else {
         return Ok(None);
     };
 
-    let found = doc
-        .get("schema")
-        .and_then(Value::as_u64)
-        .ok_or(VfxError::NoSchema)?;
-    if found > u64::from(SCHEMA) {
-        return Err(VfxError::SchemaTooNew { found, max: SCHEMA }.into());
-    }
+    check_schema(doc.get("schema").and_then(Value::as_u64))?;
 
     Ok(Some(serde_yaml_ng::from_value(doc)?))
 }

@@ -1,317 +1,367 @@
-//! The views: reads of the sheet turned into data ready to show, texts resolved.
+//! Views: the sheet turned into data ready to show, texts resolved.
 
-use companion_vfx::{gaps, open, progress, Entity, Kind, Point, Section, Sheet, Take};
-use serde::Serialize;
-use serde_json::Value;
+use companion_vfx::{
+    EntityKind, Field, FieldId, Gap, GapKind, Kind, Label, Level, Slate, Target, Values,
+};
 use uuid::Uuid;
 
-use super::labels::{self, Table};
 use super::views::{
-    DayView, GapView, LensItem, LensView, PointView, RunItem, RunView, SectionView, SettingsView,
-    SetupItem, SetupView, StartView, TakeRow, TakeView, WarningView,
+    DayItem, DayView, FieldDetail, FieldRow, KindView, LensItem, LensRow, NewSetupView, OpenItem,
+    OpenView, OptionView, SettingsView, SlateView, SplatRow, SplatView, TakeRow, TakeView,
+    TemplateRow, TemplateView,
 };
 use crate::error::ServiceError;
 use crate::session::Session;
 
-const RUN_SECTIONS: [Section; 3] = [Section::Scan, Section::Hdri, Section::AfterShoot];
-const SETUP_SECTIONS: [Section; 4] = [
-    Section::Rig,
-    Section::Witness,
-    Section::FocusRing,
-    Section::Takes,
-];
+const TIME_FORMAT: &str = "%H:%M";
+
+fn slate_view(slate: &Slate) -> SlateView {
+    SlateView {
+        picture: slate.picture.clone(),
+        setup: slate.setup.clone(),
+        take: slate.take,
+    }
+}
+
+fn gap_on(gaps: &[Gap], field: &FieldId) -> bool {
+    gaps.iter().any(|g| g.field.as_ref() == Some(field))
+}
 
 impl Session {
-    /// LF-02: the newest day with its runs and setups, and the setup edited last.
-    pub fn start_view(&self) -> Result<StartView, ServiceError> {
-        let sheet = self.sheet();
-        let newest = sheet.days.iter().max_by_key(|d| (d.date, d.created));
-        let day = newest.map(|d| self.day_view(d.id)).transpose()?;
+    fn label_text(&self, label: &Label) -> String {
+        match label {
+            Label::Key(key) => self.text(key).to_string(),
+            Label::Text(text) => text.clone(),
+        }
+    }
 
-        Ok(StartView {
-            project: sheet.project.clone(),
-            day,
-            last_setup: last_edited_setup(sheet),
-        })
+    fn kind_view(&self, kind: &Kind) -> KindView {
+        let mut view = KindView {
+            name: kind.name(),
+            text: self.text(kind.key()).to_string(),
+            unit: None,
+            options: Vec::new(),
+            lenses: Vec::new(),
+        };
+
+        match kind {
+            Kind::Number { unit } => view.unit = unit.clone(),
+            Kind::Choice { options } => {
+                view.options = options
+                    .iter()
+                    .map(|o| OptionView {
+                        value: o.value.clone(),
+                        text: self.label_text(&o.label),
+                    })
+                    .collect();
+            }
+            Kind::Lens => {
+                view.lenses = self
+                    .sheet()
+                    .lenses
+                    .iter()
+                    .map(|l| LensItem {
+                        id: l.id,
+                        name: l.name.clone(),
+                    })
+                    .collect();
+            }
+            _ => {}
+        }
+
+        view
+    }
+
+    fn row(&self, field: &Field, values: &Values, changed: &[FieldId], gaps: &[Gap]) -> FieldRow {
+        FieldRow {
+            id: field.id.0.clone(),
+            label: self.label_text(&field.label),
+            kind: self.kind_view(&field.kind),
+            value: values.get(&field.id).map(|v| v.to_json()),
+            changed: changed.contains(&field.id),
+            gap: gap_on(gaps, &field.id),
+            required: field.required,
+        }
+    }
+
+    /// The visible fields of a level as rows, in template order.
+    fn rows(
+        &self,
+        level: Level,
+        values: &Values,
+        changed: &[FieldId],
+        gaps: &[Gap],
+    ) -> Vec<FieldRow> {
+        let template = &self.sheet().template;
+
+        template
+            .visible(level, values)
+            .into_iter()
+            .map(|f| self.row(f, values, changed, gaps))
+            .collect()
+    }
+
+    pub fn day_list(&self) -> Vec<DayItem> {
+        self.sheet()
+            .days
+            .iter()
+            .map(|d| DayItem {
+                id: d.id,
+                name: d.name.clone(),
+                date: d.date.to_string(),
+            })
+            .collect()
     }
 
     pub fn day_view(&self, day: Uuid) -> Result<DayView, ServiceError> {
         let sheet = self.sheet();
-        let d = sheet.day(day)?;
-        let runs = sheet
-            .runs_of(day)
-            .map(|r| self.run_item(r.id))
-            .collect::<Result<_, _>>()?;
+        let record = sheet.day(day)?;
+        let incomplete =
+            |target| -> Result<bool, ServiceError> { Ok(!sheet.gaps(target)?.is_empty()) };
+
+        let mut takes = Vec::new();
+        for take in sheet.takes_of(day) {
+            takes.push(TakeRow {
+                id: take.id,
+                slate: slate_view(&take.slate),
+                time: take.time.to_string(),
+                incomplete: incomplete(Target::Take(take.id))?,
+            });
+        }
+        let mut splats = Vec::new();
+        for splat in sheet.splats_of(day) {
+            splats.push(SplatRow {
+                id: splat.id,
+                label: splat.label(),
+                room: splat.room.clone(),
+                incomplete: incomplete(Target::Splat(splat.id))?,
+            });
+        }
+
+        let day_open = incomplete(Target::Day(day))?;
+        let open_count = takes.iter().filter(|t| t.incomplete).count()
+            + splats.iter().filter(|s| s.incomplete).count()
+            + usize::from(day_open);
 
         Ok(DayView {
-            id: d.id,
-            name: d.name.clone(),
-            date: d.date.to_string(),
-            labels: self.labels(labels::DAY),
-            runs,
-        })
-    }
-
-    pub fn run_view(&self, run: Uuid) -> Result<RunView, ServiceError> {
-        let sheet = self.sheet();
-        let r = sheet.run(run)?;
-        let points = sheet.points_of_run(run)?;
-        let setups = sheet
-            .setups_of(run)
-            .map(|s| self.setup_item(s.id))
-            .collect::<Result<_, _>>()?;
-
-        Ok(RunView {
-            id: r.id,
-            day_id: r.day_id,
-            data: to_json(r)?,
-            labels: self.labels(labels::RUN),
-            sections: self.sections(&points, &RUN_SECTIONS, labels::RUN),
-            warnings: self.warnings(run, None)?,
-            setups,
-        })
-    }
-
-    pub fn setup_view(&self, setup: Uuid) -> Result<SetupView, ServiceError> {
-        let sheet = self.sheet();
-        let s = sheet.setup(setup)?;
-        let points = sheet.points_of_setup(setup)?;
-        let warned = self.warnings(s.run_id, None)?;
-        let takes = sheet
-            .takes_of(setup)
-            .map(|t| take_row(t, warned.iter().any(|w| w.take_id == t.id)))
-            .collect();
-        let gap_list = gaps(&points);
-
-        Ok(SetupView {
-            id: s.id,
-            run_id: s.run_id,
-            data: to_json(s)?,
-            labels: self.labels(labels::SETUP),
-            choices: self.setup_choices(),
-            sections: self.sections(&points, &SETUP_SECTIONS, labels::SETUP),
-            incomplete: !gap_list.is_empty(),
-            gaps: self.gap_views(&gap_list)?,
+            id: day,
+            name: record.name.clone(),
+            date: record.date.to_string(),
+            incomplete: day_open,
+            take_count: takes.len(),
+            splat_count: splats.len(),
             takes,
-            lenses: self.lens_list(),
+            splats,
+            open_count,
         })
     }
 
-    pub fn take_view(&self, take: Uuid) -> Result<TakeView, ServiceError> {
+    /// The fields of the day level (asked once per day).
+    pub fn day_fields(&self, day: Uuid) -> Result<Vec<FieldRow>, ServiceError> {
+        let values = &self.sheet().day(day)?.values;
+        let gaps = self.sheet().gaps(Target::Day(day))?;
+
+        Ok(self.rows(Level::Day, values, &[], &gaps))
+    }
+
+    pub fn take_view(&self, id: Uuid) -> Result<TakeView, ServiceError> {
         let sheet = self.sheet();
-        let t = sheet.take(take)?;
-        let setup = sheet.setup(t.setup_id)?;
-        let points: Vec<Point> = sheet
-            .points_of_setup(setup.id)?
-            .into_iter()
-            .filter(|p| p.target.id == take)
+        let take = sheet.take(id)?;
+        let answers = sheet.answers_of(take);
+        let empty = Values::new();
+        let setup_values = answers.map_or(&empty, |s| &s.values);
+
+        let changed = sheet.changed_fields(id)?;
+        let gaps = sheet.gaps(Target::Take(id))?;
+        let mut warnings: Vec<String> = sheet
+            .light_warnings(id)?
+            .iter()
+            .map(|w| self.text(w.key()).to_string())
             .collect();
-        let section = self.section(&points, Section::Takes, labels::TAKE);
+        if gaps.iter().any(|g| g.kind == GapKind::DuplicateSlate) {
+            warnings.push(self.text(GapKind::DUPLICATE_SLATE).to_string());
+        }
 
         Ok(TakeView {
-            id: t.id,
-            setup_id: t.setup_id,
-            data: to_json(t)?,
-            labels: self.labels(labels::TAKE),
-            choices: self.take_choices(),
-            section,
-            warnings: self.warnings(setup.run_id, Some(take))?,
+            id,
+            day_id: take.day_id,
+            slate: slate_view(&take.slate),
+            time: take.time.to_string(),
+            previous: sheet.previous_take(id)?.map(|t| t.id),
+            setup_id: answers.map(|s| s.id),
+            fields: self.rows(Level::Take, &take.values, &changed, &gaps),
+            setup_fields: self.rows(Level::NewSetup, setup_values, &[], &gaps),
+            incomplete: !gaps.is_empty(),
+            warnings,
         })
     }
 
-    /// LF-62: every open point of the day, each with where to jump.
-    pub fn open_list(&self, day: Uuid) -> Result<Vec<GapView>, ServiceError> {
-        let points = self.sheet().points_of_day(day)?;
+    /// The sheet shown before "Neue Einstellung" (LF-20).
+    pub fn new_setup_view(&self, take_id: Uuid) -> Result<NewSetupView, ServiceError> {
+        let sheet = self.sheet();
+        let take = sheet.take(take_id)?;
+        let empty = Values::new();
+        let lens = sheet
+            .template
+            .visible(Level::Take, &take.values)
+            .into_iter()
+            .find(|f| f.kind == Kind::Lens)
+            .map(|f| self.row(f, &take.values, &[], &[]));
 
-        self.gap_views(&open(&points))
+        Ok(NewSetupView {
+            take_id,
+            proposed: sheet.propose_setup(take_id)?,
+            fields: self.rows(Level::NewSetup, &empty, &[], &[]),
+            lens,
+        })
     }
 
-    /// LF-61: the required fields still open in the run, for the export dialog.
-    pub fn run_gaps(&self, run: Uuid) -> Result<Vec<GapView>, ServiceError> {
-        let points = self.sheet().points_of_run(run)?;
+    pub fn splat_view(&self, id: Uuid) -> Result<SplatView, ServiceError> {
+        let sheet = self.sheet();
+        let splat = sheet.splat(id)?;
+        let gaps = sheet.gaps(Target::Splat(id))?;
 
-        self.gap_views(&gaps(&points))
+        Ok(SplatView {
+            id,
+            day_id: splat.day_id,
+            label: splat.label(),
+            room: splat.room.clone(),
+            light: splat.light.clone(),
+            time: splat.time.map(|t| t.to_string()),
+            fields: self.rows(Level::Splat, &splat.values, &[], &gaps),
+            incomplete: !gaps.is_empty(),
+        })
     }
 
-    pub fn lens_list(&self) -> Vec<LensItem> {
+    /// LF-51: what is open on the day, as texts.
+    pub fn open_view(&self, day: Uuid) -> Result<OpenView, ServiceError> {
+        Ok(OpenView {
+            items: self.open_items(day)?,
+        })
+    }
+
+    pub(crate) fn open_items(&self, day: Uuid) -> Result<Vec<OpenItem>, ServiceError> {
+        let sheet = self.sheet();
+        let mut items = Vec::new();
+
+        for open in sheet.open(day)? {
+            let (kind, id, place) = match open.target {
+                Target::Day(id) => (EntityKind::Day, id, sheet.day(id)?.name.clone()),
+                Target::Take(id) => {
+                    let s = &sheet.take(id)?.slate;
+                    let place = format!("{}/{} T{}", s.picture, s.setup, s.take);
+                    (EntityKind::Take, id, place)
+                }
+                Target::Splat(id) => (EntityKind::Splat, id, sheet.splat(id)?.label()),
+            };
+            let missing = open.gaps.iter().map(|g| self.gap_text(g)).collect();
+            items.push(OpenItem {
+                kind,
+                id,
+                place,
+                missing,
+            });
+        }
+
+        Ok(items)
+    }
+
+    fn gap_text(&self, gap: &Gap) -> String {
+        let field = gap
+            .field
+            .as_ref()
+            .and_then(|id| self.sheet().template.field(id));
+
+        match field {
+            Some(f) => self.label_text(&f.label),
+            None => self.text(GapKind::DUPLICATE_SLATE).to_string(),
+        }
+    }
+
+    pub fn template_view(&self, level: Level) -> TemplateView {
+        let fields = self
+            .sheet()
+            .template
+            .of_level(level)
+            .into_iter()
+            .map(|f| TemplateRow {
+                id: f.id.0.clone(),
+                label: self.label_text(&f.label),
+                kind: f.kind.name(),
+                kind_text: self.text(f.kind.key()).to_string(),
+                enabled: f.enabled,
+                required: f.required,
+                carry: f.carry,
+                user: f.id.is_user(),
+            })
+            .collect();
+
+        TemplateView {
+            level,
+            title: self.text(level.key()).to_string(),
+            fields,
+        }
+    }
+
+    pub fn field_view(&self, id: &str) -> Result<FieldDetail, ServiceError> {
+        let template = &self.sheet().template;
+        let id = FieldId::new(id);
+        let field = template
+            .field(&id)
+            .ok_or_else(|| companion_vfx::VfxError::UnknownField(id.0.clone()))?;
+
+        let condition_choices = template
+            .of_level(field.level)
+            .into_iter()
+            .filter(|f| f.kind == Kind::Check && f.id != field.id)
+            .map(|f| OptionView {
+                value: f.id.0.clone(),
+                text: self.label_text(&f.label),
+            })
+            .collect();
+
+        Ok(FieldDetail {
+            id: id.0.clone(),
+            level: field.level,
+            label: self.label_text(&field.label),
+            user: id.is_user(),
+            kind: self.kind_view(&field.kind),
+            order: field.order,
+            enabled: field.enabled,
+            carry: field.carry,
+            required: field.required,
+            condition: field.condition.as_ref().map(|c| c.0.clone()),
+            condition_choices,
+            export_key: field.export_key.clone(),
+        })
+    }
+
+    pub fn lens_list(&self) -> Vec<LensRow> {
         self.sheet()
             .lenses
             .iter()
-            .map(|l| LensItem {
+            .map(|l| LensRow {
                 id: l.id,
                 name: l.name.clone(),
                 focal_mm: l.focal_mm,
+                optics: serde_json::to_value(l.optics)
+                    .ok()
+                    .and_then(|v| v.as_str().map(str::to_string))
+                    .unwrap_or_default(),
+                optics_text: self.text(l.optics.key()).to_string(),
+                squeeze: l.squeeze,
             })
             .collect()
     }
 
-    pub fn settings_view(&self) -> Result<SettingsView, ServiceError> {
+    pub fn settings_view(&self) -> SettingsView {
         let sheet = self.sheet();
 
-        Ok(SettingsView {
+        SettingsView {
             project: sheet.project.clone(),
-            data: to_json(&sheet.settings)?,
-            labels: self.labels(labels::SETTINGS),
-        })
-    }
-
-    pub fn lens_view(&self, lens: Uuid) -> Result<LensView, ServiceError> {
-        let l = self.sheet().lens(lens)?;
-
-        Ok(LensView {
-            id: l.id,
-            data: to_json(l)?,
-            labels: self.labels(labels::LENS),
-            choices: self.lens_choices(),
-        })
-    }
-
-    fn run_item(&self, run: Uuid) -> Result<RunItem, ServiceError> {
-        let sheet = self.sheet();
-        let r = sheet.run(run)?;
-        let setups = sheet
-            .setups_of(run)
-            .map(|s| self.setup_item(s.id))
-            .collect::<Result<_, _>>()?;
-
-        Ok(RunItem {
-            id: r.id,
-            name: r.name.clone(),
-            room: r.room.clone(),
-            setups,
-        })
-    }
-
-    fn setup_item(&self, setup: Uuid) -> Result<SetupItem, ServiceError> {
-        let sheet = self.sheet();
-        let s = sheet.setup(setup)?;
-        let points = sheet.points_of_setup(setup)?;
-
-        Ok(SetupItem {
-            id: s.id,
-            scene: s.scene.clone(),
-            number: s.number.clone(),
-            takes: sheet.takes_of(setup).count(),
-            incomplete: !gaps(&points).is_empty(),
-        })
-    }
-
-    /// Scan light warnings of a run, for one take or all.
-    fn warnings(&self, run: Uuid, take: Option<Uuid>) -> Result<Vec<WarningView>, ServiceError> {
-        let warnings = self.sheet().scan_warnings(run)?;
-
-        Ok(warnings
-            .into_iter()
-            .filter(|w| take.is_none_or(|t| t == w.take_id))
-            .map(|w| WarningView {
-                text: self.text(w.kind.key()).to_string(),
-                take_id: w.take_id,
-            })
-            .collect())
-    }
-
-    fn gap_views(&self, list: &[companion_vfx::Gap]) -> Result<Vec<GapView>, ServiceError> {
-        list.iter()
-            .map(|g| {
-                Ok(GapView {
-                    text: self.text(g.key).to_string(),
-                    kind: g.target.kind.into(),
-                    id: g.target.id,
-                    place: self.place(g.target.kind, g.target.id)?,
-                })
-            })
-            .collect()
-    }
-
-    /// Where an entity is, as a short name: the run's name, `12/4`, `12/4 Take2`.
-    fn place(&self, kind: Kind, id: Uuid) -> Result<String, ServiceError> {
-        let sheet = self.sheet();
-
-        Ok(match kind {
-            Kind::Day => sheet.day(id)?.name.clone(),
-            Kind::Run => sheet.run(id)?.name.clone(),
-            Kind::Setup => setup_place(sheet, id)?,
-            Kind::Take => {
-                let take = sheet.take(id)?;
-                format!("{} {}", setup_place(sheet, take.setup_id)?, take.name)
-            }
-        })
-    }
-
-    fn sections(&self, points: &[Point], which: &[Section], table: Table) -> Vec<SectionView> {
-        which
-            .iter()
-            .map(|s| self.section(points, *s, table))
-            .collect()
-    }
-
-    fn section(&self, points: &[Point], section: Section, table: Table) -> SectionView {
-        let count = progress(points, section);
-        let views = points
-            .iter()
-            .filter(|p| p.section == section)
-            .map(|p| PointView {
-                key: p.key,
-                text: self.text(p.key).to_string(),
-                done: p.done,
-                required: p.required,
-                field: labels::field_of(table, p.key),
-            })
-            .collect();
-
-        SectionView {
-            id: json_name(&section),
-            title: self.text(section.key()).to_string(),
-            done: count.done,
-            total: count.total,
-            complete: count.is_complete(),
-            points: views,
+            scan_gap_h: sheet.settings.scan_gap_h,
+            day_start: sheet.settings.day_start.strftime(TIME_FORMAT).to_string(),
+            day_end: sheet.settings.day_end.strftime(TIME_FORMAT).to_string(),
         }
     }
-}
-
-fn to_json<T: Serialize>(item: &T) -> Result<Value, ServiceError> {
-    Ok(serde_json::to_value(item)?)
-}
-
-/// The snake_case name an enum has in JSON.
-fn json_name<T: Serialize>(item: &T) -> String {
-    serde_json::to_value(item)
-        .ok()
-        .and_then(|v| v.as_str().map(str::to_string))
-        .unwrap_or_default()
-}
-
-fn setup_place(sheet: &Sheet, id: Uuid) -> Result<String, ServiceError> {
-    let setup = sheet.setup(id)?;
-
-    Ok(format!("{}/{}", setup.scene, setup.number))
-}
-
-fn take_row(take: &Take, warning: bool) -> TakeRow {
-    let filled = |clip: &Option<String>| clip.as_deref().is_some_and(|c| !c.trim().is_empty());
-
-    TakeRow {
-        id: take.id,
-        number: take.number,
-        name: take.name.clone(),
-        hero_clip: filled(&take.hero_clip),
-        osmo_clip: filled(&take.osmo_clip),
-        pattern_near: take.pattern_near,
-        clap_audible: take.clap_audible,
-        useful: take.useful,
-        warning,
-    }
-}
-
-/// The setup whose own fields or whose takes changed last.
-fn last_edited_setup(sheet: &Sheet) -> Option<Uuid> {
-    sheet
-        .setups
-        .iter()
-        .max_by_key(|s| {
-            let takes = sheet.takes_of(s.id).map(Entity::changed).max();
-            takes.map_or(s.changed, |t| t.max(s.changed))
-        })
-        .map(|s| s.id)
 }

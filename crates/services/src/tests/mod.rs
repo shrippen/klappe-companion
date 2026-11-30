@@ -3,8 +3,11 @@
 use std::path::Path;
 
 use companion_vfx::Stamp;
+use serde_json::json;
 use tempfile::TempDir;
+use uuid::Uuid;
 
+use crate::vfx::EntityKind;
 use crate::{Clock, Language, Session};
 
 mod catalogue;
@@ -37,12 +40,15 @@ fn open(dir: &TempDir) -> Session {
     open_at(dir.path(), NOW)
 }
 
-/// A session with one day, run and setup.
-fn with_setup(dir: &TempDir) -> (Session, uuid::Uuid, uuid::Uuid, uuid::Uuid) {
+/// A session with one day and one take 12 / 4 / 1.
+fn with_take(dir: &TempDir) -> (Session, Uuid, Uuid) {
     let mut session = open(dir);
     let day = session.add_day("DT05").unwrap();
-    let run = session.add_run(day).unwrap();
-    let setup = session.add_setup(run).unwrap();
+    let take = session.add_take(day, "12", "4", 1).unwrap();
 
-    (session, day, run, setup)
+    (session, day, take)
+}
+
+fn set(session: &mut Session, kind: EntityKind, id: Uuid, field: &str, value: serde_json::Value) {
+    session.set_value(kind, id, field, value).unwrap();
 }

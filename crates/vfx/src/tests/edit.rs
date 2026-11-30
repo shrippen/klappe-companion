@@ -1,67 +1,324 @@
-//! Creating and deleting entities.
-
-use std::collections::HashSet;
+//! Values, template, lens list, splats, deleting.
 
 use super::*;
 
 #[test]
-fn new_setup_takes_scene_and_next_number() {
-    let mut fx = fixture();
-    let now = at(STAMP_A);
+fn a_value_of_the_wrong_type_is_refused_and_changes_nothing() {
+    let (mut fx, take) = spec_sheet();
+    let before = fx.sheet.clone();
+    let bad = [
+        ("iso", json!("fast")),
+        ("tripod", json!(1)),
+        ("shutter", json!(180)),
+        ("ring", json!("gold")),
+        ("lens", json!("not-a-uuid")),
+        ("lens", json!(Uuid::new_v4().to_string())),
+        ("nope", json!(1)),
+        // A new-setup field on a take.
+        ("hdri", json!(true)),
+    ];
 
-    let id = fx.sheet.new_setup(fx.runs[0], now).unwrap();
-    let setup = fx.sheet.setup(id).unwrap();
-
-    assert_eq!((setup.scene.as_str(), setup.number.as_str()), ("12", "6"));
-    assert!(fx.sheet.new_setup(Uuid::new_v4(), now).is_err());
+    for (field, value) in bad {
+        let done = fx
+            .sheet
+            .set_value(EntityKind::Take, take, &id(field), &value, at(TAKE_TIME));
+        assert!(done.is_err(), "{field} = {value}");
+    }
+    let done = fx.sheet.set_value(
+        EntityKind::Lens,
+        fx.sirui,
+        &id("iso"),
+        &json!(1),
+        at(TAKE_TIME),
+    );
+    assert!(matches!(done, Err(VfxError::NoValues)));
+    assert_eq!(fx.sheet, before);
 }
 
 #[test]
-fn add_take_counts_from_one() {
-    let mut fx = fixture();
-    let now = at(STAMP_A);
-    let setup = fx.sheet.new_setup(fx.runs[1], now).unwrap();
+fn null_and_empty_text_clear_a_value() {
+    let (mut fx, take) = spec_sheet();
 
-    let first = fx.sheet.add_take(setup, now).unwrap();
-    let second = fx.sheet.add_take(setup, now).unwrap();
+    set(&mut fx.sheet, EntityKind::Take, take, "iso", Json::Null);
+    set(
+        &mut fx.sheet,
+        EntityKind::Take,
+        take,
+        "shutter",
+        json!("  "),
+    );
 
-    assert_eq!(fx.sheet.take(first).unwrap().number, 1);
-    assert_eq!(fx.sheet.take(second).unwrap().number, 2);
-    assert_eq!(fx.sheet.take(second).unwrap().name, "Take2");
+    let values = &fx.sheet.take(take).unwrap().values;
+    assert!(!values.contains_key(&id("iso")) && !values.contains_key(&id("shutter")));
 }
 
 #[test]
-fn removing_a_run_takes_setups_and_takes_with_it() {
+fn a_value_edit_stamps_the_entity() {
+    let (mut fx, take) = spec_sheet();
+    let later = at("2026-12-03T23:00:00+01:00");
+
+    let field = id("fps");
+    fx.sheet
+        .set_value(EntityKind::Take, take, &field, &json!(24), later)
+        .unwrap();
+
+    assert_eq!(fx.sheet.take(take).unwrap().changed, later);
+}
+
+#[test]
+fn a_switched_off_field_keeps_its_value() {
+    let (mut fx, take) = spec_sheet();
+    let off = FieldEdit {
+        enabled: Some(false),
+        ..FieldEdit::default()
+    };
+    fx.sheet.edit_field(&id("iso"), off, at(STAMP_A)).unwrap();
+    assert!(fx.sheet.gaps(Target::Take(take)).unwrap().is_empty());
+
+    let on = FieldEdit {
+        enabled: Some(true),
+        ..FieldEdit::default()
+    };
+    fx.sheet.edit_field(&id("iso"), on, at(STAMP_A)).unwrap();
+
+    let value = fx.sheet.take(take).unwrap().values.get(&id("iso"));
+    assert_eq!(value, Some(&Value::Number(800.0)));
+}
+
+#[test]
+fn user_fields_are_added_edited_and_removed_with_their_values() {
+    let (mut fx, take) = spec_sheet();
+    let field = fx
+        .sheet
+        .add_field(Level::Take, "Filter", Kind::Text, at(STAMP_A))
+        .unwrap();
+    assert!(field.is_user());
+    let order = |s: &Sheet| s.template.field(&field).unwrap().order;
+    // Standard orders go in steps of 10, 30 take fields: the new one is after them.
+    assert!(order(&fx.sheet) > 300);
+
+    set(
+        &mut fx.sheet,
+        EntityKind::Take,
+        take,
+        &field.0,
+        json!("ND 0.6"),
+    );
+    let edit = FieldEdit {
+        label: Some("ND-Filter".to_string()),
+        export_key: Some("filter.nd".to_string()),
+        ..FieldEdit::default()
+    };
+    fx.sheet.edit_field(&field, edit, at(STAMP_A)).unwrap();
+    let got = fx.sheet.template.field(&field).unwrap();
+    assert_eq!(got.label, Label::Text("ND-Filter".to_string()));
+    assert_eq!(got.export_key, "filter.nd");
+
+    fx.sheet.remove_field(&field, at(STAMP_A)).unwrap();
+    assert!(fx.sheet.template.field(&field).is_none());
+    assert!(!fx.sheet.take(take).unwrap().values.contains_key(&field));
+}
+
+#[test]
+fn a_standard_field_cannot_be_removed_or_retyped() {
     let mut fx = fixture();
 
-    fx.sheet.remove(Kind::Run, fx.runs[0]).unwrap();
+    let removed = fx.sheet.remove_field(&id("iso"), at(STAMP_A));
+    assert!(matches!(removed, Err(VfxError::StandardField(_))));
+    let retype = FieldEdit {
+        kind: Some(Kind::Text),
+        ..FieldEdit::default()
+    };
+    let retyped = fx.sheet.edit_field(&id("iso"), retype, at(STAMP_A));
+    assert!(matches!(retyped, Err(VfxError::StandardField(_))));
+}
 
-    assert_eq!(fx.sheet.runs.len(), 1);
+#[test]
+fn export_keys_may_not_clash() {
+    let mut fx = fixture();
+    let before = fx.sheet.template.clone();
+    let key = |k: &str| FieldEdit {
+        export_key: Some(k.to_string()),
+        ..FieldEdit::default()
+    };
+
+    // Same key as fps; below a leaf (`hero.iso.x`); a group over a leaf (`hero`); under
+    // the lens key a lens writes itself; the app's own keys; an empty part.
+    for bad in [
+        "hero.fps",
+        "hero.iso.x",
+        "hero",
+        "objektiv.name",
+        "klappe",
+        "hero.datei",
+        "a..b",
+        "",
+    ] {
+        let done = fx.sheet.edit_field(&id("kelvin"), key(bad), at(STAMP_A));
+        assert!(matches!(done, Err(VfxError::BadKey(_))), "{bad:?}");
+    }
+    assert_eq!(fx.sheet.template, before);
+
+    // `objektiv.blende` beside the lens is how the standard does it.
+    fx.sheet
+        .edit_field(&id("kelvin"), key("objektiv.kelvin"), at(STAMP_A))
+        .unwrap();
+}
+
+#[test]
+fn a_switched_off_field_does_not_block_its_key() {
+    let mut fx = fixture();
+    let off = FieldEdit {
+        enabled: Some(false),
+        ..FieldEdit::default()
+    };
+    fx.sheet.edit_field(&id("fps"), off, at(STAMP_A)).unwrap();
+    let key = FieldEdit {
+        export_key: Some("hero.fps".to_string()),
+        ..FieldEdit::default()
+    };
+
+    fx.sheet
+        .edit_field(&id("kelvin"), key, at(STAMP_A))
+        .unwrap();
+
+    let on = FieldEdit {
+        enabled: Some(true),
+        ..FieldEdit::default()
+    };
+    assert!(fx.sheet.edit_field(&id("fps"), on, at(STAMP_A)).is_err());
+}
+
+#[test]
+fn a_condition_must_be_a_check_of_the_same_level() {
+    let mut fx = fixture();
+    let cond = |c: &str| FieldEdit {
+        condition: Some(Some(id(c))),
+        ..FieldEdit::default()
+    };
+
+    for bad in ["iso", "hdri", "nope", "kelvin"] {
+        let done = fx.sheet.edit_field(&id("kelvin"), cond(bad), at(STAMP_A));
+        assert!(matches!(done, Err(VfxError::BadCondition(_))), "{bad}");
+    }
+    fx.sheet
+        .edit_field(&id("kelvin"), cond("osmo"), at(STAMP_A))
+        .unwrap();
+    let clear = FieldEdit {
+        condition: Some(None),
+        ..FieldEdit::default()
+    };
+    fx.sheet
+        .edit_field(&id("kelvin"), clear, at(STAMP_A))
+        .unwrap();
+    assert!(fx
+        .sheet
+        .template
+        .field(&id("kelvin"))
+        .unwrap()
+        .condition
+        .is_none());
+}
+
+#[test]
+fn a_template_edit_is_stamped() {
+    let mut fx = fixture();
+    assert!(fx.sheet.template.changed.is_none());
+
+    fx.sheet
+        .add_field(Level::Splat, "Notiz", Kind::Text, at(TAKE_TIME))
+        .unwrap();
+
+    assert_eq!(fx.sheet.template.changed, Some(at(TAKE_TIME)));
+}
+
+#[test]
+fn splats_count_per_day_and_do_not_reuse_numbers() {
+    let mut fx = fixture();
+    let other = fx.sheet.add_day("DT06", at(STAMP_A));
+    let s1 = fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
+    fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
+    let first_of_other = fx.sheet.add_splat(other, at(STAMP_A)).unwrap();
+
+    fx.sheet.remove(EntityKind::Splat, s1).unwrap();
+    let s3 = fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
+
+    assert_eq!(fx.sheet.splat(first_of_other).unwrap().label(), "S1");
+    assert_eq!(fx.sheet.splat(s3).unwrap().label(), "S3");
+}
+
+#[test]
+fn deleting_a_day_takes_everything_of_it_along() {
+    let (mut fx, _) = spec_sheet();
+    let other = fx.sheet.add_day("DT06", at(STAMP_A));
+    fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
+    let kept = fx
+        .sheet
+        .add_take(other, slate("1", "1", 1), at(STAMP_A))
+        .unwrap();
+
+    fx.sheet.remove(EntityKind::Day, fx.day).unwrap();
+
+    assert_eq!(fx.sheet.days.len(), 1);
+    assert_eq!(fx.sheet.takes.len(), 1);
+    assert_eq!(fx.sheet.takes[0].id, kept);
+    assert!(fx.sheet.splats.is_empty());
     assert_eq!(fx.sheet.setups.len(), 1);
-    assert_eq!(fx.sheet.takes.len(), 2);
-    let setups: HashSet<_> = fx.sheet.setups.iter().map(|s| s.id).collect();
-    assert!(fx.sheet.takes.iter().all(|t| setups.contains(&t.setup_id)));
 }
 
 #[test]
-fn removing_a_day_empties_the_sheet_below_it() {
-    let mut fx = fixture();
+fn deleting_a_lens_clears_it_from_the_values() {
+    let (mut fx, take) = spec_sheet();
 
-    fx.sheet.remove(Kind::Day, fx.day).unwrap();
-
-    assert!(fx.sheet.days.is_empty() && fx.sheet.runs.is_empty());
-    assert!(fx.sheet.setups.is_empty() && fx.sheet.takes.is_empty());
-    assert!(fx.sheet.remove(Kind::Day, fx.day).is_err());
-}
-
-#[test]
-fn removing_a_lens_unlinks_its_setups() {
-    let mut fx = fixture();
-
-    fx.sheet.remove_lens(fx.lenses[0], at(STAMP_A)).unwrap();
+    fx.sheet.remove(EntityKind::Lens, fx.sirui).unwrap();
 
     assert_eq!(fx.sheet.lenses.len(), 1);
-    assert_eq!(fx.sheet.setup(fx.setups[0]).unwrap().lens_id, None);
-    assert_eq!(fx.sheet.setup(fx.setups[0]).unwrap().focal_mm, Some(75.0));
-    assert!(fx.sheet.setup(fx.setups[1]).unwrap().lens_id.is_some());
+    assert!(!fx
+        .sheet
+        .take(take)
+        .unwrap()
+        .values
+        .contains_key(&id("lens")));
+    assert_eq!(fx.sheet.lens(fx.nikkor).unwrap().name, "Nikkor 35 mm");
+}
+
+#[test]
+fn set_slate_makes_the_answers_of_the_new_setup() {
+    let (mut fx, take) = spec_sheet();
+
+    fx.sheet
+        .set_slate(take, slate("13", "1", 1), at(STAMP_A))
+        .unwrap();
+
+    assert_eq!(fx.sheet.take(take).unwrap().slate, slate("13", "1", 1));
+    assert!(fx.sheet.answers_of(fx.sheet.take(take).unwrap()).is_some());
+}
+
+#[test]
+fn an_unknown_day_or_take_is_not_found() {
+    let mut fx = fixture();
+    let nobody = Uuid::new_v4();
+
+    assert!(fx
+        .sheet
+        .add_take(nobody, slate("1", "1", 1), at(STAMP_A))
+        .is_err());
+    assert!(fx.sheet.add_splat(nobody, at(STAMP_A)).is_err());
+    assert!(fx.sheet.next_take(nobody, at(STAMP_A)).is_err());
+    assert!(fx.sheet.remove(EntityKind::Take, nobody).is_err());
+}
+
+#[test]
+fn the_standard_template_is_consistent_and_complete() {
+    let template = Template::standard();
+
+    template.check().unwrap();
+    // 13 + 18 version-1 take fields, 1 + 14 new setup, 5 splat, 4 day.
+    let count = |level| template.of_level(level).len();
+    assert_eq!(count(Level::Take), 13 + 18);
+    assert_eq!(count(Level::NewSetup), 1 + 14);
+    assert_eq!(count(Level::Splat), 5);
+    assert_eq!(count(Level::Day), 4);
+    let on = template.fields.iter().filter(|f| f.enabled).count();
+    assert_eq!(on, 13 + 1 + 5);
 }

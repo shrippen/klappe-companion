@@ -100,7 +100,7 @@ A change that needs more places than listed is a finding for the audit.
 - The bridge holds `AppInfo` alone and does not call `services/` yet; the shell shows no
   module list, and `app/platform/`, `app/android/`, the pages and `scripts/sync-kante.sh`
   are not built yet. The pages PR closes this.
-- `vfx/` and `services/` still implement Fassung 1 of the Lastenheft (runs, clip names, fixed
-  fields); the field-template PR replaces them.
+- `vfx/` has backup and restore but no merge yet; an import replaces all data. The merge PR
+  closes this.
 - `services/` does not write into a Klappe project yet (`src/vfx/klappe.rs` and Klappe's
   crates as dependencies are missing).

@@ -1,38 +1,16 @@
-//! What the pages get: plain data ready to show, serialized to JSON by the bridge.
-//! `data` is the entity as stored (field path -> value); `labels` name its fields.
+//! What the pages get: plain data with the texts resolved, serialized to JSON by the
+//! bridge. Values are plain JSON: bool, text, number, choice value, lens id, ISO time.
 
+use companion_vfx::{EntityKind, Level};
 use serde::Serialize;
 use serde_json::Value;
 use uuid::Uuid;
 
-use super::EntityKind;
-
-/// A checklist point with its text.
 #[derive(Debug, Serialize)]
-pub struct PointView {
-    pub key: &'static str,
-    pub text: String,
-    pub done: bool,
-    pub required: bool,
-    /// The field to patch when the point is a check mark or an input.
-    pub field: Option<&'static str>,
-}
-
-/// One section with its progress (LF-60): "4/6", complete or open.
-#[derive(Debug, Serialize)]
-pub struct SectionView {
-    pub id: String,
-    pub title: String,
-    pub done: u32,
-    pub total: u32,
-    pub complete: bool,
-    pub points: Vec<PointView>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct LabelView {
-    pub field: &'static str,
-    pub text: String,
+pub struct SlateView {
+    pub picture: String,
+    pub setup: String,
+    pub take: u32,
 }
 
 #[derive(Debug, Serialize)]
@@ -42,133 +20,179 @@ pub struct OptionView {
 }
 
 #[derive(Debug, Serialize)]
-pub struct ChoiceView {
-    pub field: &'static str,
+pub struct LensItem {
+    pub id: Uuid,
+    pub name: String,
+}
+
+/// How a field is asked: its kind, with what the page needs to show the input.
+#[derive(Debug, Serialize)]
+pub struct KindView {
+    /// `check`, `yes_no`, `text`, `number`, `choice`, `lens`, `time`.
+    pub name: &'static str,
+    pub text: String,
+    pub unit: Option<String>,
     pub options: Vec<OptionView>,
+    pub lenses: Vec<LensItem>,
 }
 
-/// An open point or gap and where to jump to (LF-61, LF-62).
+/// One field of an entity as the page shows it.
 #[derive(Debug, Serialize)]
-pub struct GapView {
-    pub text: String,
-    pub kind: EntityKind,
+pub struct FieldRow {
+    pub id: String,
+    pub label: String,
+    pub kind: KindView,
+    pub value: Option<Value>,
+    /// Differs from the previous take (LF-12).
+    pub changed: bool,
+    /// Required and empty, or an unticked reminder.
+    pub gap: bool,
+    pub required: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct DayItem {
     pub id: Uuid,
-    /// Where it is, e.g. `12/4 Take2`.
-    pub place: String,
+    pub name: String,
+    pub date: String,
 }
 
 #[derive(Debug, Serialize)]
-pub struct WarningView {
-    pub text: String,
-    pub take_id: Uuid,
-}
-
-#[derive(Debug, Serialize)]
-pub struct SetupItem {
+pub struct TakeRow {
     pub id: Uuid,
-    pub scene: String,
-    pub number: String,
-    pub takes: usize,
-    /// Required fields are open (LF-61).
+    pub slate: SlateView,
+    pub time: String,
     pub incomplete: bool,
 }
 
 #[derive(Debug, Serialize)]
-pub struct RunItem {
+pub struct SplatRow {
     pub id: Uuid,
-    pub name: String,
+    pub label: String,
     pub room: String,
-    pub setups: Vec<SetupItem>,
+    pub incomplete: bool,
 }
 
+/// The day with the lists of its tabs; the counts are for the tab titles (LF-02).
 #[derive(Debug, Serialize)]
 pub struct DayView {
     pub id: Uuid,
     pub name: String,
     pub date: String,
-    pub labels: Vec<LabelView>,
-    pub runs: Vec<RunItem>,
-}
-
-/// LF-02: the newest day and the setup edited last.
-#[derive(Debug, Serialize)]
-pub struct StartView {
-    pub project: String,
-    pub day: Option<DayView>,
-    pub last_setup: Option<Uuid>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct RunView {
-    pub id: Uuid,
-    pub day_id: Uuid,
-    pub data: Value,
-    pub labels: Vec<LabelView>,
-    /// Scan, HDRI and after the shoot.
-    pub sections: Vec<SectionView>,
-    pub warnings: Vec<WarningView>,
-    pub setups: Vec<SetupItem>,
-}
-
-/// LF-41: a row of the take table, check marks as booleans.
-#[derive(Debug, Serialize)]
-pub struct TakeRow {
-    pub id: Uuid,
-    pub number: u32,
-    pub name: String,
-    pub hero_clip: bool,
-    pub osmo_clip: bool,
-    pub pattern_near: bool,
-    pub clap_audible: bool,
-    pub useful: bool,
-    pub warning: bool,
-}
-
-#[derive(Debug, Serialize)]
-pub struct LensItem {
-    pub id: Uuid,
-    pub name: String,
-    pub focal_mm: Option<f64>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct SetupView {
-    pub id: Uuid,
-    pub run_id: Uuid,
-    pub data: Value,
-    pub labels: Vec<LabelView>,
-    pub choices: Vec<ChoiceView>,
-    /// Rig, witness, focus ring and takes.
-    pub sections: Vec<SectionView>,
+    /// A required day field is empty.
     pub incomplete: bool,
-    pub gaps: Vec<GapView>,
     pub takes: Vec<TakeRow>,
-    pub lenses: Vec<LensItem>,
+    pub splats: Vec<SplatRow>,
+    pub take_count: usize,
+    pub splat_count: usize,
+    pub open_count: usize,
 }
 
 #[derive(Debug, Serialize)]
 pub struct TakeView {
     pub id: Uuid,
-    pub setup_id: Uuid,
-    pub data: Value,
-    pub labels: Vec<LabelView>,
-    pub choices: Vec<ChoiceView>,
-    pub section: SectionView,
-    pub warnings: Vec<WarningView>,
+    pub day_id: Uuid,
+    pub slate: SlateView,
+    pub time: String,
+    pub previous: Option<Uuid>,
+    /// The answers record of the setup; the id for `set_value` of `EntityKind::Setup`.
+    pub setup_id: Option<Uuid>,
+    pub fields: Vec<FieldRow>,
+    pub setup_fields: Vec<FieldRow>,
+    pub incomplete: bool,
+    /// Light warning (LF-32) and slate warning (LF-16), as texts.
+    pub warnings: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
-pub struct LensView {
-    pub id: Uuid,
-    pub data: Value,
-    pub labels: Vec<LabelView>,
-    pub choices: Vec<ChoiceView>,
+pub struct NewSetupView {
+    pub take_id: Uuid,
+    pub proposed: String,
+    pub fields: Vec<FieldRow>,
+    /// The take's lens field, for a quick change.
+    pub lens: Option<FieldRow>,
 }
 
-/// LF-01, LF-21: the project name and the adjustable values; `data` is `Sheet.settings`.
+#[derive(Debug, Serialize)]
+pub struct SplatView {
+    pub id: Uuid,
+    pub day_id: Uuid,
+    pub label: String,
+    pub room: String,
+    pub light: String,
+    pub time: Option<String>,
+    pub fields: Vec<FieldRow>,
+    pub incomplete: bool,
+}
+
+/// An open day, take or splat (LF-51) with what is missing, as texts.
+#[derive(Debug, Serialize)]
+pub struct OpenItem {
+    pub kind: EntityKind,
+    pub id: Uuid,
+    /// Where it is: the day name, `12/4 T3`, `S3`.
+    pub place: String,
+    pub missing: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct OpenView {
+    pub items: Vec<OpenItem>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TemplateRow {
+    pub id: String,
+    pub label: String,
+    pub kind: &'static str,
+    pub kind_text: String,
+    pub enabled: bool,
+    pub required: bool,
+    pub carry: bool,
+    pub user: bool,
+}
+
+/// All fields of a level in order, switched off ones included (LF-40).
+#[derive(Debug, Serialize)]
+pub struct TemplateView {
+    pub level: Level,
+    pub title: String,
+    pub fields: Vec<TemplateRow>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct FieldDetail {
+    pub id: String,
+    pub level: Level,
+    pub label: String,
+    pub user: bool,
+    pub kind: KindView,
+    pub order: u32,
+    pub enabled: bool,
+    pub carry: bool,
+    pub required: bool,
+    pub condition: Option<String>,
+    /// Check fields of the level, to pick a condition from.
+    pub condition_choices: Vec<OptionView>,
+    pub export_key: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct LensRow {
+    pub id: Uuid,
+    pub name: String,
+    pub focal_mm: Option<f64>,
+    /// `spherical`, `anamorphic133`, `anamorphic2`, `custom_squeeze`.
+    pub optics: String,
+    pub optics_text: String,
+    pub squeeze: Option<f64>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct SettingsView {
     pub project: String,
-    pub data: Value,
-    pub labels: Vec<LabelView>,
+    pub scan_gap_h: f64,
+    /// `HH:MM`.
+    pub day_start: String,
+    pub day_end: String,
 }

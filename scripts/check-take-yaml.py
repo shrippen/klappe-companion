@@ -6,7 +6,8 @@
 
 Usage: EXPORT_DIR=<dir> cargo test -p companion-vfx -- --ignored
        pipx run scripts/check-take-yaml.py <dir>
-Free text must load as text: YAML 1.1 turns `no`, `1:30` or a date into other types.
+Checks schema 2: the fixed keys of 6.1 are there and free text loads as text: YAML 1.1
+turns `no`, `1:30` or a date into other types.
 """
 import glob
 import sys
@@ -14,10 +15,28 @@ import zipfile
 
 import yaml
 
+FIXED_KEYS = ["schema", "klappe", "drehtag", "uhrzeit", "hero", "witness"]
 
-def text_fields(doc):
-    setup = doc["einstellung"]
-    return [setup["szene"], setup["einstellung"], doc["hero"]["shutter"], doc["notizen"]]
+
+def check_take(name, doc):
+    for key in FIXED_KEYS:
+        if key not in doc:
+            sys.exit(f"{name}: key {key} missing")
+    if doc["schema"] != 2:
+        sys.exit(f"{name}: schema {doc['schema']!r}")
+    for group in ("hero", "witness"):
+        if "datei" not in doc[group] or doc[group]["datei"] is not None:
+            sys.exit(f"{name}: {group}.datei must be null")
+
+    texts = [
+        doc["klappe"]["bild"],
+        doc["klappe"]["einstellung"],
+        doc["hero"]["shutter"],
+        doc["fokus"]["start"],
+    ]
+    for value in texts:
+        if not isinstance(value, str):
+            sys.exit(f"{name}: {value!r} loads as {type(value).__name__}")
 
 
 def main():
@@ -28,20 +47,23 @@ def main():
 
     for path in files:
         with open(path, encoding="utf-8") as f:
-            doc = yaml.safe_load(f)
-        for value in text_fields(doc):
-            if not isinstance(value, str):
-                sys.exit(f"{path}: {value!r} loads as {type(value).__name__}")
+            check_take(path, yaml.safe_load(f))
 
-    with zipfile.ZipFile(f"{folder}/run.zip") as zf:
+    with zipfile.ZipFile(f"{folder}/day.zip") as zf:
         bad = zf.testzip()
         if bad:
-            sys.exit(f"run.zip: broken entry {bad}")
-        for name in zf.namelist():
+            sys.exit(f"day.zip: broken entry {bad}")
+        names = zf.namelist()
+        for name in names:
             if name.endswith("take.yaml"):
+                check_take(name, yaml.safe_load(zf.read(name)))
+            elif name.endswith((".yaml")):
                 yaml.safe_load(zf.read(name))
+        for needed in ("drehtag.yaml", "datenblatt.json", "takes.csv"):
+            if not any(n.endswith("/" + needed) for n in names):
+                sys.exit(f"day.zip: {needed} missing")
 
-    print(f"check-take-yaml: {len(files)} files and run.zip load")
+    print(f"check-take-yaml: {len(files)} files and day.zip load")
 
 
 if __name__ == "__main__":
