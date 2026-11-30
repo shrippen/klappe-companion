@@ -48,6 +48,8 @@ pub struct Sheet {
 }
 
 impl Sheet {
+    pub const PROJECT: &'static str = "vfx.project";
+
     pub fn new(project: &str) -> Self {
         Self {
             schema: SCHEMA,
@@ -70,6 +72,12 @@ pub struct Settings {
     /// Daylight window `[day_start, day_end)` in local time.
     pub day_start: Time,
     pub day_end: Time,
+}
+
+impl Settings {
+    pub const SCAN_GAP: &'static str = "vfx.settings.scan_gap_h";
+    pub const DAY_START: &'static str = "vfx.settings.day_start";
+    pub const DAY_END: &'static str = "vfx.settings.day_end";
 }
 
 impl Default for Settings {

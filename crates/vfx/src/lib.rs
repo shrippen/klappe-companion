@@ -16,7 +16,9 @@ pub use choices::{
     Bewegung, FokusringArt, Optik, OsmoObjektiv, OsmoProfil, Profil, Section, Traeger, VfxArt,
 };
 pub use error::VfxError;
-pub use export::{backup_json, merge, restore, run_zip, sheet_json, take_yaml, takes_csv};
+pub use export::{
+    backup_json, merge, restore, run_folder, run_zip, sheet_json, take_yaml, takes_csv,
+};
 pub use keys::all_keys;
 pub use model::{
     AfterShoot, Day, Entity, Hdri, Lens, Ring, Run, Scan, Settings, Setup, Sheet, Take, VfxTask,

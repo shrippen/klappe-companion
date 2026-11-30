@@ -224,3 +224,41 @@ fn a_newer_schema_is_refused_on_open() {
         ServiceError::Vfx(VfxError::SchemaTooNew { .. })
     ));
 }
+
+#[test]
+fn project_and_settings_are_edited_and_saved() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+
+    session.set_project("Mythos").unwrap();
+    session
+        .patch_settings(json!({"scan_gap_h": 3.5, "day_start": "07:00:00"}))
+        .unwrap();
+
+    let view = session.settings_view().unwrap();
+    assert_eq!(view.project, "Mythos");
+    assert_eq!(view.data["scan_gap_h"], 3.5);
+    assert_eq!(view.data["day_start"], "07:00:00");
+    assert_eq!(view.labels.len(), 4);
+    assert!(view.labels.iter().all(|l| !l.text.starts_with("vfx.")));
+
+    let again = open(&dir);
+    assert_eq!(again.sheet().project, "Mythos");
+    assert_eq!(again.sheet().settings.scan_gap_h, 3.5);
+}
+
+#[test]
+fn a_bad_settings_patch_changes_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let before = session.sheet().clone();
+
+    let unknown = session.patch_settings(json!({"scan_gap_h": 1.0, "nope": 1}));
+    let wrong_type = session.patch_settings(json!({"scan_gap_h": "x"}));
+    let not_object = session.patch_settings(json!(5));
+
+    assert!(matches!(unknown, Err(ServiceError::UnknownField(f)) if f == "nope"));
+    assert!(wrong_type.is_err());
+    assert!(not_object.is_err());
+    assert_eq!(session.sheet(), &before);
+}

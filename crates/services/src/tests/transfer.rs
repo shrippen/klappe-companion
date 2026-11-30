@@ -114,3 +114,20 @@ fn an_import_of_garbage_or_a_missing_file_is_an_error() {
     assert!(session.import("missing.json", ImportMode::Merge).is_err());
     assert!(session.import("../x", ImportMode::Merge).is_err());
 }
+
+#[test]
+fn zip_folder_and_file_stem_are_the_same_name() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, run, setup) = with_setup(&dir);
+    session
+        .patch(EntityKind::Run, run, json!({"name": "Saal:Nacht"}))
+        .unwrap();
+    session.add_take(setup).unwrap();
+
+    let export = session.export_run(run).unwrap();
+
+    assert_eq!(export.path, dir.path().join("out/Saal_Nacht.zip"));
+    let bytes = std::fs::read(&export.path).unwrap();
+    let text = String::from_utf8_lossy(&bytes);
+    assert!(text.contains("Saal_Nacht/Takes/"));
+}

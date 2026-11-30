@@ -104,6 +104,24 @@ impl Session {
         })
     }
 
+    pub fn set_project(&mut self, name: &str) -> Result<(), ServiceError> {
+        self.edit(|sheet, _| {
+            sheet.project = name.to_string();
+
+            Ok(())
+        })
+    }
+
+    /// Merges `fields` (a JSON object, e.g. `{"scan_gap_h": 3}`) into the settings; the
+    /// rules of `patch` apply.
+    pub fn patch_settings(&mut self, fields: Value) -> Result<(), ServiceError> {
+        self.edit(|sheet, now| {
+            sheet.settings = patch::apply(&sheet.settings, &fields, now)?;
+
+            Ok(())
+        })
+    }
+
     /// Merges `fields` (a JSON object, see `patch`) into the entity.
     pub fn patch(&mut self, kind: EntityKind, id: Uuid, fields: Value) -> Result<(), ServiceError> {
         self.edit(|sheet, now| match kind {

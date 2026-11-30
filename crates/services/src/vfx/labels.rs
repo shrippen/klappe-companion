@@ -3,7 +3,7 @@
 
 use companion_vfx::{
     AfterShoot, Bewegung, Day, FokusringArt, Hdri, Lens, Optik, OsmoObjektiv, OsmoProfil, Profil,
-    Run, Scan, Setup, Take, Traeger, VfxArt, VfxTask,
+    Run, Scan, Settings, Setup, Sheet, Take, Traeger, VfxArt, VfxTask,
 };
 use serde::Serialize;
 
@@ -112,6 +112,13 @@ pub(super) const LENS: Table = &[
     ("ring.carrier", Setup::RING_CARRIER),
     ("ring.diameter_mm", Setup::RING_DIAMETER),
     ("ring.stroke_mm", Setup::RING_STROKE),
+];
+
+pub(super) const SETTINGS: Table = &[
+    ("project", Sheet::PROJECT),
+    ("scan_gap_h", Settings::SCAN_GAP),
+    ("day_start", Settings::DAY_START),
+    ("day_end", Settings::DAY_END),
 ];
 
 /// The field that a checklist point's key belongs to.

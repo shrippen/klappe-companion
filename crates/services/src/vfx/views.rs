@@ -164,3 +164,11 @@ pub struct LensView {
     pub labels: Vec<LabelView>,
     pub choices: Vec<ChoiceView>,
 }
+
+/// LF-01, LF-21: the project name and the adjustable values; `data` is `Sheet.settings`.
+#[derive(Debug, Serialize)]
+pub struct SettingsView {
+    pub project: String,
+    pub data: Value,
+    pub labels: Vec<LabelView>,
+}

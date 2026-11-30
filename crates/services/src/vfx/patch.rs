@@ -16,6 +16,8 @@ use crate::error::ServiceError;
 /// Set by the session or at creation, never by a page.
 const FIXED: [&str; 6] = ["id", "created", "changed", "day_id", "run_id", "setup_id"];
 
+const CHANGED: &str = "changed";
+
 /// Structs inside an entity: their fields merge one by one (`{"scan": {"time": ..}}`
 /// leaves the other scan fields). Any other value is replaced as a whole.
 const NESTED: [&str; 4] = ["scan", "hdri", "after", "ring"];
@@ -33,7 +35,10 @@ pub(super) fn apply<T: Serialize + DeserializeOwned>(
     };
 
     merge(object, patch, "")?;
-    object.insert("changed".to_string(), Value::String(now.to_string()));
+    // Settings have no `changed`.
+    if object.contains_key(CHANGED) {
+        object.insert(CHANGED.to_string(), Value::String(now.to_string()));
+    }
 
     Ok(serde_json::from_value(base)?)
 }

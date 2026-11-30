@@ -10,14 +10,38 @@ use std::collections::HashSet;
 use uuid::Uuid;
 
 use crate::error::VfxError;
-use crate::model::Sheet;
+use crate::model::{Run, Sheet};
 
 pub use backup::{backup_json, merge, restore};
 pub use datenblatt::{sheet_json, takes_csv};
 pub use take_yaml::take_yaml;
 
-/// Folder name used when a name is empty.
+/// Folder name used when a run name is empty.
 const FALLBACK_NAME: &str = "Durchlauf";
+
+/// The run name as folder in the ZIP and as file stem of the ZIP: letters, digits, `-`, `_`,
+/// `.` and spaces stay, the rest becomes `_` (`Saal:Nacht` is `Saal_Nacht`); never empty,
+/// never starts with a dot.
+pub fn run_folder(run: &Run) -> String {
+    let kept: String = run
+        .name
+        .trim()
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || matches!(c, '-' | '_' | '.' | ' ') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let kept = kept.trim_start_matches('.');
+    if kept.is_empty() {
+        return FALLBACK_NAME.to_string();
+    }
+
+    kept.to_string()
+}
 
 /// The ZIP of a run, the tree of LF-70 (the PDF follows later):
 ///
@@ -31,7 +55,7 @@ const FALLBACK_NAME: &str = "Durchlauf";
 /// Take folders must be unique: a name used before gets `_<scene>_<setup>` appended, then
 /// `_2`, `_3`, ... (the `take:` in the YAML keeps the plain name).
 pub fn run_zip(sheet: &Sheet, run_id: Uuid) -> Result<Vec<u8>, VfxError> {
-    let root = clean(&sheet.run(run_id)?.name, FALLBACK_NAME);
+    let root = run_folder(sheet.run(run_id)?);
     let mut zip = zip::Zip::default();
     zip.add(&format!("{root}/Splat/Nikon/.keep"), &[])?;
     zip.add(&format!("{root}/Splat/Osmo/.keep"), &[])?;

@@ -3,7 +3,7 @@
 use crate::choices::{
     Bewegung, FokusringArt, Optik, OsmoObjektiv, OsmoProfil, Profil, Section, Traeger, VfxArt,
 };
-use crate::model::{AfterShoot, Day, Hdri, Lens, Run, Scan, Setup, Take, VfxTask};
+use crate::model::{AfterShoot, Day, Hdri, Lens, Run, Scan, Settings, Setup, Sheet, Take, VfxTask};
 use crate::rules::ScanWarning;
 
 /// Keys of points and fields, beside their types in `model`.
@@ -90,6 +90,10 @@ const FIELD_KEYS: &[&str] = &[
     VfxTask::TO_FRAME,
     VfxTask::TEXT,
     Lens::NAME,
+    Sheet::PROJECT,
+    Settings::SCAN_GAP,
+    Settings::DAY_START,
+    Settings::DAY_END,
 ];
 
 /// Every key a page can show: points, fields, choices, sections and warnings.

@@ -7,8 +7,8 @@ use uuid::Uuid;
 
 use super::labels::{self, Table};
 use super::views::{
-    DayView, GapView, LensItem, LensView, PointView, RunItem, RunView, SectionView, SetupItem,
-    SetupView, StartView, TakeRow, TakeView, WarningView,
+    DayView, GapView, LensItem, LensView, PointView, RunItem, RunView, SectionView, SettingsView,
+    SetupItem, SetupView, StartView, TakeRow, TakeView, WarningView,
 };
 use crate::error::ServiceError;
 use crate::session::Session;
@@ -143,6 +143,16 @@ impl Session {
                 focal_mm: l.focal_mm,
             })
             .collect()
+    }
+
+    pub fn settings_view(&self) -> Result<SettingsView, ServiceError> {
+        let sheet = self.sheet();
+
+        Ok(SettingsView {
+            project: sheet.project.clone(),
+            data: to_json(&sheet.settings)?,
+            labels: self.labels(labels::SETTINGS),
+        })
     }
 
     pub fn lens_view(&self, lens: Uuid) -> Result<LensView, ServiceError> {

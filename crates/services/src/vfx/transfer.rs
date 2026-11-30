@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use companion_vfx::{backup_json, merge, restore, run_zip};
+use companion_vfx::{backup_json, merge, restore, run_folder, run_zip};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -13,7 +13,6 @@ use crate::session::Session;
 const ZIP_EXT: &str = "zip";
 const BACKUP_PREFIX: &str = "klappe-companion-backup-";
 const BACKUP_EXT: &str = "json";
-const FALLBACK_NAME: &str = "Durchlauf";
 
 /// What an import does with the sheet in use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -37,7 +36,7 @@ impl Session {
     pub fn export_run(&self, run: Uuid) -> Result<Export, ServiceError> {
         let sheet = self.sheet();
         let bytes = run_zip(sheet, run)?;
-        let name = file_stem(&sheet.run(run)?.name);
+        let name = run_folder(sheet.run(run)?);
         let path = self
             .store()
             .put_outbox(&format!("{name}.{ZIP_EXT}"), &bytes)?;
@@ -72,26 +71,4 @@ impl Session {
             Ok(())
         })
     }
-}
-
-/// A run name as a file name: letters, digits, `-`, `_`, `.` and spaces stay, the rest
-/// becomes `_`; never empty, never starts with a dot.
-fn file_stem(name: &str) -> String {
-    let kept: String = name
-        .trim()
-        .chars()
-        .map(|c| {
-            if c.is_alphanumeric() || matches!(c, '-' | '_' | '.' | ' ') {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    let kept = kept.trim_start_matches('.');
-    if kept.is_empty() {
-        return FALLBACK_NAME.to_string();
-    }
-
-    kept.to_string()
 }

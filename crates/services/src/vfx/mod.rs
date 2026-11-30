@@ -13,7 +13,8 @@ use serde::{Deserialize, Serialize};
 pub use transfer::{Export, ImportMode};
 pub use views::{
     ChoiceView, DayView, GapView, LabelView, LensItem, LensView, OptionView, PointView, RunItem,
-    RunView, SectionView, SetupItem, SetupView, StartView, TakeRow, TakeView, WarningView,
+    RunView, SectionView, SettingsView, SetupItem, SetupView, StartView, TakeRow, TakeView,
+    WarningView,
 };
 
 /// Which list of the sheet an id belongs to.
