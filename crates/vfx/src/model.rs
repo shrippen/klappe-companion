@@ -29,7 +29,6 @@ const DEFAULT_DAY_END_H: i8 = 20;
 /// What the sheet holds by id: used by lookups.
 pub trait Entity {
     fn id(&self) -> Uuid;
-    fn changed(&self) -> Stamp;
 }
 
 /// The whole document (LF-01).
@@ -212,10 +211,6 @@ macro_rules! entity {
         impl Entity for $kind {
             fn id(&self) -> Uuid {
                 self.id
-            }
-
-            fn changed(&self) -> Stamp {
-                self.changed
             }
         }
     )*};
