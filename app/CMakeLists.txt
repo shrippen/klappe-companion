@@ -5,7 +5,7 @@ project(klappe_companion LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2)
+find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 QuickDialogs2)
 find_package(KF6Kirigami REQUIRED)
 qt_standard_project_setup(REQUIRES 6.10)
 
@@ -31,18 +31,38 @@ cxx_qt_import_qml_module(companion_bridge_qml
     URI "Companion.Bridge"
     SOURCE_CRATE companion_bridge)
 
+# OS access (folders, share, save/import) as the QML module Companion.Platform.
+qt_add_qml_module(companion_platform
+    URI Companion.Platform
+    VERSION 1.0
+    STATIC
+    SOURCES platform/platform.h platform/platform.cpp)
+target_include_directories(companion_platform PRIVATE platform)   # the generated registration includes <platform.h>
+target_link_libraries(companion_platform PRIVATE Qt6::Core Qt6::Qml)
+
 qt_add_executable(companion main.cpp)
 qt_add_qml_module(companion
     URI Companion
     VERSION 1.0
     QML_FILES qml/Main.qml)
 
+# Kante (scripts/sync-kante.sh) as the QML module "Kante" in the resources.
+file(GLOB_RECURSE KANTE_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS qml/Kante/*)
+qt_add_resources(companion "kante"
+    PREFIX "/qt/qml/Kante"
+    BASE qml/Kante
+    FILES ${KANTE_FILES})
+
 target_link_libraries(companion PRIVATE
-    Qt6::Quick Qt6::QuickControls2 KF6::Kirigami companion_bridge_qml)
+    Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2 KF6::Kirigami
+    companion_bridge_qml companion_platformplugin)
 
 if(ANDROID)
     set_target_properties(companion PROPERTIES
-        QT_ANDROID_PACKAGE_NAME "de.arianw.klappe.companion"
+        QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android"
+        QT_ANDROID_PACKAGE_NAME "io.github.shrippen.KlappeCompanion"
+        QT_ANDROID_VERSION_NAME "0.0.1"
+        QT_ANDROID_VERSION_CODE "1"
         QT_ANDROID_MIN_SDK_VERSION "29"
         QT_ANDROID_TARGET_SDK_VERSION "35"
         QT_ANDROID_COMPILE_SDK_VERSION "36"

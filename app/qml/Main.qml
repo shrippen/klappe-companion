@@ -1,6 +1,7 @@
 import QtQuick
 import org.kde.kirigami as Kirigami
 import Companion.Bridge
+import Companion.Platform
 
 Kirigami.ApplicationWindow {
     id: root
@@ -10,7 +11,7 @@ Kirigami.ApplicationWindow {
         title: "Klappe Companion"
         Kirigami.Heading {
             anchors.centerIn: parent
-            text: "Version " + AppInfo.version
+            text: "Version " + AppInfo.version + "\n" + Platform.dataDir
         }
     }
 }
