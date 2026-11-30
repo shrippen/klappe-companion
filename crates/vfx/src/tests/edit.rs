@@ -422,3 +422,74 @@ fn a_kind_that_other_fields_use_as_a_condition_cannot_change() {
     fx.sheet.edit_field(&dependent, clear, at(STAMP_A)).unwrap();
     fx.sheet.edit_field(&check, retype, at(STAMP_A)).unwrap();
 }
+
+fn weather(options: &[&str]) -> Kind {
+    let options = options
+        .iter()
+        .map(|o| ChoiceOption {
+            value: (*o).to_string(),
+            label: Label::Text((*o).to_string()),
+        })
+        .collect();
+
+    Kind::Choice { options }
+}
+
+#[test]
+fn a_choice_that_left_the_options_reads_as_empty_and_comes_back_with_the_option() {
+    let (mut fx, take) = spec_sheet();
+    let field = fx
+        .sheet
+        .add_field(
+            Level::Take,
+            "Wetter",
+            weather(&["sonne", "regen"]),
+            at(STAMP_A),
+        )
+        .unwrap();
+    let key = FieldEdit {
+        export_key: Some("wetter".to_string()),
+        required: Some(true),
+        ..FieldEdit::default()
+    };
+    fx.sheet.edit_field(&field, key, at(STAMP_A)).unwrap();
+    set(
+        &mut fx.sheet,
+        EntityKind::Take,
+        take,
+        &field.0,
+        json!("regen"),
+    );
+    let filled = |fx: &Fx| fx.sheet.gaps(Target::Take(take)).unwrap().is_empty();
+    assert!(take_yaml(&fx.sheet, take)
+        .unwrap()
+        .contains("wetter: \"regen\"\n"));
+    assert!(filled(&fx));
+
+    let other = FieldEdit {
+        kind: Some(weather(&["sonne", "wolken"])),
+        ..FieldEdit::default()
+    };
+    fx.sheet.edit_field(&field, other, at(STAMP_A)).unwrap();
+
+    // Still stored, but it reads as empty: not exported, a gap.
+    let values = &fx.sheet.take(take).unwrap().values;
+    assert_eq!(
+        values.get(&field),
+        Some(&Value::Choice("regen".to_string()))
+    );
+    assert!(take_yaml(&fx.sheet, take)
+        .unwrap()
+        .contains("wetter: null\n"));
+    assert!(!filled(&fx));
+
+    let back = FieldEdit {
+        kind: Some(weather(&["sonne", "wolken", "regen"])),
+        ..FieldEdit::default()
+    };
+    fx.sheet.edit_field(&field, back, at(STAMP_A)).unwrap();
+    assert!(take_yaml(&fx.sheet, take)
+        .unwrap()
+        .contains("wetter: \"regen\"\n"));
+    assert!(filled(&fx));
+}

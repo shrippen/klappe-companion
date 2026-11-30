@@ -146,14 +146,18 @@ pub struct Template {
 }
 
 impl Kind {
-    /// A value of this kind's type; one that is not reads as empty.
+    /// A value of this kind's type, for a choice one of its options; one that is not reads
+    /// as empty (it stays stored, and reads again when the kind or option is back).
     pub fn fits(&self, value: &Value) -> bool {
+        if let (Kind::Choice { options }, Value::Choice(chosen)) = (self, value) {
+            return options.iter().any(|o| &o.value == chosen);
+        }
+
         matches!(
             (self, value),
             (Kind::Check | Kind::YesNo, Value::Bool(_))
                 | (Kind::Text, Value::Text(_))
                 | (Kind::Number { .. }, Value::Number(_))
-                | (Kind::Choice { .. }, Value::Choice(_))
                 | (Kind::Lens, Value::Lens(_))
                 | (Kind::Time, Value::Time(_))
         )
