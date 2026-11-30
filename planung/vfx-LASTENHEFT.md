@@ -1,7 +1,10 @@
 # Lastenheft: VFX-Datenblatt (Modul der Klappe Companion, Android)
 
-Fassung 2 · Stand 30.11.2026 · Auftraggeber: VFX-Supervisor „Mythos Wartburg“ · Status: Entwurf, vom
+Fassung 2.1 · Stand 30.11.2026 · Auftraggeber: VFX-Supervisor „Mythos Wartburg“ · Status: Entwurf, vom
 Eigentümer zu bestätigen. Fassung 1 (Durchlauf, Clipnamen am Set) steht in der Git-Geschichte.
+Neu in 2.1 (Rückmeldung nach dem ersten Anschauen): Startseite mit Projekten, Zusammenlegen, Uhrzeit mit Datum, Bild mit Buchstaben,
+Vorschläge für Zahlenfelder, Fokus als Bereich, ZIP direkt teilen, Papierkorb und Rückgängig,
+flüssige Übergänge.
 
 Entwürfe der Oberfläche: Leinwand „Klappe Companion – Eingabe am Set“
 (https://claude.ai/artifact/S3wqxHNGzxrjwR9DvWikYZ, privat), Reihe „Nach Rückmeldung“: A2 Take, A3 Neue
@@ -40,8 +43,38 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 
 ### Struktur und Navigation
 
-- **LF-01 Muss** Hierarchie: Projekt → Drehtag → Takes und Splats. Kein Durchlauf.
-- **LF-02 Muss** Startansicht: der aktuelle Drehtag; unten Reiter Takes, Splats, Offen, Export
+- **LF-01 Muss** Hierarchie: Projekt → Drehtag → Takes und Splats. Kein Durchlauf. Mehrere Projekte
+  auf dem Gerät, in der App angelegt; jedes mit eigener Feldvorlage, Objektivliste und Drehtagen.
+- **LF-04 Muss** Startseite des Moduls (die App öffnet sie direkt, solange es nur dieses Modul gibt): oben groß „Weiter: <Projekt> · <Drehtag>“ (zuletzt benutzt, ein
+  Tipp); darunter die Projekte (zuletzt benutzt zuerst) und „Neues Projekt“; ein Projekt antippen
+  zeigt seine Drehtage (neuester zuerst) und „Neuer Drehtag“. Ein neues Projekt bekommt die
+  Standardvorlage. Projekt umbenennen und löschen (LF-63). Später: aus einem Klappe-Projekt anlegen.
+  Projekte und Drehtage haben zufällige IDs (6.3); Umbenennen ändert nur den Namen. Einen Namen, den
+  im selben Projekt schon ein Drehtag trägt (oder auf dem Gerät schon ein Projekt), nimmt „Neu“ nicht
+  an und bietet den vorhandenen an; Namen werden dabei ohne Leerzeichen am Rand und ohne Unterschied
+  von Groß- und Kleinschreibung verglichen.
+- **LF-05 Muss** Zusammenlegen: Gibt es nach dem Zusammenführen (LF-61) zwei Projekte gleichen Namens
+  oder in einem Projekt zwei Drehtage gleichen Namens (zwei Geräte haben offline denselben angelegt),
+  zeigt die App sie und bietet „zusammenlegen“ an; das geht auch jederzeit von Hand. Zusammenlegen
+  kopiert nichts: der jüngere Eintrag (später angelegt, nach der Marke des Anlegens, nicht nach dem
+  Datum) bekommt den Vermerk „gehört zu“ dem älteren, mit Marke. Ab dann zeigt und exportiert die App
+  beide als einen Eintrag: alles, was in einem der beiden liegt (Drehtage, Takes, Splats, Antworten je
+  Einstellung, Objektive, Felder der Vorlage), auch was ein anderes Gerät später noch im jüngeren anlegt
+  oder ändert. Für
+  jedes Feld beider (Name, Datum, Felder der Ebene Drehtag, Einstellungen des Projekts, Antworten
+  derselben Einstellung) gilt die spätere Änderung, gleich in welchem der beiden sie steht. Beim
+  Zusammenlegen zweier Projekte werden ihre Feldvorlagen vereinigt: Felder gleicher Ebene, gleichen
+  Exportschlüssels und gleicher Art werden zu einem (bei einer Auswahl mit den Werten beider);
+  Objektive gleichen Namens, gleicher Brennweite und gleicher Optik ebenso; sonst bleiben es zwei, die
+  App meldet es. Stehen in einem Eintrag (Take, Splat, Drehtag, Antworten je Einstellung) Werte unter beiden IDs
+  eines vereinten Felds oder Objektivs, gilt
+  die spätere Änderung, unter welcher ID sie auch steht. Ein Feld gleichen Schlüssels, aber anderer Art bleibt ein eigenes
+  Feld und gilt nach LF-61 als ausgeschaltet; seine Werte bleiben, die App meldet es. Eine Eingabe in
+  der vereinten Ansicht gehört zum älteren Eintrag. Doppelte Klappen danach werden gewarnt (LF-16,
+  LF-30). Zusammenlegen fragt vorher nach und lässt sich nicht rückgängig machen; es verliert nichts,
+  weil beide Einträge erhalten bleiben. Es wirkt beim nächsten Zusammenführen auch auf dem anderen
+  Gerät. Ohne Zusammenlegen bleiben beide Einträge getrennt und vollständig.
+- **LF-02 Muss** Drehtag-Ansicht: unten Reiter Takes, Splats, Offen, Export
   (Entwurf D2). Der Reiter Takes öffnet den zuletzt angelegten Take des Drehtags; hat der Drehtag
   noch keinen, das Blatt „Neue Einstellung“ für Take 1. Antippen des Drehtags im Kopf öffnet die
   Felder der Ebene Drehtag.
@@ -50,19 +83,28 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 ### Take (Entwurf A2)
 
 - **LF-10 Muss** Oben die Klappe: Bild, Einstellung, Take, groß. Take mit −/+ änderbar, Bild und
-  Einstellung antippbar.
+  Einstellung antippbar. Bild nimmt Ziffern und Buchstaben (`12`, `12A`, Tastatur mit Buchstaben) und
+  speichert Buchstaben groß (`12a` wird `12A`, damit zwei Ordner im ZIP sich nicht nur in der Schreibung
+  unterscheiden);
+  Einstellung und Take nur Ziffern (Zifferntastatur), ohne führende Null gespeichert (`04` wird `4`).
 - **LF-11 Muss** „Nächster Take“ mit einem Tipp: Take + 1, gleiche Bild- und Einstellungsnummer; jedes
   Feld mit „übernehmen“ bekommt den Wert des vorigen Takes, die anderen bleiben leer.
 - **LF-12 Muss** Gegenüber dem vorigen Take geänderte Werte sind markiert (nicht nur durch Farbe).
-- **LF-13 Muss** Uhrzeit des Takes automatisch beim Anlegen, änderbar.
+- **LF-13 Muss** Uhrzeit des Takes automatisch beim Anlegen, änderbar. Jede Uhrzeit (Take, Splat,
+  Zeitfelder) wird mit ihrem Datum eingegeben; das Datum ist vorausgefüllt (das eigene Datum des
+  Eintrags, sonst das des Drehtags) und änderbar, „jetzt“ setzt beides. Die App rät kein Datum.
 - **LF-14 Muss** Standardfelder je Take (Standardvorlage, LF-42), alle mit „übernehmen“:
   Muster drin (Haken), Osmo lief (Haken), Objektiv (aus der Objektivliste), ISO, Blende, FPS,
-  Shutter (Winkel oder Zeit), Farbtemperatur (K), Fokus Start und Fokus Ende (Text), Fokusring (Gravur
+  Shutter (Winkel oder Zeit), Farbtemperatur (K), Fokus von–bis (zwei Textfelder, `fokus.start` und `fokus.ende`, in einer Zeile), Fokusring (Gravur
   oder Band), Stativ (Haken), Kamerahöhe Objektivmitte (cm, nur wenn Stativ). Pflicht: Objektiv, Blende,
   ISO, FPS, Shutter, Farbtemperatur, Kamerahöhe (wenn sichtbar). Die Reihenfolge der Standardvorlage ist
   die des Beispiels in 6.1; der Take-Bildschirm gruppiert nach Art (Haken und Ja/Nein oben, dann
   Objektiv, Auswahl, Zahlen, Texte und Uhrzeiten) und hält innerhalb einer Gruppe die Reihenfolge der
-  Vorlage. Shutter ist ein Text (Winkel oder Zeit, `"180°"`), Fokusring eine Auswahl.
+  Vorlage. Shutter ist ein Text (Winkel oder Zeit, `"180°"`), Fokusring eine Auswahl. Einheiten am
+  Feld (nur angezeigt): ISO ohne, Blende `f/`, FPS `fps`, Farbtemperatur `K`, Höhe `cm`. Shutter
+  speichert sein Zeichen mit: eine reine Zahl bekommt `°` (`180` wird `"180°"`), eine Zeit wie `1/50`
+  bleibt, wie sie ist; das Dezimalzeichen ist im gespeicherten Wert immer ein Punkt (`"172.8°"`), in
+  der deutschen Anzeige ein Komma.
 - **LF-15 Muss** Ein Take passt ohne Scrollen auf einen Handybildschirm, solange die Vorlage nicht mehr
   als die Standardfelder hat; Hauptaktionen unten.
 - **LF-16 Muss** Eine Klappe, die im Drehtag schon vorkommt (z. B. Take per − auf eine vorhandene Nummer
@@ -80,10 +122,11 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 ### Splat (Entwurf D2)
 
 - **LF-30 Muss** Splat mit eigener Klappe `S<n>` (je Drehtag fortlaufend), Raum, Licht (Freitext),
-  Uhrzeit (Knopf „jetzt“).
+  Uhrzeit (Knopf „jetzt“). Eine vergebene Nummer ändert sich nicht. Eine doppelte Nummer im Drehtag
+  wird gewarnt wie in LF-16; im Export bekommt der Ordner des später angelegten Splats `_2`.
 - **LF-31 Muss** Erinnerung als Haken mit großem Tippziel, Standard: Kalibriermuster liegt im Raum,
-  Farbtafel im Licht des Drehs gefilmt, Licht wie beim Dreh, Osmo 360 aufgenommen, Nikon-Fotos
-  aufgenommen. Nicht gesetzte Erinnerungen sind deutlich als offen markiert.
+  Farbtafel im Licht des Drehs gefilmt, Licht wie beim Dreh, Raum mit dem Distometer vermessen, Osmo 360
+  aufgenommen, Nikon-Fotos aufgenommen. Nicht gesetzte Erinnerungen sind deutlich als offen markiert.
 - **LF-32 Muss** Warnung (keine Sperre), wenn zwischen einem Take und dem letzten Splat davor im selben
   Drehtag mehr als eine einstellbare Spanne (Vorgabe 2 h) liegt oder Tag/Nacht wechselt (Fenster
   einstellbar, Vorgabe 06:00–20:00).
@@ -93,7 +136,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 - **LF-40 Muss** Je Projekt eine Feldvorlage mit vier Ebenen: Drehtag (einmal je Tag), Take, Neue
   Einstellung, Splat. Je Feld:
   Name, Art, Reihenfolge, an/aus, „übernehmen“ (nur Take), Pflicht für den Export, Bedingung (nur
-  anzeigen, wenn ein Haken-Feld gesetzt ist), Exportschlüssel.
+  anzeigen, wenn ein Haken-Feld gesetzt ist), Exportschlüssel, Einheit (Zahl und Text), Tastatur (Ziffern
+  oder Text), Vorschläge (LF-46).
 - **LF-41 Muss** Arten: Haken, Ja/Nein-Frage, Text, Zahl mit Einheit, Auswahl (feste Werte), Objektiv
   (aus der Objektivliste), Uhrzeit.
 - **LF-42 Muss** Die Standardvorlage enthält die Felder aus LF-14, LF-20 und LF-31. Die Felder der
@@ -113,6 +157,20 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 - **LF-44 Muss** Objektivliste je Projekt: Name, Brennweite (mm), Optik (sphärisch, anamorph 1,33x,
   anamorph 2x, eigener Squeeze).
 - **LF-45 Soll** Feldvorlage und Objektivliste aus einem Klappe-Projekt laden.
+- **LF-46 Muss** Vorschläge: ein Zahl- oder Textfeld kann eine Liste fester Werte anbieten, als Chips
+  unter dem Feld, ein Tipp setzt den Wert; eigene Eingabe bleibt immer möglich. Ein Chip setzt den Wert
+  genau wie eine Eingabe (dieselbe Prüfung, dasselbe gespeicherte Format). Zahlen und Shutter sind mit
+  Punkt gespeichert, die deutsche Anzeige zeigt Komma, die Eingabe nimmt beides; andere Texte bleiben,
+  wie sie getippt sind (`"2,4 m"`). Standard (gespeicherte
+  Form): ISO `100` `200` `400` `800` `1600` `3200` `6400`; Blende `1.4` `2` `2.8` `4` `5.6` `8` `11`
+  `16`; FPS `23.976` `24` `25` `30` `48` `50` `60` `120`; Shutter `45°` `90°` `172.8°` `180°` `360°`;
+  Farbtemperatur `2700` `3200` `4300` `5600` `6500`. Die Liste ist je Feld in der Vorlage änderbar.
+  Eine Einheit an einem Feld, das der Nutzer anlegt, wird nur angezeigt, nicht gespeichert (gespeichert
+  wird sie nur bei Shutter, LF-14).
+- **LF-47 Muss** Die Einstellungen eines Felds (Entwurf G) sind auf schnelle Bedienung am Set geprüft:
+  jede Einstellung, die die Eingabe am Take ändert (Art, Einheit, Tastatur, Vorschläge, übernehmen,
+  Pflicht), ist mit höchstens zwei Tipps erreichbar; selten Gebrauchtes (Exportschlüssel, Bedingung)
+  steht darunter.
 
 ### Vollständigkeit
 
@@ -124,8 +182,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 
 ### Export und Import
 
-- **LF-60 Muss** Export je Drehtag als ZIP über das Android-Teilen-Menü und „In Ordner speichern“
-  (Storage Access Framework):
+- **LF-60 Muss** Export je Drehtag als ZIP: „ZIP teilen“ erstellt das ZIP und öffnet sofort das
+  Android-Teilen-Menü (ein Tipp); daneben „In Ordner speichern“ (Storage Access Framework):
   ```
   <Drehtag>/
     Takes/<Bild>_<Einstellung>_T<Take>/take.yaml   je Take, Abschnitt 6.1
@@ -135,26 +193,59 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
     takes.csv                                       ein Take je Zeile, eine Spalte je Feld
   ```
   Vor dem Export nennt die App die Lücken (LF-50); Export bleibt möglich.
-- **LF-61 Muss** Sicherung aller Daten des Geräts als eine JSON-Datei und Import davon (ersetzen oder
-  zusammenführen nach eindeutigen IDs).
+- **LF-61 Muss** Sicherung aller Daten des Geräts als eine JSON-Datei und Import davon: ersetzen oder
+  zusammenführen. Zusammenführen gilt je Wert: die spätere Änderung gewinnt, auch das Leeren;
+  „gelöscht“ ist dabei ein Wert des Eintrags wie andere (LF-63). Das Ergebnis ist auf beiden Geräten
+  gleich, unabhängig von Reihenfolge und Wiederholung. Gleiche IDs sind ein Eintrag (6.3); gleiche Namen
+  werden nie von selbst vereint, dafür gibt es „zusammenlegen“ (LF-05). Klappen (Take-Nummer, `S<n>`) ändert das Zusammenführen nie;
+  doppelte werden gewarnt (LF-16, LF-30). Ein gelöschtes Projekt oder ein gelöschter Drehtag bleibt
+  bestehen, solange er Einträge enthält, die das löschende Gerät nicht in ihm kannte (auch solche, die
+  durch Zusammenlegen, LF-05, erst später zu ihm gehören) (sie bleiben sichtbar,
+  mit den Behältern, in denen sie liegen, etwa ihrem Drehtag; alles andere bleibt gelöscht). Kollisionen
+  von Exportschlüsseln gelten je Datei: Take und Neue Einstellung zusammen (`take.yaml`), Splat für sich
+  (`splat.yaml`), Drehtag für sich (`drehtag.yaml`), jeweils mit den festen Schlüsseln dieser Datei
+  (6.1, 6.2). Verglichen werden die ausgeschriebenen Pfade (ein Objektivfeld `K` schreibt `K.name`
+  usw.): zwei Pfade kollidieren, wenn sie gleich sind oder einer in dem anderen liegt (`notiz` und
+  `notiz.text`; nicht `hero.iso` und `hero.iso_max`, nicht `objektiv` und `objektiv.blende`). Dann gilt
+  das später angelegte Feld als ausgeschaltet, bis sein Schlüssel geändert wird; die Vorlage und der
+  Import melden es. Seine Werte bleiben gespeichert und sind nach dem Ändern des
+  Schlüssels wieder im Export.
+- **LF-63 Muss** Nichts geht durch Löschen verloren. Jedes Löschen (Take, Splat, Drehtag, Objektiv,
+  Feld, Projekt) zeigt einige Sekunden „Rückgängig“; das Gelöschte liegt 14 Tage im Papierkorb
+  (in den Einstellungen), wiederherstellbar, und wird erst danach endgültig entfernt. Ein Import
+  „Ersetzen“ legt die bisherigen Daten vorher als Sicherung in den Papierkorb; der Papierkorb des
+  Geräts bleibt dabei erhalten, der aus der Sicherung kommt hinzu; liegt dieselbe ID in beiden, werden
+  die beiden Einträge zusammengeführt wie in LF-61. Wertänderungen lassen
+  sich nicht rückgängig machen. Löschen fasst keine Werte an: ein Feld oder Objektiv aus dem
+  Papierkorb bringt alle seine Werte in allen Takes zurück; solange es gelöscht ist, lesen sich seine
+  Werte als leer. Löschen und Wiederherstellen sind Änderungen mit Marke wie andere; beim
+  Zusammenführen (LF-61) gewinnt die spätere, auf beiden Geräten gleich. Endgültig entfernt (nach 14
+  Tagen) werden nur die Daten auf diesem Gerät; die ID bleibt als gelöscht vermerkt. Hat ein anderes
+  Gerät den Eintrag später wiederhergestellt, bringt das Zusammenführen ihn mit dessen Daten zurück.
+  Was das Zusammenführen als gelöscht übernimmt, liegt auf diesem Gerät ab dann 14 Tage im Papierkorb.
+  Die bei „Ersetzen“ abgelegte Sicherung wird wie ein Import zurückgeholt (ersetzen oder
+  zusammenführen); das Gerät behält bei „Ersetzen“ seine Löschvermerke und belegten IDs.
 - **LF-62 Soll** `datenblatt.pdf` je Drehtag: eine Tabelle der Takes mit einer Spalte je
   eingeschaltetem Take-Feld, dazu die Splats.
 
 ## 5. Nichtfunktionale Anforderungen
 
 - **NF-01 Muss** Vollständig offline; keine Anmeldung, kein Server, keine Werbung, kein Tracking.
-- **NF-02 Muss** Jede Eingabe sofort lokal gespeichert (kein Speichern-Knopf); App-Abbruch oder Akku leer
-  verliert nichts.
+- **NF-02 Muss** Jede Eingabe sofort lokal gespeichert (kein Speichern-Knopf); App-Abbruch, Akku leer
+  oder Absturz mitten im Schreiben verliert nichts außer höchstens der Eingabe, die gerade getippt
+  wurde. Ist der Speicher voll, sagt die App es, und der zuletzt gespeicherte Stand bleibt lesbar.
 - **NF-03 Muss** Dunkles Design als Vorgabe, gedimmt für dunkle Sets; keine grellen Flächen; helles
   umschaltbar.
 - **NF-04 Muss** Tippziele mindestens 48 dp, Einhandbedienung (Hauptaktionen unten), Zahlenfelder mit
-  Zifferntastatur, Einheiten fest angezeigt.
+  Zifferntastatur mit Dezimalzeichen, Einheiten fest angezeigt.
 - **NF-05 Muss** „Nächster Take“ ein Tipp; ein übernommener Wert ändern höchstens zwei Tipps.
 - **NF-06 Muss** Android 10 oder neuer, Hochformat.
 - **NF-07 Muss** Oberfläche Deutsch und Englisch; Zahlen mit Komma in der deutschen Anzeige, im Export
   mit Punkt.
-- **NF-08 Muss** Ein Tipp auf „Nächster Take“ oder einen Reiter zeigt die neue Ansicht in unter 300 ms
-  (gemessen auf einem Pixel 4); Start bis zum letzten Take unter 2 s.
+- **NF-08 Muss** Ein Tipp auf „Nächster Take“, einen Reiter oder einen Wechsel zu einer anderen Seite
+  (auch Einstellungen, Vorlage, Feld) zeigt die neue Ansicht in unter 300 ms, ohne sichtbares Flackern
+  oder Springen (gemessen auf einem Pixel 4); App-Start bis zur Startseite unter 1,5 s, „Weiter“ bis
+  zum letzten Take unter 300 ms.
 - **NF-09 Muss** Datenformat versioniert (`schema` in JSON und YAML); spätere Fassungen lesen ältere
   Exporte.
 
@@ -177,7 +268,8 @@ Einstellung; Punkte im Schlüssel bilden die Verschachtelung.
 - Die Standardvorlage nimmt die Schlüssel der Fassung 1, wo es den Wert dort gab (`hero.iso`,
   `objektiv.blende`, `fokusring.art` …); neu sind `kamera.stativ`, `witness.lief`, `muster.drin`,
   `fokus.*`, `einstellung_neu.*`.
-- Felder ohne Wert als `null`, jeder Text in Anführungszeichen, Zahlen mit Punkt.
+- Felder ohne Wert als `null`, jeder Text in Anführungszeichen, Zahlen mit Punkt, Zeitfelder wie
+  `uhrzeit` als ISO 8601 mit Datum und Zeitzone.
 
 ```yaml
 schema: 2
@@ -221,14 +313,20 @@ drehtag: {name: "DT05", datum: "2026-12-03"}
 raum: "Salon"
 licht: "Nacht"
 uhrzeit: "2026-12-03T21:30:00+01:00"
-erinnerung: {kalibriermuster: true, farbtafel: false, licht_wie_dreh: true, osmo: true, nikon: false}
+erinnerung: {kalibriermuster: true, farbtafel: false, licht_wie_dreh: true, distometer: true, osmo: true, nikon: false}
 ```
 
 ### 6.3 `datenblatt.json` und Sicherung
 
-Projekt (Name, Spanne und Tag/Nacht-Fenster aus LF-32), Feldvorlage, Objektivliste und alle
-Entitäten (Drehtag, Take, Antworten je Einstellung, Splat) mit stabilen IDs (UUID), Zeitstempeln
-(ISO 8601 mit Zeitzone), `schema`. Werte je Feld-ID. Dient als Sicherung und Import (LF-61).
+Alle Projekte (ID, Name, Spanne und Tag/Nacht-Fenster aus LF-32) mit Feldvorlage, Objektivliste und
+allen Entitäten (Drehtag, Take, Antworten je Einstellung, Splat) mit stabilen IDs (UUID; Antworten aus
+Drehtag, Bild und Einstellung abgeleitet; die Felder der Standardvorlage haben feste IDs, gleich auf
+jedem Gerät, und gelten je Projekt; alle anderen, auch Projekt und Drehtag, zufällig). Löschvermerk und Feld-IDs gelten nur in
+ihrem Projekt. Zeitstempel und Werte von Zeitfeldern
+(ISO 8601 mit Zeitzone), `schema`. Werte je Feld-ID. `datenblatt.json` enthält die Daten des
+Drehtags ohne Änderungsmarken. Die Sicherung (Schema 3) enthält zusätzlich je Wert eine
+Änderungsmarke (Zeit, Zähler, Gerät), je Eintrag den Löschstatus mit Marke und den Papierkorb (LF-63);
+sie dient dem Import (LF-61).
 
 ## 7. Abgrenzung (nicht in dieser Fassung)
 
@@ -248,7 +346,34 @@ Entitäten (Drehtag, Take, Antworten je Einstellung, Splat) mit stabilen IDs (UU
 - Take per − auf eine vorhandene Nummer stellen: Warnung; im ZIP zwei Ordner, `…_T2` und `…_T2_2`.
 - Ein Feld in der Vorlage ausschalten: es verschwindet aus dem Take und aus `take.yaml`; einschalten: der
   alte Wert ist wieder da.
-- Flugmodus während der ganzen Eingabe; App hart beenden – keine Daten fehlen.
+- Flugmodus während der ganzen Eingabe; App hart beenden – keine Daten fehlen. Ebenso beim Beenden
+  mitten im Schreiben (Test mit vielen Abbrüchen) und bei vollem Speicher.
+- Einen Take, einen Drehtag und ein Projekt löschen: „Rückgängig“ bringt sie zurück; nach einem
+  Neustart aus dem Papierkorb wiederherstellbar.
+- „ZIP teilen“ öffnet das Teilen-Menü; das geteilte ZIP lässt sich entpacken und hat die Struktur aus
+  LF-60.
+- Zwei Projekte mit eigener Vorlage; Wechsel über die Startseite.
+- Zwei Geräte mit demselben Drehtag: A setzt eine Blende, B leert ein anderes Feld, A löscht einen Take,
+  den B kannte; gegenseitig zusammengeführt sind beide Geräte gleich, in beiden Reihenfolgen und bei
+  Wiederholung; der gelöschte Take bleibt gelöscht, bis er aus dem Papierkorb kommt.
+- A löscht einen leeren Drehtag, B hat darin Takes: nach dem Zusammenführen ist der Drehtag mit den
+  Takes da. Zwei Felder mit gleichem Exportschlüssel: das später angelegte gilt als aus und wird gemeldet.
+- Bild `12a` steht als `12A` im ZIP; Shutter `180` wird `"180°"`, `1/50` bleibt.
+- Eine Uhrzeit nach Mitternacht mit Datum eingeben: sie steht mit diesem Datum in `take.yaml`.
+- Ein Vorschlag-Chip setzt den Wert mit einem Tipp; eine eigene Eingabe daneben geht; `2,8` und `2.8`
+  ergeben denselben Wert.
+- Take löschen, auf demselben Gerät wiederherstellen, mit einem Gerät zusammenführen, das den Löschvermerk
+  hat: der Take bleibt da.
+- Zwei Projekte mit je `DT01` auf zwei Geräten zusammenführen: zwei getrennte Drehtage.
+- Dasselbe Projekt und darin `DT05` offline auf zwei Geräten angelegt: nach dem Zusammenführen zeigt die
+  App beide Projekte und beide `DT05` und bietet „zusammenlegen“ an; danach ein Projekt, ein `DT05` mit
+  allen Takes, Standardfelder nicht doppelt; auf dem anderen Gerät nach dem nächsten Zusammenführen ebenso.
+- Ein Feld und ein Objektiv löschen und wiederherstellen: alle Werte sind wieder da.
+- „Ersetzen“ und danach die früheren Daten aus dem Papierkorb zurückholen: alles wieder da.
+- A benennt `DT05` in `DT04` um, B legt offline `DT05` an: nach dem Zusammenführen zwei Drehtage, `DT04`
+  mit A's und `DT05` mit B's Takes, keine Meldung.
+- Ein Splat-Feld mit Schlüssel `uhrzeit` gilt als aus; eine Take-Notiz und eine Splat-Notiz `notiz`
+  bleiben beide an.
 - Der ZIP-Export eines Drehtags ergibt die Struktur aus LF-60; jede `take.yaml` lässt sich mit PyYAML laden
   und enthält die festen Schlüssel aus 6.1.
 - JSON-Sicherung exportieren, App-Daten löschen, importieren: alle Daten wieder da.
