@@ -29,6 +29,8 @@ Item {
         model: bar.suggestions
 
         delegate: CutButton {
+            id: chip
+
             required property var modelData
 
             height: ListView.view.height
@@ -41,7 +43,7 @@ Item {
                 id: label
 
                 anchors.centerIn: parent
-                text: parent.modelData.text
+                text: chip.modelData.text
                 color: KanteStyle.textColor
                 font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
             }

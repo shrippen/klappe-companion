@@ -52,7 +52,15 @@ QtObject {
         view.contentY = Math.max(0, Math.min(last, next))
     }
 
-    onFocusItemChanged: Qt.callLater(space.reveal)
+    // Focus left the text inputs (a tap on a button, a chip): the keyboard goes too. Android
+    // keeps it open otherwise.
+    onFocusItemChanged: {
+        const item = space.focusItem
+        if (!item || item.cursorPosition === undefined) {
+            Qt.inputMethod.hide()
+        }
+        Qt.callLater(space.reveal)
+    }
     onHeightChanged: Qt.callLater(space.reveal)
 
     property Connections keyboard: Connections {

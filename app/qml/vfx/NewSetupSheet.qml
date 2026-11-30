@@ -123,6 +123,20 @@ Item {
         color: KanteStyle.dialogColor
         barColor: KanteStyle.warningColor
 
+        // A tap outside the typed input ends the typing; the keyboard goes (KeyboardSpace).
+        TapHandler {
+            onTapped: point => {
+                const typing = card.Window.activeFocusItem
+                if (!typing || typing.cursorPosition === undefined) {
+                    return
+                }
+                const at = typing.mapFromItem(card, point.position.x, point.position.y)
+                if (at.x < 0 || at.y < 0 || at.x > typing.width || at.y > typing.height) {
+                    card.forceActiveFocus()
+                }
+            }
+        }
+
         Flickable {
             id: sheetView
 
