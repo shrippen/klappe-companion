@@ -5,6 +5,7 @@ import Kante
 import Companion.Bridge
 import Companion.Platform
 import "vfx"
+import "vfx/data.js" as Data
 
 // The shell: Kante colours (dark by default for night sets, "Leinen" light on request), the drawer
 // with the list of modules, the settings and the about page, and the start-up wiring: the folders
@@ -22,6 +23,8 @@ Kirigami.ApplicationWindow {
     // "" until the person chose: then the device's language is used.
     property string language: ""
     property bool errorSeen: false
+    // What the last delete took (project, kind, key): what "Rückgängig" restores.
+    property var undo: null
 
     function tr(key) {
         const language = Texts.language
@@ -42,6 +45,7 @@ Kirigami.ApplicationWindow {
     // A backup is about to replace the data: the pages above the start page may show what is
     // gone, so back to the start page.
     function resetData() {
+        undoToast.hide()
         root.pageStack.pop(root.pageStack.get(0))
     }
 
@@ -121,10 +125,29 @@ Kirigami.ApplicationWindow {
         function onFailed(key) {
             root.errorSeen = false
         }
+        // LF-63: a delete offers "Rückgängig" for a few seconds.
+        function onRemoved(projectId, kind, key) {
+            root.undo = { project: projectId, kind: kind, key: key }
+            undoToast.text = Data.fill(root.tr("ui.trash.deleted"), [root.tr("ui.trash.kind." + kind)])
+            undoToast.show()
+        }
         // The English detail is for the log only.
         function onDetailChanged() {
             console.warn("Vfx:", Vfx.detail)
         }
+    }
+
+    KanteToast {
+        id: undoToast
+
+        parent: root.overlay
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: KanteStyle.unit(16)
+        width: Math.min(implicitWidth, parent.width - 2 * KanteStyle.unit(16))
+        life: 6000
+        actionText: root.tr("ui.trash.undo")
+        onActionTriggered: Vfx.restore(root.undo.project, root.undo.kind, root.undo.key)
     }
 
     globalDrawer: Kirigami.GlobalDrawer {

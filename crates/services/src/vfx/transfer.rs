@@ -3,10 +3,13 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use companion_vfx::{backup_json, day_zip, day_zip_stem, merge_projects, read_as_one, restore};
+use companion_vfx::{
+    backup_json, day_zip, day_zip_stem, merge_projects, read_as_one, restore, Entity, Sheet,
+};
 use serde::Serialize;
 use uuid::Uuid;
 
+use super::trash::SafetyCopy;
 use super::views::OpenItem;
 use crate::error::ServiceError;
 use crate::session::{Session, Stale};
@@ -15,6 +18,8 @@ const ZIP_EXT: &str = "zip";
 const BACKUP_PREFIX: &str = "klappe-companion-backup-";
 const BACKUP_EXT: &str = "json";
 const AUTO_PREFIX: &str = "auto-";
+/// `HHMMSS` in the name of a safety copy.
+const CLOCK_DIGITS: usize = 6;
 /// How many safety copies are kept; the oldest are deleted.
 const AUTO_KEEP: usize = 7;
 
@@ -120,12 +125,33 @@ impl Session {
     pub fn import(&mut self, file: &str, mode: ImportMode) -> Result<Vec<String>, ServiceError> {
         let bytes = self.store().read_outbox(file)?;
         let text = String::from_utf8(bytes).map_err(|_| ServiceError::NotText)?;
-        let backup = restore(&text)?;
+
+        self.join_backup(&text, mode)
+    }
+
+    /// Joins a safety copy of the `auto/` folder into the data, as an import in merge mode
+    /// does, without a file dialog (LF-63). Only a copy that `safety_copies` lists.
+    pub fn merge_copy(&mut self, name: &str) -> Result<Vec<String>, ServiceError> {
+        if !self.safety_copies().iter().any(|c| c.name == name) {
+            return Err(ServiceError::Unknown {
+                what: "safety copy",
+                name: name.to_string(),
+            });
+        }
+
+        let bytes = self.store().read_auto(name)?;
+        let text = String::from_utf8(bytes).map_err(|_| ServiceError::NotText)?;
+
+        self.join_backup(&text, ImportMode::Merge)
+    }
+
+    fn join_backup(&mut self, text: &str, mode: ImportMode) -> Result<Vec<String>, ServiceError> {
+        let backup = restore(text)?;
         if mode == ImportMode::Replace {
             self.auto_backup(AutoCopy::BeforeReplace)?;
         }
         let (next, stale) = match mode {
-            ImportMode::Replace => (backup, Stale::Remove),
+            ImportMode::Replace => (self.with_own_trash(backup), Stale::Remove),
             ImportMode::Merge => (merge_projects(self.stored(), &backup), Stale::Keep),
         };
         let off: BTreeSet<_> = read_as_one(&next)
@@ -136,4 +162,50 @@ impl Session {
 
         Ok(off.into_iter().map(|id| id.0).collect())
     }
+
+    /// The safety copies of the `auto/` folder (backups, not the copies of unreadable
+    /// documents), the newest first.
+    pub(crate) fn safety_copies(&self) -> Vec<SafetyCopy> {
+        let names = self.store().auto_names().unwrap_or_else(|e| {
+            eprintln!("safety copies not listed: {e}");
+            Vec::new()
+        });
+        let mut copies: Vec<SafetyCopy> = names.iter().filter_map(|n| safety_copy(n)).collect();
+        copies.reverse();
+
+        copies
+    }
+
+    /// The projects of the backup, and the projects this device deleted that it does not
+    /// hold: they stay in its trash.
+    fn with_own_trash(&self, mut backup: Vec<Sheet>) -> Vec<Sheet> {
+        let kept: Vec<Sheet> = self
+            .stored()
+            .iter()
+            .filter(|s| s.is_deleted() && !s.shown() && !backup.iter().any(|b| b.id == s.id))
+            .cloned()
+            .collect();
+        backup.extend(kept);
+
+        backup
+    }
+}
+
+/// `auto-2026-12-03-213000.json` as a copy made at `2026-12-03 21:30:00`; any other name is
+/// no copy.
+fn safety_copy(name: &str) -> Option<SafetyCopy> {
+    let stem = name.strip_prefix(AUTO_PREFIX)?;
+    let stem = stem.strip_suffix(&format!(".{BACKUP_EXT}"))?;
+    let (date, clock) = stem.rsplit_once('-')?;
+    let valid = date.parse::<jiff::civil::Date>().is_ok() && clock.len() == CLOCK_DIGITS;
+    if !valid || !clock.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+
+    let at = format!("{date} {}:{}:{}", &clock[..2], &clock[2..4], &clock[4..]);
+
+    Some(SafetyCopy {
+        name: name.to_string(),
+        at,
+    })
 }

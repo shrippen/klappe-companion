@@ -4,7 +4,7 @@
 use super::transfer::ImportMode;
 use companion_vfx::{
     ChoiceOption, EntityKind, Field, FieldEdit, FieldId, FilterEdit, Kind, Label, LensEdit, Level,
-    Optics,
+    Optics, TrashKind,
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
@@ -20,6 +20,11 @@ fn named<T: DeserializeOwned>(what: &'static str, name: &str) -> Result<T, Servi
 
 /// `day`, `take`, `setup`, `splat`, `lens`, `filter`.
 pub fn entity_kind(name: &str) -> Result<EntityKind, ServiceError> {
+    named("kind", name)
+}
+
+/// `project`, `day`, `take`, `splat`, `lens`, `filter`, `field`.
+pub fn trash_kind(name: &str) -> Result<TrashKind, ServiceError> {
     named("kind", name)
 }
 

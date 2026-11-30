@@ -6,10 +6,11 @@
 //!             days:   P1 -> D3   the day used last, per project
 //! ```
 
-use companion_vfx::{clean_name, find_project, Added, Sheet};
+use companion_vfx::{clean_name, find_project, Added, Sheet, TrashKind};
 use serde::Serialize;
 use uuid::Uuid;
 
+use super::trash::Removed;
 use super::views::DayItem;
 use crate::error::ServiceError;
 use crate::prefs::Prefs;
@@ -139,7 +140,7 @@ impl Session {
     }
 
     /// Deletes the project with its days; it stays in the data, hidden (LF-63).
-    pub fn remove_project(&mut self, id: Uuid) -> Result<(), ServiceError> {
+    pub fn remove_project(&mut self, id: Uuid) -> Result<Removed, ServiceError> {
         self.shown_project(id)?;
         self.edit_in(id, |sheet, now| {
             sheet.remove_project(now);
@@ -159,7 +160,11 @@ impl Session {
             eprintln!("prefs.yaml not written: {e}");
         }
 
-        Ok(())
+        Ok(Removed {
+            project: id,
+            kind: TrashKind::Project,
+            key: id.to_string(),
+        })
     }
 
     /// Makes the project the current one and the one used last.

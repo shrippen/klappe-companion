@@ -34,7 +34,7 @@ pub use model::{
 pub use projects::{clean_name, find_project, same_name, Added};
 pub use rules::{
     default_date, EntityKind, FieldEdit, FilterEdit, Gap, GapKind, LensEdit, LightWarning, Open,
-    SplatEdit, Target,
+    SplatEdit, Target, TrashEntry, TrashKind,
 };
 pub use stamp::Stamp;
 pub use template::{ChoiceOption, Field, FieldId, Kind, Label, Level, Template, Values};

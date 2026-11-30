@@ -30,10 +30,6 @@ impl Vfx {
         self.alter(|s| Ok(s.rename_project(uuid(id)?, &name.to_string())?))
     }
 
-    pub(super) fn remove_project(self: Pin<&mut Self>, id: &QString) -> bool {
-        self.alter(|s| Ok(s.remove_project(uuid(id)?)?))
-    }
-
     pub(super) fn open_project(self: Pin<&mut Self>, id: &QString) -> bool {
         self.alter(|s| Ok(s.open_project(uuid(id)?)?))
     }
@@ -149,10 +145,6 @@ impl Vfx {
         self.alter(|s| Ok(s.splat_now(uuid(splat_id)?)?))
     }
 
-    pub(super) fn remove(self: Pin<&mut Self>, kind: &QString, id: &QString) -> bool {
-        self.alter(|s| Ok(s.delete(entity_kind(&kind.to_string())?, uuid(id)?)?))
-    }
-
     pub(super) fn set_value(
         self: Pin<&mut Self>,
         kind: &QString,
@@ -185,10 +177,6 @@ impl Vfx {
         edit_json: &QString,
     ) -> bool {
         self.alter(|s| Ok(s.patch_field(&field_id.to_string(), &json(edit_json)?)?))
-    }
-
-    pub(super) fn remove_field(self: Pin<&mut Self>, field_id: &QString) -> bool {
-        self.alter(|s| Ok(s.remove_field(&field_id.to_string())?))
     }
 
     pub(super) fn set_project(self: Pin<&mut Self>, name: &QString) -> bool {

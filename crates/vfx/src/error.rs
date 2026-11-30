@@ -17,6 +17,8 @@ pub enum VfxError {
     NoSchema,
     #[error("invalid time {0:?}")]
     Time(String),
+    #[error("{0:?} is no id")]
+    BadId(String),
     #[error("invalid mark {0:?}")]
     Mark(String),
     #[error("no field {0:?} for this entity")]

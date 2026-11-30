@@ -169,6 +169,17 @@ VfxPage {
         }
 
         SectionCard {
+            title: page.tr("ui.trash")
+
+            KanteButton {
+                Layout.fillWidth: true
+                size: KanteButton.Size.Large
+                text: page.tr("ui.trash")
+                onClicked: page.push("TrashPage", {})
+            }
+        }
+
+        SectionCard {
             title: page.tr("ui.backup")
 
             KanteButton {

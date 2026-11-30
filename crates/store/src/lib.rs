@@ -181,6 +181,14 @@ impl Store {
         Ok(names)
     }
 
+    /// Reads a safety copy.
+    pub fn read_auto(&self, file: &str) -> Result<Vec<u8>, StoreError> {
+        check_name(file)?;
+        let path = self.data.join(AUTO_DIR).join(file);
+
+        fs::read(&path).map_err(|source| io(&path, source))
+    }
+
     /// Removes a safety copy; one that is not there is no error.
     pub fn remove_auto(&self, file: &str) -> Result<(), StoreError> {
         check_name(file)?;

@@ -111,44 +111,21 @@ pub(super) fn names(sheet: &Sheet, day: Uuid) -> Vec<String> {
         .collect()
 }
 
-/// Takes a deleted entry back the way the trash page will: its `deleted` register set to
-/// "not deleted" with the mark of the edit. A day does not bring its takes along here.
+/// Takes a deleted entry back through the real API.
 pub(super) fn undelete(sheet: &mut Sheet, kind: EntityKind, id: Uuid, now: Now) {
-    let back = Reg::new(None, now.mark);
-    match kind {
-        EntityKind::Day => sheet
-            .days
-            .iter_mut()
-            .filter(|d| d.id == id)
-            .for_each(|d| d.deleted = back.clone()),
-        EntityKind::Take => sheet
-            .takes
-            .iter_mut()
-            .filter(|t| t.id == id)
-            .for_each(|t| t.deleted = back.clone()),
-        EntityKind::Splat => sheet
-            .splats
-            .iter_mut()
-            .filter(|s| s.id == id)
-            .for_each(|s| s.deleted = back.clone()),
-        EntityKind::Lens => sheet
-            .lenses
-            .iter_mut()
-            .filter(|l| l.id == id)
-            .for_each(|l| l.deleted = back.clone()),
-        EntityKind::Filter => sheet
-            .filters
-            .iter_mut()
-            .filter(|f| f.id == id)
-            .for_each(|f| f.deleted = back.clone()),
-        EntityKind::Setup => {}
-    }
+    let kind = match kind {
+        EntityKind::Day => TrashKind::Day,
+        EntityKind::Take => TrashKind::Take,
+        EntityKind::Splat => TrashKind::Splat,
+        EntityKind::Lens => TrashKind::Lens,
+        EntityKind::Filter => TrashKind::Filter,
+        EntityKind::Setup => return,
+    };
+
+    sheet.restore(kind, &id.to_string(), now).unwrap();
 }
 
 /// The same for a user field.
 pub(super) fn undelete_field(sheet: &mut Sheet, id: &FieldId, now: Now) {
-    let back = Reg::new(None, now.mark);
-    for field in sheet.template.fields.iter_mut().filter(|f| &f.id == id) {
-        field.deleted = back.clone();
-    }
+    sheet.restore(TrashKind::Field, id.as_str(), now).unwrap();
 }
