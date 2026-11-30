@@ -1,11 +1,15 @@
 //! Edits of the field template (LF-40, LF-43). Each edit is checked on a copy first, so a
-//! refused one changes nothing.
+//! refused one changes nothing. Only the edited field is checked: a merge may leave others
+//! in a state a local edit would have refused (a clashing key, a lost condition), and those
+//! are handled on reading.
+
+use std::collections::BTreeSet;
 
 use uuid::Uuid;
 
 use crate::error::VfxError;
+use crate::mark::{Now, Reg};
 use crate::model::Sheet;
-use crate::stamp::Stamp;
 use crate::template::{Field, FieldId, Kind, Label, Level, Template};
 
 /// Parts of `take.yaml` the app writes itself; no field may use these paths.
@@ -21,6 +25,8 @@ const DAY_RESERVED: [&str; 2] = ["schema", "drehtag"];
 const SPLAT_RESERVED: [&str; 6] = ["schema", "splat", "drehtag", "raum", "licht", "uhrzeit"];
 /// What a lens field writes below its key.
 pub(crate) const LENS_KEYS: [&str; 4] = ["name", "brennweite_mm", "anamorph", "squeeze"];
+/// Number of files fields write into: see `group`.
+const GROUPS: usize = 3;
 /// Gap between orders, so a field can be put in between by hand.
 const ORDER_STEP: u32 = 10;
 /// Length of the generated export key's id part.
@@ -45,75 +51,152 @@ fn path(key: &str) -> Vec<String> {
     key.split('.').map(str::to_string).collect()
 }
 
-/// Every leaf path a file group writes: (the key it came from, its path).
-fn leaves(fields: &[&Field], reserved: &[&str]) -> Vec<(String, Vec<String>)> {
-    let mut out: Vec<_> = reserved.iter().map(|k| (k.to_string(), path(k))).collect();
-    for field in fields.iter().filter(|f| f.enabled) {
-        if field.kind != Kind::Lens {
-            out.push((field.export_key.clone(), path(&field.export_key)));
-            continue;
-        }
-        for part in LENS_KEYS {
-            let mut p = path(&field.export_key);
-            p.push(part.to_string());
-            out.push((field.export_key.clone(), p));
-        }
+/// The files a level's fields write into: day, take (with new setup), splat.
+fn group(level: Level) -> usize {
+    match level {
+        Level::Day => 0,
+        Level::Take | Level::NewSetup => 1,
+        Level::Splat => 2,
     }
-
-    out
 }
 
-/// Empty segments and clashes (equal paths, or one a prefix of the other).
-fn check_group(fields: &[&Field], reserved: &[&str]) -> Result<(), VfxError> {
-    let leaves = leaves(fields, reserved);
-    for (n, (key, a)) in leaves.iter().enumerate() {
-        if a.iter().any(|s| s.trim().is_empty()) {
-            return Err(VfxError::BadKey(key.clone()));
-        }
-        for (other, b) in &leaves[n + 1..] {
-            if a.starts_with(b) || b.starts_with(a) {
-                return Err(VfxError::BadKey(other.clone()));
-            }
-        }
+fn reserved(group: usize) -> Vec<Vec<String>> {
+    let keys: &[&str] = match group {
+        0 => &DAY_RESERVED,
+        1 => &TAKE_RESERVED,
+        _ => &SPLAT_RESERVED,
+    };
+
+    keys.iter().map(|k| path(k)).collect()
+}
+
+/// Every leaf path a field writes; a lens writes four below its key.
+fn leaves(field: &Field) -> Vec<Vec<String>> {
+    if field.kind != Kind::Lens {
+        return vec![path(&field.export_key)];
     }
 
-    Ok(())
+    LENS_KEYS
+        .iter()
+        .map(|part| {
+            let mut p = path(&field.export_key);
+            p.push(part.to_string());
+            p
+        })
+        .collect()
+}
+
+/// An empty segment, or a path equal to, below or above one already taken.
+fn clashes(leaves: &[Vec<String>], taken: &[Vec<String>]) -> bool {
+    leaves.iter().any(|a| {
+        a.iter().any(|s| s.trim().is_empty())
+            || taken.iter().any(|b| a.starts_with(b) || b.starts_with(a))
+    })
 }
 
 impl Template {
-    /// Export keys and conditions are consistent.
-    pub(crate) fn check(&self) -> Result<(), VfxError> {
-        let take: Vec<&Field> = self
-            .fields
-            .iter()
-            .filter(|f| matches!(f.level, Level::Take | Level::NewSetup))
-            .collect();
-        let splat: Vec<&Field> = self
-            .fields
-            .iter()
-            .filter(|f| f.level == Level::Splat)
-            .collect();
-        check_group(&take, &TAKE_RESERVED)?;
-        check_group(&splat, &SPLAT_RESERVED)?;
-        let day: Vec<&Field> = self
-            .fields
-            .iter()
-            .filter(|f| f.level == Level::Day)
-            .collect();
-        check_group(&day, &DAY_RESERVED)?;
+    /// Fields switched off by an export key that clashes with an earlier one (LF-61): the
+    /// fields in the order of `born`, then id; the first of two clashing ones stays, the
+    /// later is off. Derived, never stored: a new key brings the field back.
+    pub fn effective_off(&self) -> BTreeSet<FieldId> {
+        let mut taken: Vec<Vec<Vec<String>>> = (0..GROUPS).map(reserved).collect();
+        let mut off = BTreeSet::new();
 
-        for field in &self.fields {
-            let Some(condition) = &field.condition else {
+        for field in self.by_birth().into_iter().filter(|f| f.enabled) {
+            let mine = leaves(field);
+            let taken = &mut taken[group(field.level)];
+            if clashes(&mine, taken) {
+                off.insert(field.id.clone());
                 continue;
-            };
-            let target = self.field(condition);
-            let fits = target.is_some_and(|c| c.level == field.level && c.kind == Kind::Check);
-            if !fits || condition == &field.id {
-                return Err(VfxError::BadCondition(field.id.0.clone()));
             }
+            taken.extend(mine);
+        }
+
+        off
+    }
+
+    /// The key of the enabled field `id` clashes with no other enabled field of its file
+    /// or with a key the app writes itself. Fields in `skip` are not counted.
+    fn check_key(&self, id: &FieldId, skip: &BTreeSet<FieldId>) -> Result<(), VfxError> {
+        let Some(field) = self.field(id).filter(|f| f.enabled) else {
+            return Ok(());
+        };
+
+        let mut taken = reserved(group(field.level));
+        let others = self.fields.iter().filter(|f| {
+            f.enabled
+                && f.deleted.v.is_none()
+                && &f.id != id
+                && group(f.level) == group(field.level)
+                && !skip.contains(&f.id)
+        });
+        for other in others {
+            taken.extend(leaves(other));
+        }
+        if clashes(&leaves(field), &taken) {
+            return Err(VfxError::BadKey(field.export_key.clone()));
         }
 
         Ok(())
+    }
+
+    /// A check field that another field names as its condition stays a check.
+    fn check_retype(&self, id: &FieldId, kind: Option<&Kind>) -> Result<(), VfxError> {
+        let was_check = self.field(id).is_some_and(|f| f.kind == Kind::Check);
+        if !was_check || kind.is_none_or(|k| k == &Kind::Check) {
+            return Ok(());
+        }
+
+        let user = self
+            .fields
+            .iter()
+            .find(|f| f.deleted.v.is_none() && f.condition.as_ref() == Some(id));
+        match user {
+            Some(user) => Err(VfxError::BadCondition(user.id.0.clone())),
+            None => Ok(()),
+        }
+    }
+
+    /// The condition of `field` is another check field of its level.
+    fn check_condition(&self, field: &Field) -> Result<(), VfxError> {
+        if field.condition.is_some() && self.condition_of(field).is_none() {
+            return Err(VfxError::BadCondition(field.id.0.clone()));
+        }
+
+        Ok(())
+    }
+
+    /// No clash and every condition fits.
+    #[cfg(test)]
+    pub(crate) fn check(&self) -> Result<(), VfxError> {
+        if let Some(id) = self.effective_off().into_iter().next() {
+            return Err(VfxError::BadKey(id.0));
+        }
+
+        self.fields.iter().try_for_each(|f| self.check_condition(f))
+    }
+}
+
+impl Field {
+    /// Sets the parts the edit names and marks the field as changed.
+    fn apply(&mut self, edit: FieldEdit, now: Now) {
+        if let Some(label) = edit.label {
+            self.label = Label::Text(label);
+        }
+        if let Some(kind) = edit.kind {
+            self.kind = kind;
+        }
+        self.enabled = edit.enabled.unwrap_or(self.enabled);
+        self.required = edit.required.unwrap_or(self.required);
+        self.carry = edit.carry.unwrap_or(self.carry);
+        self.order = edit.order.unwrap_or(self.order);
+        if let Some(condition) = edit.condition {
+            self.condition = condition;
+        }
+        if let Some(key) = edit.export_key {
+            self.export_key = key;
+        }
+        self.at = now.mark;
     }
 }
 
@@ -125,7 +208,7 @@ impl Sheet {
         level: Level,
         label: &str,
         kind: Kind,
-        now: Stamp,
+        now: Now,
     ) -> Result<FieldId, VfxError> {
         let id = Uuid::new_v4().to_string();
         let top = self.template.of_level(level).last().map_or(0, |f| f.order);
@@ -141,81 +224,62 @@ impl Sheet {
             required: false,
             condition: None,
             export_key: format!("feld_{short}"),
+            born: now.mark,
+            at: now.mark,
+            deleted: Reg::zero(None),
         };
         let id = field.id.clone();
 
         let mut next = self.template.clone();
         next.fields.push(field);
-        self.commit(next, now)?;
+        next.normalize();
+        next.check_key(&id, &self.template.effective_off())?;
+        self.template = next;
 
         Ok(id)
     }
 
-    pub fn edit_field(
-        &mut self,
-        id: &FieldId,
-        edit: FieldEdit,
-        now: Stamp,
-    ) -> Result<(), VfxError> {
+    pub fn edit_field(&mut self, id: &FieldId, edit: FieldEdit, now: Now) -> Result<(), VfxError> {
         let mut next = self.template.clone();
         let field = next
             .fields
             .iter_mut()
-            .find(|f| &f.id == id)
+            .find(|f| &f.id == id && f.deleted.v.is_none())
             .ok_or_else(|| VfxError::UnknownField(id.0.clone()))?;
 
         if edit.kind.is_some() && !id.is_user() {
             return Err(VfxError::StandardField(id.0.clone()));
         }
-        let new_kind = edit.kind.filter(|k| k != &field.kind);
-        if let Some(label) = edit.label {
-            field.label = Label::Text(label);
-        }
-        if let Some(kind) = &new_kind {
-            field.kind = kind.clone();
-        }
-        field.enabled = edit.enabled.unwrap_or(field.enabled);
-        field.required = edit.required.unwrap_or(field.required);
-        field.carry = edit.carry.unwrap_or(field.carry);
-        field.order = edit.order.unwrap_or(field.order);
-        if let Some(condition) = edit.condition {
-            field.condition = condition;
-        }
-        if let Some(key) = edit.export_key {
-            field.export_key = key;
-        }
+        self.template.check_retype(id, edit.kind.as_ref())?;
+        let key_touched =
+            edit.export_key.is_some() || (edit.enabled == Some(true) && !field.enabled);
+        let condition_set = matches!(edit.condition, Some(Some(_)));
+        field.apply(edit, now);
 
-        self.commit(next, now)?;
-        if new_kind.is_some() {
-            self.clear_values(|f, _| f == id);
+        if condition_set {
+            let field = next
+                .field(id)
+                .ok_or_else(|| VfxError::UnknownField(id.0.clone()))?;
+            next.check_condition(field)?;
         }
+        if key_touched {
+            next.check_key(id, &self.template.effective_off())?;
+        }
+        self.template = next;
 
         Ok(())
     }
 
-    /// Removes a user field with its values; a standard field can only be switched off.
-    pub fn remove_field(&mut self, id: &FieldId, now: Stamp) -> Result<(), VfxError> {
+    /// Deletes a user field: it is hidden, reads as empty and is not exported; its values stay
+    /// (LF-63). A standard field can only be switched off.
+    pub fn remove_field(&mut self, id: &FieldId, now: Now) -> Result<(), VfxError> {
         if !id.is_user() {
             return Err(VfxError::StandardField(id.0.clone()));
         }
 
-        let mut next = self.template.clone();
-        next.fields.retain(|f| &f.id != id);
-        for field in &mut next.fields {
-            if field.condition.as_ref() == Some(id) {
-                field.condition = None;
-            }
+        if let Some(field) = self.template.fields.iter_mut().find(|f| &f.id == id) {
+            field.deleted = Reg::new(Some(now.mark), now.mark);
         }
-        self.commit(next, now)?;
-        self.clear_values(|f, _| f == id);
-
-        Ok(())
-    }
-
-    fn commit(&mut self, mut next: Template, now: Stamp) -> Result<(), VfxError> {
-        next.check()?;
-        next.changed = Some(now);
-        self.template = next;
 
         Ok(())
     }

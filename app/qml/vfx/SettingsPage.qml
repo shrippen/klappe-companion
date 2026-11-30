@@ -33,6 +33,15 @@ VfxPage {
         Vfx.setSettings(span, from, to)
     }
 
+    // The note after an import: done, and which fields a key clash switched off.
+    function importNote(result) {
+        if (result === null) {
+            return tr("ui.import.failed")
+        }
+        const done = tr("ui.import.done")
+        return result.off.length === 0 ? done : done + " " + tr("ui.import.off") + " " + result.off.join(", ")
+    }
+
     FileDialog {
         id: picker
 
@@ -53,7 +62,7 @@ VfxPage {
 
         // The ids of the pages open now may not exist after: back to the start page first.
         onAboutToRun: page.app.resetData()
-        onDone: ok => page.note = page.tr(ok ? "ui.import.done" : "ui.import.failed")
+        onDone: result => page.note = page.importNote(result)
     }
 
     ColumnLayout {

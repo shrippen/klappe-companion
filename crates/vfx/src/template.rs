@@ -4,17 +4,17 @@
 //! Template -> Field { level, label, kind, order, enabled, carry, required, condition, key }
 //! entity.values: FieldId -> Value        (a disabled field keeps its value, LF-43)
 //! ```
-
-use std::collections::BTreeMap;
+//! A field is one register as a whole (`at`): of two devices' edits of it the later wins.
+//! What is asked is derived on reading: a field whose export key clashes with an earlier
+//! one (by `born`, then id) counts as switched off, a condition that no longer fits counts
+//! as none.
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::stamp::Stamp;
+use crate::mark::{Mark, Reg};
 use crate::value::Value;
-
-/// The values of one entity, by field.
-pub type Values = BTreeMap<FieldId, Value>;
+pub use crate::value::Values;
 
 /// Stable id: a short word for a standard field (`iso`), a UUID for a user field.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -130,44 +130,119 @@ pub struct Field {
     pub condition: Option<FieldId>,
     /// Dotted path in `take.yaml` / `splat.yaml`: `hero.iso` is `hero: {iso: ..}`.
     pub export_key: String,
+    /// Creation of the field; `Mark::ZERO` for the standard fields.
+    pub born: Mark,
+    /// Last edit of the field as a whole.
+    pub at: Mark,
+    /// Deleted: hidden and reading as empty, the values stay (LF-63). Its own register, so a
+    /// deletion and an edit of another device both count.
+    pub deleted: Reg<Option<Mark>>,
 }
 
+/// The fields, kept sorted by id.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Template {
     pub fields: Vec<Field>,
-    /// Last edit of the template; `None` for the untouched standard.
-    pub changed: Option<Stamp>,
+}
+
+impl Kind {
+    /// A value of this kind's type, for a choice one of its options; one that is not reads
+    /// as empty (it stays stored, and reads again when the kind or option is back).
+    pub fn fits(&self, value: &Value) -> bool {
+        if let (Kind::Choice { options }, Value::Choice(chosen)) = (self, value) {
+            return options.iter().any(|o| &o.value == chosen);
+        }
+
+        matches!(
+            (self, value),
+            (Kind::Check | Kind::YesNo, Value::Bool(_))
+                | (Kind::Text, Value::Text(_))
+                | (Kind::Number { .. }, Value::Number(_))
+                | (Kind::Lens, Value::Lens(_))
+                | (Kind::Time, Value::Time(_))
+        )
+    }
 }
 
 impl Template {
+    /// A field that is not deleted.
     pub fn field(&self, id: &FieldId) -> Option<&Field> {
-        self.fields.iter().find(|f| &f.id == id)
+        self.fields
+            .iter()
+            .find(|f| &f.id == id && f.deleted.v.is_none())
     }
 
-    /// Fields of a level in their order, switched off ones included.
+    /// Puts the fields in their stored order, by id.
+    pub fn normalize(&mut self) {
+        self.fields.sort_by(|a, b| a.id.cmp(&b.id));
+    }
+
+    /// Fields of a level in their order, switched off ones included, deleted ones not.
     pub fn of_level(&self, level: Level) -> Vec<&Field> {
-        let mut out: Vec<&Field> = self.fields.iter().filter(|f| f.level == level).collect();
-        out.sort_by_key(|f| f.order);
+        let mut out: Vec<&Field> = self
+            .fields
+            .iter()
+            .filter(|f| f.level == level && f.deleted.v.is_none())
+            .collect();
+        out.sort_by(|a, b| (a.order, a.born, &a.id).cmp(&(b.order, b.born, &b.id)));
 
         out
     }
 
-    /// Enabled fields of a level in order, whose condition holds for `values` (LF-40).
-    pub fn visible(&self, level: Level, values: &Values) -> Vec<&Field> {
+    /// Enabled fields of a level in order, without those off by a key clash: what is asked,
+    /// exported and counted.
+    pub fn active(&self, level: Level) -> Vec<&Field> {
+        let off = self.effective_off();
         let mut out = self.of_level(level);
-        out.retain(|f| f.enabled && f.shown(values));
+        out.retain(|f| f.enabled && !off.contains(&f.id));
+
+        out
+    }
+
+    /// Active fields of a level whose condition holds for `values` (LF-40).
+    pub fn visible(&self, level: Level, values: &Values) -> Vec<&Field> {
+        let mut out = self.active(level);
+        out.retain(|f| self.shown(f, values));
+
+        out
+    }
+
+    /// The condition of a field as far as it still fits: its target is a check of the same
+    /// level, other than the field. A condition that does not fit counts as none.
+    pub fn condition_of<'a>(&'a self, field: &'a Field) -> Option<&'a FieldId> {
+        let condition = field.condition.as_ref()?;
+        let target = self.field(condition)?;
+        let fits = target.level == field.level && target.kind == Kind::Check;
+
+        (fits && condition != &field.id).then_some(condition)
+    }
+
+    /// The field's condition (if any) holds for `values`.
+    pub fn shown(&self, field: &Field, values: &Values) -> bool {
+        let Some(condition) = self.condition_of(field) else {
+            return true;
+        };
+
+        values.get(condition) == Some(&Value::Bool(true))
+    }
+
+    /// All fields that are not deleted, the earliest born first: the order of the key clash
+    /// rule.
+    pub(crate) fn by_birth(&self) -> Vec<&Field> {
+        let mut out: Vec<&Field> = self
+            .fields
+            .iter()
+            .filter(|f| f.deleted.v.is_none())
+            .collect();
+        out.sort_by(|a, b| (a.born, &a.id).cmp(&(b.born, &b.id)));
 
         out
     }
 }
 
 impl Field {
-    /// The condition (if any) holds for `values`.
-    pub fn shown(&self, values: &Values) -> bool {
-        let Some(condition) = &self.condition else {
-            return true;
-        };
-
-        values.get(condition) == Some(&Value::Bool(true))
+    /// The value of this field as it reads: empty when it is not of the field's type.
+    pub fn read<'a>(&self, values: &'a Values) -> Option<&'a Value> {
+        values.get(&self.id).filter(|v| self.kind.fits(v))
     }
 }

@@ -3,46 +3,38 @@
 use uuid::Uuid;
 
 use crate::error::VfxError;
+use crate::mark::{Mark, Now, Reg};
 use crate::model::{SetupAnswers, Sheet, Slate, Take};
-use crate::stamp::Stamp;
 use crate::template::{FieldId, Level, Values};
 
+/// The order takes were made in.
+fn made(take: &Take) -> (Mark, Uuid) {
+    (take.born, take.id)
+}
+
 impl Sheet {
-    /// The previous take (LF-11, LF-12, LF-20): the take of the same day created right
-    /// before this one (by `created`, ties by position in the list), whatever its setup;
-    /// `None` for the first.
+    /// The previous take (LF-11, LF-12, LF-20): the take of the same day made right before
+    /// this one (by `born`, then id), whatever its setup; `None` for the first.
     pub fn previous_take(&self, id: Uuid) -> Result<Option<&Take>, VfxError> {
         let take = self.take(id)?;
-        let key = |at: usize, t: &Take| (t.created, at);
-        let mine = key(
-            self.takes.iter().position(|t| t.id == id).unwrap_or(0),
-            take,
-        );
 
         Ok(self
-            .takes
-            .iter()
-            .enumerate()
-            .filter(|(at, t)| t.day_id == take.day_id && key(*at, t) < mine)
-            .max_by_key(|(at, t)| key(*at, t))
-            .map(|(_, t)| t))
+            .takes_of(take.day_id)
+            .filter(|t| made(t) < made(take))
+            .max_by_key(|t| made(t)))
     }
 
-    /// The take of the day created last: where carried values come from.
+    /// The take of the day made last: where carried values come from.
     fn last_of_day(&self, day_id: Uuid) -> Option<&Take> {
-        self.takes
-            .iter()
-            .enumerate()
-            .filter(|(_, t)| t.day_id == day_id)
-            .max_by_key(|(at, t)| (t.created, *at))
-            .map(|(_, t)| t)
+        self.takes_of(day_id).max_by_key(|t| made(t))
     }
 
     /// Takes sharing day, picture and setup with `take` (itself included).
     fn group_of<'a>(&'a self, take: &'a Take) -> impl Iterator<Item = &'a Take> {
-        self.takes_of(take.day_id).filter(move |t| {
-            t.slate.picture == take.slate.picture && t.slate.setup == take.slate.setup
-        })
+        let slate = &take.slate.v;
+
+        self.takes_of(take.day_id)
+            .filter(move |t| t.slate.v.picture == slate.picture && t.slate.v.setup == slate.setup)
     }
 
     /// The answers record of day + picture + setup; created when missing.
@@ -51,41 +43,35 @@ impl Sheet {
         day_id: Uuid,
         picture: &str,
         setup: &str,
-        now: Stamp,
+        now: Now,
     ) -> Uuid {
-        let known = self
-            .setups
-            .iter()
-            .find(|s| s.day_id == day_id && s.picture == picture && s.setup == setup);
-        if let Some(known) = known {
-            return known.id;
+        let id = SetupAnswers::make_id(day_id, picture, setup);
+        if self.setups.iter().any(|s| s.id == id) {
+            return id;
         }
 
-        let record = SetupAnswers {
-            id: Uuid::new_v4(),
-            created: now,
-            changed: now,
+        self.setups.push(SetupAnswers {
+            id,
+            born: now.mark,
             day_id,
             picture: picture.to_string(),
             setup: setup.to_string(),
             values: Values::new(),
-        };
-        let id = record.id;
-        self.setups.push(record);
+        });
 
         id
     }
 
-    fn push_take(&mut self, day_id: Uuid, slate: Slate, values: Values, now: Stamp) -> Uuid {
+    fn push_take(&mut self, day_id: Uuid, slate: Slate, values: Values, now: Now) -> Uuid {
         self.ensure_setup(day_id, &slate.picture, &slate.setup, now);
         let take = Take {
             id: Uuid::new_v4(),
-            created: now,
-            changed: now,
+            born: now.mark,
             day_id,
-            slate,
-            time: now,
+            slate: Reg::new(slate, now.mark),
+            time: Reg::new(now.stamp, now.mark),
             values,
+            deleted: Reg::zero(None),
         };
         let id = take.id;
         self.takes.push(take);
@@ -94,55 +80,54 @@ impl Sheet {
     }
 
     /// A blank take with the given slate. A slate used before is allowed (LF-16).
-    pub fn add_take(&mut self, day_id: Uuid, slate: Slate, now: Stamp) -> Result<Uuid, VfxError> {
+    pub fn add_take(&mut self, day_id: Uuid, slate: Slate, now: Now) -> Result<Uuid, VfxError> {
         self.day(day_id)?;
 
         Ok(self.push_take(day_id, slate, Values::new(), now))
     }
 
-    pub fn set_slate(&mut self, id: Uuid, slate: Slate, now: Stamp) -> Result<(), VfxError> {
+    pub fn set_slate(&mut self, id: Uuid, slate: Slate, now: Now) -> Result<(), VfxError> {
         let day_id = self.take(id)?.day_id;
         self.ensure_setup(day_id, &slate.picture, &slate.setup, now);
 
         let take = self.take_mut(id)?;
-        take.slate = slate;
-        take.changed = now;
+        if take.slate.v != slate {
+            take.slate = Reg::new(slate, now.mark);
+        }
 
         Ok(())
     }
 
-    /// The values of enabled take fields that are marked "carry".
-    fn carried(&self, values: &Values) -> Values {
+    /// The values of the take fields that are marked "carry", as new values of this edit.
+    fn carried(&self, values: &Values, now: Now) -> Values {
         let mut out = Values::new();
-        for field in self.template.of_level(Level::Take) {
-            let Some(value) = values.get(&field.id) else {
+        for field in self.template.active(Level::Take) {
+            let Some(value) = self.read(field, values).filter(|_| field.carry) else {
                 continue;
             };
-            if field.enabled && field.carry {
-                out.insert(field.id.clone(), value.clone());
-            }
+            out.set(field.id.clone(), Some(value.clone()), now.mark);
         }
 
         out
     }
 
     /// Carried values of the day's last take.
-    fn carried_into(&self, day_id: Uuid) -> Values {
+    fn carried_into(&self, day_id: Uuid, now: Now) -> Values {
         self.last_of_day(day_id)
-            .map_or_else(Values::new, |t| self.carried(&t.values))
+            .map_or_else(Values::new, |t| self.carried(&t.values, now))
     }
 
     /// LF-11: take + 1 (the highest of the setup, plus one), carried values copied from
     /// the day's last take.
-    pub fn next_take(&mut self, id: Uuid, now: Stamp) -> Result<Uuid, VfxError> {
+    pub fn next_take(&mut self, id: Uuid, now: Now) -> Result<Uuid, VfxError> {
         let take = self.take(id)?;
-        let top = self.group_of(take).map(|t| t.slate.take).max();
+        let top = self.group_of(take).map(|t| t.slate.v.take).max();
         let slate = Slate {
-            take: top.unwrap_or(take.slate.take) + 1,
-            ..take.slate.clone()
+            take: top.unwrap_or(take.slate.v.take) + 1,
+            ..take.slate.v.clone()
         };
         let day_id = take.day_id;
-        let values = self.carried_into(day_id);
+        let values = self.carried_into(day_id, now);
 
         Ok(self.push_take(day_id, slate, values, now))
     }
@@ -150,7 +135,7 @@ impl Sheet {
     /// The setup number to offer: the take's plus one when numeric ("4" gives "5"),
     /// else empty.
     pub fn propose_setup(&self, id: Uuid) -> Result<String, VfxError> {
-        let setup = &self.take(id)?.slate.setup;
+        let setup = &self.take(id)?.slate.v.setup;
 
         Ok(setup
             .trim()
@@ -161,20 +146,20 @@ impl Sheet {
 
     /// LF-20: take 1 of `setup` in the same picture, carried values copied from the day's
     /// last take, answers record created.
-    pub fn new_setup(&mut self, id: Uuid, setup: &str, now: Stamp) -> Result<Uuid, VfxError> {
+    pub fn new_setup(&mut self, id: Uuid, setup: &str, now: Now) -> Result<Uuid, VfxError> {
         let take = self.take(id)?;
         let slate = Slate {
-            picture: take.slate.picture.clone(),
+            picture: take.slate.v.picture.clone(),
             setup: setup.to_string(),
             take: 1,
         };
         let day_id = take.day_id;
-        let values = self.carried_into(day_id);
+        let values = self.carried_into(day_id, now);
 
         Ok(self.push_take(day_id, slate, values, now))
     }
 
-    /// LF-12: enabled take fields whose value differs from the previous take's.
+    /// LF-12: active take fields whose value differs from the previous take's.
     pub fn changed_fields(&self, id: Uuid) -> Result<Vec<FieldId>, VfxError> {
         let take = self.take(id)?;
         let Some(before) = self.previous_take(id)? else {
@@ -183,9 +168,9 @@ impl Sheet {
 
         Ok(self
             .template
-            .of_level(Level::Take)
+            .active(Level::Take)
             .into_iter()
-            .filter(|f| f.enabled && take.values.get(&f.id) != before.values.get(&f.id))
+            .filter(|f| self.read(f, &take.values) != self.read(f, &before.values))
             .map(|f| f.id.clone())
             .collect())
     }

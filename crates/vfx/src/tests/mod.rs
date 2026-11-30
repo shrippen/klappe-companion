@@ -1,5 +1,7 @@
 //! Rules and exports through the public API.
 
+use std::sync::atomic::{AtomicI64, Ordering};
+
 use jiff::civil::date;
 use serde_json::{json, Value as Json};
 use uuid::Uuid;
@@ -9,13 +11,32 @@ use crate::*;
 mod backup;
 mod edit;
 mod export;
+mod keys;
+mod merge;
+mod replicas;
+use replicas::{undelete, undelete_field};
 mod rules;
+mod trash;
 
 const STAMP_A: &str = "2026-12-03T21:30:00+01:00";
 const TAKE_TIME: &str = "2026-12-03T22:13:00+01:00";
 
-fn at(text: &str) -> Stamp {
+fn stamp(text: &str) -> Stamp {
     text.parse().unwrap()
+}
+
+/// Marks of the single-sheet tests: one device, every call later than the one before, so
+/// the order things were made in is the order of the calls.
+static CLOCK: AtomicI64 = AtomicI64::new(1);
+
+/// The moment of an edit at `text`.
+fn at(text: &str) -> Now {
+    let secs = CLOCK.fetch_add(1, Ordering::Relaxed);
+
+    Now {
+        stamp: stamp(text),
+        mark: Mark::new(secs, 0, DeviceId::new(1)),
+    }
 }
 
 fn id(name: &str) -> FieldId {
@@ -34,7 +55,7 @@ fn fixture() -> Fx {
     let now = at(STAMP_A);
     let mut sheet = Sheet::new("Mythos Wartburg");
     let day = sheet.add_day("DT05", now);
-    sheet.days[0].date = date(2026, 12, 3);
+    sheet.days[0].date.v = date(2026, 12, 3);
 
     let sirui = sheet.add_lens("SIRUI 75 mm 1,33x", now);
     let edit = LensEdit {
@@ -80,7 +101,7 @@ fn spec_sheet() -> (Fx, Uuid) {
         .add_take(fx.day, slate("12", "4", 3), at(STAMP_A))
         .unwrap();
     sheet
-        .set_take_time(take, at(TAKE_TIME), at(STAMP_A))
+        .set_take_time(take, stamp(TAKE_TIME), at(STAMP_A))
         .unwrap();
 
     let values = [

@@ -7,36 +7,57 @@
 //!  ├─ days      Drehtag                 values (Level::Day)
 //!  ├─ takes     Take (day_id)           slate, time, values (Level::Take)
 //!  ├─ setups    SetupAnswers (day_id)   picture + setup, values (Level::NewSetup)
-//!  └─ splats    Splat (day_id)          S<n>, room, light, values (Level::Splat)
+//!  ├─ splats    Splat (day_id)          S<n>, room, light, values (Level::Splat)
+//!  (every entity and field: deleted, a register; deleted entries are hidden, not removed)
 //! ```
-//! Field names are English snake_case in the stored YAML (the app's own data).
+//! Every value that two devices can change is a `Reg`: the value and the mark of its last
+//! change, so `merge` can join two copies (LF-61). Field names are English snake_case in the
+//! stored YAML (the app's own data).
 
 use jiff::civil::{time, Date, Time};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::error::VfxError;
+use crate::mark::{Mark, Reg};
 use crate::stamp::Stamp;
 use crate::template::{Template, Values};
 
-/// Version of the stored and exported data (NF-09).
-pub const SCHEMA: u32 = 2;
+/// Version of the stored data and the backup (NF-09, LF-61).
+pub const SCHEMA: u32 = 3;
+/// Version written into `take.yaml`, `splat.yaml`, `drehtag.yaml` and `datenblatt.json`.
+pub const EXPORT_SCHEMA: u32 = 2;
 
 const DEFAULT_SCAN_GAP_H: f64 = 2.0;
 const DEFAULT_DAY_START_H: i8 = 6;
 const DEFAULT_DAY_END_H: i8 = 20;
 
-/// What the sheet holds by id: used by lookups.
+/// What the sheet holds by id: used by lookups and the merge.
 pub trait Entity {
     fn id(&self) -> Uuid;
+
+    /// The mark of the entity's creation.
+    fn born(&self) -> Mark;
+
+    /// The mark of the deletion, `None` for an entry that is not deleted. A deleted entry is
+    /// hidden, not removed (LF-63).
+    fn deleted(&self) -> Option<Mark>;
+
+    fn is_deleted(&self) -> bool {
+        self.deleted().is_some()
+    }
 }
+
+/// Whether an entry is deleted: the mark of the deletion, or `None`. Deleting and restoring
+/// are changes with a mark like any other, the later wins.
+pub type Deleted = Reg<Option<Mark>>;
 
 /// The whole document (LF-01).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Sheet {
     pub schema: u32,
-    pub project: String,
-    pub settings: Settings,
+    pub project: Reg<String>,
+    pub settings: Reg<Settings>,
     pub template: Template,
     pub lenses: Vec<Lens>,
     pub days: Vec<Day>,
@@ -49,8 +70,8 @@ impl Sheet {
     pub fn new(project: &str) -> Self {
         Self {
             schema: SCHEMA,
-            project: project.to_string(),
-            settings: Settings::default(),
+            project: Reg::zero(project.to_string()),
+            settings: Reg::zero(Settings::default()),
             template: Template::standard(),
             lenses: Vec::new(),
             days: Vec::new(),
@@ -92,16 +113,16 @@ impl Default for Settings {
     }
 }
 
-/// Drehtag.
+/// Drehtag. Its id is random: the same name made on two devices is two days (LF-05).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Day {
     pub id: Uuid,
-    pub created: Stamp,
-    pub changed: Stamp,
+    pub born: Mark,
     /// Shooting day name, e.g. `DT05`.
-    pub name: String,
-    pub date: Date,
+    pub name: Reg<String>,
+    pub date: Reg<Date>,
     pub values: Values,
+    pub deleted: Deleted,
 }
 
 /// The slate (Klappe). Picture and setup are text: "12", "4A".
@@ -115,38 +136,44 @@ pub struct Slate {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Take {
     pub id: Uuid,
-    pub created: Stamp,
-    pub changed: Stamp,
+    pub born: Mark,
     pub day_id: Uuid,
-    pub slate: Slate,
-    pub time: Stamp,
+    pub slate: Reg<Slate>,
+    pub time: Reg<Stamp>,
     pub values: Values,
+    pub deleted: Deleted,
 }
 
 /// The answers of the "new setup" level, shared by all takes of a day + picture + setup.
+/// Its id comes from those three (`SetupAnswers::make_id`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SetupAnswers {
     pub id: Uuid,
-    pub created: Stamp,
-    pub changed: Stamp,
+    pub born: Mark,
     pub day_id: Uuid,
     pub picture: String,
     pub setup: String,
     pub values: Values,
 }
 
+impl SetupAnswers {
+    pub fn make_id(day_id: Uuid, picture: &str, setup: &str) -> Uuid {
+        Uuid::new_v5(&day_id, format!("{picture}\0{setup}").as_bytes())
+    }
+}
+
 /// An area scan for the Gaussian splat; its slate is `S<number>`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Splat {
     pub id: Uuid,
-    pub created: Stamp,
-    pub changed: Stamp,
+    pub born: Mark,
     pub day_id: Uuid,
     pub number: u32,
-    pub room: String,
-    pub light: String,
-    pub time: Option<Stamp>,
+    pub room: Reg<String>,
+    pub light: Reg<String>,
+    pub time: Reg<Option<Stamp>>,
     pub values: Values,
+    pub deleted: Deleted,
 }
 
 impl Splat {
@@ -195,25 +222,45 @@ impl Optics {
     }
 }
 
+/// What a lens is: one register, so two devices' edits of a lens do not mix.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Lens {
-    pub id: Uuid,
-    pub created: Stamp,
-    pub changed: Stamp,
+pub struct LensSpec {
     pub name: String,
     pub focal_mm: Option<f64>,
     pub optics: Optics,
     pub squeeze: Option<f64>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Lens {
+    pub id: Uuid,
+    pub born: Mark,
+    pub spec: Reg<LensSpec>,
+    pub deleted: Deleted,
+}
+
 macro_rules! entity {
-    ($($kind:ty),*) => {$(
+    ($($kind:ty => $deleted:ident),*) => {$(
         impl Entity for $kind {
             fn id(&self) -> Uuid {
                 self.id
             }
+
+            fn born(&self) -> Mark {
+                self.born
+            }
+
+            fn deleted(&self) -> Option<Mark> {
+                entity!(@deleted self, $deleted)
+            }
         }
     )*};
+    (@deleted $this:ident, yes) => {
+        $this.deleted.v
+    };
+    (@deleted $this:ident, no) => {
+        None
+    };
 }
 
-entity!(Day, Take, Splat, SetupAnswers, Lens);
+entity!(Day => yes, Take => yes, Splat => yes, Lens => yes, SetupAnswers => no);

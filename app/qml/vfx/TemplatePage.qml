@@ -123,6 +123,12 @@ VfxPage {
                             font.pointSize: KanteStyle.defaultFont.pointSize
                         }
                         Text {
+                            visible: item.field.key_clash
+                            text: page.tr("ui.template.key_clash")
+                            color: KanteStyle.warningColor
+                            font: KanteStyle.labelFont()
+                        }
+                        Text {
                             visible: item.field.required
                             text: page.tr("ui.field.required_mark")
                             color: KanteStyle.warningColor

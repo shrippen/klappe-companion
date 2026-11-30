@@ -3,11 +3,11 @@
 use std::path::Path;
 
 use companion_vfx::Stamp;
-use serde_json::json;
+use serde_json::{json, Value as Json};
 use tempfile::TempDir;
 use uuid::Uuid;
 
-use crate::vfx::EntityKind;
+use crate::vfx::{EntityKind, Kind, Level};
 use crate::{Clock, Language, Session};
 
 mod catalogue;

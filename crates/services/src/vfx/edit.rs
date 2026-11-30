@@ -1,8 +1,8 @@
 //! Edits: each one changes the sheet through `vfx` and is saved before it returns.
 
 use companion_vfx::{
-    Date, EntityKind, FieldEdit, FieldId, Kind, LensEdit, Level, Settings, Sheet, SplatEdit, Stamp,
-    Time, VfxError,
+    Date, EntityKind, FieldEdit, FieldId, Kind, LensEdit, Level, Now, Reg, Settings, Sheet,
+    SplatEdit, Stamp, Time, VfxError,
 };
 use jiff::tz::Offset;
 use serde_json::Value;
@@ -59,7 +59,11 @@ fn clock(text: &str) -> Result<Time, ServiceError> {
 /// The offset the times of a day are read in: the one its first take was made in (the clock may
 /// read another one by now), else the offset of `now`.
 fn day_offset(sheet: &Sheet, day: Uuid, now: Stamp) -> Offset {
-    sheet.takes_of(day).next().map_or(now, |t| t.time).offset()
+    sheet
+        .takes_of(day)
+        .next()
+        .map_or(now, |t| t.time.v)
+        .offset()
 }
 
 /// The offset a time typed for this entity is read in: that of its shooting day.
@@ -87,7 +91,7 @@ fn time_value(
     id: Uuid,
     field: &FieldId,
     value: &Value,
-    now: Stamp,
+    now: Now,
 ) -> Result<Value, ServiceError> {
     let is_time = sheet
         .template
@@ -96,7 +100,7 @@ fn time_value(
 
     match value.as_str() {
         Some(text) if is_time && !text.is_empty() => {
-            let at = stamp(text, entity_offset(sheet, kind, id, now)?, now)?;
+            let at = stamp(text, entity_offset(sheet, kind, id, now.stamp)?, now.stamp)?;
 
             Ok(Value::String(at.to_string()))
         }
@@ -110,7 +114,7 @@ fn put_answers(
     sheet: &mut Sheet,
     take: Uuid,
     answers: &Value,
-    now: Stamp,
+    now: Now,
 ) -> Result<(), ServiceError> {
     let Some(answers) = answers.as_object() else {
         return Ok(());
@@ -244,8 +248,8 @@ impl Session {
         self.edit(|sheet, now| {
             let time = stamp(
                 time,
-                entity_offset(sheet, EntityKind::Take, take, now)?,
-                now,
+                entity_offset(sheet, EntityKind::Take, take, now.stamp)?,
+                now.stamp,
             )?;
 
             Ok(sheet.set_take_time(take, time, now)?)
@@ -256,7 +260,7 @@ impl Session {
         self.edit(|sheet, now| {
             let id = sheet.add_splat(day, now)?;
             let edit = SplatEdit {
-                time: Some(Some(now)),
+                time: Some(Some(now.stamp)),
                 ..SplatEdit::default()
             };
             sheet.edit_splat(id, edit, now)?;
@@ -290,8 +294,8 @@ impl Session {
             let time = match time.is_empty() {
                 true => None,
                 false => {
-                    let offset = entity_offset(sheet, EntityKind::Splat, splat, now)?;
-                    Some(stamp(time, offset, now)?)
+                    let offset = entity_offset(sheet, EntityKind::Splat, splat, now.stamp)?;
+                    Some(stamp(time, offset, now.stamp)?)
                 }
             };
             let edit = SplatEdit {
@@ -307,7 +311,7 @@ impl Session {
     pub fn splat_now(&mut self, splat: Uuid) -> Result<(), ServiceError> {
         self.edit(|sheet, now| {
             let edit = SplatEdit {
-                time: Some(Some(now)),
+                time: Some(Some(now.stamp)),
                 ..SplatEdit::default()
             };
 
@@ -317,7 +321,7 @@ impl Session {
 
     /// Deletes the entity; a day takes its takes and splats along.
     pub fn delete(&mut self, kind: EntityKind, id: Uuid) -> Result<(), ServiceError> {
-        self.edit(|sheet, _| Ok(sheet.remove(kind, id)?))
+        self.edit(|sheet, now| Ok(sheet.remove(kind, id, now)?))
     }
 
     /// Sets a field value from the page's JSON; null or empty text clears it. A value of
@@ -391,8 +395,10 @@ impl Session {
     }
 
     pub fn set_project(&mut self, name: &str) -> Result<(), ServiceError> {
-        self.edit(|sheet, _| {
-            sheet.project = name.to_string();
+        self.edit(|sheet, now| {
+            if sheet.project.v != name {
+                sheet.project = Reg::new(name.to_string(), now.mark);
+            }
 
             Ok(())
         })
@@ -412,8 +418,10 @@ impl Session {
         };
         settings.validate()?;
 
-        self.edit(|sheet, _| {
-            sheet.settings = settings;
+        self.edit(|sheet, now| {
+            if sheet.settings.v != settings {
+                sheet.settings = Reg::new(settings, now.mark);
+            }
 
             Ok(())
         })

@@ -202,6 +202,6 @@ pub(crate) mod qobject {
         fn backup(self: Pin<&mut Vfx>) -> QString;
         #[qinvokable]
         #[cxx_name = "importFile"]
-        fn import_file(self: Pin<&mut Vfx>, file_name: &QString) -> bool;
+        fn import_file(self: Pin<&mut Vfx>, file_name: &QString, mode: &QString) -> QString;
     }
 }

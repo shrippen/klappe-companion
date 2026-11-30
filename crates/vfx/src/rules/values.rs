@@ -5,8 +5,8 @@ use uuid::Uuid;
 
 use super::EntityKind;
 use crate::error::VfxError;
+use crate::mark::Now;
 use crate::model::Sheet;
-use crate::stamp::Stamp;
 use crate::template::{FieldId, Level, Values};
 use crate::value::Value;
 
@@ -33,7 +33,7 @@ impl Sheet {
         id: Uuid,
         field: &FieldId,
         json: &Json,
-        now: Stamp,
+        now: Now,
     ) -> Result<(), VfxError> {
         let level = kind.level().ok_or(VfxError::NoValues)?;
         let template_field = self
@@ -46,38 +46,18 @@ impl Sheet {
             self.lens(*lens)?;
         }
 
-        let (values, changed) = self.values_mut(kind, id)?;
-        match value {
-            Some(v) => values.insert(field.clone(), v),
-            None => values.remove(field),
-        };
-        *changed = now;
+        self.values_mut(kind, id)?
+            .set(field.clone(), value, now.mark);
 
         Ok(())
     }
 
-    fn values_mut(
-        &mut self,
-        kind: EntityKind,
-        id: Uuid,
-    ) -> Result<(&mut Values, &mut Stamp), VfxError> {
+    fn values_mut(&mut self, kind: EntityKind, id: Uuid) -> Result<&mut Values, VfxError> {
         match kind {
-            EntityKind::Day => {
-                let e = self.day_mut(id)?;
-                Ok((&mut e.values, &mut e.changed))
-            }
-            EntityKind::Take => {
-                let e = self.take_mut(id)?;
-                Ok((&mut e.values, &mut e.changed))
-            }
-            EntityKind::Setup => {
-                let e = self.setup_mut(id)?;
-                Ok((&mut e.values, &mut e.changed))
-            }
-            EntityKind::Splat => {
-                let e = self.splat_mut(id)?;
-                Ok((&mut e.values, &mut e.changed))
-            }
+            EntityKind::Day => Ok(&mut self.day_mut(id)?.values),
+            EntityKind::Take => Ok(&mut self.take_mut(id)?.values),
+            EntityKind::Setup => Ok(&mut self.setup_mut(id)?.values),
+            EntityKind::Splat => Ok(&mut self.splat_mut(id)?.values),
             EntityKind::Lens => Err(VfxError::NoValues),
         }
     }

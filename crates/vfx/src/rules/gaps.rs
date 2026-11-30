@@ -4,7 +4,7 @@ use uuid::Uuid;
 
 use crate::error::VfxError;
 use crate::model::Sheet;
-use crate::template::{Field, FieldId, Kind, Level, Values};
+use crate::template::{FieldId, Kind, Level, Values};
 use crate::value::Value;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,18 +41,26 @@ pub struct Open {
     pub gaps: Vec<Gap>,
 }
 
-fn missing(fields: Vec<&Field>, values: &Values) -> Vec<Gap> {
-    fields
-        .into_iter()
-        .filter(|f| f.required && !values.get(&f.id).is_some_and(Value::is_filled))
-        .map(|f| Gap {
-            field: Some(f.id.clone()),
-            kind: GapKind::Missing,
-        })
-        .collect()
+fn duplicate() -> Gap {
+    Gap {
+        field: None,
+        kind: GapKind::DuplicateSlate,
+    }
 }
 
 impl Sheet {
+    fn missing(&self, level: Level, values: &Values) -> Vec<Gap> {
+        self.template
+            .visible(level, values)
+            .into_iter()
+            .filter(|f| f.required && !self.read(f, values).is_some_and(Value::is_filled))
+            .map(|f| Gap {
+                field: Some(f.id.clone()),
+                kind: GapKind::Missing,
+            })
+            .collect()
+    }
+
     /// What is missing on a take or splat, in template order.
     pub fn gaps(&self, target: Target) -> Result<Vec<Gap>, VfxError> {
         match target {
@@ -65,7 +73,7 @@ impl Sheet {
     fn day_gaps(&self, id: Uuid) -> Result<Vec<Gap>, VfxError> {
         let values = &self.day(id)?.values;
 
-        Ok(missing(self.template.visible(Level::Day, values), values))
+        Ok(self.missing(Level::Day, values))
     }
 
     fn take_gaps(&self, id: Uuid) -> Result<Vec<Gap>, VfxError> {
@@ -73,24 +81,15 @@ impl Sheet {
         let empty = Values::new();
         let setup = self.answers_of(take).map_or(&empty, |s| &s.values);
 
-        let mut out = missing(
-            self.template.visible(Level::Take, &take.values),
-            &take.values,
-        );
-        out.extend(missing(
-            self.template.visible(Level::NewSetup, setup),
-            setup,
-        ));
+        let mut out = self.missing(Level::Take, &take.values);
+        out.extend(self.missing(Level::NewSetup, setup));
 
         let twins = self
             .takes_of(take.day_id)
-            .filter(|t| t.slate == take.slate)
+            .filter(|t| t.slate.v == take.slate.v)
             .count();
         if twins > 1 {
-            out.push(Gap {
-                field: None,
-                kind: GapKind::DuplicateSlate,
-            });
+            out.push(duplicate());
         }
 
         Ok(out)
@@ -98,11 +97,12 @@ impl Sheet {
 
     /// Required fields without value, and every reminder check that is not true.
     fn splat_gaps(&self, id: Uuid) -> Result<Vec<Gap>, VfxError> {
-        let values = &self.splat(id)?.values;
+        let splat = self.splat(id)?;
+        let values = &splat.values;
         let mut out = Vec::new();
 
         for field in self.template.visible(Level::Splat, values) {
-            let kind = match (&field.kind, values.get(&field.id)) {
+            let kind = match (&field.kind, self.read(field, values)) {
                 (Kind::Check, Some(Value::Bool(true))) => continue,
                 (Kind::Check, _) => GapKind::Unchecked,
                 (_, Some(v)) if v.is_filled() => continue,
@@ -113,6 +113,13 @@ impl Sheet {
                 field: Some(field.id.clone()),
                 kind,
             });
+        }
+
+        let twins = self
+            .splats_of(splat.day_id)
+            .filter(|s| s.number == splat.number);
+        if twins.count() > 1 {
+            out.push(duplicate());
         }
 
         Ok(out)

@@ -159,6 +159,8 @@ pub struct TemplateRow {
     pub required: bool,
     pub carry: bool,
     pub user: bool,
+    /// Counts as switched off: its export key clashes with an earlier field's (LF-61).
+    pub key_clash: bool,
 }
 
 /// All fields of a level in order, switched off ones included (LF-40).

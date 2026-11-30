@@ -1,6 +1,7 @@
 //! The standard template (LF-14, LF-20, LF-31, LF-42). Labels are catalogue keys
 //! `vfx.field.<id>`; the order of the Take fields is that of the example in Lastenheft 6.1.
 
+use crate::mark::{Mark, Reg};
 use crate::template::{ChoiceOption, Field, FieldId, Kind, Label, Level, Template};
 
 /// Gap between two orders, so a user field fits in between.
@@ -18,6 +19,9 @@ fn field(id: &str, level: Level, kind: Kind, key: &str) -> Field {
         required: false,
         condition: None,
         export_key: key.to_string(),
+        born: Mark::ZERO,
+        at: Mark::ZERO,
+        deleted: Reg::zero(None),
     }
 }
 
@@ -214,9 +218,9 @@ impl Template {
             }
         }
 
-        Self {
-            fields,
-            changed: None,
-        }
+        let mut template = Self { fields };
+        template.normalize();
+
+        template
     }
 }

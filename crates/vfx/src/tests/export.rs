@@ -120,7 +120,7 @@ fn take_yaml_golden_text() {
 #[test]
 fn take_yaml_spherical_hidden_and_empty_values() {
     let (mut fx, take) = spec_sheet();
-    fx.sheet.lenses[0].optics = Optics::Spherical;
+    fx.sheet.lenses[0].spec.v.optics = Optics::Spherical;
     set(
         &mut fx.sheet,
         EntityKind::Take,
@@ -290,7 +290,7 @@ fn splat_yaml_is_6_2() {
     let edit = SplatEdit {
         room: Some("Salon".to_string()),
         light: Some("Nacht".to_string()),
-        time: Some(Some(at("2026-12-03T21:30:00+01:00"))),
+        time: Some(Some(stamp("2026-12-03T21:30:00+01:00"))),
     };
     fx.sheet.edit_splat(third, edit, at(STAMP_A)).unwrap();
     for (field, on) in [
@@ -407,23 +407,53 @@ fn json_holds_the_day_with_template_lenses_and_answers() {
         json!(fx.nikkor.to_string()),
     );
 
-    let back = restore(&day_json(&fx.sheet, fx.day).unwrap()).unwrap();
+    let text = day_json(&fx.sheet, fx.day).unwrap();
+    let back: Json = serde_json::from_str(&text).unwrap();
 
-    assert_eq!(back.schema, SCHEMA);
-    assert_eq!(back.project, "Mythos Wartburg");
-    assert_eq!(back.template, fx.sheet.template);
-    assert_eq!(back.settings, fx.sheet.settings);
+    assert_eq!(back["schema"], json!(EXPORT_SCHEMA));
+    assert_eq!(back["project"], json!("Mythos Wartburg"));
     assert_eq!(
-        (back.days.len(), back.takes.len(), back.setups.len()),
-        (1, 1, 1)
+        back["template"].as_array().unwrap().len(),
+        fx.sheet.template.fields.len()
     );
+    assert_eq!(back["settings"]["scan_gap_h"], json!(2.0));
+    let count = |key: &str| back[key].as_array().unwrap().len();
+    assert_eq!((count("days"), count("takes"), count("setups")), (1, 1, 1));
     // Only the lens the day uses.
-    assert_eq!(back.lenses.len(), 1);
-    assert_eq!(back.lenses[0].id, fx.sirui);
+    assert_eq!(count("lenses"), 1);
+    assert_eq!(back["lenses"][0]["id"], json!(fx.sirui.to_string()));
+    // The day's values are plain: field id to value.
+    let take = &back["takes"][0];
+    assert_eq!(
+        take["values"]["iso"],
+        json!({"type": "number", "value": 800.0})
+    );
+    assert_eq!(take["slate"]["picture"], json!("12"));
+}
+
+#[test]
+fn json_has_no_marks_and_no_deletion_status() {
+    let (mut fx, take) = spec_sheet();
+    set(&mut fx.sheet, EntityKind::Take, take, "iso", Json::Null);
+    fx.sheet
+        .remove(EntityKind::Lens, fx.nikkor, at(STAMP_A))
+        .unwrap();
+
+    let text = day_json(&fx.sheet, fx.day).unwrap();
+
+    // Marks read `<secs>-<n>-<device>`; none of the keys that hold them is there either.
+    for word in ["\"born\"", "\"at\"", "\"deleted\"", "-00000001\""] {
+        assert!(!text.contains(word), "{word} in\n{text}");
+    }
+    let back: Json = serde_json::from_str(&text).unwrap();
+    assert!(back["takes"][0]["values"].get("iso").is_none());
+    // The backup is the one that has them, and restore reads only it.
+    assert!(restore(&text).is_err());
+    assert!(backup_json(&fx.sheet).unwrap().contains("\"deleted\""));
 }
 
 /// Entries of a stored ZIP, read back through the local headers.
-fn unzip(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
+pub(super) fn unzip(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
     let u16_at = |at: usize| usize::from(u16::from_le_bytes([bytes[at], bytes[at + 1]]));
     let u32_at = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
     let mut out = Vec::new();
@@ -520,7 +550,7 @@ fn twin_slates_get_numbered_folders() {
 #[test]
 fn folder_names_cannot_leave_the_tree() {
     let (mut fx, take) = spec_sheet();
-    fx.sheet.days[0].name = "../DT:05".to_string();
+    fx.sheet.days[0].name.v = "../DT:05".to_string();
     fx.sheet
         .set_slate(take, slate("..", "a/b", 1), at(STAMP_A))
         .unwrap();
@@ -640,4 +670,102 @@ fn a_key_a_loader_would_misread_is_quoted() {
 
     assert!(text.contains("\"no\":\n  \"1\": false\n"), "{text}");
     assert!(parse(&text)["no"]["1"] == Yaml::Bool(false));
+}
+
+#[test]
+fn the_shutter_is_stored_with_its_sign_and_a_point() {
+    let (mut fx, take) = spec_sheet();
+    let stored = |fx: &Fx| {
+        fx.sheet
+            .take(take)
+            .unwrap()
+            .values
+            .get(&id("shutter"))
+            .cloned()
+    };
+
+    for (typed, want) in [
+        ("180", "180°"),
+        ("172,8", "172.8°"),
+        ("172.8°", "172.8°"),
+        ("1/50", "1/50"),
+        (" 90 ", "90°"),
+        ("1/50 s", "1/50 s"),
+    ] {
+        set(
+            &mut fx.sheet,
+            EntityKind::Take,
+            take,
+            "shutter",
+            json!(typed),
+        );
+        assert_eq!(stored(&fx), Some(Value::Text(want.to_string())), "{typed}");
+    }
+    // Another text field keeps what was typed.
+    set(
+        &mut fx.sheet,
+        EntityKind::Take,
+        take,
+        "focus_start",
+        json!("2,4 m"),
+    );
+    let value = fx
+        .sheet
+        .take(take)
+        .unwrap()
+        .values
+        .get(&id("focus_start"))
+        .cloned();
+    assert_eq!(value, Some(Value::Text("2,4 m".to_string())));
+}
+
+#[test]
+fn json_has_no_deleted_lens_no_deleted_field_and_no_mismatched_value() {
+    let (mut fx, take) = spec_sheet();
+    let field = fx
+        .sheet
+        .add_field(Level::Take, "Notiz", Kind::Text, at(STAMP_A))
+        .unwrap();
+    set(
+        &mut fx.sheet,
+        EntityKind::Take,
+        take,
+        &field.0,
+        json!("geheim"),
+    );
+    // A value of another type than its field, as a merge can leave one.
+    let typed = fx
+        .sheet
+        .add_field(Level::Take, "Maß", Kind::Text, at(STAMP_A))
+        .unwrap();
+    set(
+        &mut fx.sheet,
+        EntityKind::Take,
+        take,
+        &typed.0,
+        json!("viel"),
+    );
+    fx.sheet.template.fields.iter_mut().for_each(|f| {
+        if f.id == typed {
+            f.kind = Kind::Number { unit: None };
+        }
+    });
+    fx.sheet
+        .remove(EntityKind::Lens, fx.sirui, at(STAMP_A))
+        .unwrap();
+    fx.sheet.remove_field(&field, at(STAMP_A)).unwrap();
+
+    let text = day_json(&fx.sheet, fx.day).unwrap();
+
+    let back: Json = serde_json::from_str(&text).unwrap();
+    let values = &back["takes"][0]["values"];
+    assert!(
+        !text.contains(&fx.sirui.to_string()),
+        "deleted lens in\n{text}"
+    );
+    assert!(values.get("lens").is_none());
+    assert!(!text.contains("geheim"));
+    assert!(values.get(&field.0).is_none());
+    assert!(values.get(&typed.0).is_none());
+    assert!(values.get("iso").is_some());
 }
