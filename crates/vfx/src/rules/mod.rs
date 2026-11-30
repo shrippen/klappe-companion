@@ -10,6 +10,6 @@ mod warn;
 
 pub use dates::default_date;
 pub use gaps::{Gap, GapKind, Open, Target};
-pub use records::{EntityKind, LensEdit, SplatEdit};
+pub use records::{EntityKind, FilterEdit, LensEdit, SplatEdit};
 pub use template_edit::FieldEdit;
 pub use warn::LightWarning;

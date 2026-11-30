@@ -62,7 +62,7 @@ impl Session {
             let used = self.prefs.recent.iter().position(|p| *p == s.id);
             used.unwrap_or(usize::MAX)
         };
-        let mut sheets: Vec<&Sheet> = self.sheets().iter().filter(|s| s.shown()).collect();
+        let mut sheets: Vec<&Sheet> = self.view().iter().filter(|s| s.shown()).collect();
         sheets.sort_by_key(|s| (rank(s), std::cmp::Reverse(s.born), s.id));
 
         sheets
@@ -110,7 +110,7 @@ impl Session {
     /// A new project with the standard template and now the current one, or the project that
     /// already has the name (LF-04); that one is not opened.
     pub fn add_project(&mut self, name: &str) -> Result<Added, ServiceError> {
-        if let Some(sheet) = find_project(self.sheets(), name) {
+        if let Some(sheet) = find_project(self.view(), name) {
             return Ok(Added::Existing(sheet.id));
         }
 

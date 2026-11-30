@@ -12,14 +12,17 @@ Flow {
     required property FieldsModel fields
     property string entityKind: ""
     property string entityId: ""
-    // Cells per row for the small kinds; yes/no, choice and lens take a whole row.
+    // Cells per row for the small kinds; yes/no, choice, lens and filter take a whole row.
     property int columns: 1
     // Large tap targets (reminders, the questions of a new setup).
     property bool big: false
 
     signal edited(string field, var value)
+    // The input of a field with presets gained (focused) or lost the focus: the page shows the
+    // chips (LF-46) and sets the value through `cell.take(value)`.
+    signal suggesting(var row, var cell, bool focused)
 
-    readonly property var wide: ["yes_no", "choice", "lens", "time"]
+    readonly property var wide: ["yes_no", "choice", "lens", "filter", "time"]
     readonly property var cells: ({
         "check": "CheckCell.qml",
         "yes_no": "YesNoCell.qml",
@@ -27,13 +30,14 @@ Flow {
         "number": "NumberCell.qml",
         "choice": "ChoiceCell.qml",
         "lens": "LensCell.qml",
+        "filter": "FilterCell.qml",
         "time": "TimeCell.qml"
     })
 
     spacing: KanteStyle.unit(6)
 
-    function cellWidth(kind) {
-        const n = list.wide.indexOf(kind) >= 0 ? 1 : list.columns
+    function cellWidth(kind, paired) {
+        const n = paired || list.wide.indexOf(kind) >= 0 ? 1 : list.columns
         return Math.floor((list.width - (n - 1) * list.spacing) / n)
     }
 
@@ -48,11 +52,20 @@ Flow {
             readonly property var row: JSON.parse(json)
             readonly property string kind: row.kind.name
 
-            width: list.cellWidth(kind)
+            width: list.cellWidth(kind, row.pair ? true : false)
             height: loader.item ? loader.item.implicitHeight : 0
 
+            function send(field, value, owner) {
+                if (list.entityId === "") {
+                    list.edited(field, value)
+                    return
+                }
+                const target = owner ? owner : list.entityId
+                Vfx.setValue(list.entityKind, target, field, JSON.stringify(value))
+            }
+
             function load() {
-                loader.setSource(list.cells[cell.kind], {
+                loader.setSource(cell.row.pair ? "PairCell.qml" : list.cells[cell.kind], {
                     "row": Qt.binding(() => cell.row),
                     "big": list.big
                 })
@@ -69,12 +82,13 @@ Flow {
 
                 // `owner`: whom a typed value was for when typing began (text, number, time).
                 function onCommit(value, owner) {
-                    if (list.entityId === "") {
-                        list.edited(cell.row.id, value)
-                        return
-                    }
-                    const target = owner ? owner : list.entityId
-                    Vfx.setValue(list.entityKind, target, cell.row.id, JSON.stringify(value))
+                    cell.send(cell.row.id, value, owner)
+                }
+                function onCommitField(field, value, owner) {
+                    cell.send(field, value, owner)
+                }
+                function onFocusedChanged() {
+                    list.suggesting(cell.row, loader.item, loader.item.focused)
                 }
             }
             Binding {

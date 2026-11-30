@@ -136,6 +136,11 @@ pub(super) fn undelete(sheet: &mut Sheet, kind: EntityKind, id: Uuid, now: Now) 
             .iter_mut()
             .filter(|l| l.id == id)
             .for_each(|l| l.deleted = back.clone()),
+        EntityKind::Filter => sheet
+            .filters
+            .iter_mut()
+            .filter(|f| f.id == id)
+            .for_each(|f| f.deleted = back.clone()),
         EntityKind::Setup => {}
     }
 }

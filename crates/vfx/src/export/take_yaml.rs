@@ -8,12 +8,14 @@ use uuid::Uuid;
 use crate::error::VfxError;
 use crate::model::{Lens, Optics, Sheet, EXPORT_SCHEMA};
 use crate::template::{Field, Kind, Level, Values};
-use crate::value::Value as Val;
+use crate::value::{FilterUse, Value as Val};
 
 /// Maps whose first key is written by the app (`hero.datei`, `witness.datei`).
 const FILE_GROUPS: [&str; 2] = ["hero", "witness"];
 const FILE_KEY: &str = "datei";
 const INDENT: usize = 2;
+/// The CSV cell of a take with no filters.
+const NO_FILTERS: &str = "-";
 /// Whole numbers up to here are written without a decimal point.
 const MAX_WHOLE: f64 = 1e15;
 
@@ -99,6 +101,34 @@ fn put_lens(sheet: &Sheet, out: &mut Mapping, key: &str, value: Option<&Val>) {
     }
 }
 
+/// The filters of a value with their names, in the order given. A filter the sheet does not
+/// know is left out; a deleted one is still named (LF-63).
+pub(super) fn named_filters<'a>(
+    sheet: &'a Sheet,
+    list: &'a [FilterUse],
+) -> impl Iterator<Item = (&'a str, Option<&'a str>)> {
+    list.iter().filter_map(|used| {
+        let name = sheet.filter_any(used.filter)?.spec.v.name.as_str();
+
+        Some((name, used.strength.as_deref()))
+    })
+}
+
+/// `[{name, staerke}]`; `null` when not recorded, `[]` for no filters (6.1).
+fn filters_value(sheet: &Sheet, value: Option<&Val>) -> Value {
+    let Some(Val::Filters(list)) = value else {
+        return Value::Null;
+    };
+    let items = named_filters(sheet, list).map(|(name, strength)| {
+        map(vec![
+            ("name", text(name)),
+            ("staerke", strength.map_or(Value::Null, text)),
+        ])
+    });
+
+    Value::Sequence(items.collect())
+}
+
 /// The enabled fields of a level at their keys; a hidden one (condition) is `null`.
 fn write_level(sheet: &Sheet, level: Level, values: &Values, out: &mut Mapping) {
     for field in sheet.template.active(level) {
@@ -107,6 +137,7 @@ fn write_level(sheet: &Sheet, level: Level, values: &Values, out: &mut Mapping) 
             .filter(|_| sheet.template.shown(field, values));
         match field.kind {
             Kind::Lens => put_lens(sheet, out, &field.export_key, value),
+            Kind::Filter => put(out, &field.export_key, filters_value(sheet, value)),
             _ => put(out, &field.export_key, plain(&field.kind, value)),
         }
     }
@@ -227,7 +258,24 @@ pub(super) fn cell(sheet: &Sheet, field: &Field, values: &Values) -> String {
             .lens(*id)
             .map(|l| l.spec.v.name.clone())
             .unwrap_or_default(),
+        Val::Filters(list) => filters_cell(sheet, list),
     }
+}
+
+/// `ND=0.6|Pol`; `-` for no filters (6.1).
+fn filters_cell(sheet: &Sheet, list: &[FilterUse]) -> String {
+    if list.is_empty() {
+        return NO_FILTERS.to_string();
+    }
+
+    let parts: Vec<String> = named_filters(sheet, list)
+        .map(|(name, strength)| match strength {
+            Some(strength) => format!("{name}={strength}"),
+            None => name.to_string(),
+        })
+        .collect();
+
+    parts.join("|")
 }
 
 /// Block-style YAML of a value tree: every string double-quoted (JSON escaping is valid
@@ -253,6 +301,13 @@ fn emit_map(map: &Mapping, indent: usize, out: &mut String) {
                 out.push('\n');
                 emit_map(m, indent + INDENT, out);
             }
+            Value::Sequence(items) if !items.is_empty() => {
+                out.push('\n');
+                for item in items {
+                    out.push_str(&format!("{pad}{}- {}\n", " ".repeat(INDENT), flow(item)));
+                }
+            }
+            Value::Sequence(_) => out.push_str(" []\n"),
             other => {
                 out.push(' ');
                 out.push_str(&scalar(other));
@@ -260,6 +315,25 @@ fn emit_map(map: &Mapping, indent: usize, out: &mut String) {
             }
         }
     }
+}
+
+/// A list item: a map on one line, `{name: "ND", staerke: null}`.
+fn flow(value: &Value) -> String {
+    let Value::Mapping(map) = value else {
+        return scalar(value);
+    };
+    let pairs: Vec<String> = map
+        .iter()
+        .map(|(k, v)| {
+            format!(
+                "{}: {}",
+                key_text(k.as_str().unwrap_or_default()),
+                scalar(v)
+            )
+        })
+        .collect();
+
+    format!("{{{}}}", pairs.join(", "))
 }
 
 fn scalar(value: &Value) -> String {

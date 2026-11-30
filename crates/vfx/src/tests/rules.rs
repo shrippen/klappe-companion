@@ -215,6 +215,7 @@ fn visible_fields_follow_order_enabled_and_condition() {
         "shutter",
         "lens",
         "aperture",
+        "filter",
         "tripod",
         "osmo",
         "focus_start",
@@ -320,7 +321,7 @@ fn a_required_new_setup_field_counts_for_the_takes() {
 fn unchecked_splat_reminders_are_gaps() {
     let mut fx = fixture();
     let splat = fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
-    assert_eq!(fx.sheet.gaps(Target::Splat(splat)).unwrap().len(), 5);
+    assert_eq!(fx.sheet.gaps(Target::Splat(splat)).unwrap().len(), 6);
 
     set(
         &mut fx.sheet,
@@ -344,6 +345,7 @@ fn unchecked_splat_reminders_are_gaps() {
         [
             "splat_colorcard",
             "splat_light",
+            "splat_distometer",
             "splat_osmo",
             "splat_nikon"
         ]

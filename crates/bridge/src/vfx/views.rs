@@ -59,6 +59,10 @@ impl Vfx {
         self.show(Call::View, |s| Ok(s.lens_list()))
     }
 
+    pub(super) fn filter_list(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.filter_list()))
+    }
+
     pub(super) fn settings_view(self: Pin<&mut Self>) -> QString {
         self.show(Call::View, |s| Ok(s.settings_view()))
     }

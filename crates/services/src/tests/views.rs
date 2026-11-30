@@ -47,10 +47,10 @@ fn a_take_view_lists_the_visible_fields_with_texts_and_flags() {
             "shutter",
             "lens",
             "aperture",
+            "filter",
             "tripod",
             "osmo",
             "focus_start",
-            "focus_end",
             "ring",
             "pattern"
         ]
@@ -202,7 +202,7 @@ fn the_open_view_names_what_is_missing() {
         ("12/4 T2", ["FPS".to_string()].as_slice())
     );
     assert_eq!(view.items[1].place, "S1");
-    assert_eq!(view.items[1].missing.len(), 5);
+    assert_eq!(view.items[1].missing.len(), 6);
     assert_eq!(view.items[1].missing[0], "Kalibriermuster liegt im Raum");
 }
 
@@ -221,7 +221,7 @@ fn the_splat_view_shows_the_reminders() {
 
     let view = session.splat_view(splat).unwrap();
 
-    assert_eq!(view.fields.len(), 5);
+    assert_eq!(view.fields.len(), 6);
     assert!(view.fields.iter().all(|f| f.kind.name == "check"));
     assert!(!row(&view.fields, "splat_osmo").gap && row(&view.fields, "splat_nikon").gap);
     assert!(view.incomplete);
@@ -247,7 +247,7 @@ fn the_template_and_field_views_name_everything() {
     let view = session.template_view(Level::Take);
 
     assert_eq!(view.title, "Take");
-    assert_eq!(view.fields.len(), 13 + 18 + 1);
+    assert_eq!(view.fields.len(), 14 + 18 + 1);
     let iso = view.fields.iter().find(|f| f.id == "iso").unwrap();
     assert!(!iso.enabled && !iso.user);
     let last = view.fields.last().unwrap();
@@ -333,4 +333,57 @@ fn a_take_view_of_a_sheet_with_300_takes_is_cheap() {
 
     assert!(!view.fields.is_empty());
     assert!(ms < DEBUG_BOUND_MS, "take_view took {ms} ms");
+}
+
+#[test]
+fn focus_is_one_row_and_numbers_come_with_chips_in_the_language() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, _, second) = filled(&dir);
+    set(
+        &mut session,
+        EntityKind::Take,
+        second,
+        "shutter",
+        json!("172,8"),
+    );
+
+    let view = session.take_view(second).unwrap();
+
+    let focus = row(&view.fields, "focus_start");
+    assert_eq!(
+        focus.pair.as_ref().map(|p| p.id.as_str()),
+        Some("focus_end")
+    );
+    let aperture = row(&view.fields, "aperture");
+    assert!(aperture.kind.unit_first);
+    assert_eq!(aperture.kind.unit.as_deref(), Some("f/"));
+    assert_eq!(aperture.suggestions[0].value, json!(1.4));
+    assert_eq!(aperture.suggestions[0].text, "1,4");
+    assert_eq!(
+        row(&view.fields, "shutter").shown.as_deref(),
+        Some("172,8°")
+    );
+
+    session.set_language(crate::Language::English).unwrap();
+    let view = session.take_view(second).unwrap();
+    assert_eq!(row(&view.fields, "aperture").suggestions[0].text, "1.4");
+    assert_eq!(
+        row(&view.fields, "shutter").shown.as_deref(),
+        Some("172.8°")
+    );
+}
+
+#[test]
+fn a_slate_is_stored_in_capitals_and_without_leading_zero() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+
+    session.set_slate(take, "12a", "04", 2).unwrap();
+
+    let view = session.take_view(take).unwrap();
+    assert_eq!(
+        (view.slate.picture.as_str(), view.slate.setup.as_str()),
+        ("12A", "4")
+    );
+    assert!(session.set_slate(take, "12", "4A", 2).is_err());
 }

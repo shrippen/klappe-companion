@@ -16,6 +16,10 @@ use crate::mark::{Mark, Reg};
 use crate::value::Value;
 pub use crate::value::Values;
 
+/// Export key endings of the two halves of a pair (`fokus.start`, `fokus.ende`).
+const PAIR_START: &str = ".start";
+const PAIR_END: &str = ".ende";
+
 /// Stable id: a short word for a standard field (`iso`), a UUID for a user field.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -85,6 +89,7 @@ pub enum Kind {
     Number { unit: Option<String> },
     Choice { options: Vec<ChoiceOption> },
     Lens,
+    Filter,
     Time,
 }
 
@@ -97,6 +102,7 @@ impl Kind {
             Kind::Number { .. } => "vfx.kind.number",
             Kind::Choice { .. } => "vfx.kind.choice",
             Kind::Lens => "vfx.kind.lens",
+            Kind::Filter => "vfx.kind.filter",
             Kind::Time => "vfx.kind.time",
         }
     }
@@ -110,6 +116,7 @@ impl Kind {
             Kind::Number { .. } => "number",
             Kind::Choice { .. } => "choice",
             Kind::Lens => "lens",
+            Kind::Filter => "filter",
             Kind::Time => "time",
         }
     }
@@ -130,6 +137,8 @@ pub struct Field {
     pub condition: Option<FieldId>,
     /// Dotted path in `take.yaml` / `splat.yaml`: `hero.iso` is `hero: {iso: ..}`.
     pub export_key: String,
+    #[serde(default)]
+    pub suggestions: Vec<String>,
     /// Creation of the field; `Mark::ZERO` for the standard fields.
     pub born: Mark,
     /// Last edit of the field as a whole.
@@ -159,6 +168,7 @@ impl Kind {
                 | (Kind::Text, Value::Text(_))
                 | (Kind::Number { .. }, Value::Number(_))
                 | (Kind::Lens, Value::Lens(_))
+                | (Kind::Filter, Value::Filters(_))
                 | (Kind::Time, Value::Time(_))
         )
     }
@@ -237,6 +247,19 @@ impl Template {
         out.sort_by(|a, b| (a.born, &a.id).cmp(&(b.born, &b.id)));
 
         out
+    }
+}
+
+impl Template {
+    /// The field shown in one row with `field` (LF-14): a text field with the export key
+    /// `<group>.start` goes with the active text field of its level at `<group>.ende`.
+    pub fn pair_of(&self, field: &Field) -> Option<&Field> {
+        let group = field.export_key.strip_suffix(PAIR_START)?;
+        let end = format!("{group}{PAIR_END}");
+
+        self.active(field.level)
+            .into_iter()
+            .find(|f| f.export_key == end && f.kind == Kind::Text && field.kind == Kind::Text)
     }
 }
 

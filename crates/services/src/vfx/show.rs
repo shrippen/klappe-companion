@@ -1,15 +1,17 @@
 //! Views: the sheet turned into data ready to show, texts resolved.
 
+use companion_vfx::Value as CoreValue;
 use companion_vfx::{
     default_date, Date, EntityKind, Field, FieldId, Gap, GapKind, Kind, Label, Level, Slate, Stamp,
     Target, Values,
 };
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::views::{
-    DayItem, DayView, FieldDetail, FieldRow, KindView, LensItem, LensRow, NewSetupView, OpenItem,
-    OpenView, OptionView, SettingsView, SlateView, SplatRow, SplatView, TakeRow, TakeView,
-    TemplateRow, TemplateView,
+    DayItem, DayView, FieldDetail, FieldRow, FilterItem, KindView, LensItem, LensRow, NewSetupView,
+    OpenItem, OpenView, OptionView, SettingsView, SlateView, SplatRow, SplatView, SuggestionView,
+    TakeRow, TakeView, TemplateRow, TemplateView,
 };
 use crate::error::ServiceError;
 use crate::session::Session;
@@ -17,6 +19,10 @@ use crate::session::Session;
 /// Appended to a label key for its short name.
 const SHORT_SUFFIX: &str = ".short";
 const TIME_FORMAT: &str = "%H:%M";
+/// Written in stored values.
+const POINT: char = '.';
+/// A unit ending like this stands before the number.
+const UNIT_FIRST_END: char = '/';
 /// The setup number offered for the first take of a day.
 const FIRST_SETUP: &str = "1";
 
@@ -55,12 +61,17 @@ impl Session {
             name: kind.name(),
             text: self.text(kind.key()).to_string(),
             unit: None,
+            unit_first: false,
             options: Vec::new(),
             lenses: Vec::new(),
+            filters: Vec::new(),
         };
 
         match kind {
-            Kind::Number { unit } => view.unit = unit.clone(),
+            Kind::Number { unit } => {
+                view.unit = unit.clone();
+                view.unit_first = unit.as_ref().is_some_and(|u| u.ends_with(UNIT_FIRST_END));
+            }
             Kind::Choice { options } => {
                 view.options = options
                     .iter()
@@ -81,10 +92,59 @@ impl Session {
                     })
                     .collect();
             }
+            Kind::Filter => view.filters = self.filter_list(),
             _ => {}
         }
 
         view
+    }
+
+    /// A value for a page; filters also carry their names, which the page only shows: a
+    /// filter deleted since is still named (LF-63).
+    fn value_json(&self, value: &CoreValue) -> Value {
+        let CoreValue::Filters(list) = value else {
+            return value.to_json();
+        };
+        let named = |used: &companion_vfx::FilterUse| {
+            let name = self
+                .sheet()
+                .filter_any(used.filter)
+                .map(|f| f.spec.v.name.as_str());
+
+            json!({"filter": used.filter, "strength": used.strength, "name": name})
+        };
+
+        list.iter().map(named).collect()
+    }
+
+    /// A number or shutter text in the decimal sign of the language.
+    fn decimal(&self, field: &Field, text: &str) -> String {
+        if !field.has_decimals() {
+            return text.to_string();
+        }
+
+        text.replace(POINT, self.decimal_sign())
+    }
+
+    /// The presets of a field as chips; only a number or text field offers them.
+    fn suggestion_views(&self, field: &Field) -> Vec<SuggestionView> {
+        if !matches!(field.kind, Kind::Number { .. } | Kind::Text) {
+            return Vec::new();
+        }
+
+        let value = |s: &String| match field.kind {
+            Kind::Number { .. } => s.parse::<f64>().map_or(Value::Null, Value::from),
+            _ => Value::String(s.clone()),
+        };
+
+        field
+            .suggestions
+            .iter()
+            .map(|s| SuggestionView {
+                value: value(s),
+                text: self.decimal(field, s),
+            })
+            .collect()
     }
 
     fn row(
@@ -101,11 +161,26 @@ impl Session {
             label: self.label_text(&field.label),
             short: self.short_text(&field.label),
             kind: self.kind_view(&field.kind),
-            value: self.sheet().read(field, values).map(|v| v.to_json()),
+            value: self.sheet().read(field, values).map(|v| self.value_json(v)),
             default_date: (field.kind == Kind::Time).then(|| date.to_string()),
             changed: changed.contains(&field.id),
             gap: gap_on(gaps, &field.id),
             required: field.required,
+            suggestions: self.suggestion_views(field),
+            shown: self.shown_text(field, values),
+            pair: None,
+        }
+    }
+
+    /// The text of a shutter as written in the language; `None` for any other field.
+    fn shown_text(&self, field: &Field, values: &Values) -> Option<String> {
+        if field.kind != Kind::Text || !field.has_decimals() {
+            return None;
+        }
+
+        match self.sheet().read(field, values) {
+            Some(CoreValue::Text(t)) => Some(self.decimal(field, t)),
+            _ => None,
         }
     }
 
@@ -118,11 +193,24 @@ impl Session {
         date: Date,
     ) -> Vec<FieldRow> {
         let template = &self.sheet().template;
+        let visible = template.visible(level, values);
+        let pairs: Vec<(&Field, &Field)> = visible
+            .iter()
+            .filter_map(|f| template.pair_of(f).map(|end| (*f, end)))
+            .filter(|(_, end)| visible.iter().any(|v| v.id == end.id))
+            .collect();
 
-        template
-            .visible(level, values)
-            .into_iter()
-            .map(|f| self.row(f, values, marks, date))
+        // The second half of a pair is shown inside the first.
+        visible
+            .iter()
+            .filter(|f| !pairs.iter().any(|(_, end)| end.id == f.id))
+            .map(|f| {
+                let mut row = self.row(f, values, marks, date);
+                let end = pairs.iter().find(|(start, _)| start.id == f.id);
+                row.pair = end.map(|(_, end)| Box::new(self.row(end, values, marks, date)));
+
+                row
+            })
             .collect()
     }
 
@@ -403,6 +491,7 @@ impl Session {
             condition: template.condition_of(field).map(|c| c.0.clone()),
             condition_choices,
             export_key: field.export_key.clone(),
+            suggestions: self.suggestion_views(field),
         })
     }
 
@@ -420,6 +509,18 @@ impl Session {
                     .unwrap_or_default(),
                 optics_text: self.text(l.spec.v.optics.key()).to_string(),
                 squeeze: l.spec.v.squeeze,
+            })
+            .collect()
+    }
+
+    pub fn filter_list(&self) -> Vec<FilterItem> {
+        self.sheet()
+            .live_filters()
+            .into_iter()
+            .map(|f| FilterItem {
+                id: f.id,
+                name: f.spec.v.name.clone(),
+                strengths: f.spec.v.strengths.clone(),
             })
             .collect()
     }

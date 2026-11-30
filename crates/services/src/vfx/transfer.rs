@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use companion_vfx::{backup_json, day_folder, day_zip, merge_projects, restore};
+use companion_vfx::{backup_json, day_folder, day_zip, merge_projects, read_as_one, restore};
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -49,7 +49,7 @@ impl Session {
 
     /// Writes all projects as one JSON file into the outbox (LF-61).
     pub fn backup(&self) -> Result<PathBuf, ServiceError> {
-        let json = backup_json(self.sheets())?;
+        let json = backup_json(self.stored())?;
         let date = self.now().local().date();
         let name = format!("{BACKUP_PREFIX}{date}.{BACKUP_EXT}");
 
@@ -65,9 +65,9 @@ impl Session {
         let backup = restore(&text)?;
         let (next, stale) = match mode {
             ImportMode::Replace => (backup, Stale::Remove),
-            ImportMode::Merge => (merge_projects(self.sheets(), &backup), Stale::Keep),
+            ImportMode::Merge => (merge_projects(self.stored(), &backup), Stale::Keep),
         };
-        let off: BTreeSet<_> = next
+        let off: BTreeSet<_> = read_as_one(&next)
             .iter()
             .flat_map(|s| s.template.effective_off())
             .collect();

@@ -33,6 +33,7 @@ impl ServiceError {
             ServiceError::Vfx(VfxError::NotFound { .. }) | ServiceError::NoProject => {
                 "ui.error.gone"
             }
+            ServiceError::Vfx(VfxError::BadFilter(_)) => "ui.error.filter",
             ServiceError::Vfx(
                 VfxError::SchemaTooNew { .. }
                 | VfxError::SchemaTooOld { .. }

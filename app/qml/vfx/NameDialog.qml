@@ -10,6 +10,8 @@ KanteDialog {
 
     property string label: ""
     property alias name: field.text
+    // What may be typed: letters and digits (a picture) or digits only (a setup); any text by default.
+    property string allowed: ""
 
     signal chosen(string name)
 
@@ -31,6 +33,12 @@ KanteDialog {
         id: field
 
         width: parent.width
+        inputMethodHints: dialog.allowed === "digits" ? Qt.ImhDigitsOnly
+            : (dialog.allowed === "picture" ? Qt.ImhNoPredictiveText | Qt.ImhPreferUppercase : Qt.ImhNone)
+        validator: RegularExpressionValidator {
+            regularExpression: dialog.allowed === "digits" ? /^[0-9]*$/
+                : (dialog.allowed === "picture" ? /^[A-Za-z0-9]*$/ : /^.*$/)
+        }
         Accessible.name: dialog.label
         onAccepted: dialog.accept()
     }

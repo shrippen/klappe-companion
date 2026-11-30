@@ -20,10 +20,13 @@ Item {
     property var view: null
     readonly property string takeId: start.shownTake
     readonly property int changedCount: countChanged()
+    // The field being typed in, when it has presets (LF-46): its row and its cell.
+    property var chipRow: null
+    property var chipCell: null
 
     // How a field is entered decides its group; the order inside a group is the template's.
     readonly property var groupOf: ({
-        "check": 0, "yes_no": 0, "lens": 1, "choice": 2, "number": 3, "text": 4, "time": 4
+        "check": 0, "yes_no": 0, "lens": 1, "filter": 1, "choice": 2, "number": 3, "text": 4, "time": 4
     })
     readonly property var groups: [checks, lens, choices, numbers, texts]
 
@@ -57,7 +60,20 @@ Item {
         if (!pane.view) {
             return 0
         }
-        return pane.view.fields.filter(f => f.changed).length
+        return pane.view.fields.filter(f => f.changed || (f.pair && f.pair.changed)).length
+    }
+
+    // The fields with presets show them while they are typed in.
+    function suggest(row, cell, focused) {
+        if (focused) {
+            pane.chipRow = row
+            pane.chipCell = cell
+            return
+        }
+        if (pane.chipRow && pane.chipRow.id === row.id) {
+            pane.chipRow = null
+            pane.chipCell = null
+        }
     }
 
     // The take number of the take before, for "Wie Take 2".
@@ -82,6 +98,30 @@ Item {
         })
     }
 
+    KeyboardSpace {
+        id: keyboard
+
+        target: pane
+        flickable: fieldsView
+    }
+
+    // A tap on anything that is not typed in ends the typing, so the keyboard goes.
+    TapHandler {
+        onTapped: point => {
+            const typing = pane.Window.activeFocusItem
+            if (!typing) {
+                return
+            }
+            const at = typing.mapFromItem(pane, point.position.x, point.position.y)
+            const inside = at.x >= 0 && at.y >= 0 && at.x <= typing.width && at.y <= typing.height
+            const onBar = chips.visible && point.position.y >= chips.y
+                && point.position.y <= chips.y + chips.height
+            if (!inside && !onBar) {
+                pane.forceActiveFocus()
+            }
+        }
+    }
+
     FieldsModel { id: checks }
     FieldsModel { id: lens }
     FieldsModel { id: choices }
@@ -93,6 +133,7 @@ Item {
         id: slateDialog
 
         label: pane.tr("ui.slate.picture")
+        allowed: "picture"
         onChosen: name => {
             const s = pane.view.slate
             Vfx.setSlate(pane.view.id, name, s.setup, s.take)
@@ -112,14 +153,17 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
+        anchors.bottomMargin: keyboard.height
         spacing: 0
         visible: pane.view !== null
 
         // The slate (LF-10): picture and setup tap to edit, the take steps with − and +.
         Rectangle {
             Layout.fillWidth: true
+            Layout.maximumWidth: pane.width
             implicitHeight: slate.implicitHeight + KanteStyle.unit(4)
             color: KanteStyle.sunkenColor
+            clip: true
 
             KanteCard {
                 id: slate
@@ -133,7 +177,10 @@ Item {
                     id: slateRow
 
                     anchors.fill: parent
-                    anchors.margins: KanteStyle.unit(4)
+                    anchors.topMargin: KanteStyle.unit(4)
+                    anchors.bottomMargin: KanteStyle.unit(4)
+                    anchors.leftMargin: KanteStyle.unit(16)
+                    anchors.rightMargin: KanteStyle.unit(8)
                     spacing: KanteStyle.unit(4)
 
                     component Figure: ColumnLayout {
@@ -143,6 +190,8 @@ Item {
                         signal tapped()
 
                         Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        Layout.minimumWidth: KanteStyle.unit(40)
                         spacing: 0
 
                         Text {
@@ -175,7 +224,7 @@ Item {
                         onTapped: setupDialog.openWith(pane.view.slate.setup)
                     }
                     ColumnLayout {
-                        Layout.fillWidth: true
+                        Layout.fillWidth: false
                         spacing: 0
 
                         Text {
@@ -277,6 +326,8 @@ Item {
 
         // The fields: a take fits one screen with the standard template (LF-15); more scrolls.
         Flickable {
+            id: fieldsView
+
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -328,13 +379,15 @@ Item {
                     entityKind: "take"
                     entityId: pane.takeId
                     columns: 3
+                    onSuggesting: (row, cell, focused) => pane.suggest(row, cell, focused)
                 }
                 FieldList {
                     Layout.fillWidth: true
                     fields: texts
                     entityKind: "take"
                     entityId: pane.takeId
-                                columns: 2
+                    columns: 2
+                    onSuggesting: (row, cell, focused) => pane.suggest(row, cell, focused)
                 }
                 // The answers of the take's setup (HDRI), editable here too.
                 FieldList {
@@ -344,6 +397,16 @@ Item {
                     entityId: pane.view && pane.view.setup_id ? pane.view.setup_id : ""
                 }
             }
+        }
+
+        // The presets of the field being typed in sit right above the keyboard (LF-46).
+        SuggestionBar {
+            id: chips
+
+            Layout.fillWidth: true
+            visible: pane.chipRow !== null && pane.chipRow.suggestions.length > 0
+            suggestions: pane.chipRow ? pane.chipRow.suggestions : []
+            onPicked: value => pane.chipCell.take(value)
         }
 
         // The main actions at the bottom, within reach of one thumb (NF-04, NF-05).
@@ -401,6 +464,7 @@ Item {
         }
 
         label: pane.tr("ui.slate.setup")
+        allowed: "digits"
         onChosen: name => {
             const s = pane.view.slate
             Vfx.setSlate(pane.view.id, s.picture, name, s.take)

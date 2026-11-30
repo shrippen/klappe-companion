@@ -5,6 +5,7 @@
 //! Sheet (project: id, born, name, deleted)
 //!  ├─ template  fields per level (what is asked)
 //!  ├─ lenses    lens list
+//!  ├─ filters   filter list (name, strengths)
 //!  ├─ days      Drehtag                 values (Level::Day)
 //!  ├─ takes     Take (day_id)           slate, time, values (Level::Take)
 //!  ├─ setups    SetupAnswers (day_id)   picture + setup, values (Level::NewSetup)
@@ -14,6 +15,8 @@
 //! Every value that two devices can change is a `Reg`: the value and the mark of its last
 //! change, so `merge` can join two copies (LF-61). Field names are English snake_case in the
 //! stored YAML (the app's own data).
+
+use std::collections::BTreeMap;
 
 use jiff::civil::{time, Date, Time};
 use serde::{Deserialize, Serialize};
@@ -53,6 +56,46 @@ pub trait Entity {
 /// are changes with a mark like any other, the later wins.
 pub type Deleted = Reg<Option<Mark>>;
 
+/// The entries this one was joined into (LF-05): a set of edges, each with the mark of the
+/// join. It only grows, never shrinks: joining cannot be undone, and two devices that joined
+/// different entries both count (union on merge, so the join is commutative, idempotent and
+/// associative). Entries linked by edges, in either direction, are one; see `joined/mod.rs`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Belongs(BTreeMap<Uuid, Mark>);
+
+impl Belongs {
+    /// Adds the edge to `to`; an edge that is there keeps its earlier mark.
+    pub(crate) fn add(&mut self, to: Uuid, at: Mark) {
+        let mark = self.0.get(&to).map_or(at, |old| (*old).min(at));
+        self.0.insert(to, mark);
+    }
+
+    /// The entries this one is joined into.
+    pub(crate) fn links(&self) -> Vec<Uuid> {
+        self.0.keys().copied().collect()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// The union of the edges.
+    pub(crate) fn join(&self, other: &Self) -> Self {
+        let mut out = self.clone();
+        for (to, at) in &other.0 {
+            out.add(*to, *at);
+        }
+
+        out
+    }
+
+    pub(crate) fn marks(&self) -> impl Iterator<Item = Mark> + '_ {
+        self.0.values().copied()
+    }
+}
+
 /// One project with all it holds (LF-01). Its id is random (v4): the same name made on two
 /// devices is two projects (LF-05).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -61,10 +104,15 @@ pub struct Sheet {
     pub id: Uuid,
     pub born: Mark,
     pub deleted: Deleted,
+    #[serde(default)]
+    pub belongs: Belongs,
     pub project: Reg<String>,
     pub settings: Reg<Settings>,
     pub template: Template,
     pub lenses: Vec<Lens>,
+    /// Absent in older stored data.
+    #[serde(default)]
+    pub filters: Vec<Filter>,
     pub days: Vec<Day>,
     pub takes: Vec<Take>,
     pub splats: Vec<Splat>,
@@ -79,10 +127,12 @@ impl Sheet {
             id: Uuid::new_v4(),
             born: now.mark,
             deleted: Reg::zero(None),
+            belongs: Belongs::default(),
             project: Reg::new(project.to_string(), now.mark),
             settings: Reg::zero(Settings::default()),
             template: Template::standard(),
             lenses: Vec::new(),
+            filters: Template::standard_filters(),
             days: Vec::new(),
             takes: Vec::new(),
             splats: Vec::new(),
@@ -132,6 +182,8 @@ pub struct Day {
     pub date: Reg<Date>,
     pub values: Values,
     pub deleted: Deleted,
+    #[serde(default)]
+    pub belongs: Belongs,
 }
 
 /// The slate (Klappe). Picture and setup are text: "12", "4A".
@@ -140,6 +192,35 @@ pub struct Slate {
     pub picture: String,
     pub setup: String,
     pub take: u32,
+}
+
+impl Slate {
+    /// A slate as typed (LF-10): the picture takes letters and digits and is stored in capitals
+    /// (`12a` is `12A`); for the setup see `setup_input`.
+    pub fn from_input(picture: &str, setup: &str, take: u32) -> Result<Slate, VfxError> {
+        let picture = picture.trim();
+        if picture.is_empty() || !picture.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return Err(VfxError::BadSlate);
+        }
+
+        Ok(Slate {
+            picture: picture.to_ascii_uppercase(),
+            setup: Self::setup_input(setup)?,
+            take,
+        })
+    }
+
+    /// A setup number as typed: digits only, stored without leading zeros (`04` is `4`).
+    pub fn setup_input(setup: &str) -> Result<String, VfxError> {
+        let setup = setup.trim();
+        if setup.is_empty() || !setup.chars().all(|c| c.is_ascii_digit()) {
+            return Err(VfxError::BadSlate);
+        }
+
+        let zeros = setup.trim_start_matches('0');
+
+        Ok(if zeros.is_empty() { "0" } else { zeros }.to_string())
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -248,6 +329,22 @@ pub struct Lens {
     pub deleted: Deleted,
 }
 
+/// What a filter is (LF-48): one register, so two devices' edits of a filter do not mix. A
+/// filter without strengths (a polariser) is used without one.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FilterSpec {
+    pub name: String,
+    pub strengths: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Filter {
+    pub id: Uuid,
+    pub born: Mark,
+    pub spec: Reg<FilterSpec>,
+    pub deleted: Deleted,
+}
+
 macro_rules! entity {
     ($($kind:ty => $deleted:ident),*) => {$(
         impl Entity for $kind {
@@ -272,4 +369,4 @@ macro_rules! entity {
     };
 }
 
-entity!(Sheet => yes, Day => yes, Take => yes, Splat => yes, Lens => yes, SetupAnswers => no);
+entity!(Sheet => yes, Day => yes, Take => yes, Splat => yes, Lens => yes, Filter => yes, SetupAnswers => no);

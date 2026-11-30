@@ -5,6 +5,7 @@
 
 mod call;
 mod commands;
+mod join;
 mod transfer;
 mod views;
 
@@ -89,11 +90,17 @@ pub(crate) mod qobject {
         #[cxx_name = "lensList"]
         fn lens_list(self: Pin<&mut Vfx>) -> QString;
         #[qinvokable]
+        #[cxx_name = "filterList"]
+        fn filter_list(self: Pin<&mut Vfx>) -> QString;
+        #[qinvokable]
         #[cxx_name = "settingsView"]
         fn settings_view(self: Pin<&mut Vfx>) -> QString;
         #[qinvokable]
         #[cxx_name = "prefsView"]
         fn prefs_view(self: Pin<&mut Vfx>) -> QString;
+        #[qinvokable]
+        #[cxx_name = "joinOffers"]
+        fn join_offers(self: Pin<&mut Vfx>) -> QString;
 
         // Commands that make something named: `{"id", "existing"}` (the name was taken, nothing
         // was made), empty on failure.
@@ -131,6 +138,9 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "addLens"]
         fn add_lens(self: Pin<&mut Vfx>, name: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "addFilter"]
+        fn add_filter(self: Pin<&mut Vfx>, name: &QString) -> QString;
         #[qinvokable]
         #[cxx_name = "addField"]
         fn add_field(
@@ -195,6 +205,9 @@ pub(crate) mod qobject {
         #[cxx_name = "editLens"]
         fn edit_lens(self: Pin<&mut Vfx>, lens_id: &QString, edit_json: &QString) -> bool;
         #[qinvokable]
+        #[cxx_name = "editFilter"]
+        fn edit_filter(self: Pin<&mut Vfx>, filter_id: &QString, edit_json: &QString) -> bool;
+        #[qinvokable]
         #[cxx_name = "editField"]
         fn edit_field(self: Pin<&mut Vfx>, field_id: &QString, edit_json: &QString) -> bool;
         #[qinvokable]
@@ -214,6 +227,19 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "setPrefs"]
         fn set_prefs(self: Pin<&mut Vfx>, theme: &QString, language: &QString) -> bool;
+
+        // Joining (LF-05): the notes as JSON, empty on failure; joining days: true when saved.
+        #[qinvokable]
+        #[cxx_name = "joinProjects"]
+        fn join_projects(self: Pin<&mut Vfx>, older: &QString, younger: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "joinDays"]
+        fn join_days(
+            self: Pin<&mut Vfx>,
+            project_id: &QString,
+            older: &QString,
+            younger: &QString,
+        ) -> bool;
 
         // Transfer: files lie in the outbox, the platform moves them.
         #[qinvokable]

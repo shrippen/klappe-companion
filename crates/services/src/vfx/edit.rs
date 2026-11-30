@@ -1,8 +1,8 @@
 //! Edits: each one changes the sheet through `vfx` and is saved before it returns.
 
 use companion_vfx::{
-    Added, Date, EntityKind, FieldEdit, FieldId, Kind, LensEdit, Level, Now, Reg, Settings, Sheet,
-    SplatEdit, Stamp, Time, VfxError,
+    Added, Date, EntityKind, FieldEdit, FieldId, FilterEdit, Kind, LensEdit, Level, Now, Reg,
+    Settings, Sheet, Slate, SplatEdit, Stamp, Time, VfxError,
 };
 use jiff::tz::Offset;
 use serde_json::Value;
@@ -78,7 +78,7 @@ fn entity_offset(
         EntityKind::Splat => sheet.splat(id)?.day_id,
         EntityKind::Setup => sheet.setup(id)?.day_id,
         EntityKind::Day => id,
-        EntityKind::Lens => return Ok(now.offset()),
+        EntityKind::Lens | EntityKind::Filter => return Ok(now.offset()),
     };
 
     Ok(day_offset(sheet, day, now))
@@ -170,11 +170,7 @@ impl Session {
         setup: &str,
         take: u32,
     ) -> Result<Uuid, ServiceError> {
-        let slate = companion_vfx::Slate {
-            picture: picture.to_string(),
-            setup: setup.to_string(),
-            take,
-        };
+        let slate = Slate::from_input(picture, setup, take)?;
 
         self.edit(|sheet, now| Ok(sheet.add_take(day, slate, now)?))
     }
@@ -216,11 +212,7 @@ impl Session {
         setup: &str,
         answers: &Value,
     ) -> Result<Uuid, ServiceError> {
-        let slate = companion_vfx::Slate {
-            picture: picture.to_string(),
-            setup: setup.to_string(),
-            take: 1,
-        };
+        let slate = Slate::from_input(picture, setup, 1)?;
 
         self.edit(|sheet, now| {
             // The first take only: a later one is a new setup or the next take.
@@ -241,11 +233,7 @@ impl Session {
         setup: &str,
         number: u32,
     ) -> Result<(), ServiceError> {
-        let slate = companion_vfx::Slate {
-            picture: picture.to_string(),
-            setup: setup.to_string(),
-            take: number,
-        };
+        let slate = Slate::from_input(picture, setup, number)?;
 
         self.edit(|sheet, now| Ok(sheet.set_slate(take, slate, now)?))
     }
@@ -361,6 +349,19 @@ impl Session {
     /// A lens edit as JSON: `name`, `focal_mm`, `optics`, `squeeze`; see `parse`.
     pub fn patch_lens(&mut self, lens: Uuid, edit: &Value) -> Result<(), ServiceError> {
         self.edit_lens(lens, super::parse::lens_edit(edit)?)
+    }
+
+    pub fn add_filter(&mut self, name: &str) -> Result<Uuid, ServiceError> {
+        self.edit(|sheet, now| Ok(sheet.add_filter(name, now)?))
+    }
+
+    pub fn edit_filter(&mut self, filter: Uuid, edit: FilterEdit) -> Result<(), ServiceError> {
+        self.edit(|sheet, now| Ok(sheet.edit_filter(filter, edit, now)?))
+    }
+
+    /// A filter edit as JSON: `name`, `strengths` (a list of texts); see `parse`.
+    pub fn patch_filter(&mut self, filter: Uuid, edit: &Value) -> Result<(), ServiceError> {
+        self.edit_filter(filter, super::parse::filter_edit(edit)?)
     }
 
     /// A field edit as JSON: `label`, `kind`, `unit`, `choices`, `enabled`, `required`,

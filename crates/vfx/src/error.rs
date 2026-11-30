@@ -21,6 +21,8 @@ pub enum VfxError {
     Mark(String),
     #[error("no field {0:?} for this entity")]
     UnknownField(String),
+    #[error("the picture takes letters and digits, the setup digits only")]
+    BadSlate,
     #[error("the value does not fit field {0:?}")]
     BadValue(String),
     #[error("this kind of entity holds no field values")]
@@ -31,6 +33,10 @@ pub enum VfxError {
     BadKey(String),
     #[error("condition of field {0:?} must be another check field of its level")]
     BadCondition(String),
+    #[error("filter name or strength {0:?} is empty, `-` as a name, or has `=` or `|`")]
+    BadFilter(String),
+    #[error("these two cannot be joined: the same entry, or already one")]
+    NotJoinable,
     #[error("json: {0}")]
     Json(#[from] serde_json::Error),
     #[error("yaml: {0}")]

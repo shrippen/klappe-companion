@@ -57,9 +57,15 @@ qt_add_qml_module(companion
         qml/vfx/ExportPane.qml
         qml/vfx/FieldList.qml
         qml/vfx/FieldPage.qml
+        qml/vfx/FilterCell.qml
+        qml/vfx/FilterList.qml
+        qml/vfx/FilterListPage.qml
+        qml/vfx/FilterPage.qml
         qml/vfx/FieldsModel.qml
         qml/vfx/HomePage.qml
         qml/vfx/ImportDialog.qml
+        qml/vfx/JoinOffers.qml
+        qml/vfx/KeyboardSpace.qml
         qml/vfx/LensCell.qml
         qml/vfx/LensList.qml
         qml/vfx/LensListPage.qml
@@ -70,12 +76,14 @@ qt_add_qml_module(companion
         qml/vfx/OpaqueBack.qml
         qml/vfx/OpenPane.qml
         qml/vfx/PageCache.qml
+        qml/vfx/PairCell.qml
         qml/vfx/ProjectPage.qml
         qml/vfx/SectionCard.qml
         qml/vfx/SectionHead.qml
         qml/vfx/SettingsPage.qml
         qml/vfx/ShareActions.qml
         qml/vfx/SplatPane.qml
+        qml/vfx/SuggestionBar.qml
         qml/vfx/StartPage.qml
         qml/vfx/TakeListPage.qml
         qml/vfx/TakePane.qml

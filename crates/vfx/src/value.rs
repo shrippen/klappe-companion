@@ -9,7 +9,7 @@ use uuid::Uuid;
 use crate::error::VfxError;
 use crate::mark::{Mark, Reg};
 use crate::stamp::Stamp;
-use crate::template::{Field, FieldId, Kind};
+use crate::template::{ChoiceOption, Field, FieldId, Kind};
 
 /// The standard field whose text is an angle or a time (LF-14).
 const SHUTTER_ID: &str = "shutter";
@@ -28,6 +28,32 @@ fn shutter_text(text: &str) -> String {
     text.to_string()
 }
 
+/// One filter on a take, with the strength chosen from its list; none for a filter without
+/// strengths. The same filter may be used twice (stacked ND).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct FilterUse {
+    pub filter: Uuid,
+    pub strength: Option<String>,
+}
+
+/// A number typed with a comma or a point (`2,8` and `2.8` are the same, NF-04).
+fn decimal(text: &str) -> Option<f64> {
+    text.trim()
+        .replace(',', ".")
+        .parse::<f64>()
+        .ok()
+        .filter(|n| n.is_finite())
+}
+
+/// The number a page sent: a JSON number, or text with a comma or a point.
+fn number_of(json: &Json) -> Option<f64> {
+    match json {
+        Json::Number(n) => n.as_f64().filter(|n| n.is_finite()),
+        Json::String(s) => decimal(s),
+        _ => None,
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "value", rename_all = "snake_case")]
 pub enum Value {
@@ -36,6 +62,8 @@ pub enum Value {
     Number(f64),
     Choice(String),
     Lens(Uuid),
+    /// The filters of a take; empty is "no filters", which is not the same as no value.
+    Filters(Vec<FilterUse>),
     Time(Stamp),
 }
 
@@ -48,16 +76,62 @@ impl Value {
         }
     }
 
-    /// Plain JSON for pages: bool, text, number, choice value, lens id, ISO time.
+    /// The same value as a page's change would mean it: for filters the collection, whatever
+    /// its order (LF-48); any other value as it is.
+    pub fn same(&self, other: &Value) -> bool {
+        let (Value::Filters(mine), Value::Filters(theirs)) = (self, other) else {
+            return self == other;
+        };
+        let (mut mine, mut theirs) = (mine.clone(), theirs.clone());
+        mine.sort();
+        theirs.sort();
+
+        mine == theirs
+    }
+
+    /// Plain JSON for pages: bool, text, number, choice value, lens id, filters as a list of
+    /// `{filter, strength}`, ISO time.
     pub fn to_json(&self) -> Json {
         match self {
             Value::Bool(b) => Json::Bool(*b),
             Value::Text(t) | Value::Choice(t) => Json::String(t.clone()),
             Value::Number(n) => serde_json::Number::from_f64(*n).map_or(Json::Null, Json::Number),
             Value::Lens(id) => Json::String(id.to_string()),
+            Value::Filters(list) => Json::Array(list.iter().map(FilterUse::to_json).collect()),
             Value::Time(t) => Json::String(t.to_string()),
         }
     }
+}
+
+impl FilterUse {
+    fn to_json(&self) -> Json {
+        serde_json::json!({"filter": self.filter.to_string(), "strength": self.strength})
+    }
+
+    /// `{filter: <id>, strength: <text or null>}`; other keys (a name for show) are ignored.
+    fn parse(json: &Json) -> Option<Self> {
+        let filter = json.get("filter")?.as_str()?.parse().ok()?;
+        let strength = match json.get("strength") {
+            None | Some(Json::Null) => None,
+            Some(Json::String(s)) => Some(s.clone()),
+            Some(_) => return None,
+        };
+
+        Some(Self { filter, strength })
+    }
+}
+
+/// The choice when it is one of the options.
+fn choice_value(options: &[ChoiceOption], chosen: &str) -> Option<Value> {
+    let found = options.iter().any(|o| o.value == chosen);
+
+    found.then(|| Value::Choice(chosen.to_string()))
+}
+
+fn filter_list(items: &[Json]) -> Option<Value> {
+    let list = items.iter().map(FilterUse::parse).collect::<Option<_>>();
+
+    list.map(Value::Filters)
 }
 
 impl Field {
@@ -65,33 +139,85 @@ impl Field {
     /// null or empty text). A wrong type is `BadValue`. Whether a lens exists is the
     /// sheet's business.
     pub fn parse(&self, json: &Json) -> Result<Option<Value>, VfxError> {
-        let bad = || VfxError::BadValue(self.id.0.clone());
-        if json.is_null() {
+        let blank = matches!(json, Json::String(s) if s.trim().is_empty());
+        if json.is_null() || (blank && matches!(self.kind, Kind::Number { .. })) {
             return Ok(None);
         }
 
+        let value = self.typed(json)?;
+
+        Ok(Some(value).filter(Value::is_filled))
+    }
+
+    /// The JSON as a value of this field's kind.
+    fn typed(&self, json: &Json) -> Result<Value, VfxError> {
+        let bad = || VfxError::BadValue(self.id.0.clone());
         let value = match (&self.kind, json) {
             (Kind::Check | Kind::YesNo, Json::Bool(b)) => Value::Bool(*b),
-            (Kind::Text, Json::String(s)) if self.id.as_str() == SHUTTER_ID => {
-                Value::Text(shutter_text(s))
-            }
-            (Kind::Text, Json::String(s)) => Value::Text(s.clone()),
-            (Kind::Number { .. }, Json::Number(n)) => {
-                let n = n.as_f64().filter(|n| n.is_finite()).ok_or_else(bad)?;
-                Value::Number(n)
+            (Kind::Text, Json::String(s)) => Value::Text(self.text_of(s)),
+            (Kind::Number { .. }, Json::Number(_) | Json::String(_)) => {
+                Value::Number(number_of(json).ok_or_else(bad)?)
             }
             (Kind::Choice { options }, Json::String(s)) => {
-                if !options.iter().any(|o| &o.value == s) {
-                    return Err(bad());
-                }
-                Value::Choice(s.clone())
+                choice_value(options, s).ok_or_else(bad)?
             }
             (Kind::Lens, Json::String(s)) => Value::Lens(s.parse().map_err(|_| bad())?),
+            (Kind::Filter, Json::Array(items)) => filter_list(items).ok_or_else(bad)?,
             (Kind::Time, Json::String(s)) => Value::Time(s.parse().map_err(|_| bad())?),
             _ => return Err(bad()),
         };
 
-        Ok(Some(value).filter(Value::is_filled))
+        Ok(value)
+    }
+}
+
+impl Field {
+    /// Text as stored: a shutter gets its sign (`180` is `180°`), any other text stays.
+    fn text_of(&self, text: &str) -> String {
+        if self.id.as_str() == SHUTTER_ID {
+            return shutter_text(text);
+        }
+
+        text.to_string()
+    }
+
+    /// The value is a number or a shutter: written with a point, shown with the decimal sign
+    /// of the language.
+    pub fn has_decimals(&self) -> bool {
+        match self.kind {
+            Kind::Number { .. } => true,
+            Kind::Text => self.id.as_str() == SHUTTER_ID,
+            _ => false,
+        }
+    }
+
+    /// A list of suggestions (LF-46) as stored, for a field of `kind`: only a number or a
+    /// text field offers them. Numbers are written with a point, a shutter with its sign,
+    /// empty and repeated entries are dropped; a number that is none is `BadValue`.
+    pub(crate) fn clean_suggestions(
+        &self,
+        kind: &Kind,
+        list: &[String],
+    ) -> Result<Vec<String>, VfxError> {
+        let bad = || VfxError::BadValue(self.id.0.clone());
+        if list.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let mut out: Vec<String> = Vec::new();
+        for entry in list.iter().filter(|e| !e.trim().is_empty()) {
+            let clean = match kind {
+                Kind::Number { .. } => decimal(entry).ok_or_else(bad)?.to_string(),
+                Kind::Text if self.id.as_str() == SHUTTER_ID => shutter_text(entry),
+                Kind::Text => entry.trim().to_string(),
+                _ => return Err(bad()),
+            };
+            if !out.contains(&clean) {
+                out.push(clean);
+            }
+        }
+
+        Ok(out)
     }
 }
 
@@ -157,6 +283,32 @@ impl Values {
                 None => reg.clone(),
             };
             out.insert(id.clone(), joined);
+        }
+
+        Values(out)
+    }
+
+    /// The same values under other ids: `field` names the id a field's value goes under,
+    /// `lens` the lens a lens value names. Values landing on one id join, the later change
+    /// wins.
+    pub(crate) fn remap(
+        &self,
+        field: impl Fn(&FieldId) -> FieldId,
+        lens: impl Fn(Uuid) -> Uuid,
+    ) -> Values {
+        let mut out: BTreeMap<FieldId, Reg<Option<Value>>> = BTreeMap::new();
+        for (id, reg) in &self.0 {
+            let value = reg.v.as_ref().map(|v| match v {
+                Value::Lens(l) => Value::Lens(lens(*l)),
+                other => other.clone(),
+            });
+            let moved = Reg::new(value, reg.at);
+            let id = field(id);
+            let joined = match out.get(&id) {
+                Some(mine) => mine.join(&moved),
+                None => moved,
+            };
+            out.insert(id, joined);
         }
 
         Values(out)

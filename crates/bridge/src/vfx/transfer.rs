@@ -23,8 +23,9 @@ impl Vfx {
         QString::from(path.unwrap_or_default().as_str())
     }
 
-    /// `{"off": [names]}`: the fields an import switched off because their export key
-    /// clashes. `mode` is `replace` or `merge`. Empty on failure.
+    /// `{"off": [names], "offers": [...]}`: the fields an import switched off because their
+    /// export key clashes, and the projects and days of one name that can be joined (LF-05).
+    /// `mode` is `replace` or `merge`. Empty on failure.
     pub(super) fn import_file(
         self: Pin<&mut Self>,
         file_name: &QString,
@@ -34,7 +35,9 @@ impl Vfx {
             let mode = import_mode(&mode.to_string())?;
             let off = s.import(&file_name.to_string(), mode)?;
 
-            Ok(serde_json::json!({ "off": s.field_labels(&off) }).to_string())
+            let off = s.field_labels(&off);
+
+            Ok(serde_json::json!({ "off": off, "offers": s.join_offers() }).to_string())
         });
 
         QString::from(json.unwrap_or_default().as_str())
