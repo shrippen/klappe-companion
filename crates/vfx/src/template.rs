@@ -135,7 +135,7 @@ pub struct Field {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Template {
     pub fields: Vec<Field>,
-    /// Last edit of the template; `None` for the untouched standard. Decides merges.
+    /// Last edit of the template; `None` for the untouched standard.
     pub changed: Option<Stamp>,
 }
 

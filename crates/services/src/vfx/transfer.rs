@@ -2,8 +2,8 @@
 
 use std::path::PathBuf;
 
-use companion_vfx::{backup_json, day_folder, day_zip, merge, restore};
-use serde::{Deserialize, Serialize};
+use companion_vfx::{backup_json, day_folder, day_zip, restore};
+use serde::Serialize;
 use uuid::Uuid;
 
 use super::views::OpenItem;
@@ -13,16 +13,6 @@ use crate::session::Session;
 const ZIP_EXT: &str = "zip";
 const BACKUP_PREFIX: &str = "klappe-companion-backup-";
 const BACKUP_EXT: &str = "json";
-
-/// What an import does with the sheet in use.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ImportMode {
-    /// The backup becomes the sheet.
-    Replace,
-    /// By id: new entries are added, newer ones win (LF-61).
-    Merge,
-}
 
 /// A finished export: the file in the outbox and what is still open (LF-60).
 #[derive(Debug, Serialize)]
@@ -56,23 +46,16 @@ impl Session {
         Ok(self.store().put_outbox(&name, json.as_bytes())?)
     }
 
-    /// Reads a backup the platform copied into the outbox and applies it. Returns the ids
-    /// of incoming fields a merge had to switch off because their export key clashes.
-    pub fn import(&mut self, file: &str, mode: ImportMode) -> Result<Vec<String>, ServiceError> {
+    /// Reads a backup the platform copied into the outbox; it becomes the sheet.
+    pub fn import(&mut self, file: &str) -> Result<(), ServiceError> {
         let bytes = self.store().read_outbox(file)?;
         let text = String::from_utf8(bytes).map_err(|_| ServiceError::NotText)?;
         let backup = restore(&text)?;
 
         self.edit(|sheet, _| {
-            let off = match mode {
-                ImportMode::Replace => {
-                    *sheet = backup;
-                    Vec::new()
-                }
-                ImportMode::Merge => merge(sheet, backup),
-            };
+            *sheet = backup;
 
-            Ok(off.into_iter().map(|f| f.0).collect())
+            Ok(())
         })
     }
 }

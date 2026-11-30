@@ -12,7 +12,7 @@ use uuid::Uuid;
 use crate::error::VfxError;
 use crate::model::{Day, Sheet};
 
-pub use backup::{backup_json, check_schema, merge, restore};
+pub use backup::{backup_json, check_schema, restore};
 pub use datenblatt::{day_json, takes_csv};
 pub use take_yaml::{drehtag_yaml, splat_yaml, take_yaml};
 

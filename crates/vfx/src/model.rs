@@ -26,7 +26,7 @@ const DEFAULT_SCAN_GAP_H: f64 = 2.0;
 const DEFAULT_DAY_START_H: i8 = 6;
 const DEFAULT_DAY_END_H: i8 = 20;
 
-/// What the sheet holds by id: used by merge and lookups.
+/// What the sheet holds by id: used by lookups.
 pub trait Entity {
     fn id(&self) -> Uuid;
     fn changed(&self) -> Stamp;
