@@ -53,6 +53,15 @@ pub trait Entity {
 /// are changes with a mark like any other, the later wins.
 pub type Deleted = Reg<Option<Mark>>;
 
+/// The entry (older, by `born`) this one was joined into, or `None` (LF-05). Only ever set,
+/// never cleared: joining cannot be undone. See `joined.rs`.
+pub type Belongs = Reg<Option<Uuid>>;
+
+/// An entry that is not joined into another one.
+pub(crate) fn no_belongs() -> Belongs {
+    Reg::zero(None)
+}
+
 /// One project with all it holds (LF-01). Its id is random (v4): the same name made on two
 /// devices is two projects (LF-05).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -61,6 +70,8 @@ pub struct Sheet {
     pub id: Uuid,
     pub born: Mark,
     pub deleted: Deleted,
+    #[serde(default = "no_belongs")]
+    pub belongs: Belongs,
     pub project: Reg<String>,
     pub settings: Reg<Settings>,
     pub template: Template,
@@ -79,6 +90,7 @@ impl Sheet {
             id: Uuid::new_v4(),
             born: now.mark,
             deleted: Reg::zero(None),
+            belongs: no_belongs(),
             project: Reg::new(project.to_string(), now.mark),
             settings: Reg::zero(Settings::default()),
             template: Template::standard(),
@@ -132,6 +144,8 @@ pub struct Day {
     pub date: Reg<Date>,
     pub values: Values,
     pub deleted: Deleted,
+    #[serde(default = "no_belongs")]
+    pub belongs: Belongs,
 }
 
 /// The slate (Klappe). Picture and setup are text: "12", "4A".

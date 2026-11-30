@@ -1,0 +1,306 @@
+//! Reading joined entries as one: the projects of a device, then the days of a project.
+//!
+//! ```text
+//! read_as_one(stored)            one sheet per oldest project
+//!   fold(members)                project name, settings: the later change
+//!     Maps                       field and lens ids of the younger -> the older's
+//!     template, lenses           united by (level, key, kind) / (name, focal, optics)
+//!     days, takes, ...           all of them, values under the united ids
+//!   fold_days                    day: later change per field; takes, splats, answers
+//!                                of the younger day go to the older (answers by setup)
+//! ```
+//! A project or day nobody joined is returned as it is.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::Serialize;
+use uuid::Uuid;
+
+use super::{age, roots};
+use crate::mark::Reg;
+use crate::merge::join_field;
+use crate::model::{Day, Lens, Optics, SetupAnswers, Sheet};
+use crate::projects::same_name;
+use crate::template::{Field, FieldId, Kind, Template};
+
+/// The projects as the app shows them: each oldest project with everything that belongs to
+/// it, in the order of age. Pure: `sheets` is not changed.
+pub fn read_as_one(sheets: &[Sheet]) -> Vec<Sheet> {
+    let roots = roots(sheets);
+    let mut order: Vec<&Sheet> = sheets.iter().collect();
+    order.sort_by_key(|s| age(*s));
+
+    order
+        .iter()
+        .filter(|s| roots.get(&s.id) == Some(&s.id))
+        .map(|root| {
+            let members: Vec<&Sheet> = order
+                .iter()
+                .filter(|s| roots.get(&s.id) == Some(&root.id))
+                .copied()
+                .collect();
+
+            fold(&members)
+        })
+        .collect()
+}
+
+/// The project of `members` (the oldest first) as one sheet.
+pub(super) fn fold(members: &[&Sheet]) -> Sheet {
+    let mut sheet = match members {
+        [only] => (*only).clone(),
+        _ => unite(members),
+    };
+    fold_days(&mut sheet);
+
+    sheet
+}
+
+/// Which field and lens of an earlier project a later one's is the same as.
+pub(super) struct Maps {
+    fields: BTreeMap<FieldId, FieldId>,
+    lenses: BTreeMap<Uuid, Uuid>,
+}
+
+impl Maps {
+    /// `members` in the order of age: each field or lens that has a twin in an earlier
+    /// member (not the same one twice) maps to it.
+    pub(super) fn of(members: &[&Sheet]) -> Self {
+        let mut fields = BTreeMap::new();
+        let mut kept: Vec<&Field> = Vec::new();
+        let mut kept_lenses: Vec<&Lens> = Vec::new();
+        let mut lenses = BTreeMap::new();
+
+        for member in members {
+            let mut used = BTreeSet::new();
+            let mut fresh = Vec::new();
+            for field in &member.template.fields {
+                if kept.iter().any(|k| k.id == field.id) {
+                    continue;
+                }
+                let twin = kept
+                    .iter()
+                    .find(|k| !used.contains(&k.id) && same_field(k, field));
+                match twin {
+                    Some(k) => {
+                        used.insert(k.id.clone());
+                        fields.insert(field.id.clone(), k.id.clone());
+                    }
+                    None => fresh.push(field),
+                }
+            }
+            kept.extend(fresh);
+
+            let mut used = BTreeSet::new();
+            let mut fresh = Vec::new();
+            for lens in &member.lenses {
+                if kept_lenses.iter().any(|k| k.id == lens.id) {
+                    continue;
+                }
+                let twin = kept_lenses
+                    .iter()
+                    .find(|k| !used.contains(&k.id) && same_lens(k, lens));
+                match twin {
+                    Some(k) => {
+                        used.insert(k.id);
+                        lenses.insert(lens.id, k.id);
+                    }
+                    None => fresh.push(lens),
+                }
+            }
+            kept_lenses.extend(fresh);
+        }
+
+        Self { fields, lenses }
+    }
+
+    pub(super) fn field(&self, id: &FieldId) -> FieldId {
+        self.fields.get(id).unwrap_or(id).clone()
+    }
+
+    pub(super) fn lens(&self, id: Uuid) -> Uuid {
+        self.lenses.get(&id).copied().unwrap_or(id)
+    }
+}
+
+/// Same level, export key and kind (a choice's options may differ).
+fn same_field(a: &Field, b: &Field) -> bool {
+    a.level == b.level && a.export_key == b.export_key && a.kind.name() == b.kind.name()
+}
+
+/// Same name, focal length and optics (and the squeeze when it is the lens's own).
+fn same_lens(a: &Lens, b: &Lens) -> bool {
+    let (a, b) = (&a.spec.v, &b.spec.v);
+    let squeeze = a.optics != Optics::CustomSqueeze || a.squeeze == b.squeeze;
+
+    same_name(&a.name, &b.name) && a.focal_mm == b.focal_mm && a.optics == b.optics && squeeze
+}
+
+/// Two united fields: the later edit as a whole, with the options of both.
+fn unite_fields(a: &Field, b: &Field) -> Field {
+    let mut out = join_field(a, b);
+    if let Kind::Choice { options } = &mut out.kind {
+        for other in [a, b] {
+            let Kind::Choice { options: more } = &other.kind else {
+                continue;
+            };
+            for option in more {
+                if !options.iter().any(|o| o.value == option.value) {
+                    options.push(option.clone());
+                }
+            }
+        }
+    }
+
+    out
+}
+
+fn unite_template(members: &[&Sheet], maps: &Maps) -> Template {
+    let mut by_id: BTreeMap<FieldId, Field> = BTreeMap::new();
+    for field in members.iter().flat_map(|m| &m.template.fields) {
+        let mut field = field.clone();
+        field.id = maps.field(&field.id);
+        field.condition = field.condition.map(|c| maps.field(&c));
+        let united = match by_id.get(&field.id) {
+            Some(mine) => unite_fields(mine, &field),
+            None => field,
+        };
+        by_id.insert(united.id.clone(), united);
+    }
+
+    let mut template = Template {
+        fields: by_id.into_values().collect(),
+    };
+    template.normalize();
+
+    template
+}
+
+fn unite_lenses(members: &[&Sheet], maps: &Maps) -> Vec<Lens> {
+    let mut by_id: BTreeMap<Uuid, Lens> = BTreeMap::new();
+    for lens in members.iter().flat_map(|m| &m.lenses) {
+        let id = maps.lens(lens.id);
+        let united = match by_id.get(&id) {
+            Some(mine) => Lens {
+                id,
+                born: mine.born.min(lens.born),
+                spec: mine.spec.join(&lens.spec),
+                deleted: mine.deleted.join(&lens.deleted),
+            },
+            None => Lens { id, ..lens.clone() },
+        };
+        by_id.insert(id, united);
+    }
+
+    let mut out: Vec<Lens> = by_id.into_values().collect();
+    out.sort_by_key(age);
+
+    out
+}
+
+/// The register of the members that was changed last.
+fn later<T: Serialize + Clone>(members: &[&Sheet], each: impl Fn(&Sheet) -> &Reg<T>) -> Reg<T> {
+    let first = each(members[0]).clone();
+
+    members[1..].iter().fold(first, |acc, m| acc.join(each(m)))
+}
+
+/// Several projects as one: the oldest gives id, `born` and deletion; name and settings are
+/// the later change; the rest is the union under the united ids.
+fn unite(members: &[&Sheet]) -> Sheet {
+    let root = members[0];
+    let maps = Maps::of(members);
+    let values = |v: &crate::template::Values| v.remap(|f| maps.field(f), |l| maps.lens(l));
+
+    let mut sheet = Sheet {
+        project: later(members, |s| &s.project),
+        settings: later(members, |s| &s.settings),
+        template: unite_template(members, &maps),
+        lenses: unite_lenses(members, &maps),
+        days: Vec::new(),
+        takes: Vec::new(),
+        splats: Vec::new(),
+        setups: Vec::new(),
+        ..root.clone()
+    };
+    for member in members {
+        for day in &member.days {
+            let mut day = day.clone();
+            day.values = values(&day.values);
+            sheet.days.push(day);
+        }
+        for take in &member.takes {
+            let mut take = take.clone();
+            take.values = values(&take.values);
+            sheet.takes.push(take);
+        }
+        for splat in &member.splats {
+            let mut splat = splat.clone();
+            splat.values = values(&splat.values);
+            sheet.splats.push(splat);
+        }
+        for setup in &member.setups {
+            let mut setup = setup.clone();
+            setup.values = values(&setup.values);
+            sheet.setups.push(setup);
+        }
+    }
+
+    sheet
+}
+
+/// The days that belong to an older day become that day: its name, date, deletion and
+/// values are the later change of both, its takes, splats and answers are those of both.
+/// The answers of one setup (picture and setup) in both days are one record.
+fn fold_days(sheet: &mut Sheet) {
+    let roots = roots(&sheet.days);
+    if roots.iter().all(|(id, root)| id == root) {
+        return;
+    }
+    let root = |id: Uuid| roots.get(&id).copied().unwrap_or(id);
+
+    let mut days = std::mem::take(&mut sheet.days);
+    days.sort_by_key(age);
+    let mut folded: BTreeMap<Uuid, Day> = BTreeMap::new();
+    for day in days {
+        let Some(base) = folded.get_mut(&root(day.id)) else {
+            folded.insert(day.id, day);
+            continue;
+        };
+        base.name = base.name.join(&day.name);
+        base.date = base.date.join(&day.date);
+        base.deleted = base.deleted.join(&day.deleted);
+        base.values = base.values.join(&day.values);
+    }
+    sheet.days = folded.into_values().collect();
+    sheet.days.sort_by_key(age);
+
+    for take in &mut sheet.takes {
+        take.day_id = root(take.day_id);
+    }
+    for splat in &mut sheet.splats {
+        splat.day_id = root(splat.day_id);
+    }
+
+    let mut setups: Vec<SetupAnswers> = Vec::new();
+    let mut at: BTreeMap<Uuid, usize> = BTreeMap::new();
+    for setup in std::mem::take(&mut sheet.setups) {
+        let day_id = root(setup.day_id);
+        let id = match day_id == setup.day_id {
+            true => setup.id,
+            false => SetupAnswers::make_id(day_id, &setup.picture, &setup.setup),
+        };
+        let Some(&i) = at.get(&id) else {
+            at.insert(id, setups.len());
+            setups.push(SetupAnswers {
+                id,
+                day_id,
+                ..setup
+            });
+            continue;
+        };
+        setups[i].values = setups[i].values.join(&setup.values);
+        setups[i].born = setups[i].born.min(setup.born);
+    }
+    sheet.setups = setups;
+}

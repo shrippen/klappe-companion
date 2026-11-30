@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use crate::error::VfxError;
 use crate::mark::{Now, Reg};
-use crate::model::{Day, Entity, Lens, LensSpec, Optics, Sheet, Splat};
+use crate::model::{no_belongs, Day, Entity, Lens, LensSpec, Optics, Sheet, Splat};
 use crate::projects::Added;
 use crate::stamp::Stamp;
 use crate::template::Values;
@@ -56,6 +56,7 @@ impl Sheet {
             date: Reg::new(now.stamp.local().date(), now.mark),
             values: Values::new(),
             deleted: Reg::zero(None),
+            belongs: no_belongs(),
         };
         let id = day.id;
         self.days.push(day);

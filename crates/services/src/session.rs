@@ -5,12 +5,15 @@
 //! page -> bridge -> Session -> Store  (<data>/project-<id>.yaml each, prefs.yaml, <outbox>/...)
 //!                      └────> vfx::Sheet (rules), one per project
 //! ```
+//! Projects that were joined (LF-05) are stored apart and read as one: `sheets` is what is
+//! stored, `view` what every page and export sees; an edit of the view is written back to
+//! the stored projects (`write_back`).
 //! Every call of the module works on the current project; opening another one switches it.
 
 use std::path::Path;
 
 use companion_store::Store;
-use companion_vfx::{check_schema, DeviceId, Mark, Now, Sheet, Stamp};
+use companion_vfx::{check_schema, read_as_one, write_back, DeviceId, Mark, Now, Sheet, Stamp};
 use serde_yaml_ng::Value;
 use uuid::Uuid;
 
@@ -33,8 +36,11 @@ fn doc_name(id: Uuid) -> String {
 #[derive(Debug)]
 pub struct Session {
     store: Store,
-    /// Every project of the device, deleted ones too (they are hidden, not removed).
+    /// Every project of the device as stored, deleted ones too (they are hidden, not
+    /// removed), joined ones apart.
     sheets: Vec<Sheet>,
+    /// The projects as shown: each project with those joined into it (`read_as_one`).
+    view: Vec<Sheet>,
     /// The project the calls work on; `None` on a device without a project.
     current: Option<Uuid>,
     /// What `sheet()` shows while there is no project: empty, never saved.
@@ -75,6 +81,7 @@ impl Session {
 
         let mut session = Self {
             store,
+            view: read_as_one(&sheets),
             sheets,
             current: None,
             blank,
@@ -103,11 +110,16 @@ impl Session {
     }
 
     pub(crate) fn sheet_of(&self, id: Uuid) -> Option<&Sheet> {
-        self.sheets.iter().find(|s| s.id == id)
+        self.view.iter().find(|s| s.id == id)
     }
 
-    /// All projects, deleted ones too.
-    pub(crate) fn sheets(&self) -> &[Sheet] {
+    /// All projects as shown, deleted ones too.
+    pub(crate) fn view(&self) -> &[Sheet] {
+        &self.view
+    }
+
+    /// All projects as stored: what a backup holds and a merge joins.
+    pub(crate) fn stored(&self) -> &[Sheet] {
         &self.sheets
     }
 
@@ -144,7 +156,7 @@ impl Session {
         stale: Stale,
     ) -> Result<(), ServiceError> {
         for sheet in &sheets {
-            if self.sheet_of(sheet.id) != Some(sheet) {
+            if self.sheets.iter().find(|s| s.id == sheet.id) != Some(sheet) {
                 self.store.save(&doc_name(sheet.id), sheet)?;
             }
         }
@@ -160,6 +172,7 @@ impl Session {
 
         let high = sheets.iter().map(Sheet::high).max().unwrap_or(Mark::ZERO);
         self.high = self.high.max(high);
+        self.view = read_as_one(&sheets);
         self.sheets = sheets;
         if self.current.is_none_or(|id| !self.is_shown(id)) {
             self.current = self.ordered().first().map(|s| s.id);
@@ -173,6 +186,7 @@ impl Session {
         self.store.save(&doc_name(sheet.id), &sheet)?;
         self.high = now.mark;
         self.sheets.push(sheet);
+        self.view = read_as_one(&self.sheets);
 
         Ok(())
     }
@@ -197,25 +211,51 @@ impl Session {
         self.edit_in(id, change)
     }
 
-    /// `edit` on the project `id`; only that project's document is written.
+    /// `edit` on the project `id` as shown; only the stored projects the edit changed are
+    /// written.
     pub(crate) fn edit_in<T>(
         &mut self,
         id: Uuid,
         change: impl FnOnce(&mut Sheet, Now) -> Result<T, ServiceError>,
     ) -> Result<T, ServiceError> {
         let now = self.next_now();
-        let at = self
-            .sheets
-            .iter()
-            .position(|s| s.id == id)
-            .ok_or(ServiceError::NoProject)?;
-        let mut next = self.sheets[at].clone();
-        let out = change(&mut next, now)?;
-        self.store.save(&doc_name(id), &next)?;
-        self.sheets[at] = next;
-        self.high = now.mark;
+        let before = self.sheet_of(id).ok_or(ServiceError::NoProject)?.clone();
+        let mut after = before.clone();
+        let out = change(&mut after, now)?;
+
+        let mut next = self.sheets.clone();
+        write_back(&mut next, &before, &after);
+        self.commit(next, now)?;
 
         Ok(out)
+    }
+
+    /// Joins entries: `change` works on a copy of the stored projects (not read as one).
+    pub(crate) fn change_stored<T>(
+        &mut self,
+        change: impl FnOnce(&mut Vec<Sheet>, Now) -> Result<T, ServiceError>,
+    ) -> Result<T, ServiceError> {
+        let now = self.next_now();
+        let mut next = self.sheets.clone();
+        let out = change(&mut next, now)?;
+        self.commit(next, now)?;
+
+        Ok(out)
+    }
+
+    /// Saves the stored projects that differ from `next`, then takes it over. A write that
+    /// fails leaves the memory as it was.
+    fn commit(&mut self, next: Vec<Sheet>, now: Now) -> Result<(), ServiceError> {
+        for sheet in &next {
+            if self.sheets.iter().find(|s| s.id == sheet.id) != Some(sheet) {
+                self.store.save(&doc_name(sheet.id), sheet)?;
+            }
+        }
+        self.view = read_as_one(&next);
+        self.sheets = next;
+        self.high = now.mark;
+
+        Ok(())
     }
 }
 
