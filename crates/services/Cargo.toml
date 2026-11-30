@@ -1,0 +1,23 @@
+[package]
+name = "companion-services"
+description = "The session: the one door for every page. Owns the app's files and the sheet, saves each edit, builds the views, holds the texts."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+companion-store.workspace = true
+companion-vfx.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml_ng.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true
