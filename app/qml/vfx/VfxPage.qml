@@ -51,6 +51,7 @@ Kirigami.ScrollablePage {
         }
     }
 
+    // Shallow: a page sliding in is not swept (NF-08, 2.2 s -> 0.62 s on the Pixel 4).
     property Item kanteScope: KanteScope { target: page; shallow: true }
     background: Rectangle { color: KanteStyle.backgroundColor }
 
