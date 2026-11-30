@@ -61,8 +61,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   oder Band), Stativ (Haken), Kamerahöhe Objektivmitte (cm, nur wenn Stativ). Pflicht: Objektiv, Blende,
   ISO, FPS, Shutter, Farbtemperatur, Kamerahöhe (wenn sichtbar). Die Reihenfolge der Standardvorlage ist
   die des Beispiels in 6.1; der Take-Bildschirm gruppiert nach Art (Haken und Ja/Nein oben, dann
-  Objektiv, Auswahl, Zahlen, Texte und Uhrzeiten). Shutter ist ein Text (Winkel oder Zeit, `"180°"`),
-  Fokusring eine Auswahl und hält innerhalb einer Gruppe die Reihenfolge der Vorlage.
+  Objektiv, Auswahl, Zahlen, Texte und Uhrzeiten) und hält innerhalb einer Gruppe die Reihenfolge der
+  Vorlage. Shutter ist ein Text (Winkel oder Zeit, `"180°"`), Fokusring eine Auswahl.
 - **LF-15 Muss** Ein Take passt ohne Scrollen auf einen Handybildschirm, solange die Vorlage nicht mehr
   als die Standardfelder hat; Hauptaktionen unten.
 - **LF-16 Muss** Eine Klappe, die im Drehtag schon vorkommt (z. B. Take per − auf eine vorhandene Nummer
