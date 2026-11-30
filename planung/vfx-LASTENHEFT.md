@@ -52,9 +52,13 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Ein Projekt hat eine feste ID, aus seinem Namen beim Anlegen abgeleitet (6.3); ein Drehtag aus
   Projekt und Name. Zwei Geräte, die offline dasselbe Projekt oder im selben Projekt denselben Drehtag
   anlegen, haben darum denselben Eintrag; derselbe Drehtag-Name in zwei Projekten sind zwei Drehtage.
-  Umbenennen ändert die ID nicht. Ein Name, dessen ID schon belegt ist (vorhanden, umbenannt, im
-  Papierkorb oder endgültig entfernt), legt nichts Neues an: die App bietet den vorhandenen Eintrag
-  an bzw. holt ihn leer zurück. Beim Zusammenführen (LF-61) werden die Feldvorlagen eines Projekts
+  Für die ID zählt der Name ohne Leerzeichen am Rand, mehrfache Leerzeichen als eines, ohne Unterschied
+  von Groß- und Kleinschreibung (`DT05` und ` dt05` sind derselbe Drehtag). Umbenennen ändert die ID
+  nicht; beim Zusammenführen gewinnt der spätere Name. Ein Name, dessen ID schon belegt ist (vorhanden,
+  umbenannt, im Papierkorb oder endgültig entfernt), legt zuerst nichts Neues an: die App bietet den
+  vorhandenen Eintrag an bzw. holt ihn leer zurück. Will die Person trotzdem einen neuen Eintrag (etwa
+  weil der alte umbenannt war), bekommt er eine zufällige ID; die App sagt dabei, dass ein so
+  angelegter Eintrag beim Zusammenführen nicht mit dem gleichnamigen eines anderen Geräts eins wird. Beim Zusammenführen (LF-61) werden die Feldvorlagen eines Projekts
   feldweise vereinigt, jedes Feld behält seine ID.
 - **LF-02 Muss** Drehtag-Ansicht: unten Reiter Takes, Splats, Offen, Export
   (Entwurf D2). Der Reiter Takes öffnet den zuletzt angelegten Take des Drehtags; hat der Drehtag
@@ -141,8 +145,9 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 - **LF-45 Soll** Feldvorlage und Objektivliste aus einem Klappe-Projekt laden.
 - **LF-46 Muss** Vorschläge: ein Zahl- oder Textfeld kann eine Liste fester Werte anbieten, als Chips
   unter dem Feld, ein Tipp setzt den Wert; eigene Eingabe bleibt immer möglich. Ein Chip setzt den Wert
-  genau wie eine Eingabe (dieselbe Prüfung, dasselbe gespeicherte Format). Vorschläge und Werte sind mit
-  Punkt gespeichert, die deutsche Anzeige zeigt Komma; die Eingabe nimmt beides. Standard (gespeicherte
+  genau wie eine Eingabe (dieselbe Prüfung, dasselbe gespeicherte Format). Zahlen und Shutter sind mit
+  Punkt gespeichert, die deutsche Anzeige zeigt Komma, die Eingabe nimmt beides; andere Texte bleiben,
+  wie sie getippt sind (`"2,4 m"`). Standard (gespeicherte
   Form): ISO `100` `200` `400` `800` `1600` `3200` `6400`; Blende `1.4` `2` `2.8` `4` `5.6` `8` `11`
   `16`; FPS `23.976` `24` `25` `30` `48` `50` `60` `120`; Shutter `45°` `90°` `172.8°` `180°` `360°`;
   Farbtemperatur `2700` `3200` `4300` `5600` `6500`. Die Liste ist je Feld in der Vorlage änderbar.
@@ -180,17 +185,19 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   gleich, unabhängig von Reihenfolge und Wiederholung. Gleiche IDs sind ein Eintrag (LF-04, 6.3): ein
   Projekt, ein Drehtag im Projekt, die Antworten derselben Einstellung (Drehtag, Bild, Einstellung). Klappen (Take-Nummer, `S<n>`) ändert das Zusammenführen nie;
   doppelte werden gewarnt (LF-16, LF-30). Ein gelöschtes Projekt oder ein gelöschter Drehtag bleibt
-  bestehen, solange er Einträge enthält, die das löschende Gerät nicht kannte (sie und nur sie bleiben
-  sichtbar). Kollidieren die Exportschlüssel zweier Felder (gleich, einer Präfix des anderen wie
-  `objektiv` und `objektiv.blende`, oder gleich einem festen Schlüssel aus 6.1), gilt das später
-  angelegte als ausgeschaltet, bis sein Schlüssel geändert wird;
+  bestehen, solange er Einträge enthält, die das löschende Gerät nicht kannte (sie bleiben sichtbar,
+  mit den Behältern, in denen sie liegen, etwa ihrem Drehtag; alles andere bleibt gelöscht). Kollidieren
+  die ausgeschriebenen Exportschlüssel zweier Felder (ein Objektivfeld `K` schreibt `K.name` usw., 6.1):
+  gleich, einer ein Präfix des anderen (`notiz` und `notiz.text`), oder gleich einem festen Schlüssel aus
+  6.1, gilt das später angelegte als ausgeschaltet; `objektiv` und `objektiv.blende` kollidieren nicht, bis sein Schlüssel geändert wird;
   die Vorlage und der Import melden es. Seine Werte bleiben gespeichert und sind nach dem Ändern des
   Schlüssels wieder im Export.
 - **LF-63 Muss** Nichts geht durch Löschen verloren. Jedes Löschen (Take, Splat, Drehtag, Objektiv,
   Feld, Projekt) zeigt einige Sekunden „Rückgängig“; das Gelöschte liegt 14 Tage im Papierkorb
   (in den Einstellungen), wiederherstellbar, und wird erst danach endgültig entfernt. Ein Import
   „Ersetzen“ legt die bisherigen Daten vorher als Sicherung in den Papierkorb; der Papierkorb des
-  Geräts bleibt dabei erhalten, der aus der Sicherung kommt hinzu. Wertänderungen lassen
+  Geräts bleibt dabei erhalten, der aus der Sicherung kommt hinzu; liegt dieselbe ID in beiden, werden
+  die beiden Einträge zusammengeführt wie in LF-61. Wertänderungen lassen
   sich nicht rückgängig machen. Löschen fasst keine Werte an: ein Feld oder Objektiv aus dem
   Papierkorb bringt alle seine Werte in allen Takes zurück; solange es gelöscht ist, lesen sich seine
   Werte als leer. Löschen und Wiederherstellen sind Änderungen mit Marke wie andere; beim
@@ -344,6 +351,8 @@ sie dient dem Import (LF-61).
   offline auf zwei Geräten angelegt: ein Projekt, Standardfelder nicht doppelt.
 - Ein Feld und ein Objektiv löschen und wiederherstellen: alle Werte sind wieder da.
 - „Ersetzen“ und danach die früheren Daten aus dem Papierkorb zurückholen: alles wieder da.
+- `DT05` in `DT04` umbenennen, danach `DT05` anlegen: die App bietet `DT04` an; „trotzdem neu“ legt einen
+  eigenen Drehtag an. `dt05` und `DT05` auf zwei Geräten sind ein Drehtag.
 - Der ZIP-Export eines Drehtags ergibt die Struktur aus LF-60; jede `take.yaml` lässt sich mit PyYAML laden
   und enthält die festen Schlüssel aus 6.1.
 - JSON-Sicherung exportieren, App-Daten löschen, importieren: alle Daten wieder da.
