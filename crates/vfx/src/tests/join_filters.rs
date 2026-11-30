@@ -3,7 +3,7 @@
 
 use super::devices::Dev;
 use super::filters::filter_id;
-use super::join_projects::two;
+use super::join_projects::{lens, two};
 use super::*;
 
 fn set_strengths(dev: &mut Dev, secs: i64, project: Uuid, filter: Uuid, strengths: &[&str]) {
@@ -203,4 +203,51 @@ fn a_deleted_filter_of_the_younger_project_takes_no_twin() {
     assert_eq!(nds.len(), 1);
     assert_eq!(nds[0].id, nd_of(&t.a, t.p1));
     assert!(nds[0].spec.v.strengths.contains(&"0.6".to_string()));
+}
+
+#[test]
+fn a_deleted_filter_does_not_take_a_new_living_twin() {
+    let mut t = two();
+    let (n1, n2) = (nd_of(&t.a, t.p1), nd_of(&t.b, t.p2));
+    t.a.edit(20, t.p1, |s, now| {
+        s.remove(EntityKind::Filter, n1, now).unwrap()
+    });
+    let fresh =
+        t.a.edit(21, t.p1, |s, now| s.add_filter("ND", now).unwrap());
+    t.b.edit(22, t.p2, |s, now| {
+        s.remove(EntityKind::Filter, n2, now).unwrap()
+    });
+    let mut dev = t.a.merged(&t.b, 3);
+
+    dev.join_projects(50, t.p1, t.p2);
+    let flat = dev.flat(t.p1);
+
+    let nds: Vec<_> = flat
+        .live_filters()
+        .into_iter()
+        .filter(|f| f.spec.v.name == "ND")
+        .collect();
+    assert_eq!(nds.len(), 1);
+    assert_eq!(nds[0].id, fresh);
+}
+
+#[test]
+fn a_deleted_lens_does_not_take_a_new_living_twin() {
+    let mut t = two();
+    let old = lens(&mut t.a, 10, t.p1, "SIRUI 75", 75.0, Optics::Anamorphic133);
+    t.a.edit(20, t.p1, |s, now| {
+        s.remove(EntityKind::Lens, old, now).unwrap()
+    });
+    let fresh = lens(&mut t.a, 21, t.p1, "SIRUI 75", 75.0, Optics::Anamorphic133);
+    let other = lens(&mut t.b, 11, t.p2, "SIRUI 75", 75.0, Optics::Anamorphic133);
+    t.b.edit(24, t.p2, |s, now| {
+        s.remove(EntityKind::Lens, other, now).unwrap()
+    });
+    let mut dev = t.a.merged(&t.b, 3);
+
+    dev.join_projects(50, t.p1, t.p2);
+    let flat = dev.flat(t.p1);
+
+    let live: Vec<Uuid> = flat.live_lenses().iter().map(|l| l.id).collect();
+    assert!(live.contains(&fresh), "{live:?}");
 }

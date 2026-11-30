@@ -59,7 +59,14 @@ fn text(s: &str) -> Value {
     Value::Text(s.to_string())
 }
 
-fn lens(dev: &mut Dev, secs: i64, project: Uuid, name: &str, focal: f64, optics: Optics) -> Uuid {
+pub(super) fn lens(
+    dev: &mut Dev,
+    secs: i64,
+    project: Uuid,
+    name: &str,
+    focal: f64,
+    optics: Optics,
+) -> Uuid {
     let id = dev.edit(secs, project, |s, now| s.add_lens(name, now));
     let edit = LensEdit {
         focal_mm: Some(Some(focal)),
