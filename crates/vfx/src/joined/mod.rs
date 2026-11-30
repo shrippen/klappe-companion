@@ -89,6 +89,25 @@ fn roots<T: Part>(items: &[T]) -> BTreeMap<Uuid, Uuid> {
     roots
 }
 
+/// The id under which the app shows each stored project and day: that of the oldest entry of
+/// its group. A project or day that is on its own maps to itself. Lets a caller that remembers
+/// an id (the project in use) follow it when a merge joins an older entry into the group.
+pub fn view_ids(sheets: &[Sheet]) -> BTreeMap<Uuid, Uuid> {
+    let projects = roots(sheets);
+    let mut out = projects.clone();
+    let heads: BTreeSet<Uuid> = projects.values().copied().collect();
+    for head in heads {
+        let days: Vec<Day> = sheets
+            .iter()
+            .filter(|s| projects.get(&s.id) == Some(&head))
+            .flat_map(|s| s.days.clone())
+            .collect();
+        out.extend(roots(&days));
+    }
+
+    out
+}
+
 /// Pairs (older, younger) of entries of the same name: each later one with the oldest of
 /// its name. `items` is in the order of age.
 fn same_name_pairs<'a, T: Entity + 'a>(

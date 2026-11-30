@@ -252,3 +252,35 @@ fn joining_reports_only_what_the_join_left_apart() {
     assert!(notes.off.is_empty(), "{notes:?}");
     assert!(notes.lenses.is_empty(), "{notes:?}");
 }
+
+#[test]
+fn a_project_that_gains_an_older_member_stays_the_current_one() {
+    let at = |hour: u32| format!("2026-12-03T{hour}:00:00+01:00");
+    let (dir_c, dir_a, dir_d) = (
+        TempDir::new().unwrap(),
+        TempDir::new().unwrap(),
+        TempDir::new().unwrap(),
+    );
+    let mut c = open_bare(dir_c.path(), &at(20));
+    let p0 = c.add_project("Mythos").unwrap().id();
+    let mut a = open_bare(dir_a.path(), &at(21));
+    a.add_project("Anderes").unwrap();
+    let p1 = a.add_project("Mythos").unwrap().id();
+    let day = a.add_day("DT01").unwrap().id();
+    a.open_day(p1, day).unwrap();
+    let mut d = open_bare(dir_d.path(), &at(22));
+    hand_over(&c, &dir_c, &dir_d, "c.json");
+    hand_over(&a, &dir_a, &dir_d, "a.json");
+    d.import("c.json", ImportMode::Merge).unwrap();
+    d.import("a.json", ImportMode::Merge).unwrap();
+    d.join_projects(p0, p1).unwrap();
+    hand_over(&d, &dir_d, &dir_a, "d.json");
+
+    a.import("d.json", ImportMode::Merge).unwrap();
+
+    assert_eq!(a.sheet().id, p0);
+    assert_eq!(a.sheet().project.v, "Mythos");
+    assert_eq!(a.prefs().recent[0], p0);
+    assert_eq!(a.prefs().days.get(&p0), Some(&day));
+    assert!(!a.prefs().recent.contains(&p1));
+}

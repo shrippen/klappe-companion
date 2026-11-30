@@ -13,7 +13,9 @@
 use std::path::Path;
 
 use companion_store::Store;
-use companion_vfx::{check_schema, read_as_one, write_back, DeviceId, Mark, Now, Sheet, Stamp};
+use companion_vfx::{
+    check_schema, read_as_one, view_ids, write_back, DeviceId, Mark, Now, Sheet, Stamp,
+};
 use serde_yaml_ng::Value;
 use uuid::Uuid;
 
@@ -174,6 +176,7 @@ impl Session {
         self.high = self.high.max(high);
         self.view = read_as_one(&sheets);
         self.sheets = sheets;
+        self.follow_roots();
         if self.current.is_none_or(|id| !self.is_shown(id)) {
             self.current = self.ordered().first().map(|s| s.id);
         }
@@ -239,8 +242,38 @@ impl Session {
         let mut next = self.sheets.clone();
         let out = change(&mut next, now)?;
         self.commit(next, now)?;
+        self.follow_roots();
 
         Ok(out)
+    }
+
+    /// A project or day that was joined into an older one is shown under the older's id: the
+    /// project in use and what was used last follow, so the app does not open another one.
+    fn follow_roots(&mut self) {
+        let ids = view_ids(&self.sheets);
+        let to = |id: Uuid| ids.get(&id).copied().unwrap_or(id);
+        self.current = self.current.map(to);
+
+        let mut next = self.prefs.clone();
+        next.recent.clear();
+        for id in self.prefs.recent.iter().map(|id| to(*id)) {
+            if !next.recent.contains(&id) {
+                next.recent.push(id);
+            }
+        }
+        next.days = self
+            .prefs
+            .days
+            .iter()
+            .map(|(p, d)| (to(*p), to(*d)))
+            .collect();
+        if next == self.prefs {
+            return;
+        }
+
+        if let Err(e) = self.save_prefs(next) {
+            eprintln!("prefs.yaml not written: {e}");
+        }
     }
 
     /// Saves the stored projects that differ from `next`, then takes it over. A write that

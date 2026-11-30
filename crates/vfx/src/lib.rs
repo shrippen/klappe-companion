@@ -23,7 +23,7 @@ pub use export::{
     take_yaml, takes_csv,
 };
 pub use jiff::civil::{Date, Time};
-pub use joined::{join_projects, project_offers, read_as_one, write_back};
+pub use joined::{join_projects, project_offers, read_as_one, view_ids, write_back};
 pub use keys::all_keys;
 pub use mark::{DeviceId, Mark, Now, Reg};
 pub use merge::{merge, merge_projects};

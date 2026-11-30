@@ -65,22 +65,23 @@ pub struct Belongs(BTreeMap<Uuid, Mark>);
 
 impl Belongs {
     /// Adds the edge to `to`; an edge that is there keeps its earlier mark.
-    pub fn add(&mut self, to: Uuid, at: Mark) {
+    pub(crate) fn add(&mut self, to: Uuid, at: Mark) {
         let mark = self.0.get(&to).map_or(at, |old| (*old).min(at));
         self.0.insert(to, mark);
     }
 
     /// The entries this one is joined into.
-    pub fn links(&self) -> Vec<Uuid> {
+    pub(crate) fn links(&self) -> Vec<Uuid> {
         self.0.keys().copied().collect()
     }
 
-    pub fn is_empty(&self) -> bool {
+    #[cfg(test)]
+    pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
     /// The union of the edges.
-    pub fn join(&self, other: &Self) -> Self {
+    pub(crate) fn join(&self, other: &Self) -> Self {
         let mut out = self.clone();
         for (to, at) in &other.0 {
             out.add(*to, *at);
