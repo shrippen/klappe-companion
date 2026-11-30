@@ -318,7 +318,10 @@ impl Sheet {
             .iter()
             .map(|f| f.id.clone())
             .collect();
-        let at = list.iter().position(|f| f == id).unwrap_or(0);
+        let at = list
+            .iter()
+            .position(|f| f == id)
+            .ok_or_else(|| VfxError::UnknownField(id.0.clone()))?;
         let other = match step {
             Step::Up => at.checked_sub(1),
             Step::Down => Some(at + 1).filter(|&n| n < list.len()),
@@ -328,11 +331,12 @@ impl Sheet {
         };
 
         let order_of = |f: &FieldId| self.template.field(f).map_or(0, |f| f.order);
-        let tied = order_of(&list[at]) == order_of(&list[other]);
         let mut orders: Vec<(FieldId, u32)> =
             list.iter().map(|f| (f.clone(), order_of(f))).collect();
+        // A tie anywhere in the level (two devices adding a field) could make a swapped field
+        // pass its new neighbour too: then number the level anew in the moved sequence.
+        let tied = orders.windows(2).any(|w| w[0].1 == w[1].1);
         if tied {
-            // No gap to swap across: number the level anew in the moved sequence.
             list.swap(at, other);
             orders = list
                 .into_iter()

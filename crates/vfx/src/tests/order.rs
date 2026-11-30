@@ -196,3 +196,45 @@ fn a_joined_project_moves_in_every_copy() {
         assert_eq!(ids(stored, Level::Take)[..2], flat[..2]);
     }
 }
+
+#[test]
+fn a_tie_elsewhere_in_the_level_does_not_make_a_field_jump_two_places() {
+    let mut sheet = new_sheet("P");
+    let (a, b) = tied(&mut sheet);
+    // Move a user field of a lower order right before the tied pair: [.., x, a, b] or [.., x, b, a].
+    let x = sheet
+        .add_field(Level::Take, "X", Kind::Text, at(STAMP_A))
+        .unwrap();
+    let low = sheet.template.field(&a).unwrap().order - 1;
+    for f in &mut sheet.template.fields {
+        if f.id == x {
+            f.order = low;
+        }
+    }
+    let before = ids(&sheet, Level::Take);
+    let at_x = before.iter().position(|f| f == &x.0).unwrap();
+    assert!(before[at_x + 1] == a.0 || before[at_x + 1] == b.0);
+
+    mv(&mut sheet, &x.0, Step::Down);
+
+    let mut want = before.clone();
+    want.swap(at_x, at_x + 1);
+    assert_eq!(ids(&sheet, Level::Take), want);
+}
+
+#[test]
+fn a_field_missing_from_its_level_is_refused() {
+    let mut sheet = new_sheet("P");
+    let list = ids(&sheet, Level::Take);
+    let deleted = id(&list[3]);
+    for f in &mut sheet.template.fields {
+        if f.id == deleted {
+            f.deleted.v = Some(Mark::ZERO);
+        }
+    }
+
+    let out = sheet.move_field(&deleted, Step::Down, at(STAMP_A));
+
+    assert!(matches!(out, Err(VfxError::UnknownField(_))));
+    assert_eq!(ids(&sheet, Level::Take)[..3], list[..3]);
+}

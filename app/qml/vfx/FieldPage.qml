@@ -7,8 +7,8 @@ import "data.js" as Data
 
 // One field of the template (Entwurf G, LF-40): its name, kind (a field of the project only),
 // whether it is required for the export, carried over, shown only under a check, and the key
-// in the export file, and its place among the fields of its level. Every change is saved at once; "Ausblenden" switches it off, its values
-// stay (LF-43).
+// in the export file, and its place among the fields of its level. Every change is saved at
+// once; "Ausblenden" switches it off, its values stay (LF-43).
 VfxPage {
     id: page
 
