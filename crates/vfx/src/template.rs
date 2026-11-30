@@ -85,6 +85,7 @@ pub enum Kind {
     Number { unit: Option<String> },
     Choice { options: Vec<ChoiceOption> },
     Lens,
+    Filter,
     Time,
 }
 
@@ -97,6 +98,7 @@ impl Kind {
             Kind::Number { .. } => "vfx.kind.number",
             Kind::Choice { .. } => "vfx.kind.choice",
             Kind::Lens => "vfx.kind.lens",
+            Kind::Filter => "vfx.kind.filter",
             Kind::Time => "vfx.kind.time",
         }
     }
@@ -110,6 +112,7 @@ impl Kind {
             Kind::Number { .. } => "number",
             Kind::Choice { .. } => "choice",
             Kind::Lens => "lens",
+            Kind::Filter => "filter",
             Kind::Time => "time",
         }
     }
@@ -159,6 +162,7 @@ impl Kind {
                 | (Kind::Text, Value::Text(_))
                 | (Kind::Number { .. }, Value::Number(_))
                 | (Kind::Lens, Value::Lens(_))
+                | (Kind::Filter, Value::Filters(_))
                 | (Kind::Time, Value::Time(_))
         )
     }

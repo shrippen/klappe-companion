@@ -1,8 +1,19 @@
 //! The standard template (LF-14, LF-20, LF-31, LF-42). Labels are catalogue keys
 //! `vfx.field.<id>`; the order of the Take fields is that of the example in Lastenheft 6.1.
 
-use crate::mark::{Mark, Reg};
+use uuid::Uuid;
+
+use crate::mark::{DeviceId, Mark, Reg};
+use crate::model::{Filter, FilterSpec};
 use crate::template::{ChoiceOption, Field, FieldId, Kind, Label, Level, Template};
+
+/// The filters of a new project and their strengths (LF-48); a filter without any is used
+/// without one.
+const STANDARD_FILTERS: [(&str, &[&str]); 3] = [
+    ("ND", &["0.3", "0.6", "0.9", "1.2", "1.5", "1.8"]),
+    ("Black Pro-Mist", &["1/8", "1/4", "1/2", "1"]),
+    ("Pol", &[]),
+];
 
 /// Gap between two orders, so a user field fits in between.
 const ORDER_STEP: u32 = 10;
@@ -80,6 +91,7 @@ fn take_fields() -> Vec<Field> {
         field("shutter", t, Kind::Text, "hero.shutter").required(),
         field("lens", t, Kind::Lens, "objektiv").required(),
         field("aperture", t, number(None), "objektiv.blende").required(),
+        field("filter", t, Kind::Filter, "filter"),
         field("tripod", t, Kind::Check, "kamera.stativ"),
         field("height", t, number(Some("cm")), "kamera.hoehe_cm")
             .required()
@@ -222,5 +234,27 @@ impl Template {
         template.normalize();
 
         template
+    }
+}
+
+impl Template {
+    /// The standard filter list: older than every edit and in the order of the list, so it
+    /// reads the same on every device.
+    pub(crate) fn standard_filters() -> Vec<Filter> {
+        let mut filters = Vec::new();
+        for (n, (name, strengths)) in STANDARD_FILTERS.iter().enumerate() {
+            let spec = FilterSpec {
+                name: (*name).to_string(),
+                strengths: strengths.iter().map(|s| (*s).to_string()).collect(),
+            };
+            filters.push(Filter {
+                id: Uuid::new_v4(),
+                born: Mark::new(0, n as u32 + 1, DeviceId::ZERO),
+                spec: Reg::new(spec, Mark::ZERO),
+                deleted: Reg::zero(None),
+            });
+        }
+
+        filters
     }
 }

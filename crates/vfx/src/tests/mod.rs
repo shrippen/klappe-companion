@@ -11,6 +11,7 @@ use crate::*;
 mod backup;
 mod edit;
 mod export;
+mod filters;
 mod keys;
 mod merge;
 mod projects;
@@ -117,6 +118,13 @@ fn spec_sheet() -> (Fx, Uuid) {
         ("shutter", json!("180°")),
         ("lens", json!(fx.sirui.to_string())),
         ("aperture", json!(2.8)),
+        (
+            "filter",
+            json!([
+                filters::entry(sheet, "ND", Some("0.6")),
+                filters::entry(sheet, "Pol", None)
+            ]),
+        ),
         ("tripod", json!(true)),
         ("height", json!(142)),
         ("osmo", json!(true)),

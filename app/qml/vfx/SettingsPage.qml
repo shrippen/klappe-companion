@@ -108,6 +108,12 @@ VfxPage {
                 text: page.tr("ui.lens.list")
                 onClicked: page.push("LensListPage", {})
             }
+            KanteButton {
+                Layout.fillWidth: true
+                size: KanteButton.Size.Large
+                text: page.tr("ui.filter.list")
+                onClicked: page.push("FilterListPage", {})
+            }
         }
 
         SectionCard {

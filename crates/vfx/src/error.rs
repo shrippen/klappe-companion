@@ -31,6 +31,8 @@ pub enum VfxError {
     BadKey(String),
     #[error("condition of field {0:?} must be another check field of its level")]
     BadCondition(String),
+    #[error("filter name or strength {0:?} is empty, `-` as a name, or has `=` or `|`")]
+    BadFilter(String),
     #[error("json: {0}")]
     Json(#[from] serde_json::Error),
     #[error("yaml: {0}")]

@@ -110,13 +110,13 @@ fn user_fields_are_added_edited_and_removed_with_their_values() {
     );
     let edit = FieldEdit {
         label: Some("ND-Filter".to_string()),
-        export_key: Some("filter.nd".to_string()),
+        export_key: Some("zubehoer.nd".to_string()),
         ..FieldEdit::default()
     };
     fx.sheet.edit_field(&field, edit, at(STAMP_A)).unwrap();
     let got = fx.sheet.template.field(&field).unwrap();
     assert_eq!(got.label, Label::Text("ND-Filter".to_string()));
-    assert_eq!(got.export_key, "filter.nd");
+    assert_eq!(got.export_key, "zubehoer.nd");
 
     // Deleting hides the field and keeps its value; restoring brings both back.
     fx.sheet.remove_field(&field, at(STAMP_A)).unwrap();
@@ -366,14 +366,14 @@ fn the_standard_template_is_consistent_and_complete() {
     let template = Template::standard();
 
     template.check().unwrap();
-    // 13 + 18 version-1 take fields, 1 + 14 new setup, 5 splat, 4 day.
+    // 14 + 18 version-1 take fields, 1 + 14 new setup, 5 splat, 4 day.
     let count = |level| template.of_level(level).len();
-    assert_eq!(count(Level::Take), 13 + 18);
+    assert_eq!(count(Level::Take), 14 + 18);
     assert_eq!(count(Level::NewSetup), 1 + 14);
     assert_eq!(count(Level::Splat), 5);
     assert_eq!(count(Level::Day), 4);
     let on = template.fields.iter().filter(|f| f.enabled).count();
-    assert_eq!(on, 13 + 1 + 5);
+    assert_eq!(on, 14 + 1 + 5);
 }
 
 #[test]

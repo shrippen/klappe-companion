@@ -4,7 +4,7 @@ use uuid::Uuid;
 
 use crate::error::VfxError;
 use crate::mark::Mark;
-use crate::model::{Day, Entity, Lens, SetupAnswers, Sheet, Splat, Take};
+use crate::model::{Day, Entity, Filter, Lens, SetupAnswers, Sheet, Splat, Take};
 use crate::template::{Field, Values};
 use crate::value::Value;
 
@@ -53,6 +53,16 @@ impl Sheet {
         find(&self.lenses, "lens", id)
     }
 
+    /// A filter that is not deleted: what a page may choose.
+    pub fn filter(&self, id: Uuid) -> Result<&Filter, VfxError> {
+        find(&self.filters, "filter", id)
+    }
+
+    /// A filter by id, deleted ones too: a value keeps naming its filter (LF-63).
+    pub fn filter_any(&self, id: Uuid) -> Option<&Filter> {
+        self.filters.iter().find(|f| f.id == id)
+    }
+
     pub(crate) fn day_mut(&mut self, id: Uuid) -> Result<&mut Day, VfxError> {
         self.day(id)?;
 
@@ -76,6 +86,10 @@ impl Sheet {
         find_mut(&mut self.lenses, "lens", id)
     }
 
+    pub(crate) fn filter_mut(&mut self, id: Uuid) -> Result<&mut Filter, VfxError> {
+        find_mut(&mut self.filters, "filter", id)
+    }
+
     /// A deleted day is shown while an entry of it is not deleted, which the device that
     /// deleted it did not know (LF-61). Takes and splats are the entries.
     fn is_live(&self, day: &Day) -> bool {
@@ -96,6 +110,14 @@ impl Sheet {
         lenses.sort_by_key(|l| (l.born, l.id));
 
         lenses
+    }
+
+    /// The filters that are not deleted, in the order they were made.
+    pub fn live_filters(&self) -> Vec<&Filter> {
+        let mut filters: Vec<&Filter> = self.filters.iter().filter(|f| !f.is_deleted()).collect();
+        filters.sort_by_key(|f| (f.born, f.id));
+
+        filters
     }
 
     /// The days that are shown, in the order they were made.
@@ -164,6 +186,11 @@ impl Sheet {
             .lenses
             .iter()
             .flat_map(|l| [l.born, l.spec.at, l.deleted.at])
+            .chain(
+                self.filters
+                    .iter()
+                    .flat_map(|f| [f.born, f.spec.at, f.deleted.at]),
+            )
             .chain(self.days.iter().flat_map(|d| {
                 [d.born, d.name.at, d.date.at, d.deleted.at]
                     .into_iter()

@@ -3,7 +3,8 @@
 
 use super::transfer::ImportMode;
 use companion_vfx::{
-    ChoiceOption, EntityKind, Field, FieldEdit, FieldId, Kind, Label, LensEdit, Level, Optics,
+    ChoiceOption, EntityKind, Field, FieldEdit, FieldId, FilterEdit, Kind, Label, LensEdit, Level,
+    Optics,
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
@@ -17,7 +18,7 @@ fn named<T: DeserializeOwned>(what: &'static str, name: &str) -> Result<T, Servi
     })
 }
 
-/// `day`, `take`, `setup`, `splat`, `lens`.
+/// `day`, `take`, `setup`, `splat`, `lens`, `filter`.
 pub fn entity_kind(name: &str) -> Result<EntityKind, ServiceError> {
     named("kind", name)
 }
@@ -40,7 +41,7 @@ pub fn import_mode(name: &str) -> Result<ImportMode, ServiceError> {
 }
 
 /// The kind of a new field by name (`check`, `yes_no`, `text`, `number`, `choice`, `lens`,
-/// `time`); a number has no unit and a choice no values until the field is edited.
+/// `filter`, `time`); a number has no unit and a choice no values until the field is edited.
 pub fn field_kind(name: &str) -> Result<Kind, ServiceError> {
     kind_named(name, None, Vec::new())
 }
@@ -110,6 +111,30 @@ pub(super) fn lens_edit(json: &Value) -> Result<LensEdit, ServiceError> {
     })
 }
 
+/// A filter edit: `name`, `strengths` (a list of texts). Parts not sent stay.
+pub(super) fn filter_edit(json: &Value) -> Result<FilterEdit, ServiceError> {
+    let map = edit_object(json, &["name", "strengths"])?;
+    let strengths = match map.get("strengths") {
+        None => None,
+        Some(list) => Some(
+            list.as_array()
+                .ok_or_else(|| bad("strengths"))?
+                .iter()
+                .map(|s| {
+                    s.as_str()
+                        .map(str::to_string)
+                        .ok_or_else(|| bad("strengths"))
+                })
+                .collect::<Result<_, _>>()?,
+        ),
+    };
+
+    Ok(FilterEdit {
+        name: text(&map, "name")?,
+        strengths,
+    })
+}
+
 fn kind_named(
     name: &str,
     unit: Option<String>,
@@ -132,6 +157,7 @@ fn kind_named(
                 .collect(),
         },
         "lens" => Kind::Lens,
+        "filter" => Kind::Filter,
         "time" => Kind::Time,
         other => {
             return Err(ServiceError::Unknown {

@@ -30,6 +30,7 @@ pub fn all_keys() -> Vec<String> {
         Kind::Number { unit: None },
         Kind::Choice { options: vec![] },
         Kind::Lens,
+        Kind::Filter,
         Kind::Time,
     ];
     let kinds = kinds.iter().map(Kind::key);

@@ -2,14 +2,15 @@
 
 use companion_vfx::{
     default_date, Date, EntityKind, Field, FieldId, Gap, GapKind, Kind, Label, Level, Slate, Stamp,
-    Target, Values,
+    Target, Value, Values,
 };
+use serde_json::json;
 use uuid::Uuid;
 
 use super::views::{
-    DayItem, DayView, FieldDetail, FieldRow, KindView, LensItem, LensRow, NewSetupView, OpenItem,
-    OpenView, OptionView, SettingsView, SlateView, SplatRow, SplatView, TakeRow, TakeView,
-    TemplateRow, TemplateView,
+    DayItem, DayView, FieldDetail, FieldRow, FilterItem, KindView, LensItem, LensRow, NewSetupView,
+    OpenItem, OpenView, OptionView, SettingsView, SlateView, SplatRow, SplatView, TakeRow,
+    TakeView, TemplateRow, TemplateView,
 };
 use crate::error::ServiceError;
 use crate::session::Session;
@@ -57,6 +58,7 @@ impl Session {
             unit: None,
             options: Vec::new(),
             lenses: Vec::new(),
+            filters: Vec::new(),
         };
 
         match kind {
@@ -81,10 +83,29 @@ impl Session {
                     })
                     .collect();
             }
+            Kind::Filter => view.filters = self.filter_list(),
             _ => {}
         }
 
         view
+    }
+
+    /// A value for a page; filters also carry their names, which the page only shows: a
+    /// filter deleted since is still named (LF-63).
+    fn value_json(&self, value: &Value) -> serde_json::Value {
+        let Value::Filters(list) = value else {
+            return value.to_json();
+        };
+        let named = |used: &companion_vfx::FilterUse| {
+            let name = self
+                .sheet()
+                .filter_any(used.filter)
+                .map(|f| f.spec.v.name.as_str());
+
+            json!({"filter": used.filter, "strength": used.strength, "name": name})
+        };
+
+        list.iter().map(named).collect()
     }
 
     fn row(
@@ -101,7 +122,7 @@ impl Session {
             label: self.label_text(&field.label),
             short: self.short_text(&field.label),
             kind: self.kind_view(&field.kind),
-            value: self.sheet().read(field, values).map(|v| v.to_json()),
+            value: self.sheet().read(field, values).map(|v| self.value_json(v)),
             default_date: (field.kind == Kind::Time).then(|| date.to_string()),
             changed: changed.contains(&field.id),
             gap: gap_on(gaps, &field.id),
@@ -420,6 +441,18 @@ impl Session {
                     .unwrap_or_default(),
                 optics_text: self.text(l.spec.v.optics.key()).to_string(),
                 squeeze: l.spec.v.squeeze,
+            })
+            .collect()
+    }
+
+    pub fn filter_list(&self) -> Vec<FilterItem> {
+        self.sheet()
+            .live_filters()
+            .into_iter()
+            .map(|f| FilterItem {
+                id: f.id,
+                name: f.spec.v.name.clone(),
+                strengths: f.spec.v.strengths.clone(),
             })
             .collect()
     }

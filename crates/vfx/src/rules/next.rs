@@ -6,10 +6,19 @@ use crate::error::VfxError;
 use crate::mark::{Mark, Now, Reg};
 use crate::model::{SetupAnswers, Sheet, Slate, Take};
 use crate::template::{FieldId, Level, Values};
+use crate::value::Value;
 
 /// The order takes were made in.
 fn made(take: &Take) -> (Mark, Uuid) {
     (take.born, take.id)
+}
+
+/// Both empty, or both values the same (`Value::same`).
+fn same(a: Option<&Value>, b: Option<&Value>) -> bool {
+    match (a, b) {
+        (Some(a), Some(b)) => a.same(b),
+        (a, b) => a.is_none() && b.is_none(),
+    }
 }
 
 impl Sheet {
@@ -170,7 +179,7 @@ impl Sheet {
             .template
             .active(Level::Take)
             .into_iter()
-            .filter(|f| self.read(f, &take.values) != self.read(f, &before.values))
+            .filter(|f| !same(self.read(f, &take.values), self.read(f, &before.values)))
             .map(|f| f.id.clone())
             .collect())
     }

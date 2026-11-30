@@ -26,17 +26,17 @@ pub use keys::all_keys;
 pub use mark::{DeviceId, Mark, Now, Reg};
 pub use merge::{merge, merge_projects};
 pub use model::{
-    Day, Deleted, Entity, Lens, LensSpec, Optics, Settings, SetupAnswers, Sheet, Slate, Splat,
-    Take, EXPORT_SCHEMA, SCHEMA,
+    Day, Deleted, Entity, Filter, FilterSpec, Lens, LensSpec, Optics, Settings, SetupAnswers,
+    Sheet, Slate, Splat, Take, EXPORT_SCHEMA, SCHEMA,
 };
 pub use projects::{find_project, same_name, Added};
 pub use rules::{
-    default_date, EntityKind, FieldEdit, Gap, GapKind, LensEdit, LightWarning, Open, SplatEdit,
-    Target,
+    default_date, EntityKind, FieldEdit, FilterEdit, Gap, GapKind, LensEdit, LightWarning, Open,
+    SplatEdit, Target,
 };
 pub use stamp::Stamp;
 pub use template::{ChoiceOption, Field, FieldId, Kind, Label, Level, Template, Values};
-pub use value::Value;
+pub use value::{FilterUse, Value};
 
 #[cfg(test)]
 mod tests;
