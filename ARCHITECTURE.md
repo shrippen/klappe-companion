@@ -22,7 +22,7 @@ the fields the project's template asks, and an export for the VFX pipeline. Such
 | `app/android/` | The Android package: manifest, resources and the Java helpers that `app/platform/` calls. |
 | `crates/bridge/` | The objects QML talks to (`Companion.Bridge`), a folder per module (`src/vfx/`). Thin: turns a call from QML into one call of `services/` and its answer into properties and lists. No rules, no files. |
 | `crates/services/` | The session, the one door for every page: opens the app's data and a Klappe project, hands out data ready to show, takes each edit, saves it at once, exports, imports, writes the sheet into a Klappe project. Holds all texts (`src/i18n/`, German and English). A folder per module (`src/vfx/`). |
-| `crates/vfx/` | The VFX data sheet without window, files or system: its data, the project's field template, its rules (next take and new setup carrying values over, what changed, completeness, the list of open points, warnings), the export formats as bytes (`take.yaml`, `splat.yaml`, `datenblatt.json`, `takes.csv`, the ZIP, later the PDF), backup and merge, and reading older schema versions. |
+| `crates/vfx/` | The VFX data sheet without window, files or system: its data, the project's field template, its rules (next take and new setup carrying values over, what changed, completeness, the list of open points, warnings), the export formats as bytes (`take.yaml`, `splat.yaml`, `datenblatt.json`, `takes.csv`, the ZIP, later the PDF), backup and merge, joining entries of the same name (`joined/`: stored apart, read as one, edits written back), and reading older schema versions. |
 | `crates/store/` | The only block that reads or writes the app's own files: named YAML documents in the data folder, written atomically, and finished files in the outbox folder. Knows no module. |
 | Klappe's `klappe-model`, `klappe-store` | Klappe's project data and the only door to a Klappe project folder, used as they are (Git dependency on the Klappe repository), never copied. |
 | `scripts/` | Build and sync scripts. |
@@ -97,7 +97,7 @@ A change that needs more places than listed is a finding for the audit.
 
 ## Known deviations
 
-- `vfx/` has no trash with undo and no joining (LF-05) yet; a deleted entry is only hidden,
+- `vfx/` has no trash with undo yet; a deleted entry is only hidden,
   nothing purges it, and "replace" on import drops the projects not in the backup instead of
   putting them into the trash. Later PRs of Lastenheft 2.1 close this.
 - `services/` does not write into a Klappe project yet (`src/vfx/klappe.rs` and Klappe's

@@ -15,6 +15,7 @@ VfxPage {
     required property string fieldId
     property var view: null
     readonly property bool number: view !== null && view.kind.name === "number"
+    readonly property bool suggests: view !== null && (view.kind.name === "number" || view.kind.name === "text")
     readonly property bool choice: view !== null && view.kind.name === "choice"
     readonly property var kinds: Data.KIND_NAMES.map(name => ({ value: name, text: tr("vfx.kind." + name) }))
     readonly property var conditions: view ? view.condition_choices : []
@@ -86,6 +87,13 @@ VfxPage {
             Layout.fillWidth: true
             row: ({ label: page.tr("ui.field.unit"), value: page.view && page.view.kind.unit ? page.view.kind.unit : "" })
             onCommit: value => page.edit({ unit: value ?? "" })
+        }
+        // The presets shown as chips while the field is typed in (LF-46): "100; 200; 400".
+        TextCell {
+            visible: page.suggests
+            Layout.fillWidth: true
+            row: ({ label: page.tr("ui.field.suggestions"), value: page.view ? page.view.suggestions.map(s => s.text).join("; ") : "" })
+            onCommit: value => page.edit({ suggestions: Data.toSuggestions(value ?? "") })
         }
         TextCell {
             visible: page.choice && page.view.user

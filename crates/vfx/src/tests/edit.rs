@@ -366,14 +366,14 @@ fn the_standard_template_is_consistent_and_complete() {
     let template = Template::standard();
 
     template.check().unwrap();
-    // 14 + 18 version-1 take fields, 1 + 14 new setup, 5 splat, 4 day.
+    // 14 + 18 version-1 take fields, 1 + 14 new setup, 6 splat, 4 day.
     let count = |level| template.of_level(level).len();
     assert_eq!(count(Level::Take), 14 + 18);
     assert_eq!(count(Level::NewSetup), 1 + 14);
-    assert_eq!(count(Level::Splat), 5);
+    assert_eq!(count(Level::Splat), 6);
     assert_eq!(count(Level::Day), 4);
     let on = template.fields.iter().filter(|f| f.enabled).count();
-    assert_eq!(on, 14 + 1 + 5);
+    assert_eq!(on, 14 + 1 + 6);
 }
 
 #[test]

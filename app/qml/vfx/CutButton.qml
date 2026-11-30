@@ -55,6 +55,10 @@ Item {
 
         enabled: button.tappable
         gesturePolicy: TapHandler.ReleaseWithinBounds
-        onTapped: button.clicked()
+        // Taking the focus ends typing elsewhere, so the keyboard goes (KeyboardSpace).
+        onTapped: {
+            button.clicked()
+            button.forceActiveFocus()
+        }
     }
 }

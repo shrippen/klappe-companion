@@ -59,6 +59,11 @@ function toChoices(text) {
     return text.split(",").map(t => t.trim()).filter(t => t !== "")
 }
 
+// "100; 200; 400" -> ["100", "200", "400"]
+function toSuggestions(text) {
+    return text.split(";").map(t => t.trim()).filter(t => t !== "")
+}
+
 // A catalogue text with %1, %2 ... replaced by the given values.
 function fill(template, values) {
     return values.reduce((text, value, i) => text.replace("%" + (i + 1), value), template)

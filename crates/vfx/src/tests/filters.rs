@@ -524,3 +524,38 @@ fn a_deleted_filter_comes_back_from_the_trash_with_its_values() {
     assert!(s.filter(nd).is_ok());
     assert!(s.live_filters().iter().any(|f| f.id == nd));
 }
+
+#[test]
+fn joined_projects_keep_the_filters_of_every_project() {
+    let mut a = Sheet::new("Mythos", at(STAMP_A));
+    let mut b = Sheet::new("Mythos", at(STAMP_A));
+    let streak = b.add_filter("Streak", at(STAMP_A)).unwrap();
+    let nd_b = filter_id(&b, "ND");
+    a.belongs.add(b.id, at(STAMP_A).mark);
+
+    let read = read_as_one(&[a.clone(), b.clone()]);
+
+    assert_eq!(read.len(), 1);
+    let ids: Vec<Uuid> = read[0].filters.iter().map(|f| f.id).collect();
+    assert!(ids.contains(&streak) && ids.contains(&nd_b));
+    assert_eq!(ids.len(), a.filters.len() + b.filters.len());
+}
+
+#[test]
+fn an_edit_of_a_filter_in_the_joined_view_is_written_back() {
+    let mut a = Sheet::new("Mythos", at(STAMP_A));
+    let b = Sheet::new("Mythos", at(STAMP_A));
+    a.belongs.add(b.id, at(STAMP_A).mark);
+    let mut stored = vec![a, b];
+    let before = read_as_one(&stored).remove(0);
+    let mut after = before.clone();
+    let streak = after.add_filter("Streak", at(STAMP_A)).unwrap();
+    let pol = filter_id(&after, "Pol");
+    after.remove(EntityKind::Filter, pol, at(STAMP_A)).unwrap();
+
+    write_back(&mut stored, &before, &after);
+
+    let again = read_as_one(&stored).remove(0);
+    assert!(again.filter(streak).is_ok());
+    assert!(again.filter(pol).is_err());
+}

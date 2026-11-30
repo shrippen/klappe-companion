@@ -41,9 +41,20 @@ pub struct KindView {
     pub name: &'static str,
     pub text: String,
     pub unit: Option<String>,
+    /// The unit stands before the number: it ends in `/` (`f/` for `f/2.8`).
+    pub unit_first: bool,
     pub options: Vec<OptionView>,
     pub lenses: Vec<LensItem>,
     pub filters: Vec<FilterItem>,
+}
+
+/// A preset value of a field (LF-46): what a tap sets and what the chip says.
+#[derive(Debug, Serialize)]
+pub struct SuggestionView {
+    /// A number for a number field, else the text as stored.
+    pub value: Value,
+    /// The chip's text, with the decimal sign of the language.
+    pub text: String,
 }
 
 /// One field of an entity as the page shows it.
@@ -62,6 +73,12 @@ pub struct FieldRow {
     /// Required and empty, or an unticked reminder.
     pub gap: bool,
     pub required: bool,
+    /// Preset values as chips under the field (LF-46); empty for a kind that takes none.
+    pub suggestions: Vec<SuggestionView>,
+    /// The value as written in the language (decimal sign), for a text with numbers (shutter).
+    pub shown: Option<String>,
+    /// The field shown in the same row (focus from, to; LF-14); it has no row of its own.
+    pub pair: Option<Box<FieldRow>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -196,6 +213,8 @@ pub struct FieldDetail {
     /// Check fields of the level, to pick a condition from.
     pub condition_choices: Vec<OptionView>,
     pub export_key: String,
+    /// The preset values (LF-46), as the chips show them.
+    pub suggestions: Vec<SuggestionView>,
 }
 
 #[derive(Debug, Serialize)]

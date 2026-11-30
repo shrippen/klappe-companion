@@ -5,6 +5,7 @@
 
 mod call;
 mod commands;
+mod join;
 mod transfer;
 mod views;
 
@@ -97,6 +98,9 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "prefsView"]
         fn prefs_view(self: Pin<&mut Vfx>) -> QString;
+        #[qinvokable]
+        #[cxx_name = "joinOffers"]
+        fn join_offers(self: Pin<&mut Vfx>) -> QString;
 
         // Commands that make something named: `{"id", "existing"}` (the name was taken, nothing
         // was made), empty on failure.
@@ -223,6 +227,19 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "setPrefs"]
         fn set_prefs(self: Pin<&mut Vfx>, theme: &QString, language: &QString) -> bool;
+
+        // Joining (LF-05): the notes as JSON, empty on failure; joining days: true when saved.
+        #[qinvokable]
+        #[cxx_name = "joinProjects"]
+        fn join_projects(self: Pin<&mut Vfx>, older: &QString, younger: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "joinDays"]
+        fn join_days(
+            self: Pin<&mut Vfx>,
+            project_id: &QString,
+            older: &QString,
+            younger: &QString,
+        ) -> bool;
 
         // Transfer: files lie in the outbox, the platform moves them.
         #[qinvokable]

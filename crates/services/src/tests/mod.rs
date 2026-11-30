@@ -12,6 +12,7 @@ use crate::{Clock, Language, Session};
 
 mod catalogue;
 mod filters;
+mod joins;
 mod pages;
 mod projects;
 mod session;
@@ -43,7 +44,7 @@ fn open_bare(dir: &Path, now: &str) -> Session {
 /// The session with one project; a reopen finds it and makes none.
 fn open_at(dir: &Path, now: &str) -> Session {
     let mut session = open_bare(dir, now);
-    if session.sheets().is_empty() {
+    if session.view().is_empty() {
         session.add_project("P").unwrap();
     }
 

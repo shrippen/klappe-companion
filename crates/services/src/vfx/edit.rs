@@ -2,7 +2,7 @@
 
 use companion_vfx::{
     Added, Date, EntityKind, FieldEdit, FieldId, FilterEdit, Kind, LensEdit, Level, Now, Reg,
-    Settings, Sheet, SplatEdit, Stamp, Time, VfxError,
+    Settings, Sheet, Slate, SplatEdit, Stamp, Time, VfxError,
 };
 use jiff::tz::Offset;
 use serde_json::Value;
@@ -170,11 +170,7 @@ impl Session {
         setup: &str,
         take: u32,
     ) -> Result<Uuid, ServiceError> {
-        let slate = companion_vfx::Slate {
-            picture: picture.to_string(),
-            setup: setup.to_string(),
-            take,
-        };
+        let slate = Slate::from_input(picture, setup, take)?;
 
         self.edit(|sheet, now| Ok(sheet.add_take(day, slate, now)?))
     }
@@ -216,11 +212,7 @@ impl Session {
         setup: &str,
         answers: &Value,
     ) -> Result<Uuid, ServiceError> {
-        let slate = companion_vfx::Slate {
-            picture: picture.to_string(),
-            setup: setup.to_string(),
-            take: 1,
-        };
+        let slate = Slate::from_input(picture, setup, 1)?;
 
         self.edit(|sheet, now| {
             // The first take only: a later one is a new setup or the next take.
@@ -241,11 +233,7 @@ impl Session {
         setup: &str,
         number: u32,
     ) -> Result<(), ServiceError> {
-        let slate = companion_vfx::Slate {
-            picture: picture.to_string(),
-            setup: setup.to_string(),
-            take: number,
-        };
+        let slate = Slate::from_input(picture, setup, number)?;
 
         self.edit(|sheet, now| Ok(sheet.set_slate(take, slate, now)?))
     }

@@ -194,6 +194,7 @@ impl Sheet {
             .chain(self.days.iter().flat_map(|d| {
                 [d.born, d.name.at, d.date.at, d.deleted.at]
                     .into_iter()
+                    .chain(d.belongs.marks())
                     .chain(d.values.marks())
             }))
             .chain(self.takes.iter().flat_map(|t| {
@@ -213,6 +214,7 @@ impl Sheet {
             );
 
         own.into_iter()
+            .chain(self.belongs.marks())
             .chain(template)
             .chain(lists)
             .max()

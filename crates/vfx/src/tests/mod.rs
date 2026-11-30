@@ -9,9 +9,13 @@ use uuid::Uuid;
 use crate::*;
 
 mod backup;
+mod devices;
 mod edit;
 mod export;
+mod fields;
 mod filters;
+mod join_days;
+mod join_projects;
 mod keys;
 mod merge;
 mod projects;

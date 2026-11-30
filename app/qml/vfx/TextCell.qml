@@ -13,6 +13,9 @@ CutButton {
     property var row: ({})
     property bool big: false
     readonly property string value: row.value ?? ""
+    // The value as written in the language (a shutter has a decimal sign).
+    readonly property string shown: row.shown ?? value
+    readonly property bool focused: field.activeFocus
 
     // Who the value is for, as the field's list names it, and who it was when the person
     // began to type: a tap on another splat or take must not move typed text.
@@ -28,9 +31,16 @@ CutButton {
         saveTimer.stop()
         const owner = cell.editOwner !== "" ? cell.editOwner : cell.owner
         cell.editOwner = ""
-        if (field.text !== cell.value) {
+        if (field.text !== cell.shown) {
             cell.commit(field.text, owner)
         }
+    }
+
+    // A preset chosen from the bar: the value as the field's text, saved at once.
+    function take(preset) {
+        field.text = String(preset)
+        cell.save()
+        field.focus = false
     }
 
     implicitHeight: KanteStyle.unit(big ? 72 : 52)
@@ -62,9 +72,10 @@ CutButton {
             color: KanteStyle.strongTextColor
             font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, false)
             Accessible.name: cell.row.label ?? ""
+            EnterKey.type: Qt.EnterKeyDone
             Binding on text {
                 when: !field.activeFocus
-                value: cell.value
+                value: cell.shown
                 restoreMode: Binding.RestoreNone
             }
             onTextEdited: {
@@ -76,6 +87,10 @@ CutButton {
                 }
             }
             onEditingFinished: cell.save()
+            onAccepted: {
+                field.focus = false
+                Qt.inputMethod.hide()
+            }
         }
     }
     Timer {

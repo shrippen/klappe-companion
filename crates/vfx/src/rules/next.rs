@@ -159,7 +159,7 @@ impl Sheet {
         let take = self.take(id)?;
         let slate = Slate {
             picture: take.slate.v.picture.clone(),
-            setup: setup.to_string(),
+            setup: Slate::setup_input(setup)?,
             take: 1,
         };
         let day_id = take.day_id;

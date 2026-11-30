@@ -334,9 +334,9 @@ fn a_merge_import_keeps_all_projects_of_both() {
     assert_eq!(got, ["Gemeinsam", "Nur A", "Nur B"]);
     assert_eq!(project_files(&dir_b).len(), 3);
     // Joined twice, nothing changes.
-    let before = b.sheets().to_vec();
+    let before = b.view().to_vec();
     b.import("a.json", ImportMode::Merge).unwrap();
-    assert_eq!(b.sheets(), before);
+    assert_eq!(b.view(), before);
 }
 
 #[test]
@@ -352,7 +352,7 @@ fn a_replace_import_leaves_only_the_projects_of_the_backup() {
     assert_eq!(project_files(&dir_b).len(), 2);
     assert!(b.sheet().project.v == "Gemeinsam" || b.sheet().project.v == "Nur A");
     drop(b);
-    assert_eq!(open_bare(dir_b.path(), NOW).sheets().len(), 2);
+    assert_eq!(open_bare(dir_b.path(), NOW).view().len(), 2);
 }
 
 #[test]
