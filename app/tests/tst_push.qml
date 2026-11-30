@@ -5,7 +5,7 @@ import org.kde.kirigami as Kirigami
 // NF-08 regression: a page pushed on the stack is not swept by Kante's scopes. Kirigami disables
 // a page while it slides in; a non-shallow scope then watched and dressed every item of the take
 // view, twice (window scope and page scope): 2.2 s on the Pixel 4.
-// Runs the app's own Main.qml and StartPage.qml against the test double of the bridge
+// Runs the app's own Main.qml and, one after the other, StartPage, HomePage and VfxPage against the test double of the bridge
 // (app/tests/Companion).
 TestCase {
     id: tc
@@ -26,7 +26,15 @@ TestCase {
         return found
     }
 
-    function test_push_sweeps_nothing() {
+    function test_push_sweeps_nothing_data() {
+        return [
+            { tag: "StartPage", page: "StartPage.qml", props: { projectId: "p" } },
+            { tag: "HomePage", page: "HomePage.qml", props: {} },
+            { tag: "VfxPage", page: "VfxPage.qml", props: {} }
+        ]
+    }
+
+    function test_push_sweeps_nothing(data) {
         const comp = Qt.createComponent("../qml/Main.qml")
         compare(comp.status, Component.Ready, comp.errorString())
         const win = createTemporaryObject(comp, null)
@@ -34,11 +42,14 @@ TestCase {
         win.show()
         tryVerify(() => win.visible, 2000)
 
-        win.pageStack.push(Qt.resolvedUrl("../qml/vfx/StartPage.qml"), { projectId: "p" })
+        win.pageStack.push(Qt.resolvedUrl("../qml/vfx/" + data.page), data.props)
         tryCompare(win.pageStack, "depth", 2, 2000)
         const page = win.pageStack.currentItem
         // Past the slide and past Kante's `disabledDelay`.
         wait(1000)
+        // PageCache has finished its async preload; torn down earlier it calls into a dead window.
+        tryVerify(() => win.pages.cool.running, 5000)
+        tryVerify(() => !win.pages.cool.running, 5000)
 
         compare(page.kanteScope.watchedCount, 0, "page scope watched")
         compare(Object.keys(page.kanteScope.dressed).length, 0, "page scope dressed")

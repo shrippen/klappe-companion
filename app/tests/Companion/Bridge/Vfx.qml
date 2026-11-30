@@ -9,6 +9,7 @@ QtObject {
     property string detail: ""
     property int revision: 0
     signal failed(string key)
+    signal removed(string projectId, string kind, string key)
 
     // A day without takes: the take view of StartPage has its head, empty state and tabs.
     property string dayListJson: "[]"
@@ -16,7 +17,7 @@ QtObject {
 
     function open(dataDir, outboxDir) { return true }
 
-    function homeView() { return JSON.stringify({ resume: null, projects: [] }) }
+    function homeView() { return JSON.stringify({ resume: null, projects: [], unreadable: [] }) }
     function joinOffers() { return "[]" }
     function dayList() { return dayListJson }
     function dayView(id) { return dayViewJson }
