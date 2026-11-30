@@ -65,21 +65,6 @@ Kirigami.Page {
         }
     }
 
-    // A kept page is opened for a day: the choices of the last time are gone.
-    function reuse() {
-        start.dirty = false
-        start.batch++
-        start.takeId = ""
-        start.splatId = ""
-        start.tab = 0
-        takePane.sheetOpen = false
-        exportPane.path = ""
-        exportPane.gaps = []
-        exportPane.stale = true
-        start.batch--
-        start.load()
-    }
-
     function refresh() {
         if (!start.visible) {
             start.dirty = true

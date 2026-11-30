@@ -5,8 +5,9 @@ import org.kde.kirigami as Kirigami
 // of 30 to 100 items on a tap took 0.3 s on the desktop and seconds on a phone. They are
 // incubated one by one in the idle time after the start, hidden in `pool`. A tap before one is
 // ready makes it from its file as before.
+// The take view is not kept: on the Pixel 4 pushing a kept one took 1.1 s, making it 0.5 s.
 //
-//   start  ──► [StartPage] ─► [SettingsPage] ─► [TemplatePage] ─► [FieldPage]   (one each, in pool)
+//   start  ──► [SettingsPage] ─► [TemplatePage] ─► [FieldPage]   (one each, in pool)
 //   open(from, name, props): props set on the page, page.reuse() reads its data, push the item
 QtObject {
     id: cache
@@ -28,7 +29,6 @@ QtObject {
 
     function preload() {
         cache.queue = [
-            { name: "StartPage", props: {} },
             { name: "SettingsPage", props: { app: cache.app } },
             { name: "TemplatePage", props: {} },
             { name: "FieldPage", props: { fieldId: "" } }
