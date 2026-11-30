@@ -54,7 +54,10 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   anlegen, haben darum denselben Eintrag; derselbe Drehtag-Name in zwei Projekten sind zwei Drehtage.
   Für die ID zählt der Name ohne Leerzeichen am Rand, mehrfache Leerzeichen als eines, ohne Unterschied
   von Groß- und Kleinschreibung (`DT05` und ` dt05` sind derselbe Drehtag). Umbenennen ändert die ID
-  nicht; beim Zusammenführen gewinnt der spätere Name. Ein Name, dessen ID schon belegt ist (vorhanden,
+  nicht; beim Zusammenführen gewinnt der spätere Name. Hat eine ID danach auf den beiden Seiten
+  verschiedene normierte Namen (A hat `DT05` in `DT04` umbenannt, B hat offline `DT05` neu angelegt),
+  meldet das Zusammenführen es und bietet „trennen“ an: die Einträge, die nur die andere Seite kannte,
+  kommen in einen eigenen Eintrag mit zufälliger ID und deren Namen und Datum. Ein Name, dessen ID schon belegt ist (vorhanden,
   umbenannt, im Papierkorb oder endgültig entfernt), legt zuerst nichts Neues an: die App bietet den
   vorhandenen Eintrag an bzw. holt ihn leer zurück. Will die Person trotzdem einen neuen Eintrag (etwa
   weil der alte umbenannt war), bekommt er eine zufällige ID; die App sagt dabei, dass ein so
@@ -186,11 +189,14 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Projekt, ein Drehtag im Projekt, die Antworten derselben Einstellung (Drehtag, Bild, Einstellung). Klappen (Take-Nummer, `S<n>`) ändert das Zusammenführen nie;
   doppelte werden gewarnt (LF-16, LF-30). Ein gelöschtes Projekt oder ein gelöschter Drehtag bleibt
   bestehen, solange er Einträge enthält, die das löschende Gerät nicht kannte (sie bleiben sichtbar,
-  mit den Behältern, in denen sie liegen, etwa ihrem Drehtag; alles andere bleibt gelöscht). Kollidieren
-  die ausgeschriebenen Exportschlüssel zweier Felder (ein Objektivfeld `K` schreibt `K.name` usw., 6.1):
-  gleich, einer ein Präfix des anderen (`notiz` und `notiz.text`), oder gleich einem festen Schlüssel aus
-  6.1, gilt das später angelegte als ausgeschaltet; `objektiv` und `objektiv.blende` kollidieren nicht, bis sein Schlüssel geändert wird;
-  die Vorlage und der Import melden es. Seine Werte bleiben gespeichert und sind nach dem Ändern des
+  mit den Behältern, in denen sie liegen, etwa ihrem Drehtag; alles andere bleibt gelöscht). Kollisionen
+  von Exportschlüsseln gelten je Datei: Take und Neue Einstellung zusammen (`take.yaml`), Splat für sich
+  (`splat.yaml`), Drehtag für sich (`drehtag.yaml`), jeweils mit den festen Schlüsseln dieser Datei
+  (6.1, 6.2). Verglichen werden die ausgeschriebenen Pfade (ein Objektivfeld `K` schreibt `K.name`
+  usw.): zwei Pfade kollidieren, wenn sie gleich sind oder einer in dem anderen liegt (`notiz` und
+  `notiz.text`; nicht `hero.iso` und `hero.iso_max`, nicht `objektiv` und `objektiv.blende`). Dann gilt
+  das später angelegte Feld als ausgeschaltet, bis sein Schlüssel geändert wird; die Vorlage und der
+  Import melden es. Seine Werte bleiben gespeichert und sind nach dem Ändern des
   Schlüssels wieder im Export.
 - **LF-63 Muss** Nichts geht durch Löschen verloren. Jedes Löschen (Take, Splat, Drehtag, Objektiv,
   Feld, Projekt) zeigt einige Sekunden „Rückgängig“; das Gelöschte liegt 14 Tage im Papierkorb
@@ -353,6 +359,10 @@ sie dient dem Import (LF-61).
 - „Ersetzen“ und danach die früheren Daten aus dem Papierkorb zurückholen: alles wieder da.
 - `DT05` in `DT04` umbenennen, danach `DT05` anlegen: die App bietet `DT04` an; „trotzdem neu“ legt einen
   eigenen Drehtag an. `dt05` und `DT05` auf zwei Geräten sind ein Drehtag.
+- A benennt `DT05` in `DT04` um, B legt offline `DT05` an; beim Zusammenführen meldet die App es,
+  „trennen“ ergibt zwei Drehtage mit je ihren Takes, Namen und Daten.
+- Ein Splat-Feld mit Schlüssel `uhrzeit` gilt als aus; eine Take-Notiz und eine Splat-Notiz `notiz`
+  bleiben beide an.
 - Der ZIP-Export eines Drehtags ergibt die Struktur aus LF-60; jede `take.yaml` lässt sich mit PyYAML laden
   und enthält die festen Schlüssel aus 6.1.
 - JSON-Sicherung exportieren, App-Daten löschen, importieren: alle Daten wieder da.
