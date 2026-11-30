@@ -37,7 +37,7 @@ CutButton {
         Text {
             Layout.fillWidth: true
             Layout.topMargin: KanteStyle.unit(6)
-            text: cell.row.label ?? ""
+            text: cell.row.short ?? cell.row.label ?? ""
             elide: Text.ElideRight
             color: cell.row.gap ? KanteStyle.warningColor : KanteStyle.mutedTextColor
             font: KanteStyle.labelFont()

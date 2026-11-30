@@ -74,6 +74,10 @@ impl Session {
         self.clock.now()
     }
 
+    pub(crate) fn find_text(&self, key: &str) -> Option<&str> {
+        self.catalogue.find(key)
+    }
+
     pub(crate) fn text<'a>(&'a self, key: &'a str) -> &'a str {
         self.catalogue.text(key)
     }

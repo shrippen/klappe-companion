@@ -24,6 +24,7 @@ fn both_catalogues_have_the_same_keys() {
 
 /// The keys of the pages (`ui.*`) are the app's own; every other key is vfx's.
 const PAGE_PREFIX: &str = "ui.";
+const SHORT_SUFFIX: &str = ".short";
 
 #[test]
 fn the_catalogue_holds_no_key_vfx_does_not_use() {
@@ -33,10 +34,22 @@ fn the_catalogue_holds_no_key_vfx_does_not_use() {
     let theirs: BTreeSet<&str> = de
         .keys()
         .into_iter()
-        .filter(|k| !k.starts_with(PAGE_PREFIX))
+        .filter(|k| !k.starts_with(PAGE_PREFIX) && !k.ends_with(SHORT_SUFFIX))
         .collect();
 
     assert_eq!(theirs, used);
+}
+
+/// A short name belongs to a key vfx uses, and both languages have it (the same-keys test).
+#[test]
+fn every_short_name_belongs_to_a_label_vfx_uses() {
+    let used = companion_vfx::all_keys();
+    let de = Catalogue::new(Language::German).unwrap();
+
+    for key in de.keys().into_iter().filter(|k| k.ends_with(SHORT_SUFFIX)) {
+        let base = key.trim_end_matches(SHORT_SUFFIX);
+        assert!(used.iter().any(|u| u == base), "{key} has no label");
+    }
 }
 
 /// Every `"ui.…"` string literal of the QML files; one ending in a dot is the start of a key

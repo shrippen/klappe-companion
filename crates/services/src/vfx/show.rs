@@ -13,6 +13,8 @@ use super::views::{
 use crate::error::ServiceError;
 use crate::session::Session;
 
+/// Appended to a label key for its short name.
+const SHORT_SUFFIX: &str = ".short";
 const TIME_FORMAT: &str = "%H:%M";
 /// The setup number offered for the first take of a day.
 const FIRST_SETUP: &str = "1";
@@ -35,6 +37,16 @@ impl Session {
             Label::Key(key) => self.text(key).to_string(),
             Label::Text(text) => text.clone(),
         }
+    }
+
+    /// The short name of a standard field: its catalogue key plus `.short`.
+    fn short_text(&self, label: &Label) -> Option<String> {
+        let Label::Key(key) = label else {
+            return None;
+        };
+
+        self.find_text(&format!("{key}{SHORT_SUFFIX}"))
+            .map(str::to_string)
     }
 
     fn kind_view(&self, kind: &Kind) -> KindView {
@@ -78,6 +90,7 @@ impl Session {
         FieldRow {
             id: field.id.0.clone(),
             label: self.label_text(&field.label),
+            short: self.short_text(&field.label),
             kind: self.kind_view(&field.kind),
             value: values.get(&field.id).map(|v| v.to_json()),
             changed: changed.contains(&field.id),

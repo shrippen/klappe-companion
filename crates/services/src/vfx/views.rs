@@ -41,6 +41,8 @@ pub struct KindView {
 pub struct FieldRow {
     pub id: String,
     pub label: String,
+    /// A shorter name for a small tile, where the catalogue has one (`<key>.short`).
+    pub short: Option<String>,
     pub kind: KindView,
     pub value: Option<Value>,
     /// Differs from the previous take (LF-12).

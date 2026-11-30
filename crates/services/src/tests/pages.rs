@@ -243,3 +243,30 @@ fn a_field_patch_sets_and_clears_a_condition() {
         .patch_field("focus_end", &json!({"condition": 3}))
         .is_err());
 }
+
+#[test]
+fn a_standard_field_has_a_short_name_where_the_long_one_is_long() {
+    let dir = TempDir::new().unwrap();
+    let (session, _, take) = with_take(&dir);
+
+    let view = session.take_view(take).unwrap();
+
+    assert_eq!(
+        row(&view.fields, "kelvin").short.as_deref(),
+        Some("Farbtemp.")
+    );
+    assert_eq!(row(&view.fields, "iso").short, None);
+}
+
+#[test]
+fn a_new_splat_gets_the_time_of_its_creation() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, _) = with_take(&dir);
+
+    let splat = session.add_splat(day).unwrap();
+
+    assert_eq!(
+        session.splat_view(splat).unwrap().time.as_deref(),
+        Some(NOW)
+    );
+}

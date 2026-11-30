@@ -64,6 +64,11 @@ impl Catalogue {
         self.texts.get(key).map_or(key, String::as_str)
     }
 
+    /// The text for `key`, if the catalogue has it.
+    pub fn find(&self, key: &str) -> Option<&str> {
+        self.texts.get(key).map(String::as_str)
+    }
+
     #[cfg(test)]
     pub(crate) fn has(&self, key: &str) -> bool {
         self.texts.contains_key(key)

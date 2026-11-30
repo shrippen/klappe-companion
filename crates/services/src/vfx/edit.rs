@@ -106,7 +106,16 @@ impl Session {
     }
 
     pub fn add_splat(&mut self, day: Uuid) -> Result<Uuid, ServiceError> {
-        self.edit(|sheet, now| Ok(sheet.add_splat(day, now)?))
+        self.edit(|sheet, now| {
+            let id = sheet.add_splat(day, now)?;
+            let edit = SplatEdit {
+                time: Some(Some(now)),
+                ..SplatEdit::default()
+            };
+            sheet.edit_splat(id, edit, now)?;
+
+            Ok(id)
+        })
     }
 
     pub fn set_splat_room(&mut self, splat: Uuid, room: &str) -> Result<(), ServiceError> {
