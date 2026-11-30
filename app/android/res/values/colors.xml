@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Kante's bg0 (tokens/palette.json). A raw colour, because the launch shows it before
+         Qt and QML exist; keep it equal to Kante's bg0. -->
+    <color name="launch_ground">#282828</color>
+</resources>

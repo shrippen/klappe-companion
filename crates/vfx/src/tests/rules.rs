@@ -497,3 +497,44 @@ fn only_the_last_splat_before_the_take_counts() {
         .unwrap();
     assert!(fx.sheet.light_warnings(take).unwrap().is_empty());
 }
+
+#[test]
+fn a_time_input_starts_with_the_date_of_its_own_time() {
+    let own = at("2026-12-04T00:30:00+01:00");
+    let now = at("2026-12-05T10:00:00+01:00");
+
+    assert_eq!(
+        default_date(Some(&own), date(2026, 12, 3), &now),
+        date(2026, 12, 4)
+    );
+}
+
+#[test]
+fn without_a_time_of_its_own_today_counts_while_the_shooting_day_is_today_or_yesterday() {
+    let day = date(2026, 12, 3);
+
+    // The shooting day itself, and the night after it (00:35 on the 4th).
+    assert_eq!(
+        default_date(None, day, &at("2026-12-03T21:30:00+01:00")),
+        date(2026, 12, 3)
+    );
+    assert_eq!(
+        default_date(None, day, &at("2026-12-04T00:35:00+01:00")),
+        date(2026, 12, 4)
+    );
+    // Entered two days later: the shooting day's own date, not today's.
+    assert_eq!(
+        default_date(None, day, &at("2026-12-05T09:00:00+01:00")),
+        day
+    );
+}
+
+#[test]
+fn a_shooting_day_in_the_future_keeps_its_own_date() {
+    let now = at("2026-12-01T09:00:00+01:00");
+
+    assert_eq!(
+        default_date(None, date(2026, 12, 3), &now),
+        date(2026, 12, 3)
+    );
+}

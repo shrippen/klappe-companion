@@ -7,7 +7,7 @@
 use std::fmt;
 use std::str::FromStr;
 
-use jiff::civil::DateTime;
+use jiff::civil::{Date, DateTime, Time};
 use jiff::tz::{Offset, TimeZone};
 use jiff::Timestamp;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -42,6 +42,21 @@ impl Stamp {
     /// Wall clock in the stored offset.
     pub fn local(&self) -> DateTime {
         self.at.to_zoned(TimeZone::fixed(self.offset)).datetime()
+    }
+
+    /// The offset the stamp is read in.
+    pub fn offset(&self) -> Offset {
+        self.offset
+    }
+
+    /// `time` of `date` read in `offset`, seconds as the time has them.
+    pub fn at_clock(date: Date, time: Time, offset: Offset) -> Result<Self, VfxError> {
+        let bad = || VfxError::Time(format!("{date} {time}"));
+        let at = offset
+            .to_timestamp(date.to_datetime(time))
+            .map_err(|_| bad())?;
+
+        Ok(Self::new(at, offset))
     }
 
     /// Seconds from `other` to `self`.
@@ -144,6 +159,17 @@ mod tests {
         assert_eq!(utc, west);
         assert_eq!(west.to_string(), "2026-12-03T15:30:00-05:00");
         assert_eq!(utc.to_string(), "2026-12-03T20:30:00+00:00");
+    }
+
+    #[test]
+    fn a_clock_on_a_date_in_an_offset_is_a_stamp_of_it() {
+        let base: Stamp = "2026-12-03T21:30:00+05:45".parse().unwrap();
+        let date = base.local().date();
+        let time = Time::new(1, 10, 0, 0).unwrap();
+
+        let made = Stamp::at_clock(date, time, base.offset()).unwrap();
+
+        assert_eq!(made.to_string(), "2026-12-03T01:10:00+05:45");
     }
 
     #[test]

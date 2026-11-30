@@ -1,16 +1,169 @@
 import QtQuick
+import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import Kante
 import Companion.Bridge
+import Companion.Platform
+import "vfx"
 
+// The shell: Kante colours (dark by default for night sets, "Leinen" light on request), the drawer
+// with the list of modules, the settings and the about page, and the start-up wiring: the folders
+// go from the platform to the bridge; theme and language come from the saved choices of the
+// person (the bridge keeps them), the device language on the first start.
 Kirigami.ApplicationWindow {
     id: root
-    title: "Klappe Companion"
 
-    pageStack.initialPage: Kirigami.Page {
+    // The modules: one entry each; its start page is shown when it is chosen.
+    readonly property var modules: [
+        { title: "ui.vfx.title", page: "vfx/StartPage.qml" }
+    ]
+    // The device's choices; the bridge saves them (Vfx.setPrefs).
+    property string theme: "dark"
+    // "" until the person chose: then the device's language is used.
+    property string language: ""
+    property bool errorSeen: false
+
+    function tr(key) {
+        const language = Texts.language
+        return Texts.t(key)
+    }
+
+    function showPage(file, props) {
+        drawer.close()
+        root.pageStack.pop(root.pageStack.get(0))
+        root.pageStack.push(Qt.resolvedUrl(file), props)
+    }
+
+    function showModule(file) {
+        drawer.close()
+        root.pageStack.pop(root.pageStack.get(0))
+    }
+
+    // A backup is about to replace the data: the start page forgets what it showed.
+    function resetData() {
+        startPage.reset()
+    }
+
+    // The language in use: the person's, else the device's if the app has it (else German).
+    function applyLanguage() {
+        const device = Platform.language === "en" ? "en" : "de"
+        Texts.language = root.language !== "" ? root.language : device
+    }
+
+    function loadPrefs() {
+        const prefs = JSON.parse(Vfx.prefsView() || "{}")
+        root.theme = prefs.theme ?? "dark"
+        root.language = prefs.language ?? ""
+        root.applyLanguage()
+    }
+
+    function savePrefs(theme, language) {
+        if (Vfx.setPrefs(theme, language)) {
+            root.loadPrefs()
+        }
+    }
+
+    // The first module's start page, made in place (a page pushed by url is made without a parent).
+    pageStack.initialPage: StartPage { id: startPage }
+    // The start page has no bar (its head is the day); the pages above it have theirs.
+    pageStack.globalToolBar.style: pageStack.depth > 1 ? Kirigami.ApplicationHeaderStyle.Titles : Kirigami.ApplicationHeaderStyle.None
+
+    title: "Klappe Companion"
+    width: KanteStyle.unit(420)
+    height: KanteStyle.unit(800)
+
+    Binding {
+        target: KanteStyle
+        property: "kind"
+        value: KanteStyle.Kind.Kante
+    }
+    Binding {
+        target: KanteStyle
+        property: "preferDark"
+        value: root.theme !== "light"
+    }
+    Binding {
+        target: KanteStyle
+        property: "preferLight"
+        value: root.theme === "light"
+    }
+    KanteWindowScope { window: root }
+
+    Connections {
+        target: Vfx
+        // Every failed command, also the same one again: the message shows once more.
+        function onFailed(key) {
+            root.errorSeen = false
+        }
+        // The English detail is for the log only.
+        function onDetailChanged() {
+            console.warn("Vfx:", Vfx.detail)
+        }
+    }
+
+    globalDrawer: Kirigami.GlobalDrawer {
+        id: drawer
+
+        modal: true
         title: "Klappe Companion"
-        Kirigami.Heading {
-            anchors.centerIn: parent
-            text: "Version " + AppInfo.version
+
+        KanteScope {
+            target: drawer.contentItem
+            popup: drawer
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 0
+
+            Repeater {
+                model: root.modules
+
+                KanteListRow {
+                    required property var modelData
+
+                    Layout.fillWidth: true
+                    density: KanteListRow.Density.Comfortable
+                    text: root.tr(modelData.title)
+                    onClicked: root.showModule(modelData.page)
+                }
+            }
+            KanteListRow {
+                Layout.fillWidth: true
+                density: KanteListRow.Density.Comfortable
+                text: root.tr("ui.settings")
+                onClicked: root.showPage("vfx/SettingsPage.qml", { app: root })
+            }
+            KanteListRow {
+                Layout.fillWidth: true
+                density: KanteListRow.Density.Comfortable
+                text: root.tr("ui.about")
+                onClicked: root.showPage("vfx/AboutPage.qml", {})
+            }
+        }
+    }
+
+    // A failed command: the catalogue text of its kind; the English detail goes to the log.
+    footer: Item {
+        visible: Vfx.error !== "" && !root.errorSeen
+        implicitHeight: visible ? failure.implicitHeight : 0
+
+        KanteCallout {
+            id: failure
+
+            width: parent.width
+            kind: KanteCallout.Kind.Danger
+            autoHide: false
+            dismissible: true
+            title: root.tr(Vfx.error)
+            onDismissed: root.errorSeen = true
+        }
+    }
+
+    Component.onCompleted: {
+        Texts.language = Platform.language === "en" ? "en" : "de"
+        if (Vfx.open(Platform.dataDir, Platform.outboxDir)) {
+            root.loadPrefs()
         }
     }
 }

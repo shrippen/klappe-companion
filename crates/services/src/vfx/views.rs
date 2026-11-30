@@ -41,8 +41,12 @@ pub struct KindView {
 pub struct FieldRow {
     pub id: String,
     pub label: String,
+    /// A shorter name for a small tile, where the catalogue has one (`<key>.short`).
+    pub short: Option<String>,
     pub kind: KindView,
     pub value: Option<Value>,
+    /// A time field only: the date it starts with while it has no time (`YYYY-MM-DD`).
+    pub default_date: Option<String>,
     /// Differs from the previous take (LF-12).
     pub changed: bool,
     /// Required and empty, or an unticked reminder.
@@ -106,7 +110,10 @@ pub struct TakeView {
 
 #[derive(Debug, Serialize)]
 pub struct NewSetupView {
-    pub take_id: Uuid,
+    /// The take the sheet starts from; none for the first take of a day.
+    pub take_id: Option<Uuid>,
+    /// Picture of that take; empty for the first take of a day.
+    pub picture: String,
     pub proposed: String,
     pub fields: Vec<FieldRow>,
     /// The take's lens field, for a quick change.
@@ -121,6 +128,8 @@ pub struct SplatView {
     pub room: String,
     pub light: String,
     pub time: Option<String>,
+    /// The date the splat's time starts with while it has none (`YYYY-MM-DD`).
+    pub default_date: String,
     pub fields: Vec<FieldRow>,
     pub incomplete: bool,
 }

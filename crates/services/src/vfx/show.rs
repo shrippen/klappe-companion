@@ -1,7 +1,8 @@
 //! Views: the sheet turned into data ready to show, texts resolved.
 
 use companion_vfx::{
-    EntityKind, Field, FieldId, Gap, GapKind, Kind, Label, Level, Slate, Target, Values,
+    default_date, Date, EntityKind, Field, FieldId, Gap, GapKind, Kind, Label, Level, Slate, Stamp,
+    Target, Values,
 };
 use uuid::Uuid;
 
@@ -13,7 +14,11 @@ use super::views::{
 use crate::error::ServiceError;
 use crate::session::Session;
 
+/// Appended to a label key for its short name.
+const SHORT_SUFFIX: &str = ".short";
 const TIME_FORMAT: &str = "%H:%M";
+/// The setup number offered for the first take of a day.
+const FIRST_SETUP: &str = "1";
 
 fn slate_view(slate: &Slate) -> SlateView {
     SlateView {
@@ -33,6 +38,16 @@ impl Session {
             Label::Key(key) => self.text(key).to_string(),
             Label::Text(text) => text.clone(),
         }
+    }
+
+    /// The short name of a standard field: its catalogue key plus `.short`.
+    fn short_text(&self, label: &Label) -> Option<String> {
+        let Label::Key(key) = label else {
+            return None;
+        };
+
+        self.find_text(&format!("{key}{SHORT_SUFFIX}"))
+            .map(str::to_string)
     }
 
     fn kind_view(&self, kind: &Kind) -> KindView {
@@ -72,12 +87,22 @@ impl Session {
         view
     }
 
-    fn row(&self, field: &Field, values: &Values, changed: &[FieldId], gaps: &[Gap]) -> FieldRow {
+    fn row(
+        &self,
+        field: &Field,
+        values: &Values,
+        marks: (&[FieldId], &[Gap]),
+        date: Date,
+    ) -> FieldRow {
+        let (changed, gaps) = marks;
+
         FieldRow {
             id: field.id.0.clone(),
             label: self.label_text(&field.label),
+            short: self.short_text(&field.label),
             kind: self.kind_view(&field.kind),
             value: values.get(&field.id).map(|v| v.to_json()),
+            default_date: (field.kind == Kind::Time).then(|| date.to_string()),
             changed: changed.contains(&field.id),
             gap: gap_on(gaps, &field.id),
             required: field.required,
@@ -89,15 +114,15 @@ impl Session {
         &self,
         level: Level,
         values: &Values,
-        changed: &[FieldId],
-        gaps: &[Gap],
+        marks: (&[FieldId], &[Gap]),
+        date: Date,
     ) -> Vec<FieldRow> {
         let template = &self.sheet().template;
 
         template
             .visible(level, values)
             .into_iter()
-            .map(|f| self.row(f, values, changed, gaps))
+            .map(|f| self.row(f, values, marks, date))
             .collect()
     }
 
@@ -161,7 +186,9 @@ impl Session {
         let values = &self.sheet().day(day)?.values;
         let gaps = self.sheet().gaps(Target::Day(day))?;
 
-        Ok(self.rows(Level::Day, values, &[], &gaps))
+        let date = self.default_on(None, self.sheet().day(day)?.date);
+
+        Ok(self.rows(Level::Day, values, (&[], &gaps), date))
     }
 
     pub fn take_view(&self, id: Uuid) -> Result<TakeView, ServiceError> {
@@ -171,6 +198,9 @@ impl Session {
         let empty = Values::new();
         let setup_values = answers.map_or(&empty, |s| &s.values);
 
+        let day = sheet.day(take.day_id)?.date;
+        let take_date = self.default_on(Some(&take.time), day);
+        let day_date = self.default_on(None, day);
         let changed = sheet.changed_fields(id)?;
         let gaps = sheet.gaps(Target::Take(id))?;
         let mut warnings: Vec<String> = sheet
@@ -189,8 +219,8 @@ impl Session {
             time: take.time.to_string(),
             previous: sheet.previous_take(id)?.map(|t| t.id),
             setup_id: answers.map(|s| s.id),
-            fields: self.rows(Level::Take, &take.values, &changed, &gaps),
-            setup_fields: self.rows(Level::NewSetup, setup_values, &[], &gaps),
+            fields: self.rows(Level::Take, &take.values, (&changed, &gaps), take_date),
+            setup_fields: self.rows(Level::NewSetup, setup_values, (&[], &gaps), day_date),
             incomplete: !gaps.is_empty(),
             warnings,
         })
@@ -200,26 +230,54 @@ impl Session {
     pub fn new_setup_view(&self, take_id: Uuid) -> Result<NewSetupView, ServiceError> {
         let sheet = self.sheet();
         let take = sheet.take(take_id)?;
-        let empty = Values::new();
-        let lens = sheet
-            .template
-            .visible(Level::Take, &take.values)
-            .into_iter()
-            .find(|f| f.kind == Kind::Lens)
-            .map(|f| self.row(f, &take.values, &[], &[]));
 
         Ok(NewSetupView {
-            take_id,
+            take_id: Some(take_id),
+            picture: take.slate.picture.clone(),
             proposed: sheet.propose_setup(take_id)?,
-            fields: self.rows(Level::NewSetup, &empty, &[], &[]),
-            lens,
+            fields: self.rows(Level::NewSetup, &Values::new(), (&[], &[]), self.today()),
+            lens: self.lens_row(&take.values),
         })
+    }
+
+    /// The same sheet for a day without a take: picture and setup are typed.
+    pub fn first_setup_view(&self, day: Uuid) -> Result<NewSetupView, ServiceError> {
+        self.sheet().day(day)?;
+
+        Ok(NewSetupView {
+            take_id: None,
+            picture: String::new(),
+            proposed: FIRST_SETUP.to_string(),
+            fields: self.rows(Level::NewSetup, &Values::new(), (&[], &[]), self.today()),
+            lens: self.lens_row(&Values::new()),
+        })
+    }
+
+    /// The take's lens field, for a quick change.
+    fn lens_row(&self, values: &Values) -> Option<FieldRow> {
+        self.sheet()
+            .template
+            .visible(Level::Take, values)
+            .into_iter()
+            .find(|f| f.kind == Kind::Lens)
+            .map(|f| self.row(f, values, (&[], &[]), self.today()))
+    }
+
+    /// The date a time input starts with (a rule of `vfx`); see `default_date`.
+    fn default_on(&self, own: Option<&Stamp>, day: Date) -> Date {
+        default_date(own, day, &self.now())
+    }
+
+    /// The date of the moment of the call: a take being made now.
+    fn today(&self) -> Date {
+        self.now().local().date()
     }
 
     pub fn splat_view(&self, id: Uuid) -> Result<SplatView, ServiceError> {
         let sheet = self.sheet();
         let splat = sheet.splat(id)?;
         let gaps = sheet.gaps(Target::Splat(id))?;
+        let date = self.default_on(splat.time.as_ref(), sheet.day(splat.day_id)?.date);
 
         Ok(SplatView {
             id,
@@ -228,7 +286,8 @@ impl Session {
             room: splat.room.clone(),
             light: splat.light.clone(),
             time: splat.time.map(|t| t.to_string()),
-            fields: self.rows(Level::Splat, &splat.values, &[], &gaps),
+            default_date: date.to_string(),
+            fields: self.rows(Level::Splat, &splat.values, (&[], &gaps), date),
             incomplete: !gaps.is_empty(),
         })
     }

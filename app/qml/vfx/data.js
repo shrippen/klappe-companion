@@ -1,0 +1,92 @@
+.pragma library
+
+// Helpers for the pages: reading the bridge's JSON and turning typed text into values to save.
+// No rule lives here: what is open, carried or warned about comes from the bridge.
+
+// A text is saved at most this long after the last keystroke (NF-02).
+var SAVE_DELAY_MS = 500
+var CLOCK_FROM = 11
+var CLOCK_TO = 16
+var CLOCK_PATTERN = /^([01]?\d|2[0-3]):[0-5]\d$/
+var KIND_NAMES = ["check", "yes_no", "text", "number", "choice", "lens", "time"]
+var LEVEL_NAMES = ["day", "take", "new_setup", "splat"]
+
+function parse(text) {
+    return text ? JSON.parse(text) : null
+}
+
+// A number for display; a comma in German (NF-07), "" for no value.
+function show(value, language) {
+    if (value === null || value === undefined) {
+        return ""
+    }
+    const text = String(value)
+    return language === "de" ? text.replace(".", ",") : text
+}
+
+// The number a text means (comma or point): null for empty, undefined when it is no number.
+function toNumber(text) {
+    const clean = text.trim().replace(",", ".")
+    if (clean === "") {
+        return null
+    }
+    const number = Number(clean)
+    return isNaN(number) ? undefined : number
+}
+
+// "21:30" of "2026-12-03T21:30:00+01:00".
+function clock(stamp) {
+    return stamp ? stamp.substring(CLOCK_FROM, CLOCK_TO) : ""
+}
+
+// A typed time is a time of day, "9:05" or "21:30".
+function validClock(text) {
+    return CLOCK_PATTERN.test(text)
+}
+
+// "9:05" -> "09:05", the form the bridge takes.
+function padClock(text) {
+    return text.length === 4 ? "0" + text : text
+}
+
+// The names of a choice's values for editing: "Band, Gravur".
+function choicesText(options) {
+    return options.map(o => o.value).join(", ")
+}
+
+// "Band, Gravur" -> ["Band", "Gravur"]
+function toChoices(text) {
+    return text.split(",").map(t => t.trim()).filter(t => t !== "")
+}
+
+// A catalogue text with %1, %2 ... replaced by the given values.
+function fill(template, values) {
+    return values.reduce((text, value, i) => text.replace("%" + (i + 1), value), template)
+}
+
+// "2026-12-03" of "2026-12-03T21:30:00+01:00".
+function dateOf(stamp) {
+    return stamp ? stamp.substring(0, 10) : ""
+}
+
+// "03.12." of "2026-12-03", in the order of `format` (the catalogue's "%1.%2." has day, month).
+function dayMonth(date, format) {
+    return date ? fill(format, [date.substring(8, 10), date.substring(5, 7)]) : ""
+}
+
+// The date n days before or after "2026-12-03".
+function addDays(date, n) {
+    const day = new Date(date + "T12:00:00Z")
+    day.setUTCDate(day.getUTCDate() + n)
+    return day.toISOString().substring(0, 10)
+}
+
+// A time as the bridge takes it: date and clock, "2026-12-03 21:30".
+function join(date, clock) {
+    return date + " " + clock
+}
+
+// The file name of a path.
+function baseName(path) {
+    return path.substring(path.lastIndexOf("/") + 1)
+}

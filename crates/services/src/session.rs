@@ -14,6 +14,7 @@ use serde_yaml_ng::Value;
 use crate::clock::Clock;
 use crate::error::ServiceError;
 use crate::i18n::{Catalogue, Language};
+use crate::prefs::{self, Prefs};
 
 /// Name of the sheet's document in the data folder.
 const DOC: &str = "vfx";
@@ -25,6 +26,7 @@ pub struct Session {
     sheet: Sheet,
     clock: Box<dyn Clock>,
     catalogue: Catalogue,
+    pub(crate) prefs: Prefs,
 }
 
 impl Session {
@@ -43,11 +45,19 @@ impl Session {
             store.save(DOC, &sheet)?;
         }
 
+        // The person's choices are not worth a failed start: unreadable ones give the defaults.
+        let prefs = store.load(prefs::DOC).unwrap_or_else(|e| {
+            eprintln!("prefs.yaml unreadable, using the defaults: {e}");
+            None
+        });
+        let prefs = prefs.unwrap_or_default();
+
         Ok(Self {
             store,
             sheet,
             clock,
             catalogue: Catalogue::new(lang)?,
+            prefs,
         })
     }
 
@@ -67,6 +77,10 @@ impl Session {
 
     pub(crate) fn now(&self) -> Stamp {
         self.clock.now()
+    }
+
+    pub(crate) fn find_text(&self, key: &str) -> Option<&str> {
+        self.catalogue.find(key)
     }
 
     pub(crate) fn text<'a>(&'a self, key: &'a str) -> &'a str {

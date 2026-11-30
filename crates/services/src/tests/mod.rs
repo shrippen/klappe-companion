@@ -11,6 +11,7 @@ use crate::vfx::EntityKind;
 use crate::{Clock, Language, Session};
 
 mod catalogue;
+mod pages;
 mod session;
 mod transfer;
 mod views;

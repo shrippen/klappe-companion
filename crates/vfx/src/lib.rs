@@ -24,7 +24,8 @@ pub use model::{
     Day, Entity, Lens, Optics, Settings, SetupAnswers, Sheet, Slate, Splat, Take, SCHEMA,
 };
 pub use rules::{
-    EntityKind, FieldEdit, Gap, GapKind, LensEdit, LightWarning, Open, SplatEdit, Target,
+    default_date, EntityKind, FieldEdit, Gap, GapKind, LensEdit, LightWarning, Open, SplatEdit,
+    Target,
 };
 pub use stamp::Stamp;
 pub use template::{ChoiceOption, Field, FieldId, Kind, Label, Level, Template, Values};
