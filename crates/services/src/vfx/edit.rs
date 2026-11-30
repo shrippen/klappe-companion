@@ -14,6 +14,8 @@ use crate::session::Session;
 const CLOCK_LEN: usize = 5;
 /// The text that means the moment of the call.
 const NOW: &str = "now";
+/// Digits of a year.
+const YEAR_LEN: usize = 4;
 /// Length of `:SS`.
 const SECONDS_LEN: usize = 3;
 /// Where `HH:MM` sits in `2026-12-03T21:30:00+01:00`.
@@ -50,18 +52,32 @@ fn stamp(text: &str, base: Stamp, now: Stamp) -> Result<Stamp, ServiceError> {
     nearest.ok_or_else(|| VfxError::Time(text.to_string()).into())
 }
 
+/// A date as `2026-12-03` or in the German form `3.12.2026`.
+fn day_date(text: &str) -> Result<Date, ServiceError> {
+    let text = text.trim();
+    let iso = match text.split('.').collect::<Vec<_>>().as_slice() {
+        [day, month, year] if year.len() == YEAR_LEN => format!("{year}-{month:0>2}-{day:0>2}"),
+        _ => text.to_string(),
+    };
+
+    iso.parse()
+        .map_err(|_| VfxError::Time(text.to_string()).into())
+}
+
 fn clock(text: &str) -> Result<Time, ServiceError> {
     text.parse::<Time>()
         .map_err(|_| VfxError::Time(text.to_string()).into())
 }
 
-/// Noon of `date` in the offset of `now`: the base for a time typed as `HH:MM` when its entity
-/// has no time of its own; every time of that day is within 12 hours of it.
-fn on_date(date: Date, now: Stamp) -> Result<Stamp, ServiceError> {
-    let at = now.to_string();
+/// Noon of the day's date: the base for a time typed as `HH:MM` when its entity has no time of
+/// its own; every time of that day is within 12 hours of it. In the offset the day's first take
+/// was made in (the clock may read another one by now), else the offset of `now`.
+fn on_date(sheet: &Sheet, day: Uuid, now: Stamp) -> Result<Stamp, ServiceError> {
+    let first = sheet.takes_of(day).next().map_or(now, |t| t.time);
+    let at = first.to_string();
     let offset = at.get(CLOCK_AT.end + SECONDS_LEN..).unwrap_or_default();
 
-    Ok(format!("{date}T12:00:00{offset}").parse::<Stamp>()?)
+    Ok(format!("{}T12:00:00{offset}", sheet.day(day)?.date).parse::<Stamp>()?)
 }
 
 /// The base for a time typed as `HH:MM` into a field of this entity: noon of the entity's own
@@ -75,7 +91,7 @@ fn date_base(sheet: &Sheet, kind: EntityKind, id: Uuid, now: Stamp) -> Result<St
         EntityKind::Lens => return Ok(now),
     };
 
-    on_date(sheet.day(day)?.date, now)
+    on_date(sheet, day, now)
 }
 
 /// A page's value for a field; a time field also takes `HH:MM` and `now` (see `stamp`).
@@ -142,9 +158,9 @@ impl Session {
         self.edit(|sheet, now| Ok(sheet.add_day(name, now)))
     }
 
-    /// Name and date (`2026-12-03`) of a day.
+    /// Name and date (`2026-12-03` or `3.12.2026`) of a day.
     pub fn edit_day(&mut self, day: Uuid, name: &str, date: &str) -> Result<(), ServiceError> {
-        let date: Date = date.parse().map_err(|_| VfxError::Time(date.to_string()))?;
+        let date = day_date(date)?;
 
         self.edit(|sheet, now| Ok(sheet.edit_day(day, name, date, now)?))
     }

@@ -48,6 +48,13 @@ pub(super) fn next_error(call: Call, current: &str, failed: Option<&str>) -> Str
     }
 }
 
+/// Whether a call tells the pages it failed (the signal `failed`): every failed command does,
+/// also the same failure twice in a row, which the property `error` cannot show (it does not
+/// change). A view does not.
+pub(super) fn announces(call: Call, failed: Option<&str>) -> bool {
+    call == Call::Command && failed.is_some()
+}
+
 /// The key of the text a page shows for a failure: the services name theirs; a session that
 /// is not open has its own; what is left is a value from QML that does not fit (an id, JSON, a
 /// number), which is the input.
@@ -94,6 +101,9 @@ impl Vfx {
         }
         if next != current {
             self.as_mut().set_error(QString::from(next.as_str()));
+        }
+        if let Some((key, _)) = failed.filter(|f| announces(call, Some(f.0))) {
+            self.as_mut().failed(QString::from(key));
         }
 
         out
@@ -224,5 +234,13 @@ mod tests {
         assert_eq!(fail_key(&negative), "ui.error.input");
         assert_eq!(fail_key(&NotOpen), "ui.error.not_open");
         assert_eq!(fail_key(&input), "ui.error.input");
+    }
+
+    #[test]
+    fn a_failed_command_is_announced_every_time() {
+        assert!(announces(Call::Command, Some("ui.error.input")));
+        assert!(announces(Call::Command, Some("ui.error.input")));
+        assert!(!announces(Call::Command, None));
+        assert!(!announces(Call::View, Some("ui.error.input")));
     }
 }

@@ -43,6 +43,11 @@ pub(crate) mod qobject {
         #[qproperty(i32, revision)]
         type Vfx = super::VfxRust;
 
+        /// A command failed; its `ui.error.*` key. Sent for every failure, also the same
+        /// one twice in a row (the property `error` then does not change).
+        #[qsignal]
+        fn failed(self: Pin<&mut Vfx>, key: QString);
+
         #[qinvokable]
         fn open(self: Pin<&mut Vfx>, data_dir: &QString, outbox_dir: &QString) -> bool;
 

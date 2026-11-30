@@ -91,7 +91,8 @@ Kirigami.ApplicationWindow {
 
     Connections {
         target: Vfx
-        function onErrorChanged() {
+        // Every failed command, also the same one again: the message shows once more.
+        function onFailed(key) {
             root.errorSeen = false
         }
         // The English detail is for the log only.

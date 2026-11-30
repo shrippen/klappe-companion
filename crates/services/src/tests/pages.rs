@@ -488,3 +488,37 @@ fn a_take_time_field_answered_on_the_sheet_is_read_on_the_day_too() {
         Some(json!("2026-12-03T08:00:00+01:00"))
     );
 }
+
+#[test]
+fn a_time_field_of_a_day_is_read_in_the_offset_of_the_days_takes() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, _) = with_take(&dir);
+    let field = session
+        .add_field(Level::Day, "Ende", field_kind("time").unwrap())
+        .unwrap();
+    drop(session);
+
+    // The clock now reads another offset (daylight saving, a trip); the day's takes were +01:00.
+    let mut later = open_at(dir.path(), "2026-12-03T22:00:00+02:00");
+    set(&mut later, EntityKind::Day, day, &field, json!("21:00"));
+
+    let fields = later.day_fields(day).unwrap();
+    assert_eq!(
+        row(&fields, &field).value,
+        Some(json!("2026-12-03T21:00:00+01:00"))
+    );
+}
+
+#[test]
+fn a_date_of_a_day_is_taken_in_the_german_form_too() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, _) = with_take(&dir);
+
+    session.edit_day(day, "DT05", "04.12.2026").unwrap();
+    assert_eq!(session.day_view(day).unwrap().date, "2026-12-04");
+
+    session.edit_day(day, "DT05", "2026-12-05").unwrap();
+    assert_eq!(session.day_view(day).unwrap().date, "2026-12-05");
+    assert!(session.edit_day(day, "DT05", "4.12.").is_err());
+    assert!(session.edit_day(day, "DT05", "31.02.2026").is_err());
+}

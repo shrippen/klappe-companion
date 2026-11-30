@@ -65,13 +65,13 @@ VfxPage {
                 row: ({ label: page.tr("ui.day.name"), value: page.day ? page.day.name : "" })
                 onCommit: value => Vfx.editDay(page.start.shownDay, value ?? "", page.day.date)
             }
-            // The date is saved when the field is left, and only as a whole date.
+            // The date is saved when the field is left; the services read 2026-12-03 and 3.12.2026.
             TextCell {
                 Layout.fillWidth: true
                 live: false
                 row: ({ label: page.tr("ui.day.date"), value: page.day ? page.day.date : "" })
                 onCommit: value => {
-                    if (Data.validDate(value ?? "")) {
+                    if (value) {
                         Vfx.editDay(page.start.shownDay, page.day.name, value)
                     }
                 }
