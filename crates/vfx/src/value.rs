@@ -289,17 +289,26 @@ impl Values {
     }
 
     /// The same values under other ids: `field` names the id a field's value goes under,
-    /// `lens` the lens a lens value names. Values landing on one id join, the later change
+    /// `lens` the lens a lens value names, `filter` each filter a filters value names. Values landing on one id join, the later change
     /// wins.
     pub(crate) fn remap(
         &self,
         field: impl Fn(&FieldId) -> FieldId,
         lens: impl Fn(Uuid) -> Uuid,
+        filter: impl Fn(Uuid) -> Uuid,
     ) -> Values {
         let mut out: BTreeMap<FieldId, Reg<Option<Value>>> = BTreeMap::new();
         for (id, reg) in &self.0 {
             let value = reg.v.as_ref().map(|v| match v {
                 Value::Lens(l) => Value::Lens(lens(*l)),
+                Value::Filters(list) => Value::Filters(
+                    list.iter()
+                        .map(|u| FilterUse {
+                            filter: filter(u.filter),
+                            strength: u.strength.clone(),
+                        })
+                        .collect(),
+                ),
                 other => other.clone(),
             });
             let moved = Reg::new(value, reg.at);

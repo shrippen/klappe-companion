@@ -103,7 +103,5 @@ A change that needs more places than listed is a finding for the audit.
 - A project keeps the standard template it was made with: fields, units, suggestions or filters
   added to the standard later (distometer, filter) reach only new projects; no migration before
   the first release.
-- Joining projects keeps filters of the same name apart (two "ND"), though LF-48 asks to unite
-  them with the strengths of both.
 - `services/` does not write into a Klappe project yet (`src/vfx/klappe.rs` and Klappe's
   crates as dependencies are missing).

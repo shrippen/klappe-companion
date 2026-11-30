@@ -526,7 +526,7 @@ fn a_deleted_filter_comes_back_from_the_trash_with_its_values() {
 }
 
 #[test]
-fn joined_projects_keep_the_filters_of_every_project() {
+fn joined_projects_keep_one_filter_per_name_and_every_other() {
     let mut a = Sheet::new("Mythos", at(STAMP_A));
     let mut b = Sheet::new("Mythos", at(STAMP_A));
     let streak = b.add_filter("Streak", at(STAMP_A)).unwrap();
@@ -537,8 +537,8 @@ fn joined_projects_keep_the_filters_of_every_project() {
 
     assert_eq!(read.len(), 1);
     let ids: Vec<Uuid> = read[0].filters.iter().map(|f| f.id).collect();
-    assert!(ids.contains(&streak) && ids.contains(&nd_b));
-    assert_eq!(ids.len(), a.filters.len() + b.filters.len());
+    assert!(ids.contains(&streak) && !ids.contains(&nd_b));
+    assert_eq!(ids.len(), a.filters.len() + 1);
 }
 
 #[test]

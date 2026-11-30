@@ -15,6 +15,7 @@ mod export;
 mod fields;
 mod filters;
 mod join_days;
+mod join_filters;
 mod join_projects;
 mod keys;
 mod merge;
