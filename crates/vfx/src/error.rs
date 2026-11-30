@@ -23,6 +23,8 @@ pub enum VfxError {
     Mark(String),
     #[error("no field {0:?} for this entity")]
     UnknownField(String),
+    #[error("a name cannot be empty")]
+    EmptyName,
     #[error("the picture takes letters and digits, the setup digits only")]
     BadSlate,
     #[error("the value does not fit field {0:?}")]

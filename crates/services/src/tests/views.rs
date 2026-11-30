@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use super::*;
-use crate::vfx::{FieldEdit, Kind, Level};
+use crate::vfx::{FieldEdit, ImportMode, Kind, Level};
 
 /// A take with the 6.1 values; a second take of the same setup after it.
 fn filled(dir: &TempDir) -> (Session, Uuid, Uuid, Uuid) {
@@ -386,4 +386,24 @@ fn a_slate_is_stored_in_capitals_and_without_leading_zero() {
         ("12A", "4")
     );
     assert!(session.set_slate(take, "12", "4A", 2).is_err());
+}
+
+#[test]
+fn a_twin_splat_number_is_warned_on_the_splat() {
+    let (dir_a, dir_b) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let (mut a, mut b) = (open(&dir_a), open_bare(dir_b.path(), NOW));
+    let day = a.add_day("DT05").unwrap().id();
+    super::transfer::hand_over(&a, &dir_a, &dir_b, "first.json");
+    b.import("first.json", ImportMode::Merge).unwrap();
+    let splat_a = a.add_splat(day).unwrap();
+    let splat_b = b.add_splat(day).unwrap();
+    super::transfer::hand_over(&b, &dir_b, &dir_a, "from-b.json");
+    a.import("from-b.json", ImportMode::Merge).unwrap();
+
+    for splat in [splat_a, splat_b] {
+        let view = a.splat_view(splat).unwrap();
+
+        assert_eq!(view.warnings.len(), 1, "{:?}", view.warnings);
+        assert!(view.warnings[0].contains("doppelt"));
+    }
 }

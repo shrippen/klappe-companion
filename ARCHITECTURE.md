@@ -23,7 +23,7 @@ the fields the project's template asks, and an export for the VFX pipeline. Such
 | `crates/bridge/` | The objects QML talks to (`Companion.Bridge`), a folder per module (`src/vfx/`). Thin: turns a call from QML into one call of `services/` and its answer into properties and lists. No rules, no files. |
 | `crates/services/` | The session, the one door for every page: opens the app's data and a Klappe project, hands out data ready to show, takes each edit, saves it at once, exports, imports, writes the sheet into a Klappe project. Holds all texts (`src/i18n/`, German and English). A folder per module (`src/vfx/`). |
 | `crates/vfx/` | The VFX data sheet without window, files or system: its data, the project's field template, its rules (next take and new setup carrying values over, what changed, completeness, the list of open points, warnings), the export formats as bytes (`take.yaml`, `splat.yaml`, `datenblatt.json`, `takes.csv`, the ZIP, later the PDF), backup and merge, joining entries of the same name (`joined/`: stored apart, read as one, edits written back), and reading older schema versions. |
-| `crates/store/` | The only block that reads or writes the app's own files: named YAML documents in the data folder, written atomically, and finished files in the outbox folder. Knows no module. |
+| `crates/store/` | The only block that reads or writes the app's own files: named YAML documents in the data folder, written atomically, the app's own safety copies (backup files in `<data>/auto/`, flat, never shared), and finished files in the outbox folder. Knows no module. |
 | Klappe's `klappe-model`, `klappe-store` | Klappe's project data and the only door to a Klappe project folder, used as they are (Git dependency on the Klappe repository), never copied. |
 | `scripts/` | Build and sync scripts. |
 
@@ -60,6 +60,9 @@ the fields the project's template asks, and an export for the VFX pipeline. Such
   Klappe's crates. Those never call each other; `services/` carries data between them.
 - Only `store/` touches the app's files, and only inside the two folders it was given at
   start. Only `klappe-store` touches a Klappe project folder. Module crates touch no file.
+- Safety copy: when the session opens (once a day) and before an import replaces the data,
+  `services/` has `store/` write a backup into `<data>/auto/`; the newest 7 are kept. A project
+  document that cannot be read is skipped, kept as it is, and named on the home page; an import that brings that project first moves the file aside into `auto/`.
 - Every accepted input is saved by the session at once; there is no save step in any layer
   above it.
 - Module crates stand side by side and do not depend on each other or on Klappe's crates.
@@ -97,14 +100,12 @@ A change that needs more places than listed is a finding for the audit.
 
 ## Known deviations
 
-- The trash keeps what was deleted for 14 days counted from the deletion mark, not from the
-  moment a merge brought it in (LF-63 asks for that); a replacing import keeps this device's
-  deleted projects but takes the deletion marks inside a project from the backup. The data of
-  a replaced device lie in the outbox as a backup file, not on the trash page.
+- Deleted entries are kept on the device for good; LF-63's purge after 14 days is not built (a
+  review found it could lose data of living takes and joined projects).
+- A replacing import keeps this device's deleted projects, but inside a project that is in the
+  backup the deletion marks come from the backup.
 - A project keeps the standard template it was made with: fields, units, suggestions or filters
   added to the standard later (distometer, filter) reach only new projects; no migration before
   the first release.
-- Joining projects keeps filters of the same name apart (two "ND"), though LF-48 asks to unite
-  them with the strengths of both.
 - `services/` does not write into a Klappe project yet (`src/vfx/klappe.rs` and Klappe's
   crates as dependencies are missing).

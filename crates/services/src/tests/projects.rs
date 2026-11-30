@@ -393,7 +393,7 @@ fn the_start_page_comes_up_fast_with_many_projects_and_takes() {
     for p in 0..5 {
         let mut sheet = Sheet::new(&format!("Projekt {p}"), now);
         for d in 0..5 {
-            let day = sheet.add_day(&format!("DT{d:02}"), now).id();
+            let day = sheet.add_day(&format!("DT{d:02}"), now).unwrap().id();
             for t in 1..=40 {
                 let slate = Slate {
                     picture: "1".into(),

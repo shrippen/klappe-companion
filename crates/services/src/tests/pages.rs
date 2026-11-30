@@ -242,7 +242,7 @@ fn a_new_setup_and_its_answers_are_made_and_saved_in_one_call() {
     let lens = session.add_lens("Sirui").unwrap();
     let answers = json!({"hdri": true, "lens": lens.to_string()});
 
-    let made = session.open_setup(take, "2", &answers).unwrap();
+    let made = session.open_setup(take, "12", "2", &answers).unwrap();
     drop(session);
 
     let again = open(&dir);
@@ -260,7 +260,7 @@ fn a_bad_answer_makes_no_take() {
     let (mut session, _, take) = with_take(&dir);
     let before = session.sheet().clone();
 
-    let made = session.open_setup(take, "2", &json!({"hdri": "maybe"}));
+    let made = session.open_setup(take, "12", "2", &json!({"hdri": "maybe"}));
 
     assert!(made.is_err());
     assert_eq!(session.sheet(), &before);
@@ -387,7 +387,7 @@ fn a_time_without_its_date_is_an_input_error() {
             .set_value(EntityKind::Take, take, &field, json!(bare))
             .is_err());
     }
-    let made = session.open_setup(take, "2", &json!({ field.clone(): "21:45" }));
+    let made = session.open_setup(take, "12", "2", &json!({ field.clone(): "21:45" }));
     assert!(made.is_err());
     assert_eq!(session.sheet(), &before);
 }
@@ -429,6 +429,7 @@ fn the_night_after_a_shooting_day_keeps_its_own_date_in_every_place() {
     let made = session
         .open_setup(
             take,
+            "12",
             "2",
             &json!({ setup_field.clone(): "04.12.2026 01:30" }),
         )
@@ -579,4 +580,29 @@ fn the_first_take_of_a_day_is_refused_when_the_day_has_takes() {
 
     assert!(matches!(made, Err(ServiceError::BadEdit(_))), "{made:?}");
     assert_eq!(session.sheet(), &before);
+}
+
+#[test]
+fn a_new_setup_in_a_new_picture_starts_at_take_1() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+
+    let made = session.open_setup(take, "13a", "7", &json!({})).unwrap();
+
+    let slate = session.take_view(made).unwrap().slate;
+    assert_eq!(
+        (slate.picture.as_str(), slate.setup.as_str(), slate.take),
+        ("13A", "7", 1)
+    );
+}
+
+#[test]
+fn the_setup_proposal_follows_the_typed_picture() {
+    let dir = TempDir::new().unwrap();
+    let (session, day, _) = with_take(&dir);
+
+    assert_eq!(session.setup_proposal(day, "12").unwrap(), "5");
+    assert_eq!(session.setup_proposal(day, " 12 ").unwrap(), "5");
+    assert_eq!(session.setup_proposal(day, "13").unwrap(), "1");
+    assert!(session.setup_proposal(Uuid::new_v4(), "12").is_err());
 }

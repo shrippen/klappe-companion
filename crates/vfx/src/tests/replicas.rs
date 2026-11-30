@@ -96,7 +96,7 @@ pub(super) fn join(a: &Sheet, b: &Sheet) -> Sheet {
 /// Device 9's sheet: day DT05 with take 12/4/1, one lens, and the user field "Notiz".
 pub(super) fn base() -> (Rep, Uuid, Uuid) {
     let mut rep = Rep::new(9, new_sheet("Mythos"));
-    let day = rep.edit(10, |s, now| s.add_day("DT05", now).id());
+    let day = rep.edit(10, |s, now| s.add_day("DT05", now).unwrap().id());
     let take = rep.take(20, day, slate("12", "4", 1));
 
     (rep, day, take)

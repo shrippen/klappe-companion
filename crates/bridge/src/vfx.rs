@@ -81,6 +81,9 @@ pub(crate) mod qobject {
         #[cxx_name = "firstSetupView"]
         fn first_setup_view(self: Pin<&mut Vfx>, day_id: &QString) -> QString;
         #[qinvokable]
+        #[cxx_name = "setupProposal"]
+        fn setup_proposal(self: Pin<&mut Vfx>, day_id: &QString, picture: &QString) -> QString;
+        #[qinvokable]
         #[cxx_name = "splatView"]
         fn splat_view(self: Pin<&mut Vfx>, splat_id: &QString) -> QString;
         #[qinvokable]
@@ -138,6 +141,7 @@ pub(crate) mod qobject {
         fn new_setup(
             self: Pin<&mut Vfx>,
             take_id: &QString,
+            picture: &QString,
             setup: &QString,
             answers_json: &QString,
         ) -> QString;
@@ -173,6 +177,9 @@ pub(crate) mod qobject {
             kind: &QString,
             key: &QString,
         ) -> bool;
+        #[qinvokable]
+        #[cxx_name = "mergeCopy"]
+        fn merge_copy(self: Pin<&mut Vfx>, name: &QString) -> bool;
         #[qinvokable]
         #[cxx_name = "openProject"]
         fn open_project(self: Pin<&mut Vfx>, project_id: &QString) -> bool;

@@ -1,22 +1,20 @@
-//! The trash page, restoring and the purge (LF-63).
+//! The trash page, restoring (LF-63).
 //!
 //! ```text
 //! delete  -> Removed {project, kind, key}     the page shows "Rückgängig" with it
-//! page    -> trash_view()                     deleted entries of the last 14 days, newest first
+//! page    -> trash_view()                     every deleted entry, newest first
 //! restore -> restore(project, kind, key)      an edit with a mark; saved at once
-//! open    -> purge_all()                      older deletions lose their data on this device
 //! ```
 
 use std::cmp::Reverse;
 
-use companion_store::Store;
-use companion_vfx::{EntityKind, Sheet, Stamp, TrashKind, TRASH_KEEP_SECS};
+use companion_vfx::{EntityKind, Stamp, TrashKind};
 use jiff::Timestamp;
 use serde::Serialize;
 use uuid::Uuid;
 
 use crate::error::ServiceError;
-use crate::session::{doc_name, Session};
+use crate::session::Session;
 
 /// What a delete took away: enough to put it back (the "Rückgängig" of the page).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -40,9 +38,19 @@ pub struct TrashItem {
     pub deleted: String,
 }
 
+/// A safety copy of the device's data (the app's `auto/` folder).
+#[derive(Debug, Serialize)]
+pub struct SafetyCopy {
+    pub name: String,
+    /// When it was made: `2026-12-03 21:30:00`.
+    pub at: String,
+}
+
 #[derive(Debug, Serialize)]
 pub struct TrashView {
     pub items: Vec<TrashItem>,
+    /// The safety copies, the newest first; one is made before every replacing import.
+    pub copies: Vec<SafetyCopy>,
 }
 
 /// The trash kind of what the pages delete; the answers of a setup are only emptied.
@@ -67,15 +75,13 @@ impl Session {
         }
     }
 
-    /// The deleted entries of all projects that are not older than the keeping time, the
-    /// newest deletion first.
+    /// Every deleted entry of all projects, the newest deletion first.
     pub fn trash_view(&self) -> TrashView {
         let now = self.now();
-        let since = now.timestamp().as_second() - TRASH_KEEP_SECS;
 
         let mut found = Vec::new();
         for sheet in self.view() {
-            for entry in sheet.trash(since) {
+            for entry in sheet.trash() {
                 found.push((sheet, entry));
             }
         }
@@ -98,7 +104,10 @@ impl Session {
             })
             .collect();
 
-        TrashView { items }
+        TrashView {
+            items,
+            copies: self.safety_copies(),
+        }
     }
 
     /// Takes a deleted entry of the project back and saves it. A project comes back as the
@@ -118,25 +127,5 @@ impl Session {
         self.note_use(project, None);
 
         Ok(())
-    }
-}
-
-/// Removes the data of what was deleted longer ago than the keeping time (LF-63), in every
-/// project, and writes the ones that changed. A project that cannot be written stays as it
-/// was: the purge is retried at the next start.
-pub(crate) fn purge_all(store: &Store, sheets: &mut [Sheet], now: Stamp) {
-    let before = now.timestamp().as_second() - TRASH_KEEP_SECS;
-
-    for sheet in sheets {
-        let mut next = sheet.clone();
-        next.purge(before);
-        if next == *sheet {
-            continue;
-        }
-
-        match store.save(&doc_name(next.id), &next) {
-            Ok(()) => *sheet = next,
-            Err(e) => eprintln!("purge of {} not written: {e}", sheet.id),
-        }
     }
 }

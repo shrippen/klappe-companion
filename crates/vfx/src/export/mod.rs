@@ -19,6 +19,7 @@ pub use take_yaml::{drehtag_yaml, splat_yaml, take_yaml};
 /// Used when a name is empty.
 const FALLBACK_NAME: &str = "x";
 const FALLBACK_DAY: &str = "Drehtag";
+const FALLBACK_PROJECT: &str = "Projekt";
 
 /// One path part: letters, digits, `-`, `_`, `.` and spaces stay, the rest becomes `_`
 /// (`Saal:Nacht` is `Saal_Nacht`); never empty, never starts with a dot.
@@ -42,9 +43,19 @@ fn safe_name(name: &str, fallback: &str) -> String {
     kept.to_string()
 }
 
-/// The day's folder in the ZIP and the file stem of the ZIP.
+/// The day's folder in the ZIP.
 pub fn day_folder(day: &Day) -> String {
     safe_name(&day.name.v, FALLBACK_DAY)
+}
+
+/// The file stem of the day's ZIP in the outbox: `<Projekt>_<Drehtag>`, so equal day names
+/// in two projects do not overwrite each other.
+pub fn day_zip_stem(project: &str, day: &Day) -> String {
+    format!(
+        "{}_{}",
+        safe_name(project, FALLBACK_PROJECT),
+        day_folder(day)
+    )
 }
 
 /// The ZIP of a day, the tree of LF-60:

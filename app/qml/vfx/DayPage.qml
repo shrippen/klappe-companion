@@ -108,6 +108,7 @@ VfxPage {
                         page.start.takeId = ""
                         page.start.splatId = ""
                     })
+                    page.start.openTab(0)
                     page.leave()
                 }
 

@@ -8,7 +8,8 @@ import "data.js" as Data
 // "Neue Einstellung" (Entwurf A3): a sheet over the take screen. The setup number is proposed,
 // the questions of the level (HDRI?) are answered big, the lens can be changed at once. Nothing
 // is made until "Zum Take": then the take, the answers and the lens are saved together. For a day
-// without a take the sheet asks for picture and setup as well (LF-02).
+// without a take the sheet asks for picture and setup as well (LF-02); from a take the picture
+// can be changed for a new scene.
 Item {
     id: sheet
 
@@ -19,6 +20,8 @@ Item {
     // The answers and the lens chosen on the sheet, by field id.
     property var pending: ({})
     property var view: null
+    // The setup was typed by the person: the proposal for the picture leaves it alone.
+    property bool setupTyped: false
 
     signal closed()
 
@@ -48,7 +51,16 @@ Item {
         sheet.fill()
     }
 
+    // The setup follows the picture typed (a rule of the services) until the person types it.
+    function propose() {
+        if (sheet.setupTyped || !sheet.view) {
+            return
+        }
+        setup.text = Data.parse(Vfx.setupProposal(sheet.start.shownDay, picture.text))
+    }
+
     function begin() {
+        sheet.setupTyped = false
         sheet.pending = ({})
         sheet.reread()
         if (sheet.view) {
@@ -70,7 +82,7 @@ Item {
         let made = ""
         sheet.start.change(() => {
             made = sheet.takeId !== ""
-                ? Vfx.newSetup(sheet.takeId, setupName, answers)
+                ? Vfx.newSetup(sheet.takeId, picture.text.trim(), setupName, answers)
                 : Vfx.firstTake(sheet.start.shownDay, picture.text.trim(), setupName, answers)
             if (made !== "") {
                 sheet.start.takeId = made
@@ -171,7 +183,7 @@ Item {
                     }
                 }
 
-                // Picture, setup, take. Picture is fixed when it goes on from a take.
+                // Picture, setup, take. Picture is the take's; a new scene types another.
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: KanteStyle.unit(8)
@@ -189,7 +201,6 @@ Item {
                             id: picture
 
                             Layout.fillWidth: true
-                            readOnly: sheet.takeId !== ""
                             background: Rectangle {
                                 color: KanteStyle.sunkenColor
                                 border.width: 1
@@ -201,6 +212,7 @@ Item {
                             inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhPreferUppercase
                             validator: RegularExpressionValidator { regularExpression: /^[A-Za-z0-9]*$/ }
                             EnterKey.type: Qt.EnterKeyNext
+                            onTextEdited: sheet.propose()
                             onAccepted: setup.forceActiveFocus()
                             Accessible.name: sheet.tr("ui.slate.picture")
                         }
@@ -228,6 +240,7 @@ Item {
                             font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 2.4)
                             inputMethodHints: Qt.ImhDigitsOnly
                             validator: RegularExpressionValidator { regularExpression: /^[0-9]*$/ }
+                            onTextEdited: sheet.setupTyped = true
                             EnterKey.type: Qt.EnterKeyDone
                             onAccepted: {
                                 setup.focus = false

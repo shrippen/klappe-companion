@@ -26,9 +26,9 @@ fn names_are_the_same_without_edge_spaces_and_case() {
 #[test]
 fn a_day_of_a_name_in_use_is_not_added_but_offered() {
     let mut sheet = new_sheet("P");
-    let first = sheet.add_day("DT05", at(STAMP_A));
+    let first = sheet.add_day("DT05", at(STAMP_A)).unwrap();
 
-    let again = sheet.add_day("  dt05", at(STAMP_A));
+    let again = sheet.add_day("  dt05", at(STAMP_A)).unwrap();
 
     assert!(first.is_new());
     assert_eq!(again, Added::Existing(first.id()));
@@ -39,21 +39,21 @@ fn a_day_of_a_name_in_use_is_not_added_but_offered() {
 #[test]
 fn the_name_of_a_deleted_day_is_free_and_another_project_does_not_count() {
     let mut sheet = new_sheet("P");
-    let old = sheet.add_day("DT05", at(STAMP_A)).id();
+    let old = sheet.add_day("DT05", at(STAMP_A)).unwrap().id();
     sheet.remove(EntityKind::Day, old, at(STAMP_A)).unwrap();
 
-    let again = sheet.add_day("DT05", at(STAMP_A));
+    let again = sheet.add_day("DT05", at(STAMP_A)).unwrap();
     let mut other = new_sheet("Q");
 
     assert!(again.is_new());
-    assert!(other.add_day("DT05", at(STAMP_A)).is_new());
+    assert!(other.add_day("DT05", at(STAMP_A)).unwrap().is_new());
 }
 
 #[test]
 fn a_name_is_stored_without_edge_spaces() {
     let mut sheet = new_sheet("P");
 
-    sheet.add_day("  DT05 ", at(STAMP_A));
+    sheet.add_day("  DT05 ", at(STAMP_A)).unwrap();
 
     assert_eq!(sheet.days[0].name.v, "DT05");
 }
@@ -91,7 +91,7 @@ fn a_deleted_project_stays_while_the_other_device_made_a_day_in_it() {
     let (mut a, mut b) = (a0.fork(1), a0.fork(2));
 
     a.edit(30, |s, now| s.remove_project(now));
-    let day = b.edit(40, |s, now| s.add_day("DT06", now).id());
+    let day = b.edit(40, |s, now| s.add_day("DT06", now).unwrap().id());
     let merged = join(&a.sheet, &b.sheet);
 
     assert!(merged.shown());
@@ -147,9 +147,9 @@ fn three_devices() -> [Vec<Sheet>; 3] {
     let r = new_sheet("R");
 
     let mut a = Rep::new(1, q.clone());
-    a.edit(10, |s, now| s.add_day("DT01", now));
+    a.edit(10, |s, now| s.add_day("DT01", now).unwrap());
     let mut b = Rep::new(2, q);
-    b.edit(11, |s, now| s.add_day("DT02", now));
+    b.edit(11, |s, now| s.add_day("DT02", now).unwrap());
     let mut c = Rep::new(3, p.clone());
     c.edit(12, |s, now| s.remove_project(now));
 
@@ -213,4 +213,27 @@ fn a_new_project_is_above_nothing_and_its_marks_count_in_high() {
     sheet.remove_project(later);
 
     assert_eq!(sheet.high(), later.mark);
+}
+
+#[test]
+fn an_empty_name_is_refused_for_days_and_projects() {
+    let mut sheet = new_sheet("P");
+    let day = sheet.add_day("DT05", at(STAMP_A)).unwrap().id();
+
+    assert!(matches!(
+        sheet.add_day("  ", at(STAMP_A)),
+        Err(VfxError::EmptyName)
+    ));
+    assert!(matches!(
+        sheet.edit_day(day, " \t", date(2026, 12, 3), at(STAMP_A)),
+        Err(VfxError::EmptyName)
+    ));
+    assert!(matches!(
+        sheet.rename("", at(STAMP_A)),
+        Err(VfxError::EmptyName)
+    ));
+
+    assert_eq!(sheet.days.len(), 1);
+    assert_eq!(sheet.days[0].name.v, "DT05");
+    assert_eq!(sheet.project.v, "P");
 }

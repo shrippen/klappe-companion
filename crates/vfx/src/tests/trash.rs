@@ -6,7 +6,7 @@ use super::*;
 #[test]
 fn a_deletes_an_empty_day_b_made_takes_on_it_the_day_stays() {
     let mut a0 = Rep::new(9, new_sheet("P"));
-    let day = a0.edit(10, |s, now| s.add_day("DT05", now).id());
+    let day = a0.edit(10, |s, now| s.add_day("DT05", now).unwrap().id());
     let (mut a, mut b) = (a0.fork(1), a0.fork(2));
 
     a.edit(30, |s, now| s.remove(EntityKind::Day, day, now).unwrap());
@@ -184,13 +184,6 @@ fn deleting_a_day_again_works_while_it_is_shown_only_by_takes_it_did_not_know() 
     assert!(merged.sheet.take(unknown).is_err());
 }
 
-/// Seconds after the scenario start that count as "long ago" for a purge.
-const KEEP: i64 = TRASH_KEEP_SECS;
-
-fn cutoff(secs: i64) -> i64 {
-    WALL + secs
-}
-
 #[test]
 fn restore_brings_back_every_kind_with_a_later_mark() {
     let (mut a, day, take) = base();
@@ -209,7 +202,7 @@ fn restore_brings_back_every_kind_with_a_later_mark() {
         s.remove(EntityKind::Filter, filter, now).unwrap();
         s.remove_field(&field, now).unwrap();
     });
-    assert_eq!(a.sheet.trash(0).len(), 5);
+    assert_eq!(a.sheet.trash().len(), 5);
 
     for (kind, key) in [
         (TrashKind::Take, take.to_string()),
@@ -221,7 +214,7 @@ fn restore_brings_back_every_kind_with_a_later_mark() {
         a.edit(40, |s, now| s.restore(kind, &key, now).unwrap());
     }
 
-    assert!(a.sheet.trash(0).is_empty());
+    assert!(a.sheet.trash().is_empty());
     assert!(a.sheet.take(take).is_ok());
     assert!(a.sheet.splat(splat).is_ok());
     assert!(a.sheet.lens(lens).is_ok());
@@ -234,10 +227,10 @@ fn restore_brings_back_every_kind_with_a_later_mark() {
 
     // Project: restored with its days, which went along.
     let mut p = Rep::new(3, new_sheet("P"));
-    let pday = p.edit(10, |s, now| s.add_day("DT01", now).id());
+    let pday = p.edit(10, |s, now| s.add_day("DT01", now).unwrap().id());
     p.edit(20, |s, now| s.remove_project(now));
     assert!(!p.sheet.shown());
-    assert_eq!(p.sheet.trash(0).len(), 1);
+    assert_eq!(p.sheet.trash().len(), 1);
     let key = p.sheet.id.to_string();
     p.edit(30, |s, now| {
         s.restore(TrashKind::Project, &key, now).unwrap()
@@ -282,7 +275,7 @@ fn restoring_a_take_of_a_deleted_day_restores_the_day_but_not_its_other_takes() 
     a.edit(40, |s, now| s.remove(EntityKind::Day, day, now).unwrap());
 
     // The take deleted with the day is no entry of its own; the one deleted before is.
-    let kinds: Vec<_> = a.sheet.trash(0).iter().map(|e| e.kind).collect();
+    let kinds: Vec<_> = a.sheet.trash().iter().map(|e| e.kind).collect();
     assert_eq!(kinds.len(), 2, "{kinds:?}");
     assert!(kinds.contains(&TrashKind::Day) && kinds.contains(&TrashKind::Take));
 
@@ -294,8 +287,8 @@ fn restoring_a_take_of_a_deleted_day_restores_the_day_but_not_its_other_takes() 
     assert!(a.sheet.take(early).is_ok());
     assert!(a.sheet.take(late).is_err());
     // The one that went with the day is an entry of its own now.
-    assert_eq!(a.sheet.trash(0).len(), 1);
-    assert_eq!(a.sheet.trash(0)[0].key, late.to_string());
+    assert_eq!(a.sheet.trash().len(), 1);
+    assert_eq!(a.sheet.trash()[0].key, late.to_string());
 }
 
 #[test]
@@ -314,26 +307,24 @@ fn restoring_a_day_brings_back_the_takes_deleted_with_it_only() {
     assert!(a.sheet.take(late).is_ok());
     assert!(a.sheet.splat(splat).is_ok());
     assert!(a.sheet.take(early).is_err());
-    assert_eq!(a.sheet.trash(0).len(), 1);
+    assert_eq!(a.sheet.trash().len(), 1);
 }
 
 #[test]
-fn the_trash_lists_only_what_is_deleted_and_not_older_than_asked() {
+fn the_trash_lists_every_deleted_entry_however_old() {
     let (mut a, day, take) = base();
     let other = a.take(21, day, slate("12", "4", 2));
     a.edit(30, |s, now| s.remove(EntityKind::Take, take, now).unwrap());
-    a.edit(5_000, |s, now| {
+    a.edit(50_000_000, |s, now| {
         s.remove(EntityKind::Take, other, now).unwrap()
     });
 
-    let all = a.sheet.trash(0);
-    let recent = a.sheet.trash(cutoff(4_000));
+    let all = a.sheet.trash();
 
     assert_eq!(all.len(), 2);
-    assert_eq!(recent.len(), 1);
-    assert_eq!(recent[0].key, other.to_string());
-    assert_eq!(recent[0].label, "12/4 T2");
-    assert_eq!(recent[0].day.as_deref(), Some("DT05"));
+    let second = all.iter().find(|e| e.key == other.to_string()).unwrap();
+    assert_eq!(second.label, "12/4 T2");
+    assert_eq!(second.day.as_deref(), Some("DT05"));
 }
 
 #[test]
@@ -348,126 +339,4 @@ fn restoring_what_is_not_deleted_is_an_error() {
     assert!(a
         .edit(31, |s, now| s.restore(TrashKind::Take, "no id", now))
         .is_err());
-}
-
-#[test]
-fn a_purge_removes_the_data_of_old_deletions_and_keeps_the_id_deleted() {
-    let (mut a, day, old) = base();
-    let young = a.take(21, day, slate("12", "4", 2));
-    a.put(22, EntityKind::Take, old, "iso", json!(800));
-    a.put(23, EntityKind::Take, young, "iso", json!(400));
-    a.edit(30, |s, now| s.remove(EntityKind::Take, old, now).unwrap());
-    a.edit(KEEP, |s, now| {
-        s.remove(EntityKind::Take, young, now).unwrap()
-    });
-
-    a.sheet.purge(cutoff(31 + 1));
-
-    let purged = a.sheet.takes.iter().find(|t| t.id == old).unwrap();
-    assert!(purged.is_deleted());
-    assert!(purged.values.is_empty());
-    assert!(purged.slate.v.picture.is_empty());
-    let kept = a.sheet.takes.iter().find(|t| t.id == young).unwrap();
-    assert_eq!(kept.values.get(&id("iso")), Some(&Value::Number(400.0)));
-    // Idempotent.
-    let once = a.sheet.clone();
-    a.sheet.purge(cutoff(31 + 1));
-    assert_eq!(a.sheet, once);
-}
-
-#[test]
-fn a_purge_removes_the_values_of_a_deleted_field_and_the_data_of_a_lens() {
-    let (mut a, _, take) = base();
-    let lens = a.edit(21, |s, now| s.add_lens("Nikkor", now));
-    let field = a.edit(22, |s, now| {
-        s.add_field(Level::Take, "Notiz", Kind::Text, now).unwrap()
-    });
-    a.put(23, EntityKind::Take, take, &field.0, json!("alt"));
-    a.edit(30, |s, now| {
-        s.remove(EntityKind::Lens, lens, now).unwrap();
-        s.remove_field(&field, now).unwrap();
-    });
-
-    a.sheet.purge(cutoff(1_000));
-
-    assert_eq!(a.take_value(take, &field.0), None);
-    let lens = a.sheet.lenses.iter().find(|l| l.id == lens).unwrap();
-    assert!(lens.is_deleted());
-    assert!(lens.spec.v.name.is_empty());
-    let field = a
-        .sheet
-        .template
-        .fields
-        .iter()
-        .find(|f| f.id == field)
-        .unwrap();
-    assert!(field.deleted.v.is_some());
-    assert_eq!(field.label, Label::Text(String::new()));
-}
-
-#[test]
-fn a_purge_leaves_a_day_that_is_shown_by_takes_the_deleter_did_not_know() {
-    let (a0, day, _) = base();
-    let (mut a, mut b) = (a0.fork(1), a0.fork(2));
-    a.edit(30, |s, now| s.remove(EntityKind::Day, day, now).unwrap());
-    let unknown = b.take(40, day, slate("12", "4", 2));
-    let mut merged = Rep::new(1, join(&a.sheet, &b.sheet));
-
-    merged.sheet.purge(cutoff(10_000));
-
-    assert_eq!(merged.sheet.day(day).unwrap().name.v, "DT05");
-    assert!(merged.sheet.take(unknown).is_ok());
-}
-
-#[test]
-fn a_purge_removes_a_deleted_project_but_not_one_that_is_shown() {
-    let mut p = Rep::new(3, new_sheet("Mythos"));
-    let day = p.edit(10, |s, now| s.add_day("DT01", now).id());
-    let take = p.take(11, day, slate("1", "1", 1));
-    p.edit(20, |s, now| s.remove_project(now));
-
-    p.sheet.purge(cutoff(10_000));
-
-    assert!(p.sheet.project.v.is_empty());
-    assert!(p.sheet.deleted.v.is_some());
-    assert!(p.sheet.takes.iter().any(|t| t.id == take && t.is_deleted()));
-    assert!(p.sheet.days[0].name.v.is_empty());
-}
-
-#[test]
-fn a_device_that_restored_later_brings_the_purged_data_back_in_a_merge() {
-    let (a0, _, take) = base();
-    let (mut a, mut b) = (a0.fork(1), a0.fork(2));
-    a.put(25, EntityKind::Take, take, "iso", json!(800));
-    b.sheet = a.sheet.clone();
-
-    // a deletes and purges; b deletes, restores (later) and still holds the data.
-    a.edit(30, |s, now| s.remove(EntityKind::Take, take, now).unwrap());
-    a.sheet.purge(cutoff(10_000));
-    b.edit(30, |s, now| s.remove(EntityKind::Take, take, now).unwrap());
-    b.edit(50, |s, now| {
-        s.restore(TrashKind::Take, &take.to_string(), now).unwrap()
-    });
-
-    let merged = join(&a.sheet, &b.sheet);
-
-    assert!(merged.take(take).is_ok());
-    assert_eq!(
-        merged.take(take).unwrap().values.get(&id("iso")),
-        Some(&Value::Number(800.0))
-    );
-    assert_eq!(merged.take(take).unwrap().slate.v, slate("12", "4", 1));
-}
-
-#[test]
-fn a_purged_entry_stays_deleted_when_an_older_copy_is_merged_in() {
-    let (a0, _, take) = base();
-    let (mut a, b) = (a0.fork(1), a0.fork(2));
-    a.edit(30, |s, now| s.remove(EntityKind::Take, take, now).unwrap());
-    a.sheet.purge(cutoff(10_000));
-
-    let merged = join(&a.sheet, &b.sheet);
-
-    assert!(merged.take(take).is_err());
-    assert!(merged.takes.iter().any(|t| t.id == take && t.is_deleted()));
 }

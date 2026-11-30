@@ -6,7 +6,7 @@
 //!             days:   P1 -> D3   the day used last, per project
 //! ```
 
-use companion_vfx::{find_project, Added, Reg, Sheet, TrashKind};
+use companion_vfx::{clean_name, find_project, Added, Sheet, TrashKind};
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -39,6 +39,8 @@ pub struct HomeView {
     pub resume: Option<Resume>,
     /// The projects, the one used last first.
     pub projects: Vec<ProjectItem>,
+    /// Documents that could not be read and were left untouched, shown as a notice.
+    pub unreadable: Vec<String>,
 }
 
 /// The shown days of a project, the newest first: by date, then by when they were made.
@@ -105,18 +107,23 @@ impl Session {
             })
         });
 
-        HomeView { resume, projects }
+        HomeView {
+            resume,
+            projects,
+            unreadable: self.unreadable().to_vec(),
+        }
     }
 
     /// A new project with the standard template and now the current one, or the project that
     /// already has the name (LF-04); that one is not opened.
     pub fn add_project(&mut self, name: &str) -> Result<Added, ServiceError> {
-        if let Some(sheet) = find_project(self.view(), name) {
+        let name = clean_name(name)?;
+        if let Some(sheet) = find_project(self.view(), &name) {
             return Ok(Added::Existing(sheet.id));
         }
 
         let now = self.next_now();
-        let sheet = Sheet::new(name.trim(), now);
+        let sheet = Sheet::new(&name, now);
         let id = sheet.id;
         self.push_sheet(sheet, now)?;
         self.set_current(Some(id));
@@ -129,13 +136,7 @@ impl Session {
     pub fn rename_project(&mut self, id: Uuid, name: &str) -> Result<(), ServiceError> {
         self.shown_project(id)?;
 
-        self.edit_in(id, |sheet, now| {
-            if sheet.project.v != name.trim() {
-                sheet.project = Reg::new(name.trim().to_string(), now.mark);
-            }
-
-            Ok(())
-        })
+        self.edit_in(id, |sheet, now| Ok(sheet.rename(name, now)?))
     }
 
     /// Deletes the project with its days; it stays in the data, hidden (LF-63).

@@ -59,13 +59,14 @@ impl Vfx {
     pub(super) fn new_setup(
         self: Pin<&mut Self>,
         take_id: &QString,
+        picture: &QString,
         setup: &QString,
         answers_json: &QString,
     ) -> QString {
         self.make(|s| {
-            let setup = setup.to_string();
+            let (picture, setup) = (picture.to_string(), setup.to_string());
 
-            Ok(s.open_setup(uuid(take_id)?, &setup, &json(answers_json)?)?)
+            Ok(s.open_setup(uuid(take_id)?, &picture, &setup, &json(answers_json)?)?)
         })
     }
 

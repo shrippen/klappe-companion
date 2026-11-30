@@ -19,6 +19,8 @@ Kirigami.Page {
     property string takeId: ""
     property string splatId: ""
     property int tab: 0
+    // The first view of a day was read: a day without a take then opens the sheet (LF-02).
+    property bool entered: false
 
     property var days: []
     // The shown day's view, null with no day.
@@ -88,6 +90,19 @@ Kirigami.Page {
         }
         start.refreshing = false
         start.panes[start.tab].refreshIfStale()
+        start.enter()
+    }
+
+    // Opened from "Weiter" or the project page: a day without a take starts with the sheet of
+    // its first, as the Takes tab and a new day do (LF-02).
+    function enter() {
+        if (start.entered || !start.day) {
+            return
+        }
+        start.entered = true
+        if (start.tab === 0 && start.day.take_count === 0) {
+            takePane.sheetOpen = true
+        }
     }
 
     // Another take or splat was picked (a chip, a jump): what was typed is saved for the old one

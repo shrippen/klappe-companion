@@ -1,14 +1,10 @@
-//! The trash: "Rückgängig", the page, restoring, the purge when the session opens, and the
+//! The trash: "Rückgängig", the page, restoring, and the
 //! trash area of a replacing import (LF-63).
 
 use companion_vfx::{Entity, TrashKind};
 
 use super::*;
 use crate::vfx::{ImportMode, Removed};
-
-const DAY_SECS: i64 = 24 * 60 * 60;
-const LATER_13_DAYS: &str = "2026-12-16T21:30:00+01:00";
-const LATER_15_DAYS: &str = "2026-12-18T21:30:00+01:00";
 
 fn removed(session: &Session, kind: TrashKind, key: impl ToString) -> Removed {
     Removed {
@@ -153,66 +149,73 @@ fn the_page_lists_the_newest_deletion_first() {
     assert_eq!(keys, [first.to_string(), second.to_string()]);
 }
 
-#[test]
-fn the_session_purges_what_was_deleted_14_days_ago_when_it_opens() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, _, take) = with_take(&dir);
-    set(&mut session, EntityKind::Take, take, "iso", json!(800));
-    session.delete(EntityKind::Take, take).unwrap();
-    drop(session);
-
-    // 13 days later it is still there, 15 days later the data are gone and the id is not.
-    let early = open_at(dir.path(), LATER_13_DAYS);
-    assert_eq!(early.trash_view().items.len(), 1);
-    assert!(!early.stored()[0].takes[0].values.is_empty());
-    drop(early);
-
-    let late = open_at(dir.path(), LATER_15_DAYS);
-    assert!(late.trash_view().items.is_empty());
-    let purged = &late.stored()[0].takes[0];
-    assert!(purged.is_deleted());
-    assert!(purged.values.is_empty());
-    drop(late);
-    // Written: a reopen finds it purged.
-    assert!(open_at(dir.path(), LATER_15_DAYS).stored()[0].takes[0]
-        .values
-        .is_empty());
-    assert_eq!(DAY_SECS * 14, companion_vfx::TRASH_KEEP_SECS);
-}
-
-#[test]
-fn a_replace_puts_the_old_data_into_the_outbox_and_keeps_deleted_projects() {
+/// B holds "Nur B" and a deleted "Weg"; A's backup holds "Nur A".
+fn replaced() -> (TempDir, Session) {
     let (dir_a, dir_b) = (TempDir::new().unwrap(), TempDir::new().unwrap());
     let mut a = open_bare(dir_a.path(), NOW);
     a.add_project("Nur A").unwrap();
     let backup = a.backup().unwrap();
-    std::fs::copy(&backup, dir_b.path().join("out").join("a.json")).unwrap_or_else(|_| {
-        std::fs::create_dir_all(dir_b.path().join("out")).unwrap();
-        std::fs::copy(&backup, dir_b.path().join("out").join("a.json")).unwrap()
-    });
+    std::fs::create_dir_all(dir_b.path().join("out")).unwrap();
+    std::fs::copy(&backup, dir_b.path().join("out").join("a.json")).unwrap();
 
     let mut b = open_bare(dir_b.path(), NOW);
     b.add_project("Nur B").unwrap();
     let gone = b.add_project("Weg").unwrap().id();
     b.remove_project(gone).unwrap();
-
     b.import("a.json", ImportMode::Replace).unwrap();
+
+    (dir_b, b)
+}
+
+#[test]
+fn a_replace_keeps_the_deleted_projects_of_the_device() {
+    let (_dir, b) = replaced();
 
     let names: Vec<_> = b.home_view().projects.into_iter().map(|p| p.name).collect();
     assert_eq!(names, ["Nur A"]);
-    // The deleted project stays in the trash of the device.
     assert_eq!(b.trash_view().items.len(), 1);
     assert_eq!(b.trash_view().items[0].label, "Weg");
+}
 
-    // What was replaced is in the outbox, as a backup that an import reads again.
-    let saved: Vec<_> = std::fs::read_dir(dir_b.path().join("out"))
-        .unwrap()
-        .map(|e| e.unwrap().file_name().to_str().unwrap().to_string())
-        .filter(|n| n.starts_with("klappe-companion-vor-ersetzen-"))
-        .collect();
-    assert_eq!(saved.len(), 1, "{saved:?}");
-    b.import(&saved[0], ImportMode::Merge).unwrap();
+#[test]
+fn the_page_lists_the_safety_copies_newest_first_with_their_time() {
+    let (dir, b) = replaced();
+    let auto = dir.path().join("data/auto");
+    std::fs::write(auto.join("auto-2026-12-01-081500.json"), "{}").unwrap();
+    std::fs::write(
+        auto.join("unreadable-project-x-2026-12-01-081500.yaml"),
+        "x",
+    )
+    .unwrap();
+
+    let copies = b.trash_view().copies;
+
+    // The one made before the replace (NOW), the old one; the unreadable file is no backup.
+    assert_eq!(copies.len(), 2, "{copies:?}");
+    assert_eq!(copies[0].name, "auto-2026-12-03-213000.json");
+    assert_eq!(copies[0].at, "2026-12-03 21:30:00");
+    assert_eq!(copies[1].at, "2026-12-01 08:15:00");
+}
+
+#[test]
+fn merging_the_safety_copy_brings_the_replaced_project_back() {
+    let (dir, mut b) = replaced();
+    let name = b.trash_view().copies[0].name.clone();
+
+    b.merge_copy(&name).unwrap();
+
     let mut names: Vec<_> = b.home_view().projects.into_iter().map(|p| p.name).collect();
     names.sort();
     assert_eq!(names, ["Nur A", "Nur B"]);
+    // The device's deleted project stays deleted.
+    assert_eq!(b.trash_view().items.len(), 1);
+    assert_eq!(open_at(dir.path(), NOW).home_view().projects.len(), 2);
+}
+
+#[test]
+fn only_a_listed_safety_copy_can_be_merged() {
+    let (_dir, mut b) = replaced();
+
+    assert!(b.merge_copy("../data/device.yaml").is_err());
+    assert!(b.merge_copy("auto-1999-01-01-000000.json").is_err());
 }

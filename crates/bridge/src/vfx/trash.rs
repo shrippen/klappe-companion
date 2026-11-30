@@ -73,7 +73,16 @@ impl Vfx {
         })
     }
 
-    /// `{"items": [...]}`, the newest deletion first.
+    /// Joins a safety copy into the data.
+    pub(super) fn merge_copy(self: Pin<&mut Self>, name: &QString) -> bool {
+        self.alter(|s| {
+            s.merge_copy(&name.to_string())?;
+
+            Ok(())
+        })
+    }
+
+    /// `{"items": [...], "copies": [...]}`, the newest deletion first.
     pub(super) fn trash_view(self: Pin<&mut Self>) -> QString {
         self.show(Call::View, |s| Ok(s.trash_view()))
     }

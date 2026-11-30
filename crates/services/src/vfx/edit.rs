@@ -147,7 +147,7 @@ impl Session {
     /// A new shooting day dated today, now the day used last; or the day that already has
     /// the name (LF-04), which is not opened.
     pub fn add_day(&mut self, name: &str) -> Result<Added, ServiceError> {
-        let added = self.edit(|sheet, now| Ok(sheet.add_day(name, now)))?;
+        let added = self.edit(|sheet, now| Ok(sheet.add_day(name, now)?))?;
         let Some(project) = self.current().filter(|_| added.is_new()) else {
             return Ok(added);
         };
@@ -187,17 +187,19 @@ impl Session {
         self.edit(|sheet, now| Ok(sheet.new_setup(take, setup, now)?))
     }
 
-    /// LF-20 in one call: take 1 of setup `setup`, with the answers given on the sheet
+    /// LF-20 in one call: take 1 of setup `setup` in `picture` (the sheet's, typed; a new scene
+    /// when it differs from the take's), with the answers given on the sheet
     /// (an object of field id to value; a take field goes to the take, a field of the level
     /// Neue Einstellung to the setup's answers). Saved once; a bad answer makes no take.
     pub fn open_setup(
         &mut self,
         take: Uuid,
+        picture: &str,
         setup: &str,
         answers: &Value,
     ) -> Result<Uuid, ServiceError> {
         self.edit(|sheet, now| {
-            let id = sheet.new_setup(take, setup, now)?;
+            let id = sheet.new_setup_in(take, picture, setup, now)?;
             put_answers(sheet, id, answers, now)?;
 
             Ok(id)
@@ -408,13 +410,7 @@ impl Session {
     }
 
     pub fn set_project(&mut self, name: &str) -> Result<(), ServiceError> {
-        self.edit(|sheet, now| {
-            if sheet.project.v != name {
-                sheet.project = Reg::new(name.to_string(), now.mark);
-            }
-
-            Ok(())
-        })
+        self.edit(|sheet, now| Ok(sheet.rename(name, now)?))
     }
 
     /// LF-32: the span in hours and the daylight window as `HH:MM`.
