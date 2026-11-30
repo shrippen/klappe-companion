@@ -181,3 +181,26 @@ fn a_filter_joins_the_living_twin_not_a_deleted_one() {
     assert_eq!(nds[0].id, fresh);
     assert!(nds[0].spec.v.strengths.contains(&"0.6".to_string()), "{n2}");
 }
+
+#[test]
+fn a_deleted_filter_of_the_younger_project_takes_no_twin() {
+    let mut t = two();
+    let n2 = nd_of(&t.b, t.p2);
+    t.b.edit(20, t.p2, |s, now| {
+        s.remove(EntityKind::Filter, n2, now).unwrap()
+    });
+    t.b.edit(21, t.p2, |s, now| s.add_filter("ND", now).unwrap());
+    let mut dev = t.a.merged(&t.b, 3);
+
+    dev.join_projects(50, t.p1, t.p2);
+    let flat = dev.flat(t.p1);
+
+    let nds: Vec<_> = flat
+        .live_filters()
+        .into_iter()
+        .filter(|f| f.spec.v.name == "ND")
+        .collect();
+    assert_eq!(nds.len(), 1);
+    assert_eq!(nds[0].id, nd_of(&t.a, t.p1));
+    assert!(nds[0].spec.v.strengths.contains(&"0.6".to_string()));
+}

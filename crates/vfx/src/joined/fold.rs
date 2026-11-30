@@ -125,7 +125,13 @@ fn twins<T: Entity>(
     for member in members {
         let mut used = BTreeSet::new();
         let mut fresh = Vec::new();
-        for item in list(member) {
+        // Living items take their twins first, so a deleted copy does not hold one.
+        let items = list(member).iter();
+        let ordered = items
+            .clone()
+            .filter(|i| !i.is_deleted())
+            .chain(items.filter(|i| i.is_deleted()));
+        for item in ordered {
             if kept.iter().any(|k| k.id() == item.id()) {
                 continue;
             }
