@@ -112,8 +112,8 @@ impl Maps {
     }
 }
 
-/// Each entity of a later member that has a twin in an earlier one (not the same one twice)
-/// maps to it: its id -> the earlier id.
+/// Each entity of a later member that has a twin in an earlier one (not the same one twice,
+/// a living one before a deleted one) maps to it: its id -> the earlier id.
 fn twins<T: Entity>(
     members: &[&Sheet],
     list: impl Fn(&Sheet) -> &[T],
@@ -129,9 +129,13 @@ fn twins<T: Entity>(
             if kept.iter().any(|k| k.id() == item.id()) {
                 continue;
             }
+            // A living twin first: a deleted one of the same name would hide the item.
+            let free = |k: &&&T| !used.contains(&k.id()) && same(k, item);
             let twin = kept
                 .iter()
-                .find(|k| !used.contains(&k.id()) && same(k, item));
+                .filter(free)
+                .find(|k| !k.is_deleted())
+                .or_else(|| kept.iter().find(free));
             match twin {
                 Some(k) => {
                     used.insert(k.id());
