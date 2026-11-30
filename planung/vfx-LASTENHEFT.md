@@ -160,10 +160,11 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 - **LF-48 Muss** Filterliste je Projekt, wie die Objektivliste: je Filter ein Name und seine Stärken
   (Liste von Texten). Standard: ND `0.3` `0.6` `0.9` `1.2` `1.5` `1.8`; Black Pro-Mist `1/8` `1/4` `1/2`
   `1`; Pol (ohne Stärke). Ein Feld der Art Filter nimmt je Take keinen, einen oder mehrere Filter aus der
-  Liste, jeden mit einer seiner Stärken (zwei Tipps: Filter, Stärke). „Keine Filter“ ist ein eigener
+  Liste, jeden mit einer seiner Stärken (zwei Tipps: Filter, Stärke); derselbe Filter darf mehrfach
+  vorkommen (gestapelte ND). Namen und Stärken mit `=` oder `|` (6.1) nimmt die Filterliste nicht an. „Keine Filter“ ist ein eigener
   Wert, verschieden von „nicht erfasst“. Das Feld wird wie andere übernommen (LF-11) und als geändert
-  markiert, wenn sich Filter oder Stärke ändern (LF-12); eine andere Reihenfolge derselben Filter ist
-  keine Änderung. Einen Filter löschen fasst keine Werte an
+  markiert, wenn sich Filter oder Stärke ändern (LF-12); geändert ist, was sich als Sammlung von
+  Filter mit Stärke unterscheidet (jede Nennung zählt, die Reihenfolge nicht). Einen Filter löschen fasst keine Werte an
   (LF-63); beim Zusammenlegen zweier Projekte (LF-05) werden Filter gleichen Namens zu einem, mit den
   Stärken beider.
 - **LF-46 Muss** Vorschläge: ein Zahl- oder Textfeld kann eine Liste fester Werte anbieten, als Chips
@@ -280,8 +281,8 @@ Einstellung; Punkte im Schlüssel bilden die Verschachtelung.
 - Ein Feld der Art Filter mit dem Exportschlüssel `K` schreibt eine Liste `K: [{name, staerke}]`,
   `staerke` als Text oder `null` (ohne Stärke); „keine Filter“ ist `[]`, nicht erfasst ist `null`.
   In `takes.csv` steht es in einer Spalte als `ND=0.6|Pol` (Name `=` Stärke, Filter durch `|`
-  getrennt), „keine Filter“ als `-`, nicht erfasst als leere Zelle. Filternamen dürfen `=` und `|` nicht
-  enthalten und nicht `-` heißen.
+  getrennt), „keine Filter“ als `-`, nicht erfasst als leere Zelle. Namen und Stärken der Filterliste dürfen
+  `=` und `|` nicht enthalten, ein Name nicht `-` heißen; die App lehnt das bei der Eingabe ab (LF-48).
 - Felder ohne Wert als `null`, jeder Text in Anführungszeichen, Zahlen mit Punkt, Zeitfelder wie
   `uhrzeit` als ISO 8601 mit Datum und Zeitzone.
 
@@ -393,7 +394,7 @@ sie dient dem Import (LF-61).
   enthält die Liste wie in 6.1; „keine Filter“ ergibt `filter: []`, nicht erfasst `filter: null`; in
   `takes.csv` stehen `ND=0.9|Pol`, `-` und eine leere Zelle. Einen Filter aus der Liste löschen: die
   Takes behalten ihre Werte. Zwei Projekte mit „ND“ (0.3, 0.6) und „ND“ (0.9) zusammenlegen: ein „ND“
-  mit allen drei Stärken.
+  mit allen drei Stärken. Ein Take mit ND 0.6 und ND 0.3 zugleich: beide stehen in `take.yaml`.
 - Ein Splat-Feld mit Schlüssel `uhrzeit` gilt als aus; eine Take-Notiz und eine Splat-Notiz `notiz`
   bleiben beide an.
 - Der ZIP-Export eines Drehtags ergibt die Struktur aus LF-60; jede `take.yaml` lässt sich mit PyYAML laden
