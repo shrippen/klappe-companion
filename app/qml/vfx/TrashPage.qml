@@ -11,6 +11,8 @@ VfxPage {
 
     property var items: []
     property var copies: []
+    // The note after a merge of a safety copy: done, and which fields a key clash switched off.
+    property string note: ""
 
     title: tr("ui.trash")
 
@@ -24,6 +26,14 @@ VfxPage {
     function details(item) {
         const place = [page.tr("ui.trash.kind." + item.kind), item.project, item.day ?? ""]
         return place.filter(t => t !== "").join(" · ") + " · " + Data.dateOf(item.deleted) + " " + Data.clock(item.deleted)
+    }
+
+    function mergeNote(result) {
+        if (result === null) {
+            return page.tr("ui.import.failed")
+        }
+        const done = page.tr("ui.import.done")
+        return result.off.length === 0 ? done : done + " " + page.tr("ui.import.off") + " " + result.off.join(", ")
     }
 
     ColumnLayout {
@@ -106,6 +116,14 @@ VfxPage {
             font: KanteStyle.defaultFont
             wrapMode: Text.Wrap
         }
+        Text {
+            visible: page.note !== ""
+            Layout.fillWidth: true
+            text: page.note
+            color: KanteStyle.mutedTextColor
+            font: KanteStyle.defaultFont
+            wrapMode: Text.Wrap
+        }
         Repeater {
             model: page.copies
 
@@ -136,7 +154,7 @@ VfxPage {
                     KanteButton {
                         Layout.alignment: Qt.AlignVCenter
                         text: page.tr("ui.trash.merge")
-                        onClicked: Vfx.mergeCopy(copy.modelData.name)
+                        onClicked: page.note = page.mergeNote(Data.parse(Vfx.mergeCopy(copy.modelData.name)))
                     }
                 }
             }

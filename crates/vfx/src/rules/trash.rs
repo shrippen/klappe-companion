@@ -66,8 +66,9 @@ fn back(now: Now) -> Reg<Option<Mark>> {
     Reg::new(None, now.mark)
 }
 
-/// The mark of a deletion, unless it is the parent's own: that
-/// entry comes back with the parent.
+/// The mark of a deletion, unless it is the mark of a parent that is hidden itself: that
+/// entry comes back with the parent. `parent` is the parent's deletion mark, `None` for a
+/// parent that is shown (another device kept it shown, LF-61): the entry is its own.
 fn listed(deleted: Option<Mark>, parent: Option<Mark>) -> Option<Mark> {
     let mark = deleted?;
 
@@ -104,7 +105,8 @@ impl Sheet {
     fn trash_days(&self, out: &mut Vec<TrashEntry>) {
         let shown: Vec<Uuid> = self.live_days().iter().map(|d| d.id).collect();
         for day in self.days.iter().filter(|d| !shown.contains(&d.id)) {
-            if let Some(mark) = listed(day.deleted.v, self.deleted.v) {
+            let parent = self.deleted.v.filter(|_| !self.shown());
+            if let Some(mark) = listed(day.deleted.v, parent) {
                 let key = day.id.to_string();
                 out.push(entry(TrashKind::Day, key, day.name.v.clone(), mark));
             }
@@ -112,6 +114,7 @@ impl Sheet {
     }
 
     fn trash_in_days(&self, out: &mut Vec<TrashEntry>) {
+        let shown: Vec<Uuid> = self.live_days().iter().map(|d| d.id).collect();
         let day_of = |id: Uuid| self.days.iter().find(|d| d.id == id);
         let items = self
             .takes
@@ -132,7 +135,8 @@ impl Sheet {
             );
         for (kind, id, day_id, deleted, label) in items {
             let parent = day_of(day_id);
-            let Some(mark) = listed(deleted, parent.and_then(|d| d.deleted.v)) else {
+            let hidden = parent.filter(|d| !shown.contains(&d.id));
+            let Some(mark) = listed(deleted, hidden.and_then(|d| d.deleted.v)) else {
                 continue;
             };
             let mut item = entry(kind, id.to_string(), label, mark);

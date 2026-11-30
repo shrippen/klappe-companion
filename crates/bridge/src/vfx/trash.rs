@@ -73,13 +73,17 @@ impl Vfx {
         })
     }
 
-    /// Joins a safety copy into the data.
-    pub(super) fn merge_copy(self: Pin<&mut Self>, name: &QString) -> bool {
-        self.alter(|s| {
-            s.merge_copy(&name.to_string())?;
+    /// Joins a safety copy into the data. `{"off": [names]}`: the fields switched off because
+    /// their export key clashes, as an import tells; empty on failure.
+    pub(super) fn merge_copy(self: Pin<&mut Self>, name: &QString) -> QString {
+        let json = self.change(|s| {
+            let off = s.merge_copy(&name.to_string())?;
+            let off = s.field_labels(&off);
 
-            Ok(())
-        })
+            Ok(serde_json::json!({ "off": off }).to_string())
+        });
+
+        QString::from(json.unwrap_or_default().as_str())
     }
 
     /// `{"items": [...], "copies": [...]}`, the newest deletion first.

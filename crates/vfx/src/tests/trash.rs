@@ -1,4 +1,4 @@
-//! Deleting, restoring and purging (LF-63), and what a merge does with them (LF-61).
+//! Deleting and restoring (LF-63), and what a merge does with them (LF-61).
 
 use super::replicas::*;
 use super::*;
@@ -339,4 +339,45 @@ fn restoring_what_is_not_deleted_is_an_error() {
     assert!(a
         .edit(31, |s, now| s.restore(TrashKind::Take, "no id", now))
         .is_err());
+}
+
+#[test]
+fn a_take_deleted_with_a_day_that_another_device_keeps_shown_is_an_entry_of_its_own() {
+    let (a0, day, take) = base();
+    let (mut a, mut b) = (a0.fork(1), a0.fork(2));
+    a.edit(30, |s, now| s.remove(EntityKind::Day, day, now).unwrap());
+    b.take(40, day, slate("12", "4", 2));
+    let mut merged = Rep::new(1, join(&a.sheet, &b.sheet));
+
+    // The day is shown by b's take; the take a deleted with it is hidden and must be listed.
+    assert_eq!(merged.sheet.live_days().len(), 1);
+    let listed: Vec<_> = merged.sheet.trash().iter().map(|e| e.key.clone()).collect();
+    assert_eq!(listed, [take.to_string()]);
+
+    merged.edit(50, |s, now| {
+        s.restore(TrashKind::Take, &take.to_string(), now).unwrap()
+    });
+
+    assert!(merged.sheet.take(take).is_ok());
+    assert!(merged.sheet.trash().is_empty());
+}
+
+#[test]
+fn a_day_deleted_with_a_project_that_another_device_keeps_shown_is_an_entry_of_its_own() {
+    let (a0, day, _) = base();
+    let (mut a, mut b) = (a0.fork(1), a0.fork(2));
+    a.edit(30, |s, now| s.remove_project(now));
+    b.edit(40, |s, now| s.add_day("DT06", now).unwrap().id());
+    let mut merged = Rep::new(1, join(&a.sheet, &b.sheet));
+
+    assert!(merged.sheet.shown());
+    let listed: Vec<_> = merged.sheet.trash().iter().map(|e| e.key.clone()).collect();
+    assert_eq!(listed, [day.to_string()]);
+
+    merged.edit(50, |s, now| {
+        s.restore(TrashKind::Day, &day.to_string(), now).unwrap()
+    });
+
+    assert!(merged.sheet.day(day).is_ok());
+    assert!(merged.sheet.trash().is_empty());
 }

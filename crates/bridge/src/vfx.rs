@@ -179,7 +179,7 @@ pub(crate) mod qobject {
         ) -> bool;
         #[qinvokable]
         #[cxx_name = "mergeCopy"]
-        fn merge_copy(self: Pin<&mut Vfx>, name: &QString) -> bool;
+        fn merge_copy(self: Pin<&mut Vfx>, name: &QString) -> QString;
         #[qinvokable]
         #[cxx_name = "openProject"]
         fn open_project(self: Pin<&mut Vfx>, project_id: &QString) -> bool;
