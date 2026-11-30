@@ -5,7 +5,7 @@ Eigentümer zu bestätigen. Fassung 1 (Durchlauf, Clipnamen am Set) steht in der
 
 Entwürfe der Oberfläche: Leinwand „Klappe Companion – Eingabe am Set“
 (https://claude.ai/artifact/S3wqxHNGzxrjwR9DvWikYZ, privat), Reihe „Nach Rückmeldung“: A2 Take, A3 Neue
-Einstellung, D2 Splat-Klappe, F2 Projektvorlage.
+Einstellung, D2 Splat-Klappe, F2 Projektvorlage; G (ein Feld festlegen) aus der Reihe darüber.
 
 ## 1. Zweck
 
@@ -42,7 +42,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 
 - **LF-01 Muss** Hierarchie: Projekt → Drehtag → Takes und Splats. Kein Durchlauf.
 - **LF-02 Muss** Startansicht: der aktuelle Drehtag; unten Reiter Takes, Splats, Offen, Export
-  (Entwurf D2). Der Reiter Takes öffnet den letzten Take bzw. den nächsten.
+  (Entwurf D2). Der Reiter Takes öffnet den zuletzt angelegten Take des Drehtags; hat der Drehtag
+  noch keinen, das Blatt „Neue Einstellung“ für Take 1.
 - **LF-03 Muss** Drehtag anlegen (Name wie `DT05`, Datum automatisch, änderbar) und wechseln.
 
 ### Take (Entwurf A2)
@@ -53,10 +54,14 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Feld mit „übernehmen“ bekommt den Wert des vorigen Takes, die anderen bleiben leer.
 - **LF-12 Muss** Gegenüber dem vorigen Take geänderte Werte sind markiert (nicht nur durch Farbe).
 - **LF-13 Muss** Uhrzeit des Takes automatisch beim Anlegen, änderbar.
-- **LF-14 Muss** Standardfelder je Take (Standardvorlage, LF-31), alle mit „übernehmen“:
+- **LF-14 Muss** Standardfelder je Take (Standardvorlage, LF-42), alle mit „übernehmen“:
   Muster drin (Haken), Osmo lief (Haken), Objektiv (aus der Objektivliste), ISO, Blende, FPS,
   Shutter (Winkel oder Zeit), Farbtemperatur (K), Fokus Start und Fokus Ende (Text), Fokusring (Gravur
-  oder Band), Stativ (Haken), Kamerahöhe Objektivmitte (cm, nur wenn Stativ).
+  oder Band), Stativ (Haken), Kamerahöhe Objektivmitte (cm, nur wenn Stativ). Pflicht: Objektiv, Blende,
+  ISO, FPS, Shutter, Farbtemperatur, Kamerahöhe (wenn sichtbar).
+- **LF-16 Muss** Eine Klappe darf im Drehtag nur einmal vorkommen. Doppelt (z. B. Take per − auf eine
+  vorhandene Nummer gestellt) bleibt erlaubt, wird aber am Take und in „Offen“ gewarnt; im Export
+  bekommt der spätere Ordner `_2`, `_3` usw.
 - **LF-15 Muss** Ein Take passt ohne Scrollen auf einen Handybildschirm, solange die Vorlage nicht mehr
   als die Standardfelder hat; Hauptaktionen unten.
 
@@ -64,7 +69,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 
 - **LF-20 Muss** „Neue Einstellung“ mit einem Tipp: Einstellung + 1 (Vorschlag, änderbar), Take 1, Werte
   wie in LF-11 übernommen. Davor als Blatt die Felder der Ebene „Neue Einstellung“, Standard:
-  „HDRI mitgenommen?“ (Ja/Nein, groß), dazu die Objektivwahl.
+  „HDRI mitgenommen?“ (Ja/Nein, groß). Darunter das Take-Feld Objektiv zum schnellen Wechsel; es ist
+  kein eigenes Feld der Ebene.
 - **LF-21 Muss** Die Antworten gelten für alle Takes dieser Einstellung und stehen in deren Export.
 
 ### Splat (Entwurf D2)
@@ -80,14 +86,22 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 
 ### Feldvorlage (Entwurf F2, G)
 
-- **LF-40 Muss** Je Projekt eine Feldvorlage mit drei Ebenen: Take, Neue Einstellung, Splat. Je Feld:
+- **LF-40 Muss** Je Projekt eine Feldvorlage mit vier Ebenen: Drehtag (einmal je Tag), Take, Neue
+  Einstellung, Splat. Je Feld:
   Name, Art, Reihenfolge, an/aus, „übernehmen“ (nur Take), Pflicht für den Export, Bedingung (nur
   anzeigen, wenn ein Haken-Feld gesetzt ist), Exportschlüssel.
 - **LF-41 Muss** Arten: Haken, Ja/Nein-Frage, Text, Zahl mit Einheit, Auswahl (feste Werte), Objektiv
   (aus der Objektivliste), Uhrzeit.
 - **LF-42 Muss** Die Standardvorlage enthält die Felder aus LF-14, LF-20 und LF-31. Die Felder der
-  Fassung 1 (Hero- und Osmo-Profil, Fokusring Ø, Strich, Träger, Witness-Haken, HDRI-Details, Nach-dem-
-  Dreh-Liste) liegen als ausgeschaltete Felder bereit.
+  Fassung 1 liegen als ausgeschaltete Felder bereit:
+  - Take: Hero-Profil, Osmo-Profil (Text), Fokusring Ø und Strich (mm), Träger (Tape/Papier), Osmo fest
+    am Rig, Fokusring ganz in einem Bildkreis, Klappe hörbar, brauchbar (Haken), Muster von und bis,
+    Zeitversatz (s), VFX-Aufgaben und Notiz (Text; Frames stehen im Text).
+  - Neue Einstellung: HDRI-Position (Text), HDRI-Höhe (cm), HDRI-ISO, HDRI-Weißabgleich (K), Anzahl
+    Belichtungen, Belichtungszeiten (Text), erste und letzte Datei (Text), HDRI-Uhrzeit, Kamera (Body),
+    Auflösung.
+  - Drehtag: Ordnerstruktur angelegt, Daten an zwei Orten gesichert, Clean Plate gedreht (Haken),
+    Clipname Clean Plate (Text).
 - **LF-43 Muss** Werte sind je Feld gespeichert. Eine Änderung der Vorlage während des Drehs lässt
   vorhandene Werte stehen; ein ausgeschaltetes Feld verschwindet aus Eingabe und Export, sein Wert bleibt.
 - **LF-44 Muss** Objektivliste je Projekt: Name, Brennweite (mm), Optik (sphärisch, anamorph 1,33x,
@@ -115,14 +129,16 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Vor dem Export nennt die App die Lücken (LF-50); Export bleibt möglich.
 - **LF-61 Muss** Sicherung aller Daten des Geräts als eine JSON-Datei und Import davon (ersetzen oder
   zusammenführen nach eindeutigen IDs).
-- **LF-62 Soll** `datenblatt.pdf` je Drehtag im Aufbau des Papier-Datenblatts.
+- **LF-62 Soll** `datenblatt.pdf` je Drehtag: eine Tabelle der Takes mit einer Spalte je
+  eingeschaltetem Take-Feld, dazu die Splats.
 
 ## 5. Nichtfunktionale Anforderungen
 
 - **NF-01 Muss** Vollständig offline; keine Anmeldung, kein Server, keine Werbung, kein Tracking.
 - **NF-02 Muss** Jede Eingabe sofort lokal gespeichert (kein Speichern-Knopf); App-Abbruch oder Akku leer
   verliert nichts.
-- **NF-03 Muss** Dunkles Design als Vorgabe, gedimmt für dunkle Sets; helles umschaltbar.
+- **NF-03 Muss** Dunkles Design als Vorgabe, gedimmt für dunkle Sets; keine grellen Flächen; helles
+  umschaltbar.
 - **NF-04 Muss** Tippziele mindestens 48 dp, Einhandbedienung (Hauptaktionen unten), Zahlenfelder mit
   Zifferntastatur, Einheiten fest angezeigt.
 - **NF-05 Muss** „Nächster Take“ ein Tipp; ein übernommener Wert ändern höchstens zwei Tipps.
@@ -139,9 +155,20 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 ### 6.1 `take.yaml` (je Take, Schema 2)
 
 Feste Schlüssel: `schema`, `klappe`, `drehtag`, `uhrzeit`, `hero.datei`, `witness.datei`. Alle anderen
-Schlüssel kommen aus den Exportschlüsseln der Feldvorlage; Punkte im Schlüssel bilden die Verschachtelung.
-Die Schlüssel der Standardvorlage halten sich an Fassung 1, wo es den Wert dort schon gab. Felder ohne
-Wert als `null`, jeder Text in Anführungszeichen, Zahlen mit Punkt.
+Schlüssel kommen aus den Exportschlüsseln der eingeschalteten Felder der Ebenen Take und Neue
+Einstellung; Punkte im Schlüssel bilden die Verschachtelung.
+
+- Reihenfolge: `schema`, `klappe`, `drehtag`, `uhrzeit`, dann die Take-Felder in der Reihenfolge der
+  Vorlage, dann die Felder der Neuen Einstellung. Eine verschachtelte Gruppe steht dort, wo ihr erster
+  Schlüssel steht; `hero.datei` und `witness.datei` sind der erste Schlüssel ihrer Gruppe.
+- Ein Feld der Art Objektiv mit dem Exportschlüssel `K` schreibt `K.name`, `K.brennweite_mm`,
+  `K.anamorph`, `K.squeeze` (`null` bei sphärisch). Andere Felder dürfen in dieselbe Gruppe schreiben
+  (`objektiv.blende`).
+- Der Präfix `einstellung_neu.` ist Teil der Exportschlüssel der Standardvorlage, kein Automatismus.
+- Die Standardvorlage nimmt die Schlüssel der Fassung 1, wo es den Wert dort gab (`hero.iso`,
+  `objektiv.blende` …); neu sind `kamera.stativ`, `witness.lief`, `muster.drin`, `fokus.*`,
+  `fokusring.art`, `einstellung_neu.*`.
+- Felder ohne Wert als `null`, jeder Text in Anführungszeichen, Zahlen mit Punkt.
 
 ```yaml
 schema: 2
@@ -187,7 +214,8 @@ erinnerung: {kalibriermuster: true, farbtafel: false, licht_wie_dreh: true, osmo
 
 ### 6.3 `datenblatt.json` und Sicherung
 
-Alle Entitäten (Drehtag, Take, Splat, Objektiv, Feldvorlage) mit stabilen IDs (UUID), Zeitstempeln
+Projekt (Name, Spanne und Tag/Nacht-Fenster aus LF-32), Feldvorlage, Objektivliste und alle
+Entitäten (Drehtag, Take, Antworten je Einstellung, Splat) mit stabilen IDs (UUID), Zeitstempeln
 (ISO 8601 mit Zeitzone), `schema`. Werte je Feld-ID. Dient als Sicherung und Import (LF-61).
 
 ## 7. Abgrenzung (nicht in dieser Fassung)
@@ -203,6 +231,9 @@ Alle Entitäten (Drehtag, Take, Splat, Objektiv, Feldvorlage) mit stabilen IDs (
   „Nächster Take“ übernimmt alle Werte, eine geänderte Blende ist markiert.
 - Eine neue Einstellung fragt „HDRI mitgenommen?“; die Antwort steht in jeder `take.yaml` der Einstellung.
 - Ein Splat zeigt die Erinnerungen; eine offene steht in „Offen“.
+- Ein Take ohne Blende steht in „Offen“; der Export nennt die Lücke und läuft trotzdem.
+- Ein Take 2 h 30 min nach dem letzten Splat zeigt die Warnung aus LF-32.
+- Take per − auf eine vorhandene Nummer stellen: Warnung; im ZIP zwei Ordner, `…_T2` und `…_T2_2`.
 - Ein Feld in der Vorlage ausschalten: es verschwindet aus dem Take und aus `take.yaml`; einschalten: der
   alte Wert ist wieder da.
 - Flugmodus während der ganzen Eingabe; App hart beenden – keine Daten fehlen.

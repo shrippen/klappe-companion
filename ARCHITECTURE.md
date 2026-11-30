@@ -7,8 +7,8 @@ How this repository is meant to be built. Where the code differs today is listed
 
 Klappe Companion is the phone app (Android, later Plasma Mobile) beside Klappe, the film
 pre-production suite, for work on location and on set. It is a shell that holds modules; the
-first is the VFX data sheet: a form per shooting day, run, setup and take with checklists,
-warnings and an export for the VFX pipeline. Sucher, Begehung and Drehtag follow as modules.
+first is the VFX data sheet: per shooting day the takes by their slate and the splats, each with
+the fields the project's template asks, and an export for the VFX pipeline. Sucher, Begehung and Drehtag follow as modules.
 
 ## Building blocks
 
@@ -22,7 +22,7 @@ warnings and an export for the VFX pipeline. Sucher, Begehung and Drehtag follow
 | `app/android/` | The Android package: manifest, resources and the Java helpers that `app/platform/` calls. |
 | `crates/bridge/` | The objects QML talks to (`Companion.Bridge`), a folder per module (`src/vfx/`). Thin: turns a call from QML into one call of `services/` and its answer into properties and lists. No rules, no files. |
 | `crates/services/` | The session, the one door for every page: opens the app's data and a Klappe project, hands out data ready to show, takes each edit, saves it at once, exports, imports, writes the sheet into a Klappe project. Holds all texts (`src/i18n/`, German and English). A folder per module (`src/vfx/`). |
-| `crates/vfx/` | The VFX data sheet without window, files or system: its data, its rules (next take with counted clip names, pre-filling from the lens list, completeness, the list of open points, warnings), the export formats as bytes (`take.yaml`, `datenblatt.json`, `takes.csv`, the ZIP, later the PDF), backup and merge, and reading older schema versions. |
+| `crates/vfx/` | The VFX data sheet without window, files or system: its data, the project's field template, its rules (next take and new setup carrying values over, what changed, completeness, the list of open points, warnings), the export formats as bytes (`take.yaml`, `splat.yaml`, `datenblatt.json`, `takes.csv`, the ZIP, later the PDF), backup and merge, and reading older schema versions. |
 | `crates/store/` | The only block that reads or writes the app's own files: named YAML documents in the data folder, written atomically, and finished files in the outbox folder. Knows no module. |
 | Klappe's `klappe-model`, `klappe-store` | Klappe's project data and the only door to a Klappe project folder, used as they are (Git dependency on the Klappe repository), never copied. |
 | `scripts/` | Build and sync scripts. |
@@ -97,5 +97,7 @@ A change that needs more places than listed is a finding for the audit.
 - The bridge holds `AppInfo` alone and does not call `services/` yet; the shell shows no
   module list, and `app/platform/`, `app/android/`, the pages and `scripts/sync-kante.sh`
   are not built yet. The pages PR closes this.
+- `vfx/` and `services/` still implement Fassung 1 of the Lastenheft (runs, clip names, fixed
+  fields); the field-template PR replaces them.
 - `services/` does not write into a Klappe project yet (`src/vfx/klappe.rs` and Klappe's
   crates as dependencies are missing).
