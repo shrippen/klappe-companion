@@ -6,7 +6,9 @@ use uuid::Uuid;
 
 use crate::error::VfxError;
 use crate::mark::{Now, Reg};
-use crate::model::{Belongs, Day, Entity, Lens, LensSpec, Optics, Sheet, Splat};
+use crate::model::{
+    Belongs, Day, Entity, Filter, FilterSpec, Lens, LensSpec, Optics, Sheet, Splat,
+};
 use crate::projects::Added;
 use crate::stamp::Stamp;
 use crate::template::Values;
@@ -21,6 +23,7 @@ pub enum EntityKind {
     Setup,
     Splat,
     Lens,
+    Filter,
 }
 
 /// Changes to a splat; `None` leaves a part as it is.
@@ -38,6 +41,32 @@ pub struct LensEdit {
     pub focal_mm: Option<Option<f64>>,
     pub optics: Option<Optics>,
     pub squeeze: Option<Option<f64>>,
+}
+
+/// Changes to a filter; `None` leaves a part as it is.
+#[derive(Debug, Clone, Default)]
+pub struct FilterEdit {
+    pub name: Option<String>,
+    pub strengths: Option<Vec<String>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FilterPart {
+    Name,
+    Strength,
+}
+
+/// A name or strength as stored: trimmed, not empty, and free of what the exports use as
+/// separators (6.1). The name `-` is the CSV's "no filters".
+fn filter_text(text: &str, part: FilterPart) -> Result<String, VfxError> {
+    let text = text.trim();
+    let bad =
+        text.is_empty() || text.contains(['=', '|']) || (part == FilterPart::Name && text == "-");
+    if bad {
+        return Err(VfxError::BadFilter(text.to_string()));
+    }
+
+    Ok(text.to_string())
 }
 
 impl Sheet {
@@ -162,10 +191,49 @@ impl Sheet {
         Ok(())
     }
 
+    /// A filter without strengths; they are set with `edit_filter`.
+    pub fn add_filter(&mut self, name: &str, now: Now) -> Result<Uuid, VfxError> {
+        let spec = FilterSpec {
+            name: filter_text(name, FilterPart::Name)?,
+            strengths: Vec::new(),
+        };
+        let filter = Filter {
+            id: Uuid::new_v4(),
+            born: now.mark,
+            spec: Reg::new(spec, now.mark),
+            deleted: Reg::zero(None),
+        };
+        let id = filter.id;
+        self.filters.push(filter);
+
+        Ok(id)
+    }
+
+    /// Nothing changes when a part is refused.
+    pub fn edit_filter(&mut self, id: Uuid, edit: FilterEdit, now: Now) -> Result<(), VfxError> {
+        let mut spec = self.filter(id)?.spec.v.clone();
+        if let Some(name) = edit.name {
+            spec.name = filter_text(&name, FilterPart::Name)?;
+        }
+        if let Some(strengths) = edit.strengths {
+            let mut clean = Vec::new();
+            for strength in &strengths {
+                let strength = filter_text(strength, FilterPart::Strength)?;
+                if !clean.contains(&strength) {
+                    clean.push(strength);
+                }
+            }
+            spec.strengths = clean;
+        }
+        self.filter_mut(id)?.spec = Reg::new(spec, now.mark);
+
+        Ok(())
+    }
+
     /// Deletes the entity: it is marked deleted, hidden, nothing is removed (LF-63). A day
     /// takes its takes and splats along with the same mark and stays shown while an entry of
     /// it that nobody here deleted is on it (`live_days`). A lens keeps the values that name
-    /// it, they read as empty. The answers of a setup cannot be deleted, only emptied.
+    /// it, they read as empty; a filter keeps them and they read as before. The answers of a setup cannot be deleted, only emptied.
     pub fn remove(&mut self, kind: EntityKind, id: Uuid, now: Now) -> Result<(), VfxError> {
         let gone = Reg::new(Some(now.mark), now.mark);
         match kind {
@@ -184,6 +252,7 @@ impl Sheet {
             EntityKind::Take => self.take_mut(id)?.deleted = gone,
             EntityKind::Splat => self.splat_mut(id)?.deleted = gone,
             EntityKind::Lens => self.lens_mut(id)?.deleted = gone,
+            EntityKind::Filter => self.filter_mut(id)?.deleted = gone,
             EntityKind::Setup => self
                 .setup_mut(id)?
                 .values

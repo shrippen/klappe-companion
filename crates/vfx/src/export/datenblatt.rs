@@ -90,7 +90,14 @@ struct PlainLens<'a> {
     squeeze: Option<f64>,
 }
 
-/// What belongs to a day: itself, its takes, splats and answers, the lenses they use, and
+#[derive(Serialize)]
+struct PlainFilter<'a> {
+    id: Uuid,
+    name: &'a str,
+    strengths: &'a [String],
+}
+
+/// What belongs to a day: itself, its takes, splats and answers, the lenses and filters they use, and
 /// project, settings and template. Not a `Sheet`: a backup reader does not load it (6.3).
 #[derive(Serialize)]
 struct Datenblatt<'a> {
@@ -99,6 +106,7 @@ struct Datenblatt<'a> {
     settings: &'a Settings,
     template: Vec<PlainField<'a>>,
     lenses: Vec<PlainLens<'a>>,
+    filters: Vec<PlainFilter<'a>>,
     days: Vec<PlainDay<'a>>,
     takes: Vec<PlainTake<'a>>,
     splats: Vec<PlainSplat<'a>>,
@@ -127,20 +135,12 @@ fn plain_template(template: &Template) -> Vec<PlainField<'_>> {
         .collect()
 }
 
-impl Sheet {
-    fn of_day(&self, day_id: Uuid) -> Result<Datenblatt<'_>, VfxError> {
-        let day = self.day(day_id)?;
-        let takes: Vec<_> = self.takes_of(day_id).collect();
-        let splats: Vec<_> = self.splats_of(day_id).collect();
-        let mut setups: Vec<_> = self.setups.iter().filter(|s| s.day_id == day_id).collect();
-        setups.sort_by_key(|s| (s.born, s.id));
+/// The values of a day's entities: the day, takes, splats and setup answers.
+type ValueLists<'a> = [Vec<&'a Values>; 4];
 
-        let lists: [Vec<&Values>; 4] = [
-            vec![&day.values],
-            takes.iter().map(|t| &t.values).collect(),
-            splats.iter().map(|s| &s.values).collect(),
-            setups.iter().map(|s| &s.values).collect(),
-        ];
+impl Sheet {
+    /// The lenses that are not deleted and that a value names.
+    fn used_lenses(&self, lists: &ValueLists) -> Vec<PlainLens<'_>> {
         let used = |id: Uuid| {
             let wanted = Value::Lens(id);
             lists
@@ -148,8 +148,8 @@ impl Sheet {
                 .flatten()
                 .any(|v| v.values().any(|x| x == &wanted))
         };
-        let lenses = self
-            .lenses
+
+        self.lenses
             .iter()
             .filter(|l| !l.is_deleted() && used(l.id))
             .map(|l| PlainLens {
@@ -158,14 +158,50 @@ impl Sheet {
                 focal_mm: l.spec.v.focal_mm,
                 optics: l.spec.v.optics,
                 squeeze: l.spec.v.squeeze,
-            });
+            })
+            .collect()
+    }
 
+    /// The filters a value names; a deleted one too: the values keep naming it (LF-63).
+    fn used_filters(&self, lists: &ValueLists) -> Vec<PlainFilter<'_>> {
+        let used = |id: Uuid| {
+            lists.iter().flatten().any(|v| {
+                v.values()
+                    .any(|x| matches!(x, Value::Filters(l) if l.iter().any(|u| u.filter == id)))
+            })
+        };
+
+        self.filters
+            .iter()
+            .filter(|f| used(f.id))
+            .map(|f| PlainFilter {
+                id: f.id,
+                name: &f.spec.v.name,
+                strengths: &f.spec.v.strengths,
+            })
+            .collect()
+    }
+
+    fn of_day(&self, day_id: Uuid) -> Result<Datenblatt<'_>, VfxError> {
+        let day = self.day(day_id)?;
+        let takes: Vec<_> = self.takes_of(day_id).collect();
+        let splats: Vec<_> = self.splats_of(day_id).collect();
+        let mut setups: Vec<_> = self.setups.iter().filter(|s| s.day_id == day_id).collect();
+        setups.sort_by_key(|s| (s.born, s.id));
+
+        let lists: ValueLists = [
+            vec![&day.values],
+            takes.iter().map(|t| &t.values).collect(),
+            splats.iter().map(|s| &s.values).collect(),
+            setups.iter().map(|s| &s.values).collect(),
+        ];
         Ok(Datenblatt {
             schema: EXPORT_SCHEMA,
             project: &self.project.v,
             settings: &self.settings.v,
             template: plain_template(&self.template),
-            lenses: lenses.collect(),
+            lenses: self.used_lenses(&lists),
+            filters: self.used_filters(&lists),
             days: vec![PlainDay {
                 id: day.id,
                 name: &day.name.v,

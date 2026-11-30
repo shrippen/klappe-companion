@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use uuid::Uuid;
 
-use crate::model::{Day, Entity, Lens, SetupAnswers, Sheet, Splat, Take, SCHEMA};
+use crate::model::{Day, Entity, Filter, Lens, SetupAnswers, Sheet, Splat, Take, SCHEMA};
 use crate::template::{Field, FieldId, Template};
 
 /// An entity that two copies of can be joined.
@@ -88,6 +88,16 @@ impl Join for Lens {
     }
 }
 
+impl Join for Filter {
+    fn join_with(&self, other: &Self) -> Self {
+        Filter {
+            spec: self.spec.join(&other.spec),
+            deleted: self.deleted.join(&other.deleted),
+            ..self.clone()
+        }
+    }
+}
+
 /// The union of two lists by id, in the order of `born`, then id.
 pub(crate) fn join_list<T: Join>(a: &[T], b: &[T]) -> Vec<T> {
     let mut by_id: BTreeMap<Uuid, T> = a.iter().map(|e| (e.id(), e.clone())).collect();
@@ -155,6 +165,7 @@ pub fn merge(a: &Sheet, b: &Sheet) -> Sheet {
         settings: a.settings.join(&b.settings),
         template: join_template(&a.template, &b.template),
         lenses: join_list(&a.lenses, &b.lenses),
+        filters: join_list(&a.filters, &b.filters),
         days: join_list(&a.days, &b.days),
         takes: join_list(&a.takes, &b.takes),
         splats: join_list(&a.splats, &b.splats),

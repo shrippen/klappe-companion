@@ -90,6 +90,9 @@ pub(crate) mod qobject {
         #[cxx_name = "lensList"]
         fn lens_list(self: Pin<&mut Vfx>) -> QString;
         #[qinvokable]
+        #[cxx_name = "filterList"]
+        fn filter_list(self: Pin<&mut Vfx>) -> QString;
+        #[qinvokable]
         #[cxx_name = "settingsView"]
         fn settings_view(self: Pin<&mut Vfx>) -> QString;
         #[qinvokable]
@@ -135,6 +138,9 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "addLens"]
         fn add_lens(self: Pin<&mut Vfx>, name: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "addFilter"]
+        fn add_filter(self: Pin<&mut Vfx>, name: &QString) -> QString;
         #[qinvokable]
         #[cxx_name = "addField"]
         fn add_field(
@@ -198,6 +204,9 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "editLens"]
         fn edit_lens(self: Pin<&mut Vfx>, lens_id: &QString, edit_json: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "editFilter"]
+        fn edit_filter(self: Pin<&mut Vfx>, filter_id: &QString, edit_json: &QString) -> bool;
         #[qinvokable]
         #[cxx_name = "editField"]
         fn edit_field(self: Pin<&mut Vfx>, field_id: &QString, edit_json: &QString) -> bool;

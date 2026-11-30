@@ -57,6 +57,10 @@ qt_add_qml_module(companion
         qml/vfx/ExportPane.qml
         qml/vfx/FieldList.qml
         qml/vfx/FieldPage.qml
+        qml/vfx/FilterCell.qml
+        qml/vfx/FilterList.qml
+        qml/vfx/FilterListPage.qml
+        qml/vfx/FilterPage.qml
         qml/vfx/FieldsModel.qml
         qml/vfx/HomePage.qml
         qml/vfx/ImportDialog.qml

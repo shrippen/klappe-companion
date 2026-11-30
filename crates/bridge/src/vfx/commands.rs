@@ -81,6 +81,10 @@ impl Vfx {
         self.make(|s| Ok(s.add_lens(&name.to_string())?))
     }
 
+    pub(super) fn add_filter(self: Pin<&mut Self>, name: &QString) -> QString {
+        self.make(|s| Ok(s.add_filter(&name.to_string())?))
+    }
+
     /// The new field's id (not a UUID for a standard field, but a new field is a user's).
     pub(super) fn add_field(
         self: Pin<&mut Self>,
@@ -164,6 +168,14 @@ impl Vfx {
 
     pub(super) fn edit_lens(self: Pin<&mut Self>, lens_id: &QString, edit_json: &QString) -> bool {
         self.alter(|s| Ok(s.patch_lens(uuid(lens_id)?, &json(edit_json)?)?))
+    }
+
+    pub(super) fn edit_filter(
+        self: Pin<&mut Self>,
+        filter_id: &QString,
+        edit_json: &QString,
+    ) -> bool {
+        self.alter(|s| Ok(s.patch_filter(uuid(filter_id)?, &json(edit_json)?)?))
     }
 
     pub(super) fn edit_field(

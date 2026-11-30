@@ -11,6 +11,7 @@ use crate::vfx::{EntityKind, Kind, Level};
 use crate::{Clock, Language, Session};
 
 mod catalogue;
+mod filters;
 mod joins;
 mod pages;
 mod projects;

@@ -5,6 +5,7 @@
 //! Sheet (project: id, born, name, deleted)
 //!  ├─ template  fields per level (what is asked)
 //!  ├─ lenses    lens list
+//!  ├─ filters   filter list (name, strengths)
 //!  ├─ days      Drehtag                 values (Level::Day)
 //!  ├─ takes     Take (day_id)           slate, time, values (Level::Take)
 //!  ├─ setups    SetupAnswers (day_id)   picture + setup, values (Level::NewSetup)
@@ -109,6 +110,9 @@ pub struct Sheet {
     pub settings: Reg<Settings>,
     pub template: Template,
     pub lenses: Vec<Lens>,
+    /// Absent in older stored data.
+    #[serde(default)]
+    pub filters: Vec<Filter>,
     pub days: Vec<Day>,
     pub takes: Vec<Take>,
     pub splats: Vec<Splat>,
@@ -128,6 +132,7 @@ impl Sheet {
             settings: Reg::zero(Settings::default()),
             template: Template::standard(),
             lenses: Vec::new(),
+            filters: Template::standard_filters(),
             days: Vec::new(),
             takes: Vec::new(),
             splats: Vec::new(),
@@ -324,6 +329,22 @@ pub struct Lens {
     pub deleted: Deleted,
 }
 
+/// What a filter is (LF-48): one register, so two devices' edits of a filter do not mix. A
+/// filter without strengths (a polariser) is used without one.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FilterSpec {
+    pub name: String,
+    pub strengths: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Filter {
+    pub id: Uuid,
+    pub born: Mark,
+    pub spec: Reg<FilterSpec>,
+    pub deleted: Deleted,
+}
+
 macro_rules! entity {
     ($($kind:ty => $deleted:ident),*) => {$(
         impl Entity for $kind {
@@ -348,4 +369,4 @@ macro_rules! entity {
     };
 }
 
-entity!(Sheet => yes, Day => yes, Take => yes, Splat => yes, Lens => yes, SetupAnswers => no);
+entity!(Sheet => yes, Day => yes, Take => yes, Splat => yes, Lens => yes, Filter => yes, SetupAnswers => no);

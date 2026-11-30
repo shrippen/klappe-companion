@@ -249,6 +249,11 @@ fn unite(members: &[&Sheet]) -> Sheet {
         settings: later(members, |s| &s.settings),
         template: unite_template(members, &maps),
         lenses: unite_lenses(members, &maps),
+        // Every filter of every project, by id: same-named ones stay apart (LF-05 for filters
+        // is not done); the values keep naming theirs.
+        filters: members
+            .iter()
+            .fold(Vec::new(), |all, m| join_list(&all, &m.filters)),
         days: Vec::new(),
         takes: Vec::new(),
         splats: Vec::new(),

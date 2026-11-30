@@ -47,6 +47,7 @@ fn a_take_view_lists_the_visible_fields_with_texts_and_flags() {
             "shutter",
             "lens",
             "aperture",
+            "filter",
             "tripod",
             "osmo",
             "focus_start",
@@ -246,7 +247,7 @@ fn the_template_and_field_views_name_everything() {
     let view = session.template_view(Level::Take);
 
     assert_eq!(view.title, "Take");
-    assert_eq!(view.fields.len(), 13 + 18 + 1);
+    assert_eq!(view.fields.len(), 14 + 18 + 1);
     let iso = view.fields.iter().find(|f| f.id == "iso").unwrap();
     assert!(!iso.enabled && !iso.user);
     let last = view.fields.last().unwrap();

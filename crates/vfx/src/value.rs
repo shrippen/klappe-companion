@@ -9,7 +9,7 @@ use uuid::Uuid;
 use crate::error::VfxError;
 use crate::mark::{Mark, Reg};
 use crate::stamp::Stamp;
-use crate::template::{Field, FieldId, Kind};
+use crate::template::{ChoiceOption, Field, FieldId, Kind};
 
 /// The standard field whose text is an angle or a time (LF-14).
 const SHUTTER_ID: &str = "shutter";
@@ -26,6 +26,14 @@ fn shutter_text(text: &str) -> String {
     }
 
     text.replace(',', ".")
+}
+
+/// One filter on a take, with the strength chosen from its list; none for a filter without
+/// strengths. The same filter may be used twice (stacked ND).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct FilterUse {
+    pub filter: Uuid,
+    pub strength: Option<String>,
 }
 
 /// A number typed with a comma or a point (`2,8` and `2.8` are the same, NF-04).
@@ -54,6 +62,8 @@ pub enum Value {
     Number(f64),
     Choice(String),
     Lens(Uuid),
+    /// The filters of a take; empty is "no filters", which is not the same as no value.
+    Filters(Vec<FilterUse>),
     Time(Stamp),
 }
 
@@ -66,16 +76,62 @@ impl Value {
         }
     }
 
-    /// Plain JSON for pages: bool, text, number, choice value, lens id, ISO time.
+    /// The same value as a page's change would mean it: for filters the collection, whatever
+    /// its order (LF-48); any other value as it is.
+    pub fn same(&self, other: &Value) -> bool {
+        let (Value::Filters(mine), Value::Filters(theirs)) = (self, other) else {
+            return self == other;
+        };
+        let (mut mine, mut theirs) = (mine.clone(), theirs.clone());
+        mine.sort();
+        theirs.sort();
+
+        mine == theirs
+    }
+
+    /// Plain JSON for pages: bool, text, number, choice value, lens id, filters as a list of
+    /// `{filter, strength}`, ISO time.
     pub fn to_json(&self) -> Json {
         match self {
             Value::Bool(b) => Json::Bool(*b),
             Value::Text(t) | Value::Choice(t) => Json::String(t.clone()),
             Value::Number(n) => serde_json::Number::from_f64(*n).map_or(Json::Null, Json::Number),
             Value::Lens(id) => Json::String(id.to_string()),
+            Value::Filters(list) => Json::Array(list.iter().map(FilterUse::to_json).collect()),
             Value::Time(t) => Json::String(t.to_string()),
         }
     }
+}
+
+impl FilterUse {
+    fn to_json(&self) -> Json {
+        serde_json::json!({"filter": self.filter.to_string(), "strength": self.strength})
+    }
+
+    /// `{filter: <id>, strength: <text or null>}`; other keys (a name for show) are ignored.
+    fn parse(json: &Json) -> Option<Self> {
+        let filter = json.get("filter")?.as_str()?.parse().ok()?;
+        let strength = match json.get("strength") {
+            None | Some(Json::Null) => None,
+            Some(Json::String(s)) => Some(s.clone()),
+            Some(_) => return None,
+        };
+
+        Some(Self { filter, strength })
+    }
+}
+
+/// The choice when it is one of the options.
+fn choice_value(options: &[ChoiceOption], chosen: &str) -> Option<Value> {
+    let found = options.iter().any(|o| o.value == chosen);
+
+    found.then(|| Value::Choice(chosen.to_string()))
+}
+
+fn filter_list(items: &[Json]) -> Option<Value> {
+    let list = items.iter().map(FilterUse::parse).collect::<Option<_>>();
+
+    list.map(Value::Filters)
 }
 
 impl Field {
@@ -83,29 +139,35 @@ impl Field {
     /// null or empty text). A wrong type is `BadValue`. Whether a lens exists is the
     /// sheet's business.
     pub fn parse(&self, json: &Json) -> Result<Option<Value>, VfxError> {
-        let bad = || VfxError::BadValue(self.id.0.clone());
-        if json.is_null() {
+        let blank = matches!(json, Json::String(s) if s.trim().is_empty());
+        if json.is_null() || (blank && matches!(self.kind, Kind::Number { .. })) {
             return Ok(None);
         }
 
+        let value = self.typed(json)?;
+
+        Ok(Some(value).filter(Value::is_filled))
+    }
+
+    /// The JSON as a value of this field's kind.
+    fn typed(&self, json: &Json) -> Result<Value, VfxError> {
+        let bad = || VfxError::BadValue(self.id.0.clone());
         let value = match (&self.kind, json) {
             (Kind::Check | Kind::YesNo, Json::Bool(b)) => Value::Bool(*b),
             (Kind::Text, Json::String(s)) => Value::Text(self.text_of(s)),
-            (Kind::Number { .. }, Json::String(s)) if s.trim().is_empty() => return Ok(None),
             (Kind::Number { .. }, Json::Number(_) | Json::String(_)) => {
                 Value::Number(number_of(json).ok_or_else(bad)?)
             }
-            (Kind::Choice { options }, Json::String(s))
-                if options.iter().any(|o| &o.value == s) =>
-            {
-                Value::Choice(s.clone())
+            (Kind::Choice { options }, Json::String(s)) => {
+                choice_value(options, s).ok_or_else(bad)?
             }
             (Kind::Lens, Json::String(s)) => Value::Lens(s.parse().map_err(|_| bad())?),
+            (Kind::Filter, Json::Array(items)) => filter_list(items).ok_or_else(bad)?,
             (Kind::Time, Json::String(s)) => Value::Time(s.parse().map_err(|_| bad())?),
             _ => return Err(bad()),
         };
 
-        Ok(Some(value).filter(Value::is_filled))
+        Ok(value)
     }
 }
 

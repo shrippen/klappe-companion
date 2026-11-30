@@ -8,13 +8,13 @@ mod show;
 mod transfer;
 mod views;
 
-pub use companion_vfx::{Added, EntityKind, FieldEdit, Kind, LensEdit, Level, Optics};
+pub use companion_vfx::{Added, EntityKind, FieldEdit, FilterEdit, Kind, LensEdit, Level, Optics};
 pub use join::{JoinNotes, Offer, OfferKind};
 pub use parse::{entity_kind, field_kind, import_mode, level};
 pub use projects::{HomeView, ProjectItem, Resume};
 pub use transfer::{Export, ImportMode};
 pub use views::{
-    DayItem, DayView, FieldDetail, FieldRow, KindView, LensItem, LensRow, NewSetupView, OpenItem,
-    OpenView, OptionView, SettingsView, SlateView, SplatRow, SplatView, TakeRow, TakeView,
-    TemplateRow, TemplateView,
+    DayItem, DayView, FieldDetail, FieldRow, FilterItem, KindView, LensItem, LensRow, NewSetupView,
+    OpenItem, OpenView, OptionView, SettingsView, SlateView, SplatRow, SplatView, TakeRow,
+    TakeView, TemplateRow, TemplateView,
 };

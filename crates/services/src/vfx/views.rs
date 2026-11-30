@@ -1,5 +1,6 @@
 //! What the pages get: plain data with the texts resolved, serialized to JSON by the
-//! bridge. Values are plain JSON: bool, text, number, choice value, lens id, ISO time.
+//! bridge. Values are plain JSON: bool, text, number, choice value, lens id, filters as a list of
+//! `{filter, strength, name}`, ISO time.
 
 use companion_vfx::{EntityKind, Level};
 use serde::Serialize;
@@ -25,10 +26,18 @@ pub struct LensItem {
     pub name: String,
 }
 
+/// A filter of the list with its strengths (LF-48).
+#[derive(Debug, Serialize)]
+pub struct FilterItem {
+    pub id: Uuid,
+    pub name: String,
+    pub strengths: Vec<String>,
+}
+
 /// How a field is asked: its kind, with what the page needs to show the input.
 #[derive(Debug, Serialize)]
 pub struct KindView {
-    /// `check`, `yes_no`, `text`, `number`, `choice`, `lens`, `time`.
+    /// `check`, `yes_no`, `text`, `number`, `choice`, `lens`, `filter`, `time`.
     pub name: &'static str,
     pub text: String,
     pub unit: Option<String>,
@@ -36,6 +45,7 @@ pub struct KindView {
     pub unit_first: bool,
     pub options: Vec<OptionView>,
     pub lenses: Vec<LensItem>,
+    pub filters: Vec<FilterItem>,
 }
 
 /// A preset value of a field (LF-46): what a tap sets and what the chip says.

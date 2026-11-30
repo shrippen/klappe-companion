@@ -215,6 +215,7 @@ fn visible_fields_follow_order_enabled_and_condition() {
         "shutter",
         "lens",
         "aperture",
+        "filter",
         "tripod",
         "osmo",
         "focus_start",

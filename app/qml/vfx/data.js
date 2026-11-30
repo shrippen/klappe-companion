@@ -8,7 +8,7 @@ var SAVE_DELAY_MS = 500
 var CLOCK_FROM = 11
 var CLOCK_TO = 16
 var CLOCK_PATTERN = /^([01]?\d|2[0-3]):[0-5]\d$/
-var KIND_NAMES = ["check", "yes_no", "text", "number", "choice", "lens", "time"]
+var KIND_NAMES = ["check", "yes_no", "text", "number", "choice", "lens", "filter", "time"]
 var LEVEL_NAMES = ["day", "take", "new_setup", "splat"]
 
 function parse(text) {

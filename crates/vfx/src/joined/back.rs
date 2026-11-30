@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 use super::fold::Maps;
 use super::{age, roots};
-use crate::model::{Day, Entity, Lens, SetupAnswers, Sheet, Splat, Take};
+use crate::model::{Day, Entity, Filter, Lens, SetupAnswers, Sheet, Splat, Take};
 use crate::template::Field;
 
 /// The stored projects of one joined project, the oldest first, and what maps their fields.
@@ -154,6 +154,9 @@ impl Group<'_> {
         for lens in changed(&before.lenses, &after.lenses, Entity::id) {
             self.put_lens(lens);
         }
+        for filter in changed(&before.filters, &after.filters, Entity::id) {
+            self.put(filter, |s| &mut s.filters, update_filter);
+        }
         for day in changed(&before.days, &after.days, Entity::id) {
             self.put(day, |s| &mut s.days, update_day);
         }
@@ -167,6 +170,11 @@ impl Group<'_> {
             self.put(setup, |s| &mut s.setups, update_setup);
         }
     }
+}
+
+fn update_filter(stored: &mut Filter, item: &Filter) {
+    stored.spec = item.spec.clone();
+    stored.deleted = item.deleted.clone();
 }
 
 fn update_day(stored: &mut Day, item: &Day) {

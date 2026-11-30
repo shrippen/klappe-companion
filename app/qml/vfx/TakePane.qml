@@ -26,7 +26,7 @@ Item {
 
     // How a field is entered decides its group; the order inside a group is the template's.
     readonly property var groupOf: ({
-        "check": 0, "yes_no": 0, "lens": 1, "choice": 2, "number": 3, "text": 4, "time": 4
+        "check": 0, "yes_no": 0, "lens": 1, "filter": 1, "choice": 2, "number": 3, "text": 4, "time": 4
     })
     readonly property var groups: [checks, lens, choices, numbers, texts]
 

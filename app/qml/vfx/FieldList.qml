@@ -12,7 +12,7 @@ Flow {
     required property FieldsModel fields
     property string entityKind: ""
     property string entityId: ""
-    // Cells per row for the small kinds; yes/no, choice and lens take a whole row.
+    // Cells per row for the small kinds; yes/no, choice, lens and filter take a whole row.
     property int columns: 1
     // Large tap targets (reminders, the questions of a new setup).
     property bool big: false
@@ -22,7 +22,7 @@ Flow {
     // chips (LF-46) and sets the value through `cell.take(value)`.
     signal suggesting(var row, var cell, bool focused)
 
-    readonly property var wide: ["yes_no", "choice", "lens", "time"]
+    readonly property var wide: ["yes_no", "choice", "lens", "filter", "time"]
     readonly property var cells: ({
         "check": "CheckCell.qml",
         "yes_no": "YesNoCell.qml",
@@ -30,6 +30,7 @@ Flow {
         "number": "NumberCell.qml",
         "choice": "ChoiceCell.qml",
         "lens": "LensCell.qml",
+        "filter": "FilterCell.qml",
         "time": "TimeCell.qml"
     })
 
