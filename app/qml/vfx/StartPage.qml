@@ -1,0 +1,370 @@
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import Kante
+import Companion.Bridge
+import "data.js" as Data
+
+// LF-02: the current day. Head with the day (a tap opens its fields), the four tabs below
+// (Takes, Splats, Offen, Export). The tabs are made once and swap their data, so a tap on a tab
+// or on "Nächster Take" shows the new view at once (NF-08); no page is pushed per take.
+Kirigami.Page {
+    id: start
+
+    // What the person chose; an id that is no longer there falls back to the newest.
+    property string dayId: ""
+    property string takeId: ""
+    property string splatId: ""
+    property int tab: 0
+
+    property var days: []
+    // The shown day's view, null with no day.
+    property var day: null
+    readonly property string shownDay: day ? day.id : ""
+    readonly property string shownTake: pick(takeId, day ? day.takes : [])
+    readonly property string shownSplat: pick(splatId, day ? day.splats : [])
+    readonly property var panes: [takePane, splatPane, openPane, exportPane]
+
+    // Calls inside `change` read the views once, when the last one is done.
+    property int batch: 0
+
+    function tr(key) {
+        const language = Texts.language
+        return Texts.t(key)
+    }
+
+    // The chosen entity if the list still has it, else the last one (the newest).
+    function pick(chosen, list) {
+        if (list.some(e => e.id === chosen)) {
+            return chosen
+        }
+        return list.length > 0 ? list[list.length - 1].id : ""
+    }
+
+    // Runs `work` (commands that may change which entity is shown) and reads the views after.
+    function change(work) {
+        start.batch++
+        try {
+            work()
+        } finally {
+            start.batch--
+        }
+        start.refresh()
+    }
+
+    function refresh() {
+        if (!Vfx.ready || start.batch > 0) {
+            return
+        }
+        const list = Data.parse(Vfx.dayList()) ?? []
+        const id = start.pick(start.dayId, list)
+        start.days = list
+        start.dayId = id
+        start.day = id !== "" ? Data.parse(Vfx.dayView(id)) : null
+        for (const pane of start.panes) {
+            pane.stale = true
+        }
+        start.panes[start.tab].refreshIfStale()
+    }
+
+    // A tab opened: the take tab of a day without a take opens the sheet of its first (LF-02).
+    function openTab(index) {
+        start.tab = index
+        if (index === 0 && start.day && start.day.take_count === 0) {
+            takePane.sheetOpen = true
+        }
+        start.panes[index].refreshIfStale()
+    }
+
+    function jump(kind, id) {
+        if (kind === "take") {
+            start.takeId = id
+            start.openTab(0)
+        } else if (kind === "splat") {
+            start.splatId = id
+            start.openTab(1)
+        } else {
+            start.openDay()
+        }
+    }
+
+    function openDay() {
+        start.Kirigami.PageStack.push(Qt.resolvedUrl("DayPage.qml"), { start: start })
+    }
+
+    // Before a backup replaces the data: forget the chosen ids, they may not exist after.
+    function reset() {
+        start.dayId = ""
+        start.takeId = ""
+        start.splatId = ""
+        start.tab = 0
+    }
+
+    title: day ? day.name : tr("ui.vfx.title")
+    padding: 0
+    globalToolBarStyle: Kirigami.ApplicationHeaderStyle.None
+    background: Rectangle { color: KanteStyle.backgroundColor }
+    property Item kanteScope: KanteScope { target: start }
+
+    Connections {
+        target: Vfx
+        function onRevisionChanged() {
+            start.refresh()
+        }
+        function onReadyChanged() {
+            start.refresh()
+        }
+    }
+    Connections {
+        target: Texts
+        function onLanguageChanged() {
+            start.refresh()
+        }
+    }
+    Component.onCompleted: start.refresh()
+
+    NameDialog {
+        id: dayDialog
+
+        label: start.tr("ui.day.name")
+        onChosen: name => {
+            start.change(() => {
+                const id = Vfx.addDay(name)
+                if (id !== "") {
+                    start.dayId = id
+                    start.takeId = ""
+                    start.splatId = ""
+                    start.tab = 0
+                }
+            })
+            start.openTab(0)
+        }
+    }
+    ConfirmDialog {
+        id: removeTake
+
+        question: start.tr("ui.take.delete_ask")
+        onAccepted: start.change(() => {
+            Vfx.remove("take", start.shownTake)
+            start.takeId = ""
+        })
+    }
+    ConfirmDialog {
+        id: removeSplat
+
+        question: start.tr("ui.splat.delete_ask")
+        onAccepted: start.change(() => {
+            Vfx.remove("splat", start.shownSplat)
+            start.splatId = ""
+        })
+    }
+
+    QQC2.Menu {
+        id: more
+
+        QQC2.MenuItem {
+            text: start.tr("ui.take.all")
+            visible: start.tab === 0 && start.shownTake !== ""
+            height: visible ? implicitHeight : 0
+            onTriggered: start.Kirigami.PageStack.push(Qt.resolvedUrl("TakeListPage.qml"), { start: start })
+        }
+        QQC2.MenuItem {
+            text: start.tr("ui.take.delete")
+            visible: start.tab === 0 && start.shownTake !== ""
+            height: visible ? implicitHeight : 0
+            onTriggered: removeTake.open()
+        }
+        QQC2.MenuItem {
+            text: start.tr("ui.splat.delete")
+            visible: start.tab === 1 && start.shownSplat !== ""
+            height: visible ? implicitHeight : 0
+            onTriggered: removeSplat.open()
+        }
+        QQC2.MenuItem {
+            text: start.tr("ui.day.fields")
+            onTriggered: start.openDay()
+        }
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        // The head: the menu, the day (a tap opens its fields), more.
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: KanteStyle.unit(48)
+            color: KanteStyle.cardColor
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: KanteStyle.unit(4)
+                anchors.rightMargin: KanteStyle.unit(4)
+                spacing: 0
+
+                CutButton {
+                    implicitWidth: KanteStyle.unit(48)
+                    Layout.fillHeight: true
+                    color: "transparent"
+                    accessibleName: start.tr("ui.menu")
+                    onClicked: start.Window.window.globalDrawer.open()
+
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: KanteStyle.unit(4)
+
+                        Repeater {
+                            model: 3
+
+                            Rectangle { width: KanteStyle.unit(20); height: KanteStyle.unit(3); color: KanteStyle.textColor }
+                        }
+                    }
+                }
+                CutButton {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.margins: KanteStyle.unit(4)
+                    color: "transparent"
+                    accessibleName: start.tr("ui.day.fields")
+                    edge: start.day && start.day.incomplete ? KanteStyle.warningColor : "transparent"
+                    onClicked: start.openDay()
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: KanteStyle.unit(10)
+                        width: parent.width - KanteStyle.unit(20)
+                        elide: Text.ElideRight
+                        text: start.day ? start.day.name + " · " + start.day.date : start.tr("ui.day.none")
+                        color: KanteStyle.strongTextColor
+                        font: KanteStyle.labelFont()
+                    }
+                }
+                CutButton {
+                    visible: start.day !== null
+                    implicitWidth: KanteStyle.unit(48)
+                    Layout.fillHeight: true
+                    color: "transparent"
+                    accessibleName: start.tr("ui.more")
+                    onClicked: more.popup()
+
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: KanteStyle.unit(4)
+
+                        Repeater {
+                            model: 3
+
+                            Rectangle { width: KanteStyle.unit(4); height: KanteStyle.unit(4); color: KanteStyle.textColor }
+                        }
+                    }
+                }
+            }
+        }
+
+        KanteEmptyState {
+            visible: start.day === null
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            title: start.tr("ui.start.empty")
+            text: start.tr("ui.start.empty_hint")
+
+            KanteButton {
+                size: KanteButton.Size.Large
+                emphasis: KanteButton.Emphasis.Primary
+                text: start.tr("ui.day.add")
+                onClicked: {
+                    dayDialog.name = ""
+                    dayDialog.open()
+                }
+            }
+        }
+
+        StackLayout {
+            visible: start.day !== null
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            currentIndex: start.tab
+
+            TakePane { id: takePane; start: start; active: start.tab === 0 }
+            SplatPane { id: splatPane; start: start; active: start.tab === 1 }
+            OpenPane { id: openPane; start: start; active: start.tab === 2 }
+            ExportPane { id: exportPane; start: start; active: start.tab === 3 }
+        }
+
+        // The tabs (LF-02): the last take and splat and the number of open points ride on them.
+        Rectangle {
+            visible: start.day !== null
+            Layout.fillWidth: true
+            implicitHeight: KanteStyle.unit(60)
+            color: KanteStyle.cardColor
+
+            Row {
+                anchors.fill: parent
+
+                Repeater {
+                    model: ["ui.tab.takes", "ui.tab.splats", "ui.tab.open", "ui.tab.export"]
+
+                    Item {
+                        id: tabItem
+
+                        required property string modelData
+                        required property int index
+                        readonly property bool current: start.tab === index
+
+                        width: parent.width / 4
+                        height: parent.height
+                        Accessible.role: Accessible.PageTab
+                        Accessible.name: start.tr(modelData)
+
+                        Rectangle {
+                            width: parent.width
+                            height: KanteStyle.edgeWidth
+                            color: tabItem.current ? KanteStyle.focusColor : "transparent"
+                        }
+                        Column {
+                            anchors.centerIn: parent
+                            spacing: KanteStyle.unit(2)
+
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: start.tr(tabItem.modelData)
+                                color: tabItem.current ? KanteStyle.focusColor : KanteStyle.mutedTextColor
+                                font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize)
+                            }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: start.noteOf(tabItem.index)
+                                color: tabItem.index === 2 ? KanteStyle.warningColor : KanteStyle.mutedTextColor
+                                font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
+                            }
+                        }
+                        TapHandler {
+                            onTapped: start.openTab(tabItem.index)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // What rides on a tab: "12/4 T3" of the last take, "S3" of the last splat, the open count.
+    function noteOf(index) {
+        if (!start.day) {
+            return " "
+        }
+        const takes = start.day.takes
+        const splats = start.day.splats
+        if (index === 0 && takes.length > 0) {
+            const s = takes[takes.length - 1].slate
+            return s.picture + "/" + s.setup + " T" + s.take
+        }
+        if (index === 1 && splats.length > 0) {
+            return splats[splats.length - 1].label
+        }
+        if (index === 2 && start.day.open_count > 0) {
+            return String(start.day.open_count)
+        }
+        return " "
+    }
+}

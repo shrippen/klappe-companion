@@ -22,13 +22,68 @@ fn both_catalogues_have_the_same_keys() {
     assert_eq!(de.keys(), en.keys());
 }
 
+/// The keys of the pages (`ui.*`) are the app's own; every other key is vfx's.
+const PAGE_PREFIX: &str = "ui.";
+
 #[test]
 fn the_catalogue_holds_no_key_vfx_does_not_use() {
     let used = companion_vfx::all_keys();
     let used: BTreeSet<&str> = used.iter().map(String::as_str).collect();
     let de = Catalogue::new(Language::German).unwrap();
+    let theirs: BTreeSet<&str> = de
+        .keys()
+        .into_iter()
+        .filter(|k| !k.starts_with(PAGE_PREFIX))
+        .collect();
 
-    assert_eq!(de.keys(), used);
+    assert_eq!(theirs, used);
+}
+
+/// Every `"ui.…"` string literal of the QML files; one ending in a dot is the start of a key
+/// the page builds (`"ui.kind." + kind`).
+fn page_keys() -> BTreeSet<String> {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/qml");
+    let mut keys = BTreeSet::new();
+    let mut dirs = vec![root];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() && path.file_name().is_some_and(|n| n != "Kante") {
+                dirs.push(path);
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            for part in text.split('"').skip(1).step_by(2) {
+                if part.starts_with(PAGE_PREFIX) && !part.contains(' ') {
+                    keys.insert(part.to_string());
+                }
+            }
+        }
+    }
+
+    keys
+}
+
+#[test]
+fn every_key_the_pages_use_is_in_the_catalogue() {
+    let de = Catalogue::new(Language::German).unwrap();
+
+    for key in page_keys().iter().filter(|k| !k.ends_with('.')) {
+        assert!(de.has(key), "the pages use {key}");
+    }
+}
+
+#[test]
+fn the_catalogue_holds_no_page_key_the_pages_do_not_use() {
+    let used = page_keys();
+    let de = Catalogue::new(Language::German).unwrap();
+
+    for key in de.keys().into_iter().filter(|k| k.starts_with(PAGE_PREFIX)) {
+        let built = used
+            .iter()
+            .any(|u| u.ends_with('.') && key.starts_with(u.as_str()));
+        assert!(used.contains(key) || built, "no page uses {key}");
+    }
 }
 
 #[test]
@@ -45,5 +100,5 @@ fn a_missing_key_shows_as_itself() {
 fn the_catalogue_is_usable_without_a_session() {
     let en = crate::Catalogue::new(crate::Language::English).unwrap();
 
-    assert_ne!(en.text("vfx.take.useful"), "vfx.take.useful");
+    assert_ne!(en.text("vfx.field.useful"), "vfx.field.useful");
 }

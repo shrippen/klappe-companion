@@ -1,0 +1,137 @@
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import Kante
+import Companion.Bridge
+import "data.js" as Data
+
+// The day (LF-02, LF-03): its name and date, the fields of the level Drehtag, the other days to
+// switch to, a new day, delete.
+VfxPage {
+    id: page
+
+    required property var start
+    readonly property var day: start.day
+
+    title: day ? day.name : ""
+
+    onReload: {
+        const rows = page.start.shownDay !== "" ? Data.parse(Vfx.dayFields(page.start.shownDay)) : null
+        dayFields.update(rows ?? [])
+    }
+
+    FieldsModel { id: dayFields }
+
+    NameDialog {
+        id: adding
+
+        label: page.tr("ui.day.name")
+        onChosen: name => {
+            page.leave()
+            page.start.change(() => {
+                const id = Vfx.addDay(name)
+                if (id !== "") {
+                    page.start.dayId = id
+                    page.start.takeId = ""
+                    page.start.splatId = ""
+                }
+            })
+            page.start.openTab(0)
+        }
+    }
+    ConfirmDialog {
+        id: removal
+
+        question: page.tr("ui.day.delete_ask")
+        onAccepted: {
+            const id = page.start.shownDay
+            page.leave()
+            page.start.change(() => {
+                Vfx.remove("day", id)
+                page.start.dayId = ""
+            })
+        }
+    }
+
+    ColumnLayout {
+        spacing: KanteStyle.unit(10)
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: KanteStyle.unit(6)
+
+            TextCell {
+                Layout.fillWidth: true
+                row: ({ label: page.tr("ui.day.name"), value: page.day ? page.day.name : "" })
+                onCommit: value => Vfx.editDay(page.start.shownDay, value ?? "", page.day.date)
+            }
+            TextCell {
+                Layout.fillWidth: true
+                row: ({ label: page.tr("ui.day.date"), value: page.day ? page.day.date : "" })
+                onCommit: value => Vfx.editDay(page.start.shownDay, page.day.name, value ?? "")
+            }
+        }
+        FieldList {
+            Layout.fillWidth: true
+            fields: dayFields
+            entityKind: "day"
+            entityId: page.start.shownDay
+        }
+
+        KanteSectionLabel {
+            Layout.fillWidth: true
+            text: page.tr("ui.day.switch")
+            rule: true
+        }
+        Repeater {
+            model: page.start.days
+
+            CutButton {
+                id: item
+
+                required property var modelData
+                readonly property bool current: modelData.id === page.start.shownDay
+
+                Layout.fillWidth: true
+                implicitHeight: KanteStyle.unit(52)
+                color: current ? KanteStyle.tint2Color : KanteStyle.cardColor
+                accessibleName: modelData.name
+                onClicked: {
+                    page.start.change(() => {
+                        page.start.dayId = modelData.id
+                        page.start.takeId = ""
+                        page.start.splatId = ""
+                    })
+                    page.leave()
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: KanteStyle.unit(14)
+                    text: (item.current ? "✓ " : "") + item.modelData.name + " · " + item.modelData.date
+                    color: KanteStyle.strongTextColor
+                    font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize)
+                }
+            }
+        }
+        KanteButton {
+            Layout.fillWidth: true
+            Layout.preferredHeight: KanteStyle.unit(52)
+            size: KanteButton.Size.Large
+            emphasis: KanteButton.Emphasis.Primary
+            text: "+ " + page.tr("ui.day.add")
+            onClicked: {
+                adding.name = ""
+                adding.open()
+            }
+        }
+        KanteButton {
+            Layout.fillWidth: true
+            size: KanteButton.Size.Large
+            destructive: true
+            emphasis: KanteButton.Emphasis.Quiet
+            text: page.tr("ui.day.delete")
+            onClicked: removal.open()
+        }
+    }
+}

@@ -14,6 +14,8 @@ use crate::error::ServiceError;
 use crate::session::Session;
 
 const TIME_FORMAT: &str = "%H:%M";
+/// The setup number offered for the first take of a day.
+const FIRST_SETUP: &str = "1";
 
 fn slate_view(slate: &Slate) -> SlateView {
     SlateView {
@@ -200,20 +202,37 @@ impl Session {
     pub fn new_setup_view(&self, take_id: Uuid) -> Result<NewSetupView, ServiceError> {
         let sheet = self.sheet();
         let take = sheet.take(take_id)?;
-        let empty = Values::new();
-        let lens = sheet
-            .template
-            .visible(Level::Take, &take.values)
-            .into_iter()
-            .find(|f| f.kind == Kind::Lens)
-            .map(|f| self.row(f, &take.values, &[], &[]));
 
         Ok(NewSetupView {
-            take_id,
+            take_id: Some(take_id),
+            picture: take.slate.picture.clone(),
             proposed: sheet.propose_setup(take_id)?,
-            fields: self.rows(Level::NewSetup, &empty, &[], &[]),
-            lens,
+            fields: self.rows(Level::NewSetup, &Values::new(), &[], &[]),
+            lens: self.lens_row(&take.values),
         })
+    }
+
+    /// The same sheet for a day without a take: picture and setup are typed.
+    pub fn first_setup_view(&self, day: Uuid) -> Result<NewSetupView, ServiceError> {
+        self.sheet().day(day)?;
+
+        Ok(NewSetupView {
+            take_id: None,
+            picture: String::new(),
+            proposed: FIRST_SETUP.to_string(),
+            fields: self.rows(Level::NewSetup, &Values::new(), &[], &[]),
+            lens: self.lens_row(&Values::new()),
+        })
+    }
+
+    /// The take's lens field, for a quick change.
+    fn lens_row(&self, values: &Values) -> Option<FieldRow> {
+        self.sheet()
+            .template
+            .visible(Level::Take, values)
+            .into_iter()
+            .find(|f| f.kind == Kind::Lens)
+            .map(|f| self.row(f, values, &[], &[]))
     }
 
     pub fn splat_view(&self, id: Uuid) -> Result<SplatView, ServiceError> {

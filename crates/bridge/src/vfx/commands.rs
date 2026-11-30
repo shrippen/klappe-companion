@@ -2,21 +2,19 @@
 
 use core::pin::Pin;
 
-use companion_services::vfx::{EntityKind, StampField};
+use companion_services::vfx::{entity_kind, field_kind, level};
 use cxx_qt_lib::QString;
 
-use super::call::{unknown, uuid, Outcome};
+use super::call::{uuid, Outcome};
 use crate::vfx::qobject::Vfx;
 
-fn kind(name: &QString) -> Outcome<EntityKind> {
-    match EntityKind::from_name(&name.to_string()) {
-        Some(kind) => Ok(kind),
-        None => unknown("kind", name),
-    }
+fn json(text: &QString) -> Outcome<serde_json::Value> {
+    Ok(serde_json::from_str(&text.to_string())?)
 }
 
-fn fields(json: &QString) -> Outcome<serde_json::Value> {
-    Ok(serde_json::from_str(&json.to_string())?)
+/// A slate's take number from QML; a negative one is no take.
+fn number(take: i32) -> Outcome<u32> {
+    Ok(u32::try_from(take)?)
 }
 
 impl Vfx {
@@ -24,66 +22,151 @@ impl Vfx {
         self.make(|s| Ok(s.add_day(&name.to_string())?))
     }
 
-    pub(super) fn add_run(self: Pin<&mut Self>, day_id: &QString) -> QString {
-        self.make(|s| Ok(s.add_run(uuid(day_id)?)?))
-    }
+    pub(super) fn add_take(
+        self: Pin<&mut Self>,
+        day_id: &QString,
+        picture: &QString,
+        setup: &QString,
+        take: i32,
+    ) -> QString {
+        self.make(|s| {
+            let (picture, setup) = (picture.to_string(), setup.to_string());
 
-    pub(super) fn add_setup(self: Pin<&mut Self>, run_id: &QString) -> QString {
-        self.make(|s| Ok(s.add_setup(uuid(run_id)?)?))
-    }
-
-    pub(super) fn add_take(self: Pin<&mut Self>, setup_id: &QString) -> QString {
-        self.make(|s| Ok(s.add_take(uuid(setup_id)?)?))
-    }
-
-    pub(super) fn add_lens(self: Pin<&mut Self>, name: &QString) -> QString {
-        self.make(|s| Ok(s.add_lens(&name.to_string())?))
+            Ok(s.add_take(uuid(day_id)?, &picture, &setup, number(take)?)?)
+        })
     }
 
     pub(super) fn next_take(self: Pin<&mut Self>, take_id: &QString) -> QString {
         self.make(|s| Ok(s.next_take(uuid(take_id)?)?))
     }
 
-    pub(super) fn duplicate_setup(self: Pin<&mut Self>, setup_id: &QString) -> QString {
-        self.make(|s| Ok(s.duplicate_setup(uuid(setup_id)?)?))
+    pub(super) fn new_setup(self: Pin<&mut Self>, take_id: &QString, setup: &QString) -> QString {
+        self.make(|s| Ok(s.new_setup(uuid(take_id)?, &setup.to_string())?))
     }
 
-    pub(super) fn duplicate_run(self: Pin<&mut Self>, run_id: &QString) -> QString {
-        self.make(|s| Ok(s.duplicate_run(uuid(run_id)?)?))
+    pub(super) fn add_splat(self: Pin<&mut Self>, day_id: &QString) -> QString {
+        self.make(|s| Ok(s.add_splat(uuid(day_id)?)?))
     }
 
-    pub(super) fn apply_lens(self: Pin<&mut Self>, setup_id: &QString, lens_id: &QString) -> bool {
-        self.alter(|s| Ok(s.apply_lens(uuid(setup_id)?, uuid(lens_id)?)?))
+    pub(super) fn add_lens(self: Pin<&mut Self>, name: &QString) -> QString {
+        self.make(|s| Ok(s.add_lens(&name.to_string())?))
     }
 
-    pub(super) fn remove(self: Pin<&mut Self>, kind_name: &QString, id: &QString) -> bool {
-        self.alter(|s| Ok(s.delete(kind(kind_name)?, uuid(id)?)?))
+    /// The new field's id (not a UUID for a standard field, but a new field is a user's).
+    pub(super) fn add_field(
+        self: Pin<&mut Self>,
+        level_name: &QString,
+        label: &QString,
+        kind: &QString,
+    ) -> QString {
+        let id = self.change(|s| {
+            let kind = field_kind(&kind.to_string())?;
+
+            Ok(s.add_field(level(&level_name.to_string())?, &label.to_string(), kind)?)
+        });
+
+        QString::from(id.unwrap_or_default().as_str())
     }
 
-    pub(super) fn stamp_now(self: Pin<&mut Self>, run_id: &QString, field: &QString) -> bool {
+    pub(super) fn edit_day(
+        self: Pin<&mut Self>,
+        day_id: &QString,
+        name: &QString,
+        date: &QString,
+    ) -> bool {
+        self.alter(|s| Ok(s.edit_day(uuid(day_id)?, &name.to_string(), &date.to_string())?))
+    }
+
+    pub(super) fn set_slate(
+        self: Pin<&mut Self>,
+        take_id: &QString,
+        picture: &QString,
+        setup: &QString,
+        take: i32,
+    ) -> bool {
         self.alter(|s| {
-            let Some(field) = StampField::from_name(&field.to_string()) else {
-                return unknown("field", field);
-            };
+            let (picture, setup) = (picture.to_string(), setup.to_string());
 
-            Ok(s.stamp_now(uuid(run_id)?, field)?)
+            Ok(s.set_slate(uuid(take_id)?, &picture, &setup, number(take)?)?)
         })
     }
 
-    pub(super) fn patch(
+    pub(super) fn set_time(self: Pin<&mut Self>, take_id: &QString, time: &QString) -> bool {
+        self.alter(|s| Ok(s.set_time(uuid(take_id)?, &time.to_string())?))
+    }
+
+    pub(super) fn set_splat_room(self: Pin<&mut Self>, splat_id: &QString, room: &QString) -> bool {
+        self.alter(|s| Ok(s.set_splat_room(uuid(splat_id)?, &room.to_string())?))
+    }
+
+    pub(super) fn set_splat_light(
         self: Pin<&mut Self>,
-        kind_name: &QString,
-        id: &QString,
-        fields_json: &QString,
+        splat_id: &QString,
+        light: &QString,
     ) -> bool {
-        self.alter(|s| Ok(s.patch(kind(kind_name)?, uuid(id)?, fields(fields_json)?)?))
+        self.alter(|s| Ok(s.set_splat_light(uuid(splat_id)?, &light.to_string())?))
+    }
+
+    pub(super) fn set_splat_time(self: Pin<&mut Self>, splat_id: &QString, time: &QString) -> bool {
+        self.alter(|s| Ok(s.set_splat_time(uuid(splat_id)?, &time.to_string())?))
+    }
+
+    pub(super) fn splat_now(self: Pin<&mut Self>, splat_id: &QString) -> bool {
+        self.alter(|s| Ok(s.splat_now(uuid(splat_id)?)?))
+    }
+
+    pub(super) fn remove(self: Pin<&mut Self>, kind: &QString, id: &QString) -> bool {
+        self.alter(|s| Ok(s.delete(entity_kind(&kind.to_string())?, uuid(id)?)?))
+    }
+
+    pub(super) fn set_value(
+        self: Pin<&mut Self>,
+        kind: &QString,
+        id: &QString,
+        field: &QString,
+        value_json: &QString,
+    ) -> bool {
+        self.alter(|s| {
+            let kind = entity_kind(&kind.to_string())?;
+
+            Ok(s.set_value(kind, uuid(id)?, &field.to_string(), json(value_json)?)?)
+        })
+    }
+
+    pub(super) fn edit_lens(self: Pin<&mut Self>, lens_id: &QString, edit_json: &QString) -> bool {
+        self.alter(|s| Ok(s.patch_lens(uuid(lens_id)?, &json(edit_json)?)?))
+    }
+
+    pub(super) fn edit_field(
+        self: Pin<&mut Self>,
+        field_id: &QString,
+        edit_json: &QString,
+    ) -> bool {
+        self.alter(|s| Ok(s.patch_field(&field_id.to_string(), &json(edit_json)?)?))
+    }
+
+    pub(super) fn remove_field(self: Pin<&mut Self>, field_id: &QString) -> bool {
+        self.alter(|s| Ok(s.remove_field(&field_id.to_string())?))
     }
 
     pub(super) fn set_project(self: Pin<&mut Self>, name: &QString) -> bool {
         self.alter(|s| Ok(s.set_project(&name.to_string())?))
     }
 
-    pub(super) fn patch_settings(self: Pin<&mut Self>, fields_json: &QString) -> bool {
-        self.alter(|s| Ok(s.patch_settings(fields(fields_json)?)?))
+    pub(super) fn set_settings(
+        self: Pin<&mut Self>,
+        scan_gap_h: f64,
+        day_start: &QString,
+        day_end: &QString,
+    ) -> bool {
+        self.alter(|s| {
+            let (start, end) = (day_start.to_string(), day_end.to_string());
+
+            Ok(s.set_settings(scan_gap_h, &start, &end)?)
+        })
+    }
+
+    pub(super) fn set_prefs(self: Pin<&mut Self>, theme: &QString, language: &QString) -> bool {
+        self.alter(|s| Ok(s.set_prefs(&theme.to_string(), &language.to_string())?))
     }
 }

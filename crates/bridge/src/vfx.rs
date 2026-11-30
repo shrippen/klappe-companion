@@ -31,6 +31,7 @@ pub(crate) mod qobject {
     extern "RustQt" {
         #[qobject]
         #[qml_element]
+        #[qml_singleton]
         /// The session is open.
         #[qproperty(bool, ready)]
         /// Text of the last failure, empty when the last call worked.
@@ -42,79 +43,148 @@ pub(crate) mod qobject {
         #[qinvokable]
         fn open(self: Pin<&mut Vfx>, data_dir: &QString, outbox_dir: &QString) -> bool;
 
+        // Views: JSON of what a page shows, empty on failure.
         #[qinvokable]
-        #[cxx_name = "startView"]
-        fn start_view(self: Pin<&mut Vfx>) -> QString;
+        #[cxx_name = "dayList"]
+        fn day_list(self: Pin<&mut Vfx>) -> QString;
         #[qinvokable]
         #[cxx_name = "dayView"]
         fn day_view(self: Pin<&mut Vfx>, day_id: &QString) -> QString;
         #[qinvokable]
-        #[cxx_name = "runView"]
-        fn run_view(self: Pin<&mut Vfx>, run_id: &QString) -> QString;
-        #[qinvokable]
-        #[cxx_name = "setupView"]
-        fn setup_view(self: Pin<&mut Vfx>, setup_id: &QString) -> QString;
+        #[cxx_name = "dayFields"]
+        fn day_fields(self: Pin<&mut Vfx>, day_id: &QString) -> QString;
         #[qinvokable]
         #[cxx_name = "takeView"]
         fn take_view(self: Pin<&mut Vfx>, take_id: &QString) -> QString;
         #[qinvokable]
-        #[cxx_name = "openList"]
-        fn open_list(self: Pin<&mut Vfx>, day_id: &QString) -> QString;
+        #[cxx_name = "newSetupView"]
+        fn new_setup_view(self: Pin<&mut Vfx>, take_id: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "firstSetupView"]
+        fn first_setup_view(self: Pin<&mut Vfx>, day_id: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "splatView"]
+        fn splat_view(self: Pin<&mut Vfx>, splat_id: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "openView"]
+        fn open_view(self: Pin<&mut Vfx>, day_id: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "templateView"]
+        fn template_view(self: Pin<&mut Vfx>, level: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "fieldView"]
+        fn field_view(self: Pin<&mut Vfx>, field_id: &QString) -> QString;
         #[qinvokable]
         #[cxx_name = "lensList"]
         fn lens_list(self: Pin<&mut Vfx>) -> QString;
         #[qinvokable]
-        #[cxx_name = "lensView"]
-        fn lens_view(self: Pin<&mut Vfx>, lens_id: &QString) -> QString;
-        #[qinvokable]
         #[cxx_name = "settingsView"]
         fn settings_view(self: Pin<&mut Vfx>) -> QString;
+        #[qinvokable]
+        #[cxx_name = "prefsView"]
+        fn prefs_view(self: Pin<&mut Vfx>) -> QString;
 
+        // Commands that make something: its id, empty on failure.
         #[qinvokable]
         #[cxx_name = "addDay"]
         fn add_day(self: Pin<&mut Vfx>, name: &QString) -> QString;
         #[qinvokable]
-        #[cxx_name = "addRun"]
-        fn add_run(self: Pin<&mut Vfx>, day_id: &QString) -> QString;
-        #[qinvokable]
-        #[cxx_name = "addSetup"]
-        fn add_setup(self: Pin<&mut Vfx>, run_id: &QString) -> QString;
-        #[qinvokable]
         #[cxx_name = "addTake"]
-        fn add_take(self: Pin<&mut Vfx>, setup_id: &QString) -> QString;
-        #[qinvokable]
-        #[cxx_name = "addLens"]
-        fn add_lens(self: Pin<&mut Vfx>, name: &QString) -> QString;
+        fn add_take(
+            self: Pin<&mut Vfx>,
+            day_id: &QString,
+            picture: &QString,
+            setup: &QString,
+            take: i32,
+        ) -> QString;
         #[qinvokable]
         #[cxx_name = "nextTake"]
         fn next_take(self: Pin<&mut Vfx>, take_id: &QString) -> QString;
         #[qinvokable]
-        #[cxx_name = "duplicateSetup"]
-        fn duplicate_setup(self: Pin<&mut Vfx>, setup_id: &QString) -> QString;
+        #[cxx_name = "newSetup"]
+        fn new_setup(self: Pin<&mut Vfx>, take_id: &QString, setup: &QString) -> QString;
         #[qinvokable]
-        #[cxx_name = "duplicateRun"]
-        fn duplicate_run(self: Pin<&mut Vfx>, run_id: &QString) -> QString;
+        #[cxx_name = "addSplat"]
+        fn add_splat(self: Pin<&mut Vfx>, day_id: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "addLens"]
+        fn add_lens(self: Pin<&mut Vfx>, name: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "addField"]
+        fn add_field(
+            self: Pin<&mut Vfx>,
+            level: &QString,
+            label: &QString,
+            kind: &QString,
+        ) -> QString;
 
+        // Commands that change something: true when it was saved.
         #[qinvokable]
-        #[cxx_name = "applyLens"]
-        fn apply_lens(self: Pin<&mut Vfx>, setup_id: &QString, lens_id: &QString) -> bool;
+        #[cxx_name = "editDay"]
+        fn edit_day(self: Pin<&mut Vfx>, day_id: &QString, name: &QString, date: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "setSlate"]
+        fn set_slate(
+            self: Pin<&mut Vfx>,
+            take_id: &QString,
+            picture: &QString,
+            setup: &QString,
+            take: i32,
+        ) -> bool;
+        #[qinvokable]
+        #[cxx_name = "setTime"]
+        fn set_time(self: Pin<&mut Vfx>, take_id: &QString, time: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "setSplatRoom"]
+        fn set_splat_room(self: Pin<&mut Vfx>, splat_id: &QString, room: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "setSplatLight"]
+        fn set_splat_light(self: Pin<&mut Vfx>, splat_id: &QString, light: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "setSplatTime"]
+        fn set_splat_time(self: Pin<&mut Vfx>, splat_id: &QString, time: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "splatNow"]
+        fn splat_now(self: Pin<&mut Vfx>, splat_id: &QString) -> bool;
         #[qinvokable]
         fn remove(self: Pin<&mut Vfx>, kind: &QString, id: &QString) -> bool;
         #[qinvokable]
-        #[cxx_name = "stampNow"]
-        fn stamp_now(self: Pin<&mut Vfx>, run_id: &QString, field: &QString) -> bool;
+        #[cxx_name = "setValue"]
+        fn set_value(
+            self: Pin<&mut Vfx>,
+            kind: &QString,
+            id: &QString,
+            field: &QString,
+            value_json: &QString,
+        ) -> bool;
         #[qinvokable]
-        fn patch(self: Pin<&mut Vfx>, kind: &QString, id: &QString, fields_json: &QString) -> bool;
+        #[cxx_name = "editLens"]
+        fn edit_lens(self: Pin<&mut Vfx>, lens_id: &QString, edit_json: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "editField"]
+        fn edit_field(self: Pin<&mut Vfx>, field_id: &QString, edit_json: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "removeField"]
+        fn remove_field(self: Pin<&mut Vfx>, field_id: &QString) -> bool;
         #[qinvokable]
         #[cxx_name = "setProject"]
         fn set_project(self: Pin<&mut Vfx>, name: &QString) -> bool;
         #[qinvokable]
-        #[cxx_name = "patchSettings"]
-        fn patch_settings(self: Pin<&mut Vfx>, fields_json: &QString) -> bool;
-
+        #[cxx_name = "setSettings"]
+        fn set_settings(
+            self: Pin<&mut Vfx>,
+            scan_gap_h: f64,
+            day_start: &QString,
+            day_end: &QString,
+        ) -> bool;
         #[qinvokable]
-        #[cxx_name = "exportRun"]
-        fn export_run(self: Pin<&mut Vfx>, run_id: &QString) -> QString;
+        #[cxx_name = "setPrefs"]
+        fn set_prefs(self: Pin<&mut Vfx>, theme: &QString, language: &QString) -> bool;
+
+        // Transfer: files lie in the outbox, the platform moves them.
+        #[qinvokable]
+        #[cxx_name = "exportDay"]
+        fn export_day(self: Pin<&mut Vfx>, day_id: &QString) -> QString;
         #[qinvokable]
         fn backup(self: Pin<&mut Vfx>) -> QString;
         #[qinvokable]

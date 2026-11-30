@@ -1,0 +1,199 @@
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import Kante
+import Companion.Bridge
+import "data.js" as Data
+
+// The splat screen (Entwurf D2): the splat's slate S<n>, room, light and time (button "jetzt"),
+// the reminders as checks with big tap targets; a reminder not ticked is marked "fehlt" (LF-30,
+// LF-31). The splats of the day are chips on top.
+Item {
+    id: pane
+
+    required property var start
+    property bool active: false
+    property bool stale: true
+    property var view: null
+    readonly property string splatId: start.shownSplat
+
+    function tr(key) {
+        const language = Texts.language
+        return Texts.t(key)
+    }
+
+    function refreshIfStale() {
+        if (!pane.stale || !pane.active) {
+            return
+        }
+        pane.stale = false
+        pane.load()
+    }
+    onActiveChanged: refreshIfStale()
+
+    function load() {
+        pane.view = pane.splatId !== "" ? Data.parse(Vfx.splatView(pane.splatId)) : null
+        reminders.update(pane.view ? pane.view.fields : [])
+    }
+
+    function addSplat() {
+        pane.start.change(() => {
+            const id = Vfx.addSplat(pane.start.shownDay)
+            if (id !== "") {
+                pane.start.splatId = id
+            }
+        })
+    }
+
+    FieldsModel { id: reminders }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+        visible: pane.view !== null
+
+        // The splats of the day: one tap to another.
+        Flickable {
+            Layout.fillWidth: true
+            implicitHeight: KanteStyle.unit(52)
+            contentWidth: chips.implicitWidth
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+            Row {
+                id: chips
+
+                x: KanteStyle.unit(12)
+                spacing: KanteStyle.unit(6)
+                topPadding: KanteStyle.unit(6)
+
+                Repeater {
+                    model: pane.start.day ? pane.start.day.splats : []
+
+                    CutButton {
+                        id: chip
+
+                        required property var modelData
+                        readonly property bool chosen: modelData.id === pane.splatId
+
+                        implicitWidth: KanteStyle.unit(64)
+                        implicitHeight: KanteStyle.unit(40)
+                        color: chosen ? KanteStyle.primaryColor : KanteStyle.cardColor
+                        edge: modelData.incomplete && !chosen ? KanteStyle.warningColor : "transparent"
+                        accessibleName: modelData.label
+                        onClicked: pane.start.splatId = modelData.id
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: chip.modelData.label
+                            color: chip.chosen ? KanteStyle.primaryTextColor : KanteStyle.textColor
+                            font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize)
+                        }
+                    }
+                }
+            }
+        }
+
+        Flickable {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            contentHeight: body.implicitHeight + KanteStyle.unit(8)
+            boundsBehavior: Flickable.StopAtBounds
+            flickableDirection: Flickable.VerticalFlick
+
+            ColumnLayout {
+                id: body
+
+                x: KanteStyle.unit(12)
+                width: parent.width - 2 * KanteStyle.unit(12)
+                spacing: KanteStyle.unit(6)
+
+                KanteCard {
+                    Layout.fillWidth: true
+                    implicitHeight: label.implicitHeight + KanteStyle.unit(16)
+                    barColor: KanteStyle.focusColor
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: KanteStyle.unit(12)
+
+                        Text {
+                            text: pane.tr("ui.splat.one")
+                            color: KanteStyle.mutedTextColor
+                            font: KanteStyle.labelFont()
+                        }
+                        Text {
+                            id: label
+
+                            Layout.fillWidth: true
+                            text: pane.view ? pane.view.label : ""
+                            color: KanteStyle.focusColor
+                            font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 1.8)
+                        }
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: KanteStyle.unit(6)
+
+                    TextCell {
+                        Layout.fillWidth: true
+                        row: ({ label: pane.tr("ui.splat.room"), value: pane.view ? pane.view.room : "" })
+                        onCommit: value => Vfx.setSplatRoom(pane.splatId, value ?? "")
+                    }
+                    TextCell {
+                        Layout.fillWidth: true
+                        row: ({ label: pane.tr("ui.splat.light"), value: pane.view ? pane.view.light : "" })
+                        onCommit: value => Vfx.setSplatLight(pane.splatId, value ?? "")
+                    }
+                }
+                Text {
+                    Layout.topMargin: KanteStyle.unit(4)
+                    text: pane.tr("ui.splat.reminders")
+                    color: KanteStyle.mutedTextColor
+                    font: KanteStyle.labelFont()
+                }
+                FieldList {
+                    Layout.fillWidth: true
+                    fields: reminders
+                    entityKind: "splat"
+                    entityId: pane.splatId
+                    big: true
+                }
+                TimeCell {
+                    Layout.fillWidth: true
+                    row: ({ label: pane.tr("ui.time"), value: pane.view ? pane.view.time : null })
+                    onCommit: value => Vfx.setSplatTime(pane.splatId, value ?? "")
+                }
+            }
+        }
+
+        BottomBar {
+            Layout.fillWidth: true
+
+            KanteButton {
+                Layout.fillWidth: true
+                Layout.preferredHeight: KanteStyle.unit(56)
+                size: KanteButton.Size.Large
+                emphasis: KanteButton.Emphasis.Primary
+                text: pane.tr("ui.splat.new")
+                onClicked: pane.addSplat()
+            }
+        }
+    }
+
+    KanteEmptyState {
+        visible: pane.view === null
+        anchors.fill: parent
+        title: pane.tr("ui.splat.none")
+        text: pane.tr("ui.splat.none_hint")
+
+        KanteButton {
+            size: KanteButton.Size.Large
+            emphasis: KanteButton.Emphasis.Primary
+            text: pane.tr("ui.splat.new")
+            onClicked: pane.addSplat()
+        }
+    }
+}

@@ -1,0 +1,247 @@
+//! What the pages need beyond the views: preferences, names and JSON edits, times typed
+//! as `HH:MM`, the sheet of a day's first take.
+
+use companion_vfx::Kind;
+
+use super::*;
+use crate::vfx::{entity_kind, field_kind, import_mode, level, ImportMode, Level};
+use crate::{ServiceError, Theme};
+
+#[test]
+fn preferences_start_dark_and_survive_a_reopen() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    assert_eq!(session.prefs().theme, Theme::Dark);
+    assert_eq!(session.prefs().language, "");
+
+    session.set_prefs("light", "en").unwrap();
+    drop(session);
+
+    let again = open(&dir);
+    assert_eq!(again.prefs().theme, Theme::Light);
+    assert_eq!(again.prefs().language, "en");
+}
+
+#[test]
+fn preferences_refuse_an_unknown_theme_or_language() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+
+    assert!(session.set_prefs("neon", "").is_err());
+    assert!(session.set_prefs("dark", "fr").is_err());
+    assert_eq!(session.prefs().theme, Theme::Dark);
+}
+
+#[test]
+fn names_from_a_page_become_types() {
+    assert_eq!(entity_kind("setup").unwrap(), EntityKind::Setup);
+    assert_eq!(level("new_setup").unwrap(), Level::NewSetup);
+    assert_eq!(import_mode("merge").unwrap(), ImportMode::Merge);
+    assert_eq!(field_kind("yes_no").unwrap(), Kind::YesNo);
+}
+
+#[test]
+fn an_unknown_name_is_an_error_not_a_default() {
+    assert!(matches!(
+        entity_kind("run"),
+        Err(ServiceError::Unknown { what: "kind", .. })
+    ));
+    assert!(level("splats").is_err());
+    assert!(import_mode("append").is_err());
+    assert!(field_kind("clipname").is_err());
+}
+
+#[test]
+fn a_lens_patch_changes_the_named_parts_only() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let lens = session.add_lens("Sirui").unwrap();
+
+    session
+        .patch_lens(lens, &json!({"focal_mm": 75, "optics": "anamorphic133"}))
+        .unwrap();
+
+    let row = &session.lens_list()[0];
+    assert_eq!(row.name, "Sirui");
+    assert_eq!(row.focal_mm, Some(75.0));
+    assert_eq!(row.optics, "anamorphic133");
+}
+
+#[test]
+fn a_lens_patch_with_a_wrong_part_changes_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let lens = session.add_lens("Sirui").unwrap();
+
+    assert!(session.patch_lens(lens, &json!({"colour": "red"})).is_err());
+    assert!(session
+        .patch_lens(lens, &json!({"optics": "round"}))
+        .is_err());
+    assert!(session
+        .patch_lens(lens, &json!({"focal_mm": "long"}))
+        .is_err());
+    assert_eq!(session.lens_list()[0].focal_mm, None);
+}
+
+#[test]
+fn a_field_patch_switches_a_standard_field_off_and_keeps_its_value() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+    set(&mut session, EntityKind::Take, take, "iso", json!(800));
+
+    session
+        .patch_field("iso", &json!({"enabled": false}))
+        .unwrap();
+
+    let view = session.take_view(take).unwrap();
+    assert!(view.fields.iter().all(|f| f.id != "iso"));
+    session
+        .patch_field("iso", &json!({"enabled": true}))
+        .unwrap();
+    let view = session.take_view(take).unwrap();
+    assert_eq!(row(&view.fields, "iso").value, Some(json!(800.0)));
+}
+
+fn row<'a>(rows: &'a [crate::vfx::FieldRow], id: &str) -> &'a crate::vfx::FieldRow {
+    rows.iter().find(|r| r.id == id).unwrap()
+}
+
+#[test]
+fn a_field_patch_sets_the_unit_of_a_user_number_and_the_values_of_a_choice() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let number = session
+        .add_field(Level::Take, "Gewicht", field_kind("number").unwrap())
+        .unwrap();
+    let choice = session
+        .add_field(Level::Take, "Wetter", field_kind("choice").unwrap())
+        .unwrap();
+
+    session
+        .patch_field(&number, &json!({"unit": "kg"}))
+        .unwrap();
+    session
+        .patch_field(&choice, &json!({"choices": ["Regen", "Sonne"]}))
+        .unwrap();
+
+    let template = session.template_view(Level::Take);
+    assert_eq!(template.fields.last().unwrap().kind, "choice");
+    let detail = session.field_view(&number).unwrap();
+    assert_eq!(detail.kind.unit.as_deref(), Some("kg"));
+    let detail = session.field_view(&choice).unwrap();
+    assert_eq!(detail.kind.options.len(), 2);
+    assert_eq!(detail.kind.options[1].value, "Sonne");
+}
+
+#[test]
+fn a_field_patch_refuses_a_new_kind_for_a_standard_field() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+
+    assert!(session
+        .patch_field("iso", &json!({"kind": "text"}))
+        .is_err());
+    assert!(session.patch_field("iso", &json!({"order": -1})).is_err());
+    assert!(session.patch_field("nothing", &json!({})).is_err());
+}
+
+#[test]
+fn a_take_time_typed_as_hours_and_minutes_keeps_date_and_offset() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+
+    session.set_time(take, "22:15").unwrap();
+
+    let view = session.take_view(take).unwrap();
+    assert_eq!(view.time, "2026-12-03T22:15:00+01:00");
+}
+
+#[test]
+fn a_time_of_now_is_the_clock_and_a_wrong_time_is_refused() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+    session.set_time(take, "08:00").unwrap();
+
+    session.set_time(take, "now").unwrap();
+
+    assert_eq!(session.take_view(take).unwrap().time, NOW);
+    assert!(session.set_time(take, "25:99").is_err());
+    assert!(session.set_time(take, "soon").is_err());
+    assert_eq!(session.take_view(take).unwrap().time, NOW);
+}
+
+#[test]
+fn a_splat_time_and_a_time_field_take_hours_and_minutes() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, take) = with_take(&dir);
+    let splat = session.add_splat(day).unwrap();
+    let field = session
+        .add_field(Level::Take, "Ende", field_kind("time").unwrap())
+        .unwrap();
+
+    session.set_splat_time(splat, "20:45").unwrap();
+    set(&mut session, EntityKind::Take, take, &field, json!("23:05"));
+
+    assert_eq!(
+        session.splat_view(splat).unwrap().time.unwrap(),
+        "2026-12-03T20:45:00+01:00"
+    );
+    let view = session.take_view(take).unwrap();
+    assert_eq!(
+        row(&view.fields, &field).value,
+        Some(json!("2026-12-03T23:05:00+01:00"))
+    );
+}
+
+#[test]
+fn the_first_setup_view_asks_for_picture_and_setup_of_a_day_without_takes() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let day = session.add_day("DT01").unwrap();
+
+    let view = session.first_setup_view(day).unwrap();
+
+    assert_eq!(view.take_id, None);
+    assert_eq!(view.picture, "");
+    assert_eq!(view.proposed, "1");
+    assert_eq!(view.fields[0].id, "hdri");
+    assert_eq!(view.lens.unwrap().id, "lens");
+    assert!(session.first_setup_view(Uuid::new_v4()).is_err());
+}
+
+#[test]
+fn the_new_setup_view_of_a_take_names_it_and_its_picture() {
+    let dir = TempDir::new().unwrap();
+    let (session, _, take) = with_take(&dir);
+
+    let view = session.new_setup_view(take).unwrap();
+
+    assert_eq!(view.take_id, Some(take));
+    assert_eq!(view.picture, "12");
+}
+
+#[test]
+fn a_field_patch_sets_and_clears_a_condition() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+
+    session
+        .patch_field("focus_end", &json!({"condition": "osmo"}))
+        .unwrap();
+    assert_eq!(
+        session
+            .field_view("focus_end")
+            .unwrap()
+            .condition
+            .as_deref(),
+        Some("osmo")
+    );
+
+    session
+        .patch_field("focus_end", &json!({"condition": null}))
+        .unwrap();
+    assert_eq!(session.field_view("focus_end").unwrap().condition, None);
+    assert!(session
+        .patch_field("focus_end", &json!({"condition": 3}))
+        .is_err());
+}

@@ -14,6 +14,7 @@ use serde_yaml_ng::Value;
 use crate::clock::Clock;
 use crate::error::ServiceError;
 use crate::i18n::{Catalogue, Language};
+use crate::prefs::{self, Prefs};
 
 /// Name of the sheet's document in the data folder.
 const DOC: &str = "vfx";
@@ -25,6 +26,7 @@ pub struct Session {
     sheet: Sheet,
     clock: Box<dyn Clock>,
     catalogue: Catalogue,
+    pub(crate) prefs: Prefs,
 }
 
 impl Session {
@@ -43,11 +45,14 @@ impl Session {
             store.save(DOC, &sheet)?;
         }
 
+        let prefs = store.load(prefs::DOC)?.unwrap_or_default();
+
         Ok(Self {
             store,
             sheet,
             clock,
             catalogue: Catalogue::new(lang)?,
+            prefs,
         })
     }
 

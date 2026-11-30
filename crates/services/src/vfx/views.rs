@@ -106,7 +106,10 @@ pub struct TakeView {
 
 #[derive(Debug, Serialize)]
 pub struct NewSetupView {
-    pub take_id: Uuid,
+    /// The take the sheet starts from; none for the first take of a day.
+    pub take_id: Option<Uuid>,
+    /// Picture of that take; empty for the first take of a day.
+    pub picture: String,
     pub proposed: String,
     pub fields: Vec<FieldRow>,
     /// The take's lens field, for a quick change.

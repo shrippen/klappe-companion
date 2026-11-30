@@ -1,0 +1,90 @@
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import Kante
+import Companion.Bridge
+import "data.js" as Data
+
+// A number with its unit fixed beside it, the digit keyboard, a comma on screen in German and
+// a number to the bridge (NF-04, NF-07). An empty field clears the value; text that is no
+// number is marked and not saved.
+CutButton {
+    id: cell
+
+    property var row: ({})
+    property bool big: false
+    readonly property var value: row.value
+    readonly property string unit: row.kind && row.kind.unit ? row.kind.unit : ""
+
+    signal commit(var value)
+
+    function save() {
+        saveTimer.stop()
+        const number = Data.toNumber(field.text)
+        field.invalid = number === undefined
+        if (number === undefined || number === cell.value) {
+            return
+        }
+        cell.commit(number)
+    }
+
+    implicitHeight: KanteStyle.unit(big ? 72 : 54)
+    tappable: false
+    edge: row.gap ? KanteStyle.warningColor : (row.changed ? KanteStyle.focusColor : "transparent")
+    mark: row.changed ? "Δ" : ""
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.leftMargin: KanteStyle.unit(10)
+        anchors.rightMargin: KanteStyle.unit(10)
+        spacing: 0
+
+        Text {
+            Layout.fillWidth: true
+            Layout.topMargin: KanteStyle.unit(6)
+            text: cell.row.label ?? ""
+            elide: Text.ElideRight
+            color: cell.row.gap ? KanteStyle.warningColor : KanteStyle.mutedTextColor
+            font: KanteStyle.labelFont()
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: KanteStyle.unit(4)
+
+            QQC2.TextField {
+                id: field
+
+                property bool invalid: false
+
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                leftPadding: 0
+                background: null
+                color: invalid ? KanteStyle.negativeTextColor : KanteStyle.strongTextColor
+                font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, false)
+                inputMethodHints: Qt.ImhFormattedNumbersOnly
+                Accessible.name: cell.row.label ?? ""
+                Binding on text {
+                    when: !field.activeFocus
+                    value: Data.show(cell.value, Texts.language)
+                    restoreMode: Binding.RestoreNone
+                }
+                onTextEdited: saveTimer.restart()
+                onEditingFinished: cell.save()
+            }
+            Text {
+                visible: cell.unit !== ""
+                text: cell.unit
+                color: KanteStyle.mutedTextColor
+                font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
+            }
+        }
+    }
+    Timer {
+        id: saveTimer
+
+        interval: Data.SAVE_DELAY_MS
+        onTriggered: cell.save()
+    }
+}

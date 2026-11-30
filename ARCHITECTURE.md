@@ -97,8 +97,5 @@ A change that needs more places than listed is a finding for the audit.
 
 ## Known deviations
 
-- The bridge holds `AppInfo` alone and does not call `services/` yet; the shell shows no
-  module list, and `app/platform/`, `app/android/`, the pages and `scripts/sync-kante.sh`
-  are not built yet. The pages PR closes this.
 - `services/` does not write into a Klappe project yet (`src/vfx/klappe.rs` and Klappe's
   crates as dependencies are missing).

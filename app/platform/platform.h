@@ -15,6 +15,7 @@ class Platform : public QObject
     Q_PROPERTY(QString dataDir READ dataDir CONSTANT)
     Q_PROPERTY(QString outboxDir READ outboxDir CONSTANT)
     Q_PROPERTY(bool canShare READ canShare CONSTANT)
+    Q_PROPERTY(QString language READ language CONSTANT)
 
 public:
     explicit Platform(QObject *parent = nullptr);
@@ -22,6 +23,9 @@ public:
     QString dataDir() const;
     QString outboxDir() const;
     bool canShare() const;
+
+    // The device language, two letters: "de", "en".
+    QString language() const;
 
     // Share dialog with one file from outboxDir(). False if none could be started.
     Q_INVOKABLE bool share(const QString &path, const QString &mimeType);

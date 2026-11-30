@@ -5,6 +5,7 @@
 mod clock;
 mod error;
 mod i18n;
+mod prefs;
 mod session;
 pub mod vfx;
 
@@ -12,6 +13,7 @@ pub use clock::{stamp_at, Clock};
 pub use companion_vfx::Stamp;
 pub use error::ServiceError;
 pub use i18n::{Catalogue, Language};
+pub use prefs::{Prefs, Theme};
 pub use session::Session;
 
 #[cfg(test)]

@@ -22,11 +22,6 @@ pub(super) fn uuid(text: &QString) -> Outcome<Uuid> {
     Ok(Uuid::parse_str(&text.to_string())?)
 }
 
-/// An unknown name from QML.
-pub(super) fn unknown<T>(what: &str, name: &QString) -> Outcome<T> {
-    Err(format!("unknown {what} {name}").into())
-}
-
 impl Vfx {
     /// Runs `work` on the session with the language of `Texts`. A failure goes to `error`
     /// and gives `None`; a success clears `error`.

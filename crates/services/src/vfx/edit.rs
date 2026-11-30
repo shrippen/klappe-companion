@@ -10,8 +10,28 @@ use uuid::Uuid;
 use crate::error::ServiceError;
 use crate::session::Session;
 
-fn stamp(text: &str) -> Result<Stamp, ServiceError> {
-    Ok(text.parse::<Stamp>()?)
+/// Text length of `HH:MM`.
+const CLOCK_LEN: usize = 5;
+/// The text that means the moment of the call.
+const NOW: &str = "now";
+/// Where `HH:MM` sits in `2026-12-03T21:30:00+01:00`.
+const CLOCK_AT: std::ops::Range<usize> = 11..16;
+
+/// A time from a page: full ISO 8601, `HH:MM` on the date and offset of `base`, or `now`.
+fn stamp(text: &str, base: Stamp, now: Stamp) -> Result<Stamp, ServiceError> {
+    if text == NOW {
+        return Ok(now);
+    }
+    if text.len() != CLOCK_LEN {
+        return Ok(text.parse::<Stamp>()?);
+    }
+
+    let whole = base.to_string();
+    let (Some(head), Some(tail)) = (whole.get(..CLOCK_AT.start), whole.get(CLOCK_AT.end..)) else {
+        return Err(VfxError::Time(text.to_string()).into());
+    };
+
+    Ok(format!("{head}{text}{tail}").parse::<Stamp>()?)
 }
 
 fn clock(text: &str) -> Result<Time, ServiceError> {
@@ -76,11 +96,13 @@ impl Session {
         self.edit(|sheet, now| Ok(sheet.set_slate(take, slate, now)?))
     }
 
-    /// The take's time as ISO 8601 with offset.
+    /// The take's time: ISO 8601 with offset, `HH:MM` on the take's date, or `now`.
     pub fn set_time(&mut self, take: Uuid, time: &str) -> Result<(), ServiceError> {
-        let time = stamp(time)?;
+        self.edit(|sheet, now| {
+            let time = stamp(time, sheet.take(take)?.time, now)?;
 
-        self.edit(|sheet, now| Ok(sheet.set_take_time(take, time, now)?))
+            Ok(sheet.set_take_time(take, time, now)?)
+        })
     }
 
     pub fn add_splat(&mut self, day: Uuid) -> Result<Uuid, ServiceError> {
@@ -105,15 +127,16 @@ impl Session {
         self.edit(|sheet, now| Ok(sheet.edit_splat(splat, edit, now)?))
     }
 
-    /// The splat's time as ISO 8601 with offset.
+    /// The splat's time: ISO 8601 with offset, `HH:MM` today, or `now`.
     pub fn set_splat_time(&mut self, splat: Uuid, time: &str) -> Result<(), ServiceError> {
-        let time = stamp(time)?;
-        let edit = SplatEdit {
-            time: Some(Some(time)),
-            ..SplatEdit::default()
-        };
+        self.edit(|sheet, now| {
+            let edit = SplatEdit {
+                time: Some(Some(stamp(time, now, now)?)),
+                ..SplatEdit::default()
+            };
 
-        self.edit(|sheet, now| Ok(sheet.edit_splat(splat, edit, now)?))
+            Ok(sheet.edit_splat(splat, edit, now)?)
+        })
     }
 
     /// The "jetzt" button (LF-30).
@@ -134,7 +157,8 @@ impl Session {
     }
 
     /// Sets a field value from the page's JSON; null or empty text clears it. A value of
-    /// the wrong type for the field's kind is an error and changes nothing.
+    /// the wrong type for the field's kind is an error and changes nothing. A time field
+    /// also takes `HH:MM` (today) and `now`.
     pub fn set_value(
         &mut self,
         kind: EntityKind,
@@ -144,7 +168,20 @@ impl Session {
     ) -> Result<(), ServiceError> {
         let field = FieldId::new(field);
 
-        self.edit(|sheet, now| Ok(sheet.set_value(kind, id, &field, &value, now)?))
+        self.edit(|sheet, now| {
+            let is_time = sheet
+                .template
+                .field(&field)
+                .is_some_and(|f| f.kind == Kind::Time);
+            let value = match value.as_str() {
+                Some(text) if is_time && !text.is_empty() => {
+                    Value::String(stamp(text, now, now)?.to_string())
+                }
+                _ => value,
+            };
+
+            Ok(sheet.set_value(kind, id, &field, &value, now)?)
+        })
     }
 
     pub fn add_lens(&mut self, name: &str) -> Result<Uuid, ServiceError> {
@@ -153,6 +190,25 @@ impl Session {
 
     pub fn edit_lens(&mut self, lens: Uuid, edit: LensEdit) -> Result<(), ServiceError> {
         self.edit(|sheet, now| Ok(sheet.edit_lens(lens, edit, now)?))
+    }
+
+    /// A lens edit as JSON: `name`, `focal_mm`, `optics`, `squeeze`; see `parse`.
+    pub fn patch_lens(&mut self, lens: Uuid, edit: &Value) -> Result<(), ServiceError> {
+        self.edit_lens(lens, super::parse::lens_edit(edit)?)
+    }
+
+    /// A field edit as JSON: `label`, `kind`, `unit`, `choices`, `enabled`, `required`,
+    /// `carry`, `condition`, `export_key`, `order`.
+    pub fn patch_field(&mut self, field: &str, edit: &Value) -> Result<(), ServiceError> {
+        let id = FieldId::new(field);
+        let current = self
+            .sheet()
+            .template
+            .field(&id)
+            .ok_or_else(|| VfxError::UnknownField(field.to_string()))?;
+        let edit = super::parse::field_edit(edit, current)?;
+
+        self.edit_field(field, edit)
     }
 
     pub fn add_field(

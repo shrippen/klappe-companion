@@ -2,6 +2,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QLocale>
 #include <QStandardPaths>
 
 #ifdef Q_OS_ANDROID
@@ -14,6 +15,7 @@ namespace {
 
 constexpr auto kDataSub = "/data";
 constexpr auto kOutboxSub = "/outbox";     // <cache-path> in android/res/xml/share_paths.xml
+constexpr int kLanguageLetters = 2;
 constexpr auto kImportName = "import-%1.json";
 
 #ifdef Q_OS_ANDROID
@@ -114,6 +116,11 @@ QString Platform::outboxDir() const
 #else
     return QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QLatin1String(kOutboxSub);
 #endif
+}
+
+QString Platform::language() const
+{
+    return QLocale::system().name().left(kLanguageLetters);
 }
 
 bool Platform::canShare() const

@@ -2,16 +2,16 @@
 
 use core::pin::Pin;
 
-use companion_services::vfx::ImportMode;
+use companion_services::vfx::import_mode;
 use cxx_qt_lib::QString;
 
-use super::call::{unknown, uuid};
+use super::call::uuid;
 use crate::vfx::qobject::Vfx;
 
 impl Vfx {
     /// `{"path": ..., "gaps": [...]}`; empty on failure.
-    pub(super) fn export_run(self: Pin<&mut Self>, run_id: &QString) -> QString {
-        self.show(|s| Ok(s.export_run(uuid(run_id)?)?))
+    pub(super) fn export_day(self: Pin<&mut Self>, day_id: &QString) -> QString {
+        self.show(|s| Ok(s.export_day(uuid(day_id)?)?))
     }
 
     /// The backup's path in the outbox; empty on failure.
@@ -23,12 +23,6 @@ impl Vfx {
     }
 
     pub(super) fn import_file(self: Pin<&mut Self>, file_name: &QString, mode: &QString) -> bool {
-        self.alter(|s| {
-            let Some(mode) = ImportMode::from_name(&mode.to_string()) else {
-                return unknown("mode", mode);
-            };
-
-            Ok(s.import(&file_name.to_string(), mode)?)
-        })
+        self.alter(|s| Ok(s.import(&file_name.to_string(), import_mode(&mode.to_string())?)?))
     }
 }

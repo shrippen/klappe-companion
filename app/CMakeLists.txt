@@ -44,7 +44,42 @@ qt_add_executable(companion main.cpp)
 qt_add_qml_module(companion
     URI Companion
     VERSION 1.0
-    QML_FILES qml/Main.qml)
+    QML_FILES
+        qml/Main.qml
+        qml/vfx/AboutPage.qml
+        qml/vfx/BottomBar.qml
+        qml/vfx/CheckCell.qml
+        qml/vfx/ChoiceCell.qml
+        qml/vfx/ConfirmDialog.qml
+        qml/vfx/CutButton.qml
+        qml/vfx/DayPage.qml
+        qml/vfx/ExportPane.qml
+        qml/vfx/FieldList.qml
+        qml/vfx/FieldPage.qml
+        qml/vfx/FieldsModel.qml
+        qml/vfx/ImportDialog.qml
+        qml/vfx/LensCell.qml
+        qml/vfx/LensList.qml
+        qml/vfx/LensListPage.qml
+        qml/vfx/LensPage.qml
+        qml/vfx/NameDialog.qml
+        qml/vfx/NewSetupSheet.qml
+        qml/vfx/NumberCell.qml
+        qml/vfx/OpenPane.qml
+        qml/vfx/SectionCard.qml
+        qml/vfx/SectionHead.qml
+        qml/vfx/SettingsPage.qml
+        qml/vfx/ShareActions.qml
+        qml/vfx/SplatPane.qml
+        qml/vfx/StartPage.qml
+        qml/vfx/TakeListPage.qml
+        qml/vfx/TakePane.qml
+        qml/vfx/TemplatePage.qml
+        qml/vfx/TextCell.qml
+        qml/vfx/TimeCell.qml
+        qml/vfx/VfxPage.qml
+        qml/vfx/YesNoCell.qml
+        qml/vfx/data.js)
 
 # Kante (scripts/sync-kante.sh) as the QML module "Kante" in the resources.
 file(GLOB_RECURSE KANTE_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS qml/Kante/*)

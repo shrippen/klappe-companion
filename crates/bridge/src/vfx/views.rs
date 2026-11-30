@@ -2,45 +2,62 @@
 
 use core::pin::Pin;
 
+use companion_services::vfx::level;
 use cxx_qt_lib::QString;
 
 use super::call::uuid;
 use crate::vfx::qobject::Vfx;
 
 impl Vfx {
-    pub(super) fn start_view(self: Pin<&mut Self>) -> QString {
-        self.show(|s| Ok(s.start_view()?))
+    pub(super) fn day_list(self: Pin<&mut Self>) -> QString {
+        self.show(|s| Ok(s.day_list()))
     }
 
     pub(super) fn day_view(self: Pin<&mut Self>, day_id: &QString) -> QString {
         self.show(|s| Ok(s.day_view(uuid(day_id)?)?))
     }
 
-    pub(super) fn run_view(self: Pin<&mut Self>, run_id: &QString) -> QString {
-        self.show(|s| Ok(s.run_view(uuid(run_id)?)?))
-    }
-
-    pub(super) fn setup_view(self: Pin<&mut Self>, setup_id: &QString) -> QString {
-        self.show(|s| Ok(s.setup_view(uuid(setup_id)?)?))
+    pub(super) fn day_fields(self: Pin<&mut Self>, day_id: &QString) -> QString {
+        self.show(|s| Ok(s.day_fields(uuid(day_id)?)?))
     }
 
     pub(super) fn take_view(self: Pin<&mut Self>, take_id: &QString) -> QString {
         self.show(|s| Ok(s.take_view(uuid(take_id)?)?))
     }
 
-    pub(super) fn open_list(self: Pin<&mut Self>, day_id: &QString) -> QString {
-        self.show(|s| Ok(s.open_list(uuid(day_id)?)?))
+    pub(super) fn new_setup_view(self: Pin<&mut Self>, take_id: &QString) -> QString {
+        self.show(|s| Ok(s.new_setup_view(uuid(take_id)?)?))
+    }
+
+    pub(super) fn first_setup_view(self: Pin<&mut Self>, day_id: &QString) -> QString {
+        self.show(|s| Ok(s.first_setup_view(uuid(day_id)?)?))
+    }
+
+    pub(super) fn splat_view(self: Pin<&mut Self>, splat_id: &QString) -> QString {
+        self.show(|s| Ok(s.splat_view(uuid(splat_id)?)?))
+    }
+
+    pub(super) fn open_view(self: Pin<&mut Self>, day_id: &QString) -> QString {
+        self.show(|s| Ok(s.open_view(uuid(day_id)?)?))
+    }
+
+    pub(super) fn template_view(self: Pin<&mut Self>, name: &QString) -> QString {
+        self.show(|s| Ok(s.template_view(level(&name.to_string())?)))
+    }
+
+    pub(super) fn field_view(self: Pin<&mut Self>, field_id: &QString) -> QString {
+        self.show(|s| Ok(s.field_view(&field_id.to_string())?))
     }
 
     pub(super) fn lens_list(self: Pin<&mut Self>) -> QString {
         self.show(|s| Ok(s.lens_list()))
     }
 
-    pub(super) fn lens_view(self: Pin<&mut Self>, lens_id: &QString) -> QString {
-        self.show(|s| Ok(s.lens_view(uuid(lens_id)?)?))
+    pub(super) fn settings_view(self: Pin<&mut Self>) -> QString {
+        self.show(|s| Ok(s.settings_view()))
     }
 
-    pub(super) fn settings_view(self: Pin<&mut Self>) -> QString {
-        self.show(|s| Ok(s.settings_view()?))
+    pub(super) fn prefs_view(self: Pin<&mut Self>) -> QString {
+        self.show(|s| Ok(s.prefs().clone()))
     }
 }
