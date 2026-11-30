@@ -40,7 +40,7 @@ ColumnLayout {
     function removeAt(index) {
         const rest = cell.entries()
         rest.splice(index, 1)
-        cell.commit(rest.length > 0 ? rest : null)
+        cell.commit(rest)
     }
 
     // A filter without strengths is added at once; else its strengths are offered.
