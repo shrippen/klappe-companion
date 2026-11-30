@@ -218,6 +218,7 @@ Item {
                     Layout.fillWidth: true
                     fields: answers
                     big: true
+                    defaultDate: sheet.start.day ? sheet.start.day.date : ""
                     onEdited: (field, value) => {
                         sheet.pending[field] = value
                         sheet.fill()
@@ -226,6 +227,7 @@ Item {
                 FieldList {
                     Layout.fillWidth: true
                     fields: lensRow
+                    defaultDate: sheet.start.day ? sheet.start.day.date : ""
                     onEdited: (field, value) => {
                         sheet.pending[field] = value
                         sheet.fill()

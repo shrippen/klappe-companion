@@ -4,6 +4,7 @@ use companion_vfx::{
     Date, EntityKind, FieldEdit, FieldId, Kind, LensEdit, Level, Settings, Sheet, SplatEdit, Stamp,
     Time, VfxError,
 };
+use jiff::tz::Offset;
 use serde_json::Value;
 use uuid::Uuid;
 
@@ -16,46 +17,26 @@ const CLOCK_LEN: usize = 5;
 const NOW: &str = "now";
 /// Digits of a year.
 const YEAR_LEN: usize = 4;
-const NOON_HOUR: i8 = 12;
 
-/// Which day a time typed as `HH:MM` falls on, from the stamp it is typed beside.
-#[derive(Debug, Clone, Copy)]
-enum Anchor {
-    /// The day of the base, or the one beside it that puts the time nearest to the base: a take
-    /// at 00:10 corrected to `23:55` is the evening before, not 23 hours later.
-    Nearest,
-    /// The calendar date of the base, in its own offset: a field "Ende" = `01:10` of a take at
-    /// 00:30 is 01:10 that night.
-    SameDate,
-}
-
-/// A time from a page: full ISO 8601, `HH:MM` (seconds 00) beside `base` by `anchor`, or `now`.
-fn stamp(text: &str, base: Stamp, now: Stamp, anchor: Anchor) -> Result<Stamp, ServiceError> {
+/// A time from a page, always with its date: `now`, full ISO 8601 with offset, or
+/// `2026-12-03 21:30` / `03.12.2026 21:30` read in `offset`. A bare `21:30` is an error: nothing
+/// is guessed about the day.
+fn stamp(text: &str, offset: Offset, now: Stamp) -> Result<Stamp, ServiceError> {
+    let bad = || VfxError::Time(text.to_string());
     if text == NOW {
         return Ok(now);
     }
-    if text.len() != CLOCK_LEN {
+    if text.contains('T') {
         return Ok(text.parse::<Stamp>()?);
     }
 
-    let time: Time = text.parse().map_err(|_| VfxError::Time(text.to_string()))?;
-    let date = base.local().date();
-    let days = match anchor {
-        Anchor::Nearest => vec![date.yesterday(), Ok(date), date.tomorrow()],
-        Anchor::SameDate => vec![Ok(date)],
+    let (date, clock) = text.trim().split_once(' ').ok_or_else(bad)?;
+    let time: Time = match clock.len() == CLOCK_LEN {
+        true => clock.parse().map_err(|_| bad())?,
+        false => return Err(bad().into()),
     };
 
-    let mut nearest: Option<Stamp> = None;
-    for day in days.into_iter().flatten() {
-        let found = Stamp::at_clock(day, time, base.offset())?;
-        let gap = |s: &Stamp| s.secs_since(&base).abs();
-        nearest = match nearest {
-            Some(best) if gap(&best) <= gap(&found) => Some(best),
-            _ => Some(found),
-        };
-    }
-
-    nearest.ok_or_else(|| VfxError::Time(text.to_string()).into())
+    Ok(Stamp::at_clock(day_date(date)?, time, offset)?)
 }
 
 /// A date as `2026-12-03` or in the German form `3.12.2026`.
@@ -75,37 +56,31 @@ fn clock(text: &str) -> Result<Time, ServiceError> {
         .map_err(|_| VfxError::Time(text.to_string()).into())
 }
 
-/// Noon of the day's date: the base for a time typed as `HH:MM` when its entity has no time of
-/// its own. In the offset the day's first take was made in (the clock may read another one by
-/// now), else the offset of `now`.
-fn on_date(sheet: &Sheet, day: Uuid, now: Stamp) -> Result<Stamp, ServiceError> {
-    let offset = sheet.takes_of(day).next().map_or(now, |t| t.time).offset();
-    let noon = Time::new(NOON_HOUR, 0, 0, 0).map_err(|_| VfxError::Time("noon".into()))?;
-
-    Ok(Stamp::at_clock(sheet.day(day)?.date, noon, offset)?)
+/// The offset the times of a day are read in: the one its first take was made in (the clock may
+/// read another one by now), else the offset of `now`.
+fn day_offset(sheet: &Sheet, day: Uuid, now: Stamp) -> Offset {
+    sheet.takes_of(day).next().map_or(now, |t| t.time).offset()
 }
 
-/// What a time typed as `HH:MM` into a field of this entity is read beside: the entity's own
-/// time (a take, a splat that has one), so its calendar date counts; else the day's date.
-fn date_base(sheet: &Sheet, kind: EntityKind, id: Uuid, now: Stamp) -> Result<Stamp, ServiceError> {
+/// The offset a time typed for this entity is read in: that of its shooting day.
+fn entity_offset(
+    sheet: &Sheet,
+    kind: EntityKind,
+    id: Uuid,
+    now: Stamp,
+) -> Result<Offset, ServiceError> {
     let day = match kind {
-        EntityKind::Take => return Ok(sheet.take(id)?.time),
-        EntityKind::Splat => {
-            let splat = sheet.splat(id)?;
-            if let Some(own) = splat.time {
-                return Ok(own);
-            }
-            splat.day_id
-        }
+        EntityKind::Take => sheet.take(id)?.day_id,
+        EntityKind::Splat => sheet.splat(id)?.day_id,
         EntityKind::Setup => sheet.setup(id)?.day_id,
         EntityKind::Day => id,
-        EntityKind::Lens => return Ok(now),
+        EntityKind::Lens => return Ok(now.offset()),
     };
 
-    on_date(sheet, day, now)
+    Ok(day_offset(sheet, day, now))
 }
 
-/// A page's value for a field; a time field also takes `HH:MM` and `now` (see `stamp`).
+/// A page's value for a field; a time field also takes a time with its date and `now` (see `stamp`).
 fn time_value(
     sheet: &Sheet,
     kind: EntityKind,
@@ -121,9 +96,7 @@ fn time_value(
 
     match value.as_str() {
         Some(text) if is_time && !text.is_empty() => {
-            let base = date_base(sheet, kind, id, now)?;
-
-            let at = stamp(text, base, now, Anchor::SameDate)?;
+            let at = stamp(text, entity_offset(sheet, kind, id, now)?, now)?;
 
             Ok(Value::String(at.to_string()))
         }
@@ -261,10 +234,14 @@ impl Session {
         self.edit(|sheet, now| Ok(sheet.set_slate(take, slate, now)?))
     }
 
-    /// The take's time: ISO 8601 with offset, `HH:MM` on the take's date, or `now`.
+    /// The take's time, with its date: see `stamp`.
     pub fn set_time(&mut self, take: Uuid, time: &str) -> Result<(), ServiceError> {
         self.edit(|sheet, now| {
-            let time = stamp(time, sheet.take(take)?.time, now, Anchor::Nearest)?;
+            let time = stamp(
+                time,
+                entity_offset(sheet, EntityKind::Take, take, now)?,
+                now,
+            )?;
 
             Ok(sheet.set_take_time(take, time, now)?)
         })
@@ -301,20 +278,15 @@ impl Session {
         self.edit(|sheet, now| Ok(sheet.edit_splat(splat, edit, now)?))
     }
 
-    /// The splat's time: ISO 8601 with offset, `HH:MM` on the splat's date, `now`, or empty
-    /// for no time.
+    /// The splat's time, with its date (see `stamp`), or empty for no time.
     pub fn set_splat_time(&mut self, splat: Uuid, time: &str) -> Result<(), ServiceError> {
         self.edit(|sheet, now| {
             // Empty clears the time.
             let time = match time.is_empty() {
                 true => None,
                 false => {
-                    // Its own time, else its day: a correction stays near the first time.
-                    let base = match sheet.splat(splat)?.time {
-                        Some(own) => own,
-                        None => date_base(sheet, EntityKind::Splat, splat, now)?,
-                    };
-                    Some(stamp(time, base, now, Anchor::Nearest)?)
+                    let offset = entity_offset(sheet, EntityKind::Splat, splat, now)?;
+                    Some(stamp(time, offset, now)?)
                 }
             };
             let edit = SplatEdit {
@@ -345,7 +317,7 @@ impl Session {
 
     /// Sets a field value from the page's JSON; null or empty text clears it. A value of
     /// the wrong type for the field's kind is an error and changes nothing. A time field
-    /// also takes `HH:MM` (on the entity's date) and `now`.
+    /// also takes a time with its date and `now` (see `stamp`).
     pub fn set_value(
         &mut self,
         kind: EntityKind,

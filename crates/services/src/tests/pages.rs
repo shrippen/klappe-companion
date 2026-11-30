@@ -144,54 +144,6 @@ fn a_field_patch_refuses_a_new_kind_for_a_standard_field() {
 }
 
 #[test]
-fn a_take_time_typed_as_hours_and_minutes_keeps_date_and_offset() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, _, take) = with_take(&dir);
-
-    session.set_time(take, "22:15").unwrap();
-
-    let view = session.take_view(take).unwrap();
-    assert_eq!(view.time, "2026-12-03T22:15:00+01:00");
-}
-
-#[test]
-fn a_time_of_now_is_the_clock_and_a_wrong_time_is_refused() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, _, take) = with_take(&dir);
-    session.set_time(take, "08:00").unwrap();
-
-    session.set_time(take, "now").unwrap();
-
-    assert_eq!(session.take_view(take).unwrap().time, NOW);
-    assert!(session.set_time(take, "25:99").is_err());
-    assert!(session.set_time(take, "soon").is_err());
-    assert_eq!(session.take_view(take).unwrap().time, NOW);
-}
-
-#[test]
-fn a_splat_time_and_a_time_field_take_hours_and_minutes() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, day, take) = with_take(&dir);
-    let splat = session.add_splat(day).unwrap();
-    let field = session
-        .add_field(Level::Take, "Ende", field_kind("time").unwrap())
-        .unwrap();
-
-    session.set_splat_time(splat, "20:45").unwrap();
-    set(&mut session, EntityKind::Take, take, &field, json!("23:05"));
-
-    assert_eq!(
-        session.splat_view(splat).unwrap().time.unwrap(),
-        "2026-12-03T20:45:00+01:00"
-    );
-    let view = session.take_view(take).unwrap();
-    assert_eq!(
-        row(&view.fields, &field).value,
-        Some(json!("2026-12-03T23:05:00+01:00"))
-    );
-}
-
-#[test]
 fn the_first_setup_view_asks_for_picture_and_setup_of_a_day_without_takes() {
     let dir = TempDir::new().unwrap();
     let mut session = open(&dir);
@@ -268,50 +220,6 @@ fn a_new_splat_gets_the_time_of_its_creation() {
     assert_eq!(
         session.splat_view(splat).unwrap().time.as_deref(),
         Some(NOW)
-    );
-}
-
-#[test]
-fn a_splat_time_typed_later_keeps_the_splats_own_date() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, day, _) = with_take(&dir);
-    let splat = session.add_splat(day).unwrap();
-    session.set_splat_time(splat, "21:00").unwrap();
-    drop(session);
-
-    let mut next_day = open_at(dir.path(), "2026-12-04T09:00:00+01:00");
-    next_day.set_splat_time(splat, "20:30").unwrap();
-
-    assert_eq!(
-        next_day.splat_view(splat).unwrap().time.unwrap(),
-        "2026-12-03T20:30:00+01:00"
-    );
-}
-
-#[test]
-fn a_time_field_typed_later_keeps_the_entitys_date() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, day, take) = with_take(&dir);
-    let field = session
-        .add_field(Level::Take, "Ende", field_kind("time").unwrap())
-        .unwrap();
-    let splat = session.add_splat(day).unwrap();
-    session.set_splat_time(splat, "now").unwrap();
-    drop(session);
-
-    let mut next_day = open_at(dir.path(), "2026-12-04T09:00:00+01:00");
-    set(
-        &mut next_day,
-        EntityKind::Take,
-        take,
-        &field,
-        json!("23:05"),
-    );
-
-    let view = next_day.take_view(take).unwrap();
-    assert_eq!(
-        row(&view.fields, &field).value,
-        Some(json!("2026-12-03T23:05:00+01:00"))
     );
 }
 
@@ -399,117 +307,6 @@ fn every_failure_has_a_page_text() {
 }
 
 #[test]
-fn a_time_typed_as_hours_and_minutes_has_no_seconds() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, _, take) = with_take(&dir);
-    session.set_time(take, "2026-12-03T21:30:47+01:00").unwrap();
-
-    session.set_time(take, "22:15").unwrap();
-
-    assert_eq!(
-        session.take_view(take).unwrap().time,
-        "2026-12-03T22:15:00+01:00"
-    );
-}
-
-#[test]
-fn a_time_typed_across_midnight_lands_on_the_nearer_day() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, _, take) = with_take(&dir);
-    session.set_time(take, "2026-12-04T00:10:00+01:00").unwrap();
-
-    session.set_time(take, "23:55").unwrap();
-    assert_eq!(
-        session.take_view(take).unwrap().time,
-        "2026-12-03T23:55:00+01:00"
-    );
-
-    session.set_time(take, "00:20").unwrap();
-    assert_eq!(
-        session.take_view(take).unwrap().time,
-        "2026-12-04T00:20:00+01:00",
-        "from 23:55 the nearer 00:20 is the next day"
-    );
-}
-
-#[test]
-fn a_time_field_answered_on_the_sheet_is_read_like_one_typed_later() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, _, take) = with_take(&dir);
-    let field = session
-        .add_field(Level::NewSetup, "Zeit", field_kind("time").unwrap())
-        .unwrap();
-
-    let made = session
-        .open_setup(take, "2", &json!({ field.clone(): "21:45" }))
-        .unwrap();
-
-    let view = session.take_view(made).unwrap();
-    assert_eq!(
-        row(&view.setup_fields, &field).value,
-        Some(json!("2026-12-03T21:45:00+01:00"))
-    );
-}
-
-#[test]
-fn a_time_field_of_a_morning_take_is_read_on_the_takes_day() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, _, take) = with_take(&dir);
-    let field = session
-        .add_field(Level::Take, "Ende", field_kind("time").unwrap())
-        .unwrap();
-    session.set_time(take, "2026-12-03T08:00:00+01:00").unwrap();
-
-    set(&mut session, EntityKind::Take, take, &field, json!("21:00"));
-
-    let view = session.take_view(take).unwrap();
-    assert_eq!(
-        row(&view.fields, &field).value,
-        Some(json!("2026-12-03T21:00:00+01:00"))
-    );
-}
-
-#[test]
-fn a_take_time_field_answered_on_the_sheet_is_read_on_the_day_too() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, _, take) = with_take(&dir);
-    let field = session
-        .add_field(Level::Take, "Ende", field_kind("time").unwrap())
-        .unwrap();
-
-    // The new take is made at 21:30; an answer of 08:00 is that day's morning.
-    let made = session
-        .open_setup(take, "2", &json!({ field.clone(): "08:00" }))
-        .unwrap();
-
-    let view = session.take_view(made).unwrap();
-    assert_eq!(
-        row(&view.fields, &field).value,
-        Some(json!("2026-12-03T08:00:00+01:00"))
-    );
-}
-
-#[test]
-fn a_time_field_of_a_day_is_read_in_the_offset_of_the_days_takes() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, day, _) = with_take(&dir);
-    let field = session
-        .add_field(Level::Day, "Ende", field_kind("time").unwrap())
-        .unwrap();
-    drop(session);
-
-    // The clock now reads another offset (daylight saving, a trip); the day's takes were +01:00.
-    let mut later = open_at(dir.path(), "2026-12-03T22:00:00+02:00");
-    set(&mut later, EntityKind::Day, day, &field, json!("21:00"));
-
-    let fields = later.day_fields(day).unwrap();
-    assert_eq!(
-        row(&fields, &field).value,
-        Some(json!("2026-12-03T21:00:00+01:00"))
-    );
-}
-
-#[test]
 fn a_date_of_a_day_is_taken_in_the_german_form_too() {
     let dir = TempDir::new().unwrap();
     let (mut session, day, _) = with_take(&dir);
@@ -521,62 +318,6 @@ fn a_date_of_a_day_is_taken_in_the_german_form_too() {
     assert_eq!(session.day_view(day).unwrap().date, "2026-12-05");
     assert!(session.edit_day(day, "DT05", "4.12.").is_err());
     assert!(session.edit_day(day, "DT05", "31.02.2026").is_err());
-}
-
-#[test]
-fn a_time_field_of_a_night_take_is_read_on_the_takes_own_date() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, _, take) = with_take(&dir);
-    let field = session
-        .add_field(Level::Take, "Ende", field_kind("time").unwrap())
-        .unwrap();
-    // The shooting day is 03.12.; the take is after midnight.
-    session.set_time(take, "2026-12-04T00:30:00+01:00").unwrap();
-
-    set(&mut session, EntityKind::Take, take, &field, json!("01:10"));
-
-    let view = session.take_view(take).unwrap();
-    assert_eq!(
-        row(&view.fields, &field).value,
-        Some(json!("2026-12-04T01:10:00+01:00"))
-    );
-}
-
-#[test]
-fn a_take_time_field_answered_on_the_sheet_after_midnight_is_that_nights_date() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, _, take) = with_take(&dir);
-    let field = session
-        .add_field(Level::Take, "Ende", field_kind("time").unwrap())
-        .unwrap();
-    drop(session);
-
-    let mut night = open_at(dir.path(), "2026-12-04T00:30:00+01:00");
-    let made = night
-        .open_setup(take, "2", &json!({ field.clone(): "01:10" }))
-        .unwrap();
-
-    let view = night.take_view(made).unwrap();
-    assert_eq!(
-        row(&view.fields, &field).value,
-        Some(json!("2026-12-04T01:10:00+01:00"))
-    );
-}
-
-#[test]
-fn a_time_typed_beside_a_base_with_fractions_has_whole_seconds() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, _, take) = with_take(&dir);
-    session
-        .set_time(take, "2026-12-03T21:30:00.750+05:45")
-        .unwrap();
-
-    session.set_time(take, "22:15").unwrap();
-
-    assert_eq!(
-        session.take_view(take).unwrap().time,
-        "2026-12-03T22:15:00+05:45"
-    );
 }
 
 #[test]
@@ -599,4 +340,157 @@ fn preferences_that_cannot_be_read_give_the_defaults_not_a_failed_start() {
         };
         assert_eq!(session.prefs().theme, kept, "{text}");
     }
+}
+
+#[test]
+fn a_time_is_typed_with_its_date_in_either_full_form() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+
+    for text in [
+        "2026-12-04 01:10",
+        "04.12.2026 01:10",
+        "2026-12-04T01:10:00+01:00",
+    ] {
+        session.set_time(take, "now").unwrap();
+        session.set_time(take, text).unwrap();
+
+        assert_eq!(
+            session.take_view(take).unwrap().time,
+            "2026-12-04T01:10:00+01:00",
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_time_without_its_date_is_an_input_error() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, take) = with_take(&dir);
+    let field = session
+        .add_field(Level::Take, "Ende", field_kind("time").unwrap())
+        .unwrap();
+    let splat = session.add_splat(day).unwrap();
+    let before = session.sheet().clone();
+
+    for bare in [
+        "22:15",
+        "9:05",
+        "soon",
+        "25:99",
+        "2026-12-04 25:00",
+        "31.02.2026 10:00",
+    ] {
+        assert!(session.set_time(take, bare).is_err(), "{bare}");
+        assert!(session.set_splat_time(splat, bare).is_err(), "{bare}");
+        assert!(session
+            .set_value(EntityKind::Take, take, &field, json!(bare))
+            .is_err());
+    }
+    let made = session.open_setup(take, "2", &json!({ field.clone(): "21:45" }));
+    assert!(made.is_err());
+    assert_eq!(session.sheet(), &before);
+}
+
+#[test]
+fn a_correction_of_more_than_half_a_day_stays_on_the_date_typed() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+    session.set_time(take, "2026-12-03 08:00").unwrap();
+
+    session.set_time(take, "2026-12-04 22:00").unwrap();
+
+    assert_eq!(
+        session.take_view(take).unwrap().time,
+        "2026-12-04T22:00:00+01:00"
+    );
+}
+
+#[test]
+fn the_night_after_a_shooting_day_keeps_its_own_date_in_every_place() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, take) = with_take(&dir);
+    let take_field = session
+        .add_field(Level::Take, "Ende", field_kind("time").unwrap())
+        .unwrap();
+    let setup_field = session
+        .add_field(Level::NewSetup, "Zeit", field_kind("time").unwrap())
+        .unwrap();
+    let splat = session.add_splat(day).unwrap();
+
+    set(
+        &mut session,
+        EntityKind::Take,
+        take,
+        &take_field,
+        json!("04.12.2026 01:10"),
+    );
+    session.set_splat_time(splat, "04.12.2026 01:20").unwrap();
+    let made = session
+        .open_setup(
+            take,
+            "2",
+            &json!({ setup_field.clone(): "04.12.2026 01:30" }),
+        )
+        .unwrap();
+
+    let view = session.take_view(take).unwrap();
+    assert_eq!(
+        row(&view.fields, &take_field).value,
+        Some(json!("2026-12-04T01:10:00+01:00"))
+    );
+    assert_eq!(
+        session.splat_view(splat).unwrap().time.unwrap(),
+        "2026-12-04T01:20:00+01:00"
+    );
+    let setup = session.take_view(made).unwrap();
+    assert_eq!(
+        row(&setup.setup_fields, &setup_field).value,
+        Some(json!("2026-12-04T01:30:00+01:00"))
+    );
+}
+
+#[test]
+fn a_time_is_read_in_the_offset_of_the_days_first_take() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, _) = with_take(&dir);
+    let field = session
+        .add_field(Level::Day, "Ende", field_kind("time").unwrap())
+        .unwrap();
+    drop(session);
+
+    // The clock now reads another offset (daylight saving, a trip); the day's takes were +01:00.
+    let mut later = open_at(dir.path(), "2026-12-03T22:00:00+02:00");
+    set(
+        &mut later,
+        EntityKind::Day,
+        day,
+        &field,
+        json!("2026-12-03 21:00"),
+    );
+
+    let fields = later.day_fields(day).unwrap();
+    assert_eq!(
+        row(&fields, &field).value,
+        Some(json!("2026-12-03T21:00:00+01:00"))
+    );
+}
+
+#[test]
+fn now_is_the_clock_and_a_splat_time_can_be_set_and_cleared() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, take) = with_take(&dir);
+    let splat = session.add_splat(day).unwrap();
+    session.set_time(take, "2026-12-03 08:00").unwrap();
+
+    session.set_time(take, "now").unwrap();
+    session.set_splat_time(splat, "03.12.2026 20:45").unwrap();
+
+    assert_eq!(session.take_view(take).unwrap().time, NOW);
+    assert_eq!(
+        session.splat_view(splat).unwrap().time.unwrap(),
+        "2026-12-03T20:45:00+01:00"
+    );
+    session.set_splat_time(splat, "").unwrap();
+    assert_eq!(session.splat_view(splat).unwrap().time, None);
 }

@@ -16,6 +16,8 @@ Item {
     property bool stale: true
     property var view: null
     readonly property string splatId: start.shownSplat
+    // The date a time starts with: the splat's own time's, else the shooting day's.
+    readonly property string ownDate: view && view.time ? Data.dateOf(view.time) : (start.day ? start.day.date : "")
 
     function tr(key) {
         const language = Texts.language
@@ -112,43 +114,38 @@ Item {
                 width: parent.width - 2 * KanteStyle.unit(12)
                 spacing: KanteStyle.unit(6)
 
-                // The splat's slate and its time ("jetzt" sets it).
-                RowLayout {
-                    Layout.fillWidth: true
+                // The splat's slate, and its time with its date ("jetzt" sets both).
+                KanteCard {
                     Layout.topMargin: KanteStyle.unit(6)
-                    spacing: KanteStyle.unit(6)
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: KanteStyle.unit(54)
+                    barColor: KanteStyle.focusColor
 
-                    KanteCard {
-                        Layout.preferredWidth: KanteStyle.unit(140)
-                        Layout.preferredHeight: KanteStyle.unit(54)
-                        barColor: KanteStyle.focusColor
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: KanteStyle.unit(12)
 
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.margins: KanteStyle.unit(12)
+                        Text {
+                            text: pane.tr("ui.splat.one")
+                            color: KanteStyle.mutedTextColor
+                            font: KanteStyle.labelFont()
+                        }
+                        Text {
+                            id: label
 
-                            Text {
-                                text: pane.tr("ui.splat.one")
-                                color: KanteStyle.mutedTextColor
-                                font: KanteStyle.labelFont()
-                            }
-                            Text {
-                                id: label
-
-                                Layout.fillWidth: true
-                                text: pane.view ? pane.view.label : ""
-                                color: KanteStyle.focusColor
-                                font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 1.8)
-                            }
+                            Layout.fillWidth: true
+                            text: pane.view ? pane.view.label : ""
+                            color: KanteStyle.focusColor
+                            font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 1.8)
                         }
                     }
-
-                    TimeCell {
-                        Layout.fillWidth: true
-                        owner: pane.splatId
-                        row: ({ label: pane.tr("ui.time"), value: pane.view ? pane.view.time : null })
-                        onCommit: (value, owner) => Vfx.setSplatTime(owner, value ?? "")
-                    }
+                }
+                TimeCell {
+                    Layout.fillWidth: true
+                    owner: pane.splatId
+                    defaultDate: pane.ownDate
+                    row: ({ label: pane.tr("ui.time"), value: pane.view ? pane.view.time : null })
+                    onCommit: (value, owner) => Vfx.setSplatTime(owner, value ?? "")
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -178,6 +175,7 @@ Item {
                     fields: reminders
                     entityKind: "splat"
                     entityId: pane.splatId
+                    defaultDate: pane.ownDate
                     big: true
                 }
             }

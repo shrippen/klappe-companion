@@ -64,6 +64,28 @@ function fill(template, values) {
     return values.reduce((text, value, i) => text.replace("%" + (i + 1), value), template)
 }
 
+// "2026-12-03" of "2026-12-03T21:30:00+01:00".
+function dateOf(stamp) {
+    return stamp ? stamp.substring(0, 10) : ""
+}
+
+// "03.12." of "2026-12-03".
+function dayMonth(date) {
+    return date ? date.substring(8, 10) + "." + date.substring(5, 7) + "." : ""
+}
+
+// The date n days before or after "2026-12-03".
+function addDays(date, n) {
+    const day = new Date(date + "T12:00:00Z")
+    day.setUTCDate(day.getUTCDate() + n)
+    return day.toISOString().substring(0, 10)
+}
+
+// A time as the bridge takes it: date and clock, "2026-12-03 21:30".
+function join(date, clock) {
+    return date + " " + clock
+}
+
 // The file name of a path.
 function baseName(path) {
     return path.substring(path.lastIndexOf("/") + 1)

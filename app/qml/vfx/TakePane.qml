@@ -20,6 +20,9 @@ Item {
     property var view: null
     readonly property string takeId: start.shownTake
     readonly property int changedCount: countChanged()
+    // The dates a time field starts with: the take's own, the shooting day's.
+    readonly property string ownDate: view ? Data.dateOf(view.time) : ""
+    readonly property string dayDate: start.day ? start.day.date : ""
 
     // How a field is entered decides its group; the order inside a group is the template's.
     readonly property var groupOf: ({
@@ -98,11 +101,17 @@ Item {
             Vfx.setSlate(pane.view.id, name, s.setup, s.take)
         }
     }
-    NameDialog {
+    TimeDialog {
         id: timeDialog
 
-        label: pane.tr("ui.time")
-        onChosen: name => Vfx.setTime(pane.view.id, Data.padClock(name))
+        row: ({ label: pane.tr("ui.time"), value: pane.view ? pane.view.time : null })
+        defaultDate: pane.ownDate
+        owner: pane.view ? pane.view.id : ""
+        onChanged: (value, owner) => {
+            if (value) {
+                Vfx.setTime(owner, value)
+            }
+        }
     }
 
     ColumnLayout {
@@ -233,16 +242,13 @@ Item {
             spacing: KanteStyle.unit(8)
 
             Text {
-                text: pane.view ? Data.clock(pane.view.time) : ""
+                text: pane.view ? Data.dayMonth(pane.ownDate) + " " + Data.clock(pane.view.time) : ""
                 color: KanteStyle.focusColor
                 font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
                 Accessible.name: pane.tr("ui.time")
 
                 TapHandler {
-                    onTapped: {
-                        timeDialog.name = Data.clock(pane.view.time)
-                        timeDialog.open()
-                    }
+                    onTapped: timeDialog.open()
                 }
             }
             Text {
@@ -323,12 +329,14 @@ Item {
                     fields: texts
                     entityKind: "take"
                     entityId: pane.takeId
+                    defaultDate: pane.ownDate
                     columns: 2
                 }
                 // The answers of the take's setup (HDRI), editable here too.
                 FieldList {
                     Layout.fillWidth: true
                     fields: setupFields
+                    defaultDate: pane.dayDate
                     entityKind: "setup"
                     entityId: pane.view && pane.view.setup_id ? pane.view.setup_id : ""
                 }
