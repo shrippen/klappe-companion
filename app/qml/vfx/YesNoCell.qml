@@ -6,7 +6,7 @@ import Companion.Bridge
 
 // A question with the two answers Yes and No. Big: the question above two large buttons (the
 // sheet of a new setup); small: question and answers in one row. Tapping the chosen answer
-// again clears it.
+// again clears it. A changed value (LF-12) carries the sign Δ before the question.
 Item {
     id: cell
 
@@ -57,7 +57,7 @@ Item {
 
         QQC2.Label {
             Layout.fillWidth: true
-            text: cell.row.label ?? ""
+            text: (cell.row.changed ? "Δ  " : "") + (cell.row.label ?? "")
             wrapMode: Text.Wrap
             font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 1.4)
             color: KanteStyle.strongTextColor
@@ -84,7 +84,7 @@ Item {
 
         QQC2.Label {
             Layout.fillWidth: true
-            text: (cell.row.label ?? "") + (cell.row.gap === true ? "  ·  " + cell.tr("ui.missing") : "")
+            text: (cell.row.changed ? "Δ  " : "") + (cell.row.label ?? "") + (cell.row.gap === true ? "  ·  " + cell.tr("ui.missing") : "")
             wrapMode: Text.Wrap
             maximumLineCount: 2
             elide: Text.ElideRight

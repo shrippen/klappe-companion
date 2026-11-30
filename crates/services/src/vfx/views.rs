@@ -159,6 +159,8 @@ pub struct SplatView {
     pub default_date: String,
     pub fields: Vec<FieldRow>,
     pub incomplete: bool,
+    /// Slate warning (LF-30), as texts.
+    pub warnings: Vec<String>,
 }
 
 /// An open day, take or splat (LF-51) with what is missing, as texts.

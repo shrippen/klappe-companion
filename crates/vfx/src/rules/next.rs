@@ -153,16 +153,39 @@ impl Sheet {
             .unwrap_or_default())
     }
 
+    /// The setup number to offer for `picture` (as typed) on a day: one more than the highest
+    /// numeric setup the day's takes already use in it, "1" for a picture without one.
+    pub fn setup_in(&self, day_id: Uuid, picture: &str) -> Result<String, VfxError> {
+        self.day(day_id)?;
+        let picture = picture.trim().to_ascii_uppercase();
+
+        let top = self
+            .takes_of(day_id)
+            .filter(|t| t.slate.v.picture == picture)
+            .filter_map(|t| t.slate.v.setup.trim().parse::<u32>().ok())
+            .max();
+
+        Ok(top.map_or(1, |n| n + 1).to_string())
+    }
+
     /// LF-20: take 1 of `setup` in the same picture, carried values copied from the day's
     /// last take, answers record created.
     pub fn new_setup(&mut self, id: Uuid, setup: &str, now: Now) -> Result<Uuid, VfxError> {
-        let take = self.take(id)?;
-        let slate = Slate {
-            picture: take.slate.v.picture.clone(),
-            setup: Slate::setup_input(setup)?,
-            take: 1,
-        };
-        let day_id = take.day_id;
+        let picture = self.take(id)?.slate.v.picture.clone();
+
+        self.new_setup_in(id, &picture, setup, now)
+    }
+
+    /// Like `new_setup`, in the picture as typed (a new scene): take 1 of `setup`.
+    pub fn new_setup_in(
+        &mut self,
+        id: Uuid,
+        picture: &str,
+        setup: &str,
+        now: Now,
+    ) -> Result<Uuid, VfxError> {
+        let day_id = self.take(id)?.day_id;
+        let slate = Slate::from_input(picture, setup, 1)?;
         let values = self.carried_into(day_id, now);
 
         Ok(self.push_take(day_id, slate, values, now))

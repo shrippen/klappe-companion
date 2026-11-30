@@ -112,6 +112,20 @@ Item {
                 width: parent.width - 2 * KanteStyle.unit(12)
                 spacing: KanteStyle.unit(6)
 
+                Repeater {
+                    model: pane.view ? pane.view.warnings : []
+
+                    KanteCallout {
+                        required property string modelData
+
+                        Layout.topMargin: KanteStyle.unit(6)
+                        Layout.fillWidth: true
+                        kind: KanteCallout.Kind.Warn
+                        autoHide: false
+                        text: modelData
+                    }
+                }
+
                 // The splat's slate, and its time with its date ("jetzt" sets both).
                 KanteCard {
                     Layout.topMargin: KanteStyle.unit(6)
