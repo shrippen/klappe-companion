@@ -19,10 +19,12 @@ const CSV_FIXED: [&str; 4] = ["bild", "einstellung", "take", "uhrzeit"];
 /// The values of an entity as plain field id to value; cleared ones are left out.
 type Plain = BTreeMap<FieldId, Value>;
 
-fn plain(values: &Values) -> Plain {
-    values
-        .iter()
-        .map(|(id, v)| (id.clone(), v.clone()))
+fn plain(sheet: &Sheet, level: Level, values: &Values) -> Plain {
+    sheet
+        .template
+        .of_level(level)
+        .into_iter()
+        .filter_map(|f| Some((f.id.clone(), sheet.read(f, values)?.clone())))
         .collect()
 }
 
@@ -168,7 +170,7 @@ impl Sheet {
                 id: day.id,
                 name: &day.name.v,
                 date: day.date.v,
-                values: plain(&day.values),
+                values: plain(self, Level::Day, &day.values),
             }],
             takes: takes
                 .iter()
@@ -177,7 +179,7 @@ impl Sheet {
                     day_id: t.day_id,
                     slate: &t.slate.v,
                     time: t.time.v,
-                    values: plain(&t.values),
+                    values: plain(self, Level::Take, &t.values),
                 })
                 .collect(),
             splats: splats
@@ -189,7 +191,7 @@ impl Sheet {
                     room: &s.room.v,
                     light: &s.light.v,
                     time: s.time.v,
-                    values: plain(&s.values),
+                    values: plain(self, Level::Splat, &s.values),
                 })
                 .collect(),
             setups: setups
@@ -199,7 +201,7 @@ impl Sheet {
                     day_id: s.day_id,
                     picture: &s.picture,
                     setup: &s.setup,
-                    values: plain(&s.values),
+                    values: plain(self, Level::NewSetup, &s.values),
                 })
                 .collect(),
         })

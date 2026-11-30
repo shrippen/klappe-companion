@@ -718,3 +718,54 @@ fn the_shutter_is_stored_with_its_sign_and_a_point() {
         .cloned();
     assert_eq!(value, Some(Value::Text("2,4 m".to_string())));
 }
+
+#[test]
+fn json_has_no_deleted_lens_no_deleted_field_and_no_mismatched_value() {
+    let (mut fx, take) = spec_sheet();
+    let field = fx
+        .sheet
+        .add_field(Level::Take, "Notiz", Kind::Text, at(STAMP_A))
+        .unwrap();
+    set(
+        &mut fx.sheet,
+        EntityKind::Take,
+        take,
+        &field.0,
+        json!("geheim"),
+    );
+    // A value of another type than its field, as a merge can leave one.
+    let typed = fx
+        .sheet
+        .add_field(Level::Take, "Maß", Kind::Text, at(STAMP_A))
+        .unwrap();
+    set(
+        &mut fx.sheet,
+        EntityKind::Take,
+        take,
+        &typed.0,
+        json!("viel"),
+    );
+    fx.sheet.template.fields.iter_mut().for_each(|f| {
+        if f.id == typed {
+            f.kind = Kind::Number { unit: None };
+        }
+    });
+    fx.sheet
+        .remove(EntityKind::Lens, fx.sirui, at(STAMP_A))
+        .unwrap();
+    fx.sheet.remove_field(&field, at(STAMP_A)).unwrap();
+
+    let text = day_json(&fx.sheet, fx.day).unwrap();
+
+    let back: Json = serde_json::from_str(&text).unwrap();
+    let values = &back["takes"][0]["values"];
+    assert!(
+        !text.contains(&fx.sirui.to_string()),
+        "deleted lens in\n{text}"
+    );
+    assert!(values.get("lens").is_none());
+    assert!(!text.contains("geheim"));
+    assert!(values.get(&field.0).is_none());
+    assert!(values.get(&typed.0).is_none());
+    assert!(values.get("iso").is_some());
+}

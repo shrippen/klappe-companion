@@ -192,3 +192,33 @@ fn the_purge_empties_what_was_deleted_14_days_ago_and_keeps_the_entry() {
     );
     assert_eq!(back.take(take).unwrap().slate.v, slate("12", "4", 1));
 }
+
+#[test]
+fn a_restore_with_a_lagging_clock_survives_a_second_merge_for_a_lens_and_a_field() {
+    let (mut base, _, _) = base();
+    let lens = base.edit(21, |s, now| s.add_lens("Nikkor", now));
+    let field = base.edit(22, |s, now| {
+        s.add_field(Level::Take, "Notiz", Kind::Text, now).unwrap()
+    });
+    let (a, mut b) = (base.fork(1), base.fork(2));
+
+    // b deletes both at 23:00 on its clock; a merges that, its own clock two minutes behind.
+    b.edit(82_800, |s, now| {
+        s.remove(EntityKind::Lens, lens, now).unwrap();
+        s.remove_field(&field, now).unwrap();
+    });
+    let mut a = Rep::new(1, join(&a.sheet, &b.sheet));
+    a.edit(82_680, |s, now| {
+        s.restore(EntityKind::Lens, lens, now).unwrap();
+        s.restore_field(&field, now).unwrap();
+    });
+
+    // Merging b's file again, or b's into the result, does not delete them again.
+    let again = join(&a.sheet, &b.sheet);
+    assert!(again.lens(lens).is_ok(), "lens deleted again");
+    assert!(
+        again.template.field(&field).is_some(),
+        "field deleted again"
+    );
+    assert_eq!(again, a.sheet);
+}

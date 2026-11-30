@@ -150,11 +150,15 @@ impl Sheet {
     /// The highest mark in the sheet: an edit's mark must be above it (`Mark::after`).
     pub fn high(&self) -> Mark {
         let own = [self.project.at, self.settings.at];
-        let template = self.template.fields.iter().flat_map(|f| [f.born, f.at]);
+        let template = self
+            .template
+            .fields
+            .iter()
+            .flat_map(|f| [f.born, f.at, f.deleted.at]);
         let lists = self
             .lenses
             .iter()
-            .flat_map(|l| [l.born, l.spec.at])
+            .flat_map(|l| [l.born, l.spec.at, l.deleted.at])
             .chain(self.days.iter().flat_map(|d| {
                 [d.born, d.name.at, d.date.at, d.deleted.at]
                     .into_iter()
