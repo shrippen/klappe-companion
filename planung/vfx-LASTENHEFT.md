@@ -1,177 +1,191 @@
-# Lastenheft: VFX-Datenblatt-App (Android)
+# Lastenheft: VFX-Datenblatt (Modul der Klappe Companion, Android)
 
-Stand 30.11.2026 · Auftraggeber: VFX-Supervisor „Mythos Wartburg“ · Status: Entwurf für die Umsetzung
+Fassung 2 · Stand 30.11.2026 · Auftraggeber: VFX-Supervisor „Mythos Wartburg“ · Status: Entwurf, vom
+Eigentümer zu bestätigen. Fassung 1 (Durchlauf, Clipnamen am Set) steht in der Git-Geschichte.
+
+Entwürfe der Oberfläche: Leinwand „Klappe Companion – Eingabe am Set“
+(https://claude.ai/artifact/S3wqxHNGzxrjwR9DvWikYZ, privat), Reihe „Nach Rückmeldung“: A2 Take, A3 Neue
+Einstellung, D2 Splat-Klappe, F2 Projektvorlage; G (ein Feld festlegen) aus der Reihe darüber.
 
 ## 1. Zweck
 
-Am Set ersetzt die App das gedruckte VFX-Datenblatt (`Vorlagen/VFX-Datenblatt_A4.pdf`): schnelle
-Dateneingabe und Abhaken auf dem Android-Handy, später Export. Der Export speist den Splat-VFX-Durchlauf
-(Klecks, Skill `splat-vfx-durchlauf`): je Take eine `take.yaml` und die Ordnerstruktur
-`Splat/Nikon`, `Splat/Osmo`, `Takes/<Take>/`.
+Am Set ersetzt die App das gedruckte VFX-Datenblatt: je Take die Klappe und wenige Werte, so schnell wie
+möglich, die meisten aus dem vorigen Take übernommen. Clipnamen kennt man am Set nicht; die Dateien
+werden später über die Klappe (Bild, Einstellung, Take) zugeordnet (Klecks, Skill `splat-vfx-durchlauf`).
 
-Die App rechnet nichts aus Bildern und spricht mit keiner Kamera. Sie ist ein Formular mit Logik für
-Vorbelegung, Vollständigkeit und Export.
+Was je Take abgefragt wird, legt das Projekt in einer Feldvorlage fest. Die App rechnet nichts aus
+Bildern und spricht mit keiner Kamera.
 
 ## 2. Nutzer und Umfeld
 
 - Ein Nutzer: VFX-Supervisor oder VFX-Assistenz, gleichzeitig mit anderen Aufgaben am Set beschäftigt.
-- Drehorte: Innenräume der Wartburg, oft dunkel (Nachtdrehs), kein oder schlechtes Netz.
+- Drehorte oft dunkel (Nachtdrehs), kein oder schlechtes Netz.
 - Bedienung oft mit einer Hand, im Stehen, unter Zeitdruck zwischen zwei Takes.
 
 ## 3. Begriffe
 
 | Begriff | Bedeutung |
 |---|---|
-| Durchlauf | Ein Auswerteordner: ein Raum in einem Licht, mit Scan und den Takes dazu. |
-| Scan | Osmo-360-Video und Nikon-Fotos des Raums, daraus wird der Splat. |
-| Einstellung | Szene + Einstellungsnummer mit einem Rig (Kamera, Objektiv, Witness). Objektivwechsel = neue Einstellung. |
-| Take | Eine Aufnahme: Heroshot + Osmo-Witness-Clip. |
-| Rig | Hero-Kamera mit fest montierter Osmo 360 als Witness-Cam. |
-| Fokusring | Gedrucktes Klecks-Band oder gravierte Skala am Objektiv, die die Witness-Cam abliest. |
-| HDRI | Belichtungsreihe der Osmo 360 (JPEG, equirektangular) am Platz der Darsteller. |
+| Klappe | Bild (Szene), Einstellung, Take, wie auf der Filmklappe. Schlüssel eines Takes. |
+| Take | Eine Aufnahme mit Klappe, Uhrzeit und den Werten der Feldvorlage. |
+| Neue Einstellung | Wechsel auf die nächste Einstellung; fragt zusätzlich die Felder der Ebene „Neue Einstellung“ ab. |
+| Splat | Scan eines Raums für den Gaussian Splat (Osmo 360, Nikon-Fotos), mit eigener Klappe `S<n>`. |
+| Feldvorlage | Je Projekt die Liste der Felder je Ebene (Drehtag, Take, Neue Einstellung, Splat): Art, Name, Regeln, Exportschlüssel. |
+| Objektivliste | Je Projekt die Objektive (Name, Brennweite, Optik/Squeeze), aus denen am Set gewählt wird. |
+| HDRI | Belichtungsreihe der Osmo 360 am Platz der Darsteller. |
 
 ## 4. Funktionale Anforderungen
 
-Kennung LF-nn; „Muss“ für die erste Fassung, „Soll“ danach.
+Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 
 ### Struktur und Navigation
 
-- **LF-01 Muss** Hierarchie: Projekt (Mythos Wartburg) → Drehtag → Durchlauf → Einstellung → Take.
-  Scan und HDRI hängen am Durchlauf, Rig und Objektiv an der Einstellung.
-- **LF-02 Muss** Startansicht: der aktuelle Drehtag mit seinen Durchläufen und Einstellungen; die zuletzt
-  bearbeitete Einstellung mit einem Tipp erreichbar.
-- **LF-03 Muss** „Nächster Take“ mit einem Tipp: legt Take n+1 an, übernimmt alle Werte des vorigen Takes
-  außer Clipnamen, Haken und Notiz. Clipnamen werden, wo ein Muster erkennbar ist, hochgezählt
-  (`DSC_6529` → `DSC_6530`, `CAM_…_0001_D` → `CAM_…_0002_D`), sonst leer.
-- **LF-04 Muss** Einstellung duplizieren (gleiches Rig, neue Nummer) und Durchlauf duplizieren (gleicher
-  Raum, anderes Licht).
+- **LF-01 Muss** Hierarchie: Projekt → Drehtag → Takes und Splats. Kein Durchlauf.
+- **LF-02 Muss** Startansicht: der aktuelle Drehtag; unten Reiter Takes, Splats, Offen, Export
+  (Entwurf D2). Der Reiter Takes öffnet den zuletzt angelegten Take des Drehtags; hat der Drehtag
+  noch keinen, das Blatt „Neue Einstellung“ für Take 1. Antippen des Drehtags im Kopf öffnet die
+  Felder der Ebene Drehtag.
+- **LF-03 Muss** Drehtag anlegen (Name wie `DT05`, Datum automatisch, änderbar) und wechseln.
 
-### Kopf der Einstellung
+### Take (Entwurf A2)
 
-- **LF-10 Muss** Felder: Szene, Einstellung, Drehtag, Datum (automatisch, änderbar), Motiv/Raum,
-  Durchlauf-Ordnername, Kamera (Body), Aufgaben (Mehrfachwahl: Geist/durchscheinend, Objekt einsetzen,
-  Splat verändern; dazu Freitext).
+- **LF-10 Muss** Oben die Klappe: Bild, Einstellung, Take, groß. Take mit −/+ änderbar, Bild und
+  Einstellung antippbar.
+- **LF-11 Muss** „Nächster Take“ mit einem Tipp: Take + 1, gleiche Bild- und Einstellungsnummer; jedes
+  Feld mit „übernehmen“ bekommt den Wert des vorigen Takes, die anderen bleiben leer.
+- **LF-12 Muss** Gegenüber dem vorigen Take geänderte Werte sind markiert (nicht nur durch Farbe).
+- **LF-13 Muss** Uhrzeit des Takes automatisch beim Anlegen, änderbar.
+- **LF-14 Muss** Standardfelder je Take (Standardvorlage, LF-42), alle mit „übernehmen“:
+  Muster drin (Haken), Osmo lief (Haken), Objektiv (aus der Objektivliste), ISO, Blende, FPS,
+  Shutter (Winkel oder Zeit), Farbtemperatur (K), Fokus Start und Fokus Ende (Text), Fokusring (Gravur
+  oder Band), Stativ (Haken), Kamerahöhe Objektivmitte (cm, nur wenn Stativ). Pflicht: Objektiv, Blende,
+  ISO, FPS, Shutter, Farbtemperatur, Kamerahöhe (wenn sichtbar). Die Reihenfolge der Standardvorlage ist
+  die des Beispiels in 6.1; der Take-Bildschirm gruppiert nach Art (Haken und Ja/Nein oben, dann
+  Objektiv, Auswahl, Zahlen, Texte und Uhrzeiten). Shutter ist ein Text (Winkel oder Zeit, `"180°"`),
+  Fokusring eine Auswahl und hält innerhalb einer Gruppe die Reihenfolge der Vorlage.
+- **LF-15 Muss** Ein Take passt ohne Scrollen auf einen Handybildschirm, solange die Vorlage nicht mehr
+  als die Standardfelder hat; Hauptaktionen unten.
+- **LF-16 Muss** Eine Klappe, die im Drehtag schon vorkommt (z. B. Take per − auf eine vorhandene Nummer
+  gestellt), ist erlaubt, wird aber am Take und in „Offen“ gewarnt. Im Export bekommt der Ordner des
+  später angelegten Takes `_2`, `_3` usw.
 
-### Scan → `Splat/` (je Durchlauf)
+### Neue Einstellung (Entwurf A3)
 
-- **LF-20 Muss** Abhakliste mit Zusatzfeld je Punkt:
-  - Scan im Licht des Drehs – Uhrzeit des Scans (Zeitwahl, „jetzt“-Knopf)
-  - Kalibriermuster im Raum gelegt, im Scan aus mehreren Richtungen (Maßstab)
-  - Osmo-Scan → `Splat/Osmo` – Clipname(n)
-  - Nikon-Fotos Spielbereich und VFX-Flächen aus der Nähe → `Splat/Nikon` – Anzahl, erster/letzter Dateiname
-  - Farbkarte im Licht des Takes gefilmt – Clipname
-- **LF-21 Muss** Warnung, wenn die Uhrzeit des Scans und die der Takes mehr als eine einstellbare Spanne
-  (Vorgabe 2 h) auseinanderliegen oder Tag/Nacht wechselt: „Scan in anderem Licht – Kamera wird sich
-  kaum einpassen lassen“. Keine Sperre.
+- **LF-20 Muss** „Neue Einstellung“ mit einem Tipp: Einstellung + 1 (Vorschlag, änderbar), Take 1, Werte
+  wie in LF-11 übernommen. Davor als Blatt die Felder der Ebene „Neue Einstellung“, Standard:
+  „HDRI mitgenommen?“ (Ja/Nein, groß). Darunter das Take-Feld Objektiv zum schnellen Wechsel; es ist
+  kein eigenes Feld der Ebene.
+- **LF-21 Muss** Die Antworten gelten für alle Takes dieser Einstellung und stehen in deren Export.
 
-### HDRI via Osmo 360 (je Durchlauf, wieder aufgenommen)
+### Splat (Entwurf D2)
 
-- **LF-25 Muss** Felder: Position (Freitext und Markierung in der Lageskizze), Höhe über Boden (cm),
-  ISO (fest), Weißabgleich (fest, Kelvin), Anzahl Belichtungen, Belichtungszeiten (Liste; Vorschlag:
-  Reihe in ganzen Blendenstufen von einer Start- und Endzeit), Dateinamen erste/letzte (Osmo-JPEG),
-  Uhrzeit, Haken „ISO und Weißabgleich fest, nur Verschlusszeit verschieden“, Haken „Farbkarte in einem
-  der Bilder“.
+- **LF-30 Muss** Splat mit eigener Klappe `S<n>` (je Drehtag fortlaufend), Raum, Licht (Freitext),
+  Uhrzeit (Knopf „jetzt“).
+- **LF-31 Muss** Erinnerung als Haken mit großem Tippziel, Standard: Kalibriermuster liegt im Raum,
+  Farbtafel im Licht des Drehs gefilmt, Licht wie beim Dreh, Osmo 360 aufgenommen, Nikon-Fotos
+  aufgenommen. Nicht gesetzte Erinnerungen sind deutlich als offen markiert.
+- **LF-32 Muss** Warnung (keine Sperre), wenn zwischen einem Take und dem letzten Splat davor im selben
+  Drehtag mehr als eine einstellbare Spanne (Vorgabe 2 h) liegt oder Tag/Nacht wechselt (Fenster
+  einstellbar, Vorgabe 06:00–20:00).
 
-### Rig: Hero + Osmo-Witness (je Einstellung)
+### Feldvorlage (Entwurf F2, G)
 
-- **LF-30 Muss** Hero-Kamera: Objektiv (aus der Objektivliste, LF-35), Brennweite (mm), Blende, Optik
-  (sphärisch / anamorph 1,33x / anamorph 2x / eigener Squeeze), fps, Shutter (Winkel oder Zeit),
-  **ISO**, **Weißabgleich (Kelvin, Tint optional)**, Hero-Profil (N-Log / Auswahl / Freitext),
-  Auflösung.
-- **LF-31 Muss** Kamera auf Stativ: Haken „Stativ“ (sonst Bewegung: Hand, Gimbal, Dolly, Kran, Schwenk);
-  bei Stativ **Höhe der Objektivmitte über Boden (cm)**, Pflicht für Vollständigkeit.
-- **LF-32 Muss** Witness: Osmo-Profil (D-Log M / normal), welches Osmo-Objektiv den Fokusring sieht
-  (vorne/hinten), Haken „Osmo fest am Rig, beide Objektive sehen Raum (nicht nur Bediener/Decke)“,
-  Haken „Fokusring ganz in einem Bildkreis (nicht auf der Naht)“.
-- **LF-33 Muss** Fokusring: Art (Band/Gravur), Träger (Tape/Papier), Ø Ring (mm), Strichbreite (mm),
-  Haken „bei Gravur: Fahrt über die ganze Skala bei gutem Licht“ mit Clipname, Haken „in Klecks
-  eingerichtet (Spur, Gehäuse, Index)“ mit Namen.
-- **LF-35 Muss** Objektivliste: Objektive mit Name, Brennweite, Optik/Squeeze und Fokusring-Daten
-  (Art, Träger, Ø, Strich) einmal anlegen; bei Auswahl werden die Felder der Einstellung vorbelegt.
-  Grund: je Take können verschiedene Objektive mit verschiedener Beklebung drauf sein.
+- **LF-40 Muss** Je Projekt eine Feldvorlage mit vier Ebenen: Drehtag (einmal je Tag), Take, Neue
+  Einstellung, Splat. Je Feld:
+  Name, Art, Reihenfolge, an/aus, „übernehmen“ (nur Take), Pflicht für den Export, Bedingung (nur
+  anzeigen, wenn ein Haken-Feld gesetzt ist), Exportschlüssel.
+- **LF-41 Muss** Arten: Haken, Ja/Nein-Frage, Text, Zahl mit Einheit, Auswahl (feste Werte), Objektiv
+  (aus der Objektivliste), Uhrzeit.
+- **LF-42 Muss** Die Standardvorlage enthält die Felder aus LF-14, LF-20 und LF-31. Die Felder der
+  Fassung 1 liegen als ausgeschaltete Felder bereit:
+  - Take: Hero-Profil, Osmo-Profil (Text), Fokusring Ø und Strich (mm), Träger (Tape/Papier), Osmo fest
+    am Rig, Fokusring ganz in einem Bildkreis, Klappe hörbar, brauchbar (Haken), Muster von und bis,
+    Zeitversatz (s), VFX-Aufgaben und Notiz (Text; Frames stehen im Text), Bewegung (Hand, Gimbal,
+    Dolly, Kran, Schwenk), Osmo-Objektiv sieht Fokusring (vorne/hinten), Fahrt über die ganze Skala,
+    in Klecks eingerichtet (Haken).
+  - Neue Einstellung: HDRI-Position (Text), HDRI-Höhe (cm), HDRI-ISO, HDRI-Weißabgleich (K), Anzahl
+    Belichtungen, Belichtungszeiten (Text), erste und letzte Datei (Text), HDRI-Uhrzeit, Kamera (Body),
+    Auflösung, ISO und Weißabgleich fest, Farbkarte in einem HDRI-Bild (Haken), Notiz der Einstellung.
+  - Drehtag: Ordnerstruktur angelegt, Daten an zwei Orten gesichert, Clean Plate gedreht (Haken),
+    Clipname Clean Plate (Text).
+- **LF-43 Muss** Werte sind je Feld gespeichert. Eine Änderung der Vorlage während des Drehs lässt
+  vorhandene Werte stehen; ein ausgeschaltetes Feld verschwindet aus Eingabe und Export, sein Wert bleibt.
+- **LF-44 Muss** Objektivliste je Projekt: Name, Brennweite (mm), Optik (sphärisch, anamorph 1,33x,
+  anamorph 2x, eigener Squeeze).
+- **LF-45 Soll** Feldvorlage und Objektivliste aus einem Klappe-Projekt laden.
 
-### Takes → `Takes/<Take>/` (je Einstellung)
+### Vollständigkeit
 
-- **LF-40 Muss** Je Take: Takename (Vorgabe `Take<n>`), Hero-Clipname, Osmo-Clipname, Haken
-  „Muster nah an der Osmo (höchstens ~1 m), beide Kameras sehen es“, Muster von–bis (s im Heroshot),
-  Haken „Klappe hörbar“ (Ton-Sync), Zeitversatz von Hand (s, optional), VFX-Aufgaben mit Frames
-  (Art + von–bis + Freitext, mehrere), Fokus Start-/Endmarke (optional), Haken „brauchbar“,
-  Notiz, Uhrzeit (automatisch beim Anlegen).
-- **LF-41 Muss** Takeliste als kompakte Tabelle mit den Haken als Symbole, antippen öffnet den Take.
-- **LF-42 Soll** Stoppuhr-Knopf „Muster von/bis“: beim Drehen antippen, die App trägt die Sekunden ab
-  Takestart ein (Takestart ebenfalls per Knopf).
-
-### Nach dem Dreh
-
-- **LF-50 Muss** Abhakliste je Durchlauf: Ordnerstruktur angelegt, Daten gesichert (zwei Orte),
-  Clean Plate gedreht (Ausweich für Geist, Clipname).
-
-### Lageskizze und Notizen
-
-- **LF-55 Muss** Notizen als Freitext je Einstellung und je Take.
-- **LF-56 Soll** Lageskizze: Foto aufnehmen oder auf einem Punktraster mit dem Finger zeichnen;
-  Marker setzen für Kamera, Lampen, Muster im Scan, HDRI-Position, Spielbereich.
-
-### Vollständigkeit und Abhaken
-
-- **LF-60 Muss** Jeder Abschnitt zeigt einen Stand (z. B. „4/6“) und farblich offen/fertig; Haken mit
-  großem Tippziel, ein Tipp setzt/löscht.
-- **LF-61 Muss** Pflichtfelder für den Export nach `take.yaml`: Objektiv mit Brennweite und Optik,
-  Hero- und Osmo-Clipname, Hero- und Osmo-Profil. Fehlen sie, zeigt die Einstellung „unvollständig“
-  und der Export nennt die Lücken; Export bleibt möglich.
-- **LF-62 Muss** Übersicht „Offen“ je Drehtag: alle nicht abgehakten Punkte und leeren Pflichtfelder,
-  antippen springt hin.
+- **LF-50 Muss** Ein Take ohne Wert in einem Pflichtfeld (auch der Ebene Neue Einstellung) gilt als
+  unvollständig; ein Splat mit offener Erinnerung ebenso; der Drehtag, wenn ein Pflichtfeld der Ebene
+  Drehtag leer ist.
+- **LF-51 Muss** Übersicht „Offen“ je Drehtag: der Drehtag selbst, unvollständige Takes und Splats mit
+  den fehlenden Feldern, antippen springt hin.
 
 ### Export und Import
 
-- **LF-70 Muss** Export je Durchlauf als ZIP über das Android-Teilen-Menü und „In Ordner speichern“
+- **LF-60 Muss** Export je Drehtag als ZIP über das Android-Teilen-Menü und „In Ordner speichern“
   (Storage Access Framework):
   ```
-  <Durchlauf>/
-    Splat/Nikon/            leer (Platzhalter .keep)
-    Splat/Osmo/             leer (Platzhalter .keep)
-    Takes/<Take>/take.yaml  je Take, Format siehe Abschnitt 6
-    datenblatt.json         alle Daten des Durchlaufs, vollständig (Abschnitt 6.2)
-    datenblatt.pdf          Soll: je Einstellung ein Blatt im Aufbau des Papier-Datenblatts
-    takes.csv               ein Take je Zeile, für Tabellen
+  <Drehtag>/
+    Takes/<Bild>_<Einstellung>_T<Take>/take.yaml   je Take, Abschnitt 6.1
+    Splats/S<n>/splat.yaml                          je Splat, Abschnitt 6.2
+    drehtag.yaml                                    Felder der Ebene Drehtag, Abschnitt 6.2
+    datenblatt.json                                 alle Daten des Drehtags (Abschnitt 6.3)
+    takes.csv                                       ein Take je Zeile, eine Spalte je Feld
   ```
-- **LF-71 Muss** `take.yaml` genau im Schema aus Abschnitt 6.1 (UTF-8, Schlüssel deutsch wie dort,
-  Kommazahlen mit Punkt). Felder ohne Wert als `null`.
-- **LF-72 Muss** Export aller Daten des Geräts als eine JSON-Datei (Sicherung) und Import davon
-  (ersetzen oder zusammenführen nach eindeutigen IDs).
-- **LF-73 Soll** `datenblatt.pdf` je Einstellung, eine A4-Seite, Aufbau wie `VFX-Datenblatt_A4.pdf`
-  (Logo Mythos Wartburg, Abschnitte 1–4, Takes-Tabelle), ausgefüllte Werte und Haken.
+  Vor dem Export nennt die App die Lücken (LF-50); Export bleibt möglich.
+- **LF-61 Muss** Sicherung aller Daten des Geräts als eine JSON-Datei und Import davon (ersetzen oder
+  zusammenführen nach eindeutigen IDs).
+- **LF-62 Soll** `datenblatt.pdf` je Drehtag: eine Tabelle der Takes mit einer Spalte je
+  eingeschaltetem Take-Feld, dazu die Splats.
 
 ## 5. Nichtfunktionale Anforderungen
 
 - **NF-01 Muss** Vollständig offline; keine Anmeldung, kein Server, keine Werbung, kein Tracking.
 - **NF-02 Muss** Jede Eingabe sofort lokal gespeichert (kein Speichern-Knopf); App-Abbruch oder Akku leer
   verliert nichts.
-- **NF-03 Muss** Dunkles Design als Vorgabe, gedimmt für dunkle Sets; helles umschaltbar. Keine grellen
-  Flächen.
+- **NF-03 Muss** Dunkles Design als Vorgabe, gedimmt für dunkle Sets; keine grellen Flächen; helles
+  umschaltbar.
 - **NF-04 Muss** Tippziele mindestens 48 dp, Einhandbedienung (Hauptaktionen unten), Zahlenfelder mit
-  Zifferntastatur, Einheiten fest angezeigt (mm, cm, s, K).
-- **NF-05 Muss** „Nächster Take“ und Haken setzen in höchstens zwei Tipps aus der Takeansicht.
-- **NF-06 Muss** Android 10 oder neuer, Hochformat; Tablet-Darstellung nicht nötig.
-- **NF-07 Muss** Oberfläche Deutsch; Zahlen mit Komma in der Anzeige, im Export mit Punkt.
-- **NF-08 Soll** Start bis zur letzten Einstellung unter 2 s.
+  Zifferntastatur, Einheiten fest angezeigt.
+- **NF-05 Muss** „Nächster Take“ ein Tipp; ein übernommener Wert ändern höchstens zwei Tipps.
+- **NF-06 Muss** Android 10 oder neuer, Hochformat.
+- **NF-07 Muss** Oberfläche Deutsch und Englisch; Zahlen mit Komma in der deutschen Anzeige, im Export
+  mit Punkt.
+- **NF-08 Muss** Ein Tipp auf „Nächster Take“ oder einen Reiter zeigt die neue Ansicht in unter 300 ms
+  (gemessen auf einem Pixel 4); Start bis zum letzten Take unter 2 s.
 - **NF-09 Muss** Datenformat versioniert (`schema` in JSON und YAML); spätere Fassungen lesen ältere
   Exporte.
 
 ## 6. Datenformate
 
-### 6.1 `take.yaml` (je Take)
+### 6.1 `take.yaml` (je Take, Schema 2)
 
-Erweitert die Vorlage `.claude/skills/splat-vfx-durchlauf/take-vorlage.yaml` des Wartburg-Projekts um
-ISO, Weißabgleich, Stativhöhe und HDRI; die bisherigen Schlüssel bleiben unverändert.
+Feste Schlüssel: `schema`, `klappe`, `drehtag`, `uhrzeit`, `hero.datei`, `witness.datei`. Alle anderen
+Schlüssel kommen aus den Exportschlüsseln der eingeschalteten Felder der Ebenen Take und Neue
+Einstellung; Punkte im Schlüssel bilden die Verschachtelung.
+
+- Reihenfolge: `schema`, `klappe`, `drehtag`, `uhrzeit`, dann die Take-Felder in der Reihenfolge der
+  Vorlage, dann die Felder der Neuen Einstellung. Eine verschachtelte Gruppe steht dort, wo ihr erster
+  Schlüssel steht; `hero.datei` und `witness.datei` sind der erste Schlüssel ihrer Gruppe. Hat eine
+  der beiden Gruppen kein eingeschaltetes Feld, steht sie mit nur `datei` direkt nach `uhrzeit`.
+- Ein Feld der Art Objektiv mit dem Exportschlüssel `K` schreibt `K.name`, `K.brennweite_mm`,
+  `K.anamorph`, `K.squeeze` (`null` bei sphärisch). Andere Felder dürfen in dieselbe Gruppe schreiben
+  (`objektiv.blende`).
+- Der Präfix `einstellung_neu.` ist Teil der Exportschlüssel der Standardvorlage, kein Automatismus.
+- Die Standardvorlage nimmt die Schlüssel der Fassung 1, wo es den Wert dort gab (`hero.iso`,
+  `objektiv.blende`, `fokusring.art` …); neu sind `kamera.stativ`, `witness.lief`, `muster.drin`,
+  `fokus.*`, `einstellung_neu.*`.
+- Felder ohne Wert als `null`, jeder Text in Anführungszeichen, Zahlen mit Punkt.
 
 ```yaml
-schema: 1
-take: Take3
-einstellung: {szene: "12", einstellung: "4", drehtag: "DT05", datum: "2026-12-03"}
+schema: 2
+klappe: {bild: "12", einstellung: "4", take: 3}
+drehtag: {name: "DT05", datum: "2026-12-03"}
+uhrzeit: "2026-12-03T22:13:00+01:00"
 hero:
-  datei: DSC_6531.MP4          # Clipname wie eingetragen
-  farbraum: "N-Log N-Gamut"
+  datei: null                  # über die Klappe zugeordnet
   iso: 800
   weissabgleich_k: 3200
   fps: 25
@@ -183,62 +197,59 @@ objektiv:
   squeeze: 1.33
   blende: 2.8
 kamera:
-  bewegung: stativ             # stativ | hand | gimbal | dolly | kran | schwenk
-  hoehe_cm: 142                # Objektivmitte über Boden, nur bei stativ
+  stativ: true
+  hoehe_cm: 142                # nur bei Stativ, sonst null
 witness:
-  datei: CAM_20261203221500_0003_D.OSV
-  farbraum: "DJI D-Log M (gemessen)"
-fokusring:
-  art: band                    # band | graviert
-  durchmesser_mm: 78
-  strich_mm: 0.5
-  traeger: tape                # tape | papier
-  osmo_objektiv: 1             # 0 vorne, 1 hinten
-  notiz: ""
-muster: {von_s: 0.0, bis_s: 6.0}
-versatz_s: null
-vfx:
-  - {art: geist, frames: [450, 603], was: "Hand durchscheinend"}
-haken:                         # Stand der Abhaklisten zum Exportzeitpunkt
-  muster_nah_an_osmo: true
-  klappe_hoerbar: true
-  brauchbar: true
-hdri:                          # vom Durchlauf übernommen
-  position: "Tischmitte"
-  hoehe_cm: 120
-  iso: 100
-  weissabgleich_k: 3200
-  belichtungszeiten_s: [0.0005, 0.002, 0.008, 0.033, 0.125, 0.5]
-  dateien: ["CAM_20261203220100_0001_D.JPG", "CAM_20261203220110_0006_D.JPG"]
-scan:                          # vom Durchlauf übernommen
-  uhrzeit: "2026-12-03T21:30"
-  im_drehlicht: true
-  muster_im_scan: true
-notizen: ""
+  datei: null                  # über die Klappe zugeordnet
+  lief: true
+fokus: {start: "2,4 m", ende: "1,1 m"}
+fokusring: {art: "band"}       # band | graviert
+muster: {drin: true}
+einstellung_neu:               # Felder der Ebene „Neue Einstellung“ dieser Einstellung
+  hdri: true
 ```
 
-Bei sphärischem Objektiv `anamorph: false`, `squeeze: null`.
+### 6.2 `splat.yaml` (je Splat) und `drehtag.yaml`
 
-### 6.2 `datenblatt.json`
+`drehtag.yaml` hat `schema`, `drehtag` und die eingeschalteten Felder der Ebene Drehtag nach ihren
+Exportschlüsseln (Regeln wie 6.1). `splat.yaml`:
 
-Alle Entitäten (Drehtag, Durchlauf, Einstellung, Take, Objektiv) mit stabilen IDs (UUID), Zeitstempeln
-(ISO 8601 mit Zeitzone) und allen Feldern aus Abschnitt 4, Feld `schema`. Dient als Sicherung und
-Import (LF-72) und als Quelle für Agents, die mehr als `take.yaml` brauchen.
+```yaml
+schema: 2
+splat: "S3"
+drehtag: {name: "DT05", datum: "2026-12-03"}
+raum: "Salon"
+licht: "Nacht"
+uhrzeit: "2026-12-03T21:30:00+01:00"
+erinnerung: {kalibriermuster: true, farbtafel: false, licht_wie_dreh: true, osmo: true, nikon: false}
+```
+
+### 6.3 `datenblatt.json` und Sicherung
+
+Projekt (Name, Spanne und Tag/Nacht-Fenster aus LF-32), Feldvorlage, Objektivliste und alle
+Entitäten (Drehtag, Take, Antworten je Einstellung, Splat) mit stabilen IDs (UUID), Zeitstempeln
+(ISO 8601 mit Zeitzone), `schema`. Werte je Feld-ID. Dient als Sicherung und Import (LF-61).
 
 ## 7. Abgrenzung (nicht in dieser Fassung)
 
-- Keine Verbindung zu Kameras, Osmo-App oder Timecode; keine Auswertung von Bildern oder Ton.
+- Keine Verbindung zu Kameras, Osmo-App oder Timecode; keine Zuordnung von Dateien (macht Klecks).
 - Keine Mehrbenutzer- oder Cloud-Synchronisierung.
-- Keine Bearbeitung von Klecks-Szenen; die App erzeugt nur Daten für den Ordner.
+- Kein Durchlauf, keine Lageskizze, keine Stoppuhr.
 - Kein iOS.
 
 ## 8. Abnahme
 
-- Ein Drehtag mit 2 Durchläufen, 3 Einstellungen (zwei Objektive aus der Objektivliste) und 8 Takes ist
-  in unter 10 Minuten eingegeben; „Nächster Take“ zählt Clipnamen hoch.
-- Flugmodus während der ganzen Eingabe; App zwischendurch hart beenden – keine Daten fehlen.
-- Der ZIP-Export eines Durchlaufs ergibt die Ordnerstruktur aus LF-70; jede `take.yaml` lässt sich mit
-  PyYAML laden und enthält die Schlüssel aus 6.1; `klecks_durchlauf.py --nur-szene` baut daraus (nach
-  Einlegen der Clips) die Klecks-Szene ohne Fehler.
-- Die Übersicht „Offen“ nennt jeden nicht abgehakten Punkt und jedes leere Pflichtfeld.
+- Ein Drehtag mit 3 Einstellungen (zwei Objektive) und 12 Takes ist in unter 5 Minuten eingegeben;
+  „Nächster Take“ übernimmt alle Werte, eine geänderte Blende ist markiert.
+- Eine neue Einstellung fragt „HDRI mitgenommen?“; die Antwort steht in jeder `take.yaml` der Einstellung.
+- Ein Splat zeigt die Erinnerungen; eine offene steht in „Offen“.
+- Ein Take ohne Blende steht in „Offen“; der Export nennt die Lücke und läuft trotzdem.
+- Ein Take 2 h 30 min nach dem letzten Splat zeigt die Warnung aus LF-32.
+- Take per − auf eine vorhandene Nummer stellen: Warnung; im ZIP zwei Ordner, `…_T2` und `…_T2_2`.
+- Ein Feld in der Vorlage ausschalten: es verschwindet aus dem Take und aus `take.yaml`; einschalten: der
+  alte Wert ist wieder da.
+- Flugmodus während der ganzen Eingabe; App hart beenden – keine Daten fehlen.
+- Der ZIP-Export eines Drehtags ergibt die Struktur aus LF-60; jede `take.yaml` lässt sich mit PyYAML laden
+  und enthält die festen Schlüssel aus 6.1.
 - JSON-Sicherung exportieren, App-Daten löschen, importieren: alle Daten wieder da.
+- „Nächster Take“ zeigt den neuen Take auf einem Pixel 4 in unter 300 ms (NF-08).

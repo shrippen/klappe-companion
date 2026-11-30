@@ -16,15 +16,16 @@ data on set, exports wrong data or slows the user between two takes:
   entities, a format change without `schema` and reading of the older one once a release
   exists (NF-09).
 - **Exports wrong:** `take.yaml` not exactly the schema of section 6.1 (keys, order, `null`,
-  numbers with a point), a wrong ZIP tree (LF-70), a clip name counted up wrongly (LF-03).
-- **Misses something:** a missing check mark or required field not listed as open (LF-61,
-  LF-62), a scan-light warning missed or raised wrongly (LF-21).
+  numbers with a point), a wrong ZIP tree (LF-60), a value not carried to the next take (LF-11).
+- **Misses something:** a missing reminder or required field not listed as open (LF-50,
+  LF-51), a splat-light warning missed or raised wrongly (LF-32), a field of the template
+  not asked or not exported (LF-40 to LF-43).
 - **Breaks the layers:** a block calling past its neighbour below (`ARCHITECTURE.md`), a rule
   in QML, a file touched outside `crates/store`, the clock read in `crates/vfx`, `unsafe`
   outside the cxx-qt bridge, `unwrap`/`expect` outside tests, a new `pub` not named in the PR.
 - **Looks broken or is hard to use on set:** own colours or sizes instead of Kante, an edit
   in the copied `app/qml/Kante`, touch targets under 48 dp, bright surfaces in the dark
-  design (NF-03, NF-04), a text in code or QML instead of a catalogue key (de and en).
+  design (NF-03, NF-04), a tap slower than 300 ms on a Pixel 4 (NF-08), a text in code or QML instead of a catalogue key (de and en).
 - **Brings in what it must not:** a dependency without a reason in the PR or under a licence
   `agent.md` forbids.
 - **Lies:** `planung/`, README, `agent.md`, `ARCHITECTURE.md` or comments that the change made wrong.
