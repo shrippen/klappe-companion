@@ -382,11 +382,11 @@ fn csv_has_a_column_per_enabled_take_field() {
     let lines: Vec<_> = csv.lines().collect();
     assert_eq!(
         lines[0],
-        "bild,einstellung,take,uhrzeit,hero.iso,hero.weissabgleich_k,hero.fps,hero.shutter,objektiv,objektiv.blende,kamera.stativ,kamera.hoehe_cm,witness.lief,fokus.start,fokus.ende,fokusring.art,muster.drin"
+        "bild,einstellung,take,uhrzeit,hero.iso,hero.weissabgleich_k,hero.fps,hero.shutter,objektiv,objektiv.blende,kamera.stativ,kamera.hoehe_cm,witness.lief,fokus.start,fokus.ende,fokusring.art,muster.drin,einstellung_neu.hdri"
     );
     assert_eq!(
         lines[1],
-        format!("12,4,3,{TAKE_TIME},800,3200,25,180°,\"SIRUI 75 mm 1,33x\",2.8,true,142,true,\"2,4 m, \"\"links\"\"\",\"1,1 m\",band,true")
+        format!("12,4,3,{TAKE_TIME},800,3200,25,180°,\"SIRUI 75 mm 1,33x\",2.8,true,142,true,\"2,4 m, \"\"links\"\"\",\"1,1 m\",band,true,true")
     );
     assert_eq!(lines.len(), 3, "header and two takes");
 }

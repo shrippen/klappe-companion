@@ -7,7 +7,6 @@ use companion_vfx::{
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-use super::transfer::ImportMode;
 use crate::error::ServiceError;
 
 fn named<T: DeserializeOwned>(what: &'static str, name: &str) -> Result<T, ServiceError> {
@@ -25,11 +24,6 @@ pub fn entity_kind(name: &str) -> Result<EntityKind, ServiceError> {
 /// `day`, `take`, `new_setup`, `splat`.
 pub fn level(name: &str) -> Result<Level, ServiceError> {
     named("level", name)
-}
-
-/// `replace`, `merge`.
-pub fn import_mode(name: &str) -> Result<ImportMode, ServiceError> {
-    named("mode", name)
 }
 
 /// The kind of a new field by name (`check`, `yes_no`, `text`, `number`, `choice`, `lens`,

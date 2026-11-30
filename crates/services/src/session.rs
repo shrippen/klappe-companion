@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use companion_store::Store;
-use companion_vfx::{Sheet, Stamp, VfxError, SCHEMA};
+use companion_vfx::{check_schema, Sheet, Stamp};
 use serde_yaml_ng::Value;
 
 use crate::clock::Clock;
@@ -99,17 +99,7 @@ fn load(store: &Store) -> Result<Option<Sheet>, ServiceError> {
         return Ok(None);
     };
 
-    let found = doc
-        .get("schema")
-        .and_then(Value::as_u64)
-        .ok_or(VfxError::NoSchema)?;
-    if found > u64::from(SCHEMA) {
-        return Err(VfxError::SchemaTooNew { found, max: SCHEMA }.into());
-    }
-    // Schema 1 predates the field template; nothing was released, so no migration.
-    if found < u64::from(SCHEMA) {
-        return Err(VfxError::SchemaTooOld { found, min: SCHEMA }.into());
-    }
+    check_schema(doc.get("schema").and_then(Value::as_u64))?;
 
     Ok(Some(serde_yaml_ng::from_value(doc)?))
 }

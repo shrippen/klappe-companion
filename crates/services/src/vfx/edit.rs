@@ -250,14 +250,12 @@ impl Session {
         day_start: &str,
         day_end: &str,
     ) -> Result<(), ServiceError> {
-        if !scan_gap_h.is_finite() || scan_gap_h < 0.0 {
-            return Err(ServiceError::BadSpan);
-        }
         let settings = Settings {
             scan_gap_h,
             day_start: clock(day_start)?,
             day_end: clock(day_end)?,
         };
+        settings.validate()?;
 
         self.edit(|sheet, _| {
             sheet.settings = settings;

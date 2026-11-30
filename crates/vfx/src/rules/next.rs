@@ -8,15 +8,34 @@ use crate::stamp::Stamp;
 use crate::template::{FieldId, Level, Values};
 
 impl Sheet {
-    /// The take of the same day, picture and setup with the highest number below this
-    /// one's; `None` for the first.
+    /// The previous take (LF-11, LF-12, LF-20): the take of the same day created right
+    /// before this one (by `created`, ties by position in the list), whatever its setup;
+    /// `None` for the first.
     pub fn previous_take(&self, id: Uuid) -> Result<Option<&Take>, VfxError> {
         let take = self.take(id)?;
+        let key = |at: usize, t: &Take| (t.created, at);
+        let mine = key(
+            self.takes.iter().position(|t| t.id == id).unwrap_or(0),
+            take,
+        );
 
         Ok(self
-            .group_of(take)
-            .filter(|t| t.slate.take < take.slate.take)
-            .max_by_key(|t| t.slate.take))
+            .takes
+            .iter()
+            .enumerate()
+            .filter(|(at, t)| t.day_id == take.day_id && key(*at, t) < mine)
+            .max_by_key(|(at, t)| key(*at, t))
+            .map(|(_, t)| t))
+    }
+
+    /// The take of the day created last: where carried values come from.
+    fn last_of_day(&self, day_id: Uuid) -> Option<&Take> {
+        self.takes
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| t.day_id == day_id)
+            .max_by_key(|(at, t)| (t.created, *at))
+            .map(|(_, t)| t)
     }
 
     /// Takes sharing day, picture and setup with `take` (itself included).
@@ -107,7 +126,14 @@ impl Sheet {
         out
     }
 
-    /// LF-11: take + 1 (the highest of the setup, plus one), carried values copied.
+    /// Carried values of the day's last take.
+    fn carried_into(&self, day_id: Uuid) -> Values {
+        self.last_of_day(day_id)
+            .map_or_else(Values::new, |t| self.carried(&t.values))
+    }
+
+    /// LF-11: take + 1 (the highest of the setup, plus one), carried values copied from
+    /// the day's last take.
     pub fn next_take(&mut self, id: Uuid, now: Stamp) -> Result<Uuid, VfxError> {
         let take = self.take(id)?;
         let top = self.group_of(take).map(|t| t.slate.take).max();
@@ -115,7 +141,8 @@ impl Sheet {
             take: top.unwrap_or(take.slate.take) + 1,
             ..take.slate.clone()
         };
-        let (day_id, values) = (take.day_id, self.carried(&take.values));
+        let day_id = take.day_id;
+        let values = self.carried_into(day_id);
 
         Ok(self.push_take(day_id, slate, values, now))
     }
@@ -132,8 +159,8 @@ impl Sheet {
             .unwrap_or_default())
     }
 
-    /// LF-20: take 1 of `setup` in the same picture, carried values copied, answers
-    /// record created.
+    /// LF-20: take 1 of `setup` in the same picture, carried values copied from the day's
+    /// last take, answers record created.
     pub fn new_setup(&mut self, id: Uuid, setup: &str, now: Stamp) -> Result<Uuid, VfxError> {
         let take = self.take(id)?;
         let slate = Slate {
@@ -141,7 +168,8 @@ impl Sheet {
             setup: setup.to_string(),
             take: 1,
         };
-        let (day_id, values) = (take.day_id, self.carried(&take.values));
+        let day_id = take.day_id;
+        let values = self.carried_into(day_id);
 
         Ok(self.push_take(day_id, slate, values, now))
     }

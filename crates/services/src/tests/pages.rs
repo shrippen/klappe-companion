@@ -4,7 +4,7 @@
 use companion_vfx::Kind;
 
 use super::*;
-use crate::vfx::{entity_kind, field_kind, import_mode, level, ImportMode, Level};
+use crate::vfx::{entity_kind, field_kind, level, Level};
 use crate::{ServiceError, Theme};
 
 #[test]
@@ -36,7 +36,6 @@ fn preferences_refuse_an_unknown_theme_or_language() {
 fn names_from_a_page_become_types() {
     assert_eq!(entity_kind("setup").unwrap(), EntityKind::Setup);
     assert_eq!(level("new_setup").unwrap(), Level::NewSetup);
-    assert_eq!(import_mode("merge").unwrap(), ImportMode::Merge);
     assert_eq!(field_kind("yes_no").unwrap(), Kind::YesNo);
 }
 
@@ -47,7 +46,6 @@ fn an_unknown_name_is_an_error_not_a_default() {
         Err(ServiceError::Unknown { what: "kind", .. })
     ));
     assert!(level("splats").is_err());
-    assert!(import_mode("append").is_err());
     assert!(field_kind("clipname").is_err());
 }
 

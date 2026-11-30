@@ -2,7 +2,6 @@
 
 use core::pin::Pin;
 
-use companion_services::vfx::import_mode;
 use cxx_qt_lib::QString;
 
 use super::call::uuid;
@@ -22,7 +21,7 @@ impl Vfx {
         QString::from(path.unwrap_or_default().as_str())
     }
 
-    pub(super) fn import_file(self: Pin<&mut Self>, file_name: &QString, mode: &QString) -> bool {
-        self.alter(|s| Ok(s.import(&file_name.to_string(), import_mode(&mode.to_string())?)?))
+    pub(super) fn import_file(self: Pin<&mut Self>, file_name: &QString) -> bool {
+        self.alter(|s| Ok(s.import(&file_name.to_string())?))
     }
 }

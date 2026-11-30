@@ -7,8 +7,8 @@ mod transfer;
 mod views;
 
 pub use companion_vfx::{EntityKind, FieldEdit, Kind, LensEdit, Level, Optics};
-pub use parse::{entity_kind, field_kind, import_mode, level};
-pub use transfer::{Export, ImportMode};
+pub use parse::{entity_kind, field_kind, level};
+pub use transfer::Export;
 pub use views::{
     DayItem, DayView, FieldDetail, FieldRow, KindView, LensItem, LensRow, NewSetupView, OpenItem,
     OpenView, OptionView, SettingsView, SlateView, SplatRow, SplatView, TakeRow, TakeView,

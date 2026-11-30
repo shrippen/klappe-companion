@@ -15,10 +15,10 @@ KanteDialog {
     signal aboutToRun()
     signal done(bool ok)
 
-    function run(mode) {
+    function run() {
         dialog.close()
         dialog.aboutToRun()
-        dialog.done(Vfx.importFile(dialog.file, mode))
+        dialog.done(Vfx.importFile(dialog.file))
     }
 
     parent: QQC2.Overlay.overlay
@@ -44,7 +44,7 @@ KanteDialog {
             size: KanteButton.Size.Large
             destructive: true
             text: { Texts.language; return Texts.t("ui.import.replace") }
-            onClicked: dialog.run("replace")
+            onClicked: dialog.run()
         }
     }
 }

@@ -16,8 +16,6 @@ pub enum ServiceError {
     Yaml(#[from] serde_yaml_ng::Error),
     #[error("the file is not text")]
     NotText,
-    #[error("the span must be a number of hours of 0 or more")]
-    BadSpan,
     #[error("unknown {what} {name:?}")]
     Unknown { what: &'static str, name: String },
     #[error("the edit is not an object of known parts: {0}")]

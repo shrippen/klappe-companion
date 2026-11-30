@@ -1,4 +1,4 @@
-//! Backup, restore and merge.
+//! Backup and restore.
 
 use super::export::acceptance_day;
 use super::*;
@@ -72,97 +72,37 @@ fn backup_round_trip_and_schema_check() {
 }
 
 #[test]
-fn merge_adds_new_ids_and_newer_changes_win() {
-    let (mut mine, take) = spec_sheet();
-    let mut theirs = mine.sheet.clone();
-    let later = at("2026-12-03T23:00:00+01:00");
+fn settings_need_a_span_of_zero_or_more_hours() {
+    let ok = Settings::default();
+    assert!(ok.validate().is_ok());
 
-    // Theirs: take changed later, a new take, a new lens.
-    theirs
-        .set_value(EntityKind::Take, take, &id("fps"), &json!(24), later)
-        .unwrap();
-    let added = theirs
-        .add_take(mine.day, slate("12", "9", 1), later)
-        .unwrap();
-    let lens = theirs.add_lens("Zeiss", later);
-    // Mine: the same take changed even later.
-    mine.sheet
-        .set_value(
-            EntityKind::Take,
-            take,
-            &id("iso"),
-            &json!(1600),
-            at("2026-12-04T00:00:00+01:00"),
-        )
-        .unwrap();
-    let mut older = theirs.clone();
-    older
-        .set_value(EntityKind::Take, take, &id("iso"), &json!(100), later)
-        .unwrap();
-
-    merge(&mut mine.sheet, older);
-
-    // Mine is newer for that take: kept as it is.
-    let kept = mine.sheet.take(take).unwrap();
-    assert_eq!(kept.values.get(&id("iso")), Some(&Value::Number(1600.0)));
-    assert_eq!(kept.values.get(&id("fps")), Some(&Value::Number(25.0)));
-    assert!(mine.sheet.take(added).is_ok());
-    assert!(mine.sheet.lens(lens).is_ok());
-    assert_eq!(mine.sheet.takes.len(), 2);
-
-    // Merging the other way, theirs is newer for the take.
-    let mut base = fixture().sheet;
-    base.days = mine.sheet.days.clone();
-    merge(&mut base, theirs);
-    assert_eq!(base.takes.len(), 2);
-    assert_eq!(
-        base.takes
-            .iter()
-            .find(|t| t.id == take)
-            .unwrap()
-            .values
-            .get(&id("fps")),
-        Some(&Value::Number(24.0))
-    );
+    for bad in [-1.0, f64::NAN, f64::INFINITY] {
+        let settings = Settings {
+            scan_gap_h: bad,
+            ..Settings::default()
+        };
+        assert!(
+            matches!(settings.validate(), Err(VfxError::BadSpan)),
+            "{bad}"
+        );
+    }
 }
 
 #[test]
-fn merge_takes_the_newer_template() {
-    let mut mine = fixture().sheet;
-    let mut theirs = mine.clone();
-    let later = at("2026-12-03T23:00:00+01:00");
-    let edit = FieldEdit {
-        required: Some(false),
-        ..FieldEdit::default()
-    };
-    theirs.edit_field(&id("iso"), edit, later).unwrap();
-    let extra = theirs
-        .add_field(Level::Splat, "Notiz", Kind::Text, later)
-        .unwrap();
-    // Mine has the field of its own and was never edited (`changed` None).
-    let own = mine
-        .add_field(Level::Day, "Wetter", Kind::Text, at(STAMP_A))
-        .unwrap();
-    mine.template.changed = None;
+fn a_backup_with_a_bad_span_is_refused_and_one_check_serves_both_readers() {
+    let mut sheet = fixture().sheet;
+    sheet.settings.scan_gap_h = -2.0;
+    let json = backup_json(&sheet).unwrap();
 
-    merge(&mut mine, theirs.clone());
-
-    assert!(!mine.template.field(&id("iso")).unwrap().required);
-    assert!(mine.template.field(&extra).is_some() && mine.template.field(&own).is_some());
-    assert_eq!(mine.template.changed, Some(later));
-
-    // An older template of theirs changes no known field, but its new ones come.
-    let mut stale = fixture().sheet;
-    stale
-        .add_field(
-            Level::Day,
-            "Alt",
-            Kind::Text,
-            at("2020-01-01T00:00:00+01:00"),
-        )
-        .unwrap();
-    let before = mine.template.field(&id("iso")).unwrap().clone();
-    merge(&mut mine, stale);
-    assert_eq!(mine.template.field(&id("iso")), Some(&before));
-    assert_eq!(mine.template.fields.len(), theirs.template.fields.len() + 2);
+    assert!(matches!(restore(&json), Err(VfxError::BadSpan)));
+    assert!(check_schema(Some(2)).is_ok());
+    assert!(matches!(
+        check_schema(Some(3)),
+        Err(VfxError::SchemaTooNew { .. })
+    ));
+    assert!(matches!(
+        check_schema(Some(1)),
+        Err(VfxError::SchemaTooOld { .. })
+    ));
+    assert!(matches!(check_schema(None), Err(VfxError::NoSchema)));
 }

@@ -97,5 +97,7 @@ A change that needs more places than listed is a finding for the audit.
 
 ## Known deviations
 
+- `vfx/` has backup and restore but no merge yet; an import replaces all data. The merge PR
+  closes this.
 - `services/` does not write into a Klappe project yet (`src/vfx/klappe.rs` and Klappe's
   crates as dependencies are missing).
