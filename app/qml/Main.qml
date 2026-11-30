@@ -145,7 +145,8 @@ Kirigami.ApplicationWindow {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: KanteStyle.unit(16)
         width: Math.min(implicitWidth, parent.width - 2 * KanteStyle.unit(16))
-        life: 6000
+        // On set the hands are often busy (slate, camera): 6 s ran out before the tap.
+        life: 10000
         actionText: root.tr("ui.trash.undo")
         onActionTriggered: Vfx.restore(root.undo.project, root.undo.kind, root.undo.key)
     }
