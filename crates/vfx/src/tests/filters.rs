@@ -559,3 +559,52 @@ fn an_edit_of_a_filter_in_the_joined_view_is_written_back() {
     assert!(again.filter(streak).is_ok());
     assert!(again.filter(pol).is_err());
 }
+
+#[test]
+fn entries_already_stored_stay_valid_when_the_list_changes() {
+    let (mut fx, take) = one_take();
+    let s = &mut fx.sheet;
+    put_filters(
+        s,
+        take,
+        vec![entry(s, "ND", Some("0.6")), entry(s, "Pol", None)],
+    );
+    let next = s.next_take(take, at(STAMP_A)).unwrap();
+    let (nd, pol) = (filter_id(s, "ND"), filter_id(s, "Pol"));
+    let edit = |strengths: &[&str]| FilterEdit {
+        strengths: Some(strengths.iter().map(|t| t.to_string()).collect()),
+        ..FilterEdit::default()
+    };
+    s.edit_filter(nd, edit(&["0.3", "0.9"]), at(STAMP_A))
+        .unwrap();
+    s.edit_filter(pol, edit(&["linear"]), at(STAMP_A)).unwrap();
+
+    // Adding and removing a chip sends the whole list, in both takes.
+    for t in [take, next] {
+        let kept = vec![entry(s, "ND", Some("0.6")), entry(s, "Pol", None)];
+        let mut more = kept.clone();
+        more.push(entry(s, "ND", Some("0.3")));
+        assert!(try_filters(s, t, Json::Array(more)).is_ok());
+        assert!(try_filters(s, t, Json::Array(kept[..1].to_vec())).is_ok());
+    }
+    // A new entry is still checked.
+    let bad = json!([entry(s, "ND", Some("0.6")), entry(s, "ND", Some("9"))]);
+    assert!(try_filters(s, take, bad).is_err());
+    // Pol has strengths now, so Pol without one is new and wrong; in `next` it is stored.
+    let bad = json!([entry(s, "ND", Some("0.6")), entry(s, "Pol", None)]);
+    assert!(try_filters(s, take, bad).is_err());
+}
+
+#[test]
+fn a_strength_is_added_once() {
+    let mut sheet = new_sheet("Mythos");
+    let nd = filter_id(&sheet, "ND");
+    let edit = FilterEdit {
+        strengths: Some(vec!["0.3".into(), " 0.3".into(), "0.6".into()]),
+        ..FilterEdit::default()
+    };
+
+    sheet.edit_filter(nd, edit, at(STAMP_A)).unwrap();
+
+    assert_eq!(strengths(&sheet, "ND"), vec!["0.3", "0.6"]);
+}
