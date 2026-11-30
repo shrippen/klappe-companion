@@ -106,6 +106,12 @@ Kirigami.ApplicationWindow {
         property: "preferLight"
         value: root.theme === "light"
     }
+    // Dialogs, toasts and menus cover the page fully: busy take pages read through them in daylight.
+    Binding {
+        target: KanteStyle
+        property: "opaqueSurfaces"
+        value: true
+    }
     KanteWindowScope { window: root }
 
     Connections {

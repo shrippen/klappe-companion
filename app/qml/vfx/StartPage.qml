@@ -206,28 +206,30 @@ Kirigami.Page {
         })
     }
 
+    // The day's "more" menu in Kante's look (the platform drew it white on Android).
     QQC2.Menu {
         id: more
 
-        QQC2.MenuItem {
+        KantePopupSkin { popup: more }
+
+        KanteMenuItem {
             text: start.tr("ui.take.all")
             visible: start.tab === 0 && start.shownTake !== ""
-            height: visible ? implicitHeight : 0
             onTriggered: start.Kirigami.PageStack.push(Qt.resolvedUrl("TakeListPage.qml"), { start: start })
         }
-        QQC2.MenuItem {
+        KanteMenuItem {
             text: start.tr("ui.take.delete")
             visible: start.tab === 0 && start.shownTake !== ""
-            height: visible ? implicitHeight : 0
+            destructive: true
             onTriggered: removeTake.open()
         }
-        QQC2.MenuItem {
+        KanteMenuItem {
             text: start.tr("ui.splat.delete")
             visible: start.tab === 1 && start.shownSplat !== ""
-            height: visible ? implicitHeight : 0
+            destructive: true
             onTriggered: removeSplat.open()
         }
-        QQC2.MenuItem {
+        KanteMenuItem {
             text: start.tr("ui.day.fields")
             onTriggered: start.openDay()
         }
