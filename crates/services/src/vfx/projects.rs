@@ -119,7 +119,7 @@ impl Session {
         let id = sheet.id;
         self.push_sheet(sheet, now)?;
         self.set_current(Some(id));
-        self.touch(id, None)?;
+        self.note_use(id, None);
 
         Ok(Added::New(id))
     }
@@ -146,13 +146,16 @@ impl Session {
             Ok(())
         })?;
 
-        let mut next = self.prefs.clone();
-        next.recent.retain(|p| *p != id);
-        next.days.remove(&id);
-        self.save_prefs(next)?;
         if self.current() == Some(id) {
             let first = self.ordered().first().map(|s| s.id);
             self.set_current(first);
+        }
+
+        let mut next = self.prefs.clone();
+        next.recent.retain(|p| *p != id);
+        next.days.remove(&id);
+        if let Err(e) = self.save_prefs(next) {
+            eprintln!("prefs.yaml not written: {e}");
         }
 
         Ok(())
@@ -172,6 +175,14 @@ impl Session {
         self.set_current(Some(project));
 
         self.touch(project, Some(day))
+    }
+
+    /// `touch` after the data is saved: a failed prefs write is logged, not an error, as in
+    /// `Session::open`.
+    pub(crate) fn note_use(&mut self, project: Uuid, day: Option<Uuid>) {
+        if let Err(e) = self.touch(project, day) {
+            eprintln!("prefs.yaml not written: {e}");
+        }
     }
 
     /// Notes `project` as used last, and `day` as its day used last. Writes only a change.

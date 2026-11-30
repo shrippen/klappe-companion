@@ -145,6 +145,7 @@ Kirigami.Page {
         label: start.tr("ui.day.name")
         add: name => Vfx.addDay(name)
         onDone: id => {
+            Vfx.openDay(start.projectId, id)
             start.change(() => {
                 start.dayId = id
                 start.takeId = ""

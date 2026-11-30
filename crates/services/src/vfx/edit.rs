@@ -150,7 +150,7 @@ impl Session {
         let Some(project) = self.current().filter(|_| added.is_new()) else {
             return Ok(added);
         };
-        self.touch(project, Some(added.id()))?;
+        self.note_use(project, Some(added.id()));
 
         Ok(added)
     }

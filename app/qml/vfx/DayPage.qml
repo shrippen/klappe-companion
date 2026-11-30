@@ -28,6 +28,7 @@ VfxPage {
         label: page.tr("ui.day.name")
         add: name => Vfx.addDay(name)
         onDone: id => {
+            Vfx.openDay(page.start.projectId, id)
             page.leave()
             page.start.change(() => {
                 page.start.dayId = id

@@ -417,3 +417,37 @@ fn the_start_page_comes_up_fast_with_many_projects_and_takes() {
     assert!(home.resume.is_some());
     assert!(took < START_BUDGET, "{took:?}");
 }
+
+/// A directory where the prefs' temporary file goes makes every prefs write fail.
+fn break_prefs(dir: &TempDir) {
+    std::fs::create_dir_all(dir.path().join("data/prefs.yaml.tmp")).unwrap();
+}
+
+#[test]
+fn a_failing_prefs_write_does_not_fail_what_was_saved() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    break_prefs(&dir);
+
+    let project = session.add_project("A").unwrap();
+    let day = session.add_day("DT01").unwrap();
+
+    assert!(project.is_new() && day.is_new());
+    assert_eq!(session.sheet().id, project.id());
+    assert!(session.sheet().day(day.id()).is_ok());
+    assert_eq!(project_files(&dir).len(), 1);
+}
+
+#[test]
+fn deleting_a_project_with_a_failing_prefs_write_still_moves_on() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let a = session.add_project("A").unwrap().id();
+    let b = session.add_project("B").unwrap().id();
+    break_prefs(&dir);
+
+    session.remove_project(b).unwrap();
+
+    assert_eq!(session.sheet().id, a);
+    assert_eq!(names(&session), ["A"]);
+}
