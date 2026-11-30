@@ -151,6 +151,16 @@ Kirigami.ApplicationWindow {
         onActionTriggered: Vfx.restore(root.undo.project, root.undo.kind, root.undo.key)
     }
 
+    // Android's Back closes the window when nothing took the key; with the drawer open it only
+    // closes the drawer (one press used to leave the app).
+    onClosing: close => {
+        if (!drawer.drawerOpen) {
+            return
+        }
+        close.accepted = false
+        drawer.close()
+    }
+
     globalDrawer: Kirigami.GlobalDrawer {
         id: drawer
 
