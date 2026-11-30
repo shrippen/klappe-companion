@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use crate::error::VfxError;
 use crate::model::{Entity, SetupAnswers, Sheet, Splat, SCHEMA};
-use crate::template::{FieldId, Template};
+use crate::template::{FieldId, Kind, Level, Template};
 
 /// The whole sheet as JSON text.
 pub fn backup_json(sheet: &Sheet) -> Result<String, VfxError> {
@@ -49,7 +49,8 @@ pub fn restore(json: &str) -> Result<Sheet, VfxError> {
 ///
 /// Answers of a new setup are one record per day, picture and setup: records of the same
 /// key are combined field by field, the newer record's value wins where both have one.
-/// An incoming splat whose number the day already uses gets the day's next free number.
+/// An incoming splat whose number the day already uses gets the day's next free number;
+/// a known splat keeps the number it has. Takes are sorted by `created` (stable).
 pub fn merge(into: &mut Sheet, from: Sheet) -> Vec<FieldId> {
     let disabled = merge_template(into, from.template);
 
@@ -60,6 +61,8 @@ pub fn merge(into: &mut Sheet, from: Sheet) -> Vec<FieldId> {
     for record in from.setups {
         merge_answers(into, record);
     }
+    // Foreign takes were appended: back to the order they were made in.
+    into.takes.sort_by_key(|t| t.created);
 
     disabled
 }
@@ -88,20 +91,19 @@ fn merge_template(into: &mut Sheet, from: Template) -> Vec<FieldId> {
     settle(&mut into.template, &touched)
 }
 
-/// Makes the template consistent again: dangling conditions of touched fields are
-/// dropped; touched fields are switched off, then on again one by one as long as their
-/// export keys fit. Returns the ones left off.
+/// Makes the template consistent again. Conditions of all fields that no longer point to
+/// an enabled check field of their level are dropped. Then touched fields are switched
+/// off and on again one by one as long as their export keys fit; the ones left off are
+/// returned.
 fn settle(template: &mut Template, touched: &[FieldId]) -> Vec<FieldId> {
-    let known: Vec<FieldId> = template.fields.iter().map(|f| f.id.clone()).collect();
+    drop_stale_conditions(template);
+
     let mut wanted = Vec::new();
     for field in template
         .fields
         .iter_mut()
         .filter(|f| touched.contains(&f.id))
     {
-        if field.condition.as_ref().is_some_and(|c| !known.contains(c)) {
-            field.condition = None;
-        }
         if field.enabled {
             wanted.push(field.id.clone());
             field.enabled = false;
@@ -111,13 +113,31 @@ fn settle(template: &mut Template, touched: &[FieldId]) -> Vec<FieldId> {
     let mut left_off = Vec::new();
     for id in wanted {
         set_enabled(template, &id, true);
-        if template.check().is_err() {
+        if matches!(template.check(), Err(VfxError::BadKey(_))) {
             set_enabled(template, &id, false);
             left_off.push(id);
         }
     }
 
     left_off
+}
+
+fn drop_stale_conditions(template: &mut Template) {
+    let checks: Vec<(FieldId, Level)> = template
+        .fields
+        .iter()
+        .filter(|f| f.enabled && f.kind == Kind::Check)
+        .map(|f| (f.id.clone(), f.level))
+        .collect();
+
+    for field in &mut template.fields {
+        let Some(condition) = &field.condition else {
+            continue;
+        };
+        if !checks.contains(&(condition.clone(), field.level)) {
+            field.condition = None;
+        }
+    }
 }
 
 fn set_enabled(template: &mut Template, id: &FieldId, on: bool) {
@@ -128,20 +148,33 @@ fn set_enabled(template: &mut Template, id: &FieldId, on: bool) {
 
 fn merge_splats(into: &mut Sheet, from: Vec<Splat>) {
     for mut splat in from {
-        let known = into.splats.iter().any(|s| s.id == splat.id);
+        let known = into.splats.iter().find(|s| s.id == splat.id);
+        if let Some(have) = known {
+            splat.number = have.number;
+            merge_list(&mut into.splats, vec![splat]);
+            continue;
+        }
+
         let taken = into
             .splats
             .iter()
-            .any(|s| s.id != splat.id && s.day_id == splat.day_id && s.number == splat.number);
-        if !known && taken {
+            .any(|s| s.day_id == splat.day_id && s.number == splat.number);
+        if taken {
             let top = into.splats_of(splat.day_id).map(|s| s.number).max();
             splat.number = top.unwrap_or(0) + 1;
         }
-        merge_list(&mut into.splats, vec![splat]);
+        into.splats.push(splat);
     }
 }
 
+/// The same id: as any entity, the newer copy wins as a whole (a cleared value stays
+/// cleared). Another id with the same day, picture and setup: combined field by field.
 fn merge_answers(into: &mut Sheet, record: SetupAnswers) {
+    if into.setups.iter().any(|s| s.id == record.id) {
+        merge_list(&mut into.setups, vec![record]);
+        return;
+    }
+
     let same = |s: &&mut SetupAnswers| {
         s.day_id == record.day_id && s.picture == record.picture && s.setup == record.setup
     };

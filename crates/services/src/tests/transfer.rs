@@ -106,3 +106,47 @@ fn an_import_of_garbage_or_a_missing_file_is_an_error() {
     assert!(session.import("missing.json", ImportMode::Merge).is_err());
     assert!(session.import("../x", ImportMode::Merge).is_err());
 }
+
+/// A session whose template has a user field "filter.nd" in the take level.
+fn with_filter(dir: &TempDir) -> (Session, String) {
+    let mut session = open(dir);
+    let field = session
+        .add_field(crate::vfx::Level::Take, "Filter", crate::vfx::Kind::Text)
+        .unwrap();
+    let edit = crate::vfx::FieldEdit {
+        export_key: Some("filter.nd".to_string()),
+        ..Default::default()
+    };
+    session.edit_field(&field, edit).unwrap();
+
+    (session, field)
+}
+
+#[test]
+fn a_merge_reports_the_incoming_fields_it_switched_off() {
+    let (mine_dir, theirs_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let (mut mine, own) = with_filter(&mine_dir);
+    let (theirs, incoming) = with_filter(&theirs_dir);
+    let backup = theirs.backup().unwrap();
+    let name = backup.file_name().unwrap().to_str().unwrap();
+    std::fs::copy(&backup, mine_dir.path().join("out").join(name)).unwrap();
+
+    let off = mine.import(name, ImportMode::Merge).unwrap();
+
+    assert_eq!(off, std::slice::from_ref(&incoming));
+    let template = &mine.sheet().template;
+    assert!(
+        template
+            .field(&companion_vfx::FieldId::new(&own))
+            .unwrap()
+            .enabled
+    );
+    assert!(
+        !template
+            .field(&companion_vfx::FieldId::new(&incoming))
+            .unwrap()
+            .enabled
+    );
+    // A replace, or a merge without a clash, reports nothing.
+    assert!(mine.import(name, ImportMode::Replace).unwrap().is_empty());
+}

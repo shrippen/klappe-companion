@@ -301,3 +301,106 @@ fn a_backup_with_a_bad_span_is_refused_and_one_check_serves_both_readers() {
     ));
     assert!(matches!(check_schema(None), Err(VfxError::NoSchema)));
 }
+
+const NIGHT: &str = "2026-12-03T22:00:00+01:00";
+const EVENING: &str = "2026-12-03T21:00:00+01:00";
+
+#[test]
+fn merge_does_not_bring_back_a_value_cleared_since_the_backup() {
+    let (mut a, _, day) = two_devices();
+    let take = a.add_take(day, slate("12", "4", 1), at(EVENING)).unwrap();
+    let setup = a.answers_of(a.take(take).unwrap()).unwrap().id;
+    a.set_value(
+        EntityKind::Setup,
+        setup,
+        &id("hdri"),
+        &json!(true),
+        at(EVENING),
+    )
+    .unwrap();
+    let backup = a.clone();
+    a.set_value(
+        EntityKind::Setup,
+        setup,
+        &id("hdri"),
+        &Json::Null,
+        at(NIGHT),
+    )
+    .unwrap();
+
+    merge(&mut a, backup);
+
+    assert!(!a.setup(setup).unwrap().values.contains_key(&id("hdri")));
+}
+
+#[test]
+fn merge_keeps_the_number_of_a_known_splat() {
+    let (mut a, mut b, day) = two_devices();
+    let own = a.add_splat(day, at(EARLY)).unwrap();
+    let incoming = b.add_splat(day, at(EARLY)).unwrap();
+    merge(&mut a, b.clone());
+    assert_eq!(a.splat(incoming).unwrap().number, 2);
+
+    let edit = SplatEdit {
+        room: Some("Salon".to_string()),
+        ..SplatEdit::default()
+    };
+    b.edit_splat(incoming, edit, at(LATE)).unwrap();
+    merge(&mut a, b);
+
+    assert_eq!(a.splat(own).unwrap().number, 1);
+    assert_eq!(a.splat(incoming).unwrap().number, 2);
+    assert_eq!(a.splat(incoming).unwrap().room, "Salon");
+}
+
+#[test]
+fn merged_takes_are_in_the_order_they_were_created() {
+    let (a, mut b, day) = two_devices();
+    let mut a = a;
+    let early = a.add_take(day, slate("12", "4", 1), at(EVENING)).unwrap();
+    set(&mut a, EntityKind::Take, early, "aperture", json!(2.8));
+    let late = b.add_take(day, slate("12", "5", 1), at(LATE)).unwrap();
+    set(&mut b, EntityKind::Take, late, "aperture", json!(8));
+
+    // B merges A's backup: A's older take is appended after B's own.
+    merge(&mut b, a);
+
+    let order: Vec<_> = b.takes.iter().map(|t| t.id).collect();
+    assert_eq!(order, [early, late]);
+    assert_eq!(b.previous_take(late).unwrap().unwrap().id, early);
+    let next = b.next_take(early, at(LATE)).unwrap();
+    let carried = b.take(next).unwrap().values.get(&id("aperture")).cloned();
+    assert_eq!(carried, Some(Value::Number(8.0)));
+}
+
+#[test]
+fn merge_drops_a_condition_whose_field_is_no_longer_a_check() {
+    let (mut a, mut b, _) = two_devices();
+    let x = a
+        .add_field(Level::Take, "X", Kind::Check, at(EARLY))
+        .unwrap();
+    b.template = a.template.clone();
+    let y = a
+        .add_field(Level::Take, "Y", Kind::Text, at(EARLY))
+        .unwrap();
+    let cond = FieldEdit {
+        condition: Some(Some(x.clone())),
+        export_key: Some("y.key".to_string()),
+        ..FieldEdit::default()
+    };
+    a.edit_field(&y, cond, at(EARLY)).unwrap();
+    let retype = FieldEdit {
+        kind: Some(Kind::Text),
+        export_key: Some("x.key".to_string()),
+        ..FieldEdit::default()
+    };
+    b.edit_field(&x, retype, at(LATE)).unwrap();
+
+    let off = merge(&mut a, b);
+
+    assert!(off.is_empty(), "{off:?}");
+    a.template.check().unwrap();
+    assert!(a.template.field(&y).unwrap().condition.is_none());
+    assert!(a.template.field(&x).unwrap().enabled);
+    assert!(a.template.fields.iter().filter(|f| f.enabled).count() > 15);
+}

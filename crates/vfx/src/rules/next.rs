@@ -9,20 +9,33 @@ use crate::template::{FieldId, Level, Values};
 
 impl Sheet {
     /// The previous take (LF-11, LF-12, LF-20): the take of the same day created right
-    /// before this one (sheet order), whatever its setup; `None` for the first.
+    /// before this one (by `created`, ties by position in the list), whatever its setup;
+    /// `None` for the first.
     pub fn previous_take(&self, id: Uuid) -> Result<Option<&Take>, VfxError> {
         let take = self.take(id)?;
-        let at = self.takes.iter().position(|t| t.id == id);
+        let key = |at: usize, t: &Take| (t.created, at);
+        let mine = key(
+            self.takes.iter().position(|t| t.id == id).unwrap_or(0),
+            take,
+        );
 
-        Ok(self.takes[..at.unwrap_or_default()]
+        Ok(self
+            .takes
             .iter()
-            .rev()
-            .find(|t| t.day_id == take.day_id))
+            .enumerate()
+            .filter(|(at, t)| t.day_id == take.day_id && key(*at, t) < mine)
+            .max_by_key(|(at, t)| key(*at, t))
+            .map(|(_, t)| t))
     }
 
     /// The take of the day created last: where carried values come from.
     fn last_of_day(&self, day_id: Uuid) -> Option<&Take> {
-        self.takes_of(day_id).last()
+        self.takes
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| t.day_id == day_id)
+            .max_by_key(|(at, t)| (t.created, *at))
+            .map(|(_, t)| t)
     }
 
     /// Takes sharing day, picture and setup with `take` (itself included).
