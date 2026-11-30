@@ -101,7 +101,12 @@ fn a_number_with_comma_or_point_is_the_same_value() {
 #[test]
 fn shutter_keeps_its_sign_and_takes_a_comma() {
     let (mut fx, take) = spec_sheet();
-    let cases = [("180", "180°"), ("1/50", "1/50"), ("172,8", "172.8°")];
+    let cases = [
+        ("180", "180°"),
+        ("1/50", "1/50"),
+        ("172,8", "172.8°"),
+        ("1/47,952", "1/47.952"),
+    ];
 
     for (typed, stored) in cases {
         set(
