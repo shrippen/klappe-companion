@@ -259,8 +259,8 @@ fn zip_folder_names_cannot_leave_the_tree() {
         .map(|(n, _)| n)
         .collect();
 
-    assert!(names.iter().all(|n| n.starts_with(".._x_y/")));
-    assert!(names.contains(&".._x_y/Takes/a_b/take.yaml".to_string()));
+    assert!(names.iter().all(|n| n.starts_with("_x_y/")));
+    assert!(names.contains(&"_x_y/Takes/a_b/take.yaml".to_string()));
 }
 
 #[test]
@@ -320,56 +320,56 @@ fn merge_adds_new_ids_and_newer_changes_win() {
     assert_eq!(mine.setups.len(), 3);
 }
 
-/// Not the comments and flow style of 6.1, but the same keys, order and values.
+/// Not the comments and flow style of 6.1, but the same keys, order and values; strings quoted.
 const GOLDEN: &str = r#"schema: 1
-take: Take3
+take: "Take3"
 einstellung:
-  szene: '12'
-  einstellung: '4'
-  drehtag: DT05
+  szene: "12"
+  einstellung: "4"
+  drehtag: "DT05"
   datum: "2026-12-03"
 hero:
-  datei: DSC_6531.MP4
-  farbraum: N-Log N-Gamut
+  datei: "DSC_6531.MP4"
+  farbraum: "N-Log N-Gamut"
   iso: 800
   weissabgleich_k: 3200
   fps: 25.0
-  shutter: 180°
+  shutter: "180°"
 objektiv:
-  name: SIRUI 75 mm 1,33x
+  name: "SIRUI 75 mm 1,33x"
   brennweite_mm: 75.0
   anamorph: true
   squeeze: 1.33
   blende: 2.8
 kamera:
-  bewegung: stativ
+  bewegung: "stativ"
   hoehe_cm: 142.0
 witness:
-  datei: CAM_20261203221500_0003_D.OSV
-  farbraum: DJI D-Log M (gemessen)
+  datei: "CAM_20261203221500_0003_D.OSV"
+  farbraum: "DJI D-Log M (gemessen)"
 fokusring:
-  art: band
+  art: "band"
   durchmesser_mm: 78.0
   strich_mm: 0.5
-  traeger: tape
+  traeger: "tape"
   osmo_objektiv: 1
-  notiz: ''
+  notiz: ""
 muster:
   von_s: 0.0
   bis_s: 6.0
 versatz_s: null
 vfx:
-- art: geist
+- art: "geist"
   frames:
   - 450
   - 603
-  was: Hand durchscheinend
+  was: "Hand durchscheinend"
 haken:
   muster_nah_an_osmo: true
   klappe_hoerbar: true
   brauchbar: true
 hdri:
-  position: Tischmitte
+  position: "Tischmitte"
   hoehe_cm: 120.0
   iso: 100
   weissabgleich_k: 3200
@@ -381,36 +381,105 @@ hdri:
   - 0.125
   - 0.5
   dateien:
-  - CAM_20261203220100_0001_D.JPG
-  - CAM_20261203220110_0006_D.JPG
+  - "CAM_20261203220100_0001_D.JPG"
+  - "CAM_20261203220110_0006_D.JPG"
 scan:
   uhrzeit: "2026-12-03T21:30"
   im_drehlicht: true
   muster_im_scan: true
-notizen: ''
+notizen: ""
 "#;
 
-/// Writes a take.yaml and a ZIP for a check with PyYAML and `zipfile`:
-/// `cargo test -p companion-vfx -- --ignored`, files under `~/.cache/claude/klappe-companion/vfx/`.
+/// Writes take.yaml files and a ZIP into the directory of `EXPORT_DIR` for a check with
+/// PyYAML and `zipfile`: `EXPORT_DIR=<dir> cargo test -p companion-vfx -- --ignored`.
+/// `take.yaml` is the spec take, `lookalike-<n>.yaml` has free text YAML 1.1 misreads.
 #[test]
-#[ignore = "writes files for a manual PyYAML check"]
+#[ignore = "writes files for the PyYAML check"]
 fn write_exports_for_python() {
-    let dir = std::path::PathBuf::from(std::env::var("HOME").unwrap())
-        .join(".cache/claude/klappe-companion/vfx");
+    let dir = std::path::PathBuf::from(std::env::var("EXPORT_DIR").unwrap());
     std::fs::create_dir_all(&dir).unwrap();
-    let (sheet, take) = spec_sheet();
+    let (mut sheet, take) = spec_sheet();
     std::fs::write(dir.join("take.yaml"), take_yaml(&sheet, take).unwrap()).unwrap();
+
+    for (n, value) in LOOKALIKES.iter().enumerate() {
+        sheet.takes[0].notes = value.to_string();
+        sheet.setups[0].shutter = Some(value.to_string());
+        sheet.setups[0].number = value.to_string();
+        let name = format!("lookalike-{n}.yaml");
+        std::fs::write(dir.join(name), take_yaml(&sheet, take).unwrap()).unwrap();
+    }
+
+    sheet.takes[0].notes = "erste Zeile\ndatum: 2026-12-03 falsch".to_string();
+    sheet.setups[0].scene = "2026-12-03 \"Nacht\"".to_string();
+    std::fs::write(dir.join("hard.yaml"), take_yaml(&sheet, take).unwrap()).unwrap();
+
     let fx = fixture();
     std::fs::write(dir.join("run.zip"), run_zip(&fx.sheet, fx.runs[0]).unwrap()).unwrap();
 }
 
+/// Free text that YAML 1.1 loaders read as a bool, date, sexagesimal or int.
+const LOOKALIKES: [&str; 5] = ["no", "on", "2026-12-03", "1:30", "1_000"];
+
 #[test]
-fn date_like_values_are_quoted_so_pyyaml_keeps_strings() {
+fn multiline_note_round_trips() {
     let (mut sheet, take) = spec_sheet();
-    sheet.takes[0].notes = "datum: 2026-12-03".to_string();
+    let note = "erste Zeile\ndatum: 2026-12-03 falsch";
+    sheet.takes[0].notes = note.to_string();
+    let text = take_yaml(&sheet, take).unwrap();
+    let v: serde_yaml_ng::Value = serde_yaml_ng::from_str(&text).unwrap();
+
+    assert_eq!(v["notizen"].as_str(), Some(note));
+}
+
+#[test]
+fn scene_with_quotes_parses() {
+    let (mut sheet, take) = spec_sheet();
+    let scene = "2026-12-03 \"Nacht\"";
+    sheet.setups[0].scene = scene.to_string();
+    let text = take_yaml(&sheet, take).unwrap();
+    let v: serde_yaml_ng::Value = serde_yaml_ng::from_str(&text).unwrap();
+
+    assert_eq!(v["einstellung"]["szene"].as_str(), Some(scene));
+}
+
+#[test]
+fn lookalike_strings_are_double_quoted() {
+    for value in LOOKALIKES {
+        let (mut sheet, take) = spec_sheet();
+        sheet.takes[0].notes = value.to_string();
+        sheet.setups[0].shutter = Some(value.to_string());
+        sheet.setups[0].number = value.to_string();
+        let text = take_yaml(&sheet, take).unwrap();
+
+        for line in [
+            format!("notizen: \"{value}\"\n"),
+            format!("  shutter: \"{value}\"\n"),
+            format!("einstellung: \"{value}\"\n"),
+        ] {
+            assert!(text.contains(&line), "{value}: {line:?} missing in\n{text}");
+        }
+    }
+}
+
+#[test]
+fn every_string_is_double_quoted() {
+    let (sheet, take) = spec_sheet();
     let text = take_yaml(&sheet, take).unwrap();
 
     assert!(text.contains("  datum: \"2026-12-03\"\n"));
     assert!(text.contains("  uhrzeit: \"2026-12-03T21:30\"\n"));
-    assert!(!text.contains("notizen: \"2026"));
+    assert!(text.contains("take: \"Take3\"\n"));
+}
+
+#[test]
+fn run_folder_replaces_what_a_file_name_cannot_hold() {
+    let (mut sheet, _) = spec_sheet();
+    sheet.runs[0].name = "Saal:Nacht".to_string();
+    let names: Vec<_> = unzip(&run_zip(&sheet, sheet.runs[0].id).unwrap())
+        .into_iter()
+        .map(|(n, _)| n)
+        .collect();
+
+    assert_eq!(run_folder(&sheet.runs[0]), "Saal_Nacht");
+    assert!(names.iter().all(|n| n.starts_with("Saal_Nacht/")));
 }

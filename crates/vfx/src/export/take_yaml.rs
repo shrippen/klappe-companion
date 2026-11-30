@@ -3,16 +3,14 @@
 //! field order is the file's key order.
 
 use serde::Serialize;
+use serde_yaml_ng::{Mapping, Value};
 use uuid::Uuid;
 
 use crate::choices::{Bewegung, Optik};
 use crate::error::VfxError;
 use crate::model::{Run, Setup, Sheet, Take, SCHEMA};
 
-/// Keys whose value may look like a date.
-const DATE_KEYS: [&str; 5] = ["datum", "uhrzeit", "drehtag", "szene", "einstellung"];
-/// `2026-12-03`: the part of a value that PyYAML would turn into a date.
-const DATE_SHAPE: &[u8; 10] = b"dddd-dd-dd";
+const INDENT: usize = 2;
 
 #[derive(Serialize)]
 struct TakeFile {
@@ -188,7 +186,7 @@ pub fn take_yaml(sheet: &Sheet, take_id: Uuid) -> Result<String, VfxError> {
         notizen: take.notes.clone(),
     };
 
-    Ok(quote_dates(&serde_yaml_ng::to_string(&file)?))
+    Ok(emit(&serde_yaml_ng::to_value(&file)?))
 }
 
 fn hero(take: &Take, setup: &Setup) -> Hero {
@@ -229,33 +227,74 @@ fn hdri(run: &Run) -> HdriOut {
     }
 }
 
-/// serde_yaml_ng writes `datum: 2026-12-03` bare, which PyYAML loads as a date, not as the
-/// string 6.1 shows. Puts quotes round such values on the keys of `DATE_KEYS`.
-fn quote_dates(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for line in text.lines() {
-        let indent = line.len() - line.trim_start().len();
-        let (head, body) = line.split_at(indent);
-        let quoted = DATE_KEYS.iter().find_map(|key| {
-            let value = body.strip_prefix(key)?.strip_prefix(": ")?;
-            looks_like_date(value).then(|| format!("{head}{key}: \"{value}\""))
-        });
-
-        out.push_str(quoted.as_deref().unwrap_or(line));
-        out.push('\n');
+/// Block-style YAML of a value tree: every string double-quoted (JSON escaping is valid
+/// YAML), so no loader reads free text as a date, bool or number.
+fn emit(value: &Value) -> String {
+    let mut out = String::new();
+    if let Value::Mapping(map) = value {
+        emit_map(map, 0, &mut out);
     }
 
     out
 }
 
-fn looks_like_date(value: &str) -> bool {
-    let bytes = value.as_bytes();
-    if bytes.len() < DATE_SHAPE.len() {
-        return false;
-    }
+fn emit_map(map: &Mapping, indent: usize, out: &mut String) {
+    let pad = " ".repeat(indent);
+    for (key, value) in map {
+        out.push_str(&pad);
+        out.push_str(key.as_str().unwrap_or_default());
+        out.push(':');
 
-    bytes.iter().zip(DATE_SHAPE).all(|(b, shape)| match shape {
-        b'd' => b.is_ascii_digit(),
-        other => b == other,
-    })
+        match value {
+            Value::Mapping(m) if !m.is_empty() => {
+                out.push('\n');
+                emit_map(m, indent + INDENT, out);
+            }
+            Value::Sequence(s) if !s.is_empty() => {
+                out.push('\n');
+                emit_seq(s, indent, out);
+            }
+            Value::Sequence(_) => out.push_str(" []\n"),
+            other => {
+                out.push(' ');
+                out.push_str(&scalar(other));
+                out.push('\n');
+            }
+        }
+    }
+}
+
+/// `- ` items at `indent`; a mapping item starts on the dash line.
+fn emit_seq(seq: &[Value], indent: usize, out: &mut String) {
+    let pad = " ".repeat(indent);
+    for item in seq {
+        let Value::Mapping(map) = item else {
+            out.push_str(&format!("{pad}- {}\n", scalar(item)));
+            continue;
+        };
+
+        let mut body = String::new();
+        emit_map(map, indent + INDENT, &mut body);
+        out.push_str(&format!("{pad}- {}", &body[indent + INDENT..]));
+    }
+}
+
+fn scalar(value: &Value) -> String {
+    match value {
+        Value::Null => "null".to_string(),
+        Value::Bool(b) => b.to_string(),
+        Value::Number(n) => n.to_string(),
+        Value::String(s) => quote(s),
+        // The structs above hold nothing else.
+        _ => "null".to_string(),
+    }
+}
+
+/// A double-quoted scalar. JSON leaves the YAML line breaks U+0085, U+2028, U+2029 raw.
+fn quote(text: &str) -> String {
+    let json = serde_json::to_string(text).unwrap_or_default();
+
+    json.replace('\u{85}', "\\u0085")
+        .replace('\u{2028}', "\\u2028")
+        .replace('\u{2029}', "\\u2029")
 }
