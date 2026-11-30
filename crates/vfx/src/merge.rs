@@ -17,7 +17,7 @@ use crate::model::{Day, Entity, Lens, SetupAnswers, Sheet, Splat, Take, SCHEMA};
 use crate::template::{Field, FieldId, Template};
 
 /// An entity that two copies of can be joined.
-trait Join: Entity + Clone + serde::Serialize {
+pub(crate) trait Join: Entity + Clone + serde::Serialize {
     /// The join of the changeable parts of two copies of one id; the unchangeable parts
     /// (parent, number, `born`) are `self`'s.
     fn join_with(&self, other: &Self) -> Self;
@@ -37,6 +37,7 @@ impl Join for Day {
             name: self.name.join(&other.name),
             date: self.date.join(&other.date),
             deleted: self.deleted.join(&other.deleted),
+            belongs: self.belongs.join(&other.belongs),
             values: self.values.join(&other.values),
             ..self.clone()
         }
@@ -88,7 +89,7 @@ impl Join for Lens {
 }
 
 /// The union of two lists by id, in the order of `born`, then id.
-fn join_list<T: Join>(a: &[T], b: &[T]) -> Vec<T> {
+pub(crate) fn join_list<T: Join>(a: &[T], b: &[T]) -> Vec<T> {
     let mut by_id: BTreeMap<Uuid, T> = a.iter().map(|e| (e.id(), e.clone())).collect();
     for other in b {
         let joined = match by_id.get(&other.id()) {
@@ -126,7 +127,8 @@ fn join_template(a: &Template, b: &Template) -> Template {
     template
 }
 
-fn join_field(a: &Field, b: &Field) -> Field {
+/// The union of two copies of one field: the later edit as a whole, born at the earlier.
+pub(crate) fn join_field(a: &Field, b: &Field) -> Field {
     let key = |f: &Field| (f.at, serde_json::to_string(f).unwrap_or_default());
     let mut later = if key(a) >= key(b) {
         a.clone()
@@ -148,6 +150,7 @@ pub fn merge(a: &Sheet, b: &Sheet) -> Sheet {
         id: a.id.min(b.id),
         born: a.born.min(b.born),
         deleted: a.deleted.join(&b.deleted),
+        belongs: a.belongs.join(&b.belongs),
         project: a.project.join(&b.project),
         settings: a.settings.join(&b.settings),
         template: join_template(&a.template, &b.template),

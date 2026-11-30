@@ -33,6 +33,8 @@ pub enum VfxError {
     BadKey(String),
     #[error("condition of field {0:?} must be another check field of its level")]
     BadCondition(String),
+    #[error("these two cannot be joined: the same entry, or already one")]
+    NotJoinable,
     #[error("json: {0}")]
     Json(#[from] serde_json::Error),
     #[error("yaml: {0}")]
