@@ -2,7 +2,7 @@
 
 use core::pin::Pin;
 
-use companion_services::vfx::{entity_kind, field_kind, level};
+use companion_services::vfx::{entity_kind, field_kind, level, step as step_of};
 use cxx_qt_lib::QString;
 
 use super::call::{uuid, Outcome};
@@ -177,6 +177,10 @@ impl Vfx {
         edit_json: &QString,
     ) -> bool {
         self.alter(|s| Ok(s.patch_field(&field_id.to_string(), &json(edit_json)?)?))
+    }
+
+    pub(super) fn move_field(self: Pin<&mut Self>, field_id: &QString, step: &QString) -> bool {
+        self.alter(|s| Ok(s.move_field(&field_id.to_string(), step_of(&step.to_string())?)?))
     }
 
     pub(super) fn set_project(self: Pin<&mut Self>, name: &QString) -> bool {

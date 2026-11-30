@@ -19,6 +19,7 @@ mod join_filters;
 mod join_projects;
 mod keys;
 mod merge;
+mod order;
 mod projects;
 mod replicas;
 use replicas::{undelete, undelete_field};

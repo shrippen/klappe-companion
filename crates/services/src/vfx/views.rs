@@ -208,6 +208,9 @@ pub struct FieldDetail {
     pub user: bool,
     pub kind: KindView,
     pub order: u32,
+    /// First or last of its level: no move up or down (LF-40).
+    pub first: bool,
+    pub last: bool,
     pub enabled: bool,
     pub carry: bool,
     pub required: bool,

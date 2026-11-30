@@ -234,6 +234,9 @@ pub(crate) mod qobject {
         #[cxx_name = "editField"]
         fn edit_field(self: Pin<&mut Vfx>, field_id: &QString, edit_json: &QString) -> bool;
         #[qinvokable]
+        #[cxx_name = "moveField"]
+        fn move_field(self: Pin<&mut Vfx>, field_id: &QString, step: &QString) -> bool;
+        #[qinvokable]
         #[cxx_name = "removeField"]
         fn remove_field(self: Pin<&mut Vfx>, field_id: &QString) -> bool;
         #[qinvokable]

@@ -479,8 +479,11 @@ impl Session {
             .field(&id)
             .ok_or_else(|| companion_vfx::VfxError::UnknownField(id.0.clone()))?;
 
-        let condition_choices = template
-            .of_level(field.level)
+        let siblings = template.of_level(field.level);
+        let first = siblings.first().is_some_and(|f| f.id == field.id);
+        let last = siblings.last().is_some_and(|f| f.id == field.id);
+
+        let condition_choices = siblings
             .into_iter()
             .filter(|f| f.kind == Kind::Check && f.id != field.id)
             .map(|f| OptionView {
@@ -496,6 +499,8 @@ impl Session {
             user: id.is_user(),
             kind: self.kind_view(&field.kind),
             order: field.order,
+            first,
+            last,
             enabled: field.enabled,
             carry: field.carry,
             required: field.required,

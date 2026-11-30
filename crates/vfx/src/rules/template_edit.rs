@@ -48,6 +48,13 @@ pub struct FieldEdit {
     pub suggestions: Option<Vec<String>>,
 }
 
+/// Which way a field moves among the fields of its level.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Step {
+    Up,
+    Down,
+}
+
 fn path(key: &str) -> Vec<String> {
     key.split('.').map(str::to_string).collect()
 }
@@ -293,6 +300,62 @@ impl Sheet {
 
         if let Some(field) = self.template.fields.iter_mut().find(|f| &f.id == id) {
             field.deleted = Reg::new(Some(now.mark), now.mark);
+        }
+
+        Ok(())
+    }
+
+    /// Moves a field one place among the fields of its level, as `of_level` lists them
+    /// (switched off ones included, deleted not). At the edge nothing changes.
+    pub fn move_field(&mut self, id: &FieldId, step: Step, now: Now) -> Result<(), VfxError> {
+        let field = self
+            .template
+            .field(id)
+            .ok_or_else(|| VfxError::UnknownField(id.0.clone()))?;
+        let mut list: Vec<FieldId> = self
+            .template
+            .of_level(field.level)
+            .iter()
+            .map(|f| f.id.clone())
+            .collect();
+        let at = list
+            .iter()
+            .position(|f| f == id)
+            .ok_or_else(|| VfxError::UnknownField(id.0.clone()))?;
+        let other = match step {
+            Step::Up => at.checked_sub(1),
+            Step::Down => Some(at + 1).filter(|&n| n < list.len()),
+        };
+        let Some(other) = other else {
+            return Ok(());
+        };
+
+        let order_of = |f: &FieldId| self.template.field(f).map_or(0, |f| f.order);
+        let mut orders: Vec<(FieldId, u32)> =
+            list.iter().map(|f| (f.clone(), order_of(f))).collect();
+        // A tie anywhere in the level (two devices adding a field) could make a swapped field
+        // pass its new neighbour too: then number the level anew in the moved sequence.
+        let tied = orders.windows(2).any(|w| w[0].1 == w[1].1);
+        if tied {
+            list.swap(at, other);
+            orders = list
+                .into_iter()
+                .zip((1..).map(|n| n * ORDER_STEP))
+                .collect();
+        } else {
+            let (a, b) = (orders[at].1, orders[other].1);
+            orders[at].1 = b;
+            orders[other].1 = a;
+        }
+
+        for (id, order) in orders {
+            let Some(f) = self.template.fields.iter_mut().find(|f| f.id == id) else {
+                continue;
+            };
+            if f.order != order {
+                f.order = order;
+                f.at = now.mark;
+            }
         }
 
         Ok(())
