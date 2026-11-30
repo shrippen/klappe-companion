@@ -1,8 +1,8 @@
 //! Edits: each one changes the sheet through `vfx` and is saved before it returns.
 
 use companion_vfx::{
-    Date, EntityKind, FieldEdit, FieldId, Kind, LensEdit, Level, Settings, SplatEdit, Stamp, Time,
-    VfxError,
+    Date, EntityKind, FieldEdit, FieldId, Kind, LensEdit, Level, Settings, Sheet, SplatEdit, Stamp,
+    Time, VfxError,
 };
 use serde_json::Value;
 use uuid::Uuid;
@@ -14,6 +14,8 @@ use crate::session::Session;
 const CLOCK_LEN: usize = 5;
 /// The text that means the moment of the call.
 const NOW: &str = "now";
+/// Length of `:SS`.
+const SECONDS_LEN: usize = 3;
 /// Where `HH:MM` sits in `2026-12-03T21:30:00+01:00`.
 const CLOCK_AT: std::ops::Range<usize> = 11..16;
 
@@ -37,6 +39,66 @@ fn stamp(text: &str, base: Stamp, now: Stamp) -> Result<Stamp, ServiceError> {
 fn clock(text: &str) -> Result<Time, ServiceError> {
     text.parse::<Time>()
         .map_err(|_| VfxError::Time(text.to_string()).into())
+}
+
+/// Midnight of `date` in the offset of `now`: the date a time typed as `HH:MM` falls on
+/// when its entity has no time of its own.
+fn on_date(date: Date, now: Stamp) -> Result<Stamp, ServiceError> {
+    let at = now.to_string();
+    let offset = at.get(CLOCK_AT.end + SECONDS_LEN..).unwrap_or_default();
+
+    Ok(format!("{date}T00:00:00{offset}").parse::<Stamp>()?)
+}
+
+/// The moment a time typed as `HH:MM` for this entity is read on: its own date, so a later
+/// correction does not move it to today.
+fn date_base(sheet: &Sheet, kind: EntityKind, id: Uuid, now: Stamp) -> Result<Stamp, ServiceError> {
+    match kind {
+        EntityKind::Take => Ok(sheet.take(id)?.time),
+        EntityKind::Splat => {
+            let splat = sheet.splat(id)?;
+            match splat.time {
+                Some(time) => Ok(time),
+                None => on_date(sheet.day(splat.day_id)?.date, now),
+            }
+        }
+        EntityKind::Setup => on_date(sheet.day(sheet.setup(id)?.day_id)?.date, now),
+        EntityKind::Day => on_date(sheet.day(id)?.date, now),
+        EntityKind::Lens => Ok(now),
+    }
+}
+
+/// Writes the answers of a new setup into the take just made: a take field to the take, a
+/// field of the level Neue Einstellung to the setup's answers.
+fn put_answers(
+    sheet: &mut Sheet,
+    take: Uuid,
+    answers: &Value,
+    now: Stamp,
+) -> Result<(), ServiceError> {
+    let Some(answers) = answers.as_object() else {
+        return Ok(());
+    };
+
+    for (name, value) in answers {
+        let field = FieldId::new(name);
+        let level = sheet
+            .template
+            .field(&field)
+            .map(|f| f.level)
+            .ok_or_else(|| VfxError::UnknownField(name.clone()))?;
+        let (kind, owner) = match level {
+            Level::Take => (EntityKind::Take, take),
+            Level::NewSetup => {
+                let setup = sheet.answers_of(sheet.take(take)?);
+                (EntityKind::Setup, setup.map_or(take, |s| s.id))
+            }
+            _ => return Err(ServiceError::BadEdit(name.clone())),
+        };
+        sheet.set_value(kind, owner, &field, value, now)?;
+    }
+
+    Ok(())
 }
 
 impl Session {
@@ -78,6 +140,45 @@ impl Session {
     /// `setup_id` of the new take's view.
     pub fn new_setup(&mut self, take: Uuid, setup: &str) -> Result<Uuid, ServiceError> {
         self.edit(|sheet, now| Ok(sheet.new_setup(take, setup, now)?))
+    }
+
+    /// LF-20 in one call: take 1 of setup `setup`, with the answers given on the sheet
+    /// (an object of field id to value; a take field goes to the take, a field of the level
+    /// Neue Einstellung to the setup's answers). Saved once; a bad answer makes no take.
+    pub fn open_setup(
+        &mut self,
+        take: Uuid,
+        setup: &str,
+        answers: &Value,
+    ) -> Result<Uuid, ServiceError> {
+        self.edit(|sheet, now| {
+            let id = sheet.new_setup(take, setup, now)?;
+            put_answers(sheet, id, answers, now)?;
+
+            Ok(id)
+        })
+    }
+
+    /// The first take of a day, with its answers as `open_setup` takes them.
+    pub fn open_first(
+        &mut self,
+        day: Uuid,
+        picture: &str,
+        setup: &str,
+        answers: &Value,
+    ) -> Result<Uuid, ServiceError> {
+        let slate = companion_vfx::Slate {
+            picture: picture.to_string(),
+            setup: setup.to_string(),
+            take: 1,
+        };
+
+        self.edit(|sheet, now| {
+            let id = sheet.add_take(day, slate, now)?;
+            put_answers(sheet, id, answers, now)?;
+
+            Ok(id)
+        })
     }
 
     pub fn set_slate(
@@ -136,11 +237,20 @@ impl Session {
         self.edit(|sheet, now| Ok(sheet.edit_splat(splat, edit, now)?))
     }
 
-    /// The splat's time: ISO 8601 with offset, `HH:MM` today, or `now`.
+    /// The splat's time: ISO 8601 with offset, `HH:MM` on the splat's date, `now`, or empty
+    /// for no time.
     pub fn set_splat_time(&mut self, splat: Uuid, time: &str) -> Result<(), ServiceError> {
         self.edit(|sheet, now| {
+            // Empty clears the time.
+            let time = match time.is_empty() {
+                true => None,
+                false => {
+                    let base = date_base(sheet, EntityKind::Splat, splat, now)?;
+                    Some(stamp(time, base, now)?)
+                }
+            };
             let edit = SplatEdit {
-                time: Some(Some(stamp(time, now, now)?)),
+                time: Some(time),
                 ..SplatEdit::default()
             };
 
@@ -167,7 +277,7 @@ impl Session {
 
     /// Sets a field value from the page's JSON; null or empty text clears it. A value of
     /// the wrong type for the field's kind is an error and changes nothing. A time field
-    /// also takes `HH:MM` (today) and `now`.
+    /// also takes `HH:MM` (on the entity's date) and `now`.
     pub fn set_value(
         &mut self,
         kind: EntityKind,
@@ -184,7 +294,8 @@ impl Session {
                 .is_some_and(|f| f.kind == Kind::Time);
             let value = match value.as_str() {
                 Some(text) if is_time && !text.is_empty() => {
-                    Value::String(stamp(text, now, now)?.to_string())
+                    let base = date_base(sheet, kind, id, now)?;
+                    Value::String(stamp(text, base, now)?.to_string())
                 }
                 _ => value,
             };

@@ -32,7 +32,7 @@ Item {
         if (!(row.id in sheet.pending)) {
             return row
         }
-        return Object.assign({}, row, { value: sheet.pending[row.id], gap: false })
+        return Object.assign({}, row, { value: sheet.pending[row.id] })
     }
 
     function fill() {
@@ -57,25 +57,24 @@ Item {
         }
     }
 
-    // The take, the answers of its setup and the lens in one go; the take is shown after.
+    // The take and its answers (HDRI, lens) in one call; the services decide where each answer
+    // belongs and save once. The sheet stays open if the call fails. Answers given before this are
+    // kept here only: they are lost if the app is closed first.
     function go() {
+        const answers = JSON.stringify(sheet.pending)
+        const setupName = setup.text.trim()
+        let made = ""
         sheet.start.change(() => {
-            const id = sheet.takeId !== ""
-                ? Vfx.newSetup(sheet.takeId, setup.text.trim())
-                : Vfx.addTake(sheet.start.shownDay, picture.text.trim(), setup.text.trim(), 1)
-            if (id === "") {
-                return
+            made = sheet.takeId !== ""
+                ? Vfx.newSetup(sheet.takeId, setupName, answers)
+                : Vfx.firstTake(sheet.start.shownDay, picture.text.trim(), setupName, answers)
+            if (made !== "") {
+                sheet.start.takeId = made
             }
-            const made = Data.parse(Vfx.takeView(id))
-            for (const field in sheet.pending) {
-                const isLens = sheet.view.lens && sheet.view.lens.id === field
-                const kind = isLens ? "take" : "setup"
-                const owner = isLens ? id : made.setup_id
-                Vfx.setValue(kind, owner, field, JSON.stringify(sheet.pending[field]))
-            }
-            sheet.start.takeId = id
         })
-        sheet.closed()
+        if (made !== "") {
+            sheet.closed()
+        }
     }
 
     visible: open
@@ -136,6 +135,7 @@ Item {
                         font: KanteStyle.labelFont()
                     }
                     KanteButton {
+                        size: KanteButton.Size.Large
                         emphasis: KanteButton.Emphasis.Quiet
                         text: "✕"
                         Accessible.name: sheet.tr("ui.cancel")

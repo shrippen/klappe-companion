@@ -270,3 +270,128 @@ fn a_new_splat_gets_the_time_of_its_creation() {
         Some(NOW)
     );
 }
+
+#[test]
+fn a_splat_time_typed_later_keeps_the_splats_own_date() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, _) = with_take(&dir);
+    let splat = session.add_splat(day).unwrap();
+    session.set_splat_time(splat, "21:00").unwrap();
+    drop(session);
+
+    let mut next_day = open_at(dir.path(), "2026-12-04T09:00:00+01:00");
+    next_day.set_splat_time(splat, "20:30").unwrap();
+
+    assert_eq!(
+        next_day.splat_view(splat).unwrap().time.unwrap(),
+        "2026-12-03T20:30:00+01:00"
+    );
+}
+
+#[test]
+fn a_time_field_typed_later_keeps_the_entitys_date() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, take) = with_take(&dir);
+    let field = session
+        .add_field(Level::Take, "Ende", field_kind("time").unwrap())
+        .unwrap();
+    let splat = session.add_splat(day).unwrap();
+    session.set_splat_time(splat, "now").unwrap();
+    drop(session);
+
+    let mut next_day = open_at(dir.path(), "2026-12-04T09:00:00+01:00");
+    set(
+        &mut next_day,
+        EntityKind::Take,
+        take,
+        &field,
+        json!("23:05"),
+    );
+
+    let view = next_day.take_view(take).unwrap();
+    assert_eq!(
+        row(&view.fields, &field).value,
+        Some(json!("2026-12-03T23:05:00+01:00"))
+    );
+}
+
+#[test]
+fn a_splat_time_can_be_cleared() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, _) = with_take(&dir);
+    let splat = session.add_splat(day).unwrap();
+    assert!(session.splat_view(splat).unwrap().time.is_some());
+
+    session.set_splat_time(splat, "").unwrap();
+
+    assert_eq!(session.splat_view(splat).unwrap().time, None);
+}
+
+#[test]
+fn a_new_setup_and_its_answers_are_made_and_saved_in_one_call() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+    let lens = session.add_lens("Sirui").unwrap();
+    let answers = json!({"hdri": true, "lens": lens.to_string()});
+
+    let made = session.open_setup(take, "2", &answers).unwrap();
+    drop(session);
+
+    let again = open(&dir);
+    let view = again.take_view(made).unwrap();
+    assert_eq!(row(&view.setup_fields, "hdri").value, Some(json!(true)));
+    assert_eq!(
+        row(&view.fields, "lens").value,
+        Some(json!(lens.to_string()))
+    );
+}
+
+#[test]
+fn a_bad_answer_makes_no_take() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+    let before = session.sheet().clone();
+
+    let made = session.open_setup(take, "2", &json!({"hdri": "maybe"}));
+
+    assert!(made.is_err());
+    assert_eq!(session.sheet(), &before);
+}
+
+#[test]
+fn the_first_take_of_a_day_takes_its_answers_too() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let day = session.add_day("DT01").unwrap();
+
+    let made = session
+        .open_first(day, "12", "1", &json!({"hdri": false}))
+        .unwrap();
+
+    let view = session.take_view(made).unwrap();
+    assert_eq!(view.slate.take, 1);
+    assert_eq!(row(&view.setup_fields, "hdri").value, Some(json!(false)));
+}
+
+#[test]
+fn every_failure_has_a_page_text() {
+    use crate::ServiceError;
+    use companion_vfx::VfxError;
+
+    let gone = ServiceError::Vfx(VfxError::NotFound {
+        kind: "take",
+        id: Uuid::nil(),
+    });
+    let input = ServiceError::Vfx(VfxError::BadValue("iso".into()));
+    let store = ServiceError::Store(companion_store::StoreError::Name("x".into()));
+
+    assert_eq!(gone.key(), "ui.error.gone");
+    assert_eq!(input.key(), "ui.error.input");
+    assert_eq!(ServiceError::NotText.key(), "ui.error.input");
+    assert_eq!(store.key(), "ui.error.store");
+
+    let de = crate::Catalogue::new(crate::Language::German).unwrap();
+    for error in [&gone, &input, &store] {
+        assert!(de.has(error.key()), "{}", error.key());
+    }
+}

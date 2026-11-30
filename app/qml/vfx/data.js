@@ -59,6 +59,18 @@ function toChoices(text) {
     return text.split(",").map(t => t.trim()).filter(t => t !== "")
 }
 
+// A date as typed in full, "2026-12-03".
+var DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+
+function validDate(text) {
+    return DATE_PATTERN.test(text)
+}
+
+// A catalogue text with %1, %2 ... replaced by the given values.
+function fill(template, values) {
+    return values.reduce((text, value, i) => text.replace("%" + (i + 1), value), template)
+}
+
 // The file name of a path.
 function baseName(path) {
     return path.substring(path.lastIndexOf("/") + 1)

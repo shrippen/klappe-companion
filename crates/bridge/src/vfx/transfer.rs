@@ -4,18 +4,18 @@ use core::pin::Pin;
 
 use cxx_qt_lib::QString;
 
-use super::call::uuid;
+use super::call::{uuid, Call};
 use crate::vfx::qobject::Vfx;
 
 impl Vfx {
     /// `{"path": ..., "gaps": [...]}`; empty on failure.
     pub(super) fn export_day(self: Pin<&mut Self>, day_id: &QString) -> QString {
-        self.show(|s| Ok(s.export_day(uuid(day_id)?)?))
+        self.show(Call::Command, |s| Ok(s.export_day(uuid(day_id)?)?))
     }
 
     /// The backup's path in the outbox; empty on failure.
     pub(super) fn backup(self: Pin<&mut Self>) -> QString {
-        let path = self.attempt(|s| Ok(s.backup()?));
+        let path = self.attempt(Call::Command, |s| Ok(s.backup()?));
         let path = path.map(|p| p.to_string_lossy().into_owned());
 
         QString::from(path.unwrap_or_default().as_str())

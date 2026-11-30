@@ -14,7 +14,12 @@ CutButton {
     property bool big: false
     readonly property string value: Data.clock(row.value)
 
-    signal commit(var value)
+    // Who the value is for, as the field's list names it, and who it was when the person
+    // began to type: a tap on another splat or take must not move typed text.
+    property string owner: ""
+    property string editOwner: ""
+
+    signal commit(var value, string owner)
 
     function tr(key) {
         const language = Texts.language
@@ -23,12 +28,14 @@ CutButton {
 
     function save() {
         saveTimer.stop()
+        const owner = cell.editOwner !== "" ? cell.editOwner : cell.owner
+        cell.editOwner = ""
         const text = Data.padClock(field.text.trim())
         field.invalid = text !== "" && !Data.validClock(text)
         if (field.invalid || text === cell.value) {
             return
         }
-        cell.commit(text === "" ? null : text)
+        cell.commit(text === "" ? null : text, owner)
     }
 
     implicitHeight: KanteStyle.unit(big ? 72 : 54)
@@ -73,14 +80,20 @@ CutButton {
                     value: cell.value
                     restoreMode: Binding.RestoreNone
                 }
-                onTextEdited: saveTimer.restart()
+                onTextEdited: {
+                    if (cell.editOwner === "") {
+                        cell.editOwner = cell.owner
+                    }
+                    saveTimer.restart()
+                }
                 onEditingFinished: cell.save()
             }
             KanteButton {
                 Layout.alignment: Qt.AlignVCenter
+                size: KanteButton.Size.Large
                 emphasis: KanteButton.Emphasis.Quiet
                 text: cell.tr("ui.now")
-                onClicked: cell.commit("now")
+                onClicked: cell.commit("now", cell.owner)
             }
         }
     }

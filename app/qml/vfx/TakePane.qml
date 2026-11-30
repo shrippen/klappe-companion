@@ -42,7 +42,9 @@ Item {
     onActiveChanged: refreshIfStale()
 
     function load() {
-        const next = pane.takeId !== "" ? Data.parse(Vfx.takeView(pane.takeId)) : null
+        // From the start page itself: this pane's own `takeId` follows it a moment later.
+        const id = pane.start.shownTake
+        const next = id !== "" ? Data.parse(Vfx.takeView(id)) : null
         pane.view = next
         const rows = next ? next.fields : []
         for (let g = 0; g < pane.groups.length; ++g) {
@@ -111,23 +113,23 @@ Item {
         // The slate (LF-10): picture and setup tap to edit, the take steps with − and +.
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: slate.implicitHeight + KanteStyle.unit(16)
+            implicitHeight: slate.implicitHeight + KanteStyle.unit(8)
             color: KanteStyle.sunkenColor
 
             KanteCard {
                 id: slate
 
                 anchors.fill: parent
-                anchors.margins: KanteStyle.unit(8)
+                anchors.margins: KanteStyle.unit(4)
                 barColor: KanteStyle.warningColor
-                implicitHeight: slateRow.implicitHeight + KanteStyle.unit(12)
+                implicitHeight: slateRow.implicitHeight + KanteStyle.unit(8)
 
                 RowLayout {
                     id: slateRow
 
                     anchors.fill: parent
-                    anchors.margins: KanteStyle.unit(8)
-                    spacing: KanteStyle.unit(6)
+                    anchors.margins: KanteStyle.unit(4)
+                    spacing: KanteStyle.unit(4)
 
                     component Figure: ColumnLayout {
                         property string label: ""
@@ -182,8 +184,8 @@ Item {
                             spacing: KanteStyle.unit(2)
 
                             CutButton {
-                                implicitWidth: KanteStyle.unit(40)
-                                implicitHeight: KanteStyle.unit(40)
+                                implicitWidth: KanteStyle.unit(48)
+                                implicitHeight: KanteStyle.unit(48)
                                 color: KanteStyle.tint1Color
                                 accessibleName: pane.tr("ui.take.down")
                                 tappable: pane.view !== null && pane.view.slate.take > 1
@@ -204,8 +206,8 @@ Item {
                                 font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 2)
                             }
                             CutButton {
-                                implicitWidth: KanteStyle.unit(40)
-                                implicitHeight: KanteStyle.unit(40)
+                                implicitWidth: KanteStyle.unit(48)
+                                implicitHeight: KanteStyle.unit(48)
                                 color: KanteStyle.tint1Color
                                 accessibleName: pane.tr("ui.take.up")
                                 onClicked: pane.stepTake(1)
@@ -228,7 +230,6 @@ Item {
             Layout.fillWidth: true
             Layout.leftMargin: KanteStyle.unit(12)
             Layout.rightMargin: KanteStyle.unit(12)
-            Layout.topMargin: KanteStyle.unit(4)
             spacing: KanteStyle.unit(8)
 
             Text {
@@ -277,7 +278,7 @@ Item {
 
                 x: KanteStyle.unit(12)
                 width: parent.width - 2 * KanteStyle.unit(12)
-                spacing: KanteStyle.unit(6)
+                spacing: KanteStyle.unit(4)
 
                 Repeater {
                     model: pane.view ? pane.view.warnings : []

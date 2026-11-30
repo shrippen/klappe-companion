@@ -69,7 +69,7 @@ VfxPage {
             }
             NumberCell {
                 Layout.fillWidth: true
-                row: ({ label: page.tr("ui.project.span"), value: page.view.scan_gap_h, kind: { unit: "h" } })
+                row: ({ label: page.tr("ui.project.span"), value: page.view.scan_gap_h, kind: { unit: page.tr("ui.unit.hours") } })
                 onCommit: value => page.saveWindow(value, page.view.day_start, page.view.day_end)
             }
             RowLayout {
@@ -109,16 +109,16 @@ VfxPage {
                 spacing: KanteStyle.unit(8)
 
                 Repeater {
-                    model: [{ code: "de", text: "Deutsch" }, { code: "en", text: "English" }]
+                    model: ["de", "en"]
 
                     KanteButton {
-                        required property var modelData
-                        readonly property bool chosen: Texts.language === modelData.code
+                        required property string modelData
+                        readonly property bool chosen: Texts.language === modelData
 
                         size: KanteButton.Size.Large
-                        text: (chosen ? "✓ " : "") + modelData.text
+                        text: (chosen ? "✓ " : "") + page.tr("ui.language." + modelData)
                         emphasis: chosen ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Normal
-                        onClicked: page.app.savePrefs(page.app.theme, modelData.code)
+                        onClicked: page.app.savePrefs(page.app.theme, modelData)
                     }
                 }
             }

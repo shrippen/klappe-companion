@@ -45,7 +45,7 @@ VfxPage {
 
         Flickable {
             Layout.fillWidth: true
-            implicitHeight: KanteStyle.unit(48)
+            implicitHeight: KanteStyle.unit(52)
             contentWidth: tabRow.implicitWidth
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -64,7 +64,7 @@ VfxPage {
                         required property string modelData
                         readonly property bool chosen: page.level === modelData
 
-                        implicitHeight: KanteStyle.unit(44)
+                        implicitHeight: KanteStyle.unit(48)
                         implicitWidth: label.implicitWidth + KanteStyle.unit(28)
                         color: chosen ? KanteStyle.primaryColor : KanteStyle.cardColor
                         accessibleName: label.text

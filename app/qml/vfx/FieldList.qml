@@ -67,13 +67,21 @@ Flow {
                 target: loader.item
                 ignoreUnknownSignals: true
 
-                function onCommit(value) {
+                // `owner`: whom a typed value was for when typing began (text, number, time).
+                function onCommit(value, owner) {
                     if (list.entityId === "") {
                         list.edited(cell.row.id, value)
                         return
                     }
-                    Vfx.setValue(list.entityKind, list.entityId, cell.row.id, JSON.stringify(value))
+                    const target = owner ? owner : list.entityId
+                    Vfx.setValue(list.entityKind, target, cell.row.id, JSON.stringify(value))
                 }
+            }
+            Binding {
+                target: loader.item
+                property: "owner"
+                value: list.entityId
+                when: loader.item !== null && loader.item.owner !== undefined
             }
             Component.onCompleted: cell.load()
             onKindChanged: cell.load()
