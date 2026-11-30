@@ -97,9 +97,10 @@ A change that needs more places than listed is a finding for the audit.
 
 ## Known deviations
 
-- `vfx/` has no trash with undo yet; a deleted entry is only hidden,
-  nothing purges it, and "replace" on import drops the projects not in the backup instead of
-  putting them into the trash. Later PRs of Lastenheft 2.1 close this.
+- The trash keeps what was deleted for 14 days counted from the deletion mark, not from the
+  moment a merge brought it in (LF-63 asks for that); a replacing import keeps this device's
+  deleted projects but takes the deletion marks inside a project from the backup. The data of
+  a replaced device lie in the outbox as a backup file, not on the trash page.
 - A project keeps the standard template it was made with: fields, units, suggestions or filters
   added to the standard later (distometer, filter) reach only new projects; no migration before
   the first release.

@@ -17,6 +17,7 @@ mod pages;
 mod projects;
 mod session;
 mod transfer;
+mod trash;
 mod views;
 
 const NOW: &str = "2026-12-03T21:30:00+01:00";

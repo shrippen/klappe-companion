@@ -7,6 +7,7 @@ mod call;
 mod commands;
 mod join;
 mod transfer;
+mod trash;
 mod views;
 
 use companion_services::{Language, Session};
@@ -48,6 +49,11 @@ pub(crate) mod qobject {
         /// one twice in a row (the property `error` then does not change).
         #[qsignal]
         fn failed(self: Pin<&mut Vfx>, key: QString);
+
+        /// Something was deleted and can be taken back: what `restore` takes. The page shows
+        /// "Rückgängig" for a few seconds.
+        #[qsignal]
+        fn removed(self: Pin<&mut Vfx>, project_id: QString, kind: QString, key: QString);
 
         #[qinvokable]
         fn open(self: Pin<&mut Vfx>, data_dir: &QString, outbox_dir: &QString) -> bool;
@@ -98,6 +104,9 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "prefsView"]
         fn prefs_view(self: Pin<&mut Vfx>) -> QString;
+        #[qinvokable]
+        #[cxx_name = "trashView"]
+        fn trash_view(self: Pin<&mut Vfx>) -> QString;
         #[qinvokable]
         #[cxx_name = "joinOffers"]
         fn join_offers(self: Pin<&mut Vfx>) -> QString;
@@ -157,6 +166,13 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "removeProject"]
         fn remove_project(self: Pin<&mut Vfx>, project_id: &QString) -> bool;
+        #[qinvokable]
+        fn restore(
+            self: Pin<&mut Vfx>,
+            project_id: &QString,
+            kind: &QString,
+            key: &QString,
+        ) -> bool;
         #[qinvokable]
         #[cxx_name = "openProject"]
         fn open_project(self: Pin<&mut Vfx>, project_id: &QString) -> bool;

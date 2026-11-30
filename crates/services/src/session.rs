@@ -23,6 +23,7 @@ use crate::clock::Clock;
 use crate::error::ServiceError;
 use crate::i18n::{Catalogue, Language};
 use crate::prefs::{self, Prefs};
+use crate::vfx::purge_all;
 
 /// Documents of the projects: `project-<id>`.
 const PROJECT_PREFIX: &str = "project-";
@@ -30,7 +31,7 @@ const PROJECT_PREFIX: &str = "project-";
 const DEVICE_DOC: &str = "device";
 
 /// Name of a project's document in the data folder.
-fn doc_name(id: Uuid) -> String {
+pub(crate) fn doc_name(id: Uuid) -> String {
     format!("{PROJECT_PREFIX}{id}")
 }
 
@@ -64,7 +65,8 @@ impl Session {
         lang: Language,
     ) -> Result<Self, ServiceError> {
         let store = Store::open(data, outbox)?;
-        let sheets = load_all(&store)?;
+        let mut sheets = load_all(&store)?;
+        purge_all(&store, &mut sheets, clock.now());
         let blank = Sheet::new(
             "",
             Now {

@@ -3,7 +3,9 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use companion_vfx::{backup_json, day_folder, day_zip, merge_projects, read_as_one, restore};
+use companion_vfx::{
+    backup_json, day_folder, day_zip, merge_projects, read_as_one, restore, Entity, Sheet,
+};
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -14,6 +16,9 @@ use crate::session::{Session, Stale};
 const ZIP_EXT: &str = "zip";
 const BACKUP_PREFIX: &str = "klappe-companion-backup-";
 const BACKUP_EXT: &str = "json";
+/// The file a replacing import writes first: what the device held (LF-63).
+const ASIDE_PREFIX: &str = "klappe-companion-vor-ersetzen-";
+const ASIDE_STAMP: &str = "%Y-%m-%d-%H%M%S";
 
 /// What an import does with the data on this device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,7 +69,11 @@ impl Session {
         let text = String::from_utf8(bytes).map_err(|_| ServiceError::NotText)?;
         let backup = restore(&text)?;
         let (next, stale) = match mode {
-            ImportMode::Replace => (backup, Stale::Remove),
+            ImportMode::Replace => {
+                self.put_aside()?;
+
+                (self.with_own_trash(backup), Stale::Remove)
+            }
             ImportMode::Merge => (merge_projects(self.stored(), &backup), Stale::Keep),
         };
         let off: BTreeSet<_> = read_as_one(&next)
@@ -74,5 +83,34 @@ impl Session {
         self.replace_sheets(next, stale)?;
 
         Ok(off.into_iter().map(|id| id.0).collect())
+    }
+
+    /// Writes what the device holds as a backup file into the outbox, before a replacing
+    /// import drops it: it can be imported again (LF-63).
+    fn put_aside(&self) -> Result<(), ServiceError> {
+        if self.stored().is_empty() {
+            return Ok(());
+        }
+
+        let json = backup_json(self.stored())?;
+        let at = self.now().local().strftime(ASIDE_STAMP);
+        let name = format!("{ASIDE_PREFIX}{at}.{BACKUP_EXT}");
+        self.store().put_outbox(&name, json.as_bytes())?;
+
+        Ok(())
+    }
+
+    /// The projects of the backup, and the projects this device deleted that it does not
+    /// hold: they stay in its trash.
+    fn with_own_trash(&self, mut backup: Vec<Sheet>) -> Vec<Sheet> {
+        let kept: Vec<Sheet> = self
+            .stored()
+            .iter()
+            .filter(|s| s.is_deleted() && !s.shown() && !backup.iter().any(|b| b.id == s.id))
+            .cloned()
+            .collect();
+        backup.extend(kept);
+
+        backup
     }
 }

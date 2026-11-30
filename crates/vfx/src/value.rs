@@ -314,6 +314,11 @@ impl Values {
         Values(out)
     }
 
+    /// Forgets the field's value, not leaving a cleared one: another device's wins in a merge.
+    pub(crate) fn drop_field(&mut self, id: &FieldId) {
+        self.0.remove(id);
+    }
+
     pub(crate) fn marks(&self) -> impl Iterator<Item = Mark> + '_ {
         self.0.values().map(|r| r.at)
     }

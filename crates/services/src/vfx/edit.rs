@@ -2,12 +2,13 @@
 
 use companion_vfx::{
     Added, Date, EntityKind, FieldEdit, FieldId, FilterEdit, Kind, LensEdit, Level, Now, Reg,
-    Settings, Sheet, Slate, SplatEdit, Stamp, Time, VfxError,
+    Settings, Sheet, Slate, SplatEdit, Stamp, Time, TrashKind, VfxError,
 };
 use jiff::tz::Offset;
 use serde_json::Value;
 use uuid::Uuid;
 
+use super::trash::{trashed, Removed};
 use crate::error::ServiceError;
 use crate::session::Session;
 
@@ -314,9 +315,12 @@ impl Session {
         })
     }
 
-    /// Deletes the entity; a day takes its takes and splats along.
-    pub fn delete(&mut self, kind: EntityKind, id: Uuid) -> Result<(), ServiceError> {
-        self.edit(|sheet, now| Ok(sheet.remove(kind, id, now)?))
+    /// Deletes the entity; a day takes its takes and splats along. What went to the trash,
+    /// for "Rückgängig"; nothing for the answers of a setup, which are only emptied.
+    pub fn delete(&mut self, kind: EntityKind, id: Uuid) -> Result<Option<Removed>, ServiceError> {
+        self.edit(|sheet, now| Ok(sheet.remove(kind, id, now)?))?;
+
+        Ok(trashed(kind).map(|kind| self.removed(kind, id.to_string())))
     }
 
     /// Sets a field value from the page's JSON; null or empty text clears it. A value of
@@ -396,10 +400,11 @@ impl Session {
     }
 
     /// A user field only; a standard field is switched off by `edit_field`.
-    pub fn remove_field(&mut self, field: &str) -> Result<(), ServiceError> {
-        let field = FieldId::new(field);
+    pub fn remove_field(&mut self, field: &str) -> Result<Removed, ServiceError> {
+        let id = FieldId::new(field);
+        self.edit(|sheet, now| Ok(sheet.remove_field(&id, now)?))?;
 
-        self.edit(|sheet, now| Ok(sheet.remove_field(&field, now)?))
+        Ok(self.removed(TrashKind::Field, field.to_string()))
     }
 
     pub fn set_project(&mut self, name: &str) -> Result<(), ServiceError> {
