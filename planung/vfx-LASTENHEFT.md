@@ -49,7 +49,9 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Tipp); darunter die Projekte (zuletzt benutzt zuerst) und „Neues Projekt“; ein Projekt antippen
   zeigt seine Drehtage (neuester zuerst) und „Neuer Drehtag“. Ein neues Projekt bekommt die
   Standardvorlage. Projekt umbenennen und löschen (LF-63). Später: aus einem Klappe-Projekt anlegen.
-  Ein Projekt hat eine feste ID, aus seinem Namen beim Anlegen abgeleitet wie die eines Drehtags; beim
+  Ein Projekt hat eine feste ID, aus seinem Namen beim Anlegen abgeleitet wie die eines Drehtags (6.3);
+  einen Namen, den ein Projekt auf dem Gerät schon trägt oder im Papierkorb hat, nimmt „Neues Projekt“
+  nicht an und bietet das vorhandene an (beim Drehtag ebenso); beim
   Zusammenführen (LF-61) sind Projekte gleichen Namens darum ein Projekt, ihre Feldvorlagen werden
   feldweise vereinigt (jedes Feld behält seine ID, kein Wert verliert sein Feld).
 - **LF-02 Muss** Drehtag-Ansicht: unten Reiter Takes, Splats, Offen, Export
@@ -178,7 +180,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 - **LF-63 Muss** Nichts geht durch Löschen verloren. Jedes Löschen (Take, Splat, Drehtag, Objektiv,
   Feld, Projekt) zeigt einige Sekunden „Rückgängig“; das Gelöschte liegt 14 Tage im Papierkorb
   (in den Einstellungen), wiederherstellbar, und wird erst danach endgültig entfernt. Ein Import
-  „Ersetzen“ legt die bisherigen Daten vorher als Sicherung in den Papierkorb. Wertänderungen lassen
+  „Ersetzen“ legt die bisherigen Daten vorher als Sicherung in den Papierkorb; der Papierkorb des
+  Geräts bleibt dabei erhalten, der aus der Sicherung kommt hinzu. Wertänderungen lassen
   sich nicht rückgängig machen. Beim Zusammenführen (LF-61) sind Löschen und Wiederherstellen
   Änderungen wie andere: die spätere gewinnt. Was nach 14 Tagen endgültig entfernt ist, bringt kein
   Zusammenführen zurück.
@@ -275,7 +278,9 @@ erinnerung: {kalibriermuster: true, farbtafel: false, licht_wie_dreh: true, osmo
 ### 6.3 `datenblatt.json` und Sicherung
 
 Alle Projekte (ID, Name, Spanne und Tag/Nacht-Fenster aus LF-32) mit Feldvorlage, Objektivliste und
-allen Entitäten (Drehtag, Take, Antworten je Einstellung, Splat) mit stabilen IDs (UUID), Zeitstempeln
+allen Entitäten (Drehtag, Take, Antworten je Einstellung, Splat) mit stabilen IDs (UUID; Projekt und
+Drehtag aus ihrem Namen beim Anlegen abgeleitet, Antworten aus Drehtag, Bild und Einstellung, alle
+anderen zufällig), Zeitstempeln
 (ISO 8601 mit Zeitzone), `schema`. Werte je Feld-ID. `datenblatt.json` enthält die Daten des
 Drehtags ohne Änderungsmarken. Die Sicherung (Schema 3) enthält zusätzlich je Wert eine
 Änderungsmarke (Zeit, Zähler, Gerät), die Liste des Gelöschten und den Papierkorb (LF-63) mit
@@ -306,6 +311,14 @@ Löschzeitpunkt; sie dient dem Import (LF-61).
 - „ZIP teilen“ öffnet das Teilen-Menü; das geteilte ZIP lässt sich entpacken und hat die Struktur aus
   LF-60.
 - Zwei Projekte mit eigener Vorlage; Wechsel über die Startseite.
+- Zwei Geräte mit demselben Drehtag: A setzt eine Blende, B leert ein anderes Feld, A löscht einen Take,
+  den B kannte; gegenseitig zusammengeführt sind beide Geräte gleich, in beiden Reihenfolgen und bei
+  Wiederholung; der gelöschte Take bleibt gelöscht, bis er aus dem Papierkorb kommt.
+- A löscht einen leeren Drehtag, B hat darin Takes: nach dem Zusammenführen ist der Drehtag mit den
+  Takes da. Zwei Felder mit gleichem Exportschlüssel: das später angelegte gilt als aus und wird gemeldet.
+- Bild `12a` steht als `12A` im ZIP; Shutter `180` wird `"180°"`, `1/50` bleibt.
+- Eine Uhrzeit nach Mitternacht mit Datum eingeben: sie steht mit diesem Datum in `take.yaml`.
+- Ein Vorschlag-Chip setzt den Wert mit einem Tipp; eine eigene Eingabe daneben geht.
 - Der ZIP-Export eines Drehtags ergibt die Struktur aus LF-60; jede `take.yaml` lässt sich mit PyYAML laden
   und enthält die festen Schlüssel aus 6.1.
 - JSON-Sicherung exportieren, App-Daten löschen, importieren: alle Daten wieder da.
