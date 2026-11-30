@@ -51,7 +51,7 @@ Kirigami.ScrollablePage {
         }
     }
 
-    property Item kanteScope: KanteScope { target: page }
+    property Item kanteScope: KanteScope { target: page; shallow: true }
     background: Rectangle { color: KanteStyle.backgroundColor }
 
     // The catalogue's text; follows the language.

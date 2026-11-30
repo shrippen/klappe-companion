@@ -46,7 +46,7 @@ Kirigami.Page {
     padding: 0
     globalToolBarStyle: Kirigami.ApplicationHeaderStyle.None
     background: Rectangle { color: KanteStyle.backgroundColor }
-    property Item kanteScope: KanteScope { target: home }
+    property Item kanteScope: KanteScope { target: home; shallow: true }
 
     Connections {
         target: Vfx
