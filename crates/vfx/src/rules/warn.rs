@@ -62,10 +62,10 @@ impl Sheet {
         let take = self.take(take_id)?;
         let last = self
             .splats_of(take.day_id)
-            .filter_map(|s| s.time)
-            .filter(|t| *t <= take.time)
+            .filter_map(|s| s.time.v)
+            .filter(|t| *t <= take.time.v)
             .max();
 
-        Ok(last.map_or_else(Vec::new, |at| self.settings.light(&at, &take.time)))
+        Ok(last.map_or_else(Vec::new, |at| self.settings.v.light(&at, &take.time.v)))
     }
 }

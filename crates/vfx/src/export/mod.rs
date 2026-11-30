@@ -44,7 +44,7 @@ fn safe_name(name: &str, fallback: &str) -> String {
 
 /// The day's folder in the ZIP and the file stem of the ZIP.
 pub fn day_folder(day: &Day) -> String {
-    safe_name(&day.name, FALLBACK_DAY)
+    safe_name(&day.name.v, FALLBACK_DAY)
 }
 
 /// The ZIP of a day, the tree of LF-60:
@@ -56,14 +56,15 @@ pub fn day_folder(day: &Day) -> String {
 /// <Drehtag>/datenblatt.json
 /// <Drehtag>/takes.csv
 /// ```
-/// A take folder name used before gets `_2`, `_3`, ... (LF-16).
+/// A take or splat folder name used before gets `_2`, `_3`, ... (LF-16, LF-30), so of
+/// two equal ones the later made has the number.
 pub fn day_zip(sheet: &Sheet, day_id: Uuid) -> Result<Vec<u8>, VfxError> {
     let root = day_folder(sheet.day(day_id)?);
     let mut zip = zip::Zip::default();
 
     let mut used = HashSet::new();
     for take in sheet.takes_of(day_id) {
-        let slate = &take.slate;
+        let slate = &take.slate.v;
         let plain = format!(
             "{}_{}_T{}",
             safe_name(&slate.picture, FALLBACK_NAME),
@@ -75,10 +76,14 @@ pub fn day_zip(sheet: &Sheet, day_id: Uuid) -> Result<Vec<u8>, VfxError> {
         zip.add(&format!("{root}/Takes/{folder}/take.yaml"), yaml.as_bytes())?;
     }
 
+    let mut used = HashSet::new();
     for splat in sheet.splats_of(day_id) {
         let yaml = splat_yaml(sheet, splat.id)?;
-        let name = format!("{root}/Splats/S{}/splat.yaml", splat.number);
-        zip.add(&name, yaml.as_bytes())?;
+        let folder = unique(&mut used, &format!("S{}", splat.number));
+        zip.add(
+            &format!("{root}/Splats/{folder}/splat.yaml"),
+            yaml.as_bytes(),
+        )?;
     }
 
     zip.add(

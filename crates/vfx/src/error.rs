@@ -17,6 +17,8 @@ pub enum VfxError {
     NoSchema,
     #[error("invalid time {0:?}")]
     Time(String),
+    #[error("invalid mark {0:?}")]
+    Mark(String),
     #[error("no field {0:?} for this entity")]
     UnknownField(String),
     #[error("the value does not fit field {0:?}")]

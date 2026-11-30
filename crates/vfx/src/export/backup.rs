@@ -5,7 +5,8 @@ use serde_json::Value;
 use crate::error::VfxError;
 use crate::model::{Sheet, SCHEMA};
 
-/// The whole sheet as JSON text.
+/// The whole sheet as JSON text, with the marks and the list of what is deleted: what a
+/// merge needs (LF-61, 6.3).
 pub fn backup_json(sheet: &Sheet) -> Result<String, VfxError> {
     Ok(serde_json::to_string_pretty(sheet)?)
 }
@@ -30,8 +31,9 @@ pub fn restore(json: &str) -> Result<Sheet, VfxError> {
     let value: Value = serde_json::from_str(json)?;
     check_schema(value.get("schema").and_then(Value::as_u64))?;
 
-    let sheet: Sheet = serde_json::from_value(value)?;
-    sheet.settings.validate()?;
+    let mut sheet: Sheet = serde_json::from_value(value)?;
+    sheet.settings.v.validate()?;
+    sheet.template.normalize();
 
     Ok(sheet)
 }

@@ -6,6 +6,8 @@ mod error;
 mod export;
 mod keys;
 mod lookup;
+mod mark;
+mod merge;
 mod model;
 mod rules;
 mod stamp;
@@ -20,8 +22,11 @@ pub use export::{
 };
 pub use jiff::civil::{Date, Time};
 pub use keys::all_keys;
+pub use mark::{DeviceId, Mark, Now, Reg};
+pub use merge::merge;
 pub use model::{
-    Day, Entity, Lens, Optics, Settings, SetupAnswers, Sheet, Slate, Splat, Take, SCHEMA,
+    Day, Entity, Lens, LensSpec, Optics, Settings, SetupAnswers, Sheet, Slate, Splat, Take,
+    EXPORT_SCHEMA, SCHEMA,
 };
 pub use rules::{
     EntityKind, FieldEdit, Gap, GapKind, LensEdit, LightWarning, Open, SplatEdit, Target,

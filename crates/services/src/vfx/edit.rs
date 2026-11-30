@@ -1,8 +1,8 @@
 //! Edits: each one changes the sheet through `vfx` and is saved before it returns.
 
 use companion_vfx::{
-    Date, EntityKind, FieldEdit, FieldId, Kind, LensEdit, Level, Settings, SplatEdit, Stamp, Time,
-    VfxError,
+    Date, EntityKind, FieldEdit, FieldId, Kind, LensEdit, Level, Reg, Settings, SplatEdit, Stamp,
+    Time, VfxError,
 };
 use serde_json::Value;
 use uuid::Uuid;
@@ -99,7 +99,7 @@ impl Session {
     /// The take's time: ISO 8601 with offset, `HH:MM` on the take's date, or `now`.
     pub fn set_time(&mut self, take: Uuid, time: &str) -> Result<(), ServiceError> {
         self.edit(|sheet, now| {
-            let time = stamp(time, sheet.take(take)?.time, now)?;
+            let time = stamp(time, sheet.take(take)?.time.v, now.stamp)?;
 
             Ok(sheet.set_take_time(take, time, now)?)
         })
@@ -109,7 +109,7 @@ impl Session {
         self.edit(|sheet, now| {
             let id = sheet.add_splat(day, now)?;
             let edit = SplatEdit {
-                time: Some(Some(now)),
+                time: Some(Some(now.stamp)),
                 ..SplatEdit::default()
             };
             sheet.edit_splat(id, edit, now)?;
@@ -140,7 +140,7 @@ impl Session {
     pub fn set_splat_time(&mut self, splat: Uuid, time: &str) -> Result<(), ServiceError> {
         self.edit(|sheet, now| {
             let edit = SplatEdit {
-                time: Some(Some(stamp(time, now, now)?)),
+                time: Some(Some(stamp(time, now.stamp, now.stamp)?)),
                 ..SplatEdit::default()
             };
 
@@ -152,7 +152,7 @@ impl Session {
     pub fn splat_now(&mut self, splat: Uuid) -> Result<(), ServiceError> {
         self.edit(|sheet, now| {
             let edit = SplatEdit {
-                time: Some(Some(now)),
+                time: Some(Some(now.stamp)),
                 ..SplatEdit::default()
             };
 
@@ -162,7 +162,7 @@ impl Session {
 
     /// Deletes the entity; a day takes its takes and splats along.
     pub fn delete(&mut self, kind: EntityKind, id: Uuid) -> Result<(), ServiceError> {
-        self.edit(|sheet, _| Ok(sheet.remove(kind, id)?))
+        self.edit(|sheet, now| Ok(sheet.remove(kind, id, now)?))
     }
 
     /// Sets a field value from the page's JSON; null or empty text clears it. A value of
@@ -184,7 +184,7 @@ impl Session {
                 .is_some_and(|f| f.kind == Kind::Time);
             let value = match value.as_str() {
                 Some(text) if is_time && !text.is_empty() => {
-                    Value::String(stamp(text, now, now)?.to_string())
+                    Value::String(stamp(text, now.stamp, now.stamp)?.to_string())
                 }
                 _ => value,
             };
@@ -245,8 +245,10 @@ impl Session {
     }
 
     pub fn set_project(&mut self, name: &str) -> Result<(), ServiceError> {
-        self.edit(|sheet, _| {
-            sheet.project = name.to_string();
+        self.edit(|sheet, now| {
+            if sheet.project.v != name {
+                sheet.project = Reg::new(name.to_string(), now.mark);
+            }
 
             Ok(())
         })
@@ -266,8 +268,10 @@ impl Session {
         };
         settings.validate()?;
 
-        self.edit(|sheet, _| {
-            sheet.settings = settings;
+        self.edit(|sheet, now| {
+            if sheet.settings.v != settings {
+                sheet.settings = Reg::new(settings, now.mark);
+            }
 
             Ok(())
         })

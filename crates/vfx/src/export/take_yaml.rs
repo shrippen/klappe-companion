@@ -6,7 +6,7 @@ use serde_yaml_ng::{Mapping, Number, Value};
 use uuid::Uuid;
 
 use crate::error::VfxError;
-use crate::model::{Lens, Optics, Sheet, SCHEMA};
+use crate::model::{Lens, Optics, Sheet, EXPORT_SCHEMA};
 use crate::template::{Field, Kind, Level, Values};
 use crate::value::Value as Val;
 
@@ -86,11 +86,12 @@ fn put_lens(sheet: &Sheet, out: &mut Mapping, key: &str, value: Option<&Val>) {
         return;
     };
 
-    let squeeze = lens.optics.squeeze(lens.squeeze);
+    let spec = &lens.spec.v;
+    let squeeze = spec.optics.squeeze(spec.squeeze);
     let parts = [
-        ("name", text(&lens.name)),
-        ("brennweite_mm", lens.focal_mm.map_or(Value::Null, number)),
-        ("anamorph", Value::Bool(lens.optics != Optics::Spherical)),
+        ("name", text(&spec.name)),
+        ("brennweite_mm", spec.focal_mm.map_or(Value::Null, number)),
+        ("anamorph", Value::Bool(spec.optics != Optics::Spherical)),
         ("squeeze", squeeze.map_or(Value::Null, number)),
     ];
     for (part, v) in parts {
@@ -100,12 +101,10 @@ fn put_lens(sheet: &Sheet, out: &mut Mapping, key: &str, value: Option<&Val>) {
 
 /// The enabled fields of a level at their keys; a hidden one (condition) is `null`.
 fn write_level(sheet: &Sheet, level: Level, values: &Values, out: &mut Mapping) {
-    for field in sheet.template.of_level(level) {
-        if !field.enabled {
-            continue;
-        }
-
-        let value = values.get(&field.id).filter(|_| field.shown(values));
+    for field in sheet.template.active(level) {
+        let value = sheet
+            .read(field, values)
+            .filter(|_| sheet.template.shown(field, values));
         match field.kind {
             Kind::Lens => put_lens(sheet, out, &field.export_key, value),
             _ => put(out, &field.export_key, plain(&field.kind, value)),
@@ -148,8 +147,8 @@ fn day_key(sheet: &Sheet, day_id: Uuid) -> Result<Value, VfxError> {
     let day = sheet.day(day_id)?;
 
     Ok(map(vec![
-        ("name", text(&day.name)),
-        ("datum", text(&day.date.to_string())),
+        ("name", text(&day.name.v)),
+        ("datum", text(&day.date.v.to_string())),
     ]))
 }
 
@@ -163,9 +162,9 @@ pub fn take_yaml(sheet: &Sheet, take_id: Uuid) -> Result<String, VfxError> {
     write_level(sheet, Level::Take, &take.values, &mut fields);
     write_level(sheet, Level::NewSetup, setup, &mut fields);
 
-    let slate = &take.slate;
+    let slate = &take.slate.v;
     let mut root = Mapping::new();
-    root.insert(text("schema"), number(f64::from(SCHEMA)));
+    root.insert(text("schema"), number(f64::from(EXPORT_SCHEMA)));
     root.insert(
         text("klappe"),
         map(vec![
@@ -175,7 +174,7 @@ pub fn take_yaml(sheet: &Sheet, take_id: Uuid) -> Result<String, VfxError> {
         ]),
     );
     root.insert(text("drehtag"), day_key(sheet, take.day_id)?);
-    root.insert(text("uhrzeit"), text(&take.time.to_string()));
+    root.insert(text("uhrzeit"), text(&take.time.v.to_string()));
     root.extend(with_files(fields));
 
     Ok(emit(&Value::Mapping(root)))
@@ -186,7 +185,7 @@ pub fn drehtag_yaml(sheet: &Sheet, day_id: Uuid) -> Result<String, VfxError> {
     let day = sheet.day(day_id)?;
 
     let mut root = Mapping::new();
-    root.insert(text("schema"), number(f64::from(SCHEMA)));
+    root.insert(text("schema"), number(f64::from(EXPORT_SCHEMA)));
     root.insert(text("drehtag"), day_key(sheet, day_id)?);
     write_level(sheet, Level::Day, &day.values, &mut root);
 
@@ -198,12 +197,12 @@ pub fn splat_yaml(sheet: &Sheet, splat_id: Uuid) -> Result<String, VfxError> {
     let splat = sheet.splat(splat_id)?;
 
     let mut root = Mapping::new();
-    root.insert(text("schema"), number(f64::from(SCHEMA)));
+    root.insert(text("schema"), number(f64::from(EXPORT_SCHEMA)));
     root.insert(text("splat"), text(&splat.label()));
     root.insert(text("drehtag"), day_key(sheet, splat.day_id)?);
-    root.insert(text("raum"), text(&splat.room));
-    root.insert(text("licht"), text(&splat.light));
-    let time = splat.time.map_or(Value::Null, |t| text(&t.to_string()));
+    root.insert(text("raum"), text(&splat.room.v));
+    root.insert(text("licht"), text(&splat.light.v));
+    let time = splat.time.v.map_or(Value::Null, |t| text(&t.to_string()));
     root.insert(text("uhrzeit"), time);
     write_level(sheet, Level::Splat, &splat.values, &mut root);
 
@@ -212,7 +211,10 @@ pub fn splat_yaml(sheet: &Sheet, splat_id: Uuid) -> Result<String, VfxError> {
 
 /// What a CSV cell shows for a field value.
 pub(super) fn cell(sheet: &Sheet, field: &Field, values: &Values) -> String {
-    let Some(value) = values.get(&field.id).filter(|_| field.shown(values)) else {
+    let value = sheet
+        .read(field, values)
+        .filter(|_| sheet.template.shown(field, values));
+    let Some(value) = value else {
         return String::new();
     };
 
@@ -221,7 +223,10 @@ pub(super) fn cell(sheet: &Sheet, field: &Field, values: &Values) -> String {
         Val::Text(s) | Val::Choice(s) => s.clone(),
         Val::Number(n) => number_text(*n),
         Val::Time(t) => t.to_string(),
-        Val::Lens(id) => sheet.lens(*id).map(|l| l.name.clone()).unwrap_or_default(),
+        Val::Lens(id) => sheet
+            .lens(*id)
+            .map(|l| l.spec.v.name.clone())
+            .unwrap_or_default(),
     }
 }
 

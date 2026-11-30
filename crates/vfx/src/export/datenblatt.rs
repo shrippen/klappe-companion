@@ -1,29 +1,136 @@
 //! `datenblatt.json` (6.3) and `takes.csv` of a day.
 
+use std::collections::BTreeMap;
+
+use jiff::civil::Date;
+use serde::Serialize;
 use serde_json::to_string_pretty;
 use uuid::Uuid;
 
 use super::take_yaml::cell;
 use crate::error::VfxError;
-use crate::model::Sheet;
-use crate::template::{Level, Values};
+use crate::model::{Optics, Settings, Sheet, Slate, EXPORT_SCHEMA};
+use crate::stamp::Stamp;
+use crate::template::{FieldId, Kind, Label, Level, Template, Values};
 use crate::value::Value;
 
 const CSV_FIXED: [&str; 4] = ["bild", "einstellung", "take", "uhrzeit"];
 
+/// The values of an entity as plain field id to value; cleared ones are left out.
+type Plain = BTreeMap<FieldId, Value>;
+
+fn plain(values: &Values) -> Plain {
+    values
+        .iter()
+        .map(|(id, v)| (id.clone(), v.clone()))
+        .collect()
+}
+
+/// A field as the pipeline needs it: no marks. `enabled` is what the export honours, so a
+/// field off by a key clash reads as off.
+#[derive(Serialize)]
+struct PlainField<'a> {
+    id: &'a FieldId,
+    level: Level,
+    label: &'a Label,
+    kind: &'a Kind,
+    order: u32,
+    enabled: bool,
+    carry: bool,
+    required: bool,
+    condition: Option<&'a FieldId>,
+    export_key: &'a str,
+}
+
+#[derive(Serialize)]
+struct PlainDay<'a> {
+    id: Uuid,
+    name: &'a str,
+    date: Date,
+    values: Plain,
+}
+
+#[derive(Serialize)]
+struct PlainTake<'a> {
+    id: Uuid,
+    day_id: Uuid,
+    slate: &'a Slate,
+    time: Stamp,
+    values: Plain,
+}
+
+#[derive(Serialize)]
+struct PlainSetup<'a> {
+    id: Uuid,
+    day_id: Uuid,
+    picture: &'a str,
+    setup: &'a str,
+    values: Plain,
+}
+
+#[derive(Serialize)]
+struct PlainSplat<'a> {
+    id: Uuid,
+    day_id: Uuid,
+    number: u32,
+    room: &'a str,
+    light: &'a str,
+    time: Option<Stamp>,
+    values: Plain,
+}
+
+#[derive(Serialize)]
+struct PlainLens<'a> {
+    id: Uuid,
+    name: &'a str,
+    focal_mm: Option<f64>,
+    optics: Optics,
+    squeeze: Option<f64>,
+}
+
+/// What belongs to a day: itself, its takes, splats and answers, the lenses they use, and
+/// project, settings and template. Not a `Sheet`: a backup reader does not load it (6.3).
+#[derive(Serialize)]
+struct Datenblatt<'a> {
+    schema: u32,
+    project: &'a str,
+    settings: &'a Settings,
+    template: Vec<PlainField<'a>>,
+    lenses: Vec<PlainLens<'a>>,
+    days: Vec<PlainDay<'a>>,
+    takes: Vec<PlainTake<'a>>,
+    splats: Vec<PlainSplat<'a>>,
+    setups: Vec<PlainSetup<'a>>,
+}
+
+fn plain_template(template: &Template) -> Vec<PlainField<'_>> {
+    let off = template.effective_off();
+
+    template
+        .fields
+        .iter()
+        .map(|f| PlainField {
+            id: &f.id,
+            level: f.level,
+            label: &f.label,
+            kind: &f.kind,
+            order: f.order,
+            enabled: f.enabled && !off.contains(&f.id),
+            carry: f.carry,
+            required: f.required,
+            condition: template.condition_of(f),
+            export_key: &f.export_key,
+        })
+        .collect()
+}
+
 impl Sheet {
-    /// What belongs to a day: itself, its takes, splats and answers, the lenses they use,
-    /// and project, settings and template. It is a sheet, so a backup reader loads it too.
-    fn of_day(&self, day_id: Uuid) -> Result<Sheet, VfxError> {
-        let day = self.day(day_id)?.clone();
-        let takes: Vec<_> = self.takes_of(day_id).cloned().collect();
-        let splats: Vec<_> = self.splats_of(day_id).cloned().collect();
-        let setups: Vec<_> = self
-            .setups
-            .iter()
-            .filter(|s| s.day_id == day_id)
-            .cloned()
-            .collect();
+    fn of_day(&self, day_id: Uuid) -> Result<Datenblatt<'_>, VfxError> {
+        let day = self.day(day_id)?;
+        let takes: Vec<_> = self.takes_of(day_id).collect();
+        let splats: Vec<_> = self.splats_of(day_id).collect();
+        let mut setups: Vec<_> = self.setups.iter().filter(|s| s.day_id == day_id).collect();
+        setups.sort_by_key(|s| (s.born, s.id));
 
         let lists: [Vec<&Values>; 4] = [
             vec![&day.values],
@@ -38,23 +145,68 @@ impl Sheet {
                 .flatten()
                 .any(|v| v.values().any(|x| x == &wanted))
         };
-        let lenses = self.lenses.iter().filter(|l| used(l.id)).cloned().collect();
+        let lenses = self
+            .lenses
+            .iter()
+            .filter(|l| used(l.id))
+            .map(|l| PlainLens {
+                id: l.id,
+                name: &l.spec.v.name,
+                focal_mm: l.spec.v.focal_mm,
+                optics: l.spec.v.optics,
+                squeeze: l.spec.v.squeeze,
+            });
 
-        Ok(Sheet {
-            schema: self.schema,
-            project: self.project.clone(),
-            settings: self.settings.clone(),
-            template: self.template.clone(),
-            lenses,
-            days: vec![day],
-            takes,
-            splats,
-            setups,
+        Ok(Datenblatt {
+            schema: EXPORT_SCHEMA,
+            project: &self.project.v,
+            settings: &self.settings.v,
+            template: plain_template(&self.template),
+            lenses: lenses.collect(),
+            days: vec![PlainDay {
+                id: day.id,
+                name: &day.name.v,
+                date: day.date.v,
+                values: plain(&day.values),
+            }],
+            takes: takes
+                .iter()
+                .map(|t| PlainTake {
+                    id: t.id,
+                    day_id: t.day_id,
+                    slate: &t.slate.v,
+                    time: t.time.v,
+                    values: plain(&t.values),
+                })
+                .collect(),
+            splats: splats
+                .iter()
+                .map(|s| PlainSplat {
+                    id: s.id,
+                    day_id: s.day_id,
+                    number: s.number,
+                    room: &s.room.v,
+                    light: &s.light.v,
+                    time: s.time.v,
+                    values: plain(&s.values),
+                })
+                .collect(),
+            setups: setups
+                .iter()
+                .map(|s| PlainSetup {
+                    id: s.id,
+                    day_id: s.day_id,
+                    picture: &s.picture,
+                    setup: &s.setup,
+                    values: plain(&s.values),
+                })
+                .collect(),
         })
     }
 }
 
-/// All entities of a day with ids, timestamps and values, plus the template (6.3).
+/// All entities of a day with ids, timestamps and values, plus the template, without
+/// change marks and the list of the deleted (6.3).
 pub fn day_json(sheet: &Sheet, day_id: Uuid) -> Result<String, VfxError> {
     Ok(to_string_pretty(&sheet.of_day(day_id)?)?)
 }
@@ -64,11 +216,10 @@ pub fn day_json(sheet: &Sheet, day_id: Uuid) -> Result<String, VfxError> {
 /// by its export key. Takes in sheet order.
 pub fn takes_csv(sheet: &Sheet, day_id: Uuid) -> Result<String, VfxError> {
     sheet.day(day_id)?;
-    let enabled = |level| {
-        let fields = sheet.template.of_level(level);
-        fields.into_iter().filter(|f| f.enabled).collect::<Vec<_>>()
-    };
-    let (fields, setup_fields) = (enabled(Level::Take), enabled(Level::NewSetup));
+    let (fields, setup_fields) = (
+        sheet.template.active(Level::Take),
+        sheet.template.active(Level::NewSetup),
+    );
 
     let mut header: Vec<String> = CSV_FIXED.iter().map(|h| h.to_string()).collect();
     header.extend(
@@ -82,10 +233,10 @@ pub fn takes_csv(sheet: &Sheet, day_id: Uuid) -> Result<String, VfxError> {
 
     for take in sheet.takes_of(day_id) {
         let mut row = vec![
-            take.slate.picture.clone(),
-            take.slate.setup.clone(),
-            take.slate.take.to_string(),
-            take.time.to_string(),
+            take.slate.v.picture.clone(),
+            take.slate.v.setup.clone(),
+            take.slate.v.take.to_string(),
+            take.time.v.to_string(),
         ];
         row.extend(fields.iter().map(|f| cell(sheet, f, &take.values)));
         let empty = Values::new();

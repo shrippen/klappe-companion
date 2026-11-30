@@ -44,8 +44,8 @@ fn next_take_counts_up_and_carries_enabled_carry_fields() {
     let next = fx.sheet.next_take(first, at(TAKE_TIME)).unwrap();
 
     let take = fx.sheet.take(next).unwrap();
-    assert_eq!(take.slate, slate("12", "4", 2));
-    assert_eq!(take.time, at(TAKE_TIME));
+    assert_eq!(take.slate.v, slate("12", "4", 2));
+    assert_eq!(take.time.v, stamp(TAKE_TIME));
     assert_eq!(take.values.get(&id("iso")), Some(&Value::Number(800.0)));
     assert_eq!(take.values.get(&id("lens")), Some(&Value::Lens(fx.sirui)));
     assert_eq!(
@@ -72,7 +72,7 @@ fn next_take_goes_past_the_highest_number_of_the_setup() {
     // From take 1 again: 1, 2, 3 exist, so 4.
     let again = fx.sheet.next_take(first, at(STAMP_A)).unwrap();
 
-    assert_eq!(fx.sheet.take(again).unwrap().slate.take, 4);
+    assert_eq!(fx.sheet.take(again).unwrap().slate.v.take, 4);
 }
 
 #[test]
@@ -83,7 +83,7 @@ fn new_setup_starts_at_take_1_with_an_answers_record() {
     let made = fx.sheet.new_setup(take, "5", at(STAMP_A)).unwrap();
 
     let made = fx.sheet.take(made).unwrap();
-    assert_eq!(made.slate, slate("12", "5", 1));
+    assert_eq!(made.slate.v, slate("12", "5", 1));
     assert_eq!(made.values.get(&id("iso")), Some(&Value::Number(800.0)));
     assert_eq!(fx.sheet.setups.len(), 2);
     let answers = fx.sheet.answers_of(made).unwrap();
@@ -190,7 +190,7 @@ fn next_take_carries_from_the_last_take_of_the_day_whichever_is_shown() {
     let t3 = fx.sheet.next_take(t1, at(STAMP_A)).unwrap();
 
     let take = fx.sheet.take(t3).unwrap();
-    assert_eq!(take.slate.take, 3);
+    assert_eq!(take.slate.v.take, 3);
     assert_eq!(take.values.get(&id("aperture")), Some(&Value::Number(4.0)));
     assert_eq!(fx.sheet.previous_take(t3).unwrap().unwrap().id, t2);
     assert!(fx.sheet.changed_fields(t3).unwrap().is_empty());
@@ -224,13 +224,13 @@ fn visible_fields_follow_order_enabled_and_condition() {
     ];
     assert_eq!(ids, want);
 
-    values.insert(id("tripod"), Value::Bool(true));
+    values.set(id("tripod"), Some(Value::Bool(true)), at(STAMP_A).mark);
     assert!(template
         .visible(Level::Take, &values)
         .iter()
         .any(|f| f.id == id("height")));
     // A false check hides it again.
-    values.insert(id("tripod"), Value::Bool(false));
+    values.set(id("tripod"), Some(Value::Bool(false)), at(STAMP_A).mark);
     assert!(!template
         .visible(Level::Take, &values)
         .iter()
@@ -414,12 +414,12 @@ fn light_fixture() -> (Fx, Uuid, Uuid) {
 
 fn light(fx: &mut Fx, splat: Uuid, splat_at: &str, take: Uuid, take_at: &str) -> Vec<LightWarning> {
     let edit = SplatEdit {
-        time: Some(Some(at(splat_at))),
+        time: Some(Some(stamp(splat_at))),
         ..SplatEdit::default()
     };
     fx.sheet.edit_splat(splat, edit, at(STAMP_A)).unwrap();
     fx.sheet
-        .set_take_time(take, at(take_at), at(STAMP_A))
+        .set_take_time(take, stamp(take_at), at(STAMP_A))
         .unwrap();
 
     fx.sheet.light_warnings(take).unwrap()
@@ -470,7 +470,7 @@ fn only_the_last_splat_before_the_take_counts() {
         (after, "2026-12-03T16:00:00+01:00"),
     ] {
         let edit = SplatEdit {
-            time: Some(Some(at(time))),
+            time: Some(Some(stamp(time))),
             ..SplatEdit::default()
         };
         fx.sheet.edit_splat(splat, edit, at(STAMP_A)).unwrap();
@@ -478,13 +478,13 @@ fn only_the_last_splat_before_the_take_counts() {
 
     // Take at 15:00: last splat before it is 14:30, 30 min.
     fx.sheet
-        .set_take_time(take, at("2026-12-03T15:00:00+01:00"), at(STAMP_A))
+        .set_take_time(take, stamp("2026-12-03T15:00:00+01:00"), at(STAMP_A))
         .unwrap();
     assert!(fx.sheet.light_warnings(take).unwrap().is_empty());
 
     // Take at 13:00: last before it is 10:00, 3 h.
     fx.sheet
-        .set_take_time(take, at("2026-12-03T13:00:00+01:00"), at(STAMP_A))
+        .set_take_time(take, stamp("2026-12-03T13:00:00+01:00"), at(STAMP_A))
         .unwrap();
     assert_eq!(
         fx.sheet.light_warnings(take).unwrap(),
@@ -493,7 +493,7 @@ fn only_the_last_splat_before_the_take_counts() {
 
     // Take at 09:00: no splat before it.
     fx.sheet
-        .set_take_time(take, at("2026-12-03T09:00:00+01:00"), at(STAMP_A))
+        .set_take_time(take, stamp("2026-12-03T09:00:00+01:00"), at(STAMP_A))
         .unwrap();
     assert!(fx.sheet.light_warnings(take).unwrap().is_empty());
 }

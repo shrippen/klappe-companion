@@ -53,7 +53,7 @@ fn null_and_empty_text_clear_a_value() {
 }
 
 #[test]
-fn a_value_edit_stamps_the_entity() {
+fn a_value_edit_carries_the_mark_of_its_edit() {
     let (mut fx, take) = spec_sheet();
     let later = at("2026-12-03T23:00:00+01:00");
 
@@ -62,7 +62,11 @@ fn a_value_edit_stamps_the_entity() {
         .set_value(EntityKind::Take, take, &field, &json!(24), later)
         .unwrap();
 
-    assert_eq!(fx.sheet.take(take).unwrap().changed, later);
+    assert_eq!(fx.sheet.high(), later.mark);
+    assert_eq!(
+        fx.sheet.take(take).unwrap().values.get(&field),
+        Some(&Value::Number(24.0))
+    );
 }
 
 #[test]
@@ -221,15 +225,24 @@ fn a_condition_must_be_a_check_of_the_same_level() {
 }
 
 #[test]
-fn a_template_edit_is_stamped() {
+fn a_template_edit_carries_the_mark_of_its_edit() {
     let mut fx = fixture();
-    assert!(fx.sheet.template.changed.is_none());
+    let now = at(TAKE_TIME);
 
-    fx.sheet
-        .add_field(Level::Splat, "Notiz", Kind::Text, at(TAKE_TIME))
+    let field = fx
+        .sheet
+        .add_field(Level::Splat, "Notiz", Kind::Text, now)
         .unwrap();
+    assert_eq!(fx.sheet.template.field(&field).unwrap().at, now.mark);
 
-    assert_eq!(fx.sheet.template.changed, Some(at(TAKE_TIME)));
+    let later = at(TAKE_TIME);
+    let off = FieldEdit {
+        enabled: Some(false),
+        ..FieldEdit::default()
+    };
+    fx.sheet.edit_field(&field, off, later).unwrap();
+    let got = fx.sheet.template.field(&field).unwrap();
+    assert_eq!((got.born, got.at), (now.mark, later.mark));
 }
 
 #[test]
@@ -240,7 +253,7 @@ fn splats_count_per_day_and_do_not_reuse_numbers() {
     fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
     let first_of_other = fx.sheet.add_splat(other, at(STAMP_A)).unwrap();
 
-    fx.sheet.remove(EntityKind::Splat, s1).unwrap();
+    fx.sheet.remove(EntityKind::Splat, s1, at(STAMP_A)).unwrap();
     let s3 = fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
 
     assert_eq!(fx.sheet.splat(first_of_other).unwrap().label(), "S1");
@@ -257,20 +270,28 @@ fn deleting_a_day_takes_everything_of_it_along() {
         .add_take(other, slate("1", "1", 1), at(STAMP_A))
         .unwrap();
 
-    fx.sheet.remove(EntityKind::Day, fx.day).unwrap();
+    fx.sheet
+        .remove(EntityKind::Day, fx.day, at(STAMP_A))
+        .unwrap();
 
-    assert_eq!(fx.sheet.days.len(), 1);
+    // The day stays in the list, hidden, and so do the answers; takes and splats are gone.
+    assert_eq!(fx.sheet.live_days().len(), 1);
+    assert_eq!(fx.sheet.days.len(), 2);
+    assert!(fx.sheet.day(fx.day).is_err());
     assert_eq!(fx.sheet.takes.len(), 1);
     assert_eq!(fx.sheet.takes[0].id, kept);
     assert!(fx.sheet.splats.is_empty());
-    assert_eq!(fx.sheet.setups.len(), 1);
+    assert_eq!(fx.sheet.setups.len(), 2);
+    assert!(fx.sheet.gone.contains_key(&fx.day));
 }
 
 #[test]
 fn deleting_a_lens_clears_it_from_the_values() {
     let (mut fx, take) = spec_sheet();
 
-    fx.sheet.remove(EntityKind::Lens, fx.sirui).unwrap();
+    fx.sheet
+        .remove(EntityKind::Lens, fx.sirui, at(STAMP_A))
+        .unwrap();
 
     assert_eq!(fx.sheet.lenses.len(), 1);
     assert!(!fx
@@ -279,7 +300,10 @@ fn deleting_a_lens_clears_it_from_the_values() {
         .unwrap()
         .values
         .contains_key(&id("lens")));
-    assert_eq!(fx.sheet.lens(fx.nikkor).unwrap().name, "Nikkor 35 mm");
+    assert_eq!(
+        fx.sheet.lens(fx.nikkor).unwrap().spec.v.name,
+        "Nikkor 35 mm"
+    );
 }
 
 #[test]
@@ -290,7 +314,7 @@ fn set_slate_makes_the_answers_of_the_new_setup() {
         .set_slate(take, slate("13", "1", 1), at(STAMP_A))
         .unwrap();
 
-    assert_eq!(fx.sheet.take(take).unwrap().slate, slate("13", "1", 1));
+    assert_eq!(fx.sheet.take(take).unwrap().slate.v, slate("13", "1", 1));
     assert!(fx.sheet.answers_of(fx.sheet.take(take).unwrap()).is_some());
 }
 
@@ -305,7 +329,10 @@ fn an_unknown_day_or_take_is_not_found() {
         .is_err());
     assert!(fx.sheet.add_splat(nobody, at(STAMP_A)).is_err());
     assert!(fx.sheet.next_take(nobody, at(STAMP_A)).is_err());
-    assert!(fx.sheet.remove(EntityKind::Take, nobody).is_err());
+    assert!(fx
+        .sheet
+        .remove(EntityKind::Take, nobody, at(STAMP_A))
+        .is_err());
 }
 
 #[test]

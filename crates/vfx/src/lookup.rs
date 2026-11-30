@@ -3,7 +3,10 @@
 use uuid::Uuid;
 
 use crate::error::VfxError;
+use crate::mark::Mark;
 use crate::model::{Day, Entity, Lens, SetupAnswers, Sheet, Splat, Take};
+use crate::template::{Field, Values};
+use crate::value::Value;
 
 fn find<'a, T: Entity>(list: &'a [T], kind: &'static str, id: Uuid) -> Result<&'a T, VfxError> {
     list.iter()
@@ -22,8 +25,14 @@ fn find_mut<'a, T: Entity>(
 }
 
 impl Sheet {
+    /// A day that is shown: see `live_days`.
     pub fn day(&self, id: Uuid) -> Result<&Day, VfxError> {
-        find(&self.days, "day", id)
+        let day = find(&self.days, "day", id)?;
+        if !self.is_live(day) {
+            return Err(VfxError::NotFound { kind: "day", id });
+        }
+
+        Ok(day)
     }
 
     pub fn take(&self, id: Uuid) -> Result<&Take, VfxError> {
@@ -43,6 +52,8 @@ impl Sheet {
     }
 
     pub(crate) fn day_mut(&mut self, id: Uuid) -> Result<&mut Day, VfxError> {
+        self.day(id)?;
+
         find_mut(&mut self.days, "day", id)
     }
 
@@ -62,22 +73,89 @@ impl Sheet {
         find_mut(&mut self.lenses, "lens", id)
     }
 
-    /// Takes of a day, in sheet order.
-    pub fn takes_of(&self, day_id: Uuid) -> impl Iterator<Item = &Take> {
-        self.takes.iter().filter(move |t| t.day_id == day_id)
+    /// A day is deleted only when nothing of it is left: a day listed in `gone` stays
+    /// while a take or splat of it is, which another device made after (LF-61).
+    fn is_live(&self, day: &Day) -> bool {
+        !self.gone.contains_key(&day.id)
+            || self.takes.iter().any(|t| t.day_id == day.id)
+            || self.splats.iter().any(|s| s.day_id == day.id)
     }
 
-    /// Splats of a day, in sheet order.
+    /// The days that are shown, in the order they were made.
+    pub fn live_days(&self) -> Vec<&Day> {
+        let mut days: Vec<&Day> = self.days.iter().filter(|d| self.is_live(d)).collect();
+        days.sort_by_key(|d| (d.born, d.id));
+
+        days
+    }
+
+    /// Takes of a day, in the order they were made (by `born`, then id).
+    pub fn takes_of(&self, day_id: Uuid) -> impl Iterator<Item = &Take> {
+        let mut takes: Vec<&Take> = self.takes.iter().filter(|t| t.day_id == day_id).collect();
+        takes.sort_by_key(|t| (t.born, t.id));
+
+        takes.into_iter()
+    }
+
+    /// Splats of a day, in the order they were made.
     pub fn splats_of(&self, day_id: Uuid) -> impl Iterator<Item = &Splat> {
-        self.splats.iter().filter(move |s| s.day_id == day_id)
+        let mut splats: Vec<&Splat> = self.splats.iter().filter(|s| s.day_id == day_id).collect();
+        splats.sort_by_key(|s| (s.born, s.id));
+
+        splats.into_iter()
     }
 
     /// The new-setup answers of the take's day, picture and setup.
     pub fn answers_of(&self, take: &Take) -> Option<&SetupAnswers> {
-        self.setups.iter().find(|s| {
-            s.day_id == take.day_id
-                && s.picture == take.slate.picture
-                && s.setup == take.slate.setup
+        let slate = &take.slate.v;
+        let id = SetupAnswers::make_id(take.day_id, &slate.picture, &slate.setup);
+
+        self.setups.iter().find(|s| s.id == id)
+    }
+
+    /// The value of `field` as it reads: empty when it is of another type than the field's
+    /// or names a lens that is gone.
+    pub fn read<'a>(&self, field: &Field, values: &'a Values) -> Option<&'a Value> {
+        field.read(values).filter(|v| match v {
+            Value::Lens(id) => self.lenses.iter().any(|l| &l.id == id),
+            _ => true,
         })
+    }
+
+    /// The highest mark in the sheet: an edit's mark must be above it (`Mark::after`).
+    pub fn high(&self) -> Mark {
+        let own = [self.project.at, self.settings.at];
+        let template = self.template.fields.iter().flat_map(|f| [f.born, f.at]);
+        let lists = self
+            .lenses
+            .iter()
+            .flat_map(|l| [l.born, l.spec.at])
+            .chain(self.days.iter().flat_map(|d| {
+                [d.born, d.name.at, d.date.at]
+                    .into_iter()
+                    .chain(d.values.marks())
+            }))
+            .chain(self.takes.iter().flat_map(|t| {
+                [t.born, t.slate.at, t.time.at]
+                    .into_iter()
+                    .chain(t.values.marks())
+            }))
+            .chain(self.splats.iter().flat_map(|s| {
+                [s.born, s.room.at, s.light.at, s.time.at]
+                    .into_iter()
+                    .chain(s.values.marks())
+            }))
+            .chain(
+                self.setups
+                    .iter()
+                    .flat_map(|s| std::iter::once(s.born).chain(s.values.marks())),
+            );
+
+        own.into_iter()
+            .chain(template)
+            .chain(lists)
+            .chain(self.gone.values().copied())
+            .max()
+            .unwrap_or(Mark::ZERO)
     }
 }

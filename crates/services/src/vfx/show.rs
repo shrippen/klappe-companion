@@ -76,7 +76,7 @@ impl Session {
                     .iter()
                     .map(|l| LensItem {
                         id: l.id,
-                        name: l.name.clone(),
+                        name: l.spec.v.name.clone(),
                     })
                     .collect();
             }
@@ -92,7 +92,7 @@ impl Session {
             label: self.label_text(&field.label),
             short: self.short_text(&field.label),
             kind: self.kind_view(&field.kind),
-            value: values.get(&field.id).map(|v| v.to_json()),
+            value: self.sheet().read(field, values).map(|v| v.to_json()),
             changed: changed.contains(&field.id),
             gap: gap_on(gaps, &field.id),
             required: field.required,
@@ -118,12 +118,12 @@ impl Session {
 
     pub fn day_list(&self) -> Vec<DayItem> {
         self.sheet()
-            .days
-            .iter()
+            .live_days()
+            .into_iter()
             .map(|d| DayItem {
                 id: d.id,
-                name: d.name.clone(),
-                date: d.date.to_string(),
+                name: d.name.v.clone(),
+                date: d.date.v.to_string(),
             })
             .collect()
     }
@@ -138,8 +138,8 @@ impl Session {
         for take in sheet.takes_of(day) {
             takes.push(TakeRow {
                 id: take.id,
-                slate: slate_view(&take.slate),
-                time: take.time.to_string(),
+                slate: slate_view(&take.slate.v),
+                time: take.time.v.to_string(),
                 incomplete: incomplete(Target::Take(take.id))?,
             });
         }
@@ -148,7 +148,7 @@ impl Session {
             splats.push(SplatRow {
                 id: splat.id,
                 label: splat.label(),
-                room: splat.room.clone(),
+                room: splat.room.v.clone(),
                 incomplete: incomplete(Target::Splat(splat.id))?,
             });
         }
@@ -160,8 +160,8 @@ impl Session {
 
         Ok(DayView {
             id: day,
-            name: record.name.clone(),
-            date: record.date.to_string(),
+            name: record.name.v.clone(),
+            date: record.date.v.to_string(),
             incomplete: day_open,
             take_count: takes.len(),
             splat_count: splats.len(),
@@ -200,8 +200,8 @@ impl Session {
         Ok(TakeView {
             id,
             day_id: take.day_id,
-            slate: slate_view(&take.slate),
-            time: take.time.to_string(),
+            slate: slate_view(&take.slate.v),
+            time: take.time.v.to_string(),
             previous: sheet.previous_take(id)?.map(|t| t.id),
             setup_id: answers.map(|s| s.id),
             fields: self.rows(Level::Take, &take.values, &changed, &gaps),
@@ -218,7 +218,7 @@ impl Session {
 
         Ok(NewSetupView {
             take_id: Some(take_id),
-            picture: take.slate.picture.clone(),
+            picture: take.slate.v.picture.clone(),
             proposed: sheet.propose_setup(take_id)?,
             fields: self.rows(Level::NewSetup, &Values::new(), &[], &[]),
             lens: self.lens_row(&take.values),
@@ -257,9 +257,9 @@ impl Session {
             id,
             day_id: splat.day_id,
             label: splat.label(),
-            room: splat.room.clone(),
-            light: splat.light.clone(),
-            time: splat.time.map(|t| t.to_string()),
+            room: splat.room.v.clone(),
+            light: splat.light.v.clone(),
+            time: splat.time.v.map(|t| t.to_string()),
             fields: self.rows(Level::Splat, &splat.values, &[], &gaps),
             incomplete: !gaps.is_empty(),
         })
@@ -278,9 +278,9 @@ impl Session {
 
         for open in sheet.open(day)? {
             let (kind, id, place) = match open.target {
-                Target::Day(id) => (EntityKind::Day, id, sheet.day(id)?.name.clone()),
+                Target::Day(id) => (EntityKind::Day, id, sheet.day(id)?.name.v.clone()),
                 Target::Take(id) => {
-                    let s = &sheet.take(id)?.slate;
+                    let s = &sheet.take(id)?.slate.v;
                     let place = format!("{}/{} T{}", s.picture, s.setup, s.take);
                     (EntityKind::Take, id, place)
                 }
@@ -310,10 +310,20 @@ impl Session {
         }
     }
 
+    /// The names of the fields with these ids, for a message.
+    pub fn field_labels(&self, ids: &[String]) -> Vec<String> {
+        let template = &self.sheet().template;
+
+        ids.iter()
+            .filter_map(|id| template.field(&FieldId::new(id)))
+            .map(|f| self.label_text(&f.label))
+            .collect()
+    }
+
     pub fn template_view(&self, level: Level) -> TemplateView {
-        let fields = self
-            .sheet()
-            .template
+        let template = &self.sheet().template;
+        let clashing = template.effective_off();
+        let fields = template
             .of_level(level)
             .into_iter()
             .map(|f| TemplateRow {
@@ -325,6 +335,7 @@ impl Session {
                 required: f.required,
                 carry: f.carry,
                 user: f.id.is_user(),
+                key_clash: clashing.contains(&f.id),
             })
             .collect();
 
@@ -362,7 +373,7 @@ impl Session {
             enabled: field.enabled,
             carry: field.carry,
             required: field.required,
-            condition: field.condition.as_ref().map(|c| c.0.clone()),
+            condition: template.condition_of(field).map(|c| c.0.clone()),
             condition_choices,
             export_key: field.export_key.clone(),
         })
@@ -374,14 +385,14 @@ impl Session {
             .iter()
             .map(|l| LensRow {
                 id: l.id,
-                name: l.name.clone(),
-                focal_mm: l.focal_mm,
-                optics: serde_json::to_value(l.optics)
+                name: l.spec.v.name.clone(),
+                focal_mm: l.spec.v.focal_mm,
+                optics: serde_json::to_value(l.spec.v.optics)
                     .ok()
                     .and_then(|v| v.as_str().map(str::to_string))
                     .unwrap_or_default(),
-                optics_text: self.text(l.optics.key()).to_string(),
-                squeeze: l.squeeze,
+                optics_text: self.text(l.spec.v.optics.key()).to_string(),
+                squeeze: l.spec.v.squeeze,
             })
             .collect()
     }
@@ -390,10 +401,10 @@ impl Session {
         let sheet = self.sheet();
 
         SettingsView {
-            project: sheet.project.clone(),
-            scan_gap_h: sheet.settings.scan_gap_h,
-            day_start: sheet.settings.day_start.strftime(TIME_FORMAT).to_string(),
-            day_end: sheet.settings.day_end.strftime(TIME_FORMAT).to_string(),
+            project: sheet.project.v.clone(),
+            scan_gap_h: sheet.settings.v.scan_gap_h,
+            day_start: sheet.settings.v.day_start.strftime(TIME_FORMAT).to_string(),
+            day_end: sheet.settings.v.day_end.strftime(TIME_FORMAT).to_string(),
         }
     }
 }

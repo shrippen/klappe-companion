@@ -4,6 +4,8 @@ use core::pin::Pin;
 
 use cxx_qt_lib::QString;
 
+use companion_services::vfx::import_mode;
+
 use super::call::uuid;
 use crate::vfx::qobject::Vfx;
 
@@ -21,7 +23,20 @@ impl Vfx {
         QString::from(path.unwrap_or_default().as_str())
     }
 
-    pub(super) fn import_file(self: Pin<&mut Self>, file_name: &QString) -> bool {
-        self.alter(|s| Ok(s.import(&file_name.to_string())?))
+    /// `{"off": [names]}`: the fields an import switched off because their export key
+    /// clashes. `mode` is `replace` or `merge`. Empty on failure.
+    pub(super) fn import_file(
+        self: Pin<&mut Self>,
+        file_name: &QString,
+        mode: &QString,
+    ) -> QString {
+        let json = self.change(|s| {
+            let mode = import_mode(&mode.to_string())?;
+            let off = s.import(&file_name.to_string(), mode)?;
+
+            Ok(serde_json::json!({ "off": s.field_labels(&off) }).to_string())
+        });
+
+        QString::from(json.unwrap_or_default().as_str())
     }
 }

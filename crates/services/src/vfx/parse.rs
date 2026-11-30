@@ -1,6 +1,7 @@
 //! What a page sends, turned into the module's types: names of kinds and levels, and the
 //! JSON of a lens or field edit.
 
+use super::transfer::ImportMode;
 use companion_vfx::{
     ChoiceOption, EntityKind, Field, FieldEdit, FieldId, Kind, Label, LensEdit, Level, Optics,
 };
@@ -24,6 +25,18 @@ pub fn entity_kind(name: &str) -> Result<EntityKind, ServiceError> {
 /// `day`, `take`, `new_setup`, `splat`.
 pub fn level(name: &str) -> Result<Level, ServiceError> {
     named("level", name)
+}
+
+/// `replace`, `merge`.
+pub fn import_mode(name: &str) -> Result<ImportMode, ServiceError> {
+    match name {
+        "replace" => Ok(ImportMode::Replace),
+        "merge" => Ok(ImportMode::Merge),
+        other => Err(ServiceError::Unknown {
+            what: "import mode",
+            name: other.to_string(),
+        }),
+    }
 }
 
 /// The kind of a new field by name (`check`, `yes_no`, `text`, `number`, `choice`, `lens`,

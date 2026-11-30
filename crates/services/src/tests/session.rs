@@ -46,9 +46,9 @@ fn an_edit_survives_a_reopen() {
     let again = open(&dir);
 
     let sheet = again.sheet();
-    assert_eq!(sheet.project, "Mythos");
+    assert_eq!(sheet.project.v, "Mythos");
     assert_eq!(sheet.take(take).unwrap().values.len(), 2);
-    assert_eq!(sheet.lens(lens).unwrap().name, "Nikkor 35");
+    assert_eq!(sheet.lens(lens).unwrap().spec.v.name, "Nikkor 35");
     assert_eq!(sheet.day(day).unwrap().values.len(), 1);
 }
 
@@ -80,7 +80,7 @@ fn add_day_is_dated_by_the_clock_in_its_offset() {
     let day = session.add_day("DT01").unwrap();
 
     assert_eq!(
-        session.sheet().day(day).unwrap().date.to_string(),
+        session.sheet().day(day).unwrap().date.v.to_string(),
         "2026-12-03"
     );
 }
@@ -99,8 +99,8 @@ fn next_take_and_new_setup_are_saved() {
 
     let again = open(&dir);
     let sheet = again.sheet();
-    assert_eq!(sheet.take(second).unwrap().slate.take, 2);
-    assert_eq!(sheet.take(other).unwrap().slate.setup, "5");
+    assert_eq!(sheet.take(second).unwrap().slate.v.take, 2);
+    assert_eq!(sheet.take(other).unwrap().slate.v.setup, "5");
     assert_eq!(sheet.take(other).unwrap().values.len(), 1);
     assert_eq!(sheet.setup(setup).unwrap().values.len(), 1);
 }
@@ -114,8 +114,8 @@ fn time_and_slate_edits_work_and_bad_times_are_errors() {
     session.set_slate(take, "13", "2", 7).unwrap();
 
     let t = session.sheet().take(take).unwrap();
-    assert_eq!(t.time, at("2026-12-03T22:13:00+01:00"));
-    assert_eq!((t.slate.picture.as_str(), t.slate.take), ("13", 7));
+    assert_eq!(t.time.v, at("2026-12-03T22:13:00+01:00"));
+    assert_eq!((t.slate.v.picture.as_str(), t.slate.v.take), ("13", 7));
     assert!(session.set_time(take, "gestern").is_err());
 }
 
@@ -130,13 +130,13 @@ fn splat_edits_and_the_now_button() {
     session.splat_now(splat).unwrap();
 
     let s = session.sheet().splat(splat).unwrap();
-    assert_eq!((s.room.as_str(), s.light.as_str()), ("Salon", "Nacht"));
-    assert_eq!(s.time, Some(at(NOW)));
+    assert_eq!((s.room.v.as_str(), s.light.v.as_str()), ("Salon", "Nacht"));
+    assert_eq!(s.time.v, Some(at(NOW)));
     session
         .set_splat_time(splat, "2026-12-03T20:00:00+01:00")
         .unwrap();
     assert_eq!(
-        session.sheet().splat(splat).unwrap().time,
+        session.sheet().splat(splat).unwrap().time.v,
         Some(at("2026-12-03T20:00:00+01:00"))
     );
 }
@@ -161,10 +161,10 @@ fn lens_template_and_day_edits_are_saved() {
     let again = open(&dir);
 
     assert_eq!(
-        again.sheet().lens(lens).unwrap().optics,
+        again.sheet().lens(lens).unwrap().spec.v.optics,
         Optics::Anamorphic133
     );
-    assert_eq!(again.sheet().day(day).unwrap().name, "DT06");
+    assert_eq!(again.sheet().day(day).unwrap().name.v, "DT06");
     assert!(again
         .sheet()
         .template
@@ -181,7 +181,8 @@ fn delete_takes_the_children_along() {
     session.delete(EntityKind::Day, day).unwrap();
 
     let sheet = session.sheet();
-    assert!(sheet.days.is_empty() && sheet.takes.is_empty() && sheet.splats.is_empty());
+    assert!(session.day_list().is_empty());
+    assert!(sheet.takes.is_empty() && sheet.splats.is_empty());
 }
 
 #[test]

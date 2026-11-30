@@ -1,12 +1,15 @@
 //! Values of fields and their check against the field's kind.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 use uuid::Uuid;
 
 use crate::error::VfxError;
+use crate::mark::{Mark, Reg};
 use crate::stamp::Stamp;
-use crate::template::{Field, Kind};
+use crate::template::{Field, FieldId, Kind};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "value", rename_all = "snake_case")]
@@ -69,5 +72,82 @@ impl Field {
         };
 
         Ok(Some(value).filter(Value::is_filled))
+    }
+}
+
+/// The values of one entity, by field. Each is a register, so a cleared value (`None`) is a
+/// change too and a merge does not bring the old one back.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Values(BTreeMap<FieldId, Reg<Option<Value>>>);
+
+impl Values {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The value, `None` when cleared or never set.
+    pub fn get(&self, id: &FieldId) -> Option<&Value> {
+        self.0.get(id)?.v.as_ref()
+    }
+
+    pub fn contains_key(&self, id: &FieldId) -> bool {
+        self.get(id).is_some()
+    }
+
+    /// Fields with a value.
+    pub fn len(&self) -> usize {
+        self.iter().count()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (&FieldId, &Value)> {
+        self.0
+            .iter()
+            .filter_map(|(id, reg)| reg.v.as_ref().map(|v| (id, v)))
+    }
+
+    pub fn values(&self) -> impl Iterator<Item = &Value> {
+        self.iter().map(|(_, v)| v)
+    }
+
+    /// Sets the value of a field, or clears it with `None`.
+    pub fn set(&mut self, id: FieldId, value: Option<Value>, at: Mark) {
+        self.0.insert(id, Reg::new(value, at));
+    }
+
+    /// Clears every value for which `drop(field, value)` holds.
+    pub(crate) fn clear_where(&mut self, at: Mark, drop: impl Fn(&FieldId, &Value) -> bool) {
+        for (id, reg) in &mut self.0 {
+            if reg.v.as_ref().is_some_and(|v| drop(id, v)) {
+                *reg = Reg::new(None, at);
+            }
+        }
+    }
+
+    /// Forgets the fields for which `keep` does not hold, cleared or not.
+    pub(crate) fn retain_fields(&mut self, keep: impl Fn(&FieldId) -> bool) {
+        self.0.retain(|id, _| keep(id));
+    }
+
+    /// Per field the later change.
+    pub(crate) fn join(&self, other: &Values) -> Values {
+        let mut out = self.0.clone();
+        for (id, reg) in &other.0 {
+            let joined = match out.get(id) {
+                Some(mine) => mine.join(reg),
+                None => reg.clone(),
+            };
+            out.insert(id.clone(), joined);
+        }
+
+        Values(out)
+    }
+
+    pub(crate) fn marks(&self) -> impl Iterator<Item = Mark> + '_ {
+        self.0.values().map(|r| r.at)
     }
 }
