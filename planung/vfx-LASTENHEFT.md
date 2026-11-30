@@ -49,11 +49,11 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Tipp); darunter die Projekte (zuletzt benutzt zuerst) und „Neues Projekt“; ein Projekt antippen
   zeigt seine Drehtage (neuester zuerst) und „Neuer Drehtag“. Ein neues Projekt bekommt die
   Standardvorlage. Projekt umbenennen und löschen (LF-63). Später: aus einem Klappe-Projekt anlegen.
-  Ein Projekt hat eine feste ID, aus seinem Namen beim Anlegen abgeleitet wie die eines Drehtags (6.3);
-  einen Namen, den ein Projekt auf dem Gerät schon trägt oder im Papierkorb hat, nimmt „Neues Projekt“
-  nicht an und bietet das vorhandene an (beim Drehtag ebenso); beim
-  Zusammenführen (LF-61) sind Projekte gleichen Namens darum ein Projekt, ihre Feldvorlagen werden
-  feldweise vereinigt (jedes Feld behält seine ID, kein Wert verliert sein Feld).
+  Ein Projekt hat eine feste ID, aus seinem Namen beim Anlegen abgeleitet wie die eines Drehtags (6.3).
+  Einen Namen, den ein Projekt auf dem Gerät schon trägt oder im Papierkorb hat, nimmt „Neues Projekt“
+  nicht an und bietet das vorhandene an (beim Drehtag ebenso). Umbenennen ändert die ID nicht. Beim
+  Zusammenführen (LF-61) sind Projekte gleicher ID ein Projekt (zwei Geräte, die offline dasselbe
+  Projekt anlegen); ihre Feldvorlagen werden feldweise vereinigt, jedes Feld behält seine ID.
 - **LF-02 Muss** Drehtag-Ansicht: unten Reiter Takes, Splats, Offen, Export
   (Entwurf D2). Der Reiter Takes öffnet den zuletzt angelegten Take des Drehtags; hat der Drehtag
   noch keinen, das Blatt „Neue Einstellung“ für Take 1. Antippen des Drehtags im Kopf öffnet die
@@ -176,7 +176,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   doppelte werden gewarnt (LF-16, LF-30). Ein gelöschter Drehtag bleibt bestehen, solange er Takes
   oder Splats enthält, die das löschende Gerät nicht kannte. Haben zwei Felder denselben
   Exportschlüssel, gilt das später angelegte als ausgeschaltet, bis sein Schlüssel geändert wird;
-  die Vorlage und der Import melden es.
+  die Vorlage und der Import melden es. Seine Werte bleiben gespeichert und sind nach dem Ändern des
+  Schlüssels wieder im Export.
 - **LF-63 Muss** Nichts geht durch Löschen verloren. Jedes Löschen (Take, Splat, Drehtag, Objektiv,
   Feld, Projekt) zeigt einige Sekunden „Rückgängig“; das Gelöschte liegt 14 Tage im Papierkorb
   (in den Einstellungen), wiederherstellbar, und wird erst danach endgültig entfernt. Ein Import
@@ -279,7 +280,9 @@ erinnerung: {kalibriermuster: true, farbtafel: false, licht_wie_dreh: true, osmo
 
 Alle Projekte (ID, Name, Spanne und Tag/Nacht-Fenster aus LF-32) mit Feldvorlage, Objektivliste und
 allen Entitäten (Drehtag, Take, Antworten je Einstellung, Splat) mit stabilen IDs (UUID; Projekt und
-Drehtag aus ihrem Namen beim Anlegen abgeleitet, Antworten aus Drehtag, Bild und Einstellung, alle
+Drehtag aus ihrem Namen beim Anlegen und der kleinsten Nummer abgeleitet, die auf dem Gerät noch keine
+ID belegt, auch keine umbenannte, im Papierkorb liegende oder endgültig gelöschte; Antworten aus Drehtag,
+Bild und Einstellung; die Felder der Standardvorlage haben feste IDs, gleich auf jedem Gerät; alle
 anderen zufällig), Zeitstempeln
 (ISO 8601 mit Zeitzone), `schema`. Werte je Feld-ID. `datenblatt.json` enthält die Daten des
 Drehtags ohne Änderungsmarken. Die Sicherung (Schema 3) enthält zusätzlich je Wert eine
