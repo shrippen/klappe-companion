@@ -1,9 +1,10 @@
 //! Edits: each one changes the sheet through `vfx` and is saved before it returns.
 
 use companion_vfx::{
-    Date, EntityKind, FieldEdit, FieldId, Kind, LensEdit, Level, Reg, Settings, SplatEdit, Stamp,
-    Time, VfxError,
+    Date, EntityKind, FieldEdit, FieldId, Kind, LensEdit, Level, Now, Reg, Settings, Sheet,
+    SplatEdit, Stamp, Time, VfxError,
 };
+use jiff::tz::Offset;
 use serde_json::Value;
 use uuid::Uuid;
 
@@ -14,29 +15,131 @@ use crate::session::Session;
 const CLOCK_LEN: usize = 5;
 /// The text that means the moment of the call.
 const NOW: &str = "now";
-/// Where `HH:MM` sits in `2026-12-03T21:30:00+01:00`.
-const CLOCK_AT: std::ops::Range<usize> = 11..16;
+/// Digits of a year.
+const YEAR_LEN: usize = 4;
 
-/// A time from a page: full ISO 8601, `HH:MM` on the date and offset of `base`, or `now`.
-fn stamp(text: &str, base: Stamp, now: Stamp) -> Result<Stamp, ServiceError> {
+/// A time from a page, always with its date: `now`, full ISO 8601 with offset, or
+/// `2026-12-03 21:30` / `03.12.2026 21:30` read in `offset`. A bare `21:30` is an error: nothing
+/// is guessed about the day.
+fn stamp(text: &str, offset: Offset, now: Stamp) -> Result<Stamp, ServiceError> {
+    let bad = || VfxError::Time(text.to_string());
     if text == NOW {
         return Ok(now);
     }
-    if text.len() != CLOCK_LEN {
+    if text.contains('T') {
         return Ok(text.parse::<Stamp>()?);
     }
 
-    let whole = base.to_string();
-    let (Some(head), Some(tail)) = (whole.get(..CLOCK_AT.start), whole.get(CLOCK_AT.end..)) else {
-        return Err(VfxError::Time(text.to_string()).into());
+    let (date, clock) = text.trim().split_once(' ').ok_or_else(bad)?;
+    let time: Time = match clock.len() == CLOCK_LEN {
+        true => clock.parse().map_err(|_| bad())?,
+        false => return Err(bad().into()),
     };
 
-    Ok(format!("{head}{text}{tail}").parse::<Stamp>()?)
+    Ok(Stamp::at_clock(day_date(date)?, time, offset)?)
+}
+
+/// A date as `2026-12-03` or in the German form `3.12.2026`.
+fn day_date(text: &str) -> Result<Date, ServiceError> {
+    let text = text.trim();
+    let iso = match text.split('.').collect::<Vec<_>>().as_slice() {
+        [day, month, year] if year.len() == YEAR_LEN => format!("{year}-{month:0>2}-{day:0>2}"),
+        _ => text.to_string(),
+    };
+
+    iso.parse()
+        .map_err(|_| VfxError::Time(text.to_string()).into())
 }
 
 fn clock(text: &str) -> Result<Time, ServiceError> {
     text.parse::<Time>()
         .map_err(|_| VfxError::Time(text.to_string()).into())
+}
+
+/// The offset the times of a day are read in: the one its first take was made in (the clock may
+/// read another one by now), else the offset of `now`.
+fn day_offset(sheet: &Sheet, day: Uuid, now: Stamp) -> Offset {
+    sheet
+        .takes_of(day)
+        .next()
+        .map_or(now, |t| t.time.v)
+        .offset()
+}
+
+/// The offset a time typed for this entity is read in: that of its shooting day.
+fn entity_offset(
+    sheet: &Sheet,
+    kind: EntityKind,
+    id: Uuid,
+    now: Stamp,
+) -> Result<Offset, ServiceError> {
+    let day = match kind {
+        EntityKind::Take => sheet.take(id)?.day_id,
+        EntityKind::Splat => sheet.splat(id)?.day_id,
+        EntityKind::Setup => sheet.setup(id)?.day_id,
+        EntityKind::Day => id,
+        EntityKind::Lens => return Ok(now.offset()),
+    };
+
+    Ok(day_offset(sheet, day, now))
+}
+
+/// A page's value for a field; a time field also takes a time with its date and `now` (see `stamp`).
+fn time_value(
+    sheet: &Sheet,
+    kind: EntityKind,
+    id: Uuid,
+    field: &FieldId,
+    value: &Value,
+    now: Now,
+) -> Result<Value, ServiceError> {
+    let is_time = sheet
+        .template
+        .field(field)
+        .is_some_and(|f| f.kind == Kind::Time);
+
+    match value.as_str() {
+        Some(text) if is_time && !text.is_empty() => {
+            let at = stamp(text, entity_offset(sheet, kind, id, now.stamp)?, now.stamp)?;
+
+            Ok(Value::String(at.to_string()))
+        }
+        _ => Ok(value.clone()),
+    }
+}
+
+/// Writes the answers of a new setup into the take just made: a take field to the take, a
+/// field of the level Neue Einstellung to the setup's answers.
+fn put_answers(
+    sheet: &mut Sheet,
+    take: Uuid,
+    answers: &Value,
+    now: Now,
+) -> Result<(), ServiceError> {
+    let Some(answers) = answers.as_object() else {
+        return Ok(());
+    };
+
+    for (name, value) in answers {
+        let field = FieldId::new(name);
+        let level = sheet
+            .template
+            .field(&field)
+            .map(|f| f.level)
+            .ok_or_else(|| VfxError::UnknownField(name.clone()))?;
+        let (kind, owner) = match level {
+            Level::Take => (EntityKind::Take, take),
+            Level::NewSetup => {
+                let setup = sheet.answers_of(sheet.take(take)?);
+                (EntityKind::Setup, setup.map_or(take, |s| s.id))
+            }
+            _ => return Err(ServiceError::BadEdit(name.clone())),
+        };
+        let value = time_value(sheet, kind, owner, &field, value, now)?;
+        sheet.set_value(kind, owner, &field, &value, now)?;
+    }
+
+    Ok(())
 }
 
 impl Session {
@@ -45,9 +148,9 @@ impl Session {
         self.edit(|sheet, now| Ok(sheet.add_day(name, now)))
     }
 
-    /// Name and date (`2026-12-03`) of a day.
+    /// Name and date (`2026-12-03` or `3.12.2026`) of a day.
     pub fn edit_day(&mut self, day: Uuid, name: &str, date: &str) -> Result<(), ServiceError> {
-        let date: Date = date.parse().map_err(|_| VfxError::Time(date.to_string()))?;
+        let date = day_date(date)?;
 
         self.edit(|sheet, now| Ok(sheet.edit_day(day, name, date, now)?))
     }
@@ -80,6 +183,50 @@ impl Session {
         self.edit(|sheet, now| Ok(sheet.new_setup(take, setup, now)?))
     }
 
+    /// LF-20 in one call: take 1 of setup `setup`, with the answers given on the sheet
+    /// (an object of field id to value; a take field goes to the take, a field of the level
+    /// Neue Einstellung to the setup's answers). Saved once; a bad answer makes no take.
+    pub fn open_setup(
+        &mut self,
+        take: Uuid,
+        setup: &str,
+        answers: &Value,
+    ) -> Result<Uuid, ServiceError> {
+        self.edit(|sheet, now| {
+            let id = sheet.new_setup(take, setup, now)?;
+            put_answers(sheet, id, answers, now)?;
+
+            Ok(id)
+        })
+    }
+
+    /// The first take of a day, with its answers as `open_setup` takes them; refused when the
+    /// day already has takes.
+    pub fn open_first(
+        &mut self,
+        day: Uuid,
+        picture: &str,
+        setup: &str,
+        answers: &Value,
+    ) -> Result<Uuid, ServiceError> {
+        let slate = companion_vfx::Slate {
+            picture: picture.to_string(),
+            setup: setup.to_string(),
+            take: 1,
+        };
+
+        self.edit(|sheet, now| {
+            // The first take only: a later one is a new setup or the next take.
+            if sheet.takes_of(day).next().is_some() {
+                return Err(ServiceError::BadEdit("the day has takes".into()));
+            }
+            let id = sheet.add_take(day, slate, now)?;
+            put_answers(sheet, id, answers, now)?;
+
+            Ok(id)
+        })
+    }
+
     pub fn set_slate(
         &mut self,
         take: Uuid,
@@ -96,10 +243,14 @@ impl Session {
         self.edit(|sheet, now| Ok(sheet.set_slate(take, slate, now)?))
     }
 
-    /// The take's time: ISO 8601 with offset, `HH:MM` on the take's date, or `now`.
+    /// The take's time, with its date: see `stamp`.
     pub fn set_time(&mut self, take: Uuid, time: &str) -> Result<(), ServiceError> {
         self.edit(|sheet, now| {
-            let time = stamp(time, sheet.take(take)?.time.v, now.stamp)?;
+            let time = stamp(
+                time,
+                entity_offset(sheet, EntityKind::Take, take, now.stamp)?,
+                now.stamp,
+            )?;
 
             Ok(sheet.set_take_time(take, time, now)?)
         })
@@ -136,11 +287,19 @@ impl Session {
         self.edit(|sheet, now| Ok(sheet.edit_splat(splat, edit, now)?))
     }
 
-    /// The splat's time: ISO 8601 with offset, `HH:MM` today, or `now`.
+    /// The splat's time, with its date (see `stamp`), or empty for no time.
     pub fn set_splat_time(&mut self, splat: Uuid, time: &str) -> Result<(), ServiceError> {
         self.edit(|sheet, now| {
+            // Empty clears the time.
+            let time = match time.is_empty() {
+                true => None,
+                false => {
+                    let offset = entity_offset(sheet, EntityKind::Splat, splat, now.stamp)?;
+                    Some(stamp(time, offset, now.stamp)?)
+                }
+            };
             let edit = SplatEdit {
-                time: Some(Some(stamp(time, now.stamp, now.stamp)?)),
+                time: Some(time),
                 ..SplatEdit::default()
             };
 
@@ -167,7 +326,7 @@ impl Session {
 
     /// Sets a field value from the page's JSON; null or empty text clears it. A value of
     /// the wrong type for the field's kind is an error and changes nothing. A time field
-    /// also takes `HH:MM` (today) and `now`.
+    /// also takes a time with its date and `now` (see `stamp`).
     pub fn set_value(
         &mut self,
         kind: EntityKind,
@@ -178,16 +337,7 @@ impl Session {
         let field = FieldId::new(field);
 
         self.edit(|sheet, now| {
-            let is_time = sheet
-                .template
-                .field(&field)
-                .is_some_and(|f| f.kind == Kind::Time);
-            let value = match value.as_str() {
-                Some(text) if is_time && !text.is_empty() => {
-                    Value::String(stamp(text, now.stamp, now.stamp)?.to_string())
-                }
-                _ => value,
-            };
+            let value = time_value(sheet, kind, id, &field, &value, now)?;
 
             Ok(sheet.set_value(kind, id, &field, &value, now)?)
         })

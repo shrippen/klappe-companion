@@ -16,6 +16,7 @@ use cxx_qt_lib::QString;
 pub struct VfxRust {
     ready: bool,
     error: QString,
+    detail: QString,
     revision: i32,
     pub(crate) session: Option<Session>,
     pub(crate) language: Option<Language>,
@@ -34,11 +35,18 @@ pub(crate) mod qobject {
         #[qml_singleton]
         /// The session is open.
         #[qproperty(bool, ready)]
-        /// Text of the last failure, empty when the last call worked.
+        /// Catalogue key (`ui.error.*`) of the last failed command, empty after a command that worked.
         #[qproperty(QString, error)]
+        /// English detail of the last failure, for the log.
+        #[qproperty(QString, detail)]
         /// Counts every successful command or patch; pages read their view again.
         #[qproperty(i32, revision)]
         type Vfx = super::VfxRust;
+
+        /// A command failed; its `ui.error.*` key. Sent for every failure, also the same
+        /// one twice in a row (the property `error` then does not change).
+        #[qsignal]
+        fn failed(self: Pin<&mut Vfx>, key: QString);
 
         #[qinvokable]
         fn open(self: Pin<&mut Vfx>, data_dir: &QString, outbox_dir: &QString) -> bool;
@@ -89,20 +97,25 @@ pub(crate) mod qobject {
         #[cxx_name = "addDay"]
         fn add_day(self: Pin<&mut Vfx>, name: &QString) -> QString;
         #[qinvokable]
-        #[cxx_name = "addTake"]
-        fn add_take(
+        #[cxx_name = "firstTake"]
+        fn first_take(
             self: Pin<&mut Vfx>,
             day_id: &QString,
             picture: &QString,
             setup: &QString,
-            take: i32,
+            answers_json: &QString,
         ) -> QString;
         #[qinvokable]
         #[cxx_name = "nextTake"]
         fn next_take(self: Pin<&mut Vfx>, take_id: &QString) -> QString;
         #[qinvokable]
         #[cxx_name = "newSetup"]
-        fn new_setup(self: Pin<&mut Vfx>, take_id: &QString, setup: &QString) -> QString;
+        fn new_setup(
+            self: Pin<&mut Vfx>,
+            take_id: &QString,
+            setup: &QString,
+            answers_json: &QString,
+        ) -> QString;
         #[qinvokable]
         #[cxx_name = "addSplat"]
         fn add_splat(self: Pin<&mut Vfx>, day_id: &QString) -> QString;

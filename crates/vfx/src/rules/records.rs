@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use crate::error::VfxError;
 use crate::mark::{Mark, Now, Reg};
-use crate::model::{Day, Lens, LensSpec, Optics, Sheet, Splat};
+use crate::model::{Day, Deletable, Deleted, Entity, Lens, LensSpec, Optics, Sheet, Splat};
 use crate::stamp::Stamp;
 use crate::template::{FieldId, Values};
 use crate::value::Value;
@@ -40,22 +40,32 @@ pub struct LensEdit {
     pub squeeze: Option<Option<f64>>,
 }
 
+/// Marks the entry with this id (deleted or not) as restored.
+fn undelete<T: Deletable>(
+    list: &mut [T],
+    kind: &'static str,
+    id: Uuid,
+    back: Deleted,
+) -> Result<(), VfxError> {
+    let entry = list.iter_mut().find(|e| e.id() == id);
+    *entry.ok_or(VfxError::NotFound { kind, id })?.deleted_reg() = back;
+
+    Ok(())
+}
+
 impl Sheet {
-    /// A new shooting day dated by `now`'s local date. Its id comes from the name, so the
-    /// same day made on another device is the same day; a name already used gets the next
-    /// free counter.
+    /// A new shooting day dated by `now`'s local date. Its id is random: a day of the same
+    /// name made on another device is another day (LF-05).
     pub fn add_day(&mut self, name: &str, now: Now) -> Uuid {
-        let id = (0..)
-            .map(|n| Day::make_id(name, n))
-            .find(|id| !self.days.iter().any(|d| &d.id == id) && !self.gone.contains_key(id))
-            .unwrap_or_default();
         let day = Day {
-            id,
+            id: Uuid::new_v4(),
             born: now.mark,
             name: Reg::new(name.to_string(), now.mark),
             date: Reg::new(now.stamp.local().date(), now.mark),
             values: Values::new(),
+            deleted: Reg::zero(None),
         };
+        let id = day.id;
         self.days.push(day);
 
         id
@@ -95,6 +105,7 @@ impl Sheet {
             light: Reg::new(String::new(), now.mark),
             time: Reg::new(None, now.mark),
             values: Values::new(),
+            deleted: Reg::zero(None),
         };
         let id = splat.id;
         self.splats.push(splat);
@@ -128,6 +139,7 @@ impl Sheet {
             id: Uuid::new_v4(),
             born: now.mark,
             spec: Reg::new(spec, now.mark),
+            deleted: Reg::zero(None),
         };
         let id = lens.id;
         self.lenses.push(lens);
@@ -155,46 +167,61 @@ impl Sheet {
         Ok(())
     }
 
-    /// Deletes the entity and lists it in `gone`, so no merge brings it back. A day takes
-    /// its takes and splats along but stays in the list, shown only while a take or splat
-    /// of another device is on it (`live_days`); its answers stay too. A lens is cleared
-    /// from every value that used it; the answers of a setup cannot be deleted, only
-    /// emptied.
+    /// Deletes the entity: it is marked deleted, hidden, nothing is removed (LF-63). A day
+    /// takes its takes and splats along with the same mark and stays shown while an entry of
+    /// it that nobody here deleted is on it (`live_days`). A lens keeps the values that name
+    /// it, they read as empty. The answers of a setup cannot be deleted, only emptied.
     pub fn remove(&mut self, kind: EntityKind, id: Uuid, now: Now) -> Result<(), VfxError> {
-        let at = now.mark;
+        let gone = Reg::new(Some(now.mark), now.mark);
         match kind {
             EntityKind::Day => {
                 self.day(id)?;
-                let children = self
-                    .takes_of(id)
-                    .map(|t| t.id)
-                    .chain(self.splats_of(id).map(|s| s.id));
-                let children: Vec<Uuid> = children.collect();
-                self.gone.extend(children.iter().map(|c| (*c, at)));
-                self.gone.insert(id, at);
-                self.takes.retain(|t| t.day_id != id);
-                self.splats.retain(|s| s.day_id != id);
+                self.takes
+                    .iter_mut()
+                    .filter(|t| t.day_id == id && !t.is_deleted())
+                    .for_each(|t| t.deleted = gone.clone());
+                self.splats
+                    .iter_mut()
+                    .filter(|s| s.day_id == id && !s.is_deleted())
+                    .for_each(|s| s.deleted = gone.clone());
+                self.day_mut(id)?.deleted = gone;
             }
-            EntityKind::Take => {
-                self.take(id)?;
-                self.gone.insert(id, at);
-                self.takes.retain(|t| t.id != id);
+            EntityKind::Take => self.take_mut(id)?.deleted = gone,
+            EntityKind::Splat => self.splat_mut(id)?.deleted = gone,
+            EntityKind::Lens => self.lens_mut(id)?.deleted = gone,
+            EntityKind::Setup => self
+                .setup_mut(id)?
+                .values
+                .clear_where(now.mark, |_, _| true),
+        }
+
+        Ok(())
+    }
+
+    /// Takes a deleted entity back. A day brings back the takes and splats that were deleted
+    /// with it. A change with a mark: against a deletion on another device the later one wins.
+    pub fn restore(&mut self, kind: EntityKind, id: Uuid, now: Now) -> Result<(), VfxError> {
+        let back = Reg::new(None, now.mark);
+        match kind {
+            EntityKind::Day => {
+                let day = self.days.iter_mut().find(|d| d.id == id);
+                let day = day.ok_or(VfxError::NotFound { kind: "day", id })?;
+                let deleted = day.deleted.v;
+                day.deleted = back.clone();
+                let with_day = |mark: Option<Mark>| mark.is_some() && mark == deleted;
+                self.takes
+                    .iter_mut()
+                    .filter(|t| t.day_id == id && with_day(t.deleted.v))
+                    .for_each(|t| t.deleted = back.clone());
+                self.splats
+                    .iter_mut()
+                    .filter(|s| s.day_id == id && with_day(s.deleted.v))
+                    .for_each(|s| s.deleted = back.clone());
             }
-            EntityKind::Setup => {
-                let setup = self.setup_mut(id)?;
-                setup.values.clear_where(at, |_, _| true);
-            }
-            EntityKind::Splat => {
-                self.splat(id)?;
-                self.gone.insert(id, at);
-                self.splats.retain(|s| s.id != id);
-            }
-            EntityKind::Lens => {
-                self.lens(id)?;
-                self.gone.insert(id, at);
-                self.lenses.retain(|l| l.id != id);
-                self.clear_values(at, |_, v| v == &Value::Lens(id));
-            }
+            EntityKind::Take => undelete(&mut self.takes, "take", id, back)?,
+            EntityKind::Splat => undelete(&mut self.splats, "splat", id, back)?,
+            EntityKind::Lens => undelete(&mut self.lenses, "lens", id, back)?,
+            EntityKind::Setup => return Err(VfxError::NoValues),
         }
 
         Ok(())

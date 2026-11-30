@@ -11,6 +11,23 @@ use crate::mark::{Mark, Reg};
 use crate::stamp::Stamp;
 use crate::template::{Field, FieldId, Kind};
 
+/// The standard field whose text is an angle or a time (LF-14).
+const SHUTTER_ID: &str = "shutter";
+const DEGREE: char = '°';
+
+/// A shutter as stored: a plain number is an angle and gets its sign (`180` is `180°`), the
+/// decimal sign is a point (`172,8` is `172.8°`); a time like `1/50` stays as it is.
+fn shutter_text(text: &str) -> String {
+    let text = text.trim();
+    let number = text.strip_suffix(DEGREE).unwrap_or(text).replace(',', ".");
+    let plain = number.chars().all(|c| c.is_ascii_digit() || c == '.');
+    if !number.is_empty() && plain && number.parse::<f64>().is_ok() {
+        return format!("{number}{DEGREE}");
+    }
+
+    text.to_string()
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "value", rename_all = "snake_case")]
 pub enum Value {
@@ -55,6 +72,9 @@ impl Field {
 
         let value = match (&self.kind, json) {
             (Kind::Check | Kind::YesNo, Json::Bool(b)) => Value::Bool(*b),
+            (Kind::Text, Json::String(s)) if self.id.as_str() == SHUTTER_ID => {
+                Value::Text(shutter_text(s))
+            }
             (Kind::Text, Json::String(s)) => Value::Text(s.clone()),
             (Kind::Number { .. }, Json::Number(n)) => {
                 let n = n.as_f64().filter(|n| n.is_finite()).ok_or_else(bad)?;

@@ -22,17 +22,17 @@ impl Vfx {
         self.make(|s| Ok(s.add_day(&name.to_string())?))
     }
 
-    pub(super) fn add_take(
+    pub(super) fn first_take(
         self: Pin<&mut Self>,
         day_id: &QString,
         picture: &QString,
         setup: &QString,
-        take: i32,
+        answers_json: &QString,
     ) -> QString {
         self.make(|s| {
             let (picture, setup) = (picture.to_string(), setup.to_string());
 
-            Ok(s.add_take(uuid(day_id)?, &picture, &setup, number(take)?)?)
+            Ok(s.open_first(uuid(day_id)?, &picture, &setup, &json(answers_json)?)?)
         })
     }
 
@@ -40,8 +40,17 @@ impl Vfx {
         self.make(|s| Ok(s.next_take(uuid(take_id)?)?))
     }
 
-    pub(super) fn new_setup(self: Pin<&mut Self>, take_id: &QString, setup: &QString) -> QString {
-        self.make(|s| Ok(s.new_setup(uuid(take_id)?, &setup.to_string())?))
+    pub(super) fn new_setup(
+        self: Pin<&mut Self>,
+        take_id: &QString,
+        setup: &QString,
+        answers_json: &QString,
+    ) -> QString {
+        self.make(|s| {
+            let setup = setup.to_string();
+
+            Ok(s.open_setup(uuid(take_id)?, &setup, &json(answers_json)?)?)
+        })
     }
 
     pub(super) fn add_splat(self: Pin<&mut Self>, day_id: &QString) -> QString {

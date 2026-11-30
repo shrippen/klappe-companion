@@ -85,6 +85,11 @@ impl Mark {
         Self { secs, n, device }
     }
 
+    /// The wall clock of the mark, Unix seconds.
+    pub fn secs(&self) -> i64 {
+        self.secs
+    }
+
     /// The mark of the next edit on `device`: later than `high`, the highest mark the
     /// sheet holds, and than the clock `now_secs` if that is ahead.
     pub fn after(high: Mark, now_secs: i64, device: DeviceId) -> Self {

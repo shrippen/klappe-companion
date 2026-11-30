@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 use super::take_yaml::cell;
 use crate::error::VfxError;
-use crate::model::{Optics, Settings, Sheet, Slate, EXPORT_SCHEMA};
+use crate::model::{Entity, Optics, Settings, Sheet, Slate, EXPORT_SCHEMA};
 use crate::stamp::Stamp;
 use crate::template::{FieldId, Kind, Label, Level, Template, Values};
 use crate::value::Value;
@@ -109,6 +109,7 @@ fn plain_template(template: &Template) -> Vec<PlainField<'_>> {
     template
         .fields
         .iter()
+        .filter(|f| f.deleted.v.is_none())
         .map(|f| PlainField {
             id: &f.id,
             level: f.level,
@@ -148,7 +149,7 @@ impl Sheet {
         let lenses = self
             .lenses
             .iter()
-            .filter(|l| used(l.id))
+            .filter(|l| !l.is_deleted() && used(l.id))
             .map(|l| PlainLens {
                 id: l.id,
                 name: &l.spec.v.name,

@@ -29,7 +29,7 @@ VfxPage {
                 implicitHeight: KanteStyle.unit(56)
                 color: current ? KanteStyle.tint2Color : KanteStyle.cardColor
                 edge: modelData.incomplete ? KanteStyle.warningColor : "transparent"
-                accessibleName: modelData.slate.picture + "/" + modelData.slate.setup + " T" + modelData.slate.take
+                accessibleName: Data.fill(page.tr("ui.slate"), [modelData.slate.picture, modelData.slate.setup, modelData.slate.take])
                 onClicked: {
                     page.start.jump("take", modelData.id)
                     page.leave()
@@ -42,7 +42,7 @@ VfxPage {
 
                     Text {
                         Layout.fillWidth: true
-                        text: item.modelData.slate.picture + "/" + item.modelData.slate.setup + " T" + item.modelData.slate.take
+                        text: Data.fill(page.tr("ui.slate"), [item.modelData.slate.picture, item.modelData.slate.setup, item.modelData.slate.take])
                         color: KanteStyle.strongTextColor
                         font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.1)
                     }

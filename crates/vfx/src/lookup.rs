@@ -8,9 +8,10 @@ use crate::model::{Day, Entity, Lens, SetupAnswers, Sheet, Splat, Take};
 use crate::template::{Field, Values};
 use crate::value::Value;
 
+/// The entry with this id that is not deleted.
 fn find<'a, T: Entity>(list: &'a [T], kind: &'static str, id: Uuid) -> Result<&'a T, VfxError> {
     list.iter()
-        .find(|e| e.id() == id)
+        .find(|e| e.id() == id && !e.is_deleted())
         .ok_or(VfxError::NotFound { kind, id })
 }
 
@@ -20,14 +21,15 @@ fn find_mut<'a, T: Entity>(
     id: Uuid,
 ) -> Result<&'a mut T, VfxError> {
     list.iter_mut()
-        .find(|e| e.id() == id)
+        .find(|e| e.id() == id && !e.is_deleted())
         .ok_or(VfxError::NotFound { kind, id })
 }
 
 impl Sheet {
     /// A day that is shown: see `live_days`.
     pub fn day(&self, id: Uuid) -> Result<&Day, VfxError> {
-        let day = find(&self.days, "day", id)?;
+        let not_found = VfxError::NotFound { kind: "day", id };
+        let day = self.days.iter().find(|d| d.id == id).ok_or(not_found)?;
         if !self.is_live(day) {
             return Err(VfxError::NotFound { kind: "day", id });
         }
@@ -54,7 +56,8 @@ impl Sheet {
     pub(crate) fn day_mut(&mut self, id: Uuid) -> Result<&mut Day, VfxError> {
         self.day(id)?;
 
-        find_mut(&mut self.days, "day", id)
+        let not_found = VfxError::NotFound { kind: "day", id };
+        self.days.iter_mut().find(|d| d.id == id).ok_or(not_found)
     }
 
     pub(crate) fn take_mut(&mut self, id: Uuid) -> Result<&mut Take, VfxError> {
@@ -73,12 +76,26 @@ impl Sheet {
         find_mut(&mut self.lenses, "lens", id)
     }
 
-    /// A day is deleted only when nothing of it is left: a day listed in `gone` stays
-    /// while a take or splat of it is, which another device made after (LF-61).
+    /// A deleted day is shown while an entry of it is not deleted, which the device that
+    /// deleted it did not know (LF-61). Takes and splats are the entries.
     fn is_live(&self, day: &Day) -> bool {
-        !self.gone.contains_key(&day.id)
-            || self.takes.iter().any(|t| t.day_id == day.id)
-            || self.splats.iter().any(|s| s.day_id == day.id)
+        !day.is_deleted()
+            || self
+                .takes
+                .iter()
+                .any(|t| t.day_id == day.id && !t.is_deleted())
+            || self
+                .splats
+                .iter()
+                .any(|s| s.day_id == day.id && !s.is_deleted())
+    }
+
+    /// The lenses that are not deleted, in the order they were made.
+    pub fn live_lenses(&self) -> Vec<&Lens> {
+        let mut lenses: Vec<&Lens> = self.lenses.iter().filter(|l| !l.is_deleted()).collect();
+        lenses.sort_by_key(|l| (l.born, l.id));
+
+        lenses
     }
 
     /// The days that are shown, in the order they were made.
@@ -91,7 +108,11 @@ impl Sheet {
 
     /// Takes of a day, in the order they were made (by `born`, then id).
     pub fn takes_of(&self, day_id: Uuid) -> impl Iterator<Item = &Take> {
-        let mut takes: Vec<&Take> = self.takes.iter().filter(|t| t.day_id == day_id).collect();
+        let mut takes: Vec<&Take> = self
+            .takes
+            .iter()
+            .filter(|t| t.day_id == day_id && !t.is_deleted())
+            .collect();
         takes.sort_by_key(|t| (t.born, t.id));
 
         takes.into_iter()
@@ -99,7 +120,11 @@ impl Sheet {
 
     /// Splats of a day, in the order they were made.
     pub fn splats_of(&self, day_id: Uuid) -> impl Iterator<Item = &Splat> {
-        let mut splats: Vec<&Splat> = self.splats.iter().filter(|s| s.day_id == day_id).collect();
+        let mut splats: Vec<&Splat> = self
+            .splats
+            .iter()
+            .filter(|s| s.day_id == day_id && !s.is_deleted())
+            .collect();
         splats.sort_by_key(|s| (s.born, s.id));
 
         splats.into_iter()
@@ -114,10 +139,10 @@ impl Sheet {
     }
 
     /// The value of `field` as it reads: empty when it is of another type than the field's
-    /// or names a lens that is gone.
+    /// or names a lens that is deleted.
     pub fn read<'a>(&self, field: &Field, values: &'a Values) -> Option<&'a Value> {
         field.read(values).filter(|v| match v {
-            Value::Lens(id) => self.lenses.iter().any(|l| &l.id == id),
+            Value::Lens(id) => self.lens(*id).is_ok(),
             _ => true,
         })
     }
@@ -131,17 +156,17 @@ impl Sheet {
             .iter()
             .flat_map(|l| [l.born, l.spec.at])
             .chain(self.days.iter().flat_map(|d| {
-                [d.born, d.name.at, d.date.at]
+                [d.born, d.name.at, d.date.at, d.deleted.at]
                     .into_iter()
                     .chain(d.values.marks())
             }))
             .chain(self.takes.iter().flat_map(|t| {
-                [t.born, t.slate.at, t.time.at]
+                [t.born, t.slate.at, t.time.at, t.deleted.at]
                     .into_iter()
                     .chain(t.values.marks())
             }))
             .chain(self.splats.iter().flat_map(|s| {
-                [s.born, s.room.at, s.light.at, s.time.at]
+                [s.born, s.room.at, s.light.at, s.time.at, s.deleted.at]
                     .into_iter()
                     .chain(s.values.marks())
             }))
@@ -154,7 +179,6 @@ impl Sheet {
         own.into_iter()
             .chain(template)
             .chain(lists)
-            .chain(self.gone.values().copied())
             .max()
             .unwrap_or(Mark::ZERO)
     }

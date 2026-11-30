@@ -1,6 +1,6 @@
 //! Opening, edits, saving.
 
-use companion_vfx::{VfxError, SCHEMA};
+use companion_vfx::{Entity, VfxError, SCHEMA};
 
 use super::*;
 use crate::vfx::{LensEdit, Optics};
@@ -182,7 +182,8 @@ fn delete_takes_the_children_along() {
 
     let sheet = session.sheet();
     assert!(session.day_list().is_empty());
-    assert!(sheet.takes.is_empty() && sheet.splats.is_empty());
+    assert!(sheet.takes.iter().all(|t| t.is_deleted()));
+    assert!(sheet.splats.iter().all(|s| s.is_deleted()));
 }
 
 #[test]

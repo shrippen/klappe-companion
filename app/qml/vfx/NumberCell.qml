@@ -16,19 +16,26 @@ CutButton {
     readonly property var value: row.value
     readonly property string unit: row.kind && row.kind.unit ? row.kind.unit : ""
 
-    signal commit(var value)
+    // Who the value is for, as the field's list names it, and who it was when the person
+    // began to type: a tap on another splat or take must not move typed text.
+    property string owner: ""
+    property string editOwner: ""
+
+    signal commit(var value, string owner)
 
     function save() {
         saveTimer.stop()
+        const owner = cell.editOwner !== "" ? cell.editOwner : cell.owner
+        cell.editOwner = ""
         const number = Data.toNumber(field.text)
         field.invalid = number === undefined
         if (number === undefined || number === cell.value) {
             return
         }
-        cell.commit(number)
+        cell.commit(number, owner)
     }
 
-    implicitHeight: KanteStyle.unit(big ? 72 : 54)
+    implicitHeight: KanteStyle.unit(big ? 72 : 52)
     tappable: false
     edge: row.gap ? KanteStyle.warningColor : (row.changed ? KanteStyle.focusColor : "transparent")
     mark: row.changed ? "Δ" : ""
@@ -70,7 +77,12 @@ CutButton {
                     value: Data.show(cell.value, Texts.language)
                     restoreMode: Binding.RestoreNone
                 }
-                onTextEdited: saveTimer.restart()
+                onTextEdited: {
+                    if (cell.editOwner === "") {
+                        cell.editOwner = cell.owner
+                    }
+                    saveTimer.restart()
+                }
                 onEditingFinished: cell.save()
             }
             Text {

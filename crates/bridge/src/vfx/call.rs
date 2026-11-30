@@ -3,7 +3,7 @@
 use core::pin::Pin;
 use std::error::Error;
 
-use companion_services::Session;
+use companion_services::{ServiceError, Session};
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use uuid::Uuid;
@@ -15,7 +15,59 @@ use crate::qt_clock::QtClock;
 /// What a call can fail with; its text goes to `Vfx.error`.
 pub(super) type Outcome<T> = Result<T, Box<dyn Error>>;
 
-const NOT_OPEN: &str = "the data is not open";
+/// The session was never opened (the data folder failed to open at start).
+#[derive(Debug)]
+struct NotOpen;
+
+impl std::fmt::Display for NotOpen {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the data is not open")
+    }
+}
+
+impl Error for NotOpen {}
+
+const NOT_OPEN_KEY: &str = "ui.error.not_open";
+/// A value from QML that is no id, no JSON, no number: the input, not the data.
+const INPUT_KEY: &str = "ui.error.input";
+
+/// Who asks: a view only reads; a command changes something and answers for the failure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Call {
+    View,
+    Command,
+}
+
+/// `Vfx.error` after a call: the key of the text to show, empty for none. Only a command sets
+/// or clears it, so a view read right after a failed command (the page reading again) does not
+/// wipe the failure before anyone saw it.
+pub(super) fn next_error(call: Call, current: &str, failed: Option<&str>) -> String {
+    match call {
+        Call::View => current.to_string(),
+        Call::Command => failed.unwrap_or_default().to_string(),
+    }
+}
+
+/// Whether a call tells the pages it failed (the signal `failed`): every failed command does,
+/// also the same failure twice in a row, which the property `error` cannot show (it does not
+/// change). A view does not.
+pub(super) fn announces(call: Call, failed: Option<&str>) -> bool {
+    call == Call::Command && failed.is_some()
+}
+
+/// The key of the text a page shows for a failure: the services name theirs; a session that
+/// is not open has its own; what is left is a value from QML that does not fit (an id, JSON, a
+/// number), which is the input.
+fn fail_key(e: &(dyn Error + 'static)) -> &'static str {
+    if let Some(service) = e.downcast_ref::<ServiceError>() {
+        return service.key();
+    }
+    if e.is::<NotOpen>() {
+        return NOT_OPEN_KEY;
+    }
+
+    INPUT_KEY
+}
 
 /// A Uuid from a QML string.
 pub(super) fn uuid(text: &QString) -> Outcome<Uuid> {
@@ -23,30 +75,38 @@ pub(super) fn uuid(text: &QString) -> Outcome<Uuid> {
 }
 
 impl Vfx {
-    /// Runs `work` on the session with the language of `Texts`. A failure goes to `error`
-    /// and gives `None`; a success clears `error`.
+    /// Runs `work` on the session with the language of `Texts`. A failure gives `None`; its
+    /// English detail goes to `detail` (for the log) and, for a command, the key of its text to
+    /// `error` (see `next_error`).
     pub(super) fn attempt<T>(
         mut self: Pin<&mut Self>,
+        call: Call,
         work: impl FnOnce(&mut Session) -> Outcome<T>,
     ) -> Option<T> {
         let lang = language::current();
         let rust = self.as_mut().rust_mut().get_mut();
         let result = match rust.session.as_mut() {
             Some(session) => follow(session, &mut rust.language, lang).and_then(|()| work(session)),
-            None => Err(NOT_OPEN.into()),
+            None => Err(NotOpen.into()),
+        };
+        let (out, failed) = match result {
+            Ok(out) => (Some(out), None),
+            Err(e) => (None, Some((fail_key(e.as_ref()), e.to_string()))),
         };
 
-        match result {
-            Ok(out) => {
-                self.as_mut().set_error(QString::default());
-                Some(out)
-            }
-            Err(e) => {
-                self.as_mut()
-                    .set_error(QString::from(e.to_string().as_str()));
-                None
-            }
+        let current = self.error().to_string();
+        let next = next_error(call, &current, failed.as_ref().map(|f| f.0));
+        if let Some((_, detail)) = &failed {
+            self.as_mut().set_detail(QString::from(detail.as_str()));
         }
+        if next != current {
+            self.as_mut().set_error(QString::from(next.as_str()));
+        }
+        if let Some((key, _)) = failed.filter(|f| announces(call, Some(f.0))) {
+            self.as_mut().failed(QString::from(key));
+        }
+
+        out
     }
 
     /// `attempt` for a change: counts a success in `revision`.
@@ -54,19 +114,20 @@ impl Vfx {
         mut self: Pin<&mut Self>,
         work: impl FnOnce(&mut Session) -> Outcome<T>,
     ) -> Option<T> {
-        let out = self.as_mut().attempt(work)?;
+        let out = self.as_mut().attempt(Call::Command, work)?;
         let next = self.revision().wrapping_add(1);
         self.as_mut().set_revision(next);
 
         Some(out)
     }
 
-    /// A view as JSON; empty on failure.
+    /// A view as JSON; empty on failure. `call` says whether it may touch `error`.
     pub(super) fn show<T: serde::Serialize>(
         self: Pin<&mut Self>,
+        call: Call,
         work: impl FnOnce(&Session) -> Outcome<T>,
     ) -> QString {
-        let json = self.attempt(|s| Ok(serde_json::to_string(&work(s)?)?));
+        let json = self.attempt(call, |s| Ok(serde_json::to_string(&work(s)?)?));
 
         QString::from(json.unwrap_or_default().as_str())
     }
@@ -108,7 +169,8 @@ impl Vfx {
             }
             Err(e) => {
                 self.as_mut()
-                    .set_error(QString::from(e.to_string().as_str()));
+                    .set_detail(QString::from(e.to_string().as_str()));
+                self.as_mut().set_error(QString::from(e.key()));
                 false
             }
         };
@@ -132,4 +194,53 @@ fn follow(
     *seen = Some(lang);
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_view_leaves_the_error_as_it_was() {
+        assert_eq!(
+            next_error(Call::View, "ui.error.store", None),
+            "ui.error.store"
+        );
+        assert_eq!(
+            next_error(Call::View, "ui.error.store", Some("ui.error.gone")),
+            "ui.error.store"
+        );
+        assert_eq!(next_error(Call::View, "", Some("ui.error.gone")), "");
+    }
+
+    #[test]
+    fn a_command_sets_and_clears_the_error() {
+        assert_eq!(
+            next_error(Call::Command, "", Some("ui.error.input")),
+            "ui.error.input"
+        );
+        assert_eq!(next_error(Call::Command, "ui.error.input", None), "");
+    }
+
+    #[test]
+    fn every_kind_of_failure_names_a_text() {
+        let bad_id = Uuid::parse_str("x").unwrap_err();
+        let bad_json = serde_json::from_str::<u8>("{").unwrap_err();
+        let negative = u32::try_from(-1_i32).unwrap_err();
+        let input = ServiceError::NotText;
+
+        assert_eq!(fail_key(&bad_id), "ui.error.input");
+        assert_eq!(fail_key(&bad_json), "ui.error.input");
+        assert_eq!(fail_key(&negative), "ui.error.input");
+        assert_eq!(fail_key(&NotOpen), "ui.error.not_open");
+        assert_eq!(fail_key(&input), "ui.error.input");
+    }
+
+    #[test]
+    fn a_failed_command_is_announced_every_time() {
+        assert!(announces(Call::Command, Some("ui.error.input")));
+        assert!(announces(Call::Command, Some("ui.error.input")));
+        assert!(!announces(Call::Command, None));
+        assert!(!announces(Call::View, Some("ui.error.input")));
+    }
 }

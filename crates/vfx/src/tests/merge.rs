@@ -4,110 +4,9 @@
 //! Each case forks one base sheet into replicas, each with its device id and clock, edits
 //! them apart and joins them. `join` checks both orders give the same sheet, as stored.
 
-use std::collections::BTreeSet;
-
-use jiff::tz::Offset;
-use jiff::Timestamp;
-
+use super::keys::keyed;
+use super::replicas::*;
 use super::*;
-
-const WALL: i64 = 1_780_000_000;
-const OFFSET_SECS: i32 = 3600;
-
-/// A device: its copy of the sheet, its id and its clock.
-#[derive(Clone)]
-struct Rep {
-    sheet: Sheet,
-    device: DeviceId,
-}
-
-impl Rep {
-    fn new(device: u32, sheet: Sheet) -> Self {
-        Self {
-            sheet,
-            device: DeviceId::new(device),
-        }
-    }
-
-    /// The same data on another device.
-    fn fork(&self, device: u32) -> Self {
-        Self::new(device, self.sheet.clone())
-    }
-
-    /// An edit `secs` after the start of the scenario, like `Session::edit` makes it.
-    fn now(&self, secs: i64) -> Now {
-        let wall = WALL + secs;
-        let offset = Offset::from_seconds(OFFSET_SECS).unwrap();
-        let stamp = Stamp::new(Timestamp::from_second(wall).unwrap(), offset);
-
-        Now {
-            stamp,
-            mark: Mark::after(self.sheet.high(), wall, self.device),
-        }
-    }
-
-    fn edit<T>(&mut self, secs: i64, change: impl FnOnce(&mut Sheet, Now) -> T) -> T {
-        let now = self.now(secs);
-
-        change(&mut self.sheet, now)
-    }
-
-    fn put(&mut self, secs: i64, kind: EntityKind, entity: Uuid, field: &str, value: Json) {
-        self.edit(secs, |s, now| {
-            s.set_value(kind, entity, &id(field), &value, now).unwrap();
-        });
-    }
-
-    fn take(&mut self, secs: i64, day: Uuid, slate: Slate) -> Uuid {
-        self.edit(secs, |s, now| s.add_take(day, slate, now).unwrap())
-    }
-
-    fn field_edit(&mut self, secs: i64, field: &FieldId, edit: FieldEdit) {
-        self.edit(secs, |s, now| s.edit_field(field, edit, now).unwrap());
-    }
-
-    fn take_value(&self, take: Uuid, field: &str) -> Option<Value> {
-        self.sheet
-            .take(take)
-            .unwrap()
-            .values
-            .get(&id(field))
-            .cloned()
-    }
-}
-
-/// `merge(a, b)`, checked to be the same as `merge(b, a)` in memory and as stored.
-fn join(a: &Sheet, b: &Sheet) -> Sheet {
-    let ab = merge(a, b);
-    let ba = merge(b, a);
-
-    assert_eq!(ab, ba, "merge is not commutative");
-    assert_eq!(
-        backup_json(&ab).unwrap(),
-        backup_json(&ba).unwrap(),
-        "merge is not commutative as stored"
-    );
-
-    ab
-}
-
-/// Device 9's sheet: day DT05 with take 12/4/1, one lens, and the user field "Notiz".
-fn base() -> (Rep, Uuid, Uuid) {
-    let mut rep = Rep::new(9, Sheet::new("Mythos"));
-    let day = rep.edit(10, |s, now| s.add_day("DT05", now));
-    let take = rep.take(20, day, slate("12", "4", 1));
-
-    (rep, day, take)
-}
-
-fn names(sheet: &Sheet, day: Uuid) -> Vec<String> {
-    let zip = day_zip(sheet, day).unwrap();
-
-    super::export::unzip(&zip)
-        .into_iter()
-        .map(|(name, _)| name)
-        .collect()
-}
 
 #[test]
 fn marks_only_go_up_and_read_back() {
@@ -214,28 +113,28 @@ fn review_3b_both_devices_scan_s1_both_keep_it_and_the_export_agrees() {
 }
 
 #[test]
-fn both_devices_make_dt05_it_is_one_day_with_all_takes() {
+fn days_of_one_name_made_on_two_devices_stay_two_days() {
     let mut a = Rep::new(1, Sheet::new("P"));
     let mut b = Rep::new(2, Sheet::new("P"));
 
     let day_a = a.edit(10, |s, now| s.add_day("DT05", now));
-    let day_b = b.edit(12, |s, now| s.add_day(" DT05 ", now));
+    let day_b = b.edit(12, |s, now| s.add_day("DT05", now));
     let t_a1 = a.take(20, day_a, slate("1", "1", 1));
     let t_b1 = b.take(21, day_b, slate("1", "1", 2));
-    let t_a2 = a.take(22, day_a, slate("1", "1", 3));
     let merged = join(&a.sheet, &b.sheet);
 
-    assert_eq!(day_a, day_b);
-    assert_eq!(merged.live_days().len(), 1);
-    let order: Vec<_> = merged.takes_of(day_a).map(|t| t.id).collect();
-    assert_eq!(order, [t_a1, t_b1, t_a2]);
-    assert_eq!(merged.previous_take(t_a2).unwrap().unwrap().id, t_b1);
-    assert_eq!(merged.previous_take(t_b1).unwrap().unwrap().id, t_a1);
-    // The earlier made day keeps its birth, the name is one value.
+    // The ids are random: nothing is joined by name (LF-05 does that, by hand).
+    assert_ne!(day_a, day_b);
+    assert_eq!(merged.live_days().len(), 2);
     assert_eq!(
-        merged.day(day_a).unwrap().born,
-        a.sheet.day(day_a).unwrap().born
+        merged.takes_of(day_a).map(|t| t.id).collect::<Vec<_>>(),
+        [t_a1]
     );
+    assert_eq!(
+        merged.takes_of(day_b).map(|t| t.id).collect::<Vec<_>>(),
+        [t_b1]
+    );
+    assert!(merged.previous_take(t_b1).unwrap().is_none());
 }
 
 #[test]
@@ -279,51 +178,6 @@ fn takes_made_in_the_same_second_keep_their_order() {
         .skip(1)
         .map(|t| t.id)
         .eq([first, second]));
-}
-
-#[test]
-fn a_deletes_an_empty_day_b_made_takes_on_it_the_day_stays() {
-    let mut a0 = Rep::new(9, Sheet::new("P"));
-    let day = a0.edit(10, |s, now| s.add_day("DT05", now));
-    let (mut a, mut b) = (a0.fork(1), a0.fork(2));
-
-    a.edit(30, |s, now| s.remove(EntityKind::Day, day, now).unwrap());
-    let take = b.take(40, day, slate("1", "1", 1));
-    let merged = join(&a.sheet, &b.sheet);
-
-    assert!(a.sheet.day(day).is_err());
-    assert_eq!(merged.live_days().len(), 1);
-    assert_eq!(merged.takes_of(day).next().unwrap().id, take);
-    assert!(merged.day(day).is_ok());
-}
-
-#[test]
-fn a_deletes_a_day_with_the_takes_it_knew_it_stays_deleted() {
-    let (a0, day, take) = base();
-    let (mut a, mut b) = (a0.fork(1), a0.fork(2));
-
-    a.edit(30, |s, now| s.remove(EntityKind::Day, day, now).unwrap());
-    b.put(40, EntityKind::Take, take, "iso", json!(800));
-    let merged = join(&a.sheet, &b.sheet);
-
-    assert!(merged.live_days().is_empty());
-    assert!(merged.takes.is_empty());
-    assert!(merged.day(day).is_err());
-}
-
-#[test]
-fn a_take_deleted_on_a_and_changed_on_b_is_gone() {
-    let (a0, day, take) = base();
-    let (mut a, mut b) = (a0.fork(1), a0.fork(2));
-
-    a.edit(30, |s, now| s.remove(EntityKind::Take, take, now).unwrap());
-    b.put(40, EntityKind::Take, take, "iso", json!(800));
-    let merged = join(&a.sheet, &b.sheet);
-
-    assert!(merged.take(take).is_err());
-    assert!(merged.day(day).is_ok());
-    // An older backup that still has it does not bring it back.
-    assert!(join(&merged, &b.sheet).take(take).is_err());
 }
 
 #[test]
@@ -386,118 +240,6 @@ fn x_becomes_text_y_is_conditioned_on_x_no_field_goes_off_and_y_has_no_condition
     assert!(shown.contains(&x) && shown.contains(&y));
 }
 
-/// A user field with its key set, made on `rep`.
-fn keyed(rep: &mut Rep, secs: i64, label: &str, key: &str) -> FieldId {
-    let field = rep.edit(secs, |s, now| {
-        s.add_field(Level::Take, label, Kind::Text, now).unwrap()
-    });
-    let edit = FieldEdit {
-        export_key: Some(key.to_string()),
-        ..FieldEdit::default()
-    };
-    rep.field_edit(secs + 1, &field, edit);
-
-    field
-}
-
-#[test]
-fn both_devices_add_a_field_notiz_the_later_one_counts_as_off_on_both() {
-    let (a0, _, take) = base();
-    let (mut a, mut b) = (a0.fork(1), a0.fork(2));
-
-    let first = keyed(&mut a, 30, "Notiz", "notiz");
-    let second = keyed(&mut b, 40, "Anmerkung", "notiz");
-    b.put(50, EntityKind::Take, take, &second.0, json!("bleibt"));
-    let ab = join(&a.sheet, &b.sheet);
-
-    assert_eq!(
-        ab.template.effective_off(),
-        BTreeSet::from([second.clone()])
-    );
-    // Not shown, not exported, not a gap; the value stays.
-    let shown: Vec<_> = ab
-        .template
-        .visible(Level::Take, &Values::new())
-        .iter()
-        .map(|f| f.id.clone())
-        .collect();
-    assert!(shown.contains(&first) && !shown.contains(&second));
-    let yaml = take_yaml(&ab, take).unwrap();
-    assert_eq!(yaml.matches("notiz:").count(), 1);
-    assert_eq!(
-        ab.take(take).unwrap().values.get(&second),
-        Some(&Value::Text("bleibt".to_string()))
-    );
-    // The field itself is stored as it was: off is derived.
-    assert!(ab.template.field(&second).unwrap().enabled);
-
-    // A new key brings it back, and the first one stays.
-    let mut merged = Rep::new(2, ab);
-    let edit = FieldEdit {
-        export_key: Some("anmerkung".to_string()),
-        ..FieldEdit::default()
-    };
-    merged.field_edit(60, &second, edit);
-    assert!(merged.sheet.template.effective_off().is_empty());
-    assert_eq!(
-        take_yaml(&merged.sheet, take)
-            .unwrap()
-            .matches("anmerkung:")
-            .count(),
-        1
-    );
-}
-
-#[test]
-fn a_clashing_field_is_no_gap_and_a_key_edit_into_a_clash_is_still_refused() {
-    let (a0, _, take) = base();
-    let (mut a, mut b) = (a0.fork(1), a0.fork(2));
-    keyed(&mut a, 30, "Notiz", "notiz");
-    let second = keyed(&mut b, 40, "Anmerkung", "notiz");
-    let required = FieldEdit {
-        required: Some(true),
-        ..FieldEdit::default()
-    };
-    b.field_edit(50, &second, required);
-    let mut merged = Rep::new(1, join(&a.sheet, &b.sheet));
-
-    let gaps = merged.sheet.gaps(Target::Take(take)).unwrap();
-    assert!(gaps.iter().all(|g| g.field.as_ref() != Some(&second)));
-    // Any other edit of the field in the clash works; a key that clashes with another does not.
-    let label = FieldEdit {
-        label: Some("Anm.".to_string()),
-        ..FieldEdit::default()
-    };
-    merged.field_edit(60, &second, label);
-    let clash = FieldEdit {
-        export_key: Some("hero.iso".to_string()),
-        ..FieldEdit::default()
-    };
-    let now = merged.now(70);
-    assert!(matches!(
-        merged.sheet.edit_field(&second, clash, now),
-        Err(VfxError::BadKey(_))
-    ));
-}
-
-#[test]
-fn a_lens_deleted_on_a_and_used_on_b_reads_as_empty_without_an_error() {
-    let (mut a, _, take) = base();
-    let lens = a.edit(25, |s, now| s.add_lens("Nikkor", now));
-    let (mut a, mut b) = (a.fork(1), a.fork(2));
-
-    a.edit(30, |s, now| s.remove(EntityKind::Lens, lens, now).unwrap());
-    b.put(40, EntityKind::Take, take, "lens", json!(lens.to_string()));
-    let merged = join(&a.sheet, &b.sheet);
-
-    assert!(merged.lens(lens).is_err());
-    let yaml = take_yaml(&merged, take).unwrap();
-    assert!(yaml.contains("objektiv:\n  name: null\n"), "{yaml}");
-    let gaps = merged.gaps(Target::Take(take)).unwrap();
-    assert!(gaps.iter().any(|g| g.field == Some(id("lens"))));
-    assert!(takes_csv(&merged, merged.takes[0].day_id).is_ok());
-}
-
 #[test]
 fn a_value_of_another_type_than_its_field_reads_as_empty() {
     let (mut a, _, take) = base();
@@ -521,23 +263,6 @@ fn a_value_of_another_type_than_its_field_reads_as_empty() {
         merged.read(template_field, &merged.take(take).unwrap().values),
         None
     );
-}
-
-#[test]
-fn a_removed_field_goes_with_its_values_and_does_not_come_back() {
-    let (mut a, _, take) = base();
-    let field = a.edit(25, |s, now| {
-        s.add_field(Level::Take, "Notiz", Kind::Text, now).unwrap()
-    });
-    let (mut a, mut b) = (a.fork(1), a.fork(2));
-
-    a.edit(30, |s, now| s.remove_field(&field, now).unwrap());
-    b.put(40, EntityKind::Take, take, &field.0, json!("alt"));
-    let merged = join(&a.sheet, &b.sheet);
-
-    assert!(merged.template.field(&field).is_none());
-    assert!(!merged.take(take).unwrap().values.contains_key(&field));
-    assert!(join(&merged, &b.sheet).template.field(&field).is_none());
 }
 
 #[test]
@@ -751,18 +476,18 @@ fn the_scripted_edits_have_the_outcome_the_rules_say() {
     assert_eq!(merged.project.v, "Mythos 2");
     assert_eq!(merged.settings.v.scan_gap_h, 3.0);
     assert_eq!(merged.live_days().len(), 2);
-    // The take c deleted is gone though a and b changed it; the other takes stay.
-    assert_eq!(merged.takes.len(), 3);
+    // The take c deleted is deleted though a and b changed it; the other takes stay.
+    assert_eq!(merged.takes.len(), 4);
     assert_eq!(merged.takes_of(day).count(), 2);
-    // The lens a deleted is gone, c's edit of it did not bring it back.
-    assert!(merged.lenses.is_empty());
+    // The lens a deleted is deleted, c's edit of it did not bring it back.
+    assert!(merged.live_lenses().is_empty());
     // The base splat and b's.
     let numbers: Vec<_> = merged.splats.iter().map(|s| s.number).collect();
     assert_eq!(numbers, [1, 2]);
-    // b removed the field and its value.
+    // b deleted the field: hidden, its value is still there.
     assert!(merged
         .template
-        .fields
+        .of_level(Level::Take)
         .iter()
         .all(|f| f.label != Label::Text("Notiz".to_string())));
     // b's and c's new fields have the key `wort`: c's, the later made, is off.

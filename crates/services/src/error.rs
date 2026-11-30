@@ -21,3 +21,23 @@ pub enum ServiceError {
     #[error("the edit is not an object of known parts: {0}")]
     BadEdit(String),
 }
+
+impl ServiceError {
+    /// The catalogue key of the text a page shows for this failure; the detail stays in
+    /// the log (the bridge).
+    pub fn key(&self) -> &'static str {
+        match self {
+            ServiceError::Store(_) => "ui.error.store",
+            ServiceError::Vfx(VfxError::NotFound { .. }) => "ui.error.gone",
+            ServiceError::Vfx(
+                VfxError::SchemaTooNew { .. }
+                | VfxError::SchemaTooOld { .. }
+                | VfxError::NoSchema
+                | VfxError::ZipTooBig
+                | VfxError::Yaml(_),
+            ) => "ui.error.save",
+            ServiceError::Yaml(_) => "ui.error.save",
+            _ => "ui.error.input",
+        }
+    }
+}

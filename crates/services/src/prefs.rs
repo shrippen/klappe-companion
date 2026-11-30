@@ -30,8 +30,9 @@ impl Theme {
     }
 }
 
-/// What the person chose for this device.
+/// What the person chose for this device. A key missing in the file keeps its default.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Prefs {
     pub theme: Theme,
     /// `de`, `en`, or empty for the device's language.

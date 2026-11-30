@@ -118,9 +118,22 @@ fn user_fields_are_added_edited_and_removed_with_their_values() {
     assert_eq!(got.label, Label::Text("ND-Filter".to_string()));
     assert_eq!(got.export_key, "filter.nd");
 
+    // Deleting hides the field and keeps its value; restoring brings both back.
     fx.sheet.remove_field(&field, at(STAMP_A)).unwrap();
     assert!(fx.sheet.template.field(&field).is_none());
-    assert!(!fx.sheet.take(take).unwrap().values.contains_key(&field));
+    assert!(fx.sheet.take(take).unwrap().values.contains_key(&field));
+    assert!(fx
+        .sheet
+        .template
+        .of_level(Level::Take)
+        .iter()
+        .all(|f| f.id != field));
+    fx.sheet.restore_field(&field, at(STAMP_A)).unwrap();
+    assert_eq!(
+        fx.sheet.take(take).unwrap().values.get(&field),
+        Some(&Value::Text("ND 0.6".to_string()))
+    );
+    assert!(fx.sheet.template.field(&field).is_some());
 }
 
 #[test]
@@ -274,36 +287,47 @@ fn deleting_a_day_takes_everything_of_it_along() {
         .remove(EntityKind::Day, fx.day, at(STAMP_A))
         .unwrap();
 
-    // The day stays in the list, hidden, and so do the answers; takes and splats are gone.
+    // Nothing is removed: the day, its takes and splats are marked deleted, hidden.
     assert_eq!(fx.sheet.live_days().len(), 1);
     assert_eq!(fx.sheet.days.len(), 2);
     assert!(fx.sheet.day(fx.day).is_err());
-    assert_eq!(fx.sheet.takes.len(), 1);
-    assert_eq!(fx.sheet.takes[0].id, kept);
-    assert!(fx.sheet.splats.is_empty());
+    assert_eq!(fx.sheet.takes.iter().filter(|t| !t.is_deleted()).count(), 1);
+    assert_eq!(fx.sheet.takes_of(other).next().unwrap().id, kept);
+    assert!(fx.sheet.splats.iter().all(|s| s.is_deleted()));
+    assert_eq!(fx.sheet.takes.len(), 2);
     assert_eq!(fx.sheet.setups.len(), 2);
-    assert!(fx.sheet.gone.contains_key(&fx.day));
+    assert!(fx
+        .sheet
+        .days
+        .iter()
+        .any(|d| d.id == fx.day && d.is_deleted()));
 }
 
 #[test]
-fn deleting_a_lens_clears_it_from_the_values() {
+fn a_deleted_lens_reads_as_empty_and_keeps_its_values_for_a_restore() {
     let (mut fx, take) = spec_sheet();
 
     fx.sheet
         .remove(EntityKind::Lens, fx.sirui, at(STAMP_A))
         .unwrap();
 
-    assert_eq!(fx.sheet.lenses.len(), 1);
-    assert!(!fx
-        .sheet
-        .take(take)
-        .unwrap()
-        .values
-        .contains_key(&id("lens")));
+    // Hidden, the value stays and reads as empty.
+    assert_eq!(fx.sheet.live_lenses().len(), 1);
+    assert!(fx.sheet.lens(fx.sirui).is_err());
+    let values = &fx.sheet.take(take).unwrap().values;
+    assert!(values.contains_key(&id("lens")));
+    let field = fx.sheet.template.field(&id("lens")).cloned().unwrap();
+    assert_eq!(fx.sheet.read(&field, values), None);
     assert_eq!(
         fx.sheet.lens(fx.nikkor).unwrap().spec.v.name,
         "Nikkor 35 mm"
     );
+
+    fx.sheet
+        .restore(EntityKind::Lens, fx.sirui, at(STAMP_A))
+        .unwrap();
+    let values = &fx.sheet.take(take).unwrap().values;
+    assert_eq!(fx.sheet.read(&field, values), Some(&Value::Lens(fx.sirui)));
 }
 
 #[test]

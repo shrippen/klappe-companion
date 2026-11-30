@@ -11,8 +11,11 @@ use crate::*;
 mod backup;
 mod edit;
 mod export;
+mod keys;
 mod merge;
+mod replicas;
 mod rules;
+mod trash;
 
 const STAMP_A: &str = "2026-12-03T21:30:00+01:00";
 const TAKE_TIME: &str = "2026-12-03T22:13:00+01:00";

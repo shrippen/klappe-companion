@@ -24,6 +24,7 @@ fn both_catalogues_have_the_same_keys() {
 
 /// The keys of the pages (`ui.*`) are the app's own; every other key is vfx's.
 const PAGE_PREFIX: &str = "ui.";
+const ERROR_PREFIX: &str = "ui.error.";
 const SHORT_SUFFIX: &str = ".short";
 
 #[test]
@@ -91,7 +92,12 @@ fn the_catalogue_holds_no_page_key_the_pages_do_not_use() {
     let used = page_keys();
     let de = Catalogue::new(Language::German).unwrap();
 
-    for key in de.keys().into_iter().filter(|k| k.starts_with(PAGE_PREFIX)) {
+    // The `ui.error.*` texts are named by `ServiceError::key`, not by a page.
+    let pages = de
+        .keys()
+        .into_iter()
+        .filter(|k| k.starts_with(PAGE_PREFIX) && !k.starts_with(ERROR_PREFIX));
+    for key in pages {
         let built = used
             .iter()
             .any(|u| u.ends_with('.') && key.starts_with(u.as_str()));

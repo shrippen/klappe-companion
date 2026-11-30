@@ -32,7 +32,9 @@ Item {
     onActiveChanged: refreshIfStale()
 
     function load() {
-        pane.view = pane.splatId !== "" ? Data.parse(Vfx.splatView(pane.splatId)) : null
+        // From the start page itself: this pane's own `splatId` follows it a moment later.
+        const id = pane.start.shownSplat
+        pane.view = id !== "" ? Data.parse(Vfx.splatView(id)) : null
         reminders.update(pane.view ? pane.view.fields : [])
     }
 
@@ -56,7 +58,7 @@ Item {
         Flickable {
             visible: pane.start.day !== null && pane.start.day.splats.length > 1
             Layout.fillWidth: true
-            implicitHeight: visible ? KanteStyle.unit(52) : 0
+            implicitHeight: visible ? KanteStyle.unit(60) : 0
             contentWidth: chips.implicitWidth
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -78,7 +80,7 @@ Item {
                         readonly property bool chosen: modelData.id === pane.splatId
 
                         implicitWidth: KanteStyle.unit(64)
-                        implicitHeight: KanteStyle.unit(40)
+                        implicitHeight: KanteStyle.unit(48)
                         color: chosen ? KanteStyle.primaryColor : KanteStyle.cardColor
                         edge: modelData.incomplete && !chosen ? KanteStyle.warningColor : "transparent"
                         accessibleName: modelData.label
@@ -110,42 +112,41 @@ Item {
                 width: parent.width - 2 * KanteStyle.unit(12)
                 spacing: KanteStyle.unit(6)
 
-                // The splat's slate and its time ("jetzt" sets it).
-                RowLayout {
-                    Layout.fillWidth: true
+                // The splat's slate, and its time with its date ("jetzt" sets both).
+                KanteCard {
                     Layout.topMargin: KanteStyle.unit(6)
-                    spacing: KanteStyle.unit(6)
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: KanteStyle.unit(54)
+                    barColor: KanteStyle.focusColor
 
-                    KanteCard {
-                        Layout.preferredWidth: KanteStyle.unit(140)
-                        Layout.preferredHeight: KanteStyle.unit(54)
-                        barColor: KanteStyle.focusColor
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: KanteStyle.unit(12)
 
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.margins: KanteStyle.unit(12)
+                        Text {
+                            text: pane.tr("ui.splat.one")
+                            color: KanteStyle.mutedTextColor
+                            font: KanteStyle.labelFont()
+                        }
+                        Text {
+                            id: label
 
-                            Text {
-                                text: pane.tr("ui.splat.one")
-                                color: KanteStyle.mutedTextColor
-                                font: KanteStyle.labelFont()
-                            }
-                            Text {
-                                id: label
-
-                                Layout.fillWidth: true
-                                text: pane.view ? pane.view.label : ""
-                                color: KanteStyle.focusColor
-                                font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 1.8)
-                            }
+                            Layout.fillWidth: true
+                            text: pane.view ? pane.view.label : ""
+                            color: KanteStyle.focusColor
+                            font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 1.8)
                         }
                     }
-
-                    TimeCell {
-                        Layout.fillWidth: true
-                        row: ({ label: pane.tr("ui.time"), value: pane.view ? pane.view.time : null })
-                        onCommit: value => Vfx.setSplatTime(pane.splatId, value ?? "")
-                    }
+                }
+                TimeCell {
+                    Layout.fillWidth: true
+                    owner: pane.splatId
+                    row: ({
+                        label: pane.tr("ui.time"),
+                        value: pane.view ? pane.view.time : null,
+                        default_date: pane.view ? pane.view.default_date : ""
+                    })
+                    onCommit: (value, owner) => Vfx.setSplatTime(owner, value ?? "")
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -153,13 +154,15 @@ Item {
 
                     TextCell {
                         Layout.fillWidth: true
+                        owner: pane.splatId
                         row: ({ label: pane.tr("ui.splat.room"), value: pane.view ? pane.view.room : "" })
-                        onCommit: value => Vfx.setSplatRoom(pane.splatId, value ?? "")
+                        onCommit: (value, owner) => Vfx.setSplatRoom(owner, value ?? "")
                     }
                     TextCell {
                         Layout.fillWidth: true
+                        owner: pane.splatId
                         row: ({ label: pane.tr("ui.splat.light"), value: pane.view ? pane.view.light : "" })
-                        onCommit: value => Vfx.setSplatLight(pane.splatId, value ?? "")
+                        onCommit: (value, owner) => Vfx.setSplatLight(owner, value ?? "")
                     }
                 }
                 Text {

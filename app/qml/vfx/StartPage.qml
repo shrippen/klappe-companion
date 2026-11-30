@@ -28,6 +28,7 @@ Kirigami.Page {
 
     // Calls inside `change` read the views once, when the last one is done.
     property int batch: 0
+    property bool refreshing: false
 
     function tr(key) {
         const language = Texts.language
@@ -57,6 +58,7 @@ Kirigami.Page {
         if (!Vfx.ready || start.batch > 0) {
             return
         }
+        start.refreshing = true
         const list = Data.parse(Vfx.dayList()) ?? []
         const id = start.pick(start.dayId, list)
         start.days = list
@@ -65,8 +67,27 @@ Kirigami.Page {
         for (const pane of start.panes) {
             pane.stale = true
         }
+        start.refreshing = false
         start.panes[start.tab].refreshIfStale()
     }
+
+    // Another take or splat was picked (a chip, a jump): what was typed is saved for the old one
+    // (leaving the field ends the edit), then the view is read again at once.
+    function reselect() {
+        if (start.refreshing || start.batch > 0) {
+            return
+        }
+        const typing = start.Window.window.activeFocusItem
+        if (typing) {
+            typing.focus = false
+        }
+        for (const pane of start.panes) {
+            pane.stale = true
+        }
+        start.panes[start.tab].refreshIfStale()
+    }
+    onShownTakeChanged: Qt.callLater(start.reselect)
+    onShownSplatChanged: Qt.callLater(start.reselect)
 
     // A tab opened: the take tab of a day without a take opens the sheet of its first (LF-02).
     function openTab(index) {
@@ -357,7 +378,7 @@ Kirigami.Page {
         const splats = start.day.splats
         if (index === 0 && takes.length > 0) {
             const s = takes[takes.length - 1].slate
-            return s.picture + "/" + s.setup + " T" + s.take
+            return Data.fill(start.tr("ui.slate"), [s.picture, s.setup, s.take])
         }
         if (index === 1 && splats.length > 0) {
             return splats[splats.length - 1].label

@@ -3,7 +3,7 @@
 //!
 //! ```text
 //! merge(a, b)  =  per id: union          per value: the later mark wins (Reg::join)
-//!                 gone: union, later mark   what `gone` lists is removed afterwards
+//!                 deleted: a value too      nothing is removed
 //! ```
 //! Neither side is changed and nothing is renumbered or rewritten: the join is commutative
 //! (`merge(a, b) == merge(b, a)`), idempotent and associative, which is why an old backup
@@ -36,6 +36,7 @@ impl Join for Day {
         Day {
             name: self.name.join(&other.name),
             date: self.date.join(&other.date),
+            deleted: self.deleted.join(&other.deleted),
             values: self.values.join(&other.values),
             ..self.clone()
         }
@@ -47,6 +48,7 @@ impl Join for Take {
         Take {
             slate: self.slate.join(&other.slate),
             time: self.time.join(&other.time),
+            deleted: self.deleted.join(&other.deleted),
             values: self.values.join(&other.values),
             ..self.clone()
         }
@@ -68,6 +70,7 @@ impl Join for Splat {
             room: self.room.join(&other.room),
             light: self.light.join(&other.light),
             time: self.time.join(&other.time),
+            deleted: self.deleted.join(&other.deleted),
             values: self.values.join(&other.values),
             ..self.clone()
         }
@@ -78,6 +81,7 @@ impl Join for Lens {
     fn join_with(&self, other: &Self) -> Self {
         Lens {
             spec: self.spec.join(&other.spec),
+            deleted: self.deleted.join(&other.deleted),
             ..self.clone()
         }
     }
@@ -130,24 +134,15 @@ fn join_field(a: &Field, b: &Field) -> Field {
         b.clone()
     };
     later.born = a.born.min(b.born);
+    later.deleted = a.deleted.join(&b.deleted);
 
     later
 }
 
-/// A user field's id as the id `gone` lists it by.
-fn gone_id(field: &FieldId) -> Option<Uuid> {
-    Uuid::parse_str(field.as_str()).ok()
-}
-
-/// The join of two sheets. Pure: neither is changed.
+/// The join of two sheets. Pure: neither is changed. Nothing is removed: a deleted entry is
+/// marked deleted, and its id stays taken.
 pub fn merge(a: &Sheet, b: &Sheet) -> Sheet {
-    let mut gone = a.gone.clone();
-    for (id, mark) in &b.gone {
-        let later = gone.get(id).map_or(*mark, |mine| *mine.max(mark));
-        gone.insert(*id, later);
-    }
-
-    let mut sheet = Sheet {
+    Sheet {
         schema: SCHEMA,
         project: a.project.join(&b.project),
         settings: a.settings.join(&b.settings),
@@ -157,29 +152,5 @@ pub fn merge(a: &Sheet, b: &Sheet) -> Sheet {
         takes: join_list(&a.takes, &b.takes),
         splats: join_list(&a.splats, &b.splats),
         setups: join_list(&a.setups, &b.setups),
-        gone,
-    };
-    sheet.drop_gone();
-
-    sheet
-}
-
-impl Sheet {
-    /// Removes what `gone` lists. Days and answers stay: a day is shown while something of
-    /// it is left, see `live_days`.
-    fn drop_gone(&mut self) {
-        let gone = std::mem::take(&mut self.gone);
-        let is_gone = |id: &Uuid| gone.contains_key(id);
-
-        self.lenses.retain(|l| !is_gone(&l.id));
-        self.takes.retain(|t| !is_gone(&t.id));
-        self.splats.retain(|s| !is_gone(&s.id));
-        self.template
-            .fields
-            .retain(|f| !gone_id(&f.id).is_some_and(|id| is_gone(&id)));
-        let field_gone = |f: &FieldId| gone_id(f).is_some_and(|id| is_gone(&id));
-        self.each_values(|values| values.retain_fields(|f| !field_gone(f)));
-
-        self.gone = gone;
     }
 }

@@ -432,7 +432,7 @@ fn json_holds_the_day_with_template_lenses_and_answers() {
 }
 
 #[test]
-fn json_has_no_marks_and_no_list_of_the_deleted() {
+fn json_has_no_marks_and_no_deletion_status() {
     let (mut fx, take) = spec_sheet();
     set(&mut fx.sheet, EntityKind::Take, take, "iso", Json::Null);
     fx.sheet
@@ -442,14 +442,14 @@ fn json_has_no_marks_and_no_list_of_the_deleted() {
     let text = day_json(&fx.sheet, fx.day).unwrap();
 
     // Marks read `<secs>-<n>-<device>`; none of the keys that hold them is there either.
-    for word in ["\"born\"", "\"at\"", "\"gone\"", "-00000001\""] {
+    for word in ["\"born\"", "\"at\"", "\"deleted\"", "-00000001\""] {
         assert!(!text.contains(word), "{word} in\n{text}");
     }
     let back: Json = serde_json::from_str(&text).unwrap();
     assert!(back["takes"][0]["values"].get("iso").is_none());
     // The backup is the one that has them, and restore reads only it.
     assert!(restore(&text).is_err());
-    assert!(backup_json(&fx.sheet).unwrap().contains("\"gone\""));
+    assert!(backup_json(&fx.sheet).unwrap().contains("\"deleted\""));
 }
 
 /// Entries of a stored ZIP, read back through the local headers.
@@ -670,4 +670,51 @@ fn a_key_a_loader_would_misread_is_quoted() {
 
     assert!(text.contains("\"no\":\n  \"1\": false\n"), "{text}");
     assert!(parse(&text)["no"]["1"] == Yaml::Bool(false));
+}
+
+#[test]
+fn the_shutter_is_stored_with_its_sign_and_a_point() {
+    let (mut fx, take) = spec_sheet();
+    let stored = |fx: &Fx| {
+        fx.sheet
+            .take(take)
+            .unwrap()
+            .values
+            .get(&id("shutter"))
+            .cloned()
+    };
+
+    for (typed, want) in [
+        ("180", "180°"),
+        ("172,8", "172.8°"),
+        ("172.8°", "172.8°"),
+        ("1/50", "1/50"),
+        (" 90 ", "90°"),
+        ("1/50 s", "1/50 s"),
+    ] {
+        set(
+            &mut fx.sheet,
+            EntityKind::Take,
+            take,
+            "shutter",
+            json!(typed),
+        );
+        assert_eq!(stored(&fx), Some(Value::Text(want.to_string())), "{typed}");
+    }
+    // Another text field keeps what was typed.
+    set(
+        &mut fx.sheet,
+        EntityKind::Take,
+        take,
+        "focus_start",
+        json!("2,4 m"),
+    );
+    let value = fx
+        .sheet
+        .take(take)
+        .unwrap()
+        .values
+        .get(&id("focus_start"))
+        .cloned();
+    assert_eq!(value, Some(Value::Text("2,4 m".to_string())));
 }

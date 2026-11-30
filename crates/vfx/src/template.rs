@@ -12,7 +12,7 @@
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::mark::Mark;
+use crate::mark::{Mark, Reg};
 use crate::value::Value;
 pub use crate::value::Values;
 
@@ -134,6 +134,9 @@ pub struct Field {
     pub born: Mark,
     /// Last edit of the field as a whole.
     pub at: Mark,
+    /// Deleted: hidden and reading as empty, the values stay (LF-63). Its own register, so a
+    /// deletion and an edit of another device both count.
+    pub deleted: Reg<Option<Mark>>,
 }
 
 /// The fields, kept sorted by id.
@@ -158,8 +161,11 @@ impl Kind {
 }
 
 impl Template {
+    /// A field that is not deleted.
     pub fn field(&self, id: &FieldId) -> Option<&Field> {
-        self.fields.iter().find(|f| &f.id == id)
+        self.fields
+            .iter()
+            .find(|f| &f.id == id && f.deleted.v.is_none())
     }
 
     /// Puts the fields in their stored order, by id.
@@ -167,9 +173,13 @@ impl Template {
         self.fields.sort_by(|a, b| a.id.cmp(&b.id));
     }
 
-    /// Fields of a level in their order, switched off ones included.
+    /// Fields of a level in their order, switched off ones included, deleted ones not.
     pub fn of_level(&self, level: Level) -> Vec<&Field> {
-        let mut out: Vec<&Field> = self.fields.iter().filter(|f| f.level == level).collect();
+        let mut out: Vec<&Field> = self
+            .fields
+            .iter()
+            .filter(|f| f.level == level && f.deleted.v.is_none())
+            .collect();
         out.sort_by(|a, b| (a.order, a.born, &a.id).cmp(&(b.order, b.born, &b.id)));
 
         out
@@ -212,9 +222,14 @@ impl Template {
         values.get(condition) == Some(&Value::Bool(true))
     }
 
-    /// All fields, the earliest born first: the order of the key clash rule.
+    /// All fields that are not deleted, the earliest born first: the order of the key clash
+    /// rule.
     pub(crate) fn by_birth(&self) -> Vec<&Field> {
-        let mut out: Vec<&Field> = self.fields.iter().collect();
+        let mut out: Vec<&Field> = self
+            .fields
+            .iter()
+            .filter(|f| f.deleted.v.is_none())
+            .collect();
         out.sort_by(|a, b| (a.born, &a.id).cmp(&(b.born, &b.id)));
 
         out

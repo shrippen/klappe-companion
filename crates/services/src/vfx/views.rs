@@ -45,6 +45,8 @@ pub struct FieldRow {
     pub short: Option<String>,
     pub kind: KindView,
     pub value: Option<Value>,
+    /// A time field only: the date it starts with while it has no time (`YYYY-MM-DD`).
+    pub default_date: Option<String>,
     /// Differs from the previous take (LF-12).
     pub changed: bool,
     /// Required and empty, or an unticked reminder.
@@ -126,6 +128,8 @@ pub struct SplatView {
     pub room: String,
     pub light: String,
     pub time: Option<String>,
+    /// The date the splat's time starts with while it has none (`YYYY-MM-DD`).
+    pub default_date: String,
     pub fields: Vec<FieldRow>,
     pub incomplete: bool,
 }

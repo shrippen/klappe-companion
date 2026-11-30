@@ -8,13 +8,11 @@
 //!  ├─ takes     Take (day_id)           slate, time, values (Level::Take)
 //!  ├─ setups    SetupAnswers (day_id)   picture + setup, values (Level::NewSetup)
 //!  ├─ splats    Splat (day_id)          S<n>, room, light, values (Level::Splat)
-//!  └─ gone      ids deleted, with the mark of the deletion
+//!  (every entity and field: deleted, a register; deleted entries are hidden, not removed)
 //! ```
 //! Every value that two devices can change is a `Reg`: the value and the mark of its last
 //! change, so `merge` can join two copies (LF-61). Field names are English snake_case in the
 //! stored YAML (the app's own data).
-
-use std::collections::BTreeMap;
 
 use jiff::civil::{time, Date, Time};
 use serde::{Deserialize, Serialize};
@@ -30,9 +28,6 @@ pub const SCHEMA: u32 = 3;
 /// Version written into `take.yaml`, `splat.yaml`, `drehtag.yaml` and `datenblatt.json`.
 pub const EXPORT_SCHEMA: u32 = 2;
 
-/// Seed of the ids of shooting days: the same name gives the same id on every device.
-const DAY_NAMESPACE: Uuid = Uuid::from_u128(0x6b6c_6170_7065_2d76_6678_2d64_6179_7331);
-
 const DEFAULT_SCAN_GAP_H: f64 = 2.0;
 const DEFAULT_DAY_START_H: i8 = 6;
 const DEFAULT_DAY_END_H: i8 = 20;
@@ -43,6 +38,23 @@ pub trait Entity {
 
     /// The mark of the entity's creation.
     fn born(&self) -> Mark;
+
+    /// The mark of the deletion, `None` for an entry that is not deleted. A deleted entry is
+    /// hidden, not removed (LF-63).
+    fn deleted(&self) -> Option<Mark>;
+
+    fn is_deleted(&self) -> bool {
+        self.deleted().is_some()
+    }
+}
+
+/// Whether an entry is deleted: the mark of the deletion, or `None`. Deleting and restoring
+/// are changes with a mark like any other, the later wins.
+pub type Deleted = Reg<Option<Mark>>;
+
+/// An entity that can be deleted and restored.
+pub trait Deletable: Entity {
+    fn deleted_reg(&mut self) -> &mut Deleted;
 }
 
 /// The whole document (LF-01).
@@ -57,9 +69,6 @@ pub struct Sheet {
     pub takes: Vec<Take>,
     pub splats: Vec<Splat>,
     pub setups: Vec<SetupAnswers>,
-    /// Deleted takes, splats, lenses, user fields and days, each with the mark of its
-    /// deletion. A merge removes what is listed here.
-    pub gone: BTreeMap<Uuid, Mark>,
 }
 
 impl Sheet {
@@ -74,7 +83,6 @@ impl Sheet {
             takes: Vec::new(),
             splats: Vec::new(),
             setups: Vec::new(),
-            gone: BTreeMap::new(),
         }
     }
 }
@@ -110,8 +118,7 @@ impl Default for Settings {
     }
 }
 
-/// Drehtag. Its id comes from its name (`Day::make_id`), so the same day made on two
-/// devices is one day.
+/// Drehtag. Its id is random: the same name made on two devices is two days (LF-05).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Day {
     pub id: Uuid,
@@ -120,13 +127,7 @@ pub struct Day {
     pub name: Reg<String>,
     pub date: Reg<Date>,
     pub values: Values,
-}
-
-impl Day {
-    /// The id of the `n`-th day of this name (`n` is 0 unless the name is used twice).
-    pub fn make_id(name: &str, n: u32) -> Uuid {
-        Uuid::new_v5(&DAY_NAMESPACE, format!("{}\0{n}", name.trim()).as_bytes())
-    }
+    pub deleted: Deleted,
 }
 
 /// The slate (Klappe). Picture and setup are text: "12", "4A".
@@ -145,6 +146,7 @@ pub struct Take {
     pub slate: Reg<Slate>,
     pub time: Reg<Stamp>,
     pub values: Values,
+    pub deleted: Deleted,
 }
 
 /// The answers of the "new setup" level, shared by all takes of a day + picture + setup.
@@ -176,6 +178,7 @@ pub struct Splat {
     pub light: Reg<String>,
     pub time: Reg<Option<Stamp>>,
     pub values: Values,
+    pub deleted: Deleted,
 }
 
 impl Splat {
@@ -238,10 +241,11 @@ pub struct Lens {
     pub id: Uuid,
     pub born: Mark,
     pub spec: Reg<LensSpec>,
+    pub deleted: Deleted,
 }
 
 macro_rules! entity {
-    ($($kind:ty),*) => {$(
+    ($($kind:ty => $deleted:ident),*) => {$(
         impl Entity for $kind {
             fn id(&self) -> Uuid {
                 self.id
@@ -250,8 +254,30 @@ macro_rules! entity {
             fn born(&self) -> Mark {
                 self.born
             }
+
+            fn deleted(&self) -> Option<Mark> {
+                entity!(@deleted self, $deleted)
+            }
+        }
+    )*};
+    (@deleted $this:ident, yes) => {
+        $this.deleted.v
+    };
+    (@deleted $this:ident, no) => {
+        None
+    };
+}
+
+entity!(Day => yes, Take => yes, Splat => yes, Lens => yes, SetupAnswers => no);
+
+macro_rules! deletable {
+    ($($kind:ty),*) => {$(
+        impl Deletable for $kind {
+            fn deleted_reg(&mut self) -> &mut Deleted {
+                &mut self.deleted
+            }
         }
     )*};
 }
 
-entity!(Day, Take, Splat, SetupAnswers, Lens);
+deletable!(Day, Take, Splat, Lens);

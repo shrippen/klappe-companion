@@ -77,6 +77,7 @@ qt_add_qml_module(companion
         qml/vfx/TemplatePage.qml
         qml/vfx/TextCell.qml
         qml/vfx/TimeCell.qml
+        qml/vfx/TimeDialog.qml
         qml/vfx/VfxPage.qml
         qml/vfx/YesNoCell.qml
         qml/vfx/data.js)

@@ -71,6 +71,7 @@ impl Sheet {
             slate: Reg::new(slate, now.mark),
             time: Reg::new(now.stamp, now.mark),
             values,
+            deleted: Reg::zero(None),
         };
         let id = take.id;
         self.takes.push(take);

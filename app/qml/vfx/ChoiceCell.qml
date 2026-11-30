@@ -35,7 +35,7 @@ ColumnLayout {
                 required property var modelData
                 readonly property bool chosen: cell.row.value === modelData.value
 
-                implicitHeight: KanteStyle.unit(44)
+                implicitHeight: KanteStyle.unit(48)
                 implicitWidth: label.implicitWidth + KanteStyle.unit(28)
                 color: chosen ? KanteStyle.primaryColor : KanteStyle.cardColor
                 edge: !chosen && cell.row.changed ? KanteStyle.focusColor : "transparent"

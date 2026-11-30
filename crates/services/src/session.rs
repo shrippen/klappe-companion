@@ -53,7 +53,12 @@ impl Session {
 
         let device = device_id(&store)?;
         let high = sheet.high();
-        let prefs = store.load(prefs::DOC)?.unwrap_or_default();
+        // The person's choices are not worth a failed start: unreadable ones give the defaults.
+        let prefs = store.load(prefs::DOC).unwrap_or_else(|e| {
+            eprintln!("prefs.yaml unreadable, using the defaults: {e}");
+            None
+        });
+        let prefs = prefs.unwrap_or_default();
 
         Ok(Self {
             store,

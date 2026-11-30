@@ -33,6 +33,8 @@ Bausteine, Schichten und wohin Neues gehört: `ARCHITECTURE.md`, nur dort.
   außerhalb von Tests; Fehler als eigene Fehlertypen je Crate.
 - Abhängigkeiten nur unter MIT, Apache-2.0, BSD, ISC, Zlib, Unlicense, CC0 (`deny.toml`);
   Qt und KDE Frameworks nur dynamisch. Neue Abhängigkeit nur mit Begründung im PR.
+- Schriften aus der Kante-Kopie (`app/qml/Kante/fonts/`) stehen unter SIL OFL 1.1 und gehen mit
+  ihrem Lizenztext ins Paket (Eigentümer 30.11.2026).
 - Texte der Oberfläche deutsch und englisch, nur über Schlüssel im Katalog.
 - Temporäre Dateien und Build-Ordner unter `~/.cache/claude/klappe-companion/`.
 
@@ -48,4 +50,4 @@ Bausteine, Schichten und wohin Neues gehört: `ARCHITECTURE.md`, nur dort.
 ## Repository
 - CI: `.github/workflows/ci.yml` auf dem GitHub-Spiegel meldet `github / test` an Gitea; der
   Merge wartet auf diesen Status. Das APK baut nur lokal (`scripts/build-android.sh`).
-- PR-Agent: `.gitea/workflows/pr-agent.yml` (zurzeit pausiert, Skill `pr-review`).
+- PR-Agent: `.gitea/workflows/pr-agent.yml`, Einstellungen in `.gitea/pr-agent/` (Skill `pr-review`).

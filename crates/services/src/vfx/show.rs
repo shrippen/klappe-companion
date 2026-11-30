@@ -1,7 +1,8 @@
 //! Views: the sheet turned into data ready to show, texts resolved.
 
 use companion_vfx::{
-    EntityKind, Field, FieldId, Gap, GapKind, Kind, Label, Level, Slate, Target, Values,
+    default_date, Date, EntityKind, Field, FieldId, Gap, GapKind, Kind, Label, Level, Slate, Stamp,
+    Target, Values,
 };
 use uuid::Uuid;
 
@@ -72,8 +73,8 @@ impl Session {
             Kind::Lens => {
                 view.lenses = self
                     .sheet()
-                    .lenses
-                    .iter()
+                    .live_lenses()
+                    .into_iter()
                     .map(|l| LensItem {
                         id: l.id,
                         name: l.spec.v.name.clone(),
@@ -86,13 +87,22 @@ impl Session {
         view
     }
 
-    fn row(&self, field: &Field, values: &Values, changed: &[FieldId], gaps: &[Gap]) -> FieldRow {
+    fn row(
+        &self,
+        field: &Field,
+        values: &Values,
+        marks: (&[FieldId], &[Gap]),
+        date: Date,
+    ) -> FieldRow {
+        let (changed, gaps) = marks;
+
         FieldRow {
             id: field.id.0.clone(),
             label: self.label_text(&field.label),
             short: self.short_text(&field.label),
             kind: self.kind_view(&field.kind),
             value: self.sheet().read(field, values).map(|v| v.to_json()),
+            default_date: (field.kind == Kind::Time).then(|| date.to_string()),
             changed: changed.contains(&field.id),
             gap: gap_on(gaps, &field.id),
             required: field.required,
@@ -104,15 +114,15 @@ impl Session {
         &self,
         level: Level,
         values: &Values,
-        changed: &[FieldId],
-        gaps: &[Gap],
+        marks: (&[FieldId], &[Gap]),
+        date: Date,
     ) -> Vec<FieldRow> {
         let template = &self.sheet().template;
 
         template
             .visible(level, values)
             .into_iter()
-            .map(|f| self.row(f, values, changed, gaps))
+            .map(|f| self.row(f, values, marks, date))
             .collect()
     }
 
@@ -176,7 +186,9 @@ impl Session {
         let values = &self.sheet().day(day)?.values;
         let gaps = self.sheet().gaps(Target::Day(day))?;
 
-        Ok(self.rows(Level::Day, values, &[], &gaps))
+        let date = self.default_on(None, self.sheet().day(day)?.date.v);
+
+        Ok(self.rows(Level::Day, values, (&[], &gaps), date))
     }
 
     pub fn take_view(&self, id: Uuid) -> Result<TakeView, ServiceError> {
@@ -186,6 +198,9 @@ impl Session {
         let empty = Values::new();
         let setup_values = answers.map_or(&empty, |s| &s.values);
 
+        let day = sheet.day(take.day_id)?.date.v;
+        let take_date = self.default_on(Some(&take.time.v), day);
+        let day_date = self.default_on(None, day);
         let changed = sheet.changed_fields(id)?;
         let gaps = sheet.gaps(Target::Take(id))?;
         let mut warnings: Vec<String> = sheet
@@ -204,8 +219,8 @@ impl Session {
             time: take.time.v.to_string(),
             previous: sheet.previous_take(id)?.map(|t| t.id),
             setup_id: answers.map(|s| s.id),
-            fields: self.rows(Level::Take, &take.values, &changed, &gaps),
-            setup_fields: self.rows(Level::NewSetup, setup_values, &[], &gaps),
+            fields: self.rows(Level::Take, &take.values, (&changed, &gaps), take_date),
+            setup_fields: self.rows(Level::NewSetup, setup_values, (&[], &gaps), day_date),
             incomplete: !gaps.is_empty(),
             warnings,
         })
@@ -220,7 +235,7 @@ impl Session {
             take_id: Some(take_id),
             picture: take.slate.v.picture.clone(),
             proposed: sheet.propose_setup(take_id)?,
-            fields: self.rows(Level::NewSetup, &Values::new(), &[], &[]),
+            fields: self.rows(Level::NewSetup, &Values::new(), (&[], &[]), self.today()),
             lens: self.lens_row(&take.values),
         })
     }
@@ -233,7 +248,7 @@ impl Session {
             take_id: None,
             picture: String::new(),
             proposed: FIRST_SETUP.to_string(),
-            fields: self.rows(Level::NewSetup, &Values::new(), &[], &[]),
+            fields: self.rows(Level::NewSetup, &Values::new(), (&[], &[]), self.today()),
             lens: self.lens_row(&Values::new()),
         })
     }
@@ -245,13 +260,24 @@ impl Session {
             .visible(Level::Take, values)
             .into_iter()
             .find(|f| f.kind == Kind::Lens)
-            .map(|f| self.row(f, values, &[], &[]))
+            .map(|f| self.row(f, values, (&[], &[]), self.today()))
+    }
+
+    /// The date a time input starts with (a rule of `vfx`); see `default_date`.
+    fn default_on(&self, own: Option<&Stamp>, day: Date) -> Date {
+        default_date(own, day, &self.now())
+    }
+
+    /// The date of the moment of the call: a take being made now.
+    fn today(&self) -> Date {
+        self.now().local().date()
     }
 
     pub fn splat_view(&self, id: Uuid) -> Result<SplatView, ServiceError> {
         let sheet = self.sheet();
         let splat = sheet.splat(id)?;
         let gaps = sheet.gaps(Target::Splat(id))?;
+        let date = self.default_on(splat.time.v.as_ref(), sheet.day(splat.day_id)?.date.v);
 
         Ok(SplatView {
             id,
@@ -260,7 +286,8 @@ impl Session {
             room: splat.room.v.clone(),
             light: splat.light.v.clone(),
             time: splat.time.v.map(|t| t.to_string()),
-            fields: self.rows(Level::Splat, &splat.values, &[], &gaps),
+            default_date: date.to_string(),
+            fields: self.rows(Level::Splat, &splat.values, (&[], &gaps), date),
             incomplete: !gaps.is_empty(),
         })
     }
@@ -381,8 +408,8 @@ impl Session {
 
     pub fn lens_list(&self) -> Vec<LensRow> {
         self.sheet()
-            .lenses
-            .iter()
+            .live_lenses()
+            .into_iter()
             .map(|l| LensRow {
                 id: l.id,
                 name: l.spec.v.name.clone(),

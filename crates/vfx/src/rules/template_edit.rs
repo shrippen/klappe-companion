@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use uuid::Uuid;
 
 use crate::error::VfxError;
-use crate::mark::Now;
+use crate::mark::{Now, Reg};
 use crate::model::Sheet;
 use crate::template::{Field, FieldId, Kind, Label, Level, Template};
 
@@ -208,6 +208,7 @@ impl Sheet {
             export_key: format!("feld_{short}"),
             born: now.mark,
             at: now.mark,
+            deleted: Reg::zero(None),
         };
         let id = field.id.clone();
 
@@ -254,14 +255,26 @@ impl Sheet {
         Ok(())
     }
 
-    /// Removes a user field with its values; a standard field can only be switched off.
-    /// The id goes to `gone`, so no merge brings the field back.
+    /// Deletes a user field: it is hidden, reads as empty and is not exported; its values stay
+    /// (LF-63). A standard field can only be switched off.
     pub fn remove_field(&mut self, id: &FieldId, now: Now) -> Result<(), VfxError> {
-        let gone = Uuid::parse_str(&id.0).map_err(|_| VfxError::StandardField(id.0.clone()))?;
+        if !id.is_user() {
+            return Err(VfxError::StandardField(id.0.clone()));
+        }
 
-        self.template.fields.retain(|f| &f.id != id);
-        self.gone.insert(gone, now.mark);
-        self.each_values(|values| values.retain_fields(|f| f != id));
+        if let Some(field) = self.template.fields.iter_mut().find(|f| &f.id == id) {
+            field.deleted = Reg::new(Some(now.mark), now.mark);
+        }
+
+        Ok(())
+    }
+
+    /// Takes a deleted user field back with all its values. Its key may clash now; then it
+    /// counts as switched off like any other clash.
+    pub fn restore_field(&mut self, id: &FieldId, now: Now) -> Result<(), VfxError> {
+        let field = self.template.fields.iter_mut().find(|f| &f.id == id);
+        let field = field.ok_or_else(|| VfxError::UnknownField(id.0.clone()))?;
+        field.deleted = Reg::new(None, now.mark);
 
         Ok(())
     }

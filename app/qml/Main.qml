@@ -91,8 +91,13 @@ Kirigami.ApplicationWindow {
 
     Connections {
         target: Vfx
-        function onErrorChanged() {
+        // Every failed command, also the same one again: the message shows once more.
+        function onFailed(key) {
             root.errorSeen = false
+        }
+        // The English detail is for the log only.
+        function onDetailChanged() {
+            console.warn("Vfx:", Vfx.detail)
         }
     }
 
@@ -138,7 +143,7 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // A failed call: a catalogued message, the bridge's English detail small below.
+    // A failed command: the catalogue text of its kind; the English detail goes to the log.
     footer: Item {
         visible: Vfx.error !== "" && !root.errorSeen
         implicitHeight: visible ? failure.implicitHeight : 0
@@ -150,8 +155,7 @@ Kirigami.ApplicationWindow {
             kind: KanteCallout.Kind.Danger
             autoHide: false
             dismissible: true
-            title: root.tr("ui.error.save")
-            text: Vfx.error
+            title: root.tr(Vfx.error)
             onDismissed: root.errorSeen = true
         }
     }

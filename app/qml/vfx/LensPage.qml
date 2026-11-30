@@ -51,7 +51,7 @@ VfxPage {
         }
         NumberCell {
             Layout.fillWidth: true
-            row: ({ label: page.tr("ui.lens.focal"), value: page.lens ? page.lens.focal_mm : null, kind: { unit: "mm" } })
+            row: ({ label: page.tr("ui.lens.focal"), value: page.lens ? page.lens.focal_mm : null, kind: { unit: page.tr("ui.unit.mm") } })
             onCommit: value => page.edit({ focal_mm: value })
         }
         ChoiceCell {
@@ -66,7 +66,7 @@ VfxPage {
         NumberCell {
             visible: page.lens !== null && page.lens.optics === "custom_squeeze"
             Layout.fillWidth: true
-            row: ({ label: page.tr("ui.lens.squeeze"), value: page.lens ? page.lens.squeeze : null, kind: { unit: "x" } })
+            row: ({ label: page.tr("ui.lens.squeeze"), value: page.lens ? page.lens.squeeze : null, kind: { unit: page.tr("ui.unit.x") } })
             onCommit: value => page.edit({ squeeze: value })
         }
         KanteButton {

@@ -128,9 +128,11 @@ fn two_devices_merge_each_into_the_other_and_hold_the_same_data() {
     let (mut a, mut b) = (open(&dir_a), open(&dir_b));
     assert_ne!(device_of(&dir_a), device_of(&dir_b));
 
-    // The same day made on both devices, takes and values apart, a splat each.
-    let (day_a, day_b) = (a.add_day("DT05").unwrap(), b.add_day("DT05").unwrap());
-    assert_eq!(day_a, day_b);
+    // One day, made on A and handed to B; then takes and values apart, a splat each.
+    let day_a = a.add_day("DT05").unwrap();
+    hand_over(&a, &dir_a, &dir_b, "first.json");
+    b.import("first.json", ImportMode::Merge).unwrap();
+    let day_b = day_a;
     let take_a = a.add_take(day_a, "12", "4", 1).unwrap();
     let take_b = b.add_take(day_b, "12", "4", 2).unwrap();
     set(&mut a, EntityKind::Take, take_a, "iso", json!(800));
