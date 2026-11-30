@@ -1,14 +1,15 @@
 //! Export of a day, backup of the whole sheet, and import of a backup.
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use companion_vfx::{backup_json, day_folder, day_zip, merge, restore};
+use companion_vfx::{backup_json, day_folder, day_zip, merge_projects, restore};
 use serde::Serialize;
 use uuid::Uuid;
 
 use super::views::OpenItem;
 use crate::error::ServiceError;
-use crate::session::Session;
+use crate::session::{Session, Stale};
 
 const ZIP_EXT: &str = "zip";
 const BACKUP_PREFIX: &str = "klappe-companion-backup-";
@@ -46,28 +47,31 @@ impl Session {
         })
     }
 
-    /// Writes all data as one JSON file into the outbox (LF-61).
+    /// Writes all projects as one JSON file into the outbox (LF-61).
     pub fn backup(&self) -> Result<PathBuf, ServiceError> {
-        let json = backup_json(self.sheet())?;
+        let json = backup_json(self.sheets())?;
         let date = self.now().local().date();
         let name = format!("{BACKUP_PREFIX}{date}.{BACKUP_EXT}");
 
         Ok(self.store().put_outbox(&name, json.as_bytes())?)
     }
 
-    /// Reads a backup the platform copied into the outbox: it replaces the sheet, or is
-    /// merged into it (LF-61). Gives the ids of the fields that count as switched off now
-    /// because their export key clashes with an earlier field's.
+    /// Reads a backup the platform copied into the outbox: it replaces all projects, or is
+    /// merged into them (LF-61). Gives the ids of the fields that count as switched off now,
+    /// in any project, because their export key clashes with an earlier field's.
     pub fn import(&mut self, file: &str, mode: ImportMode) -> Result<Vec<String>, ServiceError> {
         let bytes = self.store().read_outbox(file)?;
         let text = String::from_utf8(bytes).map_err(|_| ServiceError::NotText)?;
         let backup = restore(&text)?;
-        let next = match mode {
-            ImportMode::Replace => backup,
-            ImportMode::Merge => merge(self.sheet(), &backup),
+        let (next, stale) = match mode {
+            ImportMode::Replace => (backup, Stale::Remove),
+            ImportMode::Merge => (merge_projects(self.sheets(), &backup), Stale::Keep),
         };
-        let off = next.template.effective_off();
-        self.replace_sheet(next)?;
+        let off: BTreeSet<_> = next
+            .iter()
+            .flat_map(|s| s.template.effective_off())
+            .collect();
+        self.replace_sheets(next, stale)?;
 
         Ok(off.into_iter().map(|id| id.0).collect())
     }

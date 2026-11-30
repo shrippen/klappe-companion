@@ -3,9 +3,11 @@
 use core::pin::Pin;
 use std::error::Error;
 
+use companion_services::vfx::Added;
 use companion_services::{ServiceError, Session};
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
+use serde_json::json;
 use uuid::Uuid;
 
 use super::qobject::Vfx;
@@ -140,6 +142,18 @@ impl Vfx {
         let id = self.change(work);
 
         QString::from(id.map(|id| id.to_string()).unwrap_or_default().as_str())
+    }
+
+    /// A change that makes an entity of a name: `{"id": ..., "existing": bool}`, where
+    /// `existing` says the name was taken and nothing was made; empty on failure.
+    pub(super) fn name(
+        self: Pin<&mut Self>,
+        work: impl FnOnce(&mut Session) -> Outcome<Added>,
+    ) -> QString {
+        let added = self.change(work);
+        let json = added.map(|a| json!({ "id": a.id(), "existing": !a.is_new() }).to_string());
+
+        QString::from(json.unwrap_or_default().as_str())
     }
 
     /// A change without an answer.

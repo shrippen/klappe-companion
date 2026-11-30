@@ -97,7 +97,8 @@ A change that needs more places than listed is a finding for the audit.
 
 ## Known deviations
 
-- `vfx/` has no trash with undo, no projects and no joining (LF-05) yet; a deleted entry is only
-  hidden, and nothing purges it. Later PRs of Lastenheft 2.1 close this.
+- `vfx/` has no trash with undo and no joining (LF-05) yet; a deleted entry is only hidden,
+  nothing purges it, and "replace" on import drops the projects not in the backup instead of
+  putting them into the trash. Later PRs of Lastenheft 2.1 close this.
 - `services/` does not write into a Klappe project yet (`src/vfx/klappe.rs` and Klappe's
   crates as dependencies are missing).

@@ -47,6 +47,7 @@ qt_add_qml_module(companion
     QML_FILES
         qml/Main.qml
         qml/vfx/AboutPage.qml
+        qml/vfx/AddDialog.qml
         qml/vfx/BottomBar.qml
         qml/vfx/CheckCell.qml
         qml/vfx/ChoiceCell.qml
@@ -57,6 +58,7 @@ qt_add_qml_module(companion
         qml/vfx/FieldList.qml
         qml/vfx/FieldPage.qml
         qml/vfx/FieldsModel.qml
+        qml/vfx/HomePage.qml
         qml/vfx/ImportDialog.qml
         qml/vfx/LensCell.qml
         qml/vfx/LensList.qml
@@ -66,6 +68,7 @@ qt_add_qml_module(companion
         qml/vfx/NewSetupSheet.qml
         qml/vfx/NumberCell.qml
         qml/vfx/OpenPane.qml
+        qml/vfx/ProjectPage.qml
         qml/vfx/SectionCard.qml
         qml/vfx/SectionHead.qml
         qml/vfx/SettingsPage.qml

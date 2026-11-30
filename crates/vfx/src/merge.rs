@@ -139,11 +139,15 @@ fn join_field(a: &Field, b: &Field) -> Field {
     later
 }
 
-/// The join of two sheets. Pure: neither is changed. Nothing is removed: a deleted entry is
-/// marked deleted, and its id stays taken.
+/// The join of two copies of one project. Pure: neither is changed. Nothing is removed: a
+/// deleted entry is marked deleted, and its id stays taken. Copies of different projects
+/// (not meant) still join the same way on both sides: the earlier born gives id and `born`.
 pub fn merge(a: &Sheet, b: &Sheet) -> Sheet {
     Sheet {
         schema: SCHEMA,
+        id: a.id.min(b.id),
+        born: a.born.min(b.born),
+        deleted: a.deleted.join(&b.deleted),
         project: a.project.join(&b.project),
         settings: a.settings.join(&b.settings),
         template: join_template(&a.template, &b.template),
@@ -153,4 +157,22 @@ pub fn merge(a: &Sheet, b: &Sheet) -> Sheet {
         splats: join_list(&a.splats, &b.splats),
         setups: join_list(&a.setups, &b.setups),
     }
+}
+
+/// The join of two devices' lists of projects: a project in both is joined by `merge`, any
+/// other is kept. Same laws as `merge`; the result is in the order of `born`, then id.
+pub fn merge_projects(a: &[Sheet], b: &[Sheet]) -> Vec<Sheet> {
+    let mut by_id: BTreeMap<Uuid, Sheet> = a.iter().map(|s| (s.id, s.clone())).collect();
+    for other in b {
+        let joined = match by_id.get(&other.id) {
+            Some(mine) => merge(mine, other),
+            None => other.clone(),
+        };
+        by_id.insert(other.id, joined);
+    }
+
+    let mut out: Vec<Sheet> = by_id.into_values().collect();
+    out.sort_by_key(|s| (s.born, s.id));
+
+    out
 }

@@ -15,7 +15,7 @@ Kirigami.ApplicationWindow {
 
     // The modules: one entry each; its start page is shown when it is chosen.
     readonly property var modules: [
-        { title: "ui.vfx.title", page: "vfx/StartPage.qml" }
+        { title: "ui.vfx.title", page: "vfx/HomePage.qml" }
     ]
     // The device's choices; the bridge saves them (Vfx.setPrefs).
     property string theme: "dark"
@@ -39,9 +39,10 @@ Kirigami.ApplicationWindow {
         root.pageStack.pop(root.pageStack.get(0))
     }
 
-    // A backup is about to replace the data: the start page forgets what it showed.
+    // A backup is about to replace the data: the pages above the start page may show what is
+    // gone, so back to the start page.
     function resetData() {
-        startPage.reset()
+        root.pageStack.pop(root.pageStack.get(0))
     }
 
     // The language in use: the person's, else the device's if the app has it (else German).
@@ -63,9 +64,10 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // The first module's start page, made in place (a page pushed by url is made without a parent).
-    pageStack.initialPage: StartPage { id: startPage }
-    // The start page has no bar (its head is the day); the pages above it have theirs.
+    // The first module's start page (the projects), made in place (a page pushed by url is made
+    // without a parent).
+    pageStack.initialPage: HomePage { id: homePage }
+    // The start pages have no bar (their head is their own); the pages above them have theirs.
     pageStack.globalToolBar.style: pageStack.depth > 1 ? Kirigami.ApplicationHeaderStyle.Titles : Kirigami.ApplicationHeaderStyle.None
 
     title: "Klappe Companion"

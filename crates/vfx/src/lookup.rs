@@ -149,7 +149,12 @@ impl Sheet {
 
     /// The highest mark in the sheet: an edit's mark must be above it (`Mark::after`).
     pub fn high(&self) -> Mark {
-        let own = [self.project.at, self.settings.at];
+        let own = [
+            self.born,
+            self.deleted.at,
+            self.project.at,
+            self.settings.at,
+        ];
         let template = self
             .template
             .fields

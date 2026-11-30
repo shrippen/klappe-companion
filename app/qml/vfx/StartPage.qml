@@ -12,6 +12,8 @@ import "data.js" as Data
 Kirigami.Page {
     id: start
 
+    // The project the day belongs to (the current one); set by the page that opens the day.
+    property string projectId: ""
     // What the person chose; an id that is no longer there falls back to the newest.
     property string dayId: ""
     property string takeId: ""
@@ -114,14 +116,6 @@ Kirigami.Page {
         start.Kirigami.PageStack.push(Qt.resolvedUrl("DayPage.qml"), { start: start })
     }
 
-    // Before a backup replaces the data: forget the chosen ids, they may not exist after.
-    function reset() {
-        start.dayId = ""
-        start.takeId = ""
-        start.splatId = ""
-        start.tab = 0
-    }
-
     title: day ? day.name : tr("ui.vfx.title")
     padding: 0
     globalToolBarStyle: Kirigami.ApplicationHeaderStyle.None
@@ -145,19 +139,18 @@ Kirigami.Page {
     }
     Component.onCompleted: start.refresh()
 
-    NameDialog {
+    AddDialog {
         id: dayDialog
 
         label: start.tr("ui.day.name")
-        onChosen: name => {
+        add: name => Vfx.addDay(name)
+        onDone: id => {
+            Vfx.openDay(start.projectId, id)
             start.change(() => {
-                const id = Vfx.addDay(name)
-                if (id !== "") {
-                    start.dayId = id
-                    start.takeId = ""
-                    start.splatId = ""
-                    start.tab = 0
-                }
+                start.dayId = id
+                start.takeId = ""
+                start.splatId = ""
+                start.tab = 0
             })
             start.openTab(0)
         }
@@ -228,6 +221,20 @@ Kirigami.Page {
                     implicitWidth: KanteStyle.unit(48)
                     Layout.fillHeight: true
                     color: "transparent"
+                    accessibleName: start.tr("ui.back")
+                    onClicked: start.Kirigami.PageStack.pop()
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "‹"
+                        color: KanteStyle.textColor
+                        font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.8)
+                    }
+                }
+                CutButton {
+                    implicitWidth: KanteStyle.unit(48)
+                    Layout.fillHeight: true
+                    color: "transparent"
                     accessibleName: start.tr("ui.menu")
                     onClicked: start.Window.window.globalDrawer.open()
 
@@ -294,10 +301,7 @@ Kirigami.Page {
                 size: KanteButton.Size.Large
                 emphasis: KanteButton.Emphasis.Primary
                 text: start.tr("ui.day.add")
-                onClicked: {
-                    dayDialog.name = ""
-                    dayDialog.open()
-                }
+                onClicked: dayDialog.ask()
             }
         }
 

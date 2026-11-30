@@ -12,6 +12,7 @@ use crate::{Clock, Language, Session};
 
 mod catalogue;
 mod pages;
+mod projects;
 mod session;
 mod transfer;
 mod views;
@@ -31,10 +32,21 @@ fn at(text: &str) -> Stamp {
     text.parse().unwrap()
 }
 
-fn open_at(dir: &Path, now: &str) -> Session {
+/// The session on a folder, without a project (a fresh device).
+fn open_bare(dir: &Path, now: &str) -> Session {
     let clock = Box::new(Fixed(at(now)));
 
     Session::open(&dir.join("data"), &dir.join("out"), clock, Language::German).unwrap()
+}
+
+/// The session with one project; a reopen finds it and makes none.
+fn open_at(dir: &Path, now: &str) -> Session {
+    let mut session = open_bare(dir, now);
+    if session.sheets().is_empty() {
+        session.add_project("P").unwrap();
+    }
+
+    session
 }
 
 fn open(dir: &TempDir) -> Session {
@@ -44,10 +56,36 @@ fn open(dir: &TempDir) -> Session {
 /// A session with one day and one take 12 / 4 / 1.
 fn with_take(dir: &TempDir) -> (Session, Uuid, Uuid) {
     let mut session = open(dir);
-    let day = session.add_day("DT05").unwrap();
+    let day = session.add_day("DT05").unwrap().id();
     let take = session.add_take(day, "12", "4", 1).unwrap();
 
     (session, day, take)
+}
+
+/// The documents of the projects in a data folder, sorted.
+fn project_files(dir: &TempDir) -> Vec<std::path::PathBuf> {
+    let mut files: Vec<_> = std::fs::read_dir(dir.path().join("data"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| {
+            p.file_name()
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .starts_with("project-")
+        })
+        .collect();
+    files.sort();
+
+    files
+}
+
+/// The one project document of a folder.
+fn project_file(dir: &TempDir) -> std::path::PathBuf {
+    let files = project_files(dir);
+    assert_eq!(files.len(), 1, "{files:?}");
+
+    files[0].clone()
 }
 
 fn set(session: &mut Session, kind: EntityKind, id: Uuid, field: &str, value: serde_json::Value) {

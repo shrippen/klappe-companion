@@ -1,7 +1,7 @@
 //! Edits: each one changes the sheet through `vfx` and is saved before it returns.
 
 use companion_vfx::{
-    Date, EntityKind, FieldEdit, FieldId, Kind, LensEdit, Level, Now, Reg, Settings, Sheet,
+    Added, Date, EntityKind, FieldEdit, FieldId, Kind, LensEdit, Level, Now, Reg, Settings, Sheet,
     SplatEdit, Stamp, Time, VfxError,
 };
 use jiff::tz::Offset;
@@ -143,9 +143,16 @@ fn put_answers(
 }
 
 impl Session {
-    /// A new shooting day dated today.
-    pub fn add_day(&mut self, name: &str) -> Result<Uuid, ServiceError> {
-        self.edit(|sheet, now| Ok(sheet.add_day(name, now)))
+    /// A new shooting day dated today, now the day used last; or the day that already has
+    /// the name (LF-04), which is not opened.
+    pub fn add_day(&mut self, name: &str) -> Result<Added, ServiceError> {
+        let added = self.edit(|sheet, now| Ok(sheet.add_day(name, now)))?;
+        let Some(project) = self.current().filter(|_| added.is_new()) else {
+            return Ok(added);
+        };
+        self.note_use(project, Some(added.id()));
+
+        Ok(added)
     }
 
     /// Name and date (`2026-12-03` or `3.12.2026`) of a day.

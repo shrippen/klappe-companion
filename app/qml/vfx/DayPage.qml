@@ -22,19 +22,18 @@ VfxPage {
 
     FieldsModel { id: dayFields }
 
-    NameDialog {
+    AddDialog {
         id: adding
 
         label: page.tr("ui.day.name")
-        onChosen: name => {
+        add: name => Vfx.addDay(name)
+        onDone: id => {
+            Vfx.openDay(page.start.projectId, id)
             page.leave()
             page.start.change(() => {
-                const id = Vfx.addDay(name)
-                if (id !== "") {
-                    page.start.dayId = id
-                    page.start.takeId = ""
-                    page.start.splatId = ""
-                }
+                page.start.dayId = id
+                page.start.takeId = ""
+                page.start.splatId = ""
             })
             page.start.openTab(0)
         }
@@ -103,6 +102,7 @@ VfxPage {
                 color: current ? KanteStyle.tint2Color : KanteStyle.cardColor
                 accessibleName: modelData.name
                 onClicked: {
+                    Vfx.openDay(page.start.projectId, modelData.id)
                     page.start.change(() => {
                         page.start.dayId = modelData.id
                         page.start.takeId = ""
@@ -126,10 +126,7 @@ VfxPage {
             size: KanteButton.Size.Large
             emphasis: KanteButton.Emphasis.Primary
             text: "+ " + page.tr("ui.day.add")
-            onClicked: {
-                adding.name = ""
-                adding.open()
-            }
+            onClicked: adding.ask()
         }
         KanteButton {
             Layout.fillWidth: true

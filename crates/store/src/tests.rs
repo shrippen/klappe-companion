@@ -56,3 +56,20 @@ fn outbox_round_trip() {
     assert!(path.ends_with("out/export.zip"));
     assert_eq!(store.read_outbox("export.zip").unwrap(), b"PK");
 }
+
+#[test]
+fn names_lists_the_documents_with_a_prefix_sorted() {
+    let (dir, store) = store();
+    let doc = Doc {
+        name: "x".into(),
+        takes: 0,
+    };
+    for name in ["project-b", "project-a", "prefs", "projectless"] {
+        store.save(name, &doc).unwrap();
+    }
+    std::fs::write(dir.path().join("data/project-c.yaml.tmp"), "half").unwrap();
+    store.put_outbox("project-out.yaml", b"x").unwrap();
+
+    assert_eq!(store.names("project-").unwrap(), ["project-a", "project-b"]);
+    assert!(store.names("none").unwrap().is_empty());
+}

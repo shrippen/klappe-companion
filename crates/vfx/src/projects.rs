@@ -1,0 +1,70 @@
+//! The projects of a device: a list of sheets, the name rule (LF-04) and deleting a project
+//! (LF-63).
+//!
+//! ```text
+//! device = [Sheet, Sheet, ...]      one sheet per project, each with its own id
+//! same_name: trim, then compare without case ("DT05 " is "dt05")
+//! ```
+
+use uuid::Uuid;
+
+use crate::mark::{Now, Reg};
+use crate::model::{Day, Entity, Sheet};
+
+/// What a "new" with a name came to: a new entry, or the one that already has the name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Added {
+    New(Uuid),
+    Existing(Uuid),
+}
+
+impl Added {
+    pub fn id(self) -> Uuid {
+        match self {
+            Added::New(id) | Added::Existing(id) => id,
+        }
+    }
+
+    pub fn is_new(self) -> bool {
+        matches!(self, Added::New(_))
+    }
+}
+
+/// Two names are the same when they differ only in the spaces at the edge or in case
+/// (LF-04). The one comparison for days and projects.
+pub fn same_name(a: &str, b: &str) -> bool {
+    a.trim().to_lowercase() == b.trim().to_lowercase()
+}
+
+/// The shown project of this name among `sheets`.
+pub fn find_project<'a>(sheets: &'a [Sheet], name: &str) -> Option<&'a Sheet> {
+    sheets
+        .iter()
+        .find(|s| s.shown() && same_name(&s.project.v, name))
+}
+
+impl Sheet {
+    /// A project is shown while it is not deleted, and after a deletion while it holds a
+    /// day with entries the deleting device did not know (LF-61): deleting marks the days
+    /// it knew, so a day that is shown now came later.
+    pub fn shown(&self) -> bool {
+        !self.is_deleted() || !self.live_days().is_empty()
+    }
+
+    /// The shown day of this name.
+    pub fn find_day(&self, name: &str) -> Option<&Day> {
+        self.live_days()
+            .into_iter()
+            .find(|d| same_name(&d.name.v, name))
+    }
+
+    /// Deletes the project with its days and what they hold; nothing is removed (LF-63).
+    pub fn remove_project(&mut self, now: Now) {
+        let days: Vec<Uuid> = self.live_days().iter().map(|d| d.id).collect();
+        for day in days {
+            // A day listed as shown is found; its removal cannot fail.
+            let _ = self.remove(crate::EntityKind::Day, day, now);
+        }
+        self.deleted = Reg::new(Some(now.mark), now.mark);
+    }
+}

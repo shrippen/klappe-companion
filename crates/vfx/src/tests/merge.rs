@@ -48,10 +48,10 @@ fn review_3a_clearing_holds_between_devices() {
 fn review_2_clearing_after_a_backup_holds_when_the_backup_is_merged() {
     let (mut a, _, take) = base();
     a.put(30, EntityKind::Take, take, "iso", json!(800));
-    let backup = backup_json(&a.sheet).unwrap();
+    let backup = backup_json(&[a.sheet.clone()]).unwrap();
 
     a.put(100, EntityKind::Take, take, "iso", Json::Null);
-    let older = restore(&backup).unwrap();
+    let older = restore(&backup).unwrap().remove(0);
     let merged = join(&a.sheet, &older);
 
     assert_eq!(merged, a.sheet);
@@ -114,11 +114,12 @@ fn review_3b_both_devices_scan_s1_both_keep_it_and_the_export_agrees() {
 
 #[test]
 fn days_of_one_name_made_on_two_devices_stay_two_days() {
-    let mut a = Rep::new(1, Sheet::new("P"));
-    let mut b = Rep::new(2, Sheet::new("P"));
+    let origin = new_sheet("P");
+    let mut a = Rep::new(1, origin.clone());
+    let mut b = Rep::new(2, origin);
 
-    let day_a = a.edit(10, |s, now| s.add_day("DT05", now));
-    let day_b = b.edit(12, |s, now| s.add_day("DT05", now));
+    let day_a = a.edit(10, |s, now| s.add_day("DT05", now).id());
+    let day_b = b.edit(12, |s, now| s.add_day("DT05", now).id());
     let t_a1 = a.take(20, day_a, slate("1", "1", 1));
     let t_b1 = b.take(21, day_b, slate("1", "1", 2));
     let merged = join(&a.sheet, &b.sheet);
@@ -401,7 +402,7 @@ fn three() -> (Rep, Rep, Rep) {
     b.edit(106, |s, now| s.settings = Reg::new(scan, now.mark));
 
     c.edit(100, |s, now| s.remove(EntityKind::Take, take, now).unwrap());
-    let day_c = c.edit(101, |s, now| s.add_day("DT06", now));
+    let day_c = c.edit(101, |s, now| s.add_day("DT06", now).id());
     c.take(102, day_c, slate("1", "1", 1));
     c.edit(103, |s, now| {
         s.edit_lens(
@@ -458,11 +459,16 @@ fn an_older_state_of_any_replica_merged_again_changes_nothing() {
     for older in [&a, &b, &c] {
         assert_eq!(join(&merged, &older.sheet), merged);
         // As a backup file, too.
-        let backup = restore(&backup_json(&older.sheet).unwrap()).unwrap();
+        let backup = restore(&backup_json(std::slice::from_ref(&older.sheet)).unwrap())
+            .unwrap()
+            .remove(0);
         assert_eq!(join(&merged, &backup), merged);
     }
     // A backup is read back as it was written.
-    assert_eq!(restore(&backup_json(&merged).unwrap()).unwrap(), merged);
+    assert_eq!(
+        restore(&backup_json(std::slice::from_ref(&merged)).unwrap()).unwrap(),
+        [merged]
+    );
 }
 
 #[test]

@@ -7,6 +7,7 @@ use uuid::Uuid;
 use crate::error::VfxError;
 use crate::mark::{Now, Reg};
 use crate::model::{Day, Entity, Lens, LensSpec, Optics, Sheet, Splat};
+use crate::projects::Added;
 use crate::stamp::Stamp;
 use crate::template::Values;
 
@@ -40,13 +41,18 @@ pub struct LensEdit {
 }
 
 impl Sheet {
-    /// A new shooting day dated by `now`'s local date. Its id is random: a day of the same
-    /// name made on another device is another day (LF-05).
-    pub fn add_day(&mut self, name: &str, now: Now) -> Uuid {
+    /// A new shooting day dated by `now`'s local date, or the day that already has the name
+    /// (LF-04). Its id is random: a day of the same name made on another device is another
+    /// day (LF-05).
+    pub fn add_day(&mut self, name: &str, now: Now) -> Added {
+        if let Some(day) = self.find_day(name) {
+            return Added::Existing(day.id);
+        }
+
         let day = Day {
             id: Uuid::new_v4(),
             born: now.mark,
-            name: Reg::new(name.to_string(), now.mark),
+            name: Reg::new(name.trim().to_string(), now.mark),
             date: Reg::new(now.stamp.local().date(), now.mark),
             values: Values::new(),
             deleted: Reg::zero(None),
@@ -54,7 +60,7 @@ impl Sheet {
         let id = day.id;
         self.days.push(day);
 
-        id
+        Added::New(id)
     }
 
     /// Changes what differs from the stored name and date.

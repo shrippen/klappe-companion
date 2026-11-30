@@ -1,0 +1,66 @@
+import QtQuick
+import QtQuick.Controls as QQC2
+import Kante
+import Companion.Bridge
+import "data.js" as Data
+
+// "New" with a name (LF-04): asks for the name and calls `add`. A name that is taken is not made
+// again; the existing one is offered, and `done` gets its id when the person takes it.
+Item {
+    id: root
+
+    property string label: ""
+    // The call that makes it: a name to the JSON of the bridge (`{id, existing}`), "" on failure.
+    property var add: null
+    property string offered: ""
+    property string offeredName: ""
+
+    // The id of the new entry, or of the existing one the person chose.
+    signal done(string id)
+
+    function ask() {
+        naming.name = ""
+        naming.open()
+    }
+
+    function make(name) {
+        const made = Data.parse(root.add(name))
+        if (!made) {
+            return
+        }
+        if (!made.existing) {
+            root.done(made.id)
+            return
+        }
+        root.offered = made.id
+        root.offeredName = name
+        offer.open()
+    }
+
+    NameDialog {
+        id: naming
+
+        label: root.label
+        onChosen: name => root.make(name)
+    }
+    KanteDialog {
+        id: offer
+
+        parent: QQC2.Overlay.overlay
+        anchors.centerIn: parent
+        modal: true
+        size: KanteDialog.Size.Small
+        title: { Texts.language; return Texts.t("ui.open") }
+        standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
+        acceptText: { Texts.language; return Texts.t("ui.open") }
+        rejectText: { Texts.language; return Texts.t("ui.cancel") }
+        onAccepted: root.done(root.offered)
+
+        QQC2.Label {
+            width: parent.width
+            text: { Texts.language; return Data.fill(Texts.t("ui.name.taken"), [root.offeredName]) }
+            wrapMode: Text.Wrap
+            color: KanteStyle.textColor
+        }
+    }
+}

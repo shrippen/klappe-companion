@@ -147,7 +147,7 @@ fn a_field_patch_refuses_a_new_kind_for_a_standard_field() {
 fn the_first_setup_view_asks_for_picture_and_setup_of_a_day_without_takes() {
     let dir = TempDir::new().unwrap();
     let mut session = open(&dir);
-    let day = session.add_day("DT01").unwrap();
+    let day = session.add_day("DT01").unwrap().id();
 
     let view = session.first_setup_view(day).unwrap();
 
@@ -270,7 +270,7 @@ fn a_bad_answer_makes_no_take() {
 fn the_first_take_of_a_day_takes_its_answers_too() {
     let dir = TempDir::new().unwrap();
     let mut session = open(&dir);
-    let day = session.add_day("DT01").unwrap();
+    let day = session.add_day("DT01").unwrap().id();
 
     let made = session
         .open_first(day, "12", "1", &json!({"hdri": false}))

@@ -53,6 +53,9 @@ pub(crate) mod qobject {
 
         // Views: JSON of what a page shows, empty on failure.
         #[qinvokable]
+        #[cxx_name = "homeView"]
+        fn home_view(self: Pin<&mut Vfx>) -> QString;
+        #[qinvokable]
         #[cxx_name = "dayList"]
         fn day_list(self: Pin<&mut Vfx>) -> QString;
         #[qinvokable]
@@ -92,10 +95,16 @@ pub(crate) mod qobject {
         #[cxx_name = "prefsView"]
         fn prefs_view(self: Pin<&mut Vfx>) -> QString;
 
-        // Commands that make something: its id, empty on failure.
+        // Commands that make something named: `{"id", "existing"}` (the name was taken, nothing
+        // was made), empty on failure.
         #[qinvokable]
         #[cxx_name = "addDay"]
         fn add_day(self: Pin<&mut Vfx>, name: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "addProject"]
+        fn add_project(self: Pin<&mut Vfx>, name: &QString) -> QString;
+
+        // Commands that make something: its id, empty on failure.
         #[qinvokable]
         #[cxx_name = "firstTake"]
         fn first_take(
@@ -132,6 +141,18 @@ pub(crate) mod qobject {
         ) -> QString;
 
         // Commands that change something: true when it was saved.
+        #[qinvokable]
+        #[cxx_name = "renameProject"]
+        fn rename_project(self: Pin<&mut Vfx>, project_id: &QString, name: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "removeProject"]
+        fn remove_project(self: Pin<&mut Vfx>, project_id: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "openProject"]
+        fn open_project(self: Pin<&mut Vfx>, project_id: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "openDay"]
+        fn open_day(self: Pin<&mut Vfx>, project_id: &QString, day_id: &QString) -> bool;
         #[qinvokable]
         #[cxx_name = "editDay"]
         fn edit_day(self: Pin<&mut Vfx>, day_id: &QString, name: &QString, date: &QString) -> bool;
