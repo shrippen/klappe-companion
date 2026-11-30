@@ -162,7 +162,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   `1`; Pol (ohne Stärke). Ein Feld der Art Filter nimmt je Take keinen, einen oder mehrere Filter aus der
   Liste, jeden mit einer seiner Stärken (zwei Tipps: Filter, Stärke). „Keine Filter“ ist ein eigener
   Wert, verschieden von „nicht erfasst“. Das Feld wird wie andere übernommen (LF-11) und als geändert
-  markiert, wenn sich Filter oder Stärke ändern (LF-12). Einen Filter löschen fasst keine Werte an
+  markiert, wenn sich Filter oder Stärke ändern (LF-12); eine andere Reihenfolge derselben Filter ist
+  keine Änderung. Einen Filter löschen fasst keine Werte an
   (LF-63); beim Zusammenlegen zweier Projekte (LF-05) werden Filter gleichen Namens zu einem, mit den
   Stärken beider.
 - **LF-46 Muss** Vorschläge: ein Zahl- oder Textfeld kann eine Liste fester Werte anbieten, als Chips
@@ -278,8 +279,9 @@ Einstellung; Punkte im Schlüssel bilden die Verschachtelung.
   `fokus.*`, `filter`, `einstellung_neu.*`.
 - Ein Feld der Art Filter mit dem Exportschlüssel `K` schreibt eine Liste `K: [{name, staerke}]`,
   `staerke` als Text oder `null` (ohne Stärke); „keine Filter“ ist `[]`, nicht erfasst ist `null`.
-  In `takes.csv` steht es in einer Spalte als `ND 0.6; Pol`, „keine Filter“ als `-`, nicht erfasst
-  als leere Zelle.
+  In `takes.csv` steht es in einer Spalte als `ND=0.6|Pol` (Name `=` Stärke, Filter durch `|`
+  getrennt), „keine Filter“ als `-`, nicht erfasst als leere Zelle. Filternamen dürfen `=` und `|` nicht
+  enthalten und nicht `-` heißen.
 - Felder ohne Wert als `null`, jeder Text in Anführungszeichen, Zahlen mit Punkt, Zeitfelder wie
   `uhrzeit` als ISO 8601 mit Datum und Zeitzone.
 
@@ -388,7 +390,10 @@ sie dient dem Import (LF-61).
 - A benennt `DT05` in `DT04` um, B legt offline `DT05` an: nach dem Zusammenführen zwei Drehtage, `DT04`
   mit A's und `DT05` mit B's Takes, keine Meldung.
 - Take mit ND 0.6 und Pol, nächster Take übernimmt beide; ND auf 0.9 geändert ist markiert; `take.yaml`
-  enthält die Liste wie in 6.1; „keine Filter“ ergibt `filter: []`.
+  enthält die Liste wie in 6.1; „keine Filter“ ergibt `filter: []`, nicht erfasst `filter: null`; in
+  `takes.csv` stehen `ND=0.9|Pol`, `-` und eine leere Zelle. Einen Filter aus der Liste löschen: die
+  Takes behalten ihre Werte. Zwei Projekte mit „ND“ (0.3, 0.6) und „ND“ (0.9) zusammenlegen: ein „ND“
+  mit allen drei Stärken.
 - Ein Splat-Feld mit Schlüssel `uhrzeit` gilt als aus; eine Take-Notiz und eine Splat-Notiz `notiz`
   bleiben beide an.
 - Der ZIP-Export eines Drehtags ergibt die Struktur aus LF-60; jede `take.yaml` lässt sich mit PyYAML laden
