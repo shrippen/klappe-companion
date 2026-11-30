@@ -1,10 +1,10 @@
 # Lastenheft: VFX-Datenblatt (Modul der Klappe Companion, Android)
 
-Fassung 2.1 · Stand 30.11.2026 · Auftraggeber: VFX-Supervisor „Mythos Wartburg“ · Status: Entwurf, vom
+Fassung 2.2 · Stand 30.11.2026 · Auftraggeber: VFX-Supervisor „Mythos Wartburg“ · Status: Entwurf, vom
 Eigentümer zu bestätigen. Fassung 1 (Durchlauf, Clipnamen am Set) steht in der Git-Geschichte.
 Neu in 2.1 (Rückmeldung nach dem ersten Anschauen): Startseite mit Projekten, Zusammenlegen, Uhrzeit mit Datum, Bild mit Buchstaben,
 Vorschläge für Zahlenfelder, Fokus als Bereich, ZIP direkt teilen, Papierkorb und Rückgängig,
-flüssige Übergänge.
+flüssige Übergänge. Neu in 2.2: Filter je Take aus einer Filterliste des Projekts (LF-48).
 
 Entwürfe der Oberfläche: Leinwand „Klappe Companion – Eingabe am Set“
 (https://claude.ai/artifact/S3wqxHNGzxrjwR9DvWikYZ, privat), Reihe „Nach Rückmeldung“: A2 Take, A3 Neue
@@ -94,7 +94,7 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Zeitfelder) wird mit ihrem Datum eingegeben; das Datum ist vorausgefüllt (das eigene Datum des
   Eintrags, sonst das des Drehtags) und änderbar, „jetzt“ setzt beides. Die App rät kein Datum.
 - **LF-14 Muss** Standardfelder je Take (Standardvorlage, LF-42), alle mit „übernehmen“:
-  Muster drin (Haken), Osmo lief (Haken), Objektiv (aus der Objektivliste), ISO, Blende, FPS,
+  Muster drin (Haken), Osmo lief (Haken), Objektiv (aus der Objektivliste), Filter (LF-48), ISO, Blende, FPS,
   Shutter (Winkel oder Zeit), Farbtemperatur (K), Fokus von–bis (zwei Textfelder, `fokus.start` und `fokus.ende`, in einer Zeile), Fokusring (Gravur
   oder Band), Stativ (Haken), Kamerahöhe Objektivmitte (cm, nur wenn Stativ). Pflicht: Objektiv, Blende,
   ISO, FPS, Shutter, Farbtemperatur, Kamerahöhe (wenn sichtbar). Die Reihenfolge der Standardvorlage ist
@@ -139,7 +139,7 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   anzeigen, wenn ein Haken-Feld gesetzt ist), Exportschlüssel, Einheit (Zahl und Text), Tastatur (Ziffern
   oder Text), Vorschläge (LF-46).
 - **LF-41 Muss** Arten: Haken, Ja/Nein-Frage, Text, Zahl mit Einheit, Auswahl (feste Werte), Objektiv
-  (aus der Objektivliste), Uhrzeit.
+  (aus der Objektivliste), Filter (aus der Filterliste, LF-48), Uhrzeit.
 - **LF-42 Muss** Die Standardvorlage enthält die Felder aus LF-14, LF-20 und LF-31. Die Felder der
   Fassung 1 liegen als ausgeschaltete Felder bereit:
   - Take: Hero-Profil, Osmo-Profil (Text), Fokusring Ø und Strich (mm), Träger (Tape/Papier), Osmo fest
@@ -157,6 +157,14 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 - **LF-44 Muss** Objektivliste je Projekt: Name, Brennweite (mm), Optik (sphärisch, anamorph 1,33x,
   anamorph 2x, eigener Squeeze).
 - **LF-45 Soll** Feldvorlage und Objektivliste aus einem Klappe-Projekt laden.
+- **LF-48 Muss** Filterliste je Projekt, wie die Objektivliste: je Filter ein Name und seine Stärken
+  (Liste von Texten). Standard: ND `0.3` `0.6` `0.9` `1.2` `1.5` `1.8`; Black Pro-Mist `1/8` `1/4` `1/2`
+  `1`; Pol (ohne Stärke). Ein Feld der Art Filter nimmt je Take keinen, einen oder mehrere Filter aus der
+  Liste, jeden mit einer seiner Stärken (zwei Tipps: Filter, Stärke). „Keine Filter“ ist ein eigener
+  Wert, verschieden von „nicht erfasst“. Das Feld wird wie andere übernommen (LF-11) und als geändert
+  markiert, wenn sich Filter oder Stärke ändern (LF-12). Einen Filter löschen fasst keine Werte an
+  (LF-63); beim Zusammenlegen zweier Projekte (LF-05) werden Filter gleichen Namens zu einem, mit den
+  Stärken beider.
 - **LF-46 Muss** Vorschläge: ein Zahl- oder Textfeld kann eine Liste fester Werte anbieten, als Chips
   unter dem Feld, ein Tipp setzt den Wert; eigene Eingabe bleibt immer möglich. Ein Chip setzt den Wert
   genau wie eine Eingabe (dieselbe Prüfung, dasselbe gespeicherte Format). Zahlen und Shutter sind mit
@@ -268,6 +276,9 @@ Einstellung; Punkte im Schlüssel bilden die Verschachtelung.
 - Die Standardvorlage nimmt die Schlüssel der Fassung 1, wo es den Wert dort gab (`hero.iso`,
   `objektiv.blende`, `fokusring.art` …); neu sind `kamera.stativ`, `witness.lief`, `muster.drin`,
   `fokus.*`, `einstellung_neu.*`.
+- Ein Feld der Art Filter mit dem Exportschlüssel `K` schreibt eine Liste `K: [{name, staerke}]`,
+  `staerke` als Text oder `null` (ohne Stärke); „keine Filter“ ist `[]`, nicht erfasst ist `null`.
+  In `takes.csv` steht es in einer Spalte als `ND 0.6; Pol`.
 - Felder ohne Wert als `null`, jeder Text in Anführungszeichen, Zahlen mit Punkt, Zeitfelder wie
   `uhrzeit` als ISO 8601 mit Datum und Zeitzone.
 
@@ -288,6 +299,9 @@ objektiv:
   anamorph: true
   squeeze: 1.33
   blende: 2.8
+filter:
+  - {name: "ND", staerke: "0.6"}
+  - {name: "Pol", staerke: null}
 kamera:
   stativ: true
   hoehe_cm: 142                # nur bei Stativ, sonst null
@@ -372,6 +386,8 @@ sie dient dem Import (LF-61).
 - „Ersetzen“ und danach die früheren Daten aus dem Papierkorb zurückholen: alles wieder da.
 - A benennt `DT05` in `DT04` um, B legt offline `DT05` an: nach dem Zusammenführen zwei Drehtage, `DT04`
   mit A's und `DT05` mit B's Takes, keine Meldung.
+- Take mit ND 0.6 und Pol, nächster Take übernimmt beide; ND auf 0.9 geändert ist markiert; `take.yaml`
+  enthält die Liste wie in 6.1; „keine Filter“ ergibt `filter: []`.
 - Ein Splat-Feld mit Schlüssel `uhrzeit` gilt als aus; eine Take-Notiz und eine Splat-Notiz `notiz`
   bleiben beide an.
 - Der ZIP-Export eines Drehtags ergibt die Struktur aus LF-60; jede `take.yaml` lässt sich mit PyYAML laden
