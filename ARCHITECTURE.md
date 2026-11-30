@@ -25,6 +25,7 @@ the fields the project's template asks, and an export for the VFX pipeline. Such
 | `crates/vfx/` | The VFX data sheet without window, files or system: its data, the project's field template, its rules (next take and new setup carrying values over, what changed, completeness, the list of open points, warnings), the export formats as bytes (`take.yaml`, `splat.yaml`, `datenblatt.json`, `takes.csv`, the ZIP, later the PDF), backup and merge, joining entries of the same name (`joined/`: stored apart, read as one, edits written back), and reading older schema versions. |
 | `crates/store/` | The only block that reads or writes the app's own files: named YAML documents in the data folder, written atomically, and finished files in the outbox folder. Knows no module. |
 | Klappe's `klappe-model`, `klappe-store` | Klappe's project data and the only door to a Klappe project folder, used as they are (Git dependency on the Klappe repository), never copied. |
+| `app/tests/` | QML tests (Qt Quick Test, `scripts/qml-tests.sh`) of the shell and the pages, run offscreen against a test double of `Companion.Bridge` and `Companion.Platform` (QML singletons with neutral values, `app/tests/Companion/`). No logic of the app. |
 | `scripts/` | Build and sync scripts. |
 
 ## Layers
@@ -93,6 +94,7 @@ A change that needs more places than listed is a finding for the audit.
 | New thing the device must do (permission, sensor, system dialog) | `app/platform/` (the interface and one implementation per system); `app/android/` (manifest, Java helper); the call in the page. |
 | New module | A crate `crates/<module>/`; a folder each in `crates/services/src/`, `crates/bridge/src/` and `app/qml/`; its texts in `i18n/`; one entry in the module list of `Main.qml`; a row in this file. |
 | New component or colour | Kante first (its own repository), then `scripts/sync-kante.sh`; never in `app/qml/Kante`. |
+| Fix or rule that only shows in the running pages (speed of a push, scopes) | A test in `app/tests/`; a call the double lacks goes into `app/tests/Companion/`. |
 | New fact about the app itself (version, licences) | `crates/bridge/src/app_info.rs` and the shell. |
 
 ## Known deviations
