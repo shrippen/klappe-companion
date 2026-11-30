@@ -292,3 +292,60 @@ fn a_second_backup_in_the_same_minute_does_not_overwrite_the_first() {
     assert_eq!(std::fs::read_to_string(&first).unwrap(), "first");
     assert!(second.exists());
 }
+
+/// A device whose document of the backup's project is unreadable; returns its bytes.
+fn with_broken_twin() -> (TempDir, Session, &'static str, String) {
+    let from_dir = TempDir::new().unwrap();
+    let (from, _, _) = with_take(&from_dir);
+    let to_dir = TempDir::new().unwrap();
+    let broken = "schema: [unclosed";
+    let doc = format!("project-{}", from.sheet().id);
+    std::fs::create_dir_all(to_dir.path().join("data")).unwrap();
+    std::fs::write(
+        to_dir.path().join("data").join(format!("{doc}.yaml")),
+        broken,
+    )
+    .unwrap();
+    let to = open_bare(to_dir.path(), NOW);
+    assert_eq!(to.home_view().unreadable, std::slice::from_ref(&doc));
+    hand_over(&from, &from_dir, &to_dir, "in.json");
+
+    (to_dir, to, broken, doc)
+}
+
+#[test]
+fn an_import_keeps_the_unreadable_document_it_overwrites() {
+    for mode in [ImportMode::Merge, ImportMode::Replace] {
+        let (dir, mut session, broken, doc) = with_broken_twin();
+
+        session.import("in.json", mode).unwrap();
+
+        let kept = std::fs::read_dir(dir.path().join("data/auto"))
+            .unwrap()
+            .map(|e| e.unwrap())
+            .find(|e| {
+                let name = e.file_name().into_string().unwrap();
+                name.starts_with(&format!("unreadable-{doc}-")) && name.ends_with(".yaml")
+            })
+            .unwrap_or_else(|| panic!("{mode:?}: no copy"));
+        assert_eq!(std::fs::read_to_string(kept.path()).unwrap(), broken);
+        assert!(session.home_view().unreadable.is_empty());
+        assert_eq!(session.home_view().projects.len(), 1);
+    }
+}
+
+#[test]
+fn equal_zip_names_never_overwrite_each_other() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let mut paths = Vec::new();
+
+    for project in ["Film:A", "Film/A"] {
+        session.add_project(project).unwrap();
+        let day = session.add_day("DT05").unwrap().id();
+        paths.push(session.export_day(day).unwrap().path);
+    }
+
+    assert_ne!(paths[0], paths[1]);
+    assert!(paths[0].exists() && paths[1].exists());
+}

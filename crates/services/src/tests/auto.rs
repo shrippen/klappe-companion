@@ -76,3 +76,22 @@ fn a_replacing_import_keeps_the_data_it_replaces() {
         std::fs::read_to_string(dir.path().join("data/auto").join(names.last().unwrap())).unwrap();
     assert!(newest.contains("Neu"));
 }
+
+#[test]
+fn the_copy_just_written_is_never_the_one_rotated_out() {
+    let dir = TempDir::new().unwrap();
+    for day in 9..=16 {
+        drop(open_at(
+            dir.path(),
+            &format!("2026-12-{day:02}T08:00:00+01:00"),
+        ));
+    }
+
+    // The clock was set back: the new copy sorts before all others.
+    drop(open_at(dir.path(), "2026-12-01T08:00:00+01:00"));
+
+    let names = copies(&dir);
+    assert_eq!(names.len(), 7);
+    assert!(names[0].starts_with("auto-2026-12-01"));
+    assert!(names[1].starts_with("auto-2026-12-11"));
+}

@@ -158,6 +158,15 @@ impl Store {
         write_synced(&dir.join(file), bytes)
     }
 
+    /// Copies document `name` unchanged into `<data>/auto/` as `file`, so a later write of
+    /// the document loses nothing. The copy is synced before this returns.
+    pub fn copy_to_auto(&self, name: &str, file: &str) -> Result<(), StoreError> {
+        let path = self.doc_path(name)?;
+        let bytes = fs::read(&path).map_err(|source| io(&path, source))?;
+
+        self.put_auto(file, &bytes)
+    }
+
     /// The names of the safety copies, sorted; none if there never was one.
     pub fn auto_names(&self) -> Result<Vec<String>, StoreError> {
         let dir = self.data.join(AUTO_DIR);

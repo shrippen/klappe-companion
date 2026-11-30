@@ -62,7 +62,7 @@ the fields the project's template asks, and an export for the VFX pipeline. Such
   start. Only `klappe-store` touches a Klappe project folder. Module crates touch no file.
 - Safety copy: when the session opens (once a day) and before an import replaces the data,
   `services/` has `store/` write a backup into `<data>/auto/`; the newest 7 are kept. A project
-  document that cannot be read is skipped, left on disk as it is, and named on the home page.
+  document that cannot be read is skipped, kept as it is, and named on the home page; an import that brings that project first moves the file aside into `auto/`.
 - Every accepted input is saved by the session at once; there is no save step in any layer
   above it.
 - Module crates stand side by side and do not depend on each other or on Klappe's crates.

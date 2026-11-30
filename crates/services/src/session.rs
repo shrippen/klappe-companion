@@ -54,7 +54,8 @@ pub struct Session {
     clock: Box<dyn Clock>,
     catalogue: Catalogue,
     pub(crate) prefs: Prefs,
-    /// Names of the project documents that could not be read; they stay on disk untouched.
+    /// Names of the project documents that could not be read; kept on disk, copied aside
+    /// before a write replaces one.
     unreadable: Vec<String>,
 }
 
@@ -169,6 +170,7 @@ impl Session {
         sheets: Vec<Sheet>,
         stale: Stale,
     ) -> Result<(), ServiceError> {
+        self.keep_unreadable(sheets.iter().map(|s| s.id))?;
         for sheet in &sheets {
             if self.sheets.iter().find(|s| s.id == sheet.id) != Some(sheet) {
                 self.store.save(&doc_name(sheet.id), sheet)?;
@@ -198,6 +200,7 @@ impl Session {
 
     /// Adds a project made here and saves it.
     pub(crate) fn push_sheet(&mut self, sheet: Sheet, now: Now) -> Result<(), ServiceError> {
+        self.keep_unreadable(std::iter::once(sheet.id))?;
         self.store.save(&doc_name(sheet.id), &sheet)?;
         self.high = now.mark;
         self.sheets.push(sheet);
@@ -292,9 +295,35 @@ impl Session {
         }
     }
 
+    /// Before a write of the documents of `ids`: one that was skipped as unreadable is
+    /// copied unchanged into `auto/` first, then it counts as replaced. A failed copy
+    /// refuses the write.
+    fn keep_unreadable(&mut self, ids: impl Iterator<Item = Uuid>) -> Result<(), ServiceError> {
+        let at = self.clock.now().local();
+        for id in ids {
+            let name = doc_name(id);
+            if !self.unreadable.contains(&name) {
+                continue;
+            }
+
+            let file = format!(
+                "unreadable-{name}-{}-{:02}{:02}{:02}.yaml",
+                at.date(),
+                at.hour(),
+                at.minute(),
+                at.second()
+            );
+            self.store.copy_to_auto(&name, &file)?;
+            self.unreadable.retain(|n| *n != name);
+        }
+
+        Ok(())
+    }
+
     /// Saves the stored projects that differ from `next`, then takes it over. A write that
     /// fails leaves the memory as it was.
     fn commit(&mut self, next: Vec<Sheet>, now: Now) -> Result<(), ServiceError> {
+        self.keep_unreadable(next.iter().map(|s| s.id))?;
         for sheet in &next {
             if self.sheets.iter().find(|s| s.id == sheet.id) != Some(sheet) {
                 self.store.save(&doc_name(sheet.id), sheet)?;

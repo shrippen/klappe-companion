@@ -44,14 +44,14 @@ pub struct Export {
 }
 
 impl Session {
-    /// Writes the day's ZIP (LF-60) into the outbox as `<Projekt>_<Drehtag>.zip`.
+    /// Writes the day's ZIP (LF-60) into the outbox as `<Projekt>_<Drehtag>.zip`; a name in use gets `-2`, ...
     pub fn export_day(&self, day: Uuid) -> Result<Export, ServiceError> {
         let sheet = self.sheet();
         let bytes = day_zip(sheet, day)?;
         let name = day_zip_stem(&sheet.project.v, sheet.day(day)?);
         let path = self
             .store()
-            .put_outbox(&format!("{name}.{ZIP_EXT}"), &bytes)?;
+            .put_outbox_new(&format!("{name}.{ZIP_EXT}"), &bytes)?;
 
         Ok(Export {
             path,
@@ -85,6 +85,7 @@ impl Session {
         let at = self.now().local();
         let day = format!("{AUTO_PREFIX}{}", at.date());
         let mut names = self.store().auto_names()?;
+        names.retain(|n| n.starts_with(AUTO_PREFIX));
         if when == AutoCopy::Daily && names.iter().any(|n| n.starts_with(&day)) {
             return Ok(());
         }
@@ -98,13 +99,15 @@ impl Session {
         self.store()
             .put_auto(&name, backup_json(self.stored())?.as_bytes())?;
         if !names.contains(&name) {
-            names.push(name);
+            names.push(name.clone());
         }
 
-        // Names sort by date and time, so the oldest come first.
+        // Names sort by date and time, so the oldest come first. The copy just written
+        // stays even when a clock set back makes it the oldest.
         names.sort();
         let surplus = names.len().saturating_sub(AUTO_KEEP);
-        for old in &names[..surplus] {
+        let others = names.iter().filter(|n| **n != name);
+        for old in others.take(surplus) {
             self.store().remove_auto(old)?;
         }
 
