@@ -1,0 +1,132 @@
+//! The only block that touches the app's files (ARCHITECTURE.md).
+//!
+//! ```text
+//! <data>/<name>.yaml      documents, written atomically: <name>.yaml.tmp, fsync, rename
+//! <outbox>/<file>         finished exports and files picked for import
+//! ```
+//! Names are flat (`vfx`, `vfx-backup`); a name with a path separator is refused, so no
+//! caller can leave the two folders.
+
+use std::fs::{self, File};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use serde::de::DeserializeOwned;
+use serde::Serialize;
+
+const DOC_EXT: &str = "yaml";
+const TMP_EXT: &str = "yaml.tmp";
+
+/// What can go wrong reading or writing the app's files.
+#[derive(Debug, thiserror::Error)]
+pub enum StoreError {
+    #[error("invalid name {0:?}")]
+    Name(String),
+    #[error("file {path}: {source}")]
+    Io {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    #[error("document {path}: {source}")]
+    Yaml {
+        path: PathBuf,
+        source: serde_yaml_ng::Error,
+    },
+}
+
+/// The data folder and the outbox, given at start by the platform.
+#[derive(Debug, Clone)]
+pub struct Store {
+    data: PathBuf,
+    outbox: PathBuf,
+}
+
+impl Store {
+    /// Opens both folders, creating them if missing.
+    pub fn open(data: &Path, outbox: &Path) -> Result<Self, StoreError> {
+        for dir in [data, outbox] {
+            fs::create_dir_all(dir).map_err(|source| io(dir, source))?;
+        }
+        Ok(Self {
+            data: data.to_path_buf(),
+            outbox: outbox.to_path_buf(),
+        })
+    }
+
+    /// Reads document `name`; `None` if it was never written.
+    pub fn load<T: DeserializeOwned>(&self, name: &str) -> Result<Option<T>, StoreError> {
+        let path = self.doc_path(name)?;
+        let text = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(source) => return Err(io(&path, source)),
+        };
+
+        serde_yaml_ng::from_str(&text)
+            .map(Some)
+            .map_err(|source| StoreError::Yaml { path, source })
+    }
+
+    /// Writes document `name` so that a crash leaves the old or the new file, never half.
+    pub fn save<T: Serialize>(&self, name: &str, doc: &T) -> Result<(), StoreError> {
+        let path = self.doc_path(name)?;
+        let text = serde_yaml_ng::to_string(doc).map_err(|source| StoreError::Yaml {
+            path: path.clone(),
+            source,
+        })?;
+
+        let tmp = self.data.join(format!("{name}.{TMP_EXT}"));
+        write_synced(&tmp, text.as_bytes())?;
+        fs::rename(&tmp, &path).map_err(|source| io(&path, source))?;
+
+        // The rename itself is durable only once the folder is synced.
+        File::open(&self.data)
+            .and_then(|dir| dir.sync_all())
+            .map_err(|source| io(&self.data, source))
+    }
+
+    /// Writes a finished file into the outbox and returns its path for the platform.
+    pub fn put_outbox(&self, file: &str, bytes: &[u8]) -> Result<PathBuf, StoreError> {
+        check_name(file)?;
+        let path = self.outbox.join(file);
+        write_synced(&path, bytes)?;
+        Ok(path)
+    }
+
+    /// Reads a file the platform copied into the outbox (an import).
+    pub fn read_outbox(&self, file: &str) -> Result<Vec<u8>, StoreError> {
+        check_name(file)?;
+        let path = self.outbox.join(file);
+        fs::read(&path).map_err(|source| io(&path, source))
+    }
+
+    fn doc_path(&self, name: &str) -> Result<PathBuf, StoreError> {
+        check_name(name)?;
+        Ok(self.data.join(format!("{name}.{DOC_EXT}")))
+    }
+}
+
+fn check_name(name: &str) -> Result<(), StoreError> {
+    let bad = name.is_empty() || name.starts_with('.') || name.contains(['/', '\\']);
+    if bad {
+        return Err(StoreError::Name(name.to_owned()));
+    }
+    Ok(())
+}
+
+fn write_synced(path: &Path, bytes: &[u8]) -> Result<(), StoreError> {
+    let mut file = File::create(path).map_err(|source| io(path, source))?;
+    file.write_all(bytes)
+        .and_then(|()| file.sync_all())
+        .map_err(|source| io(path, source))
+}
+
+fn io(path: &Path, source: std::io::Error) -> StoreError {
+    StoreError::Io {
+        path: path.to_path_buf(),
+        source,
+    }
+}
+
+#[cfg(test)]
+mod tests;
