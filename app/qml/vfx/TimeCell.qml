@@ -7,16 +7,16 @@ import "data.js" as Data
 
 // A time with its date (LF-13, LF-30): the date (03.12.) with a step back and forth, the clock
 // (21:30), and "jetzt", which sets both. Nothing is guessed about the day: with no time yet the
-// date starts as `defaultDate` (the entity's own date, else the shooting day's) and the time is
-// saved when a clock is typed. An empty clock clears the time. The bridge takes
+// date starts as the row's `default_date` (the services decide it) and the time is saved when a
+// clock is typed. An empty clock clears the time. The bridge takes
 // "2026-12-03 21:30" or "now".
 CutButton {
     id: cell
 
     property var row: ({})
     property bool big: false
-    // "2026-12-03": the date shown while there is no time.
-    property string defaultDate: ""
+    // "2026-12-03": the date shown while there is no time, from the services.
+    readonly property string defaultDate: row.default_date ?? ""
     // Who the value is for, and who it was when the person began to type.
     property string owner: ""
     property string editOwner: ""
@@ -101,7 +101,7 @@ CutButton {
             Text {
                 Layout.preferredWidth: KanteStyle.unit(64)
                 horizontalAlignment: Text.AlignHCenter
-                text: Data.dayMonth(cell.date)
+                text: Data.dayMonth(cell.date, cell.tr("ui.date.day_month"))
                 color: KanteStyle.focusColor
                 font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
             }
@@ -126,6 +126,9 @@ CutButton {
 
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.minimumWidth: KanteStyle.unit(60)
+                leftPadding: 0
+                rightPadding: 0
                 horizontalAlignment: Text.AlignHCenter
                 background: null
                 color: invalid ? KanteStyle.negativeTextColor : KanteStyle.strongTextColor

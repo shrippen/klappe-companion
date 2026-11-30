@@ -69,9 +69,9 @@ function dateOf(stamp) {
     return stamp ? stamp.substring(0, 10) : ""
 }
 
-// "03.12." of "2026-12-03".
-function dayMonth(date) {
-    return date ? date.substring(8, 10) + "." + date.substring(5, 7) + "." : ""
+// "03.12." of "2026-12-03", in the order of `format` (the catalogue's "%1.%2." has day, month).
+function dayMonth(date, format) {
+    return date ? fill(format, [date.substring(8, 10), date.substring(5, 7)]) : ""
 }
 
 // The date n days before or after "2026-12-03".

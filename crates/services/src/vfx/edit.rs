@@ -196,7 +196,8 @@ impl Session {
         })
     }
 
-    /// The first take of a day, with its answers as `open_setup` takes them.
+    /// The first take of a day, with its answers as `open_setup` takes them; refused when the
+    /// day already has takes.
     pub fn open_first(
         &mut self,
         day: Uuid,
@@ -211,6 +212,10 @@ impl Session {
         };
 
         self.edit(|sheet, now| {
+            // The first take only: a later one is a new setup or the next take.
+            if sheet.takes_of(day).next().is_some() {
+                return Err(ServiceError::BadEdit("the day has takes".into()));
+            }
             let id = sheet.add_take(day, slate, now)?;
             put_answers(sheet, id, answers, now)?;
 

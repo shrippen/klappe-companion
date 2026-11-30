@@ -21,7 +21,7 @@ Item {
         return Texts.t(key)
     }
 
-    implicitHeight: big ? column.implicitHeight : KanteStyle.unit(52)
+    implicitHeight: big ? column.implicitHeight : KanteStyle.unit(48)
 
     function pick(value) {
         cell.commit(cell.answer === value ? null : value)
@@ -34,7 +34,7 @@ Item {
         required property string text
 
         Layout.fillWidth: true
-        Layout.preferredHeight: cell.big ? KanteStyle.unit(96) : KanteStyle.unit(52)
+        Layout.preferredHeight: cell.big ? KanteStyle.unit(96) : KanteStyle.unit(48)
         color: cell.answer === value ? (value ? KanteStyle.primaryColor : KanteStyle.tint2Color) : KanteStyle.cardColor
         accessibleName: text
         onClicked: cell.pick(value)

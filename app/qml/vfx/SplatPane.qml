@@ -16,8 +16,6 @@ Item {
     property bool stale: true
     property var view: null
     readonly property string splatId: start.shownSplat
-    // The date a time starts with: the splat's own time's, else the shooting day's.
-    readonly property string ownDate: view && view.time ? Data.dateOf(view.time) : (start.day ? start.day.date : "")
 
     function tr(key) {
         const language = Texts.language
@@ -143,8 +141,11 @@ Item {
                 TimeCell {
                     Layout.fillWidth: true
                     owner: pane.splatId
-                    defaultDate: pane.ownDate
-                    row: ({ label: pane.tr("ui.time"), value: pane.view ? pane.view.time : null })
+                    row: ({
+                        label: pane.tr("ui.time"),
+                        value: pane.view ? pane.view.time : null,
+                        default_date: pane.view ? pane.view.default_date : ""
+                    })
                     onCommit: (value, owner) => Vfx.setSplatTime(owner, value ?? "")
                 }
                 RowLayout {
@@ -175,7 +176,6 @@ Item {
                     fields: reminders
                     entityKind: "splat"
                     entityId: pane.splatId
-                    defaultDate: pane.ownDate
                     big: true
                 }
             }

@@ -35,7 +35,7 @@ CutButton {
         cell.commit(number, owner)
     }
 
-    implicitHeight: KanteStyle.unit(big ? 72 : 54)
+    implicitHeight: KanteStyle.unit(big ? 72 : 52)
     tappable: false
     edge: row.gap ? KanteStyle.warningColor : (row.changed ? KanteStyle.focusColor : "transparent")
     mark: row.changed ? "Δ" : ""

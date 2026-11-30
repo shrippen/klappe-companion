@@ -20,9 +20,6 @@ Item {
     property var view: null
     readonly property string takeId: start.shownTake
     readonly property int changedCount: countChanged()
-    // The dates a time field starts with: the take's own, the shooting day's.
-    readonly property string ownDate: view ? Data.dateOf(view.time) : ""
-    readonly property string dayDate: start.day ? start.day.date : ""
 
     // How a field is entered decides its group; the order inside a group is the template's.
     readonly property var groupOf: ({
@@ -105,7 +102,6 @@ Item {
         id: timeDialog
 
         row: ({ label: pane.tr("ui.time"), value: pane.view ? pane.view.time : null })
-        defaultDate: pane.ownDate
         owner: pane.view ? pane.view.id : ""
         onChanged: (value, owner) => {
             if (value) {
@@ -122,14 +118,14 @@ Item {
         // The slate (LF-10): picture and setup tap to edit, the take steps with − and +.
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: slate.implicitHeight + KanteStyle.unit(8)
+            implicitHeight: slate.implicitHeight + KanteStyle.unit(4)
             color: KanteStyle.sunkenColor
 
             KanteCard {
                 id: slate
 
                 anchors.fill: parent
-                anchors.margins: KanteStyle.unit(4)
+                anchors.margins: KanteStyle.unit(2)
                 barColor: KanteStyle.warningColor
                 implicitHeight: slateRow.implicitHeight + KanteStyle.unit(8)
 
@@ -241,14 +237,23 @@ Item {
             Layout.rightMargin: KanteStyle.unit(12)
             spacing: KanteStyle.unit(8)
 
-            Text {
-                text: pane.view ? Data.dayMonth(pane.ownDate) + " " + Data.clock(pane.view.time) : ""
-                color: KanteStyle.focusColor
-                font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
-                Accessible.name: pane.tr("ui.time")
+            // The take's time with its date: a tap opens the dialog to change it (48 dp, NF-04).
+            CutButton {
+                implicitHeight: KanteStyle.unit(48)
+                implicitWidth: timeText.implicitWidth + KanteStyle.unit(20)
+                color: KanteStyle.tint1Color
+                accessibleName: pane.tr("ui.time")
+                onClicked: timeDialog.open()
 
-                TapHandler {
-                    onTapped: timeDialog.open()
+                Text {
+                    id: timeText
+
+                    anchors.centerIn: parent
+                    text: pane.view
+                        ? Data.dayMonth(Data.dateOf(pane.view.time), pane.tr("ui.date.day_month")) + " " + Data.clock(pane.view.time)
+                        : ""
+                    color: KanteStyle.focusColor
+                    font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
                 }
             }
             Text {
@@ -329,14 +334,12 @@ Item {
                     fields: texts
                     entityKind: "take"
                     entityId: pane.takeId
-                    defaultDate: pane.ownDate
-                    columns: 2
+                                columns: 2
                 }
                 // The answers of the take's setup (HDRI), editable here too.
                 FieldList {
                     Layout.fillWidth: true
                     fields: setupFields
-                    defaultDate: pane.dayDate
                     entityKind: "setup"
                     entityId: pane.view && pane.view.setup_id ? pane.view.setup_id : ""
                 }

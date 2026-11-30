@@ -1,11 +1,11 @@
 //! What the pages need beyond the views: preferences, names and JSON edits, times typed
-//! as `HH:MM`, the sheet of a day's first take.
+//! with their dates, the sheet of a day's first take.
 
 use companion_vfx::Kind;
 
 use super::*;
 use crate::vfx::{entity_kind, field_kind, level, Level};
-use crate::{ServiceError, Theme};
+use crate::{ServiceError, Session, Theme};
 
 #[test]
 fn preferences_start_dark_and_survive_a_reopen() {
@@ -493,4 +493,90 @@ fn now_is_the_clock_and_a_splat_time_can_be_set_and_cleared() {
     );
     session.set_splat_time(splat, "").unwrap();
     assert_eq!(session.splat_view(splat).unwrap().time, None);
+}
+
+/// A session whose clock is at 00:35 on the 4th, the night after the shooting day 03.12.
+fn night_after(dir: &TempDir) -> (Session, Uuid, Uuid) {
+    let (session, day, take) = with_take(dir);
+    drop(session);
+
+    (open_at(dir.path(), "2026-12-04T00:35:00+01:00"), day, take)
+}
+
+fn default_of<'a>(rows: &'a [crate::vfx::FieldRow], id: &str) -> Option<&'a str> {
+    row(rows, id).default_date.as_deref()
+}
+
+#[test]
+fn a_time_on_the_new_setup_sheet_starts_with_the_date_of_now() {
+    let dir = TempDir::new().unwrap();
+    let (session, day, take) = with_take(&dir);
+    drop(session);
+    let mut night = open_at(dir.path(), "2026-12-04T00:35:00+01:00");
+    let field = night
+        .add_field(Level::NewSetup, "Zeit", field_kind("time").unwrap())
+        .unwrap();
+
+    let view = night.new_setup_view(take).unwrap();
+    assert_eq!(default_of(&view.fields, &field), Some("2026-12-04"));
+    let first = night.first_setup_view(day).unwrap();
+    assert_eq!(default_of(&first.fields, &field), Some("2026-12-04"));
+    assert_eq!(default_of(&view.fields, "hdri"), None);
+}
+
+#[test]
+fn a_time_field_of_a_take_starts_with_the_takes_date_and_its_answers_with_the_nights() {
+    let dir = TempDir::new().unwrap();
+    let (mut night, _, take) = night_after(&dir);
+    let take_field = night
+        .add_field(Level::Take, "Ende", field_kind("time").unwrap())
+        .unwrap();
+    let setup_field = night
+        .add_field(Level::NewSetup, "Zeit", field_kind("time").unwrap())
+        .unwrap();
+
+    let view = night.take_view(take).unwrap();
+
+    // The take is from 03.12. 21:30; the answers of its setup belong to the shooting night.
+    assert_eq!(default_of(&view.fields, &take_field), Some("2026-12-03"));
+    assert_eq!(
+        default_of(&view.setup_fields, &setup_field),
+        Some("2026-12-04")
+    );
+}
+
+#[test]
+fn a_time_field_of_a_day_and_the_time_of_a_splat_follow_the_rule() {
+    let dir = TempDir::new().unwrap();
+    let (mut night, day, _) = night_after(&dir);
+    let field = night
+        .add_field(Level::Day, "Ende", field_kind("time").unwrap())
+        .unwrap();
+    let splat = night.add_splat(day).unwrap();
+    night.set_splat_time(splat, "").unwrap();
+
+    assert_eq!(
+        default_of(&night.day_fields(day).unwrap(), &field),
+        Some("2026-12-04")
+    );
+    assert_eq!(night.splat_view(splat).unwrap().default_date, "2026-12-04");
+
+    night.set_splat_time(splat, "2026-12-03 20:00").unwrap();
+    assert_eq!(night.splat_view(splat).unwrap().default_date, "2026-12-03");
+
+    night.edit_day(day, "DT05", "2026-11-20").unwrap();
+    night.set_splat_time(splat, "").unwrap();
+    assert_eq!(night.splat_view(splat).unwrap().default_date, "2026-11-20");
+}
+
+#[test]
+fn the_first_take_of_a_day_is_refused_when_the_day_has_takes() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, _) = with_take(&dir);
+    let before = session.sheet().clone();
+
+    let made = session.open_first(day, "13", "1", &json!({}));
+
+    assert!(matches!(made, Err(ServiceError::BadEdit(_))), "{made:?}");
+    assert_eq!(session.sheet(), &before);
 }

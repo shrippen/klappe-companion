@@ -16,8 +16,6 @@ Flow {
     property int columns: 1
     // Large tap targets (reminders, the questions of a new setup).
     property bool big: false
-    // "2026-12-03": the date a time field starts with while it has no time.
-    property string defaultDate: ""
 
     signal edited(string field, var value)
 
@@ -78,12 +76,6 @@ Flow {
                     const target = owner ? owner : list.entityId
                     Vfx.setValue(list.entityKind, target, cell.row.id, JSON.stringify(value))
                 }
-            }
-            Binding {
-                target: loader.item
-                property: "defaultDate"
-                value: list.defaultDate
-                when: loader.item !== null && loader.item.defaultDate !== undefined
             }
             Binding {
                 target: loader.item

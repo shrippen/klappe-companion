@@ -82,7 +82,6 @@ VfxPage {
             fields: dayFields
             entityKind: "day"
             entityId: page.start.shownDay
-            defaultDate: page.day ? page.day.date : ""
         }
 
         KanteSectionLabel {
