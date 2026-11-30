@@ -341,6 +341,11 @@ impl Session {
         })
     }
 
+    /// The setup the sheet offers for the picture typed on it (a rule of `vfx`).
+    pub fn setup_proposal(&self, day: Uuid, picture: &str) -> Result<String, ServiceError> {
+        Ok(self.sheet().setup_in(day, picture)?)
+    }
+
     /// The take's lens field, for a quick change.
     fn lens_row(&self, values: &Values) -> Option<FieldRow> {
         self.sheet()
@@ -366,6 +371,11 @@ impl Session {
         let splat = sheet.splat(id)?;
         let gaps = sheet.gaps(Target::Splat(id))?;
         let date = self.default_on(splat.time.v.as_ref(), sheet.day(splat.day_id)?.date.v);
+        let twin = gaps.iter().any(|g| g.kind == GapKind::DuplicateSlate);
+        let warnings = twin
+            .then(|| self.text(GapKind::DUPLICATE_SLATE).to_string())
+            .into_iter()
+            .collect();
 
         Ok(SplatView {
             id,
@@ -377,6 +387,7 @@ impl Session {
             default_date: date.to_string(),
             fields: self.rows(Level::Splat, &splat.values, (&[], &gaps), date),
             incomplete: !gaps.is_empty(),
+            warnings,
         })
     }
 

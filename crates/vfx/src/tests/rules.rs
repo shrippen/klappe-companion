@@ -92,6 +92,48 @@ fn new_setup_starts_at_take_1_with_an_answers_record() {
 }
 
 #[test]
+fn new_setup_in_another_picture_restarts_the_take_number() {
+    let (mut fx, take) = spec_sheet();
+
+    let made = fx.sheet.new_setup_in(take, "13", "1", at(STAMP_A)).unwrap();
+
+    let made = fx.sheet.take(made).unwrap();
+    assert_eq!(made.slate.v, slate("13", "1", 1));
+    assert_eq!(fx.sheet.answers_of(made).unwrap().setup, "1");
+    assert!(fx
+        .sheet
+        .new_setup_in(take, "1 3", "1", at(STAMP_A))
+        .is_err());
+}
+
+#[test]
+fn the_setup_proposal_follows_the_picture() {
+    let (mut fx, _) = spec_sheet();
+    let day = fx.day;
+    fx.sheet
+        .add_take(day, slate("12", "9", 1), at(STAMP_A))
+        .unwrap();
+    fx.sheet
+        .add_take(day, slate("13", "2", 1), at(STAMP_A))
+        .unwrap();
+    fx.sheet
+        .add_take(day, slate("13", "x", 1), at(STAMP_A))
+        .unwrap();
+
+    // The highest in the picture plus one, not the last one made.
+    assert_eq!(fx.sheet.setup_in(day, "12").unwrap(), "10");
+    assert_eq!(fx.sheet.setup_in(day, "13").unwrap(), "3");
+    // A picture without a take, or none typed yet, starts at 1.
+    assert_eq!(fx.sheet.setup_in(day, "14").unwrap(), "1");
+    assert_eq!(fx.sheet.setup_in(day, "").unwrap(), "1");
+    // As typed: capitals and spaces do not matter.
+    fx.sheet
+        .add_take(day, slate("14A", "6", 1), at(STAMP_A))
+        .unwrap();
+    assert_eq!(fx.sheet.setup_in(day, " 14a ").unwrap(), "7");
+}
+
+#[test]
 fn the_setup_proposal_counts_numbers_only() {
     let mut fx = fixture();
     let numeric = fx

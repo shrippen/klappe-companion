@@ -65,11 +65,15 @@ Kirigami.ScrollablePage {
         page.Window.window.pages.open(page, name, props)
     }
 
-    // A kept page is shown again: its data is read again. A subclass resets its own state.
+    // A kept page is shown again: its data is read again, from the top. A subclass resets its
+    // own state.
     function reuse() {
         page.gone = false
         page.dirty = false
         page.reload()
+        if (page.flickable) {
+            page.flickable.contentY = -page.flickable.topMargin
+        }
     }
 
     // Closes the page first, so that nothing reads an entity that is about to go.
