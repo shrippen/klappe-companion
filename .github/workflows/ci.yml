@@ -119,24 +119,36 @@ jobs:
           code=$?
           test "$code" -eq 124
 
+  qml:
+    # QML tests (app/tests) against a test double of the bridge: no Rust, no build. Offscreen.
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      # actions/checkout runs on Node.
+      - name: Qt, Kirigami
+        run: pacman -Syu --noconfirm --needed nodejs qt6-base qt6-declarative qt6-svg kirigami noto-fonts
+      - uses: actions/checkout@v4
+      - run: scripts/qml-tests.sh
+
   # Also runs when a check failed or was cancelled, so Gitea never keeps a stale "pending".
   report:
-    needs: [pending, core, app]
+    needs: [pending, core, app, qml]
     if: always()
     timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
       - name: Report result to Gitea
         run: |
-          all="$CORE $APP"
-          if [ "$all" = "success success" ]; then
+          all="$CORE $APP $QML"
+          if [ "$all" = "success success success" ]; then
             state=success
           elif echo "$all" | grep -qw failure; then
             state=failure
           else
             state=error
           fi
-          desc="core $CORE, app $APP"
+          desc="core $CORE, app $APP, qml $QML"
           if [ -n "$STARTED" ]; then desc="$desc in $(( ($(date +%s) - STARTED) / 60 )) min"; fi
           # Retried: a lost result would leave "pending" and the merge waiting.
           curl -fsS --retry 10 --retry-delay 15 --retry-all-errors -X POST "$GITEA_STATUS" \
@@ -145,5 +157,6 @@ jobs:
         env:
           CORE: ${{ needs.core.result }}
           APP: ${{ needs.app.result }}
+          QML: ${{ needs.qml.result }}
           STARTED: ${{ needs.pending.outputs.started }}
           GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}

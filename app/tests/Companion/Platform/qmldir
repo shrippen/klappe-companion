@@ -1,0 +1,2 @@
+module Companion.Platform
+singleton Platform 1.0 Platform.qml
