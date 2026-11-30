@@ -56,19 +56,23 @@ impl Session {
         Ok(self.store().put_outbox(&name, json.as_bytes())?)
     }
 
-    /// Reads a backup the platform copied into the outbox and applies it.
-    pub fn import(&mut self, file: &str, mode: ImportMode) -> Result<(), ServiceError> {
+    /// Reads a backup the platform copied into the outbox and applies it. Returns the ids
+    /// of incoming fields a merge had to switch off because their export key clashes.
+    pub fn import(&mut self, file: &str, mode: ImportMode) -> Result<Vec<String>, ServiceError> {
         let bytes = self.store().read_outbox(file)?;
         let text = String::from_utf8(bytes).map_err(|_| ServiceError::NotText)?;
         let backup = restore(&text)?;
 
         self.edit(|sheet, _| {
-            match mode {
-                ImportMode::Replace => *sheet = backup,
+            let off = match mode {
+                ImportMode::Replace => {
+                    *sheet = backup;
+                    Vec::new()
+                }
                 ImportMode::Merge => merge(sheet, backup),
-            }
+            };
 
-            Ok(())
+            Ok(off.into_iter().map(|f| f.0).collect())
         })
     }
 }

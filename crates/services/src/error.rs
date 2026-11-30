@@ -16,6 +16,4 @@ pub enum ServiceError {
     Yaml(#[from] serde_yaml_ng::Error),
     #[error("the file is not text")]
     NotText,
-    #[error("the span must be a number of hours of 0 or more")]
-    BadSpan,
 }

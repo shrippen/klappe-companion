@@ -11,6 +11,8 @@ pub enum VfxError {
     SchemaTooNew { found: u64, max: u32 },
     #[error("schema {found} is older than this app reads ({min})")]
     SchemaTooOld { found: u64, min: u32 },
+    #[error("the span must be a number of hours of 0 or more")]
+    BadSpan,
     #[error("backup has no schema number")]
     NoSchema,
     #[error("invalid time {0:?}")]

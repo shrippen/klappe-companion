@@ -15,8 +15,8 @@ mod value;
 
 pub use error::VfxError;
 pub use export::{
-    backup_json, day_folder, day_json, day_zip, drehtag_yaml, merge, restore, splat_yaml,
-    take_yaml, takes_csv,
+    backup_json, check_schema, day_folder, day_json, day_zip, drehtag_yaml, merge, restore,
+    splat_yaml, take_yaml, takes_csv,
 };
 pub use jiff::civil::{Date, Time};
 pub use keys::all_keys;

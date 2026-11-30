@@ -135,7 +135,7 @@ fn changed_fields_are_the_ones_that_differ_from_the_previous_take() {
 }
 
 #[test]
-fn the_previous_take_is_of_the_same_setup() {
+fn the_previous_take_is_the_one_created_right_before_in_the_day() {
     let mut fx = fixture();
     let a1 = first_take(&mut fx);
     let b1 = fx
@@ -143,9 +143,57 @@ fn the_previous_take_is_of_the_same_setup() {
         .add_take(fx.day, slate("12", "5", 1), at(STAMP_A))
         .unwrap();
     let a2 = fx.sheet.next_take(a1, at(STAMP_A)).unwrap();
+    let other_day = fx.sheet.add_day("DT06", at(STAMP_A));
+    let c1 = fx
+        .sheet
+        .add_take(other_day, slate("1", "1", 1), at(STAMP_A))
+        .unwrap();
 
-    assert_eq!(fx.sheet.previous_take(a2).unwrap().unwrap().id, a1);
-    assert!(fx.sheet.previous_take(b1).unwrap().is_none());
+    assert!(fx.sheet.previous_take(a1).unwrap().is_none());
+    assert_eq!(fx.sheet.previous_take(b1).unwrap().unwrap().id, a1);
+    assert_eq!(fx.sheet.previous_take(a2).unwrap().unwrap().id, b1);
+    // Another day does not count.
+    assert!(fx.sheet.previous_take(c1).unwrap().is_none());
+}
+
+/// Take 1 of 12/4 with aperture 2.8, take 2 with 4.
+fn two_takes(fx: &mut Fx) -> (Uuid, Uuid) {
+    let t1 = first_take(fx);
+    let t2 = fx.sheet.next_take(t1, at(STAMP_A)).unwrap();
+    set(&mut fx.sheet, EntityKind::Take, t2, "aperture", json!(4));
+
+    (t1, t2)
+}
+
+#[test]
+fn the_first_take_of_a_new_setup_marks_what_changed_against_the_last_take() {
+    let mut fx = fixture();
+    let (_, t2) = two_takes(&mut fx);
+
+    let made = fx.sheet.new_setup(t2, "5", at(STAMP_A)).unwrap();
+    set(
+        &mut fx.sheet,
+        EntityKind::Take,
+        made,
+        "aperture",
+        json!(5.6),
+    );
+
+    assert_eq!(fx.sheet.changed_fields(made).unwrap(), [id("aperture")]);
+}
+
+#[test]
+fn next_take_carries_from_the_last_take_of_the_day_whichever_is_shown() {
+    let mut fx = fixture();
+    let (t1, t2) = two_takes(&mut fx);
+
+    let t3 = fx.sheet.next_take(t1, at(STAMP_A)).unwrap();
+
+    let take = fx.sheet.take(t3).unwrap();
+    assert_eq!(take.slate.take, 3);
+    assert_eq!(take.values.get(&id("aperture")), Some(&Value::Number(4.0)));
+    assert_eq!(fx.sheet.previous_take(t3).unwrap().unwrap().id, t2);
+    assert!(fx.sheet.changed_fields(t3).unwrap().is_empty());
 }
 
 #[test]

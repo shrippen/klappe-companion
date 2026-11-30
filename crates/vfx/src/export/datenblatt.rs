@@ -60,18 +60,23 @@ pub fn day_json(sheet: &Sheet, day_id: Uuid) -> Result<String, VfxError> {
 }
 
 /// One take per row after a header line: the slate, the time, then one column per enabled
-/// take field, headed by its export key. Takes in sheet order.
+/// take field and then per enabled new-setup field (from the take's setup answers), headed
+/// by its export key. Takes in sheet order.
 pub fn takes_csv(sheet: &Sheet, day_id: Uuid) -> Result<String, VfxError> {
     sheet.day(day_id)?;
-    let fields: Vec<_> = sheet
-        .template
-        .of_level(Level::Take)
-        .into_iter()
-        .filter(|f| f.enabled)
-        .collect();
+    let enabled = |level| {
+        let fields = sheet.template.of_level(level);
+        fields.into_iter().filter(|f| f.enabled).collect::<Vec<_>>()
+    };
+    let (fields, setup_fields) = (enabled(Level::Take), enabled(Level::NewSetup));
 
     let mut header: Vec<String> = CSV_FIXED.iter().map(|h| h.to_string()).collect();
-    header.extend(fields.iter().map(|f| f.export_key.clone()));
+    header.extend(
+        fields
+            .iter()
+            .chain(&setup_fields)
+            .map(|f| f.export_key.clone()),
+    );
     let mut out = header.join(",");
     out.push('\n');
 
@@ -83,6 +88,9 @@ pub fn takes_csv(sheet: &Sheet, day_id: Uuid) -> Result<String, VfxError> {
             take.time.to_string(),
         ];
         row.extend(fields.iter().map(|f| cell(sheet, f, &take.values)));
+        let empty = Values::new();
+        let answers = sheet.answers_of(take).map_or(&empty, |s| &s.values);
+        row.extend(setup_fields.iter().map(|f| cell(sheet, f, answers)));
         let cells: Vec<String> = row.iter().map(|c| quote(c)).collect();
         out.push_str(&cells.join(","));
         out.push('\n');

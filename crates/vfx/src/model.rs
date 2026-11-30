@@ -15,6 +15,7 @@ use jiff::civil::{time, Date, Time};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::error::VfxError;
 use crate::stamp::Stamp;
 use crate::template::{Template, Values};
 
@@ -69,6 +70,17 @@ pub struct Settings {
     /// Daylight window `[day_start, day_end)` in local time.
     pub day_start: Time,
     pub day_end: Time,
+}
+
+impl Settings {
+    /// The span is a number of hours of 0 or more.
+    pub fn validate(&self) -> Result<(), VfxError> {
+        if !self.scan_gap_h.is_finite() || self.scan_gap_h < 0.0 {
+            return Err(VfxError::BadSpan);
+        }
+
+        Ok(())
+    }
 }
 
 impl Default for Settings {
