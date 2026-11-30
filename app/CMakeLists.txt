@@ -1,0 +1,57 @@
+# Klappe Companion: QML shell (Kirigami + Kante) around the Rust bridge (crates/bridge).
+cmake_minimum_required(VERSION 3.24)
+project(klappe_companion LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2)
+find_package(KF6Kirigami REQUIRED)
+qt_standard_project_setup(REQUIRES 6.10)
+
+# Rust bridge as a static library with its QML module Companion.Bridge.
+include(FetchContent)
+FetchContent_Declare(CxxQt
+    GIT_REPOSITORY https://github.com/KDAB/cxx-qt-cmake.git
+    GIT_TAG 0.10.0)
+FetchContent_MakeAvailable(CxxQt)
+
+# cxx-qt reads Qt's headers through qmake; on Android the target kit's qmake, not the host's.
+get_target_property(QMAKE Qt6::qmake IMPORTED_LOCATION)
+if(ANDROID)
+    set(Rust_CARGO_TARGET aarch64-linux-android)
+    set(QMAKE "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_BINS}/qmake")
+endif()
+cxx_qt_import_crate(
+    MANIFEST_PATH ${CMAKE_CURRENT_SOURCE_DIR}/../crates/bridge/Cargo.toml
+    CRATES companion_bridge
+    QMAKE ${QMAKE}
+    QT_MODULES Qt::Core Qt::Gui Qt::Qml Qt::Quick)
+cxx_qt_import_qml_module(companion_bridge_qml
+    URI "Companion.Bridge"
+    SOURCE_CRATE companion_bridge)
+
+qt_add_executable(companion main.cpp)
+qt_add_qml_module(companion
+    URI Companion
+    VERSION 1.0
+    QML_FILES qml/Main.qml)
+
+target_link_libraries(companion PRIVATE
+    Qt6::Quick Qt6::QuickControls2 KF6::Kirigami companion_bridge_qml)
+
+if(ANDROID)
+    set_target_properties(companion PROPERTIES
+        QT_ANDROID_PACKAGE_NAME "de.arianw.klappe.companion"
+        QT_ANDROID_MIN_SDK_VERSION "29"
+        QT_ANDROID_TARGET_SDK_VERSION "35"
+        QT_ANDROID_COMPILE_SDK_VERSION "36"
+        QT_ANDROID_SDK_BUILD_TOOLS_REVISION "36.0.0")
+
+    # Kirigami's QML plugin needs libomp.so from the NDK.
+    file(GLOB LIBOMP "${ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/lib/clang/*/lib/linux/aarch64/libomp.so")
+    set_target_properties(companion PROPERTIES QT_ANDROID_EXTRA_LIBS "${LIBOMP}")
+
+    get_filename_component(KF6_QML_DIR "${KF6Kirigami_DIR}/../../qml" ABSOLUTE)
+    set_property(TARGET companion APPEND PROPERTY QT_QML_IMPORT_PATH "${KF6_QML_DIR}")
+endif()

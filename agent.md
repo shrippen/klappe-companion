@@ -1,0 +1,46 @@
+# Working rules for this repository
+
+The rules for all shrippen repositories are in `RULES.md` (writing, code, commits, bug
+fixes, repository, GUI). It is a synced copy from the rules repository; do not edit it
+here. This file holds only what is particular to this repository. A Claude Code session on
+the owner's machine has the rules through the global `CLAUDE.md` already and reads
+`RULES.md` only for its GUI rule, before work on a user interface.
+
+## Klappe Companion – Projekt-Wissen
+
+## Zweck
+Handy-App neben Klappe (`../klappe`) für Drehort und Set, zuerst Android, später Plasma
+Mobile. Eine Hülle mit Modulen; erstes Modul: VFX-Datenblatt
+(`planung/vfx-LASTENHEFT.md`). Später Sucher, Begehung, Drehtag (Klappe
+`planung/KONZEPT.md`, Zeile „Unterwegs“, Entscheidungen E-15 bis E-18).
+
+## Aufbau
+Bausteine, Schichten und wohin Neues gehört: `ARCHITECTURE.md`, nur dort.
+
+## Bauen
+- Desktop: `cmake -S app -B ~/.cache/claude/klappe-companion/build-desktop -G Ninja && cmake --build …`
+  (System-Qt und System-Rust).
+- Android: `scripts/build-android.sh [debug|release]` → `dist/android/`. Braucht Qt 6.11.3
+  unter `~/Qt` (Host und `android_arm64_v8a`), NDK 27.2 unter `~/android-sdk`, Kirigami für
+  Android unter `~/kf6-android` (gebaut von `../mitori-app/scripts/build-kf6-android.sh`)
+  und ein eigenes rustup unter `~/.local/share/klappe-companion-rust` (nicht `~/.cargo`,
+  damit andere Repos beim System-Rust bleiben).
+- Gerät: `adb install -r dist/android/klappe-companion-debug.apk`, Log mit `adb logcat`.
+
+## Konventionen
+- Rust (stable), cargo fmt, clippy ohne Warnungen.
+- Kein `unsafe` außerhalb der cxx-qt-Brücke (`crates/bridge`); kein `unwrap()`/`expect()`
+  außerhalb von Tests; Fehler als eigene Fehlertypen je Crate.
+- Abhängigkeiten nur unter MIT, Apache-2.0, BSD, ISC, Zlib, Unlicense, CC0 (`deny.toml`);
+  Qt und KDE Frameworks nur dynamisch. Neue Abhängigkeit nur mit Begründung im PR.
+- Texte der Oberfläche deutsch und englisch, nur über Schlüssel im Katalog.
+- Temporäre Dateien und Build-Ordner unter `~/.cache/claude/klappe-companion/`.
+
+## Gelernte Fehler
+- Crate-Namen der Brücke mit Unterstrich (`companion_bridge`): cxx-qt-cmake findet die
+  exportierten Dateien bei Bindestrich nicht (30.11.2026).
+- Auf Android braucht cxx-qt das `qmake` des Android-Kits, nicht das des Hosts, sonst fehlen
+  Header wie `qjnitypes.h` (30.11.2026).
+- `qt_standard_project_setup(REQUIRES 6.10)` muss gesetzt sein: ohne Policy QTP0001 liegt
+  das QML-Modul unter `:/` statt `:/qt/qml/`; der Desktop findet es trotzdem im
+  Build-Ordner, Android nicht („Module Companion contains no type named Main“, 30.11.2026).

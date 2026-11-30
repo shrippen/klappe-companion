@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Builds the APK: Rust (private rustup with aarch64-linux-android, see RUST_DIR), Qt 6.11 for Android, KF6 Kirigami
+# (built by mitori-app/scripts/build-kf6-android.sh into ~/kf6-android), NDK r27c, Gradle.
+# Usage: scripts/build-android.sh [debug|release]   -> dist/android/klappe-companion-<mode>.apk
+set -euo pipefail
+MODE="${1:-debug}"
+REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+CACHE="$HOME/.cache/claude/klappe-companion"
+BUILD_DIR="$CACHE/build-android-$MODE"
+SDK_ROOT="${ANDROID_SDK_ROOT:-$HOME/android-sdk}"
+NDK_VERSION="27.2.12479018"
+NDK="$SDK_ROOT/ndk/$NDK_VERSION"
+QT="$HOME/Qt/6.11.3"
+KF6="${KF6_ANDROID:-$HOME/kf6-android}"
+API_LEVEL=29
+
+# A private rustup carries the Android std; the system Rust does not. It lives apart from
+# ~/.cargo so other repos keep the system Rust.
+RUST_DIR="${COMPANION_RUST:-$HOME/.local/share/klappe-companion-rust}"
+export RUSTUP_HOME="$RUST_DIR/rustup" CARGO_HOME="$RUST_DIR/cargo"
+export PATH="$CARGO_HOME/bin:$PATH"
+export CARGO_TARGET_DIR="$CACHE/target-android"
+export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android$API_LEVEL-clang"
+export ANDROID_SDK_ROOT="$SDK_ROOT"
+
+for dir in "$NDK" "$QT/android_arm64_v8a" "$QT/gcc_64" "$KF6/lib/qml/org/kde/kirigami"; do
+    [ -d "$dir" ] || { echo "missing: $dir" >&2; exit 1; }
+done
+
+cmake -S "$REPO_DIR/app" -B "$BUILD_DIR" -G Ninja -Wno-dev \
+    -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+    -DCMAKE_BUILD_TYPE="${MODE^}" \
+    -DANDROID_ABI=arm64-v8a \
+    -DANDROID_PLATFORM="android-$API_LEVEL" \
+    -DCMAKE_PREFIX_PATH="$QT/android_arm64_v8a;$KF6" \
+    -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH \
+    -DQT_HOST_PATH="$QT/gcc_64" \
+    -DANDROID_SDK_ROOT="$SDK_ROOT"
+cmake --build "$BUILD_DIR" --target apk
+
+APK=$(find "$BUILD_DIR/android-build/build/outputs/apk" -name "*.apk" | head -1)
+[ -n "$APK" ] || { echo "no APK in $BUILD_DIR" >&2; exit 1; }
+mkdir -p "$REPO_DIR/dist/android"
+cp "$APK" "$REPO_DIR/dist/android/klappe-companion-$MODE.apk"
+echo "APK: $REPO_DIR/dist/android/klappe-companion-$MODE.apk"

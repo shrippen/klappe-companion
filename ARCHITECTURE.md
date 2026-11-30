@@ -1,0 +1,99 @@
+# Architecture
+
+How this repository is meant to be built. Where the code differs today is listed under
+"Known deviations". Change this file in the PR that changes the structure.
+
+## What it does
+
+Klappe Companion is the phone app (Android, later Plasma Mobile) beside Klappe, the film
+pre-production suite, for work on location and on set. It is a shell that holds modules; the
+first is the VFX data sheet: a form per shooting day, run, setup and take with checklists,
+warnings and an export for the VFX pipeline. Sucher, Begehung and Drehtag follow as modules.
+
+## Building blocks
+
+| Path | Its one task |
+|---|---|
+| `app/main.cpp` | Starts the QML shell. No logic. |
+| `app/qml/Main.qml` | The shell: the list of modules, navigation between them, and the start-up wiring (hands the folders from the platform to the bridge). |
+| `app/qml/<module>/` | The pages of one module (`vfx/` first). Display and input only. |
+| `app/qml/Kante` | Copy of the Kante design system (`scripts/sync-kante.sh`); never edited here. |
+| `app/platform/` | What only the operating system can do, one implementation per system behind one interface: the app's data and outbox folders, the share dialog, "save to folder", picking a file to import; later the camera. C++, offered to QML as `Companion.Platform`. Works on files and paths, knows no module. |
+| `app/android/` | The Android package: manifest, resources and the Java helpers that `app/platform/` calls. |
+| `crates/bridge/` | The objects QML talks to (`Companion.Bridge`), a folder per module (`src/vfx/`). Thin: turns a call from QML into one call of `services/` and its answer into properties and lists. No rules, no files. |
+| `crates/services/` | The session, the one door for every page: opens the app's data and a Klappe project, hands out data ready to show, takes each edit, saves it at once, exports, imports, writes the sheet into a Klappe project. Holds all texts (`i18n/`, German and English). A folder per module (`src/vfx/`). |
+| `crates/vfx/` | The VFX data sheet without window, files or system: its data, its rules (next take with counted clip names, pre-filling from the lens list, completeness, the list of open points, warnings), the export formats as bytes (`take.yaml`, `datenblatt.json`, `takes.csv`, the ZIP, later the PDF), backup and merge, and reading older schema versions. |
+| `crates/store/` | The only block that reads or writes the app's own files: named YAML documents in the data folder, written atomically, and finished files in the outbox folder. Knows no module. |
+| Klappe's `klappe-model`, `klappe-store` | Klappe's project data and the only door to a Klappe project folder, used as they are (Git dependency on the Klappe repository), never copied. |
+| `scripts/` | Build and sync scripts. |
+
+## Layers
+
+```
+ app/qml          shell and module pages (Kirigami + Kante)
+    │                                │
+    ▼                                ▼
+ crates/bridge    QML objects        app/platform   folders, share, save to
+    │             per module            │           folder, pick a file
+    ▼                                   ▼
+ crates/services  session, texts     app/android    manifest, Java helpers
+    │
+    ▼
+ crates/vfx ...   crates/store       klappe-store
+ (one per module) (app's files)         │
+                                        ▼
+                                     klappe-model
+```
+
+- A block calls only the block directly below it. Nothing calls upwards.
+- QML has two neighbours below, side by side: the bridge for everything about the data, the
+  platform for everything about the device. They never call each other; a page connects
+  them by handing a path from one to the other.
+- Export: the module crate builds the bytes, `services/` has `store/` write them into the
+  outbox, the bridge returns the path, the page gives it to the platform to share or save. Import runs
+  the other way: the platform copies the chosen file into the outbox, the page gives its
+  path to the bridge.
+- QML never reads or writes a file, never calls Android, and holds no rule: what is open,
+  complete, pre-filled or warned about is decided in the module crate and shown as given.
+- The bridge calls `services/` only: never a module crate, `store/` or the platform.
+- `services/` calls the layer below it, side by side: the module crates, `store/` and
+  Klappe's crates. Those never call each other; `services/` carries data between them.
+- Only `store/` touches the app's files, and only inside the two folders it was given at
+  start. Only `klappe-store` touches a Klappe project folder. Module crates touch no file.
+- Every accepted input is saved by the session at once; there is no save step in any layer
+  above it.
+- Module crates stand side by side and do not depend on each other or on Klappe's crates.
+  Translating a module's data to and from a Klappe project (the VFX sheet to the shot's
+  `vfx` and its checklist, D-55) is in `services/<module>/klappe.rs`.
+- The app's own data is YAML. JSON and CSV exist only as export and backup formats that
+  other programs read.
+- JNI, intents and the Storage Access Framework exist only in `app/platform/` and
+  `app/android/`. Rust has no JNI and no hand-written unsafe code.
+- Texts shown to the user come from the catalogue in `services/i18n`, German and English,
+  never from code or QML. The sheet's points, fields and choices are named once, by key,
+  beside their type in the module crate; pages, PDF and the list of gaps look the key up.
+- Colours, fonts and components come from Kante; a missing one is added in Kante.
+
+## Where new things go
+
+A change that needs more places than listed is a finding for the audit.
+
+| Change | Touch |
+|---|---|
+| New field or checklist point on the data sheet | `crates/vfx/` (data, its key, whether completeness counts it, the exports that carry it, tests); `crates/services/src/vfx/` (the edit, and `klappe.rs` if Klappe keeps it); its name in `i18n/`; `crates/bridge/src/vfx/` (the property or call); the page in `app/qml/vfx/`. |
+| New rule (warning, pre-fill, clip name pattern, what counts as open) | `crates/vfx/` and its tests only. A page changes only if it shows something new. |
+| New export format or changed export file | `crates/vfx/` (the writer, returns bytes; its place in the ZIP); `crates/services/src/vfx/` and a call in `crates/bridge/src/vfx/` only if the page offers it separately. |
+| Change to the stored data (new document, renamed field) | `crates/vfx/` (data, schema number, reading the older schema once a release exists); `crates/store/` only if the way documents are kept changes. |
+| New page or dialog of a module | `app/qml/<module>/`; its texts in `i18n/`; a call in `crates/services/src/<module>/` and `crates/bridge/src/<module>/` if it needs new data. |
+| New text in a surface | The same key in `crates/services/i18n/de.yaml` and `en.yaml`; QML looks it up through the bridge. |
+| Change to what goes into a Klappe project | `crates/services/src/<module>/klappe.rs`; Klappe's crates only by a PR in the Klappe repository. |
+| New thing the device must do (permission, sensor, system dialog) | `app/platform/` (the interface and one implementation per system); `app/android/` (manifest, Java helper); the call in the page. |
+| New module | A crate `crates/<module>/`; a folder each in `crates/services/src/`, `crates/bridge/src/` and `app/qml/`; its texts in `i18n/`; one entry in the module list of `Main.qml`; a row in this file. |
+| New component or colour | Kante first (its own repository), then `scripts/sync-kante.sh`; never in `app/qml/Kante`. |
+| New fact about the app itself (version, licences) | `crates/bridge/src/app_info.rs` and the shell. |
+
+## Known deviations
+
+- None. The code is a build spike (shell, bridge with `AppInfo`, verified on a Pixel 4 with
+  Android 13); every other block above is not built yet. Until `services/` exists, the bridge
+  holds `AppInfo` alone and calls nothing.
