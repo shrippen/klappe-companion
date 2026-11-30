@@ -49,6 +49,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Tipp); darunter die Projekte (zuletzt benutzt zuerst) und „Neues Projekt“; ein Projekt antippen
   zeigt seine Drehtage (neuester zuerst) und „Neuer Drehtag“. Ein neues Projekt bekommt die
   Standardvorlage. Projekt umbenennen und löschen (LF-63). Später: aus einem Klappe-Projekt anlegen.
+  Ein Projekt hat eine feste ID; beim Zusammenführen (LF-61) sind Projekte gleichen Namens ein Projekt,
+  wie Drehtage.
 - **LF-02 Muss** Drehtag-Ansicht: unten Reiter Takes, Splats, Offen, Export
   (Entwurf D2). Der Reiter Takes öffnet den zuletzt angelegten Take des Drehtags; hat der Drehtag
   noch keinen, das Blatt „Neue Einstellung“ für Take 1. Antippen des Drehtags im Kopf öffnet die
@@ -58,7 +60,9 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 ### Take (Entwurf A2)
 
 - **LF-10 Muss** Oben die Klappe: Bild, Einstellung, Take, groß. Take mit −/+ änderbar, Bild und
-  Einstellung antippbar. Bild nimmt Ziffern und Buchstaben (`12`, `12A`, Tastatur mit Buchstaben);
+  Einstellung antippbar. Bild nimmt Ziffern und Buchstaben (`12`, `12A`, Tastatur mit Buchstaben) und
+  speichert Buchstaben groß (`12a` wird `12A`, damit zwei Ordner im ZIP sich nicht nur in der Schreibung
+  unterscheiden);
   Einstellung und Take nur Ziffern (Zifferntastatur).
 - **LF-11 Muss** „Nächster Take“ mit einem Tipp: Take + 1, gleiche Bild- und Einstellungsnummer; jedes
   Feld mit „übernehmen“ bekommt den Wert des vorigen Takes, die anderen bleiben leer.
@@ -74,8 +78,10 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   die des Beispiels in 6.1; der Take-Bildschirm gruppiert nach Art (Haken und Ja/Nein oben, dann
   Objektiv, Auswahl, Zahlen, Texte und Uhrzeiten) und hält innerhalb einer Gruppe die Reihenfolge der
   Vorlage. Shutter ist ein Text (Winkel oder Zeit, `"180°"`), Fokusring eine Auswahl. Einheiten am
-  Feld: ISO ohne, Blende `f/`, FPS `fps`, Shutter `°` (eine Zeit wie `1/50` steht ohne Gradzeichen),
-  Farbtemperatur `K`, Höhe `cm`.
+  Feld (nur angezeigt): ISO ohne, Blende `f/`, FPS `fps`, Farbtemperatur `K`, Höhe `cm`. Shutter
+  speichert sein Zeichen mit: eine reine Zahl bekommt `°` (`180` wird `"180°"`), eine Zeit wie `1/50`
+  bleibt, wie sie ist; das Dezimalzeichen ist im gespeicherten Wert immer ein Punkt (`"172.8°"`), in
+  der deutschen Anzeige ein Komma.
 - **LF-15 Muss** Ein Take passt ohne Scrollen auf einen Handybildschirm, solange die Vorlage nicht mehr
   als die Standardfelder hat; Hauptaktionen unten.
 - **LF-16 Muss** Eine Klappe, die im Drehtag schon vorkommt (z. B. Take per − auf eine vorhandene Nummer
@@ -184,7 +190,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   mit Punkt.
 - **NF-08 Muss** Ein Tipp auf „Nächster Take“, einen Reiter oder einen Wechsel zu einer anderen Seite
   (auch Einstellungen, Vorlage, Feld) zeigt die neue Ansicht in unter 300 ms, ohne sichtbares Flackern
-  oder Springen (gemessen auf einem Pixel 4); Start bis zum letzten Take unter 2 s.
+  oder Springen (gemessen auf einem Pixel 4); App-Start bis zur Startseite unter 1,5 s, „Weiter“ bis
+  zum letzten Take unter 300 ms.
 - **NF-09 Muss** Datenformat versioniert (`schema` in JSON und YAML); spätere Fassungen lesen ältere
   Exporte.
 
@@ -256,8 +263,9 @@ erinnerung: {kalibriermuster: true, farbtafel: false, licht_wie_dreh: true, osmo
 
 ### 6.3 `datenblatt.json` und Sicherung
 
-Projekt (Name, Spanne und Tag/Nacht-Fenster aus LF-32), Feldvorlage, Objektivliste und alle
-Entitäten (Drehtag, Take, Antworten je Einstellung, Splat) mit stabilen IDs (UUID), Zeitstempeln
+Alle Projekte (ID, Name, Spanne und Tag/Nacht-Fenster aus LF-32) mit Feldvorlage, Objektivliste und
+allen Entitäten (Drehtag, Take, Antworten je Einstellung, Splat) mit stabilen IDs (UUID), dazu der
+Papierkorb (LF-63) mit Löschzeitpunkt, Zeitstempeln
 (ISO 8601 mit Zeitzone), `schema`. Werte je Feld-ID. Dient als Sicherung und Import (LF-61).
 
 ## 7. Abgrenzung (nicht in dieser Fassung)
