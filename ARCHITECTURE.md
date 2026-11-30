@@ -100,5 +100,8 @@ A change that needs more places than listed is a finding for the audit.
 - `vfx/` has no trash with undo yet; a deleted entry is only hidden,
   nothing purges it, and "replace" on import drops the projects not in the backup instead of
   putting them into the trash. Later PRs of Lastenheft 2.1 close this.
+- A project keeps the standard template it was made with: fields, units, suggestions or filters
+  added to the standard later (distometer, filter) reach only new projects; no migration before
+  the first release.
 - `services/` does not write into a Klappe project yet (`src/vfx/klappe.rs` and Klappe's
   crates as dependencies are missing).

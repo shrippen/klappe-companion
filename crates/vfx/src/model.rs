@@ -189,6 +189,35 @@ pub struct Slate {
     pub take: u32,
 }
 
+impl Slate {
+    /// A slate as typed (LF-10): the picture takes letters and digits and is stored in capitals
+    /// (`12a` is `12A`); for the setup see `setup_input`.
+    pub fn from_input(picture: &str, setup: &str, take: u32) -> Result<Slate, VfxError> {
+        let picture = picture.trim();
+        if picture.is_empty() || !picture.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return Err(VfxError::BadSlate);
+        }
+
+        Ok(Slate {
+            picture: picture.to_ascii_uppercase(),
+            setup: Self::setup_input(setup)?,
+            take,
+        })
+    }
+
+    /// A setup number as typed: digits only, stored without leading zeros (`04` is `4`).
+    pub fn setup_input(setup: &str) -> Result<String, VfxError> {
+        let setup = setup.trim();
+        if setup.is_empty() || !setup.chars().all(|c| c.is_ascii_digit()) {
+            return Err(VfxError::BadSlate);
+        }
+
+        let zeros = setup.trim_start_matches('0');
+
+        Ok(if zeros.is_empty() { "0" } else { zeros }.to_string())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Take {
     pub id: Uuid,

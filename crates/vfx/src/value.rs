@@ -25,7 +25,25 @@ fn shutter_text(text: &str) -> String {
         return format!("{number}{DEGREE}");
     }
 
-    text.to_string()
+    text.replace(',', ".")
+}
+
+/// A number typed with a comma or a point (`2,8` and `2.8` are the same, NF-04).
+fn decimal(text: &str) -> Option<f64> {
+    text.trim()
+        .replace(',', ".")
+        .parse::<f64>()
+        .ok()
+        .filter(|n| n.is_finite())
+}
+
+/// The number a page sent: a JSON number, or text with a comma or a point.
+fn number_of(json: &Json) -> Option<f64> {
+    match json {
+        Json::Number(n) => n.as_f64().filter(|n| n.is_finite()),
+        Json::String(s) => decimal(s),
+        _ => None,
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -72,18 +90,14 @@ impl Field {
 
         let value = match (&self.kind, json) {
             (Kind::Check | Kind::YesNo, Json::Bool(b)) => Value::Bool(*b),
-            (Kind::Text, Json::String(s)) if self.id.as_str() == SHUTTER_ID => {
-                Value::Text(shutter_text(s))
+            (Kind::Text, Json::String(s)) => Value::Text(self.text_of(s)),
+            (Kind::Number { .. }, Json::String(s)) if s.trim().is_empty() => return Ok(None),
+            (Kind::Number { .. }, Json::Number(_) | Json::String(_)) => {
+                Value::Number(number_of(json).ok_or_else(bad)?)
             }
-            (Kind::Text, Json::String(s)) => Value::Text(s.clone()),
-            (Kind::Number { .. }, Json::Number(n)) => {
-                let n = n.as_f64().filter(|n| n.is_finite()).ok_or_else(bad)?;
-                Value::Number(n)
-            }
-            (Kind::Choice { options }, Json::String(s)) => {
-                if !options.iter().any(|o| &o.value == s) {
-                    return Err(bad());
-                }
+            (Kind::Choice { options }, Json::String(s))
+                if options.iter().any(|o| &o.value == s) =>
+            {
                 Value::Choice(s.clone())
             }
             (Kind::Lens, Json::String(s)) => Value::Lens(s.parse().map_err(|_| bad())?),
@@ -92,6 +106,56 @@ impl Field {
         };
 
         Ok(Some(value).filter(Value::is_filled))
+    }
+}
+
+impl Field {
+    /// Text as stored: a shutter gets its sign (`180` is `180°`), any other text stays.
+    fn text_of(&self, text: &str) -> String {
+        if self.id.as_str() == SHUTTER_ID {
+            return shutter_text(text);
+        }
+
+        text.to_string()
+    }
+
+    /// The value is a number or a shutter: written with a point, shown with the decimal sign
+    /// of the language.
+    pub fn has_decimals(&self) -> bool {
+        match self.kind {
+            Kind::Number { .. } => true,
+            Kind::Text => self.id.as_str() == SHUTTER_ID,
+            _ => false,
+        }
+    }
+
+    /// A list of suggestions (LF-46) as stored, for a field of `kind`: only a number or a
+    /// text field offers them. Numbers are written with a point, a shutter with its sign,
+    /// empty and repeated entries are dropped; a number that is none is `BadValue`.
+    pub(crate) fn clean_suggestions(
+        &self,
+        kind: &Kind,
+        list: &[String],
+    ) -> Result<Vec<String>, VfxError> {
+        let bad = || VfxError::BadValue(self.id.0.clone());
+        if list.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let mut out: Vec<String> = Vec::new();
+        for entry in list.iter().filter(|e| !e.trim().is_empty()) {
+            let clean = match kind {
+                Kind::Number { .. } => decimal(entry).ok_or_else(bad)?.to_string(),
+                Kind::Text if self.id.as_str() == SHUTTER_ID => shutter_text(entry),
+                Kind::Text => entry.trim().to_string(),
+                _ => return Err(bad()),
+            };
+            if !out.contains(&clean) {
+                out.push(clean);
+            }
+        }
+
+        Ok(out)
     }
 }
 
