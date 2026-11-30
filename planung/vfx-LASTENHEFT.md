@@ -45,12 +45,13 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 
 - **LF-01 Muss** Hierarchie: Projekt → Drehtag → Takes und Splats. Kein Durchlauf. Mehrere Projekte
   auf dem Gerät, in der App angelegt; jedes mit eigener Feldvorlage, Objektivliste und Drehtagen.
-- **LF-04 Muss** Startseite der App: oben groß „Weiter: <Projekt> · <Drehtag>“ (zuletzt benutzt, ein
+- **LF-04 Muss** Startseite des Moduls (die App öffnet sie direkt, solange es nur dieses Modul gibt): oben groß „Weiter: <Projekt> · <Drehtag>“ (zuletzt benutzt, ein
   Tipp); darunter die Projekte (zuletzt benutzt zuerst) und „Neues Projekt“; ein Projekt antippen
   zeigt seine Drehtage (neuester zuerst) und „Neuer Drehtag“. Ein neues Projekt bekommt die
   Standardvorlage. Projekt umbenennen und löschen (LF-63). Später: aus einem Klappe-Projekt anlegen.
-  Ein Projekt hat eine feste ID; beim Zusammenführen (LF-61) sind Projekte gleichen Namens ein Projekt,
-  wie Drehtage.
+  Ein Projekt hat eine feste ID, aus seinem Namen beim Anlegen abgeleitet wie die eines Drehtags; beim
+  Zusammenführen (LF-61) sind Projekte gleichen Namens darum ein Projekt, ihre Feldvorlagen werden
+  feldweise vereinigt (jedes Feld behält seine ID, kein Wert verliert sein Feld).
 - **LF-02 Muss** Drehtag-Ansicht: unten Reiter Takes, Splats, Offen, Export
   (Entwurf D2). Der Reiter Takes öffnet den zuletzt angelegten Take des Drehtags; hat der Drehtag
   noch keinen, das Blatt „Neue Einstellung“ für Take 1. Antippen des Drehtags im Kopf öffnet die
@@ -72,7 +73,7 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Eintrags, sonst das des Drehtags) und änderbar, „jetzt“ setzt beides. Die App rät kein Datum.
 - **LF-14 Muss** Standardfelder je Take (Standardvorlage, LF-42), alle mit „übernehmen“:
   Muster drin (Haken), Osmo lief (Haken), Objektiv (aus der Objektivliste), ISO, Blende, FPS,
-  Shutter (Winkel oder Zeit), Farbtemperatur (K), Fokus von–bis (ein Bereich in einer Zeile: Start und Ende, Text), Fokusring (Gravur
+  Shutter (Winkel oder Zeit), Farbtemperatur (K), Fokus von–bis (zwei Textfelder, `fokus.start` und `fokus.ende`, in einer Zeile), Fokusring (Gravur
   oder Band), Stativ (Haken), Kamerahöhe Objektivmitte (cm, nur wenn Stativ). Pflicht: Objektiv, Blende,
   ISO, FPS, Shutter, Farbtemperatur, Kamerahöhe (wenn sichtbar). Die Reihenfolge der Standardvorlage ist
   die des Beispiels in 6.1; der Take-Bildschirm gruppiert nach Art (Haken und Ja/Nein oben, dann
@@ -99,7 +100,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 ### Splat (Entwurf D2)
 
 - **LF-30 Muss** Splat mit eigener Klappe `S<n>` (je Drehtag fortlaufend), Raum, Licht (Freitext),
-  Uhrzeit (Knopf „jetzt“).
+  Uhrzeit (Knopf „jetzt“). Eine vergebene Nummer ändert sich nicht. Eine doppelte Nummer im Drehtag
+  wird gewarnt wie in LF-16; im Export bekommt der Ordner des später angelegten Splats `_2`.
 - **LF-31 Muss** Erinnerung als Haken mit großem Tippziel, Standard: Kalibriermuster liegt im Raum,
   Farbtafel im Licht des Drehs gefilmt, Licht wie beim Dreh, Osmo 360 aufgenommen, Nikon-Fotos
   aufgenommen. Nicht gesetzte Erinnerungen sind deutlich als offen markiert.
@@ -164,13 +166,27 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
     takes.csv                                       ein Take je Zeile, eine Spalte je Feld
   ```
   Vor dem Export nennt die App die Lücken (LF-50); Export bleibt möglich.
+<<<<<<< HEAD
 - **LF-61 Muss** Sicherung aller Daten des Geräts als eine JSON-Datei und Import davon (ersetzen oder
   zusammenführen nach eindeutigen IDs).
 - **LF-63 Muss** Nichts geht durch Löschen verloren. Jedes Löschen (Take, Splat, Drehtag, Objektiv,
   Feld, Projekt) zeigt einige Sekunden „Rückgängig“; das Gelöschte liegt 14 Tage im Papierkorb
   (in den Einstellungen), wiederherstellbar, und wird erst danach endgültig entfernt. Ein Import
   „Ersetzen“ legt die bisherigen Daten vorher als Sicherung in den Papierkorb. Wertänderungen lassen
-  sich nicht rückgängig machen.
+  sich nicht rückgängig machen. Beim Zusammenführen (LF-61) sind Löschen und Wiederherstellen
+  Änderungen wie andere: die spätere gewinnt. Was nach 14 Tagen endgültig entfernt ist, bringt kein
+  Zusammenführen zurück.
+=======
+- **LF-61 Muss** Sicherung aller Daten des Geräts als eine JSON-Datei und Import davon: ersetzen oder
+  zusammenführen. Zusammenführen gilt je Wert: die spätere Änderung gewinnt, auch das Leeren;
+  Gelöschtes bleibt gelöscht. Das Ergebnis ist auf beiden Geräten gleich, unabhängig von Reihenfolge
+  und Wiederholung. Drehtage gleichen Namens und die Antworten derselben Einstellung (Drehtag, Bild,
+  Einstellung) sind je ein Eintrag. Klappen (Take-Nummer, `S<n>`) ändert das Zusammenführen nie;
+  doppelte werden gewarnt (LF-16, LF-30). Ein gelöschter Drehtag bleibt bestehen, solange er Takes
+  oder Splats enthält, die das löschende Gerät nicht kannte. Haben zwei Felder denselben
+  Exportschlüssel, gilt das später angelegte als ausgeschaltet, bis sein Schlüssel geändert wird;
+  die Vorlage und der Import melden es.
+>>>>>>> 3bbb3ca (Specify merging two devices' data)
 - **LF-62 Soll** `datenblatt.pdf` je Drehtag: eine Tabelle der Takes mit einer Spalte je
   eingeschaltetem Take-Feld, dazu die Splats.
 
@@ -263,10 +279,18 @@ erinnerung: {kalibriermuster: true, farbtafel: false, licht_wie_dreh: true, osmo
 
 ### 6.3 `datenblatt.json` und Sicherung
 
+<<<<<<< HEAD
 Alle Projekte (ID, Name, Spanne und Tag/Nacht-Fenster aus LF-32) mit Feldvorlage, Objektivliste und
 allen Entitäten (Drehtag, Take, Antworten je Einstellung, Splat) mit stabilen IDs (UUID), dazu der
 Papierkorb (LF-63) mit Löschzeitpunkt, Zeitstempeln
 (ISO 8601 mit Zeitzone), `schema`. Werte je Feld-ID. Dient als Sicherung und Import (LF-61).
+=======
+Projekt (Name, Spanne und Tag/Nacht-Fenster aus LF-32), Feldvorlage, Objektivliste und alle
+Entitäten (Drehtag, Take, Antworten je Einstellung, Splat) mit stabilen IDs (UUID), Zeitstempeln
+(ISO 8601 mit Zeitzone), `schema`. Werte je Feld-ID. `datenblatt.json` enthält die Daten des
+Drehtags ohne Änderungsmarken. Die Sicherung (Schema 3) enthält zusätzlich je Wert eine
+Änderungsmarke (Zeit, Zähler, Gerät) und die Liste des Gelöschten; sie dient dem Import (LF-61).
+>>>>>>> 3bbb3ca (Specify merging two devices' data)
 
 ## 7. Abgrenzung (nicht in dieser Fassung)
 
