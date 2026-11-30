@@ -15,8 +15,6 @@ QtObject {
 
     // A hidden item that holds the pages until they are pushed.
     required property Item pool
-    // The shell, for the pages that need it (`app`).
-    required property var app
 
     readonly property var items: ({})
     readonly property var inUse: ({})

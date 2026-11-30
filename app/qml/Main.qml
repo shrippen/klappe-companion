@@ -69,7 +69,7 @@ Kirigami.ApplicationWindow {
     pageStack.initialPage: HomePage { id: homePage }
     pageStack.onPageRemoved: page => root.pages.release(page)
     // The heavy pages, made once in the idle time after the start (NF-08).
-    readonly property PageCache pages: PageCache { pool: pool; app: root }
+    readonly property PageCache pages: PageCache { pool: pool }
     Item {
         id: pool
 

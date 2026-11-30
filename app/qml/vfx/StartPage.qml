@@ -56,7 +56,7 @@ Kirigami.Page {
         start.refresh()
     }
 
-    // A change came while the page was hidden (a kept page, see PageCache): read when shown.
+    // A change came while the page was hidden (another page lies above it): read when shown.
     property bool dirty: false
     onVisibleChanged: {
         if (start.visible && start.dirty) {
