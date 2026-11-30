@@ -7,20 +7,20 @@ use super::devices::{keyed, project, Dev};
 use super::replicas::{join, names};
 use super::*;
 
-struct Two {
-    a: Dev,
-    b: Dev,
-    p1: Uuid,
-    p2: Uuid,
+pub(super) struct Two {
+    pub(super) a: Dev,
+    pub(super) b: Dev,
+    pub(super) p1: Uuid,
+    pub(super) p2: Uuid,
     d1: Uuid,
     d2: Uuid,
     t1: Uuid,
-    t2: Uuid,
+    pub(super) t2: Uuid,
 }
 
 /// Device 1 made project "Mythos" with day DT01 and a take, device 2 "mythos " (later) with
 /// day DT02 and a take.
-fn two() -> Two {
+pub(super) fn two() -> Two {
     let (mut a, mut b) = (Dev::new(1, Vec::new()), Dev::new(2, Vec::new()));
     let p1 = project(&mut a, 5, "Mythos");
     let p2 = project(&mut b, 6, "mythos ");

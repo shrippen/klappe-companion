@@ -3,8 +3,9 @@
 //! ```text
 //! read_as_one(stored)            one sheet per oldest project
 //!   fold(members)                project name, settings: the later change
-//!     Maps                       field and lens ids of the younger -> the older's
-//!     template, lenses           united by (level, key, kind) / (name, focal, optics)
+//!     Maps                       field, lens and filter ids of the younger -> the older's
+//!     template, lenses           united by (level, key, kind) / (name, focal, optics);
+//!                                filters by name
 //!     days, takes, ...           all of them, values under the united ids
 //!   fold_days                    day: later change per field; takes, splats, answers
 //!                                of the younger day go to the older (answers by setup)
@@ -19,7 +20,7 @@ use uuid::Uuid;
 use super::{age, roots};
 use crate::mark::Reg;
 use crate::merge::{join_field, join_list};
-use crate::model::{Day, Deleted, Lens, Optics, SetupAnswers, Sheet, Splat, Take};
+use crate::model::{Day, Deleted, Entity, Filter, Lens, Optics, SetupAnswers, Sheet, Splat, Take};
 use crate::projects::same_name;
 use crate::template::{Field, FieldId, Kind, Template};
 
@@ -56,20 +57,19 @@ pub(super) fn fold(members: &[&Sheet]) -> Sheet {
     sheet
 }
 
-/// Which field and lens of an earlier project a later one's is the same as.
+/// Which field, lens and filter of an earlier project a later one's is the same as.
 pub(super) struct Maps {
     fields: BTreeMap<FieldId, FieldId>,
     lenses: BTreeMap<Uuid, Uuid>,
+    filters: BTreeMap<Uuid, Uuid>,
 }
 
 impl Maps {
-    /// `members` in the order of age: each field or lens that has a twin in an earlier
+    /// `members` in the order of age: each field, lens or filter that has a twin in an earlier
     /// member (not the same one twice) maps to it.
     pub(super) fn of(members: &[&Sheet]) -> Self {
         let mut fields = BTreeMap::new();
         let mut kept: Vec<&Field> = Vec::new();
-        let mut kept_lenses: Vec<&Lens> = Vec::new();
-        let mut lenses = BTreeMap::new();
 
         for member in members {
             let mut used = BTreeSet::new();
@@ -90,28 +90,13 @@ impl Maps {
                 }
             }
             kept.extend(fresh);
-
-            let mut used = BTreeSet::new();
-            let mut fresh = Vec::new();
-            for lens in &member.lenses {
-                if kept_lenses.iter().any(|k| k.id == lens.id) {
-                    continue;
-                }
-                let twin = kept_lenses
-                    .iter()
-                    .find(|k| !used.contains(&k.id) && same_lens(k, lens));
-                match twin {
-                    Some(k) => {
-                        used.insert(k.id);
-                        lenses.insert(lens.id, k.id);
-                    }
-                    None => fresh.push(lens),
-                }
-            }
-            kept_lenses.extend(fresh);
         }
 
-        Self { fields, lenses }
+        Self {
+            fields,
+            lenses: twins(members, |m| &m.lenses, same_lens),
+            filters: twins(members, |m| &m.filters, same_filter),
+        }
     }
 
     pub(super) fn field(&self, id: &FieldId) -> FieldId {
@@ -121,6 +106,44 @@ impl Maps {
     pub(super) fn lens(&self, id: Uuid) -> Uuid {
         self.lenses.get(&id).copied().unwrap_or(id)
     }
+
+    pub(super) fn filter(&self, id: Uuid) -> Uuid {
+        self.filters.get(&id).copied().unwrap_or(id)
+    }
+}
+
+/// Each entity of a later member that has a twin in an earlier one (not the same one twice)
+/// maps to it: its id -> the earlier id.
+fn twins<T: Entity>(
+    members: &[&Sheet],
+    list: impl Fn(&Sheet) -> &[T],
+    same: impl Fn(&T, &T) -> bool,
+) -> BTreeMap<Uuid, Uuid> {
+    let mut kept: Vec<&T> = Vec::new();
+    let mut map = BTreeMap::new();
+
+    for member in members {
+        let mut used = BTreeSet::new();
+        let mut fresh = Vec::new();
+        for item in list(member) {
+            if kept.iter().any(|k| k.id() == item.id()) {
+                continue;
+            }
+            let twin = kept
+                .iter()
+                .find(|k| !used.contains(&k.id()) && same(k, item));
+            match twin {
+                Some(k) => {
+                    used.insert(k.id());
+                    map.insert(item.id(), k.id());
+                }
+                None => fresh.push(item),
+            }
+        }
+        kept.extend(fresh);
+    }
+
+    map
 }
 
 /// Same level, export key and kind (a choice's options may differ).
@@ -134,6 +157,11 @@ fn same_lens(a: &Lens, b: &Lens) -> bool {
     let squeeze = a.optics != Optics::CustomSqueeze || a.squeeze == b.squeeze;
 
     same_name(&a.name, &b.name) && a.focal_mm == b.focal_mm && a.optics == b.optics && squeeze
+}
+
+/// Same name.
+fn same_filter(a: &Filter, b: &Filter) -> bool {
+    same_name(&a.spec.v.name, &b.spec.v.name)
 }
 
 /// Two united fields: the later edit as a whole, with the options of both.
@@ -230,6 +258,59 @@ fn unite_lenses(members: &[&Sheet], maps: &Maps) -> Vec<Lens> {
     out
 }
 
+/// The deletion state of the filter copy changed last, of any kind (creation, edit, deletion).
+fn latest_filter_deleted(a: &Filter, b: &Filter) -> Deleted {
+    let latest = |f: &Filter| {
+        let touched = f.born.max(f.spec.at).max(f.deleted.at);
+
+        (
+            touched,
+            serde_json::to_string(&f.deleted).unwrap_or_default(),
+        )
+    };
+    if latest(a) >= latest(b) {
+        return a.deleted.clone();
+    }
+
+    b.deleted.clone()
+}
+
+/// One filter per name: the later edit's name, the strengths of both (the older's first),
+/// the deletion state changed last.
+fn unite_filters(members: &[&Sheet], maps: &Maps) -> Vec<Filter> {
+    let mut by_id: BTreeMap<Uuid, Filter> = BTreeMap::new();
+    for filter in members.iter().flat_map(|m| &m.filters) {
+        let id = maps.filter(filter.id);
+        let united = match by_id.get(&id) {
+            Some(mine) => {
+                let mut spec = mine.spec.join(&filter.spec);
+                spec.v.strengths = mine.spec.v.strengths.clone();
+                for strength in &filter.spec.v.strengths {
+                    if !spec.v.strengths.contains(strength) {
+                        spec.v.strengths.push(strength.clone());
+                    }
+                }
+                Filter {
+                    id,
+                    born: mine.born.min(filter.born),
+                    spec,
+                    deleted: latest_filter_deleted(mine, filter),
+                }
+            }
+            None => Filter {
+                id,
+                ..filter.clone()
+            },
+        };
+        by_id.insert(id, united);
+    }
+
+    let mut out: Vec<Filter> = by_id.into_values().collect();
+    out.sort_by_key(age);
+
+    out
+}
+
 /// The register of the members that was changed last.
 fn later<T: Serialize + Clone>(members: &[&Sheet], each: impl Fn(&Sheet) -> &Reg<T>) -> Reg<T> {
     let first = each(members[0]).clone();
@@ -242,18 +323,16 @@ fn later<T: Serialize + Clone>(members: &[&Sheet], each: impl Fn(&Sheet) -> &Reg
 fn unite(members: &[&Sheet]) -> Sheet {
     let root = members[0];
     let maps = Maps::of(members);
-    let values = |v: &crate::template::Values| v.remap(|f| maps.field(f), |l| maps.lens(l));
+    let values = |v: &crate::template::Values| {
+        v.remap(|f| maps.field(f), |l| maps.lens(l), |f| maps.filter(f))
+    };
 
     let mut sheet = Sheet {
         project: later(members, |s| &s.project),
         settings: later(members, |s| &s.settings),
         template: unite_template(members, &maps),
         lenses: unite_lenses(members, &maps),
-        // Every filter of every project, by id: same-named ones stay apart (LF-05 for filters
-        // is not done); the values keep naming theirs.
-        filters: members
-            .iter()
-            .fold(Vec::new(), |all, m| join_list(&all, &m.filters)),
+        filters: unite_filters(members, &maps),
         days: Vec::new(),
         takes: Vec::new(),
         splats: Vec::new(),

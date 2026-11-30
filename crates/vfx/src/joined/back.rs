@@ -103,6 +103,23 @@ impl Group<'_> {
             self.sheets[self.members[0]].lenses.push(lens.clone());
         }
     }
+
+    /// A filter is written to every stored copy of it, as a lens is.
+    fn put_filter(&mut self, filter: &Filter) {
+        let mut found = false;
+        for &i in &self.members {
+            for stored in &mut self.sheets[i].filters {
+                if self.maps.filter(stored.id) != filter.id {
+                    continue;
+                }
+                update_filter(stored, filter);
+                found = true;
+            }
+        }
+        if !found {
+            self.sheets[self.members[0]].filters.push(filter.clone());
+        }
+    }
 }
 
 /// Writes the edit `before` -> `after` of the project `after.id` back into `stored`.
@@ -155,7 +172,7 @@ impl Group<'_> {
             self.put_lens(lens);
         }
         for filter in changed(&before.filters, &after.filters, Entity::id) {
-            self.put(filter, |s| &mut s.filters, update_filter);
+            self.put_filter(filter);
         }
         for day in changed(&before.days, &after.days, Entity::id) {
             self.put(day, |s| &mut s.days, update_day);
