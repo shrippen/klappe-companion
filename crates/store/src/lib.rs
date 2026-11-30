@@ -114,16 +114,9 @@ impl Store {
         Ok(names)
     }
 
-    /// Writes a finished file into the outbox and returns its path for the platform.
-    pub fn put_outbox(&self, file: &str, bytes: &[u8]) -> Result<PathBuf, StoreError> {
-        check_name(file)?;
-        let path = self.outbox.join(file);
-        write_synced(&path, bytes)?;
-        Ok(path)
-    }
-
-    /// Like `put_outbox`, but never replaces a file: a name in use gets `-2`, `-3`, ... before
-    /// its extension (`a.json`, `a-2.json`).
+    /// Writes a finished file into the outbox and returns its path for the platform. It never
+    /// replaces a file: a name in use gets `-2`, `-3`, ... before its extension (`a.json`,
+    /// `a-2.json`).
     pub fn put_outbox_new(&self, file: &str, bytes: &[u8]) -> Result<PathBuf, StoreError> {
         check_name(file)?;
         let (stem, ext) = file.rsplit_once('.').unwrap_or((file, ""));

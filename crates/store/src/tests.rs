@@ -42,7 +42,7 @@ fn names_cannot_leave_the_folders() {
             "{name}"
         );
         assert!(
-            matches!(store.put_outbox(name, b"x"), Err(StoreError::Name(_))),
+            matches!(store.put_outbox_new(name, b"x"), Err(StoreError::Name(_))),
             "{name}"
         );
     }
@@ -51,7 +51,7 @@ fn names_cannot_leave_the_folders() {
 #[test]
 fn outbox_round_trip() {
     let (_dir, store) = store();
-    let path = store.put_outbox("export.zip", b"PK").unwrap();
+    let path = store.put_outbox_new("export.zip", b"PK").unwrap();
 
     assert!(path.ends_with("out/export.zip"));
     assert_eq!(store.read_outbox("export.zip").unwrap(), b"PK");
@@ -68,7 +68,7 @@ fn names_lists_the_documents_with_a_prefix_sorted() {
         store.save(name, &doc).unwrap();
     }
     std::fs::write(dir.path().join("data/project-c.yaml.tmp"), "half").unwrap();
-    store.put_outbox("project-out.yaml", b"x").unwrap();
+    store.put_outbox_new("project-out.yaml", b"x").unwrap();
 
     assert_eq!(store.names("project-").unwrap(), ["project-a", "project-b"]);
     assert!(store.names("none").unwrap().is_empty());
