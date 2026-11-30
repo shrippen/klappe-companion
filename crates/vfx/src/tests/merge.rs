@@ -471,8 +471,6 @@ fn the_scripted_edits_have_the_outcome_the_rules_say() {
     let merged = join(&join(&a.sheet, &b.sheet), &c.sheet);
     let day = merged.live_days()[0].id;
 
-    // The conflict on iso: b's later mark wins over a's clearing (101 vs 100 is b by device
-    // at the same second: a's count is the same, device 2 is higher).
     assert_eq!(merged.project.v, "Mythos 2");
     assert_eq!(merged.settings.v.scan_gap_h, 3.0);
     assert_eq!(merged.live_days().len(), 2);

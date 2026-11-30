@@ -140,6 +140,23 @@ impl Template {
         Ok(())
     }
 
+    /// A check field that another field names as its condition stays a check.
+    fn check_retype(&self, id: &FieldId, kind: Option<&Kind>) -> Result<(), VfxError> {
+        let was_check = self.field(id).is_some_and(|f| f.kind == Kind::Check);
+        if !was_check || kind.is_none_or(|k| k == &Kind::Check) {
+            return Ok(());
+        }
+
+        let user = self
+            .fields
+            .iter()
+            .find(|f| f.deleted.v.is_none() && f.condition.as_ref() == Some(id));
+        match user {
+            Some(user) => Err(VfxError::BadCondition(user.id.0.clone())),
+            None => Ok(()),
+        }
+    }
+
     /// The condition of `field` is another check field of its level.
     fn check_condition(&self, field: &Field) -> Result<(), VfxError> {
         if field.condition.is_some() && self.condition_of(field).is_none() {
@@ -233,6 +250,7 @@ impl Sheet {
         if edit.kind.is_some() && !id.is_user() {
             return Err(VfxError::StandardField(id.0.clone()));
         }
+        self.template.check_retype(id, edit.kind.as_ref())?;
         let key_touched =
             edit.export_key.is_some() || (edit.enabled == Some(true) && !field.enabled);
         let condition_set = matches!(edit.condition, Some(Some(_)));

@@ -77,11 +77,13 @@ impl Sheet {
         Ok(())
     }
 
-    /// A new splat, numbered after the highest of the day (S1, S2, ...). Two devices may
-    /// give the same number; that is warned about, never changed (LF-30).
+    /// A new splat, numbered after the highest of the day, deleted ones included: one may
+    /// come back (S1, S2, ...). Two devices may give the same number; that is warned about,
+    /// never changed (LF-30).
     pub fn add_splat(&mut self, day_id: Uuid, now: Now) -> Result<Uuid, VfxError> {
         self.day(day_id)?;
-        let number = self.splats_of(day_id).map(|s| s.number).max().unwrap_or(0) + 1;
+        let taken = self.splats.iter().filter(|s| s.day_id == day_id);
+        let number = taken.map(|s| s.number).max().unwrap_or(0) + 1;
         let splat = Splat {
             id: Uuid::new_v4(),
             born: now.mark,

@@ -249,7 +249,8 @@ fn a_template_edit_carries_the_mark_of_its_edit() {
         .unwrap();
     assert_eq!(fx.sheet.template.field(&field).unwrap().at, now.mark);
 
-    let later = at(TAKE_TIME);
+    let later = at("2026-12-03T23:30:00+01:00");
+    assert!(later.mark > now.mark);
     let off = FieldEdit {
         enabled: Some(false),
         ..FieldEdit::default()
@@ -257,6 +258,7 @@ fn a_template_edit_carries_the_mark_of_its_edit() {
     fx.sheet.edit_field(&field, off, later).unwrap();
     let got = fx.sheet.template.field(&field).unwrap();
     assert_eq!((got.born, got.at), (now.mark, later.mark));
+    assert_ne!(got.at, now.mark);
 }
 
 #[test]
@@ -372,4 +374,51 @@ fn the_standard_template_is_consistent_and_complete() {
     assert_eq!(count(Level::Day), 4);
     let on = template.fields.iter().filter(|f| f.enabled).count();
     assert_eq!(on, 13 + 1 + 5);
+}
+
+#[test]
+fn a_new_splat_is_numbered_after_the_deleted_ones_too() {
+    let mut fx = fixture();
+    fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
+    let s2 = fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
+    fx.sheet.remove(EntityKind::Splat, s2, at(STAMP_A)).unwrap();
+
+    // S2 may come back through a merge, so its number is taken.
+    let s3 = fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
+
+    assert_eq!(fx.sheet.splat(s3).unwrap().label(), "S3");
+}
+
+#[test]
+fn a_kind_that_other_fields_use_as_a_condition_cannot_change() {
+    let mut fx = fixture();
+    let retype = FieldEdit {
+        kind: Some(Kind::Text),
+        ..FieldEdit::default()
+    };
+    let check = fx
+        .sheet
+        .add_field(Level::Take, "Flag", Kind::Check, at(STAMP_A))
+        .unwrap();
+    let cond = FieldEdit {
+        condition: Some(Some(check.clone())),
+        ..FieldEdit::default()
+    };
+    let dependent = fx
+        .sheet
+        .add_field(Level::Take, "Folge", Kind::Text, at(STAMP_A))
+        .unwrap();
+    fx.sheet.edit_field(&dependent, cond, at(STAMP_A)).unwrap();
+
+    let done = fx.sheet.edit_field(&check, retype.clone(), at(STAMP_A));
+
+    assert!(matches!(done, Err(VfxError::BadCondition(_))));
+    assert_eq!(fx.sheet.template.field(&check).unwrap().kind, Kind::Check);
+    // Without the condition it works.
+    let clear = FieldEdit {
+        condition: Some(None),
+        ..FieldEdit::default()
+    };
+    fx.sheet.edit_field(&dependent, clear, at(STAMP_A)).unwrap();
+    fx.sheet.edit_field(&check, retype, at(STAMP_A)).unwrap();
 }
