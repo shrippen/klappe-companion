@@ -166,9 +166,15 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
     takes.csv                                       ein Take je Zeile, eine Spalte je Feld
   ```
   Vor dem Export nennt die App die Lücken (LF-50); Export bleibt möglich.
-<<<<<<< HEAD
-- **LF-61 Muss** Sicherung aller Daten des Geräts als eine JSON-Datei und Import davon (ersetzen oder
-  zusammenführen nach eindeutigen IDs).
+- **LF-61 Muss** Sicherung aller Daten des Geräts als eine JSON-Datei und Import davon: ersetzen oder
+  zusammenführen. Zusammenführen gilt je Wert: die spätere Änderung gewinnt, auch das Leeren;
+  Gelöschtes bleibt gelöscht, bis jemand es wiederherstellt (LF-63). Das Ergebnis ist auf beiden Geräten gleich, unabhängig von Reihenfolge
+  und Wiederholung. Drehtage gleichen Namens und die Antworten derselben Einstellung (Drehtag, Bild,
+  Einstellung) sind je ein Eintrag. Klappen (Take-Nummer, `S<n>`) ändert das Zusammenführen nie;
+  doppelte werden gewarnt (LF-16, LF-30). Ein gelöschter Drehtag bleibt bestehen, solange er Takes
+  oder Splats enthält, die das löschende Gerät nicht kannte. Haben zwei Felder denselben
+  Exportschlüssel, gilt das später angelegte als ausgeschaltet, bis sein Schlüssel geändert wird;
+  die Vorlage und der Import melden es.
 - **LF-63 Muss** Nichts geht durch Löschen verloren. Jedes Löschen (Take, Splat, Drehtag, Objektiv,
   Feld, Projekt) zeigt einige Sekunden „Rückgängig“; das Gelöschte liegt 14 Tage im Papierkorb
   (in den Einstellungen), wiederherstellbar, und wird erst danach endgültig entfernt. Ein Import
@@ -176,17 +182,6 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   sich nicht rückgängig machen. Beim Zusammenführen (LF-61) sind Löschen und Wiederherstellen
   Änderungen wie andere: die spätere gewinnt. Was nach 14 Tagen endgültig entfernt ist, bringt kein
   Zusammenführen zurück.
-=======
-- **LF-61 Muss** Sicherung aller Daten des Geräts als eine JSON-Datei und Import davon: ersetzen oder
-  zusammenführen. Zusammenführen gilt je Wert: die spätere Änderung gewinnt, auch das Leeren;
-  Gelöschtes bleibt gelöscht. Das Ergebnis ist auf beiden Geräten gleich, unabhängig von Reihenfolge
-  und Wiederholung. Drehtage gleichen Namens und die Antworten derselben Einstellung (Drehtag, Bild,
-  Einstellung) sind je ein Eintrag. Klappen (Take-Nummer, `S<n>`) ändert das Zusammenführen nie;
-  doppelte werden gewarnt (LF-16, LF-30). Ein gelöschter Drehtag bleibt bestehen, solange er Takes
-  oder Splats enthält, die das löschende Gerät nicht kannte. Haben zwei Felder denselben
-  Exportschlüssel, gilt das später angelegte als ausgeschaltet, bis sein Schlüssel geändert wird;
-  die Vorlage und der Import melden es.
->>>>>>> 3bbb3ca (Specify merging two devices' data)
 - **LF-62 Soll** `datenblatt.pdf` je Drehtag: eine Tabelle der Takes mit einer Spalte je
   eingeschaltetem Take-Feld, dazu die Splats.
 
@@ -279,18 +274,12 @@ erinnerung: {kalibriermuster: true, farbtafel: false, licht_wie_dreh: true, osmo
 
 ### 6.3 `datenblatt.json` und Sicherung
 
-<<<<<<< HEAD
 Alle Projekte (ID, Name, Spanne und Tag/Nacht-Fenster aus LF-32) mit Feldvorlage, Objektivliste und
-allen Entitäten (Drehtag, Take, Antworten je Einstellung, Splat) mit stabilen IDs (UUID), dazu der
-Papierkorb (LF-63) mit Löschzeitpunkt, Zeitstempeln
-(ISO 8601 mit Zeitzone), `schema`. Werte je Feld-ID. Dient als Sicherung und Import (LF-61).
-=======
-Projekt (Name, Spanne und Tag/Nacht-Fenster aus LF-32), Feldvorlage, Objektivliste und alle
-Entitäten (Drehtag, Take, Antworten je Einstellung, Splat) mit stabilen IDs (UUID), Zeitstempeln
+allen Entitäten (Drehtag, Take, Antworten je Einstellung, Splat) mit stabilen IDs (UUID), Zeitstempeln
 (ISO 8601 mit Zeitzone), `schema`. Werte je Feld-ID. `datenblatt.json` enthält die Daten des
 Drehtags ohne Änderungsmarken. Die Sicherung (Schema 3) enthält zusätzlich je Wert eine
-Änderungsmarke (Zeit, Zähler, Gerät) und die Liste des Gelöschten; sie dient dem Import (LF-61).
->>>>>>> 3bbb3ca (Specify merging two devices' data)
+Änderungsmarke (Zeit, Zähler, Gerät), die Liste des Gelöschten und den Papierkorb (LF-63) mit
+Löschzeitpunkt; sie dient dem Import (LF-61).
 
 ## 7. Abgrenzung (nicht in dieser Fassung)
 
