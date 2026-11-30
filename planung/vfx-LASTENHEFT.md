@@ -275,10 +275,11 @@ Einstellung; Punkte im Schlüssel bilden die Verschachtelung.
 - Der Präfix `einstellung_neu.` ist Teil der Exportschlüssel der Standardvorlage, kein Automatismus.
 - Die Standardvorlage nimmt die Schlüssel der Fassung 1, wo es den Wert dort gab (`hero.iso`,
   `objektiv.blende`, `fokusring.art` …); neu sind `kamera.stativ`, `witness.lief`, `muster.drin`,
-  `fokus.*`, `einstellung_neu.*`.
+  `fokus.*`, `filter`, `einstellung_neu.*`.
 - Ein Feld der Art Filter mit dem Exportschlüssel `K` schreibt eine Liste `K: [{name, staerke}]`,
   `staerke` als Text oder `null` (ohne Stärke); „keine Filter“ ist `[]`, nicht erfasst ist `null`.
-  In `takes.csv` steht es in einer Spalte als `ND 0.6; Pol`.
+  In `takes.csv` steht es in einer Spalte als `ND 0.6; Pol`, „keine Filter“ als `-`, nicht erfasst
+  als leere Zelle.
 - Felder ohne Wert als `null`, jeder Text in Anführungszeichen, Zahlen mit Punkt, Zeitfelder wie
   `uhrzeit` als ISO 8601 mit Datum und Zeitzone.
 
