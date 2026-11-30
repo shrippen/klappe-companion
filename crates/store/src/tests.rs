@@ -102,3 +102,22 @@ fn safety_copies_are_listed_sorted_and_removed() {
     store.remove_auto("a").unwrap();
     assert_eq!(store.auto_names().unwrap(), ["b"]);
 }
+
+#[test]
+fn a_document_is_copied_to_the_safety_folder_byte_for_byte() {
+    let (dir, store) = store();
+    let bytes = b"schema: 5\nnot: [ours\n";
+    std::fs::write(dir.path().join("data/project-x.yaml"), bytes).unwrap();
+
+    store
+        .copy_to_auto("project-x", "unreadable-project-x.yaml")
+        .unwrap();
+
+    let copy = std::fs::read(dir.path().join("data/auto/unreadable-project-x.yaml")).unwrap();
+    assert_eq!(copy, bytes);
+    assert_eq!(
+        std::fs::read(dir.path().join("data/project-x.yaml")).unwrap(),
+        bytes
+    );
+    assert!(store.copy_to_auto("missing", "m.yaml").is_err());
+}
