@@ -59,14 +59,18 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   kopiert nichts: der jüngere Eintrag (später angelegt, nach der Marke des Anlegens, nicht nach dem
   Datum) bekommt den Vermerk „gehört zu“ dem älteren, mit Marke. Ab dann zeigt und exportiert die App
   beide als einen Eintrag: alles, was in einem der beiden liegt (Drehtage, Takes, Splats, Antworten je
-  Einstellung, Objektive), auch was ein anderes Gerät später noch im jüngeren anlegt oder ändert. Für
+  Einstellung, Objektive, Felder der Vorlage), auch was ein anderes Gerät später noch im jüngeren anlegt
+  oder ändert. Für
   jedes Feld beider (Name, Datum, Felder der Ebene Drehtag, Einstellungen des Projekts, Antworten
   derselben Einstellung) gilt die spätere Änderung, gleich in welchem der beiden sie steht. Beim
-  Zusammenlegen zweier Projekte werden ebenso eigene Felder gleicher Ebene und gleichen Exportschlüssels
-  und Objektive gleichen Namens zu je einem; ihre Werte bleiben erhalten. Doppelte Klappen danach
-  werden gewarnt (LF-16, LF-30). Zusammenlegen lässt sich wie ein Löschen rückgängig machen (LF-63) und
-  wirkt beim nächsten Zusammenführen auch auf dem anderen Gerät. Ohne Zusammenlegen bleiben beide
-  Einträge getrennt und vollständig.
+  Zusammenlegen zweier Projekte werden ihre Feldvorlagen vereinigt: Felder gleicher Ebene, gleichen
+  Exportschlüssels und gleicher Art werden zu einem (bei einer Auswahl mit den Werten beider);
+  Objektive gleichen Namens ebenso. Ein Feld gleichen Schlüssels, aber anderer Art bleibt ein eigenes
+  Feld und gilt nach LF-61 als ausgeschaltet; seine Werte bleiben, die App meldet es. Eine Eingabe in
+  der vereinten Ansicht gehört zum älteren Eintrag. Doppelte Klappen danach werden gewarnt (LF-16,
+  LF-30). Zusammenlegen fragt vorher nach und lässt sich nicht rückgängig machen; es verliert nichts,
+  weil beide Einträge erhalten bleiben. Es wirkt beim nächsten Zusammenführen auch auf dem anderen
+  Gerät. Ohne Zusammenlegen bleiben beide Einträge getrennt und vollständig.
 - **LF-02 Muss** Drehtag-Ansicht: unten Reiter Takes, Splats, Offen, Export
   (Entwurf D2). Der Reiter Takes öffnet den zuletzt angelegten Take des Drehtags; hat der Drehtag
   noch keinen, das Blatt „Neue Einstellung“ für Take 1. Antippen des Drehtags im Kopf öffnet die
@@ -118,8 +122,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Uhrzeit (Knopf „jetzt“). Eine vergebene Nummer ändert sich nicht. Eine doppelte Nummer im Drehtag
   wird gewarnt wie in LF-16; im Export bekommt der Ordner des später angelegten Splats `_2`.
 - **LF-31 Muss** Erinnerung als Haken mit großem Tippziel, Standard: Kalibriermuster liegt im Raum,
-  Farbtafel im Licht des Drehs gefilmt, Licht wie beim Dreh, Osmo 360 aufgenommen, Nikon-Fotos
-  aufgenommen. Nicht gesetzte Erinnerungen sind deutlich als offen markiert.
+  Farbtafel im Licht des Drehs gefilmt, Licht wie beim Dreh, Raum mit dem Distometer vermessen, Osmo 360
+  aufgenommen, Nikon-Fotos aufgenommen. Nicht gesetzte Erinnerungen sind deutlich als offen markiert.
 - **LF-32 Muss** Warnung (keine Sperre), wenn zwischen einem Take und dem letzten Splat davor im selben
   Drehtag mehr als eine einstellbare Spanne (Vorgabe 2 h) liegt oder Tag/Nacht wechselt (Fenster
   einstellbar, Vorgabe 06:00–20:00).
@@ -306,7 +310,7 @@ drehtag: {name: "DT05", datum: "2026-12-03"}
 raum: "Salon"
 licht: "Nacht"
 uhrzeit: "2026-12-03T21:30:00+01:00"
-erinnerung: {kalibriermuster: true, farbtafel: false, licht_wie_dreh: true, osmo: true, nikon: false}
+erinnerung: {kalibriermuster: true, farbtafel: false, licht_wie_dreh: true, distometer: true, osmo: true, nikon: false}
 ```
 
 ### 6.3 `datenblatt.json` und Sicherung
