@@ -195,8 +195,25 @@ fn order(map: &Map<String, Value>) -> Result<Option<u32>, ServiceError> {
     }
 }
 
+/// The preset values as a list of texts; `None` when the part is not sent.
+fn suggestions(map: &Map<String, Value>) -> Result<Option<Vec<String>>, ServiceError> {
+    let Some(list) = map.get("suggestions") else {
+        return Ok(None);
+    };
+
+    let list = list.as_array().ok_or_else(|| bad("suggestions"))?;
+    list.iter()
+        .map(|s| {
+            s.as_str()
+                .map(str::to_string)
+                .ok_or_else(|| bad("suggestions"))
+        })
+        .collect::<Result<_, _>>()
+        .map(Some)
+}
+
 /// A field edit: `label`, `kind`, `unit`, `choices`, `enabled`, `required`, `carry`,
-/// `condition` (a field id or null), `export_key`, `order`. Parts not sent stay.
+/// `condition` (a field id or null), `export_key`, `order`, `suggestions` (a list of texts). Parts not sent stay.
 pub(super) fn field_edit(json: &Value, current: &Field) -> Result<FieldEdit, ServiceError> {
     let known = [
         "label",
@@ -209,6 +226,7 @@ pub(super) fn field_edit(json: &Value, current: &Field) -> Result<FieldEdit, Ser
         "condition",
         "export_key",
         "order",
+        "suggestions",
     ];
     let map = edit_object(json, &known)?;
     Ok(FieldEdit {
@@ -220,5 +238,6 @@ pub(super) fn field_edit(json: &Value, current: &Field) -> Result<FieldEdit, Ser
         condition: condition(&map)?,
         export_key: text(&map, "export_key")?,
         order: order(&map)?,
+        suggestions: suggestions(&map)?,
     })
 }

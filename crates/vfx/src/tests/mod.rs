@@ -11,6 +11,7 @@ use crate::*;
 mod backup;
 mod edit;
 mod export;
+mod fields;
 mod keys;
 mod merge;
 mod projects;

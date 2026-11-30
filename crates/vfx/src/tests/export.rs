@@ -297,6 +297,7 @@ fn splat_yaml_is_6_2() {
         ("splat_pattern", true),
         ("splat_colorcard", false),
         ("splat_light", true),
+        ("splat_distometer", true),
         ("splat_osmo", true),
     ] {
         set(&mut fx.sheet, EntityKind::Splat, third, field, json!(on));
@@ -316,6 +317,7 @@ erinnerung:
   kalibriermuster: true
   farbtafel: false
   licht_wie_dreh: true
+  distometer: true
   osmo: true
   nikon: false
 "#;

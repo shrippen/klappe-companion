@@ -45,23 +45,30 @@ impl Language {
 #[derive(Debug)]
 pub struct Catalogue {
     texts: HashMap<String, String>,
+    decimal_sign: &'static str,
 }
 
 impl Catalogue {
     pub fn new(lang: Language) -> Result<Self, ServiceError> {
-        let source = match lang {
-            Language::German => DE,
-            Language::English => EN,
+        let (source, decimal_sign) = match lang {
+            Language::German => (DE, ","),
+            Language::English => (EN, "."),
         };
 
         Ok(Self {
             texts: serde_yaml_ng::from_str(source)?,
+            decimal_sign,
         })
     }
 
     /// The text for `key`, or the key itself.
     pub fn text<'a>(&'a self, key: &'a str) -> &'a str {
         self.texts.get(key).map_or(key, String::as_str)
+    }
+
+    /// The sign between whole and fraction in the language (NF-07).
+    pub fn decimal_sign(&self) -> &'static str {
+        self.decimal_sign
     }
 
     /// The text for `key`, if the catalogue has it.

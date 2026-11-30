@@ -181,6 +181,10 @@ impl Session {
         self.catalogue.find(key)
     }
 
+    pub(crate) fn decimal_sign(&self) -> &'static str {
+        self.catalogue.decimal_sign()
+    }
+
     pub(crate) fn text<'a>(&'a self, key: &'a str) -> &'a str {
         self.catalogue.text(key)
     }

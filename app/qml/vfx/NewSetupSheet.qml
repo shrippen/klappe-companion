@@ -55,6 +55,10 @@ Item {
             picture.text = sheet.view.picture
             setup.text = sheet.view.proposed
         }
+        // The first take of a day starts with the picture: typing begins at once.
+        if (sheet.takeId === "") {
+            Qt.callLater(() => picture.forceActiveFocus())
+        }
     }
 
     // The take and its answers (HDRI, lens) in one call; the services decide where each answer
@@ -89,6 +93,13 @@ Item {
         }
     }
 
+    KeyboardSpace {
+        id: keyboard
+
+        target: sheet
+        flickable: sheetView
+    }
+
     FieldsModel { id: answers }
     FieldsModel { id: lensRow }
 
@@ -106,12 +117,15 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        implicitHeight: Math.min(sheet.height, column.implicitHeight + KanteStyle.unit(32))
+        anchors.bottomMargin: keyboard.height
+        implicitHeight: Math.min(sheet.height - keyboard.height, column.implicitHeight + KanteStyle.unit(32))
         height: implicitHeight
         color: KanteStyle.dialogColor
         barColor: KanteStyle.warningColor
 
         Flickable {
+            id: sheetView
+
             anchors.fill: parent
             anchors.margins: KanteStyle.unit(16)
             anchors.topMargin: KanteStyle.unit(20)
@@ -170,6 +184,10 @@ Item {
                             leftPadding: KanteStyle.unit(8)
                             color: KanteStyle.strongTextColor
                             font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 2.4)
+                            inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhPreferUppercase
+                            validator: RegularExpressionValidator { regularExpression: /^[A-Za-z0-9]*$/ }
+                            EnterKey.type: Qt.EnterKeyNext
+                            onAccepted: setup.forceActiveFocus()
                             Accessible.name: sheet.tr("ui.slate.picture")
                         }
                     }
@@ -194,6 +212,13 @@ Item {
                             leftPadding: KanteStyle.unit(8)
                             color: KanteStyle.warningColor
                             font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 2.4)
+                            inputMethodHints: Qt.ImhDigitsOnly
+                            validator: RegularExpressionValidator { regularExpression: /^[0-9]*$/ }
+                            EnterKey.type: Qt.EnterKeyDone
+                            onAccepted: {
+                                setup.focus = false
+                                Qt.inputMethod.hide()
+                            }
                             Accessible.name: sheet.tr("ui.slate.setup")
                         }
                     }

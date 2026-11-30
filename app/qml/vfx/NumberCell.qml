@@ -15,6 +15,9 @@ CutButton {
     property bool big: false
     readonly property var value: row.value
     readonly property string unit: row.kind && row.kind.unit ? row.kind.unit : ""
+    // A unit like "f/" stands before the number.
+    readonly property bool unitFirst: row.kind && row.kind.unit_first ? true : false
+    readonly property bool focused: field.activeFocus
 
     // Who the value is for, as the field's list names it, and who it was when the person
     // began to type: a tap on another splat or take must not move typed text.
@@ -33,6 +36,13 @@ CutButton {
             return
         }
         cell.commit(number, owner)
+    }
+
+    // A preset chosen from the bar: the value as the field's text, saved at once.
+    function take(preset) {
+        field.text = Data.show(preset, Texts.language)
+        cell.save()
+        field.focus = false
     }
 
     implicitHeight: KanteStyle.unit(big ? 72 : 52)
@@ -59,6 +69,12 @@ CutButton {
             Layout.fillHeight: true
             spacing: KanteStyle.unit(4)
 
+            Text {
+                visible: cell.unit !== "" && cell.unitFirst
+                text: cell.unit
+                color: KanteStyle.mutedTextColor
+                font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
+            }
             QQC2.TextField {
                 id: field
 
@@ -71,6 +87,7 @@ CutButton {
                 color: invalid ? KanteStyle.negativeTextColor : KanteStyle.strongTextColor
                 font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, false)
                 inputMethodHints: Qt.ImhFormattedNumbersOnly
+                EnterKey.type: Qt.EnterKeyDone
                 Accessible.name: cell.row.label ?? ""
                 Binding on text {
                     when: !field.activeFocus
@@ -84,9 +101,13 @@ CutButton {
                     saveTimer.restart()
                 }
                 onEditingFinished: cell.save()
+                onAccepted: {
+                    field.focus = false
+                    Qt.inputMethod.hide()
+                }
             }
             Text {
-                visible: cell.unit !== ""
+                visible: cell.unit !== "" && !cell.unitFirst
                 text: cell.unit
                 color: KanteStyle.mutedTextColor
                 font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)

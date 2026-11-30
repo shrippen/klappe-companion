@@ -45,6 +45,7 @@ pub struct FieldEdit {
     pub condition: Option<Option<FieldId>>,
     pub export_key: Option<String>,
     pub order: Option<u32>,
+    pub suggestions: Option<Vec<String>>,
 }
 
 fn path(key: &str) -> Vec<String> {
@@ -186,6 +187,9 @@ impl Field {
         if let Some(kind) = edit.kind {
             self.kind = kind;
         }
+        if let Some(list) = edit.suggestions {
+            self.suggestions = list;
+        }
         self.enabled = edit.enabled.unwrap_or(self.enabled);
         self.required = edit.required.unwrap_or(self.required);
         self.carry = edit.carry.unwrap_or(self.carry);
@@ -224,6 +228,7 @@ impl Sheet {
             required: false,
             condition: None,
             export_key: format!("feld_{short}"),
+            suggestions: Vec::new(),
             born: now.mark,
             at: now.mark,
             deleted: Reg::zero(None),
@@ -239,7 +244,12 @@ impl Sheet {
         Ok(id)
     }
 
-    pub fn edit_field(&mut self, id: &FieldId, edit: FieldEdit, now: Now) -> Result<(), VfxError> {
+    pub fn edit_field(
+        &mut self,
+        id: &FieldId,
+        mut edit: FieldEdit,
+        now: Now,
+    ) -> Result<(), VfxError> {
         let mut next = self.template.clone();
         let field = next
             .fields
@@ -251,6 +261,10 @@ impl Sheet {
             return Err(VfxError::StandardField(id.0.clone()));
         }
         self.template.check_retype(id, edit.kind.as_ref())?;
+        if let Some(list) = edit.suggestions.take() {
+            let kind = edit.kind.as_ref().unwrap_or(&field.kind);
+            edit.suggestions = Some(field.clean_suggestions(kind, &list)?);
+        }
         let key_touched =
             edit.export_key.is_some() || (edit.enabled == Some(true) && !field.enabled);
         let condition_set = matches!(edit.condition, Some(Some(_)));
