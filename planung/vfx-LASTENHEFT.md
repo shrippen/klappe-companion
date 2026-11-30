@@ -58,7 +58,9 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Muster drin (Haken), Osmo lief (Haken), Objektiv (aus der Objektivliste), ISO, Blende, FPS,
   Shutter (Winkel oder Zeit), Farbtemperatur (K), Fokus Start und Fokus Ende (Text), Fokusring (Gravur
   oder Band), Stativ (Haken), Kamerahöhe Objektivmitte (cm, nur wenn Stativ). Pflicht: Objektiv, Blende,
-  ISO, FPS, Shutter, Farbtemperatur, Kamerahöhe (wenn sichtbar).
+  ISO, FPS, Shutter, Farbtemperatur, Kamerahöhe (wenn sichtbar). Die Reihenfolge der Standardvorlage ist
+  die des Beispiels in 6.1; der Take-Bildschirm gruppiert nach Art (Haken oben, dann Objektiv, Zahlen,
+  Texte) und hält innerhalb einer Gruppe die Reihenfolge der Vorlage.
 - **LF-16 Muss** Eine Klappe darf im Drehtag nur einmal vorkommen. Doppelt (z. B. Take per − auf eine
   vorhandene Nummer gestellt) bleibt erlaubt, wird aber am Take und in „Offen“ gewarnt; im Export
   bekommt der spätere Ordner `_2`, `_3` usw.
