@@ -85,17 +85,23 @@ impl Group<'_> {
         template.normalize();
     }
 
-    /// A lens is written to its own (the older's) entry; the younger copy joins by the
-    /// later change.
+    /// A lens is written to every stored copy of it, as a field is, so an edit does not
+    /// split the united lens again.
     fn put_lens(&mut self, lens: &Lens) {
-        self.put(
-            lens,
-            |s| &mut s.lenses,
-            |stored, item| {
-                stored.spec = item.spec.clone();
-                stored.deleted = item.deleted.clone();
-            },
-        );
+        let mut found = false;
+        for &i in &self.members {
+            for stored in &mut self.sheets[i].lenses {
+                if self.maps.lens(stored.id) != lens.id {
+                    continue;
+                }
+                stored.spec = lens.spec.clone();
+                stored.deleted = lens.deleted.clone();
+                found = true;
+            }
+        }
+        if !found {
+            self.sheets[self.members[0]].lenses.push(lens.clone());
+        }
     }
 }
 
@@ -167,7 +173,7 @@ fn update_day(stored: &mut Day, item: &Day) {
     stored.name = item.name.clone();
     stored.date = item.date.clone();
     stored.deleted = item.deleted.clone();
-    stored.belongs = item.belongs.clone();
+    stored.belongs = stored.belongs.join(&item.belongs);
     stored.values = stored.values.join(&item.values);
 }
 

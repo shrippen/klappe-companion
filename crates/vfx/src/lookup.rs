@@ -152,7 +152,6 @@ impl Sheet {
         let own = [
             self.born,
             self.deleted.at,
-            self.belongs.at,
             self.project.at,
             self.settings.at,
         ];
@@ -166,8 +165,9 @@ impl Sheet {
             .iter()
             .flat_map(|l| [l.born, l.spec.at, l.deleted.at])
             .chain(self.days.iter().flat_map(|d| {
-                [d.born, d.name.at, d.date.at, d.deleted.at, d.belongs.at]
+                [d.born, d.name.at, d.date.at, d.deleted.at]
                     .into_iter()
+                    .chain(d.belongs.marks())
                     .chain(d.values.marks())
             }))
             .chain(self.takes.iter().flat_map(|t| {
@@ -187,6 +187,7 @@ impl Sheet {
             );
 
         own.into_iter()
+            .chain(self.belongs.marks())
             .chain(template)
             .chain(lists)
             .max()

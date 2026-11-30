@@ -37,11 +37,6 @@ ColumnLayout {
         return Texts.t(key)
     }
 
-    function label(id) {
-        const found = root.candidates.find(c => c.id === id)
-        return found ? found.label : ""
-    }
-
     // Asks about two entries, by id and name.
     function ask(first, second, firstName, secondName, project) {
         root.pending = { first: first, second: second, project: project }

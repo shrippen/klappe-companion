@@ -121,8 +121,8 @@ fn joining_shows_one_day_with_all_takes_and_copies_nothing() {
     assert_eq!(stored.takes.len(), 2);
     let young = stored.days.iter().find(|d| d.id == s.d2).unwrap();
     let old = stored.days.iter().find(|d| d.id == s.d1).unwrap();
-    assert_eq!(young.belongs.v, Some(s.d1));
-    assert_eq!(old.belongs.v, None);
+    assert_eq!(young.belongs.links(), vec![s.d1]);
+    assert!(old.belongs.is_empty());
     assert_eq!(stored.take(s.t2).unwrap().day_id, s.d2);
 }
 
@@ -361,7 +361,7 @@ fn chains_resolve_to_the_oldest_day() {
         .iter()
         .find(|d| d.id == d3)
         .unwrap();
-    assert_eq!(old.belongs.v, Some(s.d2));
+    assert_eq!(old.belongs.links(), vec![s.d2]);
 }
 
 #[test]
@@ -385,7 +385,7 @@ fn belongs_never_points_to_a_younger_entry_and_a_cycle_cannot_form() {
     // Corrupt data: the older points at the younger, the younger at the older.
     for day in &mut dev.sheets[0].days {
         let target = if day.id == s.d1 { s.d2 } else { s.d1 };
-        day.belongs = Reg::new(Some(target), Mark::new(5, 0, DeviceId::new(1)));
+        day.belongs.add(target, Mark::new(5, 0, DeviceId::new(1)));
     }
     let flat = dev.flat(s.project);
 
@@ -403,7 +403,7 @@ fn a_joined_day_points_at_the_older_whatever_the_order_of_the_call() {
 
         let stored = dev.stored(s.project);
         let young = stored.days.iter().find(|d| d.id == s.d2).unwrap();
-        assert_eq!(young.belongs.v, Some(s.d1));
+        assert_eq!(young.belongs.links(), vec![s.d1]);
     }
 }
 
@@ -472,4 +472,21 @@ fn data_stored_before_the_register_existed_still_reads() {
     assert_eq!(back, dev.sheets);
     assert_eq!(back[0].days.len(), 2);
     assert_eq!(back[0].id, s.project);
+}
+
+#[test]
+fn three_days_joined_in_parts_on_two_devices_are_one_day() {
+    let mut s = split();
+    let d3 = s.c.day(30, s.project, "dt05");
+    let dev = s.a.merged(&s.b, 3).merged(&s.c, 4);
+    let (mut x, mut y) = (dev.fork(7), dev.fork(8));
+
+    x.join_days(50, s.project, d3, s.d1);
+    y.join_days(55, s.project, d3, s.d2);
+
+    for (l, r) in [(&x, &y), (&y, &x)] {
+        let flat = l.merged(r, 9).flat(s.project);
+        assert_eq!(live_ids(&flat), vec![s.d1]);
+        assert_eq!(flat.takes_of(s.d1).count(), 2);
+    }
 }

@@ -18,8 +18,8 @@ use uuid::Uuid;
 
 use super::{age, roots};
 use crate::mark::Reg;
-use crate::merge::join_field;
-use crate::model::{Day, Lens, Optics, SetupAnswers, Sheet};
+use crate::merge::{join_field, join_list};
+use crate::model::{Day, Deleted, Lens, Optics, SetupAnswers, Sheet, Splat, Take};
 use crate::projects::same_name;
 use crate::template::{Field, FieldId, Kind, Template};
 
@@ -139,6 +139,21 @@ fn same_lens(a: &Lens, b: &Lens) -> bool {
 /// Two united fields: the later edit as a whole, with the options of both.
 fn unite_fields(a: &Field, b: &Field) -> Field {
     let mut out = join_field(a, b);
+    // Deleted or not is the state of the copy changed last, of any kind: a creation or an
+    // edit after a deletion beats it.
+    let latest = |f: &Field| {
+        let touched = f.born.max(f.at).max(f.deleted.at);
+
+        (
+            touched,
+            serde_json::to_string(&f.deleted).unwrap_or_default(),
+        )
+    };
+    out.deleted = if latest(a) >= latest(b) {
+        a.deleted.clone()
+    } else {
+        b.deleted.clone()
+    };
     if let Kind::Choice { options } = &mut out.kind {
         for other in [a, b] {
             let Kind::Choice { options: more } = &other.kind else {
@@ -176,6 +191,23 @@ fn unite_template(members: &[&Sheet], maps: &Maps) -> Template {
     template
 }
 
+/// The deletion state of the lens copy changed last, of any kind (creation, edit, deletion).
+fn latest_deleted(a: &Lens, b: &Lens) -> Deleted {
+    let latest = |l: &Lens| {
+        let touched = l.born.max(l.spec.at).max(l.deleted.at);
+
+        (
+            touched,
+            serde_json::to_string(&l.deleted).unwrap_or_default(),
+        )
+    };
+    if latest(a) >= latest(b) {
+        return a.deleted.clone();
+    }
+
+    b.deleted.clone()
+}
+
 fn unite_lenses(members: &[&Sheet], maps: &Maps) -> Vec<Lens> {
     let mut by_id: BTreeMap<Uuid, Lens> = BTreeMap::new();
     for lens in members.iter().flat_map(|m| &m.lenses) {
@@ -185,7 +217,7 @@ fn unite_lenses(members: &[&Sheet], maps: &Maps) -> Vec<Lens> {
                 id,
                 born: mine.born.min(lens.born),
                 spec: mine.spec.join(&lens.spec),
-                deleted: mine.deleted.join(&lens.deleted),
+                deleted: latest_deleted(mine, lens),
             },
             None => Lens { id, ..lens.clone() },
         };
@@ -224,26 +256,44 @@ fn unite(members: &[&Sheet]) -> Sheet {
         ..root.clone()
     };
     for member in members {
-        for day in &member.days {
-            let mut day = day.clone();
-            day.values = values(&day.values);
-            sheet.days.push(day);
-        }
-        for take in &member.takes {
-            let mut take = take.clone();
-            take.values = values(&take.values);
-            sheet.takes.push(take);
-        }
-        for splat in &member.splats {
-            let mut splat = splat.clone();
-            splat.values = values(&splat.values);
-            sheet.splats.push(splat);
-        }
-        for setup in &member.setups {
-            let mut setup = setup.clone();
-            setup.values = values(&setup.values);
-            sheet.setups.push(setup);
-        }
+        let days: Vec<Day> = member
+            .days
+            .iter()
+            .map(|d| Day {
+                values: values(&d.values),
+                ..d.clone()
+            })
+            .collect();
+        let takes: Vec<Take> = member
+            .takes
+            .iter()
+            .map(|t| Take {
+                values: values(&t.values),
+                ..t.clone()
+            })
+            .collect();
+        let splats: Vec<Splat> = member
+            .splats
+            .iter()
+            .map(|p| Splat {
+                values: values(&p.values),
+                ..p.clone()
+            })
+            .collect();
+        let setups: Vec<SetupAnswers> = member
+            .setups
+            .iter()
+            .map(|p| SetupAnswers {
+                values: values(&p.values),
+                ..p.clone()
+            })
+            .collect();
+        // Entries of one id in two projects (the same setup's answers made on two devices)
+        // are one entry: their registers join.
+        sheet.days = join_list(&sheet.days, &days);
+        sheet.takes = join_list(&sheet.takes, &takes);
+        sheet.splats = join_list(&sheet.splats, &splats);
+        sheet.setups = join_list(&sheet.setups, &setups);
     }
 
     sheet

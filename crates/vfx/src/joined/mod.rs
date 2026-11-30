@@ -1,6 +1,6 @@
 //! Joining (LF-05): two projects, or two days of a project, that are one in fact. Joining
-//! copies nothing: the younger entry gets the register `belongs` pointing at the older, and
-//! from then on the app reads both as one.
+//! copies nothing: the younger entry gets an edge `belongs` to the older, and from then on
+//! the app reads both as one.
 //!
 //! ```text
 //! stored                         read as one (read_as_one)            edit (write_back)
@@ -8,67 +8,85 @@
 //! P2 ─ belongs → P1              one lens list, days joined           the stored entries:
 //!      days, takes ...                                                 new things into P1
 //! ```
-//! `belongs` points only at an entry that is older (by `born`, then id), so a chain ends at
-//! the oldest entry and there is no cycle, whatever two devices join. Everything above the
-//! rules (the session, the pages, the exports) sees only the read-as-one data.
+//! The edges only accumulate (`Belongs`), so two devices that join different entries both
+//! hold. Entries connected by edges are one group, rooted at the oldest (by `born`, then id):
+//! this is a union-find, so there is no cycle to fear, whatever two devices join. Everything
+//! above the rules (the session, the pages, the exports) sees only the read-as-one data.
 
 mod back;
 mod fold;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use uuid::Uuid;
 
 use crate::error::VfxError;
-use crate::mark::{Mark, Now, Reg};
+use crate::mark::{Mark, Now};
 use crate::model::{Day, Entity, Sheet};
 use crate::projects::same_name;
 
 pub use back::write_back;
 pub use fold::read_as_one;
 
-/// An entry that can belong to an older one of its kind.
+/// An entry that can belong to others of its kind.
 trait Part: Entity {
-    fn belongs(&self) -> Option<Uuid>;
+    fn links(&self) -> Vec<Uuid>;
 }
 
 impl Part for Sheet {
-    fn belongs(&self) -> Option<Uuid> {
-        self.belongs.v
+    fn links(&self) -> Vec<Uuid> {
+        self.belongs.links()
     }
 }
 
 impl Part for Day {
-    fn belongs(&self) -> Option<Uuid> {
-        self.belongs.v
+    fn links(&self) -> Vec<Uuid> {
+        self.belongs.links()
     }
 }
 
-/// How old an entry is: the order of joining and of the chain's end.
+/// How old an entry is: the order of joining and of the group's root.
 fn age<T: Entity>(entry: &T) -> (Mark, Uuid) {
     (entry.born(), entry.id())
 }
 
-/// The oldest entry each one leads to: follows `belongs` while it points at an entry that is
-/// there and older. A pointer at a younger or missing entry is ignored, so this ends, and a
-/// cycle in damaged data cannot loop.
+/// The oldest entry of each one's group: entries linked by `belongs`, in either direction,
+/// are one group. An edge to an entry that is not there is ignored.
 fn roots<T: Part>(items: &[T]) -> BTreeMap<Uuid, Uuid> {
-    let by_id: BTreeMap<Uuid, &T> = items.iter().map(|e| (e.id(), e)).collect();
+    let ages: BTreeMap<Uuid, (Mark, Uuid)> = items.iter().map(|e| (e.id(), age(e))).collect();
+    let mut near: BTreeMap<Uuid, Vec<Uuid>> = BTreeMap::new();
+    for item in items {
+        for to in item.links().into_iter().filter(|t| ages.contains_key(t)) {
+            near.entry(item.id()).or_default().push(to);
+            near.entry(to).or_default().push(item.id());
+        }
+    }
 
-    items
-        .iter()
-        .map(|start| {
-            let mut now = start;
-            while let Some(next) = now.belongs().and_then(|id| by_id.get(&id)) {
-                if age(*next) >= age(now) {
-                    break;
+    let mut roots = BTreeMap::new();
+    for start in ages.keys() {
+        if roots.contains_key(start) {
+            continue;
+        }
+        let mut group = vec![*start];
+        let mut at = 0;
+        while at < group.len() {
+            for next in near.get(&group[at]).into_iter().flatten() {
+                if !group.contains(next) {
+                    group.push(*next);
                 }
-                now = next;
             }
+            at += 1;
+        }
 
-            (start.id(), now.id())
-        })
-        .collect()
+        let oldest = group
+            .iter()
+            .min_by_key(|id| ages[id])
+            .copied()
+            .unwrap_or(*start);
+        roots.extend(group.into_iter().map(|id| (id, oldest)));
+    }
+
+    roots
 }
 
 /// Pairs (older, younger) of entries of the same name: each later one with the oldest of
@@ -131,7 +149,7 @@ pub fn join_projects(sheets: &mut [Sheet], a: Uuid, b: Uuid, now: Now) -> Result
     };
     let (older, younger) = by_age(find(ra)?, find(rb)?);
     for sheet in sheets.iter_mut().filter(|s| s.id == younger) {
-        sheet.belongs = Reg::new(Some(older), now.mark);
+        sheet.belongs.add(older, now.mark);
     }
 
     Ok(())
@@ -151,7 +169,7 @@ impl Sheet {
         }
 
         let (older, younger) = by_age(self.day(a)?, self.day(b)?);
-        self.day_mut(younger)?.belongs = Reg::new(Some(older), now.mark);
+        self.day_mut(younger)?.belongs.add(older, now.mark);
 
         Ok(())
     }
@@ -168,9 +186,8 @@ impl Sheet {
                 .map(|l| l.spec.v.name.clone())
         };
 
-        let mut out: Vec<String> = pairs.iter().filter_map(|(first, _)| name(*first)).collect();
-        out.dedup();
+        let names: BTreeSet<String> = pairs.iter().filter_map(|(first, _)| name(*first)).collect();
 
-        out
+        names.into_iter().collect()
     }
 }

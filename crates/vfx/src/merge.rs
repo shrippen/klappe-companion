@@ -17,7 +17,7 @@ use crate::model::{Day, Entity, Lens, SetupAnswers, Sheet, Splat, Take, SCHEMA};
 use crate::template::{Field, FieldId, Template};
 
 /// An entity that two copies of can be joined.
-trait Join: Entity + Clone + serde::Serialize {
+pub(crate) trait Join: Entity + Clone + serde::Serialize {
     /// The join of the changeable parts of two copies of one id; the unchangeable parts
     /// (parent, number, `born`) are `self`'s.
     fn join_with(&self, other: &Self) -> Self;
@@ -89,7 +89,7 @@ impl Join for Lens {
 }
 
 /// The union of two lists by id, in the order of `born`, then id.
-fn join_list<T: Join>(a: &[T], b: &[T]) -> Vec<T> {
+pub(crate) fn join_list<T: Join>(a: &[T], b: &[T]) -> Vec<T> {
     let mut by_id: BTreeMap<Uuid, T> = a.iter().map(|e| (e.id(), e.clone())).collect();
     for other in b {
         let joined = match by_id.get(&other.id()) {

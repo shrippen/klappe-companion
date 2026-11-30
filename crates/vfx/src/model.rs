@@ -15,6 +15,8 @@
 //! change, so `merge` can join two copies (LF-61). Field names are English snake_case in the
 //! stored YAML (the app's own data).
 
+use std::collections::BTreeMap;
+
 use jiff::civil::{time, Date, Time};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -53,13 +55,43 @@ pub trait Entity {
 /// are changes with a mark like any other, the later wins.
 pub type Deleted = Reg<Option<Mark>>;
 
-/// The entry (older, by `born`) this one was joined into, or `None` (LF-05). Only ever set,
-/// never cleared: joining cannot be undone. See `joined.rs`.
-pub type Belongs = Reg<Option<Uuid>>;
+/// The entries this one was joined into (LF-05): a set of edges, each with the mark of the
+/// join. It only grows, never shrinks: joining cannot be undone, and two devices that joined
+/// different entries both count (union on merge, so the join is commutative, idempotent and
+/// associative). Entries linked by edges, in either direction, are one; see `joined/mod.rs`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Belongs(BTreeMap<Uuid, Mark>);
 
-/// An entry that is not joined into another one.
-pub(crate) fn no_belongs() -> Belongs {
-    Reg::zero(None)
+impl Belongs {
+    /// Adds the edge to `to`; an edge that is there keeps its earlier mark.
+    pub fn add(&mut self, to: Uuid, at: Mark) {
+        let mark = self.0.get(&to).map_or(at, |old| (*old).min(at));
+        self.0.insert(to, mark);
+    }
+
+    /// The entries this one is joined into.
+    pub fn links(&self) -> Vec<Uuid> {
+        self.0.keys().copied().collect()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// The union of the edges.
+    pub fn join(&self, other: &Self) -> Self {
+        let mut out = self.clone();
+        for (to, at) in &other.0 {
+            out.add(*to, *at);
+        }
+
+        out
+    }
+
+    pub(crate) fn marks(&self) -> impl Iterator<Item = Mark> + '_ {
+        self.0.values().copied()
+    }
 }
 
 /// One project with all it holds (LF-01). Its id is random (v4): the same name made on two
@@ -70,7 +102,7 @@ pub struct Sheet {
     pub id: Uuid,
     pub born: Mark,
     pub deleted: Deleted,
-    #[serde(default = "no_belongs")]
+    #[serde(default)]
     pub belongs: Belongs,
     pub project: Reg<String>,
     pub settings: Reg<Settings>,
@@ -90,7 +122,7 @@ impl Sheet {
             id: Uuid::new_v4(),
             born: now.mark,
             deleted: Reg::zero(None),
-            belongs: no_belongs(),
+            belongs: Belongs::default(),
             project: Reg::new(project.to_string(), now.mark),
             settings: Reg::zero(Settings::default()),
             template: Template::standard(),
@@ -144,7 +176,7 @@ pub struct Day {
     pub date: Reg<Date>,
     pub values: Values,
     pub deleted: Deleted,
-    #[serde(default = "no_belongs")]
+    #[serde(default)]
     pub belongs: Belongs,
 }
 

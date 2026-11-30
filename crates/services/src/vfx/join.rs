@@ -5,6 +5,8 @@
 //! join     the younger gets the mark "belongs to"; nothing is copied or removed
 //! ```
 
+use std::collections::BTreeSet;
+
 use companion_vfx::{join_projects, project_offers};
 use serde::Serialize;
 use uuid::Uuid;
@@ -30,7 +32,8 @@ pub struct Offer {
     pub name: String,
 }
 
-/// What joining two projects left apart (LF-05): the app tells it.
+/// What joining two projects left apart (LF-05): the app tells it. Only what this join made
+/// so, not what was already.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct JoinNotes {
     /// Ids of fields switched off: same key, other kind.
@@ -80,6 +83,8 @@ impl Session {
             .zip(self.sheet_of(b))
             .filter(|(x, y)| x.shown() && y.shown())
             .ok_or(ServiceError::NoProject)?;
+        let (off_a, lenses_a) = self.apart_in(a);
+        let (off_b, lenses_b) = self.apart_in(b);
 
         self.change_stored(|sheets, now| Ok(join_projects(sheets, a, b, now)?))?;
 
@@ -89,17 +94,29 @@ impl Session {
         self.set_current(Some(id));
         self.note_use(id, None);
 
-        let sheet = self.sheet();
+        let (off, lenses) = self.apart_in(id);
 
         Ok(JoinNotes {
-            off: sheet
-                .template
-                .effective_off()
-                .into_iter()
-                .map(|f| f.0)
+            off: off.difference(&(&off_a | &off_b)).cloned().collect(),
+            lenses: lenses
+                .difference(&(&lenses_a | &lenses_b))
+                .cloned()
                 .collect(),
-            lenses: sheet.same_name_lenses(),
         })
+    }
+
+    /// The ids of the switched off fields and the names of the lenses that are two although
+    /// they share a name, in the project as shown.
+    fn apart_in(&self, id: Uuid) -> (BTreeSet<String>, BTreeSet<String>) {
+        let Some(sheet) = self.sheet_of(id) else {
+            return Default::default();
+        };
+        let off = sheet.template.effective_off().into_iter().map(|f| f.0);
+
+        (
+            off.collect(),
+            sheet.same_name_lenses().into_iter().collect(),
+        )
     }
 
     /// Joins two shown days of the project. Cannot be undone.

@@ -218,3 +218,37 @@ fn what_joining_projects_leaves_apart_is_reported() {
     assert!(notes.off[0] == text || notes.off[0] == number);
     assert_eq!(notes.lenses, vec!["Nikkor".to_string()]);
 }
+
+#[test]
+fn joining_reports_only_what_the_join_left_apart() {
+    let (dir_a, dir_b) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let (mut a, mut b) = (open_bare(dir_a.path(), NOW), open_bare(dir_b.path(), NOW));
+    a.add_project("Mythos").unwrap();
+    hand_over(&a, &dir_a, &dir_b, "base.json");
+    b.import("base.json", ImportMode::Merge).unwrap();
+    let keyed = |s: &mut Session, kind: Kind| {
+        let field = s.add_field(Level::Take, "Wert", kind).unwrap();
+        s.patch_field(&field, &json!({"export_key": "wert"}))
+            .unwrap();
+    };
+    keyed(&mut a, Kind::Text);
+    keyed(&mut b, Kind::Number { unit: None });
+    let lens = a.add_lens("Nikkor").unwrap();
+    a.patch_lens(lens, &json!({"focal_mm": 35})).unwrap();
+    let lens = b.add_lens("Nikkor").unwrap();
+    b.patch_lens(lens, &json!({"focal_mm": 50})).unwrap();
+    hand_over(&b, &dir_b, &dir_a, "from-b.json");
+    a.import("from-b.json", ImportMode::Merge).unwrap();
+    // The clash and the two lenses are in one project already; now a second one of the name.
+    let dir_c = TempDir::new().unwrap();
+    let mut c = open_bare(dir_c.path(), NOW);
+    c.add_project("mythos").unwrap();
+    hand_over(&c, &dir_c, &dir_a, "from-c.json");
+    a.import("from-c.json", ImportMode::Merge).unwrap();
+    let offer = a.join_offers().remove(0);
+
+    let notes = a.join_projects(offer.older, offer.younger).unwrap();
+
+    assert!(notes.off.is_empty(), "{notes:?}");
+    assert!(notes.lenses.is_empty(), "{notes:?}");
+}

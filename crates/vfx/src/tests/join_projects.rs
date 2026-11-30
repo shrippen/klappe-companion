@@ -121,8 +121,8 @@ fn joining_shows_one_project_with_the_days_of_both_and_copies_nothing() {
     assert_eq!(dev.sheets.len(), 2);
     assert_eq!(dev.stored(t.p1).days.len(), 1);
     assert_eq!(dev.stored(t.p2).days.len(), 1);
-    assert_eq!(dev.stored(t.p2).belongs.v, Some(t.p1));
-    assert_eq!(dev.stored(t.p1).belongs.v, None);
+    assert_eq!(dev.stored(t.p2).belongs.links(), vec![t.p1]);
+    assert!(dev.stored(t.p1).belongs.is_empty());
 }
 
 #[test]
@@ -131,7 +131,7 @@ fn the_older_project_is_the_target_whatever_the_order_of_the_call() {
 
     dev.join_projects(50, t.p1, t.p2);
 
-    assert_eq!(dev.stored(t.p2).belongs.v, Some(t.p1));
+    assert_eq!(dev.stored(t.p2).belongs.links(), vec![t.p1]);
 }
 
 #[test]
@@ -481,7 +481,7 @@ fn two_days_of_a_name_in_the_joined_projects_are_offered_and_can_be_joined() {
     assert!(flat.takes_of(t.d1).any(|x| x.id == t3));
     // The belongs register is on the younger day, in the sheet that holds it.
     let held = dev.stored(t.p2).days.iter().find(|d| d.id == d3).unwrap();
-    assert_eq!(held.belongs.v, Some(t.d1));
+    assert_eq!(held.belongs.links(), vec![t.d1]);
 }
 
 #[test]
@@ -520,7 +520,7 @@ fn a_cycle_of_projects_cannot_form() {
     let mark = Mark::new(5, 0, DeviceId::new(1));
     for sheet in &mut dev.sheets {
         let target = if sheet.id == t.p1 { t.p2 } else { t.p1 };
-        sheet.belongs = Reg::new(Some(target), mark);
+        sheet.belongs.add(target, mark);
     }
     let view = read_as_one(&dev.sheets);
 
@@ -550,4 +550,136 @@ fn the_merge_laws_hold_with_joined_projects() {
         join_lists(p, &join_lists(q, r))
     );
     let _ = join;
+}
+
+#[test]
+fn setup_answers_of_one_id_in_two_joined_projects_are_one_record() {
+    let (dev, t) = merged();
+    let (mut a, mut b) = (dev.fork(4), dev.fork(5));
+    a.join_projects(50, t.p1, t.p2);
+
+    // B adds 5/2 in its day and answers; A, not knowing, adds 5/2 in the joined view.
+    let theirs = b.take(60, t.p2, t.d2, slate("5", "2", 1));
+    let setup = {
+        let flat = b.flat(t.p2);
+        flat.answers_of(flat.take(theirs).unwrap()).unwrap().id
+    };
+    b.put(61, t.p2, EntityKind::Setup, setup, "hdri", json!(true));
+    a.take(70, t.p1, t.d2, slate("5", "2", 2));
+
+    for (x, y) in [(&a, &b), (&b, &a)] {
+        let both = x.merged(y, 9);
+        let flat = both.flat(t.p1);
+
+        let answers = flat.answers_of(flat.take(theirs).unwrap()).unwrap();
+        assert_eq!(answers.values.get(&id("hdri")), Some(&Value::Bool(true)));
+        assert_eq!(flat.setups.iter().filter(|s| s.id == setup).count(), 1);
+    }
+}
+
+#[test]
+fn editing_a_united_lens_keeps_it_one_lens() {
+    let mut t = two();
+    let l1 = lens(&mut t.a, 30, t.p1, "SIRUI 75", 75.0, Optics::Anamorphic133);
+    let l2 = lens(&mut t.b, 31, t.p2, "SIRUI 75", 75.0, Optics::Anamorphic133);
+    t.b.put(
+        40,
+        t.p2,
+        EntityKind::Take,
+        t.t2,
+        "lens",
+        json!(l2.to_string()),
+    );
+    let mut dev = t.a.merged(&t.b, 3);
+    dev.join_projects(50, t.p1, t.p2);
+
+    dev.edit(60, t.p1, |s, now| {
+        let edit = LensEdit {
+            focal_mm: Some(Some(80.0)),
+            ..LensEdit::default()
+        };
+        s.edit_lens(l1, edit, now).unwrap();
+    });
+    let flat = dev.flat(t.p1);
+
+    assert_eq!(flat.live_lenses().len(), 1);
+    assert_eq!(flat.lens(l1).unwrap().spec.v.focal_mm, Some(80.0));
+    let field = flat.template.field(&id("lens")).unwrap();
+    let values = &flat.take(t.t2).unwrap().values;
+    assert_eq!(flat.read(field, values), Some(&Value::Lens(l1)));
+}
+
+#[test]
+fn a_later_creation_beats_an_older_deletion_of_a_united_lens() {
+    let mut t = two();
+    let l1 = lens(&mut t.a, 30, t.p1, "SIRUI 75", 75.0, Optics::Anamorphic133);
+    t.a.edit(35, t.p1, |s, now| {
+        s.remove(EntityKind::Lens, l1, now).unwrap()
+    });
+    lens(&mut t.b, 40, t.p2, "SIRUI 75", 75.0, Optics::Anamorphic133);
+    let mut dev = t.a.merged(&t.b, 3);
+
+    dev.join_projects(80, t.p1, t.p2);
+
+    assert_eq!(dev.flat(t.p1).live_lenses().len(), 1);
+}
+
+#[test]
+fn a_later_deletion_beats_an_older_creation_of_a_united_lens() {
+    let mut t = two();
+    let l1 = lens(&mut t.a, 30, t.p1, "SIRUI 75", 75.0, Optics::Anamorphic133);
+    lens(&mut t.b, 31, t.p2, "SIRUI 75", 75.0, Optics::Anamorphic133);
+    t.a.edit(50, t.p1, |s, now| {
+        s.remove(EntityKind::Lens, l1, now).unwrap()
+    });
+    let mut dev = t.a.merged(&t.b, 3);
+
+    dev.join_projects(80, t.p1, t.p2);
+
+    assert!(dev.flat(t.p1).live_lenses().is_empty());
+}
+
+#[test]
+fn a_later_creation_beats_an_older_deletion_of_a_united_field() {
+    let mut t = two();
+    let f1 = keyed(&mut t.a, 20, t.p1, Level::Take, Kind::Text, "wetter");
+    t.a.edit(35, t.p1, |s, now| s.remove_field(&f1, now).unwrap());
+    keyed(&mut t.b, 40, t.p2, Level::Take, Kind::Text, "wetter");
+    let mut dev = t.a.merged(&t.b, 3);
+
+    dev.join_projects(80, t.p1, t.p2);
+
+    assert!(dev.flat(t.p1).template.field(&f1).is_some());
+}
+
+#[test]
+fn three_projects_joined_in_parts_on_two_devices_are_one_project() {
+    let t = two();
+    let mut c = Dev::new(3, Vec::new());
+    let p3 = project(&mut c, 7, "MYTHOS");
+    let d3 = c.day(30, p3, "DT03");
+    let dev = t.a.merged(&t.b, 8).merged(&c, 9);
+    let (mut x, mut y) = (dev.fork(11), dev.fork(12));
+    x.join_projects(50, p3, t.p1);
+    let take = x.take(60, t.p1, d3, slate("9", "9", 1));
+    y.join_projects(55, p3, t.p2);
+
+    for (l, r) in [(&x, &y), (&y, &x)] {
+        let both = l.merged(r, 13);
+        let view = read_as_one(&both.sheets);
+
+        assert_eq!(view.len(), 1);
+        assert_eq!(view[0].id, t.p1);
+        assert!(view[0].take(take).is_ok());
+        assert_eq!(view[0].live_days().len(), 3);
+    }
+    let lists = |l: &[Sheet], r: &[Sheet]| {
+        let lr = merge_projects(l, r);
+        assert_eq!(lr, merge_projects(r, l));
+
+        lr
+    };
+    let (p, q) = (&x.sheets, &y.sheets);
+    assert_eq!(lists(p, p), *p);
+    assert_eq!(lists(&lists(p, q), q), lists(p, q));
 }
