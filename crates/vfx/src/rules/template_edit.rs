@@ -125,6 +125,7 @@ impl Template {
         let mut taken = reserved(group(field.level));
         let others = self.fields.iter().filter(|f| {
             f.enabled
+                && f.deleted.v.is_none()
                 && &f.id != id
                 && group(f.level) == group(field.level)
                 && !skip.contains(&f.id)
@@ -226,7 +227,7 @@ impl Sheet {
         let field = next
             .fields
             .iter_mut()
-            .find(|f| &f.id == id)
+            .find(|f| &f.id == id && f.deleted.v.is_none())
             .ok_or_else(|| VfxError::UnknownField(id.0.clone()))?;
 
         if edit.kind.is_some() && !id.is_user() {
@@ -235,7 +236,6 @@ impl Sheet {
         let key_touched =
             edit.export_key.is_some() || (edit.enabled == Some(true) && !field.enabled);
         let condition_set = matches!(edit.condition, Some(Some(_)));
-        let new_kind = edit.kind.clone().filter(|k| k != &field.kind);
         field.apply(edit, now);
 
         if condition_set {
@@ -248,9 +248,6 @@ impl Sheet {
             next.check_key(id, &self.template.effective_off())?;
         }
         self.template = next;
-        if new_kind.is_some() {
-            self.clear_values(now.mark, |f, _| f == id);
-        }
 
         Ok(())
     }
@@ -265,16 +262,6 @@ impl Sheet {
         if let Some(field) = self.template.fields.iter_mut().find(|f| &f.id == id) {
             field.deleted = Reg::new(Some(now.mark), now.mark);
         }
-
-        Ok(())
-    }
-
-    /// Takes a deleted user field back with all its values. Its key may clash now; then it
-    /// counts as switched off like any other clash.
-    pub fn restore_field(&mut self, id: &FieldId, now: Now) -> Result<(), VfxError> {
-        let field = self.template.fields.iter_mut().find(|f| &f.id == id);
-        let field = field.ok_or_else(|| VfxError::UnknownField(id.0.clone()))?;
-        field.deleted = Reg::new(None, now.mark);
 
         Ok(())
     }

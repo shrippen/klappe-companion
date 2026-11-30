@@ -52,11 +52,6 @@ pub trait Entity {
 /// are changes with a mark like any other, the later wins.
 pub type Deleted = Reg<Option<Mark>>;
 
-/// An entity that can be deleted and restored.
-pub trait Deletable: Entity {
-    fn deleted_reg(&mut self) -> &mut Deleted;
-}
-
 /// The whole document (LF-01).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Sheet {
@@ -269,15 +264,3 @@ macro_rules! entity {
 }
 
 entity!(Day => yes, Take => yes, Splat => yes, Lens => yes, SetupAnswers => no);
-
-macro_rules! deletable {
-    ($($kind:ty),*) => {$(
-        impl Deletable for $kind {
-            fn deleted_reg(&mut self) -> &mut Deleted {
-                &mut self.deleted
-            }
-        }
-    )*};
-}
-
-deletable!(Day, Take, Splat, Lens);

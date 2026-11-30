@@ -25,12 +25,12 @@ pub use keys::all_keys;
 pub use mark::{DeviceId, Mark, Now, Reg};
 pub use merge::merge;
 pub use model::{
-    Day, Deletable, Deleted, Entity, Lens, LensSpec, Optics, Settings, SetupAnswers, Sheet, Slate,
-    Splat, Take, EXPORT_SCHEMA, SCHEMA,
+    Day, Deleted, Entity, Lens, LensSpec, Optics, Settings, SetupAnswers, Sheet, Slate, Splat,
+    Take, EXPORT_SCHEMA, SCHEMA,
 };
 pub use rules::{
     default_date, EntityKind, FieldEdit, Gap, GapKind, LensEdit, LightWarning, Open, SplatEdit,
-    Target, TRASH_DAYS,
+    Target,
 };
 pub use stamp::Stamp;
 pub use template::{ChoiceOption, Field, FieldId, Kind, Label, Level, Template, Values};

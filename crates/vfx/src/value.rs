@@ -148,11 +148,6 @@ impl Values {
         }
     }
 
-    /// Forgets the fields for which `keep` does not hold, cleared or not.
-    pub(crate) fn retain_fields(&mut self, keep: impl Fn(&FieldId) -> bool) {
-        self.0.retain(|id, _| keep(id));
-    }
-
     /// Per field the later change.
     pub(crate) fn join(&self, other: &Values) -> Values {
         let mut out = self.0.clone();

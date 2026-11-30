@@ -520,3 +520,38 @@ fn merging_changes_neither_input() {
 
     assert_eq!((a.sheet, b.sheet), (before_a, before_b));
 }
+
+#[test]
+fn changing_a_fields_kind_touches_no_value_so_a_later_edit_with_the_old_kind_keeps_it() {
+    let (mut a, _, take) = base();
+    let field = a.edit(25, |s, now| {
+        s.add_field(Level::Take, "Notiz", Kind::Text, now).unwrap()
+    });
+    a.put(26, EntityKind::Take, take, &field.0, json!("abc"));
+    let (mut a, mut b) = (a.fork(1), a.fork(2));
+
+    let number = FieldEdit {
+        kind: Some(Kind::Number { unit: None }),
+        ..FieldEdit::default()
+    };
+    a.field_edit(40, &field, number);
+    let rename = FieldEdit {
+        label: Some("Anmerkung".to_string()),
+        ..FieldEdit::default()
+    };
+    b.field_edit(50, &field, rename);
+    let merged = join(&a.sheet, &b.sheet);
+
+    // b's whole-field edit is later: kind Text. The value was not cleared by a's change.
+    assert_eq!(merged.template.field(&field).unwrap().kind, Kind::Text);
+    assert_eq!(
+        merged.take(take).unwrap().values.get(&field),
+        Some(&Value::Text("abc".to_string()))
+    );
+    // Where the new kind stays, the old value reads as empty.
+    let field_a = a.sheet.template.field(&field).unwrap().clone();
+    assert_eq!(
+        a.sheet.read(&field_a, &a.sheet.take(take).unwrap().values),
+        None
+    );
+}

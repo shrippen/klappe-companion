@@ -88,7 +88,7 @@ fn a_deleted_field_is_hidden_with_its_values_and_a_restore_brings_them_back() {
 
     // Restored on one device, merged into the other: back, with the value.
     let mut back = Rep::new(1, merged);
-    back.edit(50, |s, now| s.restore_field(&field, now).unwrap());
+    back.edit(50, |s, now| undelete_field(s, &field, now));
     let again = join(&back.sheet, &a.sheet);
     assert!(again.template.field(&field).is_some());
     assert_eq!(
@@ -108,7 +108,7 @@ fn a_restore_wins_over_an_older_delete_across_a_merge_and_a_later_delete_over_a_
 
     // b takes it back after a's delete came over; a's old copy does not delete it again.
     let mut b = Rep::new(2, deleted);
-    b.edit(40, |s, now| s.restore(EntityKind::Take, take, now).unwrap());
+    b.edit(40, |s, now| undelete(s, EntityKind::Take, take, now));
     let back = join(&a.sheet, &b.sheet);
     assert!(back.take(take).is_ok());
     assert!(join(&back, &a.sheet).take(take).is_ok());
@@ -117,25 +117,6 @@ fn a_restore_wins_over_an_older_delete_across_a_merge_and_a_later_delete_over_a_
     let mut a = Rep::new(1, back);
     a.edit(50, |s, now| s.remove(EntityKind::Take, take, now).unwrap());
     assert!(join(&a.sheet, &b.sheet).take(take).is_err());
-}
-
-#[test]
-fn a_restored_day_brings_the_takes_deleted_with_it() {
-    let (a0, day, take) = base();
-    let mut a = a0.fork(1);
-    let other = a.take(25, day, slate("12", "4", 2));
-    a.edit(30, |s, now| s.remove(EntityKind::Take, other, now).unwrap());
-    a.edit(40, |s, now| s.remove(EntityKind::Day, day, now).unwrap());
-    assert!(a.sheet.live_days().is_empty());
-
-    a.edit(50, |s, now| s.restore(EntityKind::Day, day, now).unwrap());
-
-    // The take deleted with the day is back, the one deleted before it stays deleted.
-    assert_eq!(
-        a.sheet.takes_of(day).map(|t| t.id).collect::<Vec<_>>(),
-        [take]
-    );
-    assert_eq!(a.sheet.live_days().len(), 1);
 }
 
 #[test]
@@ -157,43 +138,6 @@ fn a_deleted_day_stays_with_the_takes_the_deleting_device_did_not_know() {
 }
 
 #[test]
-fn the_purge_empties_what_was_deleted_14_days_ago_and_keeps_the_entry() {
-    let (a0, day, take) = base();
-    let mut a = a0.fork(1);
-    a.put(25, EntityKind::Take, take, "iso", json!(800));
-    let old = a.sheet.clone();
-    let deleted_at = WALL + 30;
-    a.edit(30, |s, now| s.remove(EntityKind::Take, take, now).unwrap());
-    let day_secs = 86_400;
-
-    // Before the 14 days: nothing changes.
-    assert_eq!(a.sheet.purge(deleted_at + 13 * day_secs), 0);
-    assert_eq!(a.sheet.take(take).err().map(|_| ()), Some(()));
-    assert!(a.sheet.takes[0].values.contains_key(&id("iso")));
-
-    assert_eq!(a.sheet.purge(deleted_at + 15 * day_secs), 1);
-    let entry = &a.sheet.takes[0];
-    assert!(entry.is_deleted() && entry.values.is_empty());
-    assert_eq!(entry.slate.v.picture, "");
-    assert_eq!(a.sheet.takes_of(day).count(), 0);
-
-    // A copy that still holds the old data does not undo it, nor get the data back.
-    let merged = join(&a.sheet, &old);
-    assert!(merged.take(take).is_err());
-
-    // A copy restored later brings the entry back with its data.
-    let mut b = old.clone();
-    let mut rep = Rep::new(2, std::mem::replace(&mut b, Sheet::new("")));
-    rep.edit(60, |s, now| s.restore(EntityKind::Take, take, now).unwrap());
-    let back = join(&a.sheet, &rep.sheet);
-    assert_eq!(
-        back.take(take).unwrap().values.get(&id("iso")),
-        Some(&Value::Number(800.0))
-    );
-    assert_eq!(back.take(take).unwrap().slate.v, slate("12", "4", 1));
-}
-
-#[test]
 fn a_restore_with_a_lagging_clock_survives_a_second_merge_for_a_lens_and_a_field() {
     let (mut base, _, _) = base();
     let lens = base.edit(21, |s, now| s.add_lens("Nikkor", now));
@@ -209,8 +153,8 @@ fn a_restore_with_a_lagging_clock_survives_a_second_merge_for_a_lens_and_a_field
     });
     let mut a = Rep::new(1, join(&a.sheet, &b.sheet));
     a.edit(82_680, |s, now| {
-        s.restore(EntityKind::Lens, lens, now).unwrap();
-        s.restore_field(&field, now).unwrap();
+        undelete(s, EntityKind::Lens, lens, now);
+        undelete_field(s, &field, now);
     });
 
     // Merging b's file again, or b's into the result, does not delete them again.
@@ -221,4 +165,21 @@ fn a_restore_with_a_lagging_clock_survives_a_second_merge_for_a_lens_and_a_field
         "field deleted again"
     );
     assert_eq!(again, a.sheet);
+}
+
+#[test]
+fn deleting_a_day_again_works_while_it_is_shown_only_by_takes_it_did_not_know() {
+    let (a0, day, _) = base();
+    let (mut a, mut b) = (a0.fork(1), a0.fork(2));
+
+    a.edit(30, |s, now| s.remove(EntityKind::Day, day, now).unwrap());
+    let unknown = b.take(40, day, slate("12", "4", 2));
+    let mut merged = Rep::new(1, join(&a.sheet, &b.sheet));
+    assert_eq!(merged.sheet.live_days().len(), 1);
+
+    // Deleted again: the day and the take that kept it shown.
+    merged.edit(50, |s, now| s.remove(EntityKind::Day, day, now).unwrap());
+
+    assert!(merged.sheet.live_days().is_empty());
+    assert!(merged.sheet.take(unknown).is_err());
 }

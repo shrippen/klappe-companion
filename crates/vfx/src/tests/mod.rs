@@ -14,6 +14,7 @@ mod export;
 mod keys;
 mod merge;
 mod replicas;
+use replicas::{undelete, undelete_field};
 mod rules;
 mod trash;
 

@@ -5,11 +5,10 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::error::VfxError;
-use crate::mark::{Mark, Now, Reg};
-use crate::model::{Day, Deletable, Deleted, Entity, Lens, LensSpec, Optics, Sheet, Splat};
+use crate::mark::{Now, Reg};
+use crate::model::{Day, Entity, Lens, LensSpec, Optics, Sheet, Splat};
 use crate::stamp::Stamp;
-use crate::template::{FieldId, Values};
-use crate::value::Value;
+use crate::template::Values;
 
 /// Which list of the sheet an id belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -38,19 +37,6 @@ pub struct LensEdit {
     pub focal_mm: Option<Option<f64>>,
     pub optics: Option<Optics>,
     pub squeeze: Option<Option<f64>>,
-}
-
-/// Marks the entry with this id (deleted or not) as restored.
-fn undelete<T: Deletable>(
-    list: &mut [T],
-    kind: &'static str,
-    id: Uuid,
-    back: Deleted,
-) -> Result<(), VfxError> {
-    let entry = list.iter_mut().find(|e| e.id() == id);
-    *entry.ok_or(VfxError::NotFound { kind, id })?.deleted_reg() = back;
-
-    Ok(())
 }
 
 impl Sheet {
@@ -175,7 +161,8 @@ impl Sheet {
         let gone = Reg::new(Some(now.mark), now.mark);
         match kind {
             EntityKind::Day => {
-                self.day(id)?;
+                // The day first: marking its takes can hide it, then it is not found.
+                self.day_mut(id)?.deleted = gone.clone();
                 self.takes
                     .iter_mut()
                     .filter(|t| t.day_id == id && !t.is_deleted())
@@ -184,7 +171,6 @@ impl Sheet {
                     .iter_mut()
                     .filter(|s| s.day_id == id && !s.is_deleted())
                     .for_each(|s| s.deleted = gone.clone());
-                self.day_mut(id)?.deleted = gone;
             }
             EntityKind::Take => self.take_mut(id)?.deleted = gone,
             EntityKind::Splat => self.splat_mut(id)?.deleted = gone,
@@ -196,55 +182,5 @@ impl Sheet {
         }
 
         Ok(())
-    }
-
-    /// Takes a deleted entity back. A day brings back the takes and splats that were deleted
-    /// with it. A change with a mark: against a deletion on another device the later one wins.
-    pub fn restore(&mut self, kind: EntityKind, id: Uuid, now: Now) -> Result<(), VfxError> {
-        let back = Reg::new(None, now.mark);
-        match kind {
-            EntityKind::Day => {
-                let day = self.days.iter_mut().find(|d| d.id == id);
-                let day = day.ok_or(VfxError::NotFound { kind: "day", id })?;
-                let deleted = day.deleted.v;
-                day.deleted = back.clone();
-                let with_day = |mark: Option<Mark>| mark.is_some() && mark == deleted;
-                self.takes
-                    .iter_mut()
-                    .filter(|t| t.day_id == id && with_day(t.deleted.v))
-                    .for_each(|t| t.deleted = back.clone());
-                self.splats
-                    .iter_mut()
-                    .filter(|s| s.day_id == id && with_day(s.deleted.v))
-                    .for_each(|s| s.deleted = back.clone());
-            }
-            EntityKind::Take => undelete(&mut self.takes, "take", id, back)?,
-            EntityKind::Splat => undelete(&mut self.splats, "splat", id, back)?,
-            EntityKind::Lens => undelete(&mut self.lenses, "lens", id, back)?,
-            EntityKind::Setup => return Err(VfxError::NoValues),
-        }
-
-        Ok(())
-    }
-
-    /// Clears every value of every entity for which `drop(field, value)` holds.
-    pub(crate) fn clear_values(&mut self, at: Mark, drop: impl Fn(&FieldId, &Value) -> bool) {
-        self.each_values(|values| values.clear_where(at, &drop));
-    }
-
-    /// Runs `change` on the values of every day, take, setup and splat.
-    pub(crate) fn each_values(&mut self, mut change: impl FnMut(&mut Values)) {
-        for day in &mut self.days {
-            change(&mut day.values);
-        }
-        for take in &mut self.takes {
-            change(&mut take.values);
-        }
-        for setup in &mut self.setups {
-            change(&mut setup.values);
-        }
-        for splat in &mut self.splats {
-            change(&mut splat.values);
-        }
     }
 }

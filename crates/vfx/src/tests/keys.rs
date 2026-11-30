@@ -181,3 +181,24 @@ fn keys_clash_as_expanded_paths_a_path_inside_another_does_but_a_longer_name_doe
     assert!(refuses(take, "objektiv.name.zusatz"));
     assert!(refuses(take, "objektiv"));
 }
+
+#[test]
+fn a_deleted_field_does_not_block_its_key_and_a_restore_into_a_clash_counts_as_off() {
+    let (mut a, _, take) = base();
+    let old = keyed(&mut a, 30, "Farbe", "farbe");
+    a.edit(40, |s, now| s.remove_field(&old, now).unwrap());
+
+    // The key is free again.
+    let new = keyed(&mut a, 50, "Farbton", "farbe");
+    assert!(a.sheet.template.effective_off().is_empty());
+
+    // Restored later: it clashes like any two fields; the later made counts as off.
+    let now = a.now(60);
+    undelete_field(&mut a.sheet, &old, now);
+    assert_eq!(
+        a.sheet.template.effective_off(),
+        BTreeSet::from([new.clone()])
+    );
+    let yaml = take_yaml(&a.sheet, take).unwrap();
+    assert_eq!(yaml.matches("farbe:").count(), 1);
+}

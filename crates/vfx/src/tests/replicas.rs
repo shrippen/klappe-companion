@@ -110,3 +110,40 @@ pub(super) fn names(sheet: &Sheet, day: Uuid) -> Vec<String> {
         .map(|(name, _)| name)
         .collect()
 }
+
+/// Takes a deleted entry back the way the trash page will: its `deleted` register set to
+/// "not deleted" with the mark of the edit. A day does not bring its takes along here.
+pub(super) fn undelete(sheet: &mut Sheet, kind: EntityKind, id: Uuid, now: Now) {
+    let back = Reg::new(None, now.mark);
+    match kind {
+        EntityKind::Day => sheet
+            .days
+            .iter_mut()
+            .filter(|d| d.id == id)
+            .for_each(|d| d.deleted = back.clone()),
+        EntityKind::Take => sheet
+            .takes
+            .iter_mut()
+            .filter(|t| t.id == id)
+            .for_each(|t| t.deleted = back.clone()),
+        EntityKind::Splat => sheet
+            .splats
+            .iter_mut()
+            .filter(|s| s.id == id)
+            .for_each(|s| s.deleted = back.clone()),
+        EntityKind::Lens => sheet
+            .lenses
+            .iter_mut()
+            .filter(|l| l.id == id)
+            .for_each(|l| l.deleted = back.clone()),
+        EntityKind::Setup => {}
+    }
+}
+
+/// The same for a user field.
+pub(super) fn undelete_field(sheet: &mut Sheet, id: &FieldId, now: Now) {
+    let back = Reg::new(None, now.mark);
+    for field in sheet.template.fields.iter_mut().filter(|f| &f.id == id) {
+        field.deleted = back.clone();
+    }
+}

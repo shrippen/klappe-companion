@@ -128,7 +128,8 @@ fn user_fields_are_added_edited_and_removed_with_their_values() {
         .of_level(Level::Take)
         .iter()
         .all(|f| f.id != field));
-    fx.sheet.restore_field(&field, at(STAMP_A)).unwrap();
+    let now = at(STAMP_A);
+    undelete_field(&mut fx.sheet, &field, now);
     assert_eq!(
         fx.sheet.take(take).unwrap().values.get(&field),
         Some(&Value::Text("ND 0.6".to_string()))
@@ -323,9 +324,8 @@ fn a_deleted_lens_reads_as_empty_and_keeps_its_values_for_a_restore() {
         "Nikkor 35 mm"
     );
 
-    fx.sheet
-        .restore(EntityKind::Lens, fx.sirui, at(STAMP_A))
-        .unwrap();
+    let now = at(STAMP_A);
+    undelete(&mut fx.sheet, EntityKind::Lens, fx.sirui, now);
     let values = &fx.sheet.take(take).unwrap().values;
     assert_eq!(fx.sheet.read(&field, values), Some(&Value::Lens(fx.sirui)));
 }
