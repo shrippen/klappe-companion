@@ -381,3 +381,23 @@ fn a_day_deleted_with_a_project_that_another_device_keeps_shown_is_an_entry_of_i
     assert!(merged.sheet.day(day).is_ok());
     assert!(merged.sheet.trash().is_empty());
 }
+
+#[test]
+fn restoring_one_day_of_a_deleted_project_leaves_its_other_days_deleted() {
+    let (mut a0, day5, take5) = base();
+    let day7 = a0.edit(21, |s, now| s.add_day("DT07", now).unwrap().id());
+    let take7 = a0.take(22, day7, slate("13", "1", 1));
+    let (mut a, mut b) = (a0.fork(1), a0.fork(2));
+    a.edit(30, |s, now| s.remove_project(now));
+    b.edit(40, |s, now| s.add_day("DT06", now).unwrap().id());
+    let mut merged = Rep::new(1, join(&a.sheet, &b.sheet));
+
+    // All days share the project's mark; restoring DT05 must bring back DT05's take only.
+    merged.edit(50, |s, now| {
+        s.restore(TrashKind::Day, &day5.to_string(), now).unwrap()
+    });
+
+    assert!(merged.sheet.take(take5).is_ok());
+    assert!(merged.sheet.take(take7).is_err(), "take of DT07 came back");
+    assert!(merged.sheet.day(day7).is_err(), "DT07 came back");
+}

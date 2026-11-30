@@ -244,10 +244,16 @@ impl Sheet {
         day.deleted = back(now);
         self.revive_project(now);
 
-        for take in self.takes.iter_mut().filter(|t| t.deleted.v == mark) {
+        // Only this day's: a deleted project gives every day, take and splat the same mark.
+        let own = |day: Uuid, deleted: Option<Mark>| day == id && deleted == mark;
+        for take in self.takes.iter_mut().filter(|t| own(t.day_id, t.deleted.v)) {
             take.deleted = back(now);
         }
-        for splat in self.splats.iter_mut().filter(|s| s.deleted.v == mark) {
+        for splat in self
+            .splats
+            .iter_mut()
+            .filter(|s| own(s.day_id, s.deleted.v))
+        {
             splat.deleted = back(now);
         }
 
