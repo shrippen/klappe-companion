@@ -48,4 +48,4 @@ Bausteine, Schichten und wohin Neues gehört: `ARCHITECTURE.md`, nur dort.
 ## Repository
 - CI: `.github/workflows/ci.yml` auf dem GitHub-Spiegel meldet `github / test` an Gitea; der
   Merge wartet auf diesen Status. Das APK baut nur lokal (`scripts/build-android.sh`).
-- PR-Agent: `.gitea/workflows/pr-agent.yml` (zurzeit pausiert, Skill `pr-review`).
+- PR-Agent: `.gitea/workflows/pr-agent.yml`, Einstellungen in `.gitea/pr-agent/` (Skill `pr-review`).
