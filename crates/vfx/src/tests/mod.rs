@@ -65,7 +65,7 @@ struct Fx {
 fn fixture() -> Fx {
     let now = at(STAMP_A);
     let mut sheet = new_sheet("Mythos Wartburg");
-    let day = sheet.add_day("DT05", now).id();
+    let day = sheet.add_day("DT05", now).unwrap().id();
     sheet.days[0].date.v = date(2026, 12, 3);
 
     let sirui = sheet.add_lens("SIRUI 75 mm 1,33x", now);

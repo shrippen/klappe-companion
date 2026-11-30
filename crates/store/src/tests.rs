@@ -73,3 +73,32 @@ fn names_lists_the_documents_with_a_prefix_sorted() {
     assert_eq!(store.names("project-").unwrap(), ["project-a", "project-b"]);
     assert!(store.names("none").unwrap().is_empty());
 }
+
+#[test]
+fn a_new_outbox_file_never_replaces_one() {
+    let (_dir, store) = store();
+
+    let a = store.put_outbox_new("b.json", b"1").unwrap();
+    let b = store.put_outbox_new("b.json", b"2").unwrap();
+    let c = store.put_outbox_new("b.json", b"3").unwrap();
+
+    assert_eq!(a.file_name().unwrap(), "b.json");
+    assert_eq!(b.file_name().unwrap(), "b-2.json");
+    assert_eq!(c.file_name().unwrap(), "b-3.json");
+    assert_eq!(std::fs::read(a).unwrap(), b"1");
+}
+
+#[test]
+fn safety_copies_are_listed_sorted_and_removed() {
+    let (_dir, store) = store();
+    assert!(store.auto_names().unwrap().is_empty());
+
+    store.put_auto("b", b"x").unwrap();
+    store.put_auto("a", b"x").unwrap();
+    assert_eq!(store.auto_names().unwrap(), ["a", "b"]);
+    assert!(store.names("").unwrap().is_empty());
+
+    store.remove_auto("a").unwrap();
+    store.remove_auto("a").unwrap();
+    assert_eq!(store.auto_names().unwrap(), ["b"]);
+}

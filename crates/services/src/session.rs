@@ -23,6 +23,7 @@ use crate::clock::Clock;
 use crate::error::ServiceError;
 use crate::i18n::{Catalogue, Language};
 use crate::prefs::{self, Prefs};
+use crate::vfx::AutoCopy;
 
 /// Documents of the projects: `project-<id>`.
 const PROJECT_PREFIX: &str = "project-";
@@ -53,6 +54,8 @@ pub struct Session {
     clock: Box<dyn Clock>,
     catalogue: Catalogue,
     pub(crate) prefs: Prefs,
+    /// Names of the project documents that could not be read; they stay on disk untouched.
+    unreadable: Vec<String>,
 }
 
 impl Session {
@@ -64,7 +67,7 @@ impl Session {
         lang: Language,
     ) -> Result<Self, ServiceError> {
         let store = Store::open(data, outbox)?;
-        let sheets = load_all(&store)?;
+        let (sheets, unreadable) = load_all(&store)?;
         let blank = Sheet::new(
             "",
             Now {
@@ -92,8 +95,13 @@ impl Session {
             clock,
             catalogue: Catalogue::new(lang)?,
             prefs: prefs.unwrap_or_default(),
+            unreadable,
         };
         session.current = session.ordered().first().map(|s| s.id);
+        // A failed safety copy is no reason to refuse the data.
+        if let Err(e) = session.auto_backup(AutoCopy::Daily) {
+            eprintln!("safety copy not written: {e}");
+        }
 
         Ok(session)
     }
@@ -131,6 +139,10 @@ impl Session {
 
     pub(crate) fn set_current(&mut self, id: Option<Uuid>) {
         self.current = id;
+    }
+
+    pub(crate) fn unreadable(&self) -> &[String] {
+        &self.unreadable
     }
 
     pub(crate) fn store(&self) -> &Store {
@@ -315,16 +327,32 @@ fn device_id(store: &Store) -> Result<DeviceId, ServiceError> {
     Ok(device)
 }
 
-/// Reads the saved projects; another schema than this app knows is refused before parsing.
-fn load_all(store: &Store) -> Result<Vec<Sheet>, ServiceError> {
+/// Reads the saved projects. A document that cannot be read (damaged, another schema than
+/// this app knows) is skipped and left on disk as it is; its name is returned beside the
+/// projects, so one bad file does not lock the rest.
+fn load_all(store: &Store) -> Result<(Vec<Sheet>, Vec<String>), ServiceError> {
     let mut sheets = Vec::new();
+    let mut unreadable = Vec::new();
     for name in store.names(PROJECT_PREFIX)? {
-        let Some(doc) = store.load::<Value>(&name)? else {
-            continue;
-        };
-        check_schema(doc.get("schema").and_then(Value::as_u64))?;
-        sheets.push(serde_yaml_ng::from_value(doc)?);
+        match read_project(store, &name) {
+            Ok(Some(sheet)) => sheets.push(sheet),
+            Ok(None) => {}
+            Err(e) => {
+                eprintln!("{name} unreadable, skipped and kept: {e}");
+                unreadable.push(name);
+            }
+        }
     }
 
-    Ok(sheets)
+    Ok((sheets, unreadable))
+}
+
+/// One project document; another schema than this app knows is refused before parsing.
+fn read_project(store: &Store, name: &str) -> Result<Option<Sheet>, ServiceError> {
+    let Some(doc) = store.load::<Value>(name)? else {
+        return Ok(None);
+    };
+    check_schema(doc.get("schema").and_then(Value::as_u64))?;
+
+    Ok(Some(serde_yaml_ng::from_value(doc)?))
 }

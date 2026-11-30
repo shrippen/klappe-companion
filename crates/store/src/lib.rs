@@ -2,6 +2,7 @@
 //!
 //! ```text
 //! <data>/<name>.yaml      documents, written atomically: <name>.yaml.tmp, fsync, rename
+//! <data>/auto/<file>      the app's own safety copies, a flat folder, never shared
 //! <outbox>/<file>         finished exports and files picked for import
 //! ```
 //! Names are flat (`project-<id>`, `prefs`); a name with a path separator is refused, so no
@@ -16,6 +17,7 @@ use serde::Serialize;
 
 const DOC_EXT: &str = "yaml";
 const TMP_EXT: &str = "yaml.tmp";
+const AUTO_DIR: &str = "auto";
 
 /// What can go wrong reading or writing the app's files.
 #[derive(Debug, thiserror::Error)]
@@ -118,6 +120,73 @@ impl Store {
         let path = self.outbox.join(file);
         write_synced(&path, bytes)?;
         Ok(path)
+    }
+
+    /// Like `put_outbox`, but never replaces a file: a name in use gets `-2`, `-3`, ... before
+    /// its extension (`a.json`, `a-2.json`).
+    pub fn put_outbox_new(&self, file: &str, bytes: &[u8]) -> Result<PathBuf, StoreError> {
+        check_name(file)?;
+        let (stem, ext) = file.rsplit_once('.').unwrap_or((file, ""));
+
+        let mut n = 1;
+        loop {
+            let name = match (n, ext) {
+                (1, _) => file.to_string(),
+                (_, "") => format!("{stem}-{n}"),
+                _ => format!("{stem}-{n}.{ext}"),
+            };
+            let path = self.outbox.join(name);
+            match File::create_new(&path) {
+                Ok(mut f) => {
+                    f.write_all(bytes)
+                        .and_then(|()| f.sync_all())
+                        .map_err(|source| io(&path, source))?;
+                    return Ok(path);
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => n += 1,
+                Err(source) => return Err(io(&path, source)),
+            }
+        }
+    }
+
+    /// Writes a safety copy into `<data>/auto/`; the folder is made on first use.
+    pub fn put_auto(&self, file: &str, bytes: &[u8]) -> Result<(), StoreError> {
+        check_name(file)?;
+        let dir = self.data.join(AUTO_DIR);
+        fs::create_dir_all(&dir).map_err(|source| io(&dir, source))?;
+
+        write_synced(&dir.join(file), bytes)
+    }
+
+    /// The names of the safety copies, sorted; none if there never was one.
+    pub fn auto_names(&self) -> Result<Vec<String>, StoreError> {
+        let dir = self.data.join(AUTO_DIR);
+        let entries = match fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(source) => return Err(io(&dir, source)),
+        };
+
+        let mut names = Vec::new();
+        for entry in entries {
+            let entry = entry.map_err(|source| io(&dir, source))?;
+            if let Ok(name) = entry.file_name().into_string() {
+                names.push(name);
+            }
+        }
+        names.sort();
+
+        Ok(names)
+    }
+
+    /// Removes a safety copy; one that is not there is no error.
+    pub fn remove_auto(&self, file: &str) -> Result<(), StoreError> {
+        check_name(file)?;
+        let path = self.data.join(AUTO_DIR).join(file);
+        match fs::remove_file(&path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io(&path, e)),
+            _ => Ok(()),
+        }
     }
 
     /// Reads a file the platform copied into the outbox (an import).

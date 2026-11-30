@@ -402,7 +402,7 @@ fn csv_has_a_column_per_enabled_take_field() {
 #[test]
 fn json_holds_the_day_with_template_lenses_and_answers() {
     let (mut fx, _) = spec_sheet();
-    let other = fx.sheet.add_day("DT06", at(STAMP_A)).id();
+    let other = fx.sheet.add_day("DT06", at(STAMP_A)).unwrap().id();
     let elsewhere = fx
         .sheet
         .add_take(other, slate("1", "1", 1), at(STAMP_A))

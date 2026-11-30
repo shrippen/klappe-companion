@@ -6,7 +6,7 @@ use super::*;
 #[test]
 fn a_deletes_an_empty_day_b_made_takes_on_it_the_day_stays() {
     let mut a0 = Rep::new(9, new_sheet("P"));
-    let day = a0.edit(10, |s, now| s.add_day("DT05", now).id());
+    let day = a0.edit(10, |s, now| s.add_day("DT05", now).unwrap().id());
     let (mut a, mut b) = (a0.fork(1), a0.fork(2));
 
     a.edit(30, |s, now| s.remove(EntityKind::Day, day, now).unwrap());
