@@ -87,7 +87,7 @@ fn stored(dir: &TempDir) -> String {
 }
 
 /// Makes a backup of `from` and puts it into the outbox of `to` as `<name>`.
-fn hand_over(from: &Session, from_dir: &TempDir, to_dir: &TempDir, name: &str) {
+pub(super) fn hand_over(from: &Session, from_dir: &TempDir, to_dir: &TempDir, name: &str) {
     let backup = from.backup().unwrap();
     assert!(backup.starts_with(from_dir.path()));
     std::fs::copy(&backup, to_dir.path().join("out").join(name)).unwrap();

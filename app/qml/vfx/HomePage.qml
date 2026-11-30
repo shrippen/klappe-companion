@@ -13,6 +13,8 @@ Kirigami.Page {
 
     // What the bridge's `homeView` gave: `{resume, projects}`.
     property var view: ({ resume: null, projects: [] })
+    // The projects of one name that can be joined (LF-05).
+    property var offers: []
     readonly property bool empty: home.view.projects.length === 0
 
     function tr(key) {
@@ -23,6 +25,7 @@ Kirigami.Page {
     function refresh() {
         if (Vfx.ready) {
             home.view = Data.parse(Vfx.homeView()) ?? { resume: null, projects: [] }
+            home.offers = Data.parse(Vfx.joinOffers()) ?? []
         }
     }
 
@@ -213,6 +216,12 @@ Kirigami.Page {
                     emphasis: KanteButton.Emphasis.Primary
                     text: "+ " + home.tr("ui.project.add")
                     onClicked: projectAdd.ask()
+                }
+                JoinOffers {
+                    Layout.fillWidth: true
+                    kind: "project"
+                    offers: home.offers
+                    candidates: home.view.projects.map(p => ({ id: p.id, label: p.name }))
                 }
             }
         }

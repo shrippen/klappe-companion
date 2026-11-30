@@ -12,12 +12,15 @@ VfxPage {
     required property string projectId
     // The project as the bridge's `homeView` lists it, null once it is gone.
     property var project: null
+    // The days of one name that can be joined (LF-05).
+    property var offers: []
 
     title: project ? project.name : ""
 
     onReload: {
         const home = Data.parse(Vfx.homeView())
         page.project = home ? home.projects.find(p => p.id === page.projectId) ?? null : null
+        page.offers = Data.parse(Vfx.joinOffers()) ?? []
         if (page.project === null) {
             page.leave()
         }
@@ -105,6 +108,13 @@ VfxPage {
             emphasis: KanteButton.Emphasis.Primary
             text: "+ " + page.tr("ui.day.new")
             onClicked: dayAdd.ask()
+        }
+        JoinOffers {
+            Layout.fillWidth: true
+            kind: "day"
+            project: page.projectId
+            offers: page.offers
+            candidates: page.project ? page.project.days.map(d => ({ id: d.id, label: d.name + " · " + d.date })) : []
         }
 
         KanteSectionLabel {

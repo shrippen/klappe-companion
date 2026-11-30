@@ -33,6 +33,9 @@ VfxPage {
         Vfx.setSettings(span, from, to)
     }
 
+    // What the last import offers to join (LF-05).
+    property var joinable: []
+
     // The note after an import: done, and which fields a key clash switched off.
     function importNote(result) {
         if (result === null) {
@@ -62,7 +65,10 @@ VfxPage {
 
         // The ids of the pages open now may not exist after: back to the start page first.
         onAboutToRun: page.app.resetData()
-        onDone: result => page.note = page.importNote(result)
+        onDone: result => {
+            page.note = page.importNote(result)
+            page.joinable = result ? result.offers : []
+        }
     }
 
     ColumnLayout {
@@ -186,6 +192,22 @@ VfxPage {
                 text: page.note
                 color: KanteStyle.mutedTextColor
                 wrapMode: Text.Wrap
+            }
+            // Projects and days of one name that the import made: offered here, and on their pages.
+            JoinOffers {
+                Layout.fillWidth: true
+                offers: page.joinable
+                offersOnly: true
+                kind: "project"
+                onJoined: page.joinable = Data.parse(Vfx.joinOffers()) ?? []
+            }
+            JoinOffers {
+                Layout.fillWidth: true
+                offers: page.joinable
+                offersOnly: true
+                kind: "day"
+                project: ""
+                onJoined: page.joinable = Data.parse(Vfx.joinOffers()) ?? []
             }
         }
     }

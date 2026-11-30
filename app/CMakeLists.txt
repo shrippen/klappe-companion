@@ -60,6 +60,7 @@ qt_add_qml_module(companion
         qml/vfx/FieldsModel.qml
         qml/vfx/HomePage.qml
         qml/vfx/ImportDialog.qml
+        qml/vfx/JoinOffers.qml
         qml/vfx/LensCell.qml
         qml/vfx/LensList.qml
         qml/vfx/LensListPage.qml
