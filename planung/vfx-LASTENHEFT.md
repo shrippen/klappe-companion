@@ -2,7 +2,7 @@
 
 Fassung 2.1 · Stand 30.11.2026 · Auftraggeber: VFX-Supervisor „Mythos Wartburg“ · Status: Entwurf, vom
 Eigentümer zu bestätigen. Fassung 1 (Durchlauf, Clipnamen am Set) steht in der Git-Geschichte.
-Neu in 2.1 (Rückmeldung nach dem ersten Anschauen): Startseite mit Projekten, Uhrzeit mit Datum, Bild mit Buchstaben,
+Neu in 2.1 (Rückmeldung nach dem ersten Anschauen): Startseite mit Projekten, Zusammenlegen, Uhrzeit mit Datum, Bild mit Buchstaben,
 Vorschläge für Zahlenfelder, Fokus als Bereich, ZIP direkt teilen, Papierkorb und Rückgängig,
 flüssige Übergänge.
 
@@ -49,20 +49,20 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Tipp); darunter die Projekte (zuletzt benutzt zuerst) und „Neues Projekt“; ein Projekt antippen
   zeigt seine Drehtage (neuester zuerst) und „Neuer Drehtag“. Ein neues Projekt bekommt die
   Standardvorlage. Projekt umbenennen und löschen (LF-63). Später: aus einem Klappe-Projekt anlegen.
-  Ein Projekt hat eine feste ID, aus seinem Namen beim Anlegen abgeleitet (6.3); ein Drehtag aus
-  Projekt und Name. Zwei Geräte, die offline dasselbe Projekt oder im selben Projekt denselben Drehtag
-  anlegen, haben darum denselben Eintrag; derselbe Drehtag-Name in zwei Projekten sind zwei Drehtage.
-  Für die ID zählt der Name ohne Leerzeichen am Rand, mehrfache Leerzeichen als eines, ohne Unterschied
-  von Groß- und Kleinschreibung (`DT05` und ` dt05` sind derselbe Drehtag). Umbenennen ändert die ID
-  nicht; beim Zusammenführen gewinnt der spätere Name. Hat eine ID danach auf den beiden Seiten
-  verschiedene normierte Namen (A hat `DT05` in `DT04` umbenannt, B hat offline `DT05` neu angelegt),
-  meldet das Zusammenführen es und bietet „trennen“ an: die Einträge, die nur die andere Seite kannte,
-  kommen in einen eigenen Eintrag mit zufälliger ID und deren Namen und Datum. Ein Name, dessen ID schon belegt ist (vorhanden,
-  umbenannt, im Papierkorb oder endgültig entfernt), legt zuerst nichts Neues an: die App bietet den
-  vorhandenen Eintrag an bzw. holt ihn leer zurück. Will die Person trotzdem einen neuen Eintrag (etwa
-  weil der alte umbenannt war), bekommt er eine zufällige ID; die App sagt dabei, dass ein so
-  angelegter Eintrag beim Zusammenführen nicht mit dem gleichnamigen eines anderen Geräts eins wird. Beim Zusammenführen (LF-61) werden die Feldvorlagen eines Projekts
-  feldweise vereinigt, jedes Feld behält seine ID.
+  Projekte und Drehtage haben zufällige IDs (6.3); Umbenennen ändert nur den Namen. Einen Namen, den
+  im selben Projekt schon ein Drehtag trägt (oder auf dem Gerät schon ein Projekt), nimmt „Neu“ nicht
+  an und bietet den vorhandenen an; Namen werden dabei ohne Leerzeichen am Rand und ohne Unterschied
+  von Groß- und Kleinschreibung verglichen.
+- **LF-05 Muss** Zusammenlegen: Gibt es nach dem Zusammenführen (LF-61) zwei Projekte gleichen Namens
+  oder in einem Projekt zwei Drehtage gleichen Namens (zwei Geräte haben offline denselben angelegt),
+  zeigt die App sie und bietet „zusammenlegen“ an; das geht auch jederzeit von Hand. Zusammenlegen
+  verschiebt alles in den älteren Eintrag (Drehtage, Takes, Splats, Antworten je Einstellung, Objektive,
+  Felder der Vorlage); der jüngere kommt in den Papierkorb. Haben beide einen Wert für dasselbe Feld
+  (auch Name, Datum, Felder der Ebene Drehtag, Antworten derselben Einstellung), gilt die spätere
+  Änderung; der andere Wert bleibt im Papierkorb beim jüngeren Eintrag. Doppelte Klappen danach werden
+  gewarnt (LF-16, LF-30), Felder mit kollidierendem Exportschlüssel gemeldet (LF-61). Zusammenlegen
+  ist eine Änderung mit Marke wie andere und wirkt beim nächsten Zusammenführen auch auf dem anderen
+  Gerät. Ohne Zusammenlegen bleiben beide Einträge getrennt und vollständig.
 - **LF-02 Muss** Drehtag-Ansicht: unten Reiter Takes, Splats, Offen, Export
   (Entwurf D2). Der Reiter Takes öffnet den zuletzt angelegten Take des Drehtags; hat der Drehtag
   noch keinen, das Blatt „Neue Einstellung“ für Take 1. Antippen des Drehtags im Kopf öffnet die
@@ -185,8 +185,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 - **LF-61 Muss** Sicherung aller Daten des Geräts als eine JSON-Datei und Import davon: ersetzen oder
   zusammenführen. Zusammenführen gilt je Wert: die spätere Änderung gewinnt, auch das Leeren;
   „gelöscht“ ist dabei ein Wert des Eintrags wie andere (LF-63). Das Ergebnis ist auf beiden Geräten
-  gleich, unabhängig von Reihenfolge und Wiederholung. Gleiche IDs sind ein Eintrag (LF-04, 6.3): ein
-  Projekt, ein Drehtag im Projekt, die Antworten derselben Einstellung (Drehtag, Bild, Einstellung). Klappen (Take-Nummer, `S<n>`) ändert das Zusammenführen nie;
+  gleich, unabhängig von Reihenfolge und Wiederholung. Gleiche IDs sind ein Eintrag (6.3); gleiche Namen
+  werden nie von selbst vereint, dafür gibt es „zusammenlegen“ (LF-05). Klappen (Take-Nummer, `S<n>`) ändert das Zusammenführen nie;
   doppelte werden gewarnt (LF-16, LF-30). Ein gelöschtes Projekt oder ein gelöschter Drehtag bleibt
   bestehen, solange er Einträge enthält, die das löschende Gerät nicht kannte (sie bleiben sichtbar,
   mit den Behältern, in denen sie liegen, etwa ihrem Drehtag; alles andere bleibt gelöscht). Kollisionen
@@ -307,10 +307,9 @@ erinnerung: {kalibriermuster: true, farbtafel: false, licht_wie_dreh: true, osmo
 ### 6.3 `datenblatt.json` und Sicherung
 
 Alle Projekte (ID, Name, Spanne und Tag/Nacht-Fenster aus LF-32) mit Feldvorlage, Objektivliste und
-allen Entitäten (Drehtag, Take, Antworten je Einstellung, Splat) mit stabilen IDs (UUID; Projekt aus
-seinem Namen beim Anlegen, Drehtag aus Projekt und Name beim Anlegen, Antworten aus Drehtag, Bild und
-Einstellung, alles ohne Zähler des Geräts; die Felder der Standardvorlage haben feste IDs, gleich auf
-jedem Gerät, und gelten je Projekt; alle anderen zufällig). Löschvermerk und Feld-IDs gelten nur in
+allen Entitäten (Drehtag, Take, Antworten je Einstellung, Splat) mit stabilen IDs (UUID; Antworten aus
+Drehtag, Bild und Einstellung abgeleitet; die Felder der Standardvorlage haben feste IDs, gleich auf
+jedem Gerät, und gelten je Projekt; alle anderen, auch Projekt und Drehtag, zufällig). Löschvermerk und Feld-IDs gelten nur in
 ihrem Projekt. Zeitstempel und Werte von Zeitfeldern
 (ISO 8601 mit Zeitzone), `schema`. Werte je Feld-ID. `datenblatt.json` enthält die Daten des
 Drehtags ohne Änderungsmarken. Die Sicherung (Schema 3) enthält zusätzlich je Wert eine
@@ -353,14 +352,14 @@ sie dient dem Import (LF-61).
   ergeben denselben Wert.
 - Take löschen, auf demselben Gerät wiederherstellen, mit einem Gerät zusammenführen, das den Löschvermerk
   hat: der Take bleibt da.
-- Zwei Projekte mit je `DT01` auf zwei Geräten zusammenführen: zwei getrennte Drehtage. Dasselbe Projekt
-  offline auf zwei Geräten angelegt: ein Projekt, Standardfelder nicht doppelt.
+- Zwei Projekte mit je `DT01` auf zwei Geräten zusammenführen: zwei getrennte Drehtage.
+- Dasselbe Projekt und darin `DT05` offline auf zwei Geräten angelegt: nach dem Zusammenführen zeigt die
+  App beide Projekte und beide `DT05` und bietet „zusammenlegen“ an; danach ein Projekt, ein `DT05` mit
+  allen Takes, Standardfelder nicht doppelt; auf dem anderen Gerät nach dem nächsten Zusammenführen ebenso.
 - Ein Feld und ein Objektiv löschen und wiederherstellen: alle Werte sind wieder da.
 - „Ersetzen“ und danach die früheren Daten aus dem Papierkorb zurückholen: alles wieder da.
-- `DT05` in `DT04` umbenennen, danach `DT05` anlegen: die App bietet `DT04` an; „trotzdem neu“ legt einen
-  eigenen Drehtag an. `dt05` und `DT05` auf zwei Geräten sind ein Drehtag.
-- A benennt `DT05` in `DT04` um, B legt offline `DT05` an; beim Zusammenführen meldet die App es,
-  „trennen“ ergibt zwei Drehtage mit je ihren Takes, Namen und Daten.
+- A benennt `DT05` in `DT04` um, B legt offline `DT05` an: nach dem Zusammenführen zwei Drehtage, `DT04`
+  mit A's und `DT05` mit B's Takes, keine Meldung.
 - Ein Splat-Feld mit Schlüssel `uhrzeit` gilt als aus; eine Take-Notiz und eine Splat-Notiz `notiz`
   bleiben beide an.
 - Der ZIP-Export eines Drehtags ergibt die Struktur aus LF-60; jede `take.yaml` lässt sich mit PyYAML laden
