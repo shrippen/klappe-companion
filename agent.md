@@ -44,3 +44,8 @@ Bausteine, Schichten und wohin Neues gehört: `ARCHITECTURE.md`, nur dort.
 - `qt_standard_project_setup(REQUIRES 6.10)` muss gesetzt sein: ohne Policy QTP0001 liegt
   das QML-Modul unter `:/` statt `:/qt/qml/`; der Desktop findet es trotzdem im
   Build-Ordner, Android nicht („Module Companion contains no type named Main“, 30.11.2026).
+
+## Repository
+- CI: `.github/workflows/ci.yml` auf dem GitHub-Spiegel meldet `github / test` an Gitea; der
+  Merge wartet auf diesen Status. Das APK baut nur lokal (`scripts/build-android.sh`).
+- PR-Agent: `.gitea/workflows/pr-agent.yml` (zurzeit pausiert, Skill `pr-review`).

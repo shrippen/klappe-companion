@@ -1,0 +1,144 @@
+name: ci
+
+# Public mirror: Gitea pushes every branch here on each commit. This runs the checks and reports
+# the result back to the commit on Gitea as the status "github / test", where the pull requests
+# live. There are no pull requests on GitHub, so everything runs on push.
+#
+# Stays local: the APK (Qt for Android, KF6 for Android, NDK; scripts/build-android.sh) and
+# the test on a device.
+#
+# Needs the secret GITEA_TOKEN: a Gitea token with write access to the repository (commit
+# statuses).
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+# No concurrency group: every commit runs to the end and keeps its own status.
+
+permissions:
+  contents: read
+
+env:
+  GITEA_STATUS: https://git.arianw.de/api/v1/repos/shrippen/klappe-companion/statuses/${{ github.sha }}
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+jobs:
+  pending:
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    outputs:
+      started: ${{ steps.start.outputs.t }}
+    steps:
+      # A missing status is no reason to fail the checks.
+      - id: start
+        name: Report pending to Gitea
+        run: |
+          echo "t=$(date +%s)" >> "$GITHUB_OUTPUT"
+          curl -fsS -X POST "$GITEA_STATUS" \
+            -H "Authorization: token $GITEA_TOKEN" -H "Content-Type: application/json" \
+            -d "{\"state\":\"pending\",\"context\":\"github / test\",\"description\":\"running\",\"target_url\":\"$RUN_URL\"}" \
+            || echo "::warning::Gitea status not reported"
+        env:
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+
+  core:
+    # Everything below the GUI: no Qt needed.
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The commit message check needs the pushed range and main.
+          fetch-depth: 0
+      - name: Commit messages of the push (RULES.md, commit rules 1-6)
+        run: |
+          python3 scripts/commit-msg.py --self-test
+          git fetch -q origin main || true
+          base="${{ github.event.before }}"
+          # A new branch, a force push or a manual run: what is not on main yet.
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            base=$(git merge-base origin/main HEAD)
+          fi
+          python3 scripts/commit-msg.py --range "$base..HEAD"
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal -c rustfmt,clippy && rustup default stable
+      - uses: actions/cache@v4
+        # Without the cache the job only takes longer.
+        continue-on-error: true
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/bin/cargo-deny
+            target
+          key: core-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - run: cargo fmt --all --check
+      # Function and file sizes stay within the limits or the inventory (structure.baseline).
+      - name: Structure limits
+        run: pipx run tools/structure-check.py
+      # The Qt bridge builds in the job `app` (Arch: current Qt 6 and Kirigami).
+      - run: cargo clippy --workspace --exclude companion_bridge --all-targets -- -D warnings
+      - run: cargo test --workspace --exclude companion_bridge
+      - run: command -v cargo-deny || cargo install --locked cargo-deny
+      - run: cargo deny check licenses bans sources
+
+  app:
+    # The Qt app against current Qt 6 and Kirigami (ci-regeln: KDE/Qt projects run in Arch).
+    # Starts offscreen, never a window.
+    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      # actions/checkout runs on Node.
+      - name: Qt, Kirigami, Rust
+        run: |
+          pacman -Syu --noconfirm --needed nodejs git base-devel clang cmake ninja rust \
+            qt6-base qt6-declarative qt6-svg kirigami noto-fonts
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        # Without the cache the job only takes longer.
+        continue-on-error: true
+        with:
+          path: |
+            ~/.cargo/registry
+            build/cargo
+          key: app-arch-${{ hashFiles('Cargo.lock') }}
+      - run: cargo clippy -p companion_bridge --all-targets -- -D warnings
+      - name: Build and start offscreen
+        run: |
+          cmake -S app -B build -G Ninja -Wno-dev
+          cmake --build build
+          # Runs until the timeout ends it (exit 124); any other exit is a failed start.
+          set +e
+          QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 timeout 10 build/companion
+          code=$?
+          test "$code" -eq 124
+
+  # Also runs when a check failed or was cancelled, so Gitea never keeps a stale "pending".
+  report:
+    needs: [pending, core, app]
+    if: always()
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report result to Gitea
+        run: |
+          all="$CORE $APP"
+          if [ "$all" = "success success" ]; then
+            state=success
+          elif echo "$all" | grep -qw failure; then
+            state=failure
+          else
+            state=error
+          fi
+          desc="core $CORE, app $APP"
+          if [ -n "$STARTED" ]; then desc="$desc in $(( ($(date +%s) - STARTED) / 60 )) min"; fi
+          # Retried: a lost result would leave "pending" and the merge waiting.
+          curl -fsS --retry 10 --retry-delay 15 --retry-all-errors -X POST "$GITEA_STATUS" \
+            -H "Authorization: token $GITEA_TOKEN" -H "Content-Type: application/json" \
+            -d "{\"state\":\"$state\",\"context\":\"github / test\",\"description\":\"$desc\",\"target_url\":\"$RUN_URL\"}"
+        env:
+          CORE: ${{ needs.core.result }}
+          APP: ${{ needs.app.result }}
+          STARTED: ${{ needs.pending.outputs.started }}
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
