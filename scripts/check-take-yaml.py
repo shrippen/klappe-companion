@@ -28,7 +28,7 @@ def check_take(name, doc):
         if "datei" not in doc[group] or doc[group]["datei"] is not None:
             sys.exit(f"{name}: {group}.datei must be null")
 
-    for item in doc["filter"]:
+    for item in doc.get("filter") or []:
         strength = item["staerke"]
         if not isinstance(item["name"], str) or not (strength is None or isinstance(strength, str)):
             sys.exit(f"{name}: filter {item!r} does not load as name and text")

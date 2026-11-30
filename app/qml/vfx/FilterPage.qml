@@ -25,8 +25,9 @@ VfxPage {
     }
 
     function addStrength(text) {
-        if (page.filter.strengths.indexOf(text) < 0) {
-            page.edit({ strengths: page.filter.strengths.concat([text]) })
+        const clean = text.trim()
+        if (page.filter.strengths.indexOf(clean) < 0) {
+            page.edit({ strengths: page.filter.strengths.concat([clean]) })
         }
     }
 

@@ -50,11 +50,18 @@ pub struct FilterEdit {
     pub strengths: Option<Vec<String>>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FilterPart {
+    Name,
+    Strength,
+}
+
 /// A name or strength as stored: trimmed, not empty, and free of what the exports use as
 /// separators (6.1). The name `-` is the CSV's "no filters".
-fn filter_text(text: &str, name: bool) -> Result<String, VfxError> {
+fn filter_text(text: &str, part: FilterPart) -> Result<String, VfxError> {
     let text = text.trim();
-    let bad = text.is_empty() || text.contains(['=', '|']) || (name && text == "-");
+    let bad =
+        text.is_empty() || text.contains(['=', '|']) || (part == FilterPart::Name && text == "-");
     if bad {
         return Err(VfxError::BadFilter(text.to_string()));
     }
@@ -187,7 +194,7 @@ impl Sheet {
     /// A filter without strengths; they are set with `edit_filter`.
     pub fn add_filter(&mut self, name: &str, now: Now) -> Result<Uuid, VfxError> {
         let spec = FilterSpec {
-            name: filter_text(name, true)?,
+            name: filter_text(name, FilterPart::Name)?,
             strengths: Vec::new(),
         };
         let filter = Filter {
@@ -206,13 +213,17 @@ impl Sheet {
     pub fn edit_filter(&mut self, id: Uuid, edit: FilterEdit, now: Now) -> Result<(), VfxError> {
         let mut spec = self.filter(id)?.spec.v.clone();
         if let Some(name) = edit.name {
-            spec.name = filter_text(&name, true)?;
+            spec.name = filter_text(&name, FilterPart::Name)?;
         }
         if let Some(strengths) = edit.strengths {
-            spec.strengths = strengths
-                .iter()
-                .map(|s| filter_text(s, false))
-                .collect::<Result<_, _>>()?;
+            let mut clean = Vec::new();
+            for strength in &strengths {
+                let strength = filter_text(strength, FilterPart::Strength)?;
+                if !clean.contains(&strength) {
+                    clean.push(strength);
+                }
+            }
+            spec.strengths = clean;
         }
         self.filter_mut(id)?.spec = Reg::new(spec, now.mark);
 
