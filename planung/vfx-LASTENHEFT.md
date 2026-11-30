@@ -56,13 +56,17 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 - **LF-05 Muss** Zusammenlegen: Gibt es nach dem Zusammenführen (LF-61) zwei Projekte gleichen Namens
   oder in einem Projekt zwei Drehtage gleichen Namens (zwei Geräte haben offline denselben angelegt),
   zeigt die App sie und bietet „zusammenlegen“ an; das geht auch jederzeit von Hand. Zusammenlegen
-  verschiebt alles in den älteren Eintrag (Drehtage, Takes, Splats, Antworten je Einstellung, Objektive,
-  Felder der Vorlage); der jüngere kommt in den Papierkorb. Haben beide einen Wert für dasselbe Feld
-  (auch Name, Datum, Felder der Ebene Drehtag, Antworten derselben Einstellung), gilt die spätere
-  Änderung; der andere Wert bleibt im Papierkorb beim jüngeren Eintrag. Doppelte Klappen danach werden
-  gewarnt (LF-16, LF-30), Felder mit kollidierendem Exportschlüssel gemeldet (LF-61). Zusammenlegen
-  ist eine Änderung mit Marke wie andere und wirkt beim nächsten Zusammenführen auch auf dem anderen
-  Gerät. Ohne Zusammenlegen bleiben beide Einträge getrennt und vollständig.
+  kopiert nichts: der jüngere Eintrag (später angelegt, nach der Marke des Anlegens, nicht nach dem
+  Datum) bekommt den Vermerk „gehört zu“ dem älteren, mit Marke. Ab dann zeigt und exportiert die App
+  beide als einen Eintrag: alles, was in einem der beiden liegt (Drehtage, Takes, Splats, Antworten je
+  Einstellung, Objektive), auch was ein anderes Gerät später noch im jüngeren anlegt oder ändert. Für
+  jedes Feld beider (Name, Datum, Felder der Ebene Drehtag, Einstellungen des Projekts, Antworten
+  derselben Einstellung) gilt die spätere Änderung, gleich in welchem der beiden sie steht. Beim
+  Zusammenlegen zweier Projekte werden ebenso eigene Felder gleicher Ebene und gleichen Exportschlüssels
+  und Objektive gleichen Namens zu je einem; ihre Werte bleiben erhalten. Doppelte Klappen danach
+  werden gewarnt (LF-16, LF-30). Zusammenlegen lässt sich wie ein Löschen rückgängig machen (LF-63) und
+  wirkt beim nächsten Zusammenführen auch auf dem anderen Gerät. Ohne Zusammenlegen bleiben beide
+  Einträge getrennt und vollständig.
 - **LF-02 Muss** Drehtag-Ansicht: unten Reiter Takes, Splats, Offen, Export
   (Entwurf D2). Der Reiter Takes öffnet den zuletzt angelegten Take des Drehtags; hat der Drehtag
   noch keinen, das Blatt „Neue Einstellung“ für Take 1. Antippen des Drehtags im Kopf öffnet die
@@ -188,7 +192,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   gleich, unabhängig von Reihenfolge und Wiederholung. Gleiche IDs sind ein Eintrag (6.3); gleiche Namen
   werden nie von selbst vereint, dafür gibt es „zusammenlegen“ (LF-05). Klappen (Take-Nummer, `S<n>`) ändert das Zusammenführen nie;
   doppelte werden gewarnt (LF-16, LF-30). Ein gelöschtes Projekt oder ein gelöschter Drehtag bleibt
-  bestehen, solange er Einträge enthält, die das löschende Gerät nicht kannte (sie bleiben sichtbar,
+  bestehen, solange er Einträge enthält, die das löschende Gerät nicht in ihm kannte (auch solche, die
+  durch Zusammenlegen, LF-05, erst später zu ihm gehören) (sie bleiben sichtbar,
   mit den Behältern, in denen sie liegen, etwa ihrem Drehtag; alles andere bleibt gelöscht). Kollisionen
   von Exportschlüsseln gelten je Datei: Take und Neue Einstellung zusammen (`take.yaml`), Splat für sich
   (`splat.yaml`), Drehtag für sich (`drehtag.yaml`), jeweils mit den festen Schlüsseln dieser Datei
