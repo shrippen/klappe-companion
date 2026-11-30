@@ -139,3 +139,21 @@ fn a_later_deletion_beats_an_older_creation_of_a_united_filter() {
 
     assert!(!names_of(&dev.flat(t.p1)).contains(&"ND".to_string()));
 }
+
+#[test]
+fn deleting_a_united_filter_deletes_every_copy() {
+    let t = two();
+    let (n1, n2) = (nd_of(&t.a, t.p1), nd_of(&t.b, t.p2));
+    let mut dev = t.a.merged(&t.b, 3);
+    dev.join_projects(50, t.p1, t.p2);
+
+    dev.edit(60, t.p1, |s, now| {
+        s.remove(EntityKind::Filter, n1, now).unwrap()
+    });
+
+    assert!(!names_of(&dev.flat(t.p1)).contains(&"ND".to_string()));
+    for (project, filter) in [(t.p1, n1), (t.p2, n2)] {
+        let stored = dev.stored(project).filter_any(filter).unwrap();
+        assert!(stored.deleted.v.is_some(), "{project}");
+    }
+}
