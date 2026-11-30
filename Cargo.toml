@@ -10,6 +10,7 @@ repository = "https://git.arianw.de/shrippen/klappe-companion"
 publish = false
 
 [workspace.dependencies]
+companion-services = { path = "crates/services" }
 companion-store = { path = "crates/store" }
 companion-vfx = { path = "crates/vfx" }
 thiserror = "2"

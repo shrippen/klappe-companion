@@ -4,8 +4,37 @@
 use std::fmt::Debug;
 
 use companion_vfx::Stamp;
+use jiff::tz::Offset;
+use jiff::Timestamp;
 
 /// "Now", with the offset of the device's time zone.
 pub trait Clock: Debug {
     fn now(&self) -> Stamp;
+}
+
+/// The stamp for `unix_secs` read in an offset of `offset_secs` east of UTC; for the
+/// platform's clock. A value out of range falls back to the epoch or UTC.
+pub fn stamp_at(unix_secs: i64, offset_secs: i32) -> Stamp {
+    let at = Timestamp::from_second(unix_secs).unwrap_or(Timestamp::UNIX_EPOCH);
+    let offset = Offset::from_seconds(offset_secs).unwrap_or(Offset::UTC);
+
+    Stamp::new(at, offset)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_offset_is_kept() {
+        let stamp = stamp_at(1_780_000_000, 3600);
+
+        assert_eq!(stamp.timestamp().as_second(), 1_780_000_000);
+        assert!(stamp.to_string().ends_with("+01:00"));
+    }
+
+    #[test]
+    fn a_wild_offset_reads_as_utc() {
+        assert!(stamp_at(0, i32::MAX).to_string().ends_with("+00:00"));
+    }
 }

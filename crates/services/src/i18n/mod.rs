@@ -15,6 +15,32 @@ pub enum Language {
     English,
 }
 
+impl Language {
+    /// `de` or `en`.
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code {
+            "de" => Some(Language::German),
+            "en" => Some(Language::English),
+            _ => None,
+        }
+    }
+
+    /// The language for a locale name such as `en_US.UTF-8`: English for `en`, else German.
+    pub fn from_locale(locale: &str) -> Self {
+        match locale.get(..2) {
+            Some("en") => Language::English,
+            _ => Language::German,
+        }
+    }
+
+    pub fn code(self) -> &'static str {
+        match self {
+            Language::German => "de",
+            Language::English => "en",
+        }
+    }
+}
+
 /// The texts of one language.
 #[derive(Debug)]
 pub struct Catalogue {

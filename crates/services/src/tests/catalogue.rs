@@ -40,3 +40,10 @@ fn a_missing_key_shows_as_itself() {
     assert_eq!(de.text("vfx.field.aperture"), "Blende");
     assert_eq!(en.text("vfx.field.aperture"), "Aperture");
 }
+
+#[test]
+fn the_catalogue_is_usable_without_a_session() {
+    let en = crate::Catalogue::new(crate::Language::English).unwrap();
+
+    assert_ne!(en.text("vfx.take.useful"), "vfx.take.useful");
+}

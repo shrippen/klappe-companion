@@ -106,6 +106,7 @@ version = "0.0.1"
 dependencies = [
  "companion-store",
  "companion-vfx",
+ "jiff",
  "serde",
  "serde_json",
  "serde_yaml_ng",
@@ -140,10 +141,14 @@ dependencies = [
 name = "companion_bridge"
 version = "0.0.1"
 dependencies = [
+ "companion-services",
  "cxx",
  "cxx-qt",
  "cxx-qt-build",
  "cxx-qt-lib",
+ "serde",
+ "serde_json",
+ "uuid",
 ]
 
 [[package]]

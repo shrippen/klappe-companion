@@ -8,9 +8,10 @@ mod i18n;
 mod session;
 pub mod vfx;
 
-pub use clock::Clock;
+pub use clock::{stamp_at, Clock};
+pub use companion_vfx::Stamp;
 pub use error::ServiceError;
-pub use i18n::Language;
+pub use i18n::{Catalogue, Language};
 pub use session::Session;
 
 #[cfg(test)]
