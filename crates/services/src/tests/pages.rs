@@ -391,7 +391,9 @@ fn every_failure_has_a_page_text() {
     assert_eq!(store.key(), "ui.error.store");
 
     let de = crate::Catalogue::new(crate::Language::German).unwrap();
-    for error in [&gone, &input, &store] {
+    let other = ServiceError::Yaml(serde_yaml_ng::from_str::<u8>("[").unwrap_err());
+    assert_eq!(other.key(), "ui.error.save");
+    for error in [&gone, &input, &store, &other] {
         assert!(de.has(error.key()), "{}", error.key());
     }
 }
@@ -446,5 +448,43 @@ fn a_time_field_answered_on_the_sheet_is_read_like_one_typed_later() {
     assert_eq!(
         row(&view.setup_fields, &field).value,
         Some(json!("2026-12-03T21:45:00+01:00"))
+    );
+}
+
+#[test]
+fn a_time_field_of_a_morning_take_is_read_on_the_takes_day() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+    let field = session
+        .add_field(Level::Take, "Ende", field_kind("time").unwrap())
+        .unwrap();
+    session.set_time(take, "2026-12-03T08:00:00+01:00").unwrap();
+
+    set(&mut session, EntityKind::Take, take, &field, json!("21:00"));
+
+    let view = session.take_view(take).unwrap();
+    assert_eq!(
+        row(&view.fields, &field).value,
+        Some(json!("2026-12-03T21:00:00+01:00"))
+    );
+}
+
+#[test]
+fn a_take_time_field_answered_on_the_sheet_is_read_on_the_day_too() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+    let field = session
+        .add_field(Level::Take, "Ende", field_kind("time").unwrap())
+        .unwrap();
+
+    // The new take is made at 21:30; an answer of 08:00 is that day's morning.
+    let made = session
+        .open_setup(take, "2", &json!({ field.clone(): "08:00" }))
+        .unwrap();
+
+    let view = session.take_view(made).unwrap();
+    assert_eq!(
+        row(&view.fields, &field).value,
+        Some(json!("2026-12-03T08:00:00+01:00"))
     );
 }

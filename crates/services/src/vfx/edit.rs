@@ -64,22 +64,18 @@ fn on_date(date: Date, now: Stamp) -> Result<Stamp, ServiceError> {
     Ok(format!("{date}T12:00:00{offset}").parse::<Stamp>()?)
 }
 
-/// The moment a time typed as `HH:MM` for this entity is read on: its own date, so a later
-/// correction does not move it to today.
+/// The base for a time typed as `HH:MM` into a field of this entity: noon of the entity's own
+/// day, so a field "Ende" of a take at 08:00 typed 21:00 is that evening.
 fn date_base(sheet: &Sheet, kind: EntityKind, id: Uuid, now: Stamp) -> Result<Stamp, ServiceError> {
-    match kind {
-        EntityKind::Take => Ok(sheet.take(id)?.time),
-        EntityKind::Splat => {
-            let splat = sheet.splat(id)?;
-            match splat.time {
-                Some(time) => Ok(time),
-                None => on_date(sheet.day(splat.day_id)?.date, now),
-            }
-        }
-        EntityKind::Setup => on_date(sheet.day(sheet.setup(id)?.day_id)?.date, now),
-        EntityKind::Day => on_date(sheet.day(id)?.date, now),
-        EntityKind::Lens => Ok(now),
-    }
+    let day = match kind {
+        EntityKind::Take => sheet.take(id)?.day_id,
+        EntityKind::Splat => sheet.splat(id)?.day_id,
+        EntityKind::Setup => sheet.setup(id)?.day_id,
+        EntityKind::Day => id,
+        EntityKind::Lens => return Ok(now),
+    };
+
+    on_date(sheet.day(day)?.date, now)
 }
 
 /// A page's value for a field; a time field also takes `HH:MM` and `now` (see `stamp`).
@@ -284,7 +280,11 @@ impl Session {
             let time = match time.is_empty() {
                 true => None,
                 false => {
-                    let base = date_base(sheet, EntityKind::Splat, splat, now)?;
+                    // Its own time, else its day: a correction stays near the first time.
+                    let base = match sheet.splat(splat)?.time {
+                        Some(own) => own,
+                        None => date_base(sheet, EntityKind::Splat, splat, now)?,
+                    };
                     Some(stamp(time, base, now)?)
                 }
             };

@@ -15,9 +15,21 @@ use crate::qt_clock::QtClock;
 /// What a call can fail with; its text goes to `Vfx.error`.
 pub(super) type Outcome<T> = Result<T, Box<dyn Error>>;
 
-const NOT_OPEN: &str = "the data is not open";
-/// The text shown for a failure of a kind the services do not name.
-const GENERIC_ERROR: &str = "ui.error.save";
+/// The session was never opened (the data folder failed to open at start).
+#[derive(Debug)]
+struct NotOpen;
+
+impl std::fmt::Display for NotOpen {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("the data is not open")
+    }
+}
+
+impl Error for NotOpen {}
+
+const NOT_OPEN_KEY: &str = "ui.error.not_open";
+/// A value from QML that is no id, no JSON, no number: the input, not the data.
+const INPUT_KEY: &str = "ui.error.input";
 
 /// Who asks: a view only reads; a command changes something and answers for the failure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,10 +48,18 @@ pub(super) fn next_error(call: Call, current: &str, failed: Option<&str>) -> Str
     }
 }
 
-/// The key of the text a page shows for a failure: the services name it, else a generic one.
+/// The key of the text a page shows for a failure: the services name theirs; a session that
+/// is not open has its own; what is left is a value from QML that does not fit (an id, JSON, a
+/// number), which is the input.
 fn fail_key(e: &(dyn Error + 'static)) -> &'static str {
-    e.downcast_ref::<ServiceError>()
-        .map_or(GENERIC_ERROR, ServiceError::key)
+    if let Some(service) = e.downcast_ref::<ServiceError>() {
+        return service.key();
+    }
+    if e.is::<NotOpen>() {
+        return NOT_OPEN_KEY;
+    }
+
+    INPUT_KEY
 }
 
 /// A Uuid from a QML string.
@@ -60,7 +80,7 @@ impl Vfx {
         let rust = self.as_mut().rust_mut().get_mut();
         let result = match rust.session.as_mut() {
             Some(session) => follow(session, &mut rust.language, lang).and_then(|()| work(session)),
-            None => Err(NOT_OPEN.into()),
+            None => Err(NotOpen.into()),
         };
         let (out, failed) = match result {
             Ok(out) => (Some(out), None),
@@ -190,5 +210,19 @@ mod tests {
             "ui.error.input"
         );
         assert_eq!(next_error(Call::Command, "ui.error.input", None), "");
+    }
+
+    #[test]
+    fn every_kind_of_failure_names_a_text() {
+        let bad_id = Uuid::parse_str("x").unwrap_err();
+        let bad_json = serde_json::from_str::<u8>("{").unwrap_err();
+        let negative = u32::try_from(-1_i32).unwrap_err();
+        let input = ServiceError::NotText;
+
+        assert_eq!(fail_key(&bad_id), "ui.error.input");
+        assert_eq!(fail_key(&bad_json), "ui.error.input");
+        assert_eq!(fail_key(&negative), "ui.error.input");
+        assert_eq!(fail_key(&NotOpen), "ui.error.not_open");
+        assert_eq!(fail_key(&input), "ui.error.input");
     }
 }
