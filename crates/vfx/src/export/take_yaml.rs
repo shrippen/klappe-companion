@@ -1,0 +1,261 @@
+//! `take.yaml`, exactly the schema of Lastenheft 6.1 (LF-71): German keys, in that order,
+//! numbers with a point, missing values `null`. The structs below are that schema; their
+//! field order is the file's key order.
+
+use serde::Serialize;
+use uuid::Uuid;
+
+use crate::choices::{Bewegung, Optik};
+use crate::error::VfxError;
+use crate::model::{Run, Setup, Sheet, Take, SCHEMA};
+
+/// Keys whose value may look like a date.
+const DATE_KEYS: [&str; 5] = ["datum", "uhrzeit", "drehtag", "szene", "einstellung"];
+/// `2026-12-03`: the part of a value that PyYAML would turn into a date.
+const DATE_SHAPE: &[u8; 10] = b"dddd-dd-dd";
+
+#[derive(Serialize)]
+struct TakeFile {
+    schema: u32,
+    take: String,
+    einstellung: Einstellung,
+    hero: Hero,
+    objektiv: Objektiv,
+    kamera: Kamera,
+    witness: Witness,
+    fokusring: Fokusring,
+    muster: Muster,
+    versatz_s: Option<f64>,
+    vfx: Vec<VfxEntry>,
+    haken: Haken,
+    hdri: HdriOut,
+    scan: ScanOut,
+    notizen: String,
+}
+
+#[derive(Serialize)]
+struct Einstellung {
+    szene: String,
+    einstellung: String,
+    drehtag: String,
+    datum: String,
+}
+
+#[derive(Serialize)]
+struct Hero {
+    datei: Option<String>,
+    farbraum: Option<String>,
+    iso: Option<u32>,
+    weissabgleich_k: Option<u32>,
+    fps: Option<f64>,
+    shutter: Option<String>,
+}
+
+#[derive(Serialize)]
+struct Objektiv {
+    name: Option<String>,
+    brennweite_mm: Option<f64>,
+    anamorph: bool,
+    squeeze: Option<f64>,
+    blende: Option<f64>,
+}
+
+#[derive(Serialize)]
+struct Kamera {
+    bewegung: Option<&'static str>,
+    hoehe_cm: Option<f64>,
+}
+
+#[derive(Serialize)]
+struct Witness {
+    datei: Option<String>,
+    farbraum: Option<&'static str>,
+}
+
+#[derive(Serialize)]
+struct Fokusring {
+    art: Option<&'static str>,
+    durchmesser_mm: Option<f64>,
+    strich_mm: Option<f64>,
+    traeger: Option<&'static str>,
+    osmo_objektiv: Option<u8>,
+    notiz: String,
+}
+
+#[derive(Serialize)]
+struct Muster {
+    von_s: Option<f64>,
+    bis_s: Option<f64>,
+}
+
+#[derive(Serialize)]
+struct VfxEntry {
+    art: &'static str,
+    frames: [Option<u32>; 2],
+    was: String,
+}
+
+#[derive(Serialize)]
+struct Haken {
+    muster_nah_an_osmo: bool,
+    klappe_hoerbar: bool,
+    brauchbar: bool,
+}
+
+#[derive(Serialize)]
+struct HdriOut {
+    position: Option<String>,
+    hoehe_cm: Option<f64>,
+    iso: Option<u32>,
+    weissabgleich_k: Option<u32>,
+    belichtungszeiten_s: Vec<f64>,
+    dateien: Vec<String>,
+}
+
+#[derive(Serialize)]
+struct ScanOut {
+    uhrzeit: Option<String>,
+    im_drehlicht: bool,
+    muster_im_scan: bool,
+}
+
+/// The `take.yaml` of one take; hdri and scan come from its run.
+pub fn take_yaml(sheet: &Sheet, take_id: Uuid) -> Result<String, VfxError> {
+    let take = sheet.take(take_id)?;
+    let setup = sheet.setup(take.setup_id)?;
+    let run = sheet.run(setup.run_id)?;
+    let day = sheet.day(run.day_id)?;
+    let lens_name = setup
+        .lens_id
+        .and_then(|id| sheet.lens(id).ok())
+        .map(|l| l.name.clone());
+
+    let file = TakeFile {
+        schema: SCHEMA,
+        take: take.name.clone(),
+        einstellung: Einstellung {
+            szene: setup.scene.clone(),
+            einstellung: setup.number.clone(),
+            drehtag: day.name.clone(),
+            datum: day.date.to_string(),
+        },
+        hero: hero(take, setup),
+        objektiv: objektiv(setup, lens_name),
+        kamera: Kamera {
+            bewegung: setup.movement.as_ref().map(Bewegung::export),
+            // Only meaningful for a tripod (6.1).
+            hoehe_cm: setup
+                .height_cm
+                .filter(|_| setup.movement == Some(Bewegung::Tripod)),
+        },
+        witness: Witness {
+            datei: take.osmo_clip.clone(),
+            farbraum: setup.osmo_profile.as_ref().map(|p| p.export()),
+        },
+        fokusring: Fokusring {
+            art: setup.ring.kind.as_ref().map(|k| k.export()),
+            durchmesser_mm: setup.ring.diameter_mm,
+            strich_mm: setup.ring.stroke_mm,
+            traeger: setup.ring.carrier.as_ref().map(|c| c.export()),
+            osmo_objektiv: setup.osmo_lens.as_ref().map(|l| l.export()),
+            notiz: setup.ring_note.clone(),
+        },
+        muster: Muster {
+            von_s: take.pattern_from_s,
+            bis_s: take.pattern_to_s,
+        },
+        versatz_s: take.offset_s,
+        vfx: take
+            .vfx
+            .iter()
+            .map(|t| VfxEntry {
+                art: t.art.export(),
+                frames: [t.from_frame, t.to_frame],
+                was: t.text.clone(),
+            })
+            .collect(),
+        haken: Haken {
+            muster_nah_an_osmo: take.pattern_near,
+            klappe_hoerbar: take.clap_audible,
+            brauchbar: take.useful,
+        },
+        hdri: hdri(run),
+        scan: ScanOut {
+            uhrzeit: run.scan.time.map(|t| t.local_minute()),
+            im_drehlicht: run.scan.in_light,
+            muster_im_scan: run.scan.pattern,
+        },
+        notizen: take.notes.clone(),
+    };
+
+    Ok(quote_dates(&serde_yaml_ng::to_string(&file)?))
+}
+
+fn hero(take: &Take, setup: &Setup) -> Hero {
+    Hero {
+        datei: take.hero_clip.clone(),
+        farbraum: setup.hero_profile.as_ref().and_then(|p| p.export()),
+        iso: setup.iso,
+        weissabgleich_k: setup.white_balance_k,
+        fps: setup.fps,
+        shutter: setup.shutter.clone(),
+    }
+}
+
+/// A spherical (or unset) lens is `anamorph: false, squeeze: null`.
+fn objektiv(setup: &Setup, name: Option<String>) -> Objektiv {
+    let squeeze = setup.optics.and_then(|o| o.squeeze(setup.squeeze));
+
+    Objektiv {
+        name,
+        brennweite_mm: setup.focal_mm,
+        anamorph: !matches!(setup.optics, None | Some(Optik::Spherical)),
+        squeeze,
+        blende: setup.aperture,
+    }
+}
+
+fn hdri(run: &Run) -> HdriOut {
+    let h = &run.hdri;
+    let files = [&h.first_file, &h.last_file];
+
+    HdriOut {
+        position: h.position.clone(),
+        hoehe_cm: h.height_cm,
+        iso: h.iso,
+        weissabgleich_k: h.white_balance_k,
+        belichtungszeiten_s: h.shutter_s.clone(),
+        dateien: files.into_iter().flatten().cloned().collect(),
+    }
+}
+
+/// serde_yaml_ng writes `datum: 2026-12-03` bare, which PyYAML loads as a date, not as the
+/// string 6.1 shows. Puts quotes round such values on the keys of `DATE_KEYS`.
+fn quote_dates(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for line in text.lines() {
+        let indent = line.len() - line.trim_start().len();
+        let (head, body) = line.split_at(indent);
+        let quoted = DATE_KEYS.iter().find_map(|key| {
+            let value = body.strip_prefix(key)?.strip_prefix(": ")?;
+            looks_like_date(value).then(|| format!("{head}{key}: \"{value}\""))
+        });
+
+        out.push_str(quoted.as_deref().unwrap_or(line));
+        out.push('\n');
+    }
+
+    out
+}
+
+fn looks_like_date(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.len() < DATE_SHAPE.len() {
+        return false;
+    }
+
+    bytes.iter().zip(DATE_SHAPE).all(|(b, shape)| match shape {
+        b'd' => b.is_ascii_digit(),
+        other => b == other,
+    })
+}
