@@ -82,7 +82,7 @@ impl Dev {
     }
 
     pub(super) fn day(&mut self, secs: i64, project: Uuid, name: &str) -> Uuid {
-        self.edit(secs, project, |s, now| s.add_day(name, now).id())
+        self.edit(secs, project, |s, now| s.add_day(name, now).unwrap().id())
     }
 
     pub(super) fn take(&mut self, secs: i64, project: Uuid, day: Uuid, slate: Slate) -> Uuid {

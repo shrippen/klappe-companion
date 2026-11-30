@@ -10,6 +10,7 @@ use uuid::Uuid;
 use crate::vfx::{EntityKind, Kind, Level};
 use crate::{Clock, Language, Session};
 
+mod auto;
 mod catalogue;
 mod filters;
 mod joins;

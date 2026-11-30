@@ -9,7 +9,7 @@ use crate::mark::{Now, Reg};
 use crate::model::{
     Belongs, Day, Entity, Filter, FilterSpec, Lens, LensSpec, Optics, Sheet, Splat,
 };
-use crate::projects::Added;
+use crate::projects::{clean_name, Added};
 use crate::stamp::Stamp;
 use crate::template::Values;
 
@@ -73,15 +73,16 @@ impl Sheet {
     /// A new shooting day dated by `now`'s local date, or the day that already has the name
     /// (LF-04). Its id is random: a day of the same name made on another device is another
     /// day (LF-05).
-    pub fn add_day(&mut self, name: &str, now: Now) -> Added {
-        if let Some(day) = self.find_day(name) {
-            return Added::Existing(day.id);
+    pub fn add_day(&mut self, name: &str, now: Now) -> Result<Added, VfxError> {
+        let name = clean_name(name)?;
+        if let Some(day) = self.find_day(&name) {
+            return Ok(Added::Existing(day.id));
         }
 
         let day = Day {
             id: Uuid::new_v4(),
             born: now.mark,
-            name: Reg::new(name.trim().to_string(), now.mark),
+            name: Reg::new(name, now.mark),
             date: Reg::new(now.stamp.local().date(), now.mark),
             values: Values::new(),
             deleted: Reg::zero(None),
@@ -90,14 +91,15 @@ impl Sheet {
         let id = day.id;
         self.days.push(day);
 
-        Added::New(id)
+        Ok(Added::New(id))
     }
 
-    /// Changes what differs from the stored name and date.
+    /// Changes what differs from the stored name and date; an empty name is refused.
     pub fn edit_day(&mut self, id: Uuid, name: &str, date: Date, now: Now) -> Result<(), VfxError> {
+        let name = clean_name(name)?;
         let day = self.day_mut(id)?;
         if day.name.v != name {
-            day.name = Reg::new(name.to_string(), now.mark);
+            day.name = Reg::new(name, now.mark);
         }
         if day.date.v != date {
             day.date = Reg::new(date, now.mark);

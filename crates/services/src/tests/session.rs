@@ -215,34 +215,36 @@ fn bad_settings_change_nothing() {
 }
 
 #[test]
-fn another_schema_is_refused_on_open() {
+fn an_unreadable_project_is_skipped_kept_and_named_on_the_home_page() {
     let dir = TempDir::new().unwrap();
-    open(&dir);
-    let store =
-        companion_store::Store::open(&dir.path().join("data"), &dir.path().join("out")).unwrap();
-    // One bad project among the good: the same document each time, so only it is refused.
-    let bad = format!("project-{}", Uuid::new_v4());
+    let (mut first, _, _) = with_take(&dir);
+    first.set_project("Mythos").unwrap();
+    drop(first);
+    let data = dir.path().join("data");
+    let broken = [
+        ("garbage", "schema: [unclosed".to_string()),
+        (
+            "newer",
+            format!("schema: {}\nsomething_new: true\n", SCHEMA + 1),
+        ),
+        ("older", "schema: 1\n".to_string()),
+    ];
+    for (name, text) in &broken {
+        std::fs::write(data.join(format!("project-{name}.yaml")), text).unwrap();
+    }
 
-    for (schema, newer) in [(SCHEMA + 1, true), (1, false)] {
-        store
-            .save(&bad, &json!({"schema": schema, "something_new": true}))
-            .unwrap();
-        let clock = Box::new(Fixed(at(NOW)));
+    let mut session = open(&dir);
 
-        let err = Session::open(
-            &dir.path().join("data"),
-            &dir.path().join("out"),
-            clock,
-            Language::German,
-        )
-        .unwrap_err();
-
-        let ok = match err {
-            ServiceError::Vfx(VfxError::SchemaTooNew { .. }) => newer,
-            ServiceError::Vfx(VfxError::SchemaTooOld { .. }) => !newer,
-            _ => false,
-        };
-        assert!(ok, "schema {schema}");
+    assert_eq!(session.sheet().project.v, "Mythos");
+    assert_eq!(session.home_view().projects.len(), 1);
+    assert_eq!(
+        session.home_view().unreadable,
+        ["project-garbage", "project-newer", "project-older"]
+    );
+    session.add_day("DT06").unwrap();
+    for (name, text) in &broken {
+        let kept = std::fs::read_to_string(data.join(format!("project-{name}.yaml"))).unwrap();
+        assert_eq!(&kept, text, "{name}");
     }
 }
 
