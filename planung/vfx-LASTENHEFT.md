@@ -65,7 +65,9 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   derselben Einstellung) gilt die spätere Änderung, gleich in welchem der beiden sie steht. Beim
   Zusammenlegen zweier Projekte werden ihre Feldvorlagen vereinigt: Felder gleicher Ebene, gleichen
   Exportschlüssels und gleicher Art werden zu einem (bei einer Auswahl mit den Werten beider);
-  Objektive gleichen Namens ebenso. Ein Feld gleichen Schlüssels, aber anderer Art bleibt ein eigenes
+  Objektive gleichen Namens, gleicher Brennweite und gleicher Optik ebenso; sonst bleiben es zwei, die
+  App meldet es. Stehen in einem Take Werte unter beiden IDs eines vereinten Felds oder Objektivs, gilt
+  die spätere Änderung, unter welcher ID sie auch steht. Ein Feld gleichen Schlüssels, aber anderer Art bleibt ein eigenes
   Feld und gilt nach LF-61 als ausgeschaltet; seine Werte bleiben, die App meldet es. Eine Eingabe in
   der vereinten Ansicht gehört zum älteren Eintrag. Doppelte Klappen danach werden gewarnt (LF-16,
   LF-30). Zusammenlegen fragt vorher nach und lässt sich nicht rückgängig machen; es verliert nichts,
