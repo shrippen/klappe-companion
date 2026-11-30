@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFile>
 #include <QLocale>
+#include <QSaveFile>
 #include <QStandardPaths>
 
 #ifdef Q_OS_ANDROID
@@ -16,6 +17,7 @@ namespace {
 constexpr auto kDataSub = "/data";
 constexpr auto kOutboxSub = "/outbox";     // <cache-path> in android/res/xml/share_paths.xml
 constexpr int kLanguageLetters = 2;
+constexpr qint64 kChunk = 1 << 16;
 constexpr auto kImportName = "import-%1.json";
 
 #ifdef Q_OS_ANDROID
@@ -70,21 +72,46 @@ bool shareOnAndroid(const QString &path, const QString &mimeType)
 }
 #endif
 
-// Copies src to dst; both may be content:// URLs on Android (QFile opens them there).
-bool copyFile(const QString &src, const QString &dst)
+// All of `in` into `out`. A read that gives nothing before the end, or a short write, is a
+// failure: the copy would be cut short.
+bool pump(QFile &in, QFileDevice &out)
 {
-    QFile in(src);
-    QFile out(dst);
-    if (!in.open(QIODevice::ReadOnly) || !out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        return false;
-    }
-
     while (!in.atEnd()) {
-        if (out.write(in.read(1 << 16)) < 0) {
+        const QByteArray chunk = in.read(kChunk);
+        if (chunk.isEmpty() || out.write(chunk) != chunk.size()) {
             return false;
         }
     }
-    return true;
+    return in.error() == QFileDevice::NoError;
+}
+
+// Copies src to dst; both may be content:// URLs on Android (QFile opens them there). Only
+// true when every byte was written and the target closed without error. A plain path is
+// written through QSaveFile (a temporary file renamed on success), so a failed copy leaves
+// no cut-off file behind; a content:// URL is written in place.
+bool copyFile(const QString &src, const QString &dst)
+{
+    QFile in(src);
+    if (!in.open(QIODevice::ReadOnly)) {
+        return false;
+    }
+
+    if (!dst.startsWith(QLatin1String("content:"))) {
+        QSaveFile out(dst);
+        if (!out.open(QIODevice::WriteOnly) || !pump(in, out)) {
+            out.cancelWriting();
+            return false;
+        }
+        return out.commit();
+    }
+
+    QFile out(dst);
+    if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        return false;
+    }
+    const bool copied = pump(in, out) && out.flush();
+    out.close();
+    return copied && out.error() == QFileDevice::NoError;
 }
 
 // A QUrl as QFile wants it: content:// stays whole, file:// becomes a path.

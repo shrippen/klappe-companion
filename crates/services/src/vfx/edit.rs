@@ -19,7 +19,9 @@ const SECONDS_LEN: usize = 3;
 /// Where `HH:MM` sits in `2026-12-03T21:30:00+01:00`.
 const CLOCK_AT: std::ops::Range<usize> = 11..16;
 
-/// A time from a page: full ISO 8601, `HH:MM` on the date and offset of `base`, or `now`.
+/// A time from a page: full ISO 8601, `HH:MM` (seconds 00) on the day of `base` or the one
+/// beside it that puts the time nearest to `base`, or `now`. So a take at 00:10 corrected to
+/// `23:55` is the evening before, not 23 hours later.
 fn stamp(text: &str, base: Stamp, now: Stamp) -> Result<Stamp, ServiceError> {
     if text == NOW {
         return Ok(now);
@@ -29,11 +31,23 @@ fn stamp(text: &str, base: Stamp, now: Stamp) -> Result<Stamp, ServiceError> {
     }
 
     let whole = base.to_string();
-    let (Some(head), Some(tail)) = (whole.get(..CLOCK_AT.start), whole.get(CLOCK_AT.end..)) else {
-        return Err(VfxError::Time(text.to_string()).into());
-    };
+    let offset = whole.get(CLOCK_AT.end + SECONDS_LEN..).unwrap_or_default();
+    let date = base.local().date();
 
-    Ok(format!("{head}{text}{tail}").parse::<Stamp>()?)
+    let mut nearest: Option<Stamp> = None;
+    for day in [date.yesterday(), Ok(date), date.tomorrow()] {
+        let Ok(day) = day else {
+            continue;
+        };
+        let found = format!("{day}T{text}:00{offset}").parse::<Stamp>()?;
+        let gap = |s: &Stamp| s.secs_since(&base).abs();
+        nearest = match nearest {
+            Some(best) if gap(&best) <= gap(&found) => Some(best),
+            _ => Some(found),
+        };
+    }
+
+    nearest.ok_or_else(|| VfxError::Time(text.to_string()).into())
 }
 
 fn clock(text: &str) -> Result<Time, ServiceError> {
@@ -41,13 +55,13 @@ fn clock(text: &str) -> Result<Time, ServiceError> {
         .map_err(|_| VfxError::Time(text.to_string()).into())
 }
 
-/// Midnight of `date` in the offset of `now`: the date a time typed as `HH:MM` falls on
-/// when its entity has no time of its own.
+/// Noon of `date` in the offset of `now`: the base for a time typed as `HH:MM` when its entity
+/// has no time of its own; every time of that day is within 12 hours of it.
 fn on_date(date: Date, now: Stamp) -> Result<Stamp, ServiceError> {
     let at = now.to_string();
     let offset = at.get(CLOCK_AT.end + SECONDS_LEN..).unwrap_or_default();
 
-    Ok(format!("{date}T00:00:00{offset}").parse::<Stamp>()?)
+    Ok(format!("{date}T12:00:00{offset}").parse::<Stamp>()?)
 }
 
 /// The moment a time typed as `HH:MM` for this entity is read on: its own date, so a later
@@ -65,6 +79,30 @@ fn date_base(sheet: &Sheet, kind: EntityKind, id: Uuid, now: Stamp) -> Result<St
         EntityKind::Setup => on_date(sheet.day(sheet.setup(id)?.day_id)?.date, now),
         EntityKind::Day => on_date(sheet.day(id)?.date, now),
         EntityKind::Lens => Ok(now),
+    }
+}
+
+/// A page's value for a field; a time field also takes `HH:MM` and `now` (see `stamp`).
+fn time_value(
+    sheet: &Sheet,
+    kind: EntityKind,
+    id: Uuid,
+    field: &FieldId,
+    value: &Value,
+    now: Stamp,
+) -> Result<Value, ServiceError> {
+    let is_time = sheet
+        .template
+        .field(field)
+        .is_some_and(|f| f.kind == Kind::Time);
+
+    match value.as_str() {
+        Some(text) if is_time && !text.is_empty() => {
+            let base = date_base(sheet, kind, id, now)?;
+
+            Ok(Value::String(stamp(text, base, now)?.to_string()))
+        }
+        _ => Ok(value.clone()),
     }
 }
 
@@ -95,7 +133,8 @@ fn put_answers(
             }
             _ => return Err(ServiceError::BadEdit(name.clone())),
         };
-        sheet.set_value(kind, owner, &field, value, now)?;
+        let value = time_value(sheet, kind, owner, &field, value, now)?;
+        sheet.set_value(kind, owner, &field, &value, now)?;
     }
 
     Ok(())
@@ -288,17 +327,7 @@ impl Session {
         let field = FieldId::new(field);
 
         self.edit(|sheet, now| {
-            let is_time = sheet
-                .template
-                .field(&field)
-                .is_some_and(|f| f.kind == Kind::Time);
-            let value = match value.as_str() {
-                Some(text) if is_time && !text.is_empty() => {
-                    let base = date_base(sheet, kind, id, now)?;
-                    Value::String(stamp(text, base, now)?.to_string())
-                }
-                _ => value,
-            };
+            let value = time_value(sheet, kind, id, &field, &value, now)?;
 
             Ok(sheet.set_value(kind, id, &field, &value, now)?)
         })

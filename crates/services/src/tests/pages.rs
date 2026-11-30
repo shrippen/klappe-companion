@@ -395,3 +395,56 @@ fn every_failure_has_a_page_text() {
         assert!(de.has(error.key()), "{}", error.key());
     }
 }
+
+#[test]
+fn a_time_typed_as_hours_and_minutes_has_no_seconds() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+    session.set_time(take, "2026-12-03T21:30:47+01:00").unwrap();
+
+    session.set_time(take, "22:15").unwrap();
+
+    assert_eq!(
+        session.take_view(take).unwrap().time,
+        "2026-12-03T22:15:00+01:00"
+    );
+}
+
+#[test]
+fn a_time_typed_across_midnight_lands_on_the_nearer_day() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+    session.set_time(take, "2026-12-04T00:10:00+01:00").unwrap();
+
+    session.set_time(take, "23:55").unwrap();
+    assert_eq!(
+        session.take_view(take).unwrap().time,
+        "2026-12-03T23:55:00+01:00"
+    );
+
+    session.set_time(take, "00:20").unwrap();
+    assert_eq!(
+        session.take_view(take).unwrap().time,
+        "2026-12-04T00:20:00+01:00",
+        "from 23:55 the nearer 00:20 is the next day"
+    );
+}
+
+#[test]
+fn a_time_field_answered_on_the_sheet_is_read_like_one_typed_later() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+    let field = session
+        .add_field(Level::NewSetup, "Zeit", field_kind("time").unwrap())
+        .unwrap();
+
+    let made = session
+        .open_setup(take, "2", &json!({ field.clone(): "21:45" }))
+        .unwrap();
+
+    let view = session.take_view(made).unwrap();
+    assert_eq!(
+        row(&view.setup_fields, &field).value,
+        Some(json!("2026-12-03T21:45:00+01:00"))
+    );
+}
