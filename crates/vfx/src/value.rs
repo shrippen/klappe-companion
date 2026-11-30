@@ -25,7 +25,7 @@ fn shutter_text(text: &str) -> String {
         return format!("{number}{DEGREE}");
     }
 
-    text.to_string()
+    text.replace(',', ".")
 }
 
 /// A number typed with a comma or a point (`2,8` and `2.8` are the same, NF-04).

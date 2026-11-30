@@ -63,7 +63,7 @@ pub struct FieldRow {
     /// Required and empty, or an unticked reminder.
     pub gap: bool,
     pub required: bool,
-    /// Preset values as chips under the field (LF-46); empty for a kind that takes none.
+    /// Preset values, shown as chips above the keyboard while the field is typed in (LF-46).
     pub suggestions: Vec<SuggestionView>,
     /// The value as written in the language (decimal sign), for a text with numbers (shutter).
     pub shown: Option<String>,
