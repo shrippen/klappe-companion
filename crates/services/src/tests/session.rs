@@ -17,7 +17,7 @@ fn a_new_folder_gets_a_saved_sheet_with_the_standard_template() {
         session.sheet().template,
         companion_vfx::Template::standard()
     );
-    assert!(dir.path().join("data/vfx.yaml").exists());
+    assert!(project_file(&dir).exists());
 }
 
 #[test]
@@ -57,16 +57,13 @@ fn a_refused_edit_changes_neither_sheet_nor_file() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, take) = with_take(&dir);
     let before = session.sheet().clone();
-    let file = std::fs::read(dir.path().join("data/vfx.yaml")).unwrap();
+    let file = std::fs::read(project_file(&dir)).unwrap();
 
     let bad = session.set_value(EntityKind::Take, take, "iso", json!("fast"));
 
     assert!(matches!(bad, Err(ServiceError::Vfx(VfxError::BadValue(_)))));
     assert_eq!(session.sheet(), &before);
-    assert_eq!(
-        std::fs::read(dir.path().join("data/vfx.yaml")).unwrap(),
-        file
-    );
+    assert_eq!(std::fs::read(project_file(&dir)).unwrap(), file);
     assert!(session.add_take(Uuid::new_v4(), "1", "1", 1).is_err());
     assert_eq!(session.sheet(), &before);
 }
@@ -77,7 +74,7 @@ fn add_day_is_dated_by_the_clock_in_its_offset() {
     // 00:30 at +01:00 is still the 2nd in UTC.
     let mut session = open_at(dir.path(), "2026-12-03T00:30:00+01:00");
 
-    let day = session.add_day("DT01").unwrap();
+    let day = session.add_day("DT01").unwrap().id();
 
     assert_eq!(
         session.sheet().day(day).unwrap().date.v.to_string(),
@@ -223,10 +220,12 @@ fn another_schema_is_refused_on_open() {
     open(&dir);
     let store =
         companion_store::Store::open(&dir.path().join("data"), &dir.path().join("out")).unwrap();
+    // One bad project among the good: the same document each time, so only it is refused.
+    let bad = format!("project-{}", Uuid::new_v4());
 
     for (schema, newer) in [(SCHEMA + 1, true), (1, false)] {
         store
-            .save("vfx", &json!({"schema": schema, "something_new": true}))
+            .save(&bad, &json!({"schema": schema, "something_new": true}))
             .unwrap();
         let clock = Box::new(Fixed(at(NOW)));
 

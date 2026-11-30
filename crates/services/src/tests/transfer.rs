@@ -80,7 +80,10 @@ fn device_of(dir: &TempDir) -> String {
 }
 
 fn stored(dir: &TempDir) -> String {
-    std::fs::read_to_string(dir.path().join("data/vfx.yaml")).unwrap()
+    project_files(dir)
+        .iter()
+        .map(|p| std::fs::read_to_string(p).unwrap())
+        .collect()
 }
 
 /// Makes a backup of `from` and puts it into the outbox of `to` as `<name>`.
@@ -93,14 +96,15 @@ fn hand_over(from: &Session, from_dir: &TempDir, to_dir: &TempDir, name: &str) {
 #[test]
 fn the_device_id_is_made_once_kept_and_not_in_the_backup() {
     let dir = TempDir::new().unwrap();
-    let session = open(&dir);
+    // The marks of an edit carry the device id by design; the backup holds no device document.
+    let session = open_bare(dir.path(), NOW);
     let id = device_of(&dir);
     let backup = session.backup().unwrap();
 
-    assert_eq!(id.trim().trim_matches('"').len(), 8, "{id}");
+    assert_eq!(id.trim().trim_matches(['"', '\'']).len(), 8, "{id}");
     assert!(!std::fs::read_to_string(backup)
         .unwrap()
-        .contains(id.trim().trim_matches('"')));
+        .contains(id.trim().trim_matches(['"', '\''])));
     drop(session);
     assert_eq!(device_of(&dir), id);
 }
@@ -125,11 +129,11 @@ fn replacing_keeps_the_device_id() {
 #[test]
 fn two_devices_merge_each_into_the_other_and_hold_the_same_data() {
     let (dir_a, dir_b) = (TempDir::new().unwrap(), TempDir::new().unwrap());
-    let (mut a, mut b) = (open(&dir_a), open(&dir_b));
+    let (mut a, mut b) = (open(&dir_a), open_bare(dir_b.path(), NOW));
     assert_ne!(device_of(&dir_a), device_of(&dir_b));
 
     // One day, made on A and handed to B; then takes and values apart, a splat each.
-    let day_a = a.add_day("DT05").unwrap();
+    let day_a = a.add_day("DT05").unwrap().id();
     hand_over(&a, &dir_a, &dir_b, "first.json");
     b.import("first.json", ImportMode::Merge).unwrap();
     let day_b = day_a;
@@ -174,8 +178,8 @@ fn two_devices_merge_each_into_the_other_and_hold_the_same_data() {
 #[test]
 fn after_a_merge_the_next_edit_wins_over_what_was_merged() {
     let (dir_a, dir_b) = (TempDir::new().unwrap(), TempDir::new().unwrap());
-    let (mut a, mut b) = (open(&dir_a), open(&dir_b));
-    let day = a.add_day("DT05").unwrap();
+    let (mut a, mut b) = (open(&dir_a), open_bare(dir_b.path(), NOW));
+    let day = a.add_day("DT05").unwrap().id();
     let take = a.add_take(day, "1", "1", 1).unwrap();
     set(&mut a, EntityKind::Take, take, "iso", json!(400));
     hand_over(&a, &dir_a, &dir_b, "from-a.json");
@@ -207,7 +211,10 @@ fn a_merge_keeps_deleted_things_deleted_and_a_replace_does_not() {
 #[test]
 fn an_import_names_the_fields_switched_off_by_a_key_clash() {
     let (dir_a, dir_b) = (TempDir::new().unwrap(), TempDir::new().unwrap());
-    let (mut a, mut b) = (open(&dir_a), open(&dir_b));
+    // B gets A's project first: the key clash is within one project.
+    let (mut a, mut b) = (open(&dir_a), open_bare(dir_b.path(), NOW));
+    hand_over(&a, &dir_a, &dir_b, "base.json");
+    b.import("base.json", ImportMode::Merge).unwrap();
     let keyed = |session: &mut Session, label: &str| {
         let field = session.add_field(Level::Take, label, Kind::Text).unwrap();
         session
@@ -233,7 +240,7 @@ fn an_import_names_the_fields_switched_off_by_a_key_clash() {
     assert_eq!(marked.len(), 1);
     assert_eq!(marked[0].id, off_a[0]);
     // Its row on the take screen is gone: the other one stays.
-    let day = a.add_day("DT05").unwrap();
+    let day = a.add_day("DT05").unwrap().id();
     let take = a.add_take(day, "1", "1", 1).unwrap();
     let shown = a.take_view(take).unwrap();
     assert!(shown.fields.iter().all(|f| f.id != off_a[0]));

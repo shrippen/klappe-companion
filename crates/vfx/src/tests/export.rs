@@ -394,7 +394,7 @@ fn csv_has_a_column_per_enabled_take_field() {
 #[test]
 fn json_holds_the_day_with_template_lenses_and_answers() {
     let (mut fx, _) = spec_sheet();
-    let other = fx.sheet.add_day("DT06", at(STAMP_A));
+    let other = fx.sheet.add_day("DT06", at(STAMP_A)).id();
     let elsewhere = fx
         .sheet
         .add_take(other, slate("1", "1", 1), at(STAMP_A))
@@ -449,7 +449,9 @@ fn json_has_no_marks_and_no_deletion_status() {
     assert!(back["takes"][0]["values"].get("iso").is_none());
     // The backup is the one that has them, and restore reads only it.
     assert!(restore(&text).is_err());
-    assert!(backup_json(&fx.sheet).unwrap().contains("\"deleted\""));
+    assert!(backup_json(&[fx.sheet.clone()])
+        .unwrap()
+        .contains("\"deleted\""));
 }
 
 /// Entries of a stored ZIP, read back through the local headers.

@@ -1,7 +1,11 @@
-//! The person's device preferences: theme and language, one small document beside the
-//! sheet (`prefs.yaml`). The language empty means the device's own.
+//! The person's device preferences: theme and language, and what was used last, one small
+//! document beside the projects (`prefs.yaml`; not synced, not in a backup). The language
+//! empty means the device's own.
+
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 use crate::error::ServiceError;
 use crate::i18n::Language;
@@ -37,6 +41,10 @@ pub struct Prefs {
     pub theme: Theme,
     /// `de`, `en`, or empty for the device's language.
     pub language: String,
+    /// The projects, the one used last first.
+    pub recent: Vec<Uuid>,
+    /// The day used last, per project.
+    pub days: BTreeMap<Uuid, Uuid>,
 }
 
 impl Session {
@@ -58,7 +66,14 @@ impl Session {
         let next = Prefs {
             theme,
             language: language.to_string(),
+            ..self.prefs.clone()
         };
+
+        self.save_prefs(next)
+    }
+
+    /// Writes `next` and keeps it only when that worked.
+    pub(crate) fn save_prefs(&mut self, next: Prefs) -> Result<(), ServiceError> {
         self.store().save(DOC, &next)?;
         self.prefs = next;
 

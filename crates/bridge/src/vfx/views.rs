@@ -9,6 +9,10 @@ use super::call::{uuid, Call};
 use crate::vfx::qobject::Vfx;
 
 impl Vfx {
+    pub(super) fn home_view(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.home_view()))
+    }
+
     pub(super) fn day_list(self: Pin<&mut Self>) -> QString {
         self.show(Call::View, |s| Ok(s.day_list()))
     }

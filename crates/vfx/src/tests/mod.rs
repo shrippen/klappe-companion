@@ -13,6 +13,7 @@ mod edit;
 mod export;
 mod keys;
 mod merge;
+mod projects;
 mod replicas;
 use replicas::{undelete, undelete_field};
 mod rules;
@@ -39,6 +40,11 @@ fn at(text: &str) -> Now {
     }
 }
 
+/// A new project made at `STAMP_A`.
+fn new_sheet(name: &str) -> Sheet {
+    Sheet::new(name, at(STAMP_A))
+}
+
 fn id(name: &str) -> FieldId {
     FieldId::new(name)
 }
@@ -53,8 +59,8 @@ struct Fx {
 
 fn fixture() -> Fx {
     let now = at(STAMP_A);
-    let mut sheet = Sheet::new("Mythos Wartburg");
-    let day = sheet.add_day("DT05", now);
+    let mut sheet = new_sheet("Mythos Wartburg");
+    let day = sheet.add_day("DT05", now).id();
     sheet.days[0].date.v = date(2026, 12, 3);
 
     let sirui = sheet.add_lens("SIRUI 75 mm 1,33x", now);

@@ -1,0 +1,137 @@
+import QtQuick
+import QtQuick.Layouts
+import Kante
+import Companion.Bridge
+import "data.js" as Data
+
+// LF-04: one project. Its days (newest first) and "Neuer Drehtag"; rename and delete the project.
+// The project is the current one while this page is open.
+VfxPage {
+    id: page
+
+    required property string projectId
+    // The project as the bridge's `homeView` lists it, null once it is gone.
+    property var project: null
+
+    title: project ? project.name : ""
+
+    onReload: {
+        const home = Data.parse(Vfx.homeView())
+        page.project = home ? home.projects.find(p => p.id === page.projectId) ?? null : null
+        if (page.project === null) {
+            page.leave()
+        }
+    }
+
+    function openDay(dayId) {
+        if (Vfx.openDay(page.projectId, dayId)) {
+            page.push("StartPage", { dayId: dayId, projectId: page.projectId })
+        }
+    }
+
+    AddDialog {
+        id: dayAdd
+
+        label: page.tr("ui.day.name")
+        add: name => Vfx.addDay(name)
+        onDone: id => page.openDay(id)
+    }
+    NameDialog {
+        id: renaming
+
+        label: page.tr("ui.project.name")
+        onChosen: name => Vfx.renameProject(page.projectId, name)
+    }
+    ConfirmDialog {
+        id: removal
+
+        question: page.tr("ui.project.delete_ask")
+        onAccepted: Vfx.removeProject(page.projectId)
+    }
+
+    ColumnLayout {
+        spacing: KanteStyle.unit(8)
+
+        KanteSectionLabel {
+            Layout.fillWidth: true
+            text: page.tr("ui.home.days")
+            rule: true
+        }
+        Text {
+            visible: page.project !== null && page.project.days.length === 0
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: page.tr("ui.start.empty")
+            color: KanteStyle.mutedTextColor
+            font: KanteStyle.labelFont()
+        }
+        Repeater {
+            model: page.project ? page.project.days : []
+
+            CutButton {
+                id: item
+
+                required property var modelData
+
+                Layout.fillWidth: true
+                implicitHeight: KanteStyle.unit(56)
+                accessibleName: modelData.name
+                onClicked: page.openDay(modelData.id)
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: KanteStyle.unit(14)
+                    anchors.rightMargin: KanteStyle.unit(14)
+
+                    Text {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        text: item.modelData.name
+                        color: KanteStyle.strongTextColor
+                        font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.1)
+                    }
+                    Text {
+                        text: item.modelData.date
+                        color: KanteStyle.mutedTextColor
+                        font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, false)
+                    }
+                }
+            }
+        }
+        KanteButton {
+            Layout.fillWidth: true
+            Layout.preferredHeight: KanteStyle.unit(52)
+            size: KanteButton.Size.Large
+            emphasis: KanteButton.Emphasis.Primary
+            text: "+ " + page.tr("ui.day.new")
+            onClicked: dayAdd.ask()
+        }
+
+        KanteSectionLabel {
+            Layout.fillWidth: true
+            Layout.topMargin: KanteStyle.unit(16)
+            text: page.tr("ui.project")
+            rule: true
+        }
+        KanteButton {
+            Layout.fillWidth: true
+            Layout.preferredHeight: KanteStyle.unit(52)
+            size: KanteButton.Size.Large
+            emphasis: KanteButton.Emphasis.Quiet
+            text: page.tr("ui.project.rename")
+            onClicked: {
+                renaming.name = page.project ? page.project.name : ""
+                renaming.open()
+            }
+        }
+        KanteButton {
+            Layout.fillWidth: true
+            Layout.preferredHeight: KanteStyle.unit(52)
+            size: KanteButton.Size.Large
+            destructive: true
+            emphasis: KanteButton.Emphasis.Quiet
+            text: page.tr("ui.project.delete")
+            onClicked: removal.open()
+        }
+    }
+}

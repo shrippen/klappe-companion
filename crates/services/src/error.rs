@@ -18,6 +18,8 @@ pub enum ServiceError {
     NotText,
     #[error("unknown {what} {name:?}")]
     Unknown { what: &'static str, name: String },
+    #[error("there is no such project")]
+    NoProject,
     #[error("the edit is not an object of known parts: {0}")]
     BadEdit(String),
 }
@@ -28,7 +30,9 @@ impl ServiceError {
     pub fn key(&self) -> &'static str {
         match self {
             ServiceError::Store(_) => "ui.error.store",
-            ServiceError::Vfx(VfxError::NotFound { .. }) => "ui.error.gone",
+            ServiceError::Vfx(VfxError::NotFound { .. }) | ServiceError::NoProject => {
+                "ui.error.gone"
+            }
             ServiceError::Vfx(
                 VfxError::SchemaTooNew { .. }
                 | VfxError::SchemaTooOld { .. }

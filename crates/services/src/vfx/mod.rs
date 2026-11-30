@@ -2,12 +2,14 @@
 
 mod edit;
 mod parse;
+mod projects;
 mod show;
 mod transfer;
 mod views;
 
-pub use companion_vfx::{EntityKind, FieldEdit, Kind, LensEdit, Level, Optics};
+pub use companion_vfx::{Added, EntityKind, FieldEdit, Kind, LensEdit, Level, Optics};
 pub use parse::{entity_kind, field_kind, import_mode, level};
+pub use projects::{HomeView, ProjectItem, Resume};
 pub use transfer::{Export, ImportMode};
 pub use views::{
     DayItem, DayView, FieldDetail, FieldRow, KindView, LensItem, LensRow, NewSetupView, OpenItem,

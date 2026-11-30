@@ -55,18 +55,24 @@ fn acceptance_day_with_user_field() -> (Fx, FieldId) {
 fn backup_round_trip_and_schema_check() {
     let (fx, _) = acceptance_day_with_user_field();
 
-    let back = restore(&backup_json(&fx.sheet).unwrap()).unwrap();
+    let back = restore(&backup_json(std::slice::from_ref(&fx.sheet)).unwrap()).unwrap();
 
-    assert_eq!(back, fx.sheet);
-    let newer = r#"{"schema": 4}"#;
+    assert_eq!(back, [fx.sheet]);
+    let newer = r#"{"schema": 5}"#;
     assert!(matches!(
         restore(newer),
-        Err(VfxError::SchemaTooNew { found: 4, max: 3 })
+        Err(VfxError::SchemaTooNew { found: 5, max: 4 })
     ));
     let older = r#"{"schema": 1}"#;
     assert!(matches!(
         restore(older),
-        Err(VfxError::SchemaTooOld { found: 1, min: 3 })
+        Err(VfxError::SchemaTooOld { found: 1, min: 4 })
+    ));
+    // Schema 3 was one project without the list: refused, not migrated.
+    let before_projects = r#"{"schema": 3}"#;
+    assert!(matches!(
+        restore(before_projects),
+        Err(VfxError::SchemaTooOld { found: 3, min: 4 })
     ));
     assert!(matches!(restore("{}"), Err(VfxError::NoSchema)));
 }
@@ -92,12 +98,12 @@ fn settings_need_a_span_of_zero_or_more_hours() {
 fn a_backup_with_a_bad_span_is_refused_and_one_check_serves_both_readers() {
     let mut sheet = fixture().sheet;
     sheet.settings.v.scan_gap_h = -2.0;
-    let json = backup_json(&sheet).unwrap();
+    let json = backup_json(&[sheet]).unwrap();
 
     assert!(matches!(restore(&json), Err(VfxError::BadSpan)));
-    assert!(check_schema(Some(3)).is_ok());
+    assert!(check_schema(Some(4)).is_ok());
     assert!(matches!(
-        check_schema(Some(4)),
+        check_schema(Some(5)),
         Err(VfxError::SchemaTooNew { .. })
     ));
     assert!(matches!(

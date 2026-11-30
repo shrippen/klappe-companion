@@ -264,7 +264,7 @@ fn a_template_edit_carries_the_mark_of_its_edit() {
 #[test]
 fn splats_count_per_day_and_do_not_reuse_numbers() {
     let mut fx = fixture();
-    let other = fx.sheet.add_day("DT06", at(STAMP_A));
+    let other = fx.sheet.add_day("DT06", at(STAMP_A)).id();
     let s1 = fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
     fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
     let first_of_other = fx.sheet.add_splat(other, at(STAMP_A)).unwrap();
@@ -279,7 +279,7 @@ fn splats_count_per_day_and_do_not_reuse_numbers() {
 #[test]
 fn deleting_a_day_takes_everything_of_it_along() {
     let (mut fx, _) = spec_sheet();
-    let other = fx.sheet.add_day("DT06", at(STAMP_A));
+    let other = fx.sheet.add_day("DT06", at(STAMP_A)).id();
     fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
     let kept = fx
         .sheet

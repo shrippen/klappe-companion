@@ -9,6 +9,7 @@ mod lookup;
 mod mark;
 mod merge;
 mod model;
+mod projects;
 mod rules;
 mod stamp;
 mod standard;
@@ -23,11 +24,12 @@ pub use export::{
 pub use jiff::civil::{Date, Time};
 pub use keys::all_keys;
 pub use mark::{DeviceId, Mark, Now, Reg};
-pub use merge::merge;
+pub use merge::{merge, merge_projects};
 pub use model::{
     Day, Deleted, Entity, Lens, LensSpec, Optics, Settings, SetupAnswers, Sheet, Slate, Splat,
     Take, EXPORT_SCHEMA, SCHEMA,
 };
+pub use projects::{find_project, same_name, Added};
 pub use rules::{
     default_date, EntityKind, FieldEdit, Gap, GapKind, LensEdit, LightWarning, Open, SplatEdit,
     Target,

@@ -4,7 +4,7 @@
 //! <data>/<name>.yaml      documents, written atomically: <name>.yaml.tmp, fsync, rename
 //! <outbox>/<file>         finished exports and files picked for import
 //! ```
-//! Names are flat (`vfx`, `vfx-backup`); a name with a path separator is refused, so no
+//! Names are flat (`project-<id>`, `prefs`); a name with a path separator is refused, so no
 //! caller can leave the two folders.
 
 use std::fs::{self, File};
@@ -83,6 +83,33 @@ impl Store {
         File::open(&self.data)
             .and_then(|dir| dir.sync_all())
             .map_err(|source| io(&self.data, source))
+    }
+
+    /// Removes document `name`; one that is not there is no error.
+    pub fn remove(&self, name: &str) -> Result<(), StoreError> {
+        let path = self.doc_path(name)?;
+        match fs::remove_file(&path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io(&path, e)),
+            _ => Ok(()),
+        }
+    }
+
+    /// The names of the documents whose name starts with `prefix`, sorted; a half-written
+    /// `.yaml.tmp` is not one.
+    pub fn names(&self, prefix: &str) -> Result<Vec<String>, StoreError> {
+        let entries = fs::read_dir(&self.data).map_err(|source| io(&self.data, source))?;
+        let mut names = Vec::new();
+        for entry in entries {
+            let path = entry.map_err(|source| io(&self.data, source))?.path();
+            let is_doc = path.extension().is_some_and(|ext| ext == DOC_EXT);
+            let name = path.file_stem().and_then(|stem| stem.to_str());
+            if let Some(name) = name.filter(|n| is_doc && n.starts_with(prefix)) {
+                names.push(name.to_string());
+            }
+        }
+        names.sort();
+
+        Ok(names)
     }
 
     /// Writes a finished file into the outbox and returns its path for the platform.

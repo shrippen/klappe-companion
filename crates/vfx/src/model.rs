@@ -1,7 +1,8 @@
-//! The data: one `Sheet` document with flat lists, each entity pointing to its parent by id.
+//! The data: one `Sheet` document per project with flat lists, each entity pointing to its
+//! parent by id. The device holds a list of sheets (`merge_projects`).
 //!
 //! ```text
-//! Sheet
+//! Sheet (project: id, born, name, deleted)
 //!  ├─ template  fields per level (what is asked)
 //!  ├─ lenses    lens list
 //!  ├─ days      Drehtag                 values (Level::Day)
@@ -19,12 +20,12 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::error::VfxError;
-use crate::mark::{Mark, Reg};
+use crate::mark::{Mark, Now, Reg};
 use crate::stamp::Stamp;
 use crate::template::{Template, Values};
 
 /// Version of the stored data and the backup (NF-09, LF-61).
-pub const SCHEMA: u32 = 3;
+pub const SCHEMA: u32 = 4;
 /// Version written into `take.yaml`, `splat.yaml`, `drehtag.yaml` and `datenblatt.json`.
 pub const EXPORT_SCHEMA: u32 = 2;
 
@@ -52,10 +53,14 @@ pub trait Entity {
 /// are changes with a mark like any other, the later wins.
 pub type Deleted = Reg<Option<Mark>>;
 
-/// The whole document (LF-01).
+/// One project with all it holds (LF-01). Its id is random (v4): the same name made on two
+/// devices is two projects (LF-05).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Sheet {
     pub schema: u32,
+    pub id: Uuid,
+    pub born: Mark,
+    pub deleted: Deleted,
     pub project: Reg<String>,
     pub settings: Reg<Settings>,
     pub template: Template,
@@ -67,10 +72,14 @@ pub struct Sheet {
 }
 
 impl Sheet {
-    pub fn new(project: &str) -> Self {
+    /// A new project with the standard template, born at `now`.
+    pub fn new(project: &str, now: Now) -> Self {
         Self {
             schema: SCHEMA,
-            project: Reg::zero(project.to_string()),
+            id: Uuid::new_v4(),
+            born: now.mark,
+            deleted: Reg::zero(None),
+            project: Reg::new(project.to_string(), now.mark),
             settings: Reg::zero(Settings::default()),
             template: Template::standard(),
             lenses: Vec::new(),
@@ -263,4 +272,4 @@ macro_rules! entity {
     };
 }
 
-entity!(Day => yes, Take => yes, Splat => yes, Lens => yes, SetupAnswers => no);
+entity!(Sheet => yes, Day => yes, Take => yes, Splat => yes, Lens => yes, SetupAnswers => no);
