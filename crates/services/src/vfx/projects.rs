@@ -165,16 +165,18 @@ impl Session {
     pub fn open_project(&mut self, id: Uuid) -> Result<(), ServiceError> {
         self.shown_project(id)?;
         self.set_current(Some(id));
+        self.note_use(id, None);
 
-        self.touch(id, None)
+        Ok(())
     }
 
     /// `open_project`, and the day is the one used last in it.
     pub fn open_day(&mut self, project: Uuid, day: Uuid) -> Result<(), ServiceError> {
         self.shown_project(project)?.day(day)?;
         self.set_current(Some(project));
+        self.note_use(project, Some(day));
 
-        self.touch(project, Some(day))
+        Ok(())
     }
 
     /// `touch` after the data is saved: a failed prefs write is logged, not an error, as in

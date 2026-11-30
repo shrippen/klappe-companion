@@ -451,3 +451,17 @@ fn deleting_a_project_with_a_failing_prefs_write_still_moves_on() {
     assert_eq!(session.sheet().id, a);
     assert_eq!(names(&session), ["A"]);
 }
+
+#[test]
+fn a_failing_prefs_write_does_not_stop_opening_a_project_or_day() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let a = session.add_project("A").unwrap().id();
+    let day = session.add_day("DT01").unwrap().id();
+    session.add_project("B").unwrap();
+    break_prefs(&dir);
+
+    assert!(session.open_project(a).is_ok());
+    assert!(session.open_day(a, day).is_ok());
+    assert_eq!(session.sheet().id, a);
+}
