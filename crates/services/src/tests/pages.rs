@@ -522,3 +522,81 @@ fn a_date_of_a_day_is_taken_in_the_german_form_too() {
     assert!(session.edit_day(day, "DT05", "4.12.").is_err());
     assert!(session.edit_day(day, "DT05", "31.02.2026").is_err());
 }
+
+#[test]
+fn a_time_field_of_a_night_take_is_read_on_the_takes_own_date() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+    let field = session
+        .add_field(Level::Take, "Ende", field_kind("time").unwrap())
+        .unwrap();
+    // The shooting day is 03.12.; the take is after midnight.
+    session.set_time(take, "2026-12-04T00:30:00+01:00").unwrap();
+
+    set(&mut session, EntityKind::Take, take, &field, json!("01:10"));
+
+    let view = session.take_view(take).unwrap();
+    assert_eq!(
+        row(&view.fields, &field).value,
+        Some(json!("2026-12-04T01:10:00+01:00"))
+    );
+}
+
+#[test]
+fn a_take_time_field_answered_on_the_sheet_after_midnight_is_that_nights_date() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+    let field = session
+        .add_field(Level::Take, "Ende", field_kind("time").unwrap())
+        .unwrap();
+    drop(session);
+
+    let mut night = open_at(dir.path(), "2026-12-04T00:30:00+01:00");
+    let made = night
+        .open_setup(take, "2", &json!({ field.clone(): "01:10" }))
+        .unwrap();
+
+    let view = night.take_view(made).unwrap();
+    assert_eq!(
+        row(&view.fields, &field).value,
+        Some(json!("2026-12-04T01:10:00+01:00"))
+    );
+}
+
+#[test]
+fn a_time_typed_beside_a_base_with_fractions_has_whole_seconds() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+    session
+        .set_time(take, "2026-12-03T21:30:00.750+05:45")
+        .unwrap();
+
+    session.set_time(take, "22:15").unwrap();
+
+    assert_eq!(
+        session.take_view(take).unwrap().time,
+        "2026-12-03T22:15:00+05:45"
+    );
+}
+
+#[test]
+fn preferences_that_cannot_be_read_give_the_defaults_not_a_failed_start() {
+    for text in [
+        "theme: neon\nlanguage: de\n",
+        "theme: light\n",
+        "- not a map\n",
+    ] {
+        let dir = TempDir::new().unwrap();
+        std::fs::create_dir_all(dir.path().join("data")).unwrap();
+        std::fs::write(dir.path().join("data/prefs.yaml"), text).unwrap();
+
+        let session = open(&dir);
+
+        let kept = if text.starts_with("theme: light") {
+            Theme::Light
+        } else {
+            Theme::Dark
+        };
+        assert_eq!(session.prefs().theme, kept, "{text}");
+    }
+}

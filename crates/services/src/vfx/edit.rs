@@ -16,15 +16,21 @@ const CLOCK_LEN: usize = 5;
 const NOW: &str = "now";
 /// Digits of a year.
 const YEAR_LEN: usize = 4;
-/// Length of `:SS`.
-const SECONDS_LEN: usize = 3;
-/// Where `HH:MM` sits in `2026-12-03T21:30:00+01:00`.
-const CLOCK_AT: std::ops::Range<usize> = 11..16;
+const NOON_HOUR: i8 = 12;
 
-/// A time from a page: full ISO 8601, `HH:MM` (seconds 00) on the day of `base` or the one
-/// beside it that puts the time nearest to `base`, or `now`. So a take at 00:10 corrected to
-/// `23:55` is the evening before, not 23 hours later.
-fn stamp(text: &str, base: Stamp, now: Stamp) -> Result<Stamp, ServiceError> {
+/// Which day a time typed as `HH:MM` falls on, from the stamp it is typed beside.
+#[derive(Debug, Clone, Copy)]
+enum Anchor {
+    /// The day of the base, or the one beside it that puts the time nearest to the base: a take
+    /// at 00:10 corrected to `23:55` is the evening before, not 23 hours later.
+    Nearest,
+    /// The calendar date of the base, in its own offset: a field "Ende" = `01:10` of a take at
+    /// 00:30 is 01:10 that night.
+    SameDate,
+}
+
+/// A time from a page: full ISO 8601, `HH:MM` (seconds 00) beside `base` by `anchor`, or `now`.
+fn stamp(text: &str, base: Stamp, now: Stamp, anchor: Anchor) -> Result<Stamp, ServiceError> {
     if text == NOW {
         return Ok(now);
     }
@@ -32,16 +38,16 @@ fn stamp(text: &str, base: Stamp, now: Stamp) -> Result<Stamp, ServiceError> {
         return Ok(text.parse::<Stamp>()?);
     }
 
-    let whole = base.to_string();
-    let offset = whole.get(CLOCK_AT.end + SECONDS_LEN..).unwrap_or_default();
+    let time: Time = text.parse().map_err(|_| VfxError::Time(text.to_string()))?;
     let date = base.local().date();
+    let days = match anchor {
+        Anchor::Nearest => vec![date.yesterday(), Ok(date), date.tomorrow()],
+        Anchor::SameDate => vec![Ok(date)],
+    };
 
     let mut nearest: Option<Stamp> = None;
-    for day in [date.yesterday(), Ok(date), date.tomorrow()] {
-        let Ok(day) = day else {
-            continue;
-        };
-        let found = format!("{day}T{text}:00{offset}").parse::<Stamp>()?;
+    for day in days.into_iter().flatten() {
+        let found = Stamp::at_clock(day, time, base.offset())?;
         let gap = |s: &Stamp| s.secs_since(&base).abs();
         nearest = match nearest {
             Some(best) if gap(&best) <= gap(&found) => Some(best),
@@ -70,22 +76,27 @@ fn clock(text: &str) -> Result<Time, ServiceError> {
 }
 
 /// Noon of the day's date: the base for a time typed as `HH:MM` when its entity has no time of
-/// its own; every time of that day is within 12 hours of it. In the offset the day's first take
-/// was made in (the clock may read another one by now), else the offset of `now`.
+/// its own. In the offset the day's first take was made in (the clock may read another one by
+/// now), else the offset of `now`.
 fn on_date(sheet: &Sheet, day: Uuid, now: Stamp) -> Result<Stamp, ServiceError> {
-    let first = sheet.takes_of(day).next().map_or(now, |t| t.time);
-    let at = first.to_string();
-    let offset = at.get(CLOCK_AT.end + SECONDS_LEN..).unwrap_or_default();
+    let offset = sheet.takes_of(day).next().map_or(now, |t| t.time).offset();
+    let noon = Time::new(NOON_HOUR, 0, 0, 0).map_err(|_| VfxError::Time("noon".into()))?;
 
-    Ok(format!("{}T12:00:00{offset}", sheet.day(day)?.date).parse::<Stamp>()?)
+    Ok(Stamp::at_clock(sheet.day(day)?.date, noon, offset)?)
 }
 
-/// The base for a time typed as `HH:MM` into a field of this entity: noon of the entity's own
-/// day, so a field "Ende" of a take at 08:00 typed 21:00 is that evening.
+/// What a time typed as `HH:MM` into a field of this entity is read beside: the entity's own
+/// time (a take, a splat that has one), so its calendar date counts; else the day's date.
 fn date_base(sheet: &Sheet, kind: EntityKind, id: Uuid, now: Stamp) -> Result<Stamp, ServiceError> {
     let day = match kind {
-        EntityKind::Take => sheet.take(id)?.day_id,
-        EntityKind::Splat => sheet.splat(id)?.day_id,
+        EntityKind::Take => return Ok(sheet.take(id)?.time),
+        EntityKind::Splat => {
+            let splat = sheet.splat(id)?;
+            if let Some(own) = splat.time {
+                return Ok(own);
+            }
+            splat.day_id
+        }
         EntityKind::Setup => sheet.setup(id)?.day_id,
         EntityKind::Day => id,
         EntityKind::Lens => return Ok(now),
@@ -112,7 +123,9 @@ fn time_value(
         Some(text) if is_time && !text.is_empty() => {
             let base = date_base(sheet, kind, id, now)?;
 
-            Ok(Value::String(stamp(text, base, now)?.to_string()))
+            let at = stamp(text, base, now, Anchor::SameDate)?;
+
+            Ok(Value::String(at.to_string()))
         }
         _ => Ok(value.clone()),
     }
@@ -251,7 +264,7 @@ impl Session {
     /// The take's time: ISO 8601 with offset, `HH:MM` on the take's date, or `now`.
     pub fn set_time(&mut self, take: Uuid, time: &str) -> Result<(), ServiceError> {
         self.edit(|sheet, now| {
-            let time = stamp(time, sheet.take(take)?.time, now)?;
+            let time = stamp(time, sheet.take(take)?.time, now, Anchor::Nearest)?;
 
             Ok(sheet.set_take_time(take, time, now)?)
         })
@@ -301,7 +314,7 @@ impl Session {
                         Some(own) => own,
                         None => date_base(sheet, EntityKind::Splat, splat, now)?,
                     };
-                    Some(stamp(time, base, now)?)
+                    Some(stamp(time, base, now, Anchor::Nearest)?)
                 }
             };
             let edit = SplatEdit {
