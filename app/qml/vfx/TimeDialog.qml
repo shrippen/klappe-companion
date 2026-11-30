@@ -21,8 +21,6 @@ KanteDialog {
     standardButtons: QQC2.Dialog.Ok
     acceptText: { Texts.language; return Texts.t("ui.done") }
 
-    OpaqueBack { dialog: dialog }
-
     TimeCell {
         id: cell
 

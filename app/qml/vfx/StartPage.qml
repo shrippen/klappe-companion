@@ -73,6 +73,9 @@ Kirigami.Page {
         start.splatId = ""
         start.tab = 0
         takePane.sheetOpen = false
+        exportPane.path = ""
+        exportPane.gaps = []
+        exportPane.stale = true
         start.batch--
         start.load()
     }

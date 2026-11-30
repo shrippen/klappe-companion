@@ -22,8 +22,6 @@ KanteDialog {
     acceptText: { Texts.language; return dialog.heading !== "" ? dialog.heading : Texts.t("ui.delete") }
     rejectText: { Texts.language; return Texts.t("ui.cancel") }
 
-    OpaqueBack { dialog: dialog }
-
     QQC2.Label {
         width: parent.width
         text: dialog.question

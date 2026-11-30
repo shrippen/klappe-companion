@@ -31,8 +31,6 @@ KanteDialog {
     standardButtons: QQC2.Dialog.Cancel
     rejectText: { Texts.language; return Texts.t("ui.cancel") }
 
-    OpaqueBack { dialog: dialog }
-
     ColumnLayout {
         width: parent.width
         spacing: KanteStyle.unit(8)

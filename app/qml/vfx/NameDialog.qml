@@ -27,8 +27,6 @@ KanteDialog {
     onAccepted: dialog.chosen(field.text.trim())
     onAboutToShow: field.forceActiveFocus()
 
-    OpaqueBack { dialog: dialog }
-
     KanteTextField {
         id: field
 
