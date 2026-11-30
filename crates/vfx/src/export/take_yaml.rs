@@ -1,229 +1,227 @@
-//! `take.yaml`, exactly the schema of Lastenheft 6.1 (LF-71): German keys, in that order,
-//! numbers with a point, missing values `null`. The structs below are that schema; their
-//! field order is the file's key order.
+//! `take.yaml` (Lastenheft 6.1) and `splat.yaml` (6.2): fixed keys, then the enabled fields
+//! of the template at their export keys. Numbers with a point, missing values `null`, every
+//! string double-quoted.
 
-use serde::Serialize;
-use serde_yaml_ng::{Mapping, Value};
+use serde_yaml_ng::{Mapping, Number, Value};
 use uuid::Uuid;
 
-use crate::choices::{Bewegung, Optik};
 use crate::error::VfxError;
-use crate::model::{Run, Setup, Sheet, Take, SCHEMA};
+use crate::model::{Lens, Optics, Sheet, SCHEMA};
+use crate::template::{Field, Kind, Level, Values};
+use crate::value::Value as Val;
 
+/// Maps whose first key is written by the app (`hero.datei`, `witness.datei`).
+const FILE_GROUPS: [&str; 2] = ["hero", "witness"];
+const FILE_KEY: &str = "datei";
 const INDENT: usize = 2;
+/// Whole numbers up to here are written without a decimal point.
+const MAX_WHOLE: f64 = 1e15;
 
-#[derive(Serialize)]
-struct TakeFile {
-    schema: u32,
-    take: String,
-    einstellung: Einstellung,
-    hero: Hero,
-    objektiv: Objektiv,
-    kamera: Kamera,
-    witness: Witness,
-    fokusring: Fokusring,
-    muster: Muster,
-    versatz_s: Option<f64>,
-    vfx: Vec<VfxEntry>,
-    haken: Haken,
-    hdri: HdriOut,
-    scan: ScanOut,
-    notizen: String,
+fn text(s: &str) -> Value {
+    Value::String(s.to_string())
 }
 
-#[derive(Serialize)]
-struct Einstellung {
-    szene: String,
-    einstellung: String,
-    drehtag: String,
-    datum: String,
+fn map(pairs: Vec<(&str, Value)>) -> Value {
+    Value::Mapping(pairs.into_iter().map(|(k, v)| (text(k), v)).collect())
 }
 
-#[derive(Serialize)]
-struct Hero {
-    datei: Option<String>,
-    farbraum: Option<String>,
-    iso: Option<u32>,
-    weissabgleich_k: Option<u32>,
-    fps: Option<f64>,
-    shutter: Option<String>,
+fn whole(n: f64) -> bool {
+    n.fract() == 0.0 && n.abs() < MAX_WHOLE
 }
 
-#[derive(Serialize)]
-struct Objektiv {
-    name: Option<String>,
-    brennweite_mm: Option<f64>,
-    anamorph: bool,
-    squeeze: Option<f64>,
-    blende: Option<f64>,
+fn number(n: f64) -> Value {
+    if whole(n) {
+        return Value::Number(Number::from(n as i64));
+    }
+
+    Value::Number(Number::from(n))
 }
 
-#[derive(Serialize)]
-struct Kamera {
-    bewegung: Option<&'static str>,
-    hoehe_cm: Option<f64>,
+/// A number as text, with a point: `75`, `2.8`.
+pub(super) fn number_text(n: f64) -> String {
+    if whole(n) {
+        return (n as i64).to_string();
+    }
+
+    n.to_string()
 }
 
-#[derive(Serialize)]
-struct Witness {
-    datei: Option<String>,
-    farbraum: Option<&'static str>,
-}
-
-#[derive(Serialize)]
-struct Fokusring {
-    art: Option<&'static str>,
-    durchmesser_mm: Option<f64>,
-    strich_mm: Option<f64>,
-    traeger: Option<&'static str>,
-    osmo_objektiv: Option<u8>,
-    notiz: String,
-}
-
-#[derive(Serialize)]
-struct Muster {
-    von_s: Option<f64>,
-    bis_s: Option<f64>,
-}
-
-#[derive(Serialize)]
-struct VfxEntry {
-    art: &'static str,
-    frames: [Option<u32>; 2],
-    was: String,
-}
-
-#[derive(Serialize)]
-struct Haken {
-    muster_nah_an_osmo: bool,
-    klappe_hoerbar: bool,
-    brauchbar: bool,
-}
-
-#[derive(Serialize)]
-struct HdriOut {
-    position: Option<String>,
-    hoehe_cm: Option<f64>,
-    iso: Option<u32>,
-    weissabgleich_k: Option<u32>,
-    belichtungszeiten_s: Vec<f64>,
-    dateien: Vec<String>,
-}
-
-#[derive(Serialize)]
-struct ScanOut {
-    uhrzeit: Option<String>,
-    im_drehlicht: bool,
-    muster_im_scan: bool,
-}
-
-/// The `take.yaml` of one take; hdri and scan come from its run.
-pub fn take_yaml(sheet: &Sheet, take_id: Uuid) -> Result<String, VfxError> {
-    let take = sheet.take(take_id)?;
-    let setup = sheet.setup(take.setup_id)?;
-    let run = sheet.run(setup.run_id)?;
-    let day = sheet.day(run.day_id)?;
-    let lens_name = setup
-        .lens_id
-        .and_then(|id| sheet.lens(id).ok())
-        .map(|l| l.name.clone());
-
-    let file = TakeFile {
-        schema: SCHEMA,
-        take: take.name.clone(),
-        einstellung: Einstellung {
-            szene: setup.scene.clone(),
-            einstellung: setup.number.clone(),
-            drehtag: day.name.clone(),
-            datum: day.date.to_string(),
-        },
-        hero: hero(take, setup),
-        objektiv: objektiv(setup, lens_name),
-        kamera: Kamera {
-            bewegung: setup.movement.as_ref().map(Bewegung::export),
-            // Only meaningful for a tripod (6.1).
-            hoehe_cm: setup
-                .height_cm
-                .filter(|_| setup.movement == Some(Bewegung::Tripod)),
-        },
-        witness: Witness {
-            datei: take.osmo_clip.clone(),
-            farbraum: setup.osmo_profile.as_ref().map(|p| p.export()),
-        },
-        fokusring: Fokusring {
-            art: setup.ring.kind.as_ref().map(|k| k.export()),
-            durchmesser_mm: setup.ring.diameter_mm,
-            strich_mm: setup.ring.stroke_mm,
-            traeger: setup.ring.carrier.as_ref().map(|c| c.export()),
-            osmo_objektiv: setup.osmo_lens.as_ref().map(|l| l.export()),
-            notiz: setup.ring_note.clone(),
-        },
-        muster: Muster {
-            von_s: take.pattern_from_s,
-            bis_s: take.pattern_to_s,
-        },
-        versatz_s: take.offset_s,
-        vfx: take
-            .vfx
-            .iter()
-            .map(|t| VfxEntry {
-                art: t.art.export(),
-                frames: [t.from_frame, t.to_frame],
-                was: t.text.clone(),
-            })
-            .collect(),
-        haken: Haken {
-            muster_nah_an_osmo: take.pattern_near,
-            klappe_hoerbar: take.clap_audible,
-            brauchbar: take.useful,
-        },
-        hdri: hdri(run),
-        scan: ScanOut {
-            uhrzeit: run.scan.time.map(|t| t.local_minute()),
-            im_drehlicht: run.scan.in_light,
-            muster_im_scan: run.scan.pattern,
-        },
-        notizen: take.notes.clone(),
+/// Sets `a.b.c` in nested maps, creating them where the first key stands.
+fn put(out: &mut Mapping, key: &str, value: Value) {
+    let Some((head, rest)) = key.split_once('.') else {
+        out.insert(text(key), value);
+        return;
     };
 
-    Ok(emit(&serde_yaml_ng::to_value(&file)?))
-}
-
-fn hero(take: &Take, setup: &Setup) -> Hero {
-    Hero {
-        datei: take.hero_clip.clone(),
-        farbraum: setup.hero_profile.as_ref().and_then(|p| p.export()),
-        iso: setup.iso,
-        weissabgleich_k: setup.white_balance_k,
-        fps: setup.fps,
-        shutter: setup.shutter.clone(),
+    let slot = out
+        .entry(text(head))
+        .or_insert_with(|| Value::Mapping(Mapping::new()));
+    if let Value::Mapping(inner) = slot {
+        put(inner, rest, value);
     }
 }
 
-/// A spherical (or unset) lens is `anamorph: false, squeeze: null`.
-fn objektiv(setup: &Setup, name: Option<String>) -> Objektiv {
-    let squeeze = setup.optics.and_then(|o| o.squeeze(setup.squeeze));
-
-    Objektiv {
-        name,
-        brennweite_mm: setup.focal_mm,
-        anamorph: !matches!(setup.optics, None | Some(Optik::Spherical)),
-        squeeze,
-        blende: setup.aperture,
+fn plain(kind: &Kind, value: Option<&Val>) -> Value {
+    match (kind, value) {
+        // An unticked box is false, not unknown.
+        (Kind::Check, Some(Val::Bool(b))) => Value::Bool(*b),
+        (Kind::Check, _) => Value::Bool(false),
+        (_, Some(Val::Bool(b))) => Value::Bool(*b),
+        (_, Some(Val::Text(s) | Val::Choice(s))) => text(s),
+        (_, Some(Val::Number(n))) => number(*n),
+        (_, Some(Val::Time(t))) => text(&t.to_string()),
+        _ => Value::Null,
     }
 }
 
-fn hdri(run: &Run) -> HdriOut {
-    let h = &run.hdri;
-    let files = [&h.first_file, &h.last_file];
+fn put_lens(sheet: &Sheet, out: &mut Mapping, key: &str, value: Option<&Val>) {
+    let lens: Option<&Lens> = match value {
+        Some(Val::Lens(id)) => sheet.lens(*id).ok(),
+        _ => None,
+    };
+    let Some(lens) = lens else {
+        for part in ["name", "brennweite_mm", "anamorph", "squeeze"] {
+            put(out, &format!("{key}.{part}"), Value::Null);
+        }
+        return;
+    };
 
-    HdriOut {
-        position: h.position.clone(),
-        hoehe_cm: h.height_cm,
-        iso: h.iso,
-        weissabgleich_k: h.white_balance_k,
-        belichtungszeiten_s: h.shutter_s.clone(),
-        dateien: files.into_iter().flatten().cloned().collect(),
+    let squeeze = lens.optics.squeeze(lens.squeeze);
+    let parts = [
+        ("name", text(&lens.name)),
+        ("brennweite_mm", lens.focal_mm.map_or(Value::Null, number)),
+        ("anamorph", Value::Bool(lens.optics != Optics::Spherical)),
+        ("squeeze", squeeze.map_or(Value::Null, number)),
+    ];
+    for (part, v) in parts {
+        put(out, &format!("{key}.{part}"), v);
+    }
+}
+
+/// The enabled fields of a level at their keys; a hidden one (condition) is `null`.
+fn write_level(sheet: &Sheet, level: Level, values: &Values, out: &mut Mapping) {
+    for field in sheet.template.of_level(level) {
+        if !field.enabled {
+            continue;
+        }
+
+        let value = values.get(&field.id).filter(|_| field.shown(values));
+        match field.kind {
+            Kind::Lens => put_lens(sheet, out, &field.export_key, value),
+            _ => put(out, &field.export_key, plain(&field.kind, value)),
+        }
+    }
+}
+
+/// Puts `datei: null` first in `hero` and `witness`; a group no field made goes to the
+/// front.
+fn with_files(fields: Mapping) -> Mapping {
+    let mut out = Mapping::new();
+    let mut seen = [false; 2];
+
+    for (key, value) in fields {
+        let group = FILE_GROUPS.iter().position(|g| key.as_str() == Some(g));
+        let (Some(at), Value::Mapping(inner)) = (group, &value) else {
+            out.insert(key, value);
+            continue;
+        };
+
+        seen[at] = true;
+        let mut with = Mapping::new();
+        with.insert(text(FILE_KEY), Value::Null);
+        with.extend(inner.clone());
+        out.insert(key, Value::Mapping(with));
+    }
+
+    let mut front = Mapping::new();
+    for (group, seen) in FILE_GROUPS.iter().zip(seen) {
+        if !seen {
+            front.insert(text(group), map(vec![(FILE_KEY, Value::Null)]));
+        }
+    }
+    front.extend(out);
+
+    front
+}
+
+fn day_key(sheet: &Sheet, day_id: Uuid) -> Result<Value, VfxError> {
+    let day = sheet.day(day_id)?;
+
+    Ok(map(vec![
+        ("name", text(&day.name)),
+        ("datum", text(&day.date.to_string())),
+    ]))
+}
+
+/// The `take.yaml` of one take (6.1).
+pub fn take_yaml(sheet: &Sheet, take_id: Uuid) -> Result<String, VfxError> {
+    let take = sheet.take(take_id)?;
+    let empty = Values::new();
+    let setup = sheet.answers_of(take).map_or(&empty, |s| &s.values);
+
+    let mut fields = Mapping::new();
+    write_level(sheet, Level::Take, &take.values, &mut fields);
+    write_level(sheet, Level::NewSetup, setup, &mut fields);
+
+    let slate = &take.slate;
+    let mut root = Mapping::new();
+    root.insert(text("schema"), number(f64::from(SCHEMA)));
+    root.insert(
+        text("klappe"),
+        map(vec![
+            ("bild", text(&slate.picture)),
+            ("einstellung", text(&slate.setup)),
+            ("take", number(f64::from(slate.take))),
+        ]),
+    );
+    root.insert(text("drehtag"), day_key(sheet, take.day_id)?);
+    root.insert(text("uhrzeit"), text(&take.time.to_string()));
+    root.extend(with_files(fields));
+
+    Ok(emit(&Value::Mapping(root)))
+}
+
+/// The `drehtag.yaml` of a day (6.2): the fields of the day level.
+pub fn drehtag_yaml(sheet: &Sheet, day_id: Uuid) -> Result<String, VfxError> {
+    let day = sheet.day(day_id)?;
+
+    let mut root = Mapping::new();
+    root.insert(text("schema"), number(f64::from(SCHEMA)));
+    root.insert(text("drehtag"), day_key(sheet, day_id)?);
+    write_level(sheet, Level::Day, &day.values, &mut root);
+
+    Ok(emit(&Value::Mapping(root)))
+}
+
+/// The `splat.yaml` of one splat (6.2).
+pub fn splat_yaml(sheet: &Sheet, splat_id: Uuid) -> Result<String, VfxError> {
+    let splat = sheet.splat(splat_id)?;
+
+    let mut root = Mapping::new();
+    root.insert(text("schema"), number(f64::from(SCHEMA)));
+    root.insert(text("splat"), text(&splat.label()));
+    root.insert(text("drehtag"), day_key(sheet, splat.day_id)?);
+    root.insert(text("raum"), text(&splat.room));
+    root.insert(text("licht"), text(&splat.light));
+    let time = splat.time.map_or(Value::Null, |t| text(&t.to_string()));
+    root.insert(text("uhrzeit"), time);
+    write_level(sheet, Level::Splat, &splat.values, &mut root);
+
+    Ok(emit(&Value::Mapping(root)))
+}
+
+/// What a CSV cell shows for a field value.
+pub(super) fn cell(sheet: &Sheet, field: &Field, values: &Values) -> String {
+    let Some(value) = values.get(&field.id).filter(|_| field.shown(values)) else {
+        return String::new();
+    };
+
+    match value {
+        Val::Bool(b) => b.to_string(),
+        Val::Text(s) | Val::Choice(s) => s.clone(),
+        Val::Number(n) => number_text(*n),
+        Val::Time(t) => t.to_string(),
+        Val::Lens(id) => sheet.lens(*id).map(|l| l.name.clone()).unwrap_or_default(),
     }
 }
 
@@ -242,7 +240,7 @@ fn emit_map(map: &Mapping, indent: usize, out: &mut String) {
     let pad = " ".repeat(indent);
     for (key, value) in map {
         out.push_str(&pad);
-        out.push_str(key.as_str().unwrap_or_default());
+        out.push_str(&key_text(key.as_str().unwrap_or_default()));
         out.push(':');
 
         match value {
@@ -250,11 +248,6 @@ fn emit_map(map: &Mapping, indent: usize, out: &mut String) {
                 out.push('\n');
                 emit_map(m, indent + INDENT, out);
             }
-            Value::Sequence(s) if !s.is_empty() => {
-                out.push('\n');
-                emit_seq(s, indent, out);
-            }
-            Value::Sequence(_) => out.push_str(" []\n"),
             other => {
                 out.push(' ');
                 out.push_str(&scalar(other));
@@ -264,28 +257,13 @@ fn emit_map(map: &Mapping, indent: usize, out: &mut String) {
     }
 }
 
-/// `- ` items at `indent`; a mapping item starts on the dash line.
-fn emit_seq(seq: &[Value], indent: usize, out: &mut String) {
-    let pad = " ".repeat(indent);
-    for item in seq {
-        let Value::Mapping(map) = item else {
-            out.push_str(&format!("{pad}- {}\n", scalar(item)));
-            continue;
-        };
-
-        let mut body = String::new();
-        emit_map(map, indent + INDENT, &mut body);
-        out.push_str(&format!("{pad}- {}", &body[indent + INDENT..]));
-    }
-}
-
 fn scalar(value: &Value) -> String {
     match value {
         Value::Null => "null".to_string(),
         Value::Bool(b) => b.to_string(),
         Value::Number(n) => n.to_string(),
         Value::String(s) => quote(s),
-        // The structs above hold nothing else.
+        // Nothing else is built.
         _ => "null".to_string(),
     }
 }
@@ -297,4 +275,23 @@ fn quote(text: &str) -> String {
     json.replace('\u{85}', "\\u0085")
         .replace('\u{2028}', "\\u2028")
         .replace('\u{2029}', "\\u2029")
+}
+
+/// Plain words YAML 1.1 loaders read as bool or null.
+const YAML_WORDS: [&str; 10] = [
+    "y", "n", "yes", "no", "on", "off", "true", "false", "null", "~",
+];
+
+/// A key as written: plain when it is a lower-case word a loader reads as text, else
+/// double-quoted (`no` would load as `false`).
+fn key_text(key: &str) -> String {
+    let word = key
+        .chars()
+        .enumerate()
+        .all(|(n, c)| c == '_' || c.is_ascii_lowercase() || (n > 0 && c.is_ascii_digit()));
+    if word && !YAML_WORDS.contains(&key) {
+        return key.to_string();
+    }
+
+    quote(key)
 }

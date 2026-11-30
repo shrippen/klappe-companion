@@ -9,10 +9,24 @@ pub enum VfxError {
     NotFound { kind: &'static str, id: Uuid },
     #[error("schema {found} is newer than this app reads ({max})")]
     SchemaTooNew { found: u64, max: u32 },
+    #[error("schema {found} is older than this app reads ({min})")]
+    SchemaTooOld { found: u64, min: u32 },
     #[error("backup has no schema number")]
     NoSchema,
     #[error("invalid time {0:?}")]
     Time(String),
+    #[error("no field {0:?} for this entity")]
+    UnknownField(String),
+    #[error("the value does not fit field {0:?}")]
+    BadValue(String),
+    #[error("this kind of entity holds no field values")]
+    NoValues,
+    #[error("standard field {0:?} can only be switched off")]
+    StandardField(String),
+    #[error("export key {0:?} is empty, or clashes with another key")]
+    BadKey(String),
+    #[error("condition of field {0:?} must be another check field of its level")]
+    BadCondition(String),
     #[error("json: {0}")]
     Json(#[from] serde_json::Error),
     #[error("yaml: {0}")]

@@ -1,9 +1,13 @@
-//! The sheet's rules as pure functions: no clock, no files.
+//! The rules: carrying values over, completeness, warnings and the edits.
 
-mod build;
-mod points;
-mod remove;
+mod gaps;
+mod next;
+mod records;
+mod template_edit;
+mod values;
 mod warn;
 
-pub use points::{gaps, open, progress, Gap, Kind, Point, Progress, Target};
-pub use warn::{ScanWarning, Warning};
+pub use gaps::{Gap, GapKind, Open, Target};
+pub use records::{EntityKind, LensEdit, SplatEdit};
+pub use template_edit::FieldEdit;
+pub use warn::LightWarning;

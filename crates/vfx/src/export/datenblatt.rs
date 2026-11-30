@@ -1,138 +1,94 @@
-//! `datenblatt.json` (6.2) and `takes.csv` of a run.
+//! `datenblatt.json` (6.3) and `takes.csv` of a day.
 
 use serde_json::to_string_pretty;
 use uuid::Uuid;
 
+use super::take_yaml::cell;
 use crate::error::VfxError;
-use crate::model::{Sheet, Take, VfxTask};
+use crate::model::Sheet;
+use crate::template::{Level, Values};
+use crate::value::Value;
 
-/// Separates the VFX tasks inside one CSV cell.
-const TASK_SEPARATOR: &str = " | ";
-
-const CSV_HEADER: [&str; 15] = [
-    "scene",
-    "setup",
-    "take",
-    "time",
-    "hero_clip",
-    "osmo_clip",
-    "pattern_near",
-    "pattern_from_s",
-    "pattern_to_s",
-    "clap_audible",
-    "offset_s",
-    "useful",
-    "vfx",
-    "focus",
-    "notes",
-];
+const CSV_FIXED: [&str; 4] = ["bild", "einstellung", "take", "uhrzeit"];
 
 impl Sheet {
-    /// What belongs to a run: its day, itself, its setups and takes, and the lenses they use.
-    /// It is a sheet, so a backup reader can load it too.
-    fn of_run(&self, run_id: Uuid) -> Result<Sheet, VfxError> {
-        let run = self.run(run_id)?.clone();
-        let setups: Vec<_> = self.setups_of(run_id).cloned().collect();
-        let takes = self
-            .takes
+    /// What belongs to a day: itself, its takes, splats and answers, the lenses they use,
+    /// and project, settings and template. It is a sheet, so a backup reader loads it too.
+    fn of_day(&self, day_id: Uuid) -> Result<Sheet, VfxError> {
+        let day = self.day(day_id)?.clone();
+        let takes: Vec<_> = self.takes_of(day_id).cloned().collect();
+        let splats: Vec<_> = self.splats_of(day_id).cloned().collect();
+        let setups: Vec<_> = self
+            .setups
             .iter()
-            .filter(|t| setups.iter().any(|s| s.id == t.setup_id))
+            .filter(|s| s.day_id == day_id)
             .cloned()
             .collect();
-        let lenses = self
-            .lenses
-            .iter()
-            .filter(|l| setups.iter().any(|s| s.lens_id == Some(l.id)))
-            .cloned()
-            .collect();
+
+        let lists: [Vec<&Values>; 4] = [
+            vec![&day.values],
+            takes.iter().map(|t| &t.values).collect(),
+            splats.iter().map(|s| &s.values).collect(),
+            setups.iter().map(|s| &s.values).collect(),
+        ];
+        let used = |id: Uuid| {
+            let wanted = Value::Lens(id);
+            lists
+                .iter()
+                .flatten()
+                .any(|v| v.values().any(|x| x == &wanted))
+        };
+        let lenses = self.lenses.iter().filter(|l| used(l.id)).cloned().collect();
 
         Ok(Sheet {
             schema: self.schema,
             project: self.project.clone(),
             settings: self.settings.clone(),
-            days: vec![self.day(run.day_id)?.clone()],
-            runs: vec![run],
-            setups,
-            takes,
+            template: self.template.clone(),
             lenses,
+            days: vec![day],
+            takes,
+            splats,
+            setups,
         })
     }
 }
 
-/// All entities of a run with ids, timestamps and every field (6.2).
-pub fn sheet_json(sheet: &Sheet, run_id: Uuid) -> Result<String, VfxError> {
-    Ok(to_string_pretty(&sheet.of_run(run_id)?)?)
+/// All entities of a day with ids, timestamps and values, plus the template (6.3).
+pub fn day_json(sheet: &Sheet, day_id: Uuid) -> Result<String, VfxError> {
+    Ok(to_string_pretty(&sheet.of_day(day_id)?)?)
 }
 
-/// One take per row, with a header line. Takes follow the setups' order.
-pub fn takes_csv(sheet: &Sheet, run_id: Uuid) -> Result<String, VfxError> {
-    sheet.run(run_id)?;
+/// One take per row after a header line: the slate, the time, then one column per enabled
+/// take field, headed by its export key. Takes in sheet order.
+pub fn takes_csv(sheet: &Sheet, day_id: Uuid) -> Result<String, VfxError> {
+    sheet.day(day_id)?;
+    let fields: Vec<_> = sheet
+        .template
+        .of_level(Level::Take)
+        .into_iter()
+        .filter(|f| f.enabled)
+        .collect();
 
-    let mut out = CSV_HEADER.join(",");
+    let mut header: Vec<String> = CSV_FIXED.iter().map(|h| h.to_string()).collect();
+    header.extend(fields.iter().map(|f| f.export_key.clone()));
+    let mut out = header.join(",");
     out.push('\n');
-    for setup in sheet.setups_of(run_id) {
-        for take in sheet.takes_of(setup.id) {
-            let row = row(&setup.scene, &setup.number, take);
-            let cells: Vec<String> = row.iter().map(|c| quote(c)).collect();
-            out.push_str(&cells.join(","));
-            out.push('\n');
-        }
+
+    for take in sheet.takes_of(day_id) {
+        let mut row = vec![
+            take.slate.picture.clone(),
+            take.slate.setup.clone(),
+            take.slate.take.to_string(),
+            take.time.to_string(),
+        ];
+        row.extend(fields.iter().map(|f| cell(sheet, f, &take.values)));
+        let cells: Vec<String> = row.iter().map(|c| quote(c)).collect();
+        out.push_str(&cells.join(","));
+        out.push('\n');
     }
 
     Ok(out)
-}
-
-fn row(scene: &str, setup: &str, t: &Take) -> Vec<String> {
-    vec![
-        scene.to_string(),
-        setup.to_string(),
-        t.name.clone(),
-        t.time.to_string(),
-        t.hero_clip.clone().unwrap_or_default(),
-        t.osmo_clip.clone().unwrap_or_default(),
-        t.pattern_near.to_string(),
-        number(t.pattern_from_s),
-        number(t.pattern_to_s),
-        t.clap_audible.to_string(),
-        number(t.offset_s),
-        t.useful.to_string(),
-        tasks(&t.vfx),
-        focus(t),
-        t.notes.clone(),
-    ]
-}
-
-fn number(value: Option<f64>) -> String {
-    value.map(|v| v.to_string()).unwrap_or_default()
-}
-
-/// `geist 450-603 Hand durchscheinend | objekt 10-20`.
-fn tasks(vfx: &[VfxTask]) -> String {
-    let parts: Vec<String> = vfx
-        .iter()
-        .map(|t| {
-            let from = t.from_frame.map(|f| f.to_string()).unwrap_or_default();
-            let to = t.to_frame.map(|f| f.to_string()).unwrap_or_default();
-
-            format!("{} {from}-{to} {}", t.art.export(), t.text)
-                .trim_end()
-                .to_string()
-        })
-        .collect();
-
-    parts.join(TASK_SEPARATOR)
-}
-
-/// Focus start and end marks as `start-end`; empty if neither is set.
-fn focus(t: &Take) -> String {
-    if t.focus_start.is_none() && t.focus_end.is_none() {
-        return String::new();
-    }
-
-    let start = t.focus_start.clone().unwrap_or_default();
-    let end = t.focus_end.clone().unwrap_or_default();
-
-    format!("{start}-{end}")
 }
 
 /// RFC 4180: a cell with a comma, quote or line break is quoted, quotes doubled.

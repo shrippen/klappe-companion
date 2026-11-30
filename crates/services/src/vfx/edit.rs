@@ -1,107 +1,182 @@
 //! Edits: each one changes the sheet through `vfx` and is saved before it returns.
 
-use companion_vfx::{Entity, Kind, VfxError};
-use serde::de::DeserializeOwned;
-use serde::Serialize;
+use companion_vfx::{
+    Date, EntityKind, FieldEdit, FieldId, Kind, LensEdit, Level, Settings, SplatEdit, Stamp, Time,
+    VfxError,
+};
 use serde_json::Value;
 use uuid::Uuid;
 
-use super::{patch, EntityKind, StampField};
 use crate::error::ServiceError;
 use crate::session::Session;
+
+fn stamp(text: &str) -> Result<Stamp, ServiceError> {
+    Ok(text.parse::<Stamp>()?)
+}
+
+fn clock(text: &str) -> Result<Time, ServiceError> {
+    text.parse::<Time>()
+        .map_err(|_| VfxError::Time(text.to_string()).into())
+}
 
 impl Session {
     /// A new shooting day dated today.
     pub fn add_day(&mut self, name: &str) -> Result<Uuid, ServiceError> {
-        self.edit(|sheet, now| {
-            let day = companion_vfx::Day::new(name, now.local().date(), now);
-            let id = day.id;
-            sheet.days.push(day);
-
-            Ok(id)
-        })
+        self.edit(|sheet, now| Ok(sheet.add_day(name, now)))
     }
 
-    /// A new run on the day; name and room are filled in later by `patch`.
-    pub fn add_run(&mut self, day: Uuid) -> Result<Uuid, ServiceError> {
-        self.edit(|sheet, now| {
-            sheet.day(day)?;
-            let run = companion_vfx::Run::new(day, "", "", now);
-            let id = run.id;
-            sheet.runs.push(run);
+    /// Name and date (`2026-12-03`) of a day.
+    pub fn edit_day(&mut self, day: Uuid, name: &str, date: &str) -> Result<(), ServiceError> {
+        let date: Date = date.parse().map_err(|_| VfxError::Time(date.to_string()))?;
 
-            Ok(id)
-        })
+        self.edit(|sheet, now| Ok(sheet.edit_day(day, name, date, now)?))
     }
 
-    pub fn add_setup(&mut self, run: Uuid) -> Result<Uuid, ServiceError> {
-        self.edit(|sheet, now| Ok(sheet.new_setup(run, now)?))
+    /// A blank take with the given slate.
+    pub fn add_take(
+        &mut self,
+        day: Uuid,
+        picture: &str,
+        setup: &str,
+        take: u32,
+    ) -> Result<Uuid, ServiceError> {
+        let slate = companion_vfx::Slate {
+            picture: picture.to_string(),
+            setup: setup.to_string(),
+            take,
+        };
+
+        self.edit(|sheet, now| Ok(sheet.add_take(day, slate, now)?))
     }
 
-    /// A blank take: the first of a setup, or the one after its highest number.
-    pub fn add_take(&mut self, setup: Uuid) -> Result<Uuid, ServiceError> {
-        self.edit(|sheet, now| Ok(sheet.add_take(setup, now)?))
-    }
-
-    pub fn add_lens(&mut self, name: &str) -> Result<Uuid, ServiceError> {
-        self.edit(|sheet, now| {
-            let lens = companion_vfx::Lens::new(name, now);
-            let id = lens.id;
-            sheet.lenses.push(lens);
-
-            Ok(id)
-        })
-    }
-
-    /// LF-03: take n+1 from the given take.
+    /// LF-11: take + 1 with the carried values.
     pub fn next_take(&mut self, take: Uuid) -> Result<Uuid, ServiceError> {
         self.edit(|sheet, now| Ok(sheet.next_take(take, now)?))
     }
 
-    pub fn duplicate_setup(&mut self, setup: Uuid) -> Result<Uuid, ServiceError> {
-        self.edit(|sheet, now| Ok(sheet.duplicate_setup(setup, now)?))
+    /// LF-20: take 1 of the setup `setup`. The answers go in by `set_value` on the
+    /// `setup_id` of the new take's view.
+    pub fn new_setup(&mut self, take: Uuid, setup: &str) -> Result<Uuid, ServiceError> {
+        self.edit(|sheet, now| Ok(sheet.new_setup(take, setup, now)?))
     }
 
-    pub fn duplicate_run(&mut self, run: Uuid) -> Result<Uuid, ServiceError> {
-        self.edit(|sheet, now| Ok(sheet.duplicate_run(run, now)?))
+    pub fn set_slate(
+        &mut self,
+        take: Uuid,
+        picture: &str,
+        setup: &str,
+        number: u32,
+    ) -> Result<(), ServiceError> {
+        let slate = companion_vfx::Slate {
+            picture: picture.to_string(),
+            setup: setup.to_string(),
+            take: number,
+        };
+
+        self.edit(|sheet, now| Ok(sheet.set_slate(take, slate, now)?))
     }
 
-    pub fn apply_lens(&mut self, setup: Uuid, lens: Uuid) -> Result<(), ServiceError> {
-        self.edit(|sheet, now| Ok(sheet.apply_lens(setup, lens, now)?))
+    /// The take's time as ISO 8601 with offset.
+    pub fn set_time(&mut self, take: Uuid, time: &str) -> Result<(), ServiceError> {
+        let time = stamp(time)?;
+
+        self.edit(|sheet, now| Ok(sheet.set_take_time(take, time, now)?))
     }
 
-    /// Deletes the entity with everything below it.
-    pub fn delete(&mut self, kind: EntityKind, id: Uuid) -> Result<(), ServiceError> {
+    pub fn add_splat(&mut self, day: Uuid) -> Result<Uuid, ServiceError> {
+        self.edit(|sheet, now| Ok(sheet.add_splat(day, now)?))
+    }
+
+    pub fn set_splat_room(&mut self, splat: Uuid, room: &str) -> Result<(), ServiceError> {
+        let edit = SplatEdit {
+            room: Some(room.to_string()),
+            ..SplatEdit::default()
+        };
+
+        self.edit(|sheet, now| Ok(sheet.edit_splat(splat, edit, now)?))
+    }
+
+    pub fn set_splat_light(&mut self, splat: Uuid, light: &str) -> Result<(), ServiceError> {
+        let edit = SplatEdit {
+            light: Some(light.to_string()),
+            ..SplatEdit::default()
+        };
+
+        self.edit(|sheet, now| Ok(sheet.edit_splat(splat, edit, now)?))
+    }
+
+    /// The splat's time as ISO 8601 with offset.
+    pub fn set_splat_time(&mut self, splat: Uuid, time: &str) -> Result<(), ServiceError> {
+        let time = stamp(time)?;
+        let edit = SplatEdit {
+            time: Some(Some(time)),
+            ..SplatEdit::default()
+        };
+
+        self.edit(|sheet, now| Ok(sheet.edit_splat(splat, edit, now)?))
+    }
+
+    /// The "jetzt" button (LF-30).
+    pub fn splat_now(&mut self, splat: Uuid) -> Result<(), ServiceError> {
         self.edit(|sheet, now| {
-            let result = match kind {
-                EntityKind::Day => sheet.remove(Kind::Day, id),
-                EntityKind::Run => sheet.remove(Kind::Run, id),
-                EntityKind::Setup => sheet.remove(Kind::Setup, id),
-                EntityKind::Take => sheet.remove(Kind::Take, id),
-                EntityKind::Lens => sheet.remove_lens(id, now),
+            let edit = SplatEdit {
+                time: Some(Some(now)),
+                ..SplatEdit::default()
             };
 
-            Ok(result?)
+            Ok(sheet.edit_splat(splat, edit, now)?)
         })
     }
 
-    /// The "jetzt" buttons (LF-20, LF-25): sets a time of the run to the clock.
-    pub fn stamp_now(&mut self, run: Uuid, field: StampField) -> Result<(), ServiceError> {
-        self.edit(|sheet, now| {
-            let id = run;
-            let run = sheet
-                .runs
-                .iter_mut()
-                .find(|r| r.id == id)
-                .ok_or(VfxError::NotFound { kind: "run", id })?;
-            match field {
-                StampField::ScanTime => run.scan.time = Some(now),
-                StampField::HdriTime => run.hdri.time = Some(now),
-            }
-            run.changed = now;
+    /// Deletes the entity; a day takes its takes and splats along.
+    pub fn delete(&mut self, kind: EntityKind, id: Uuid) -> Result<(), ServiceError> {
+        self.edit(|sheet, _| Ok(sheet.remove(kind, id)?))
+    }
 
-            Ok(())
-        })
+    /// Sets a field value from the page's JSON; null or empty text clears it. A value of
+    /// the wrong type for the field's kind is an error and changes nothing.
+    pub fn set_value(
+        &mut self,
+        kind: EntityKind,
+        id: Uuid,
+        field: &str,
+        value: Value,
+    ) -> Result<(), ServiceError> {
+        let field = FieldId::new(field);
+
+        self.edit(|sheet, now| Ok(sheet.set_value(kind, id, &field, &value, now)?))
+    }
+
+    pub fn add_lens(&mut self, name: &str) -> Result<Uuid, ServiceError> {
+        self.edit(|sheet, now| Ok(sheet.add_lens(name, now)))
+    }
+
+    pub fn edit_lens(&mut self, lens: Uuid, edit: LensEdit) -> Result<(), ServiceError> {
+        self.edit(|sheet, now| Ok(sheet.edit_lens(lens, edit, now)?))
+    }
+
+    pub fn add_field(
+        &mut self,
+        level: Level,
+        label: &str,
+        kind: Kind,
+    ) -> Result<String, ServiceError> {
+        let id = self.edit(|sheet, now| Ok(sheet.add_field(level, label, kind, now)?))?;
+
+        Ok(id.0)
+    }
+
+    pub fn edit_field(&mut self, field: &str, edit: FieldEdit) -> Result<(), ServiceError> {
+        let field = FieldId::new(field);
+
+        self.edit(|sheet, now| Ok(sheet.edit_field(&field, edit, now)?))
+    }
+
+    /// A user field only; a standard field is switched off by `edit_field`.
+    pub fn remove_field(&mut self, field: &str) -> Result<(), ServiceError> {
+        let field = FieldId::new(field);
+
+        self.edit(|sheet, now| Ok(sheet.remove_field(&field, now)?))
     }
 
     pub fn set_project(&mut self, name: &str) -> Result<(), ServiceError> {
@@ -112,40 +187,26 @@ impl Session {
         })
     }
 
-    /// Merges `fields` (a JSON object, e.g. `{"scan_gap_h": 3}`) into the settings; the
-    /// rules of `patch` apply.
-    pub fn patch_settings(&mut self, fields: Value) -> Result<(), ServiceError> {
-        self.edit(|sheet, now| {
-            sheet.settings = patch::apply(&sheet.settings, &fields, now)?;
+    /// LF-32: the span in hours and the daylight window as `HH:MM`.
+    pub fn set_settings(
+        &mut self,
+        scan_gap_h: f64,
+        day_start: &str,
+        day_end: &str,
+    ) -> Result<(), ServiceError> {
+        if !scan_gap_h.is_finite() || scan_gap_h < 0.0 {
+            return Err(ServiceError::BadSpan);
+        }
+        let settings = Settings {
+            scan_gap_h,
+            day_start: clock(day_start)?,
+            day_end: clock(day_end)?,
+        };
+
+        self.edit(|sheet, _| {
+            sheet.settings = settings;
 
             Ok(())
         })
     }
-
-    /// Merges `fields` (a JSON object, see `patch`) into the entity.
-    pub fn patch(&mut self, kind: EntityKind, id: Uuid, fields: Value) -> Result<(), ServiceError> {
-        self.edit(|sheet, now| match kind {
-            EntityKind::Day => patch_in(&mut sheet.days, "day", id, &fields, now),
-            EntityKind::Run => patch_in(&mut sheet.runs, "run", id, &fields, now),
-            EntityKind::Setup => patch_in(&mut sheet.setups, "setup", id, &fields, now),
-            EntityKind::Take => patch_in(&mut sheet.takes, "take", id, &fields, now),
-            EntityKind::Lens => patch_in(&mut sheet.lenses, "lens", id, &fields, now),
-        })
-    }
-}
-
-fn patch_in<T: Entity + Serialize + DeserializeOwned>(
-    list: &mut [T],
-    kind: &'static str,
-    id: Uuid,
-    fields: &Value,
-    now: companion_vfx::Stamp,
-) -> Result<(), ServiceError> {
-    let slot = list
-        .iter_mut()
-        .find(|e| e.id() == id)
-        .ok_or(VfxError::NotFound { kind, id })?;
-    *slot = patch::apply(slot, fields, now)?;
-
-    Ok(())
 }

@@ -2,60 +2,45 @@
 
 use std::io::Read;
 
-use serde_json::json;
-
 use super::*;
-use crate::vfx::{EntityKind, ImportMode};
+use crate::vfx::ImportMode;
 
 #[test]
-fn export_writes_a_zip_named_after_the_run() {
+fn export_writes_a_zip_named_after_the_day_and_names_the_gaps() {
     let dir = TempDir::new().unwrap();
-    let (mut session, _, run, setup) = with_setup(&dir);
-    session
-        .patch(EntityKind::Run, run, json!({"name": "Saal/Nacht"}))
-        .unwrap();
-    session.add_take(setup).unwrap();
+    let (mut session, day, _) = with_take(&dir);
+    session.edit_day(day, "DT:05", "2026-12-03").unwrap();
 
-    let export = session.export_run(run).unwrap();
+    let export = session.export_day(day).unwrap();
 
-    assert_eq!(export.path, dir.path().join("out/Saal_Nacht.zip"));
+    assert_eq!(export.path, dir.path().join("out/DT_05.zip"));
     let mut head = [0u8; 2];
     std::fs::File::open(&export.path)
         .unwrap()
         .read_exact(&mut head)
         .unwrap();
     assert_eq!(&head, b"PK");
-    assert!(!export.gaps.is_empty());
-    assert!(export.gaps.iter().all(|g| g.text != g.id.to_string()));
+    let bytes = std::fs::read(&export.path).unwrap();
+    assert!(String::from_utf8_lossy(&bytes).contains("DT_05/Takes/12_4_T1/take.yaml"));
+    // The take has no values: its required fields are the gaps; the export still ran.
+    assert_eq!(export.gaps.len(), 1);
+    assert_eq!(export.gaps[0].place, "12/4 T1");
+    assert!(export.gaps[0].missing.contains(&"Blende".to_string()));
 }
 
 #[test]
-fn an_empty_run_name_gets_a_fallback_file_name() {
+fn backup_and_replace_bring_everything_back() {
     let dir = TempDir::new().unwrap();
-    let (session, _, run, _) = with_setup(&dir);
-
-    let export = session.export_run(run).unwrap();
-
-    assert_eq!(export.path, dir.path().join("out/Durchlauf.zip"));
-}
-
-#[test]
-fn backup_then_replace_gives_the_same_sheet() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, _, run, setup) = with_setup(&dir);
-    session.add_take(setup).unwrap();
-    session
-        .stamp_now(run, crate::vfx::StampField::ScanTime)
-        .unwrap();
+    let (mut session, day, take) = with_take(&dir);
+    set(&mut session, EntityKind::Take, take, "iso", json!(800));
+    let path = session.backup().unwrap();
+    let name = path.file_name().unwrap().to_str().unwrap().to_string();
+    assert_eq!(name, "klappe-companion-backup-2026-12-03.json");
     let saved = session.sheet().clone();
 
-    let path = session.backup().unwrap();
-    session.delete(EntityKind::Run, run).unwrap();
-    assert_ne!(session.sheet(), &saved);
-    let name = path.file_name().unwrap().to_str().unwrap().to_string();
+    session.delete(EntityKind::Day, day).unwrap();
     session.import(&name, ImportMode::Replace).unwrap();
 
-    assert_eq!(name, "klappe-companion-backup-2026-12-03.json");
     assert_eq!(session.sheet(), &saved);
     assert_eq!(open(&dir).sheet(), &saved);
 }
@@ -63,44 +48,51 @@ fn backup_then_replace_gives_the_same_sheet() {
 #[test]
 fn merge_adds_missing_and_keeps_newer() {
     let dir = TempDir::new().unwrap();
-    let (mut session, _, _, setup) = with_setup(&dir);
-    let take = session.add_take(setup).unwrap();
+    let (session, _, take) = with_take(&dir);
     let path = session.backup().unwrap();
     let name = path.file_name().unwrap().to_str().unwrap().to_string();
 
-    // After the backup: a newer edit, a new day, a deleted take.
+    // After the backup: a newer edit, a new day, a deleted second take.
     let mut later = open_at(dir.path(), "2026-12-04T09:00:00+01:00");
-    later
-        .patch(EntityKind::Setup, setup, json!({"scene": "99"}))
-        .unwrap();
+    set(&mut later, EntityKind::Take, take, "iso", json!(1600));
     let extra = later.add_day("DT06").unwrap();
-    later.delete(EntityKind::Take, take).unwrap();
+    let gone = later.add_take(extra, "1", "1", 1).unwrap();
+    later.delete(EntityKind::Take, gone).unwrap();
+    drop(later);
+    let mut again = open_at(dir.path(), "2026-12-04T10:00:00+01:00");
 
-    later.import(&name, ImportMode::Merge).unwrap();
+    again.import(&name, ImportMode::Merge).unwrap();
 
-    let sheet = later.sheet();
-    assert!(
-        sheet.takes.iter().any(|t| t.id == take),
-        "deleted take is back"
+    let sheet = again.sheet();
+    let iso = sheet
+        .take(take)
+        .unwrap()
+        .values
+        .get(&companion_vfx::FieldId::new("iso"));
+    assert_eq!(
+        iso,
+        Some(&companion_vfx::Value::Number(1600.0)),
+        "newer edit wins"
     );
     assert!(sheet.days.iter().any(|d| d.id == extra), "own day stays");
-    assert_eq!(sheet.setup(setup).unwrap().scene, "99", "newer edit wins");
     assert_eq!(open_at(dir.path(), NOW).sheet(), sheet, "merge is saved");
 }
 
 #[test]
-fn an_import_of_a_newer_schema_changes_nothing() {
+fn an_import_of_another_schema_changes_nothing() {
     let dir = TempDir::new().unwrap();
-    let (mut session, _, _, _) = with_setup(&dir);
+    let (mut session, _, _) = with_take(&dir);
     let before = session.sheet().clone();
-    std::fs::write(dir.path().join("out/new.json"), r#"{"schema": 99}"#).unwrap();
 
-    let err = session.import("new.json", ImportMode::Replace).unwrap_err();
+    for (file, schema) in [("new.json", 99), ("old.json", 1)] {
+        std::fs::write(
+            dir.path().join("out").join(file),
+            format!(r#"{{"schema": {schema}}}"#),
+        )
+        .unwrap();
+        assert!(session.import(file, ImportMode::Replace).is_err());
+    }
 
-    assert!(matches!(
-        err,
-        crate::ServiceError::Vfx(companion_vfx::VfxError::SchemaTooNew { .. })
-    ));
     assert_eq!(session.sheet(), &before);
 }
 
@@ -113,21 +105,4 @@ fn an_import_of_garbage_or_a_missing_file_is_an_error() {
     assert!(session.import("bad.json", ImportMode::Merge).is_err());
     assert!(session.import("missing.json", ImportMode::Merge).is_err());
     assert!(session.import("../x", ImportMode::Merge).is_err());
-}
-
-#[test]
-fn zip_folder_and_file_stem_are_the_same_name() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, _, run, setup) = with_setup(&dir);
-    session
-        .patch(EntityKind::Run, run, json!({"name": "Saal:Nacht"}))
-        .unwrap();
-    session.add_take(setup).unwrap();
-
-    let export = session.export_run(run).unwrap();
-
-    assert_eq!(export.path, dir.path().join("out/Saal_Nacht.zip"));
-    let bytes = std::fs::read(&export.path).unwrap();
-    let text = String::from_utf8_lossy(&bytes);
-    assert!(text.contains("Saal_Nacht/Takes/"));
 }

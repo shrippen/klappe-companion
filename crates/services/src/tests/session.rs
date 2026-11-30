@@ -1,146 +1,81 @@
 //! Opening, edits, saving.
 
 use companion_vfx::{VfxError, SCHEMA};
-use serde_json::json;
-use uuid::Uuid;
 
 use super::*;
-use crate::vfx::{EntityKind, StampField};
+use crate::vfx::{LensEdit, Optics};
 use crate::ServiceError;
 
 #[test]
-fn a_new_folder_gets_an_empty_saved_sheet() {
+fn a_new_folder_gets_a_saved_sheet_with_the_standard_template() {
     let dir = TempDir::new().unwrap();
 
     let session = open(&dir);
 
     assert!(session.sheet().days.is_empty());
-    assert_eq!(session.sheet().project, "");
+    assert_eq!(
+        session.sheet().template,
+        companion_vfx::Template::standard()
+    );
     assert!(dir.path().join("data/vfx.yaml").exists());
 }
 
 #[test]
 fn an_edit_survives_a_reopen() {
     let dir = TempDir::new().unwrap();
-    let (mut session, _, run, setup) = with_setup(&dir);
-    session
-        .patch(
-            EntityKind::Setup,
-            setup,
-            json!({"scene": "12", "aperture": 2.8}),
-        )
-        .unwrap();
-    session
-        .patch(EntityKind::Run, run, json!({"scan": {"in_light": true}}))
-        .unwrap();
+    let (mut session, day, take) = with_take(&dir);
+    let lens = session.add_lens("Nikkor 35").unwrap();
+    set(&mut session, EntityKind::Take, take, "aperture", json!(2.8));
+    set(
+        &mut session,
+        EntityKind::Take,
+        take,
+        "lens",
+        json!(lens.to_string()),
+    );
+    set(
+        &mut session,
+        EntityKind::Day,
+        day,
+        "after_backup",
+        json!(true),
+    );
+    session.set_project("Mythos").unwrap();
     drop(session);
 
     let again = open(&dir);
 
-    let setup = again.sheet().setup(setup).unwrap();
-    assert_eq!((setup.scene.as_str(), setup.aperture), ("12", Some(2.8)));
-    assert!(again.sheet().run(run).unwrap().scan.in_light);
+    let sheet = again.sheet();
+    assert_eq!(sheet.project, "Mythos");
+    assert_eq!(sheet.take(take).unwrap().values.len(), 2);
+    assert_eq!(sheet.lens(lens).unwrap().name, "Nikkor 35");
+    assert_eq!(sheet.day(day).unwrap().values.len(), 1);
 }
 
 #[test]
-fn a_nested_patch_keeps_the_other_fields() {
+fn a_refused_edit_changes_neither_sheet_nor_file() {
     let dir = TempDir::new().unwrap();
-    let (mut session, _, run, _) = with_setup(&dir);
-    session
-        .patch(EntityKind::Run, run, json!({"scan": {"pattern": true}}))
-        .unwrap();
-
-    session
-        .patch(EntityKind::Run, run, json!({"scan": {"osmo": true}}))
-        .unwrap();
-
-    let scan = &session.sheet().run(run).unwrap().scan;
-    assert!(scan.pattern && scan.osmo);
-}
-
-#[test]
-fn patch_sets_changed_to_now() {
-    let dir = TempDir::new().unwrap();
-    let (session, _, _, setup) = with_setup(&dir);
-    drop(session);
-    let mut later = open_at(dir.path(), "2026-12-03T23:00:00+01:00");
-
-    later
-        .patch(EntityKind::Setup, setup, json!({"scene": "1"}))
-        .unwrap();
-
-    let changed = later.sheet().setup(setup).unwrap().changed;
-    assert_eq!(changed, at("2026-12-03T23:00:00+01:00"));
-    let again = open(&dir);
-    assert_eq!(again.sheet().setup(setup).unwrap().changed, changed);
-}
-
-#[test]
-fn a_bad_patch_changes_neither_sheet_nor_file() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, day, run, setup) = with_setup(&dir);
+    let (mut session, _, take) = with_take(&dir);
     let before = session.sheet().clone();
     let file = std::fs::read(dir.path().join("data/vfx.yaml")).unwrap();
 
-    let bad = [
-        (EntityKind::Setup, setup, json!({"scene": "ok", "nope": 1})),
-        (EntityKind::Setup, setup, json!({"aperture": "wide"})),
-        (EntityKind::Setup, setup, json!({"scene": null})),
-        (EntityKind::Setup, setup, json!({"ring": {"nope": 1}})),
-        (EntityKind::Setup, setup, json!({"run_id": Uuid::new_v4()})),
-        (EntityKind::Run, run, json!({"id": Uuid::new_v4()})),
-        (EntityKind::Day, day, json!(["name"])),
-        (EntityKind::Take, Uuid::new_v4(), json!({})),
-    ];
-    for (kind, id, fields) in bad {
-        assert!(session.patch(kind, id, fields.clone()).is_err(), "{fields}");
-    }
+    let bad = session.set_value(EntityKind::Take, take, "iso", json!("fast"));
 
+    assert!(matches!(bad, Err(ServiceError::Vfx(VfxError::BadValue(_)))));
     assert_eq!(session.sheet(), &before);
     assert_eq!(
         std::fs::read(dir.path().join("data/vfx.yaml")).unwrap(),
         file
     );
-}
-
-#[test]
-fn the_error_names_an_unknown_field() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, _, _, setup) = with_setup(&dir);
-
-    let err = session
-        .patch(EntityKind::Setup, setup, json!({"ring": {"nope": 1}}))
-        .unwrap_err();
-
-    assert!(matches!(err, ServiceError::UnknownField(f) if f == "ring.nope"));
-}
-
-#[test]
-fn next_take_counts_clip_names_and_is_saved() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, _, _, setup) = with_setup(&dir);
-    let first = session.add_take(setup).unwrap();
-    session
-        .patch(
-            EntityKind::Take,
-            first,
-            json!({"hero_clip": "DSC_6529.MP4"}),
-        )
-        .unwrap();
-
-    let second = session.next_take(first).unwrap();
-    drop(session);
-
-    let again = open(&dir);
-    let take = again.sheet().take(second).unwrap();
-    assert_eq!(take.number, 2);
-    assert_eq!(take.hero_clip.as_deref(), Some("DSC_6530.MP4"));
+    assert!(session.add_take(Uuid::new_v4(), "1", "1", 1).is_err());
+    assert_eq!(session.sheet(), &before);
 }
 
 #[test]
 fn add_day_is_dated_by_the_clock_in_its_offset() {
     let dir = TempDir::new().unwrap();
-    let mut session = open_at(dir.path(), "2026-12-03T23:30:00-05:00");
+    // 00:30 at +01:00 is still the 2nd in UTC.
+    let mut session = open_at(dir.path(), "2026-12-03T00:30:00+01:00");
 
     let day = session.add_day("DT01").unwrap();
 
@@ -151,78 +86,102 @@ fn add_day_is_dated_by_the_clock_in_its_offset() {
 }
 
 #[test]
-fn stamp_now_sets_the_scan_and_hdri_time() {
+fn next_take_and_new_setup_are_saved() {
     let dir = TempDir::new().unwrap();
-    let (mut session, _, run, _) = with_setup(&dir);
+    let (mut session, _, take) = with_take(&dir);
+    set(&mut session, EntityKind::Take, take, "iso", json!(800));
 
-    session.stamp_now(run, StampField::ScanTime).unwrap();
-    session.stamp_now(run, StampField::HdriTime).unwrap();
+    let second = session.next_take(take).unwrap();
+    let other = session.new_setup(second, "5").unwrap();
+    let setup = session.take_view(other).unwrap().setup_id.unwrap();
+    set(&mut session, EntityKind::Setup, setup, "hdri", json!(true));
+    drop(session);
 
-    let run = session.sheet().run(run).unwrap();
-    assert_eq!(run.scan.time, Some(at(NOW)));
-    assert_eq!(run.hdri.time, Some(at(NOW)));
+    let again = open(&dir);
+    let sheet = again.sheet();
+    assert_eq!(sheet.take(second).unwrap().slate.take, 2);
+    assert_eq!(sheet.take(other).unwrap().slate.setup, "5");
+    assert_eq!(sheet.take(other).unwrap().values.len(), 1);
+    assert_eq!(sheet.setup(setup).unwrap().values.len(), 1);
 }
 
 #[test]
-fn duplicate_and_apply_lens_work_through_the_session() {
+fn time_and_slate_edits_work_and_bad_times_are_errors() {
     let dir = TempDir::new().unwrap();
-    let (mut session, _, run, setup) = with_setup(&dir);
-    let lens = session.add_lens("Nikkor 35").unwrap();
+    let (mut session, _, take) = with_take(&dir);
+
+    session.set_time(take, "2026-12-03T22:13:00+01:00").unwrap();
+    session.set_slate(take, "13", "2", 7).unwrap();
+
+    let t = session.sheet().take(take).unwrap();
+    assert_eq!(t.time, at("2026-12-03T22:13:00+01:00"));
+    assert_eq!((t.slate.picture.as_str(), t.slate.take), ("13", 7));
+    assert!(session.set_time(take, "gestern").is_err());
+}
+
+#[test]
+fn splat_edits_and_the_now_button() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, _) = with_take(&dir);
+    let splat = session.add_splat(day).unwrap();
+
+    session.set_splat_room(splat, "Salon").unwrap();
+    session.set_splat_light(splat, "Nacht").unwrap();
+    session.splat_now(splat).unwrap();
+
+    let s = session.sheet().splat(splat).unwrap();
+    assert_eq!((s.room.as_str(), s.light.as_str()), ("Salon", "Nacht"));
+    assert_eq!(s.time, Some(at(NOW)));
     session
-        .patch(
-            EntityKind::Lens,
-            lens,
-            json!({"focal_mm": 35.0, "optics": "spherical"}),
-        )
+        .set_splat_time(splat, "2026-12-03T20:00:00+01:00")
         .unwrap();
-
-    session.apply_lens(setup, lens).unwrap();
-    let copy = session.duplicate_setup(setup).unwrap();
-    let run2 = session.duplicate_run(run).unwrap();
-
-    let sheet = session.sheet();
-    assert_eq!(sheet.setup(copy).unwrap().focal_mm, Some(35.0));
-    assert_ne!(
-        sheet.setup(copy).unwrap().number,
-        sheet.setup(setup).unwrap().number
+    assert_eq!(
+        session.sheet().splat(splat).unwrap().time,
+        Some(at("2026-12-03T20:00:00+01:00"))
     );
-    assert_ne!(run2, run);
+}
+
+#[test]
+fn lens_template_and_day_edits_are_saved() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, _) = with_take(&dir);
+    let lens = session.add_lens("SIRUI").unwrap();
+    let edit = LensEdit {
+        optics: Some(Optics::Anamorphic133),
+        focal_mm: Some(Some(75.0)),
+        ..LensEdit::default()
+    };
+    session.edit_lens(lens, edit).unwrap();
+    session.edit_day(day, "DT06", "2026-12-04").unwrap();
+    let field = session
+        .add_field(crate::vfx::Level::Take, "Filter", crate::vfx::Kind::Text)
+        .unwrap();
+    drop(session);
+
+    let again = open(&dir);
+
+    assert_eq!(
+        again.sheet().lens(lens).unwrap().optics,
+        Optics::Anamorphic133
+    );
+    assert_eq!(again.sheet().day(day).unwrap().name, "DT06");
+    assert!(again
+        .sheet()
+        .template
+        .field(&companion_vfx::FieldId::new(&field))
+        .is_some());
 }
 
 #[test]
 fn delete_takes_the_children_along() {
     let dir = TempDir::new().unwrap();
-    let (mut session, day, _, setup) = with_setup(&dir);
-    session.add_take(setup).unwrap();
+    let (mut session, day, _) = with_take(&dir);
+    session.add_splat(day).unwrap();
 
     session.delete(EntityKind::Day, day).unwrap();
 
     let sheet = session.sheet();
-    assert!(sheet.runs.is_empty() && sheet.setups.is_empty() && sheet.takes.is_empty());
-    assert!(session.delete(EntityKind::Day, day).is_err());
-}
-
-#[test]
-fn a_newer_schema_is_refused_on_open() {
-    let dir = TempDir::new().unwrap();
-    let store =
-        companion_store::Store::open(&dir.path().join("data"), &dir.path().join("out")).unwrap();
-    store
-        .save("vfx", &json!({"schema": SCHEMA + 1, "something_new": true}))
-        .unwrap();
-
-    let err = Session::open(
-        &dir.path().join("data"),
-        &dir.path().join("out"),
-        Box::new(Fixed(at(NOW))),
-        Language::German,
-    )
-    .unwrap_err();
-
-    assert!(matches!(
-        err,
-        ServiceError::Vfx(VfxError::SchemaTooNew { .. })
-    ));
+    assert!(sheet.days.is_empty() && sheet.takes.is_empty() && sheet.splats.is_empty());
 }
 
 #[test]
@@ -230,35 +189,69 @@ fn project_and_settings_are_edited_and_saved() {
     let dir = TempDir::new().unwrap();
     let mut session = open(&dir);
 
-    session.set_project("Mythos").unwrap();
-    session
-        .patch_settings(json!({"scan_gap_h": 3.5, "day_start": "07:00:00"}))
-        .unwrap();
+    session.set_settings(3.5, "05:30", "21:00").unwrap();
+    drop(session);
 
-    let view = session.settings_view().unwrap();
-    assert_eq!(view.project, "Mythos");
-    assert_eq!(view.data["scan_gap_h"], 3.5);
-    assert_eq!(view.data["day_start"], "07:00:00");
-    assert_eq!(view.labels.len(), 4);
-    assert!(view.labels.iter().all(|l| !l.text.starts_with("vfx.")));
-
-    let again = open(&dir);
-    assert_eq!(again.sheet().project, "Mythos");
-    assert_eq!(again.sheet().settings.scan_gap_h, 3.5);
+    let view = open(&dir).settings_view();
+    assert_eq!(
+        (
+            view.scan_gap_h,
+            view.day_start.as_str(),
+            view.day_end.as_str()
+        ),
+        (3.5, "05:30", "21:00")
+    );
 }
 
 #[test]
-fn a_bad_settings_patch_changes_nothing() {
+fn bad_settings_change_nothing() {
     let dir = TempDir::new().unwrap();
     let mut session = open(&dir);
     let before = session.sheet().clone();
 
-    let unknown = session.patch_settings(json!({"scan_gap_h": 1.0, "nope": 1}));
-    let wrong_type = session.patch_settings(json!({"scan_gap_h": "x"}));
-    let not_object = session.patch_settings(json!(5));
-
-    assert!(matches!(unknown, Err(ServiceError::UnknownField(f)) if f == "nope"));
-    assert!(wrong_type.is_err());
-    assert!(not_object.is_err());
+    assert!(session.set_settings(-1.0, "06:00", "20:00").is_err());
+    assert!(session.set_settings(f64::NAN, "06:00", "20:00").is_err());
+    assert!(session.set_settings(2.0, "6 Uhr", "20:00").is_err());
     assert_eq!(session.sheet(), &before);
+}
+
+#[test]
+fn another_schema_is_refused_on_open() {
+    let dir = TempDir::new().unwrap();
+    open(&dir);
+    let store =
+        companion_store::Store::open(&dir.path().join("data"), &dir.path().join("out")).unwrap();
+
+    for (schema, newer) in [(SCHEMA + 1, true), (1, false)] {
+        store
+            .save("vfx", &json!({"schema": schema, "something_new": true}))
+            .unwrap();
+        let clock = Box::new(Fixed(at(NOW)));
+
+        let err = Session::open(
+            &dir.path().join("data"),
+            &dir.path().join("out"),
+            clock,
+            Language::German,
+        )
+        .unwrap_err();
+
+        let ok = match err {
+            ServiceError::Vfx(VfxError::SchemaTooNew { .. }) => newer,
+            ServiceError::Vfx(VfxError::SchemaTooOld { .. }) => !newer,
+            _ => false,
+        };
+        assert!(ok, "schema {schema}");
+    }
+}
+
+#[test]
+fn the_language_switches_the_texts() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+    let label = |s: &Session| s.take_view(take).unwrap().fields[5].label.clone();
+
+    assert_eq!(label(&session), "Blende");
+    session.set_language(Language::English).unwrap();
+    assert_eq!(label(&session), "Aperture");
 }

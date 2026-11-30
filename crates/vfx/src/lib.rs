@@ -1,31 +1,34 @@
 //! The VFX data sheet without window, files, clock or system (ARCHITECTURE.md): its data,
-//! its rules and the export formats as bytes. Texts are keys only; the catalogue is in
-//! `services`.
+//! the per-project field template, its rules and the export formats as bytes. Texts are
+//! keys only; the catalogue is in `services`.
 
-mod choices;
 mod error;
 mod export;
-mod fields;
 mod keys;
 mod lookup;
 mod model;
 mod rules;
 mod stamp;
+mod standard;
+mod template;
+mod value;
 
-pub use choices::{
-    Bewegung, FokusringArt, Optik, OsmoObjektiv, OsmoProfil, Profil, Section, Traeger, VfxArt,
-};
 pub use error::VfxError;
 pub use export::{
-    backup_json, merge, restore, run_folder, run_zip, sheet_json, take_yaml, takes_csv,
+    backup_json, day_folder, day_json, day_zip, drehtag_yaml, merge, restore, splat_yaml,
+    take_yaml, takes_csv,
 };
+pub use jiff::civil::{Date, Time};
 pub use keys::all_keys;
 pub use model::{
-    AfterShoot, Day, Entity, Hdri, Lens, Ring, Run, Scan, Settings, Setup, Sheet, Take, VfxTask,
-    SCHEMA,
+    Day, Entity, Lens, Optics, Settings, SetupAnswers, Sheet, Slate, Splat, Take, SCHEMA,
 };
-pub use rules::{gaps, open, progress, Gap, Kind, Point, Progress, ScanWarning, Target, Warning};
+pub use rules::{
+    EntityKind, FieldEdit, Gap, GapKind, LensEdit, LightWarning, Open, SplatEdit, Target,
+};
 pub use stamp::Stamp;
+pub use template::{ChoiceOption, Field, FieldId, Kind, Label, Level, Template, Values};
+pub use value::Value;
 
 #[cfg(test)]
 mod tests;

@@ -88,7 +88,7 @@ impl Session {
     }
 }
 
-/// Reads the saved sheet; a newer schema than this app knows is refused before parsing.
+/// Reads the saved sheet; another schema than this app knows is refused before parsing.
 fn load(store: &Store) -> Result<Option<Sheet>, ServiceError> {
     let Some(doc) = store.load::<Value>(DOC)? else {
         return Ok(None);
@@ -100,6 +100,10 @@ fn load(store: &Store) -> Result<Option<Sheet>, ServiceError> {
         .ok_or(VfxError::NoSchema)?;
     if found > u64::from(SCHEMA) {
         return Err(VfxError::SchemaTooNew { found, max: SCHEMA }.into());
+    }
+    // Schema 1 predates the field template; nothing was released, so no migration.
+    if found < u64::from(SCHEMA) {
+        return Err(VfxError::SchemaTooOld { found, min: SCHEMA }.into());
     }
 
     Ok(Some(serde_yaml_ng::from_value(doc)?))

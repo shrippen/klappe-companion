@@ -1,12 +1,12 @@
-//! Export of a run, backup of the whole sheet, and import of a backup.
+//! Export of a day, backup of the whole sheet, and import of a backup.
 
 use std::path::PathBuf;
 
-use companion_vfx::{backup_json, merge, restore, run_folder, run_zip};
+use companion_vfx::{backup_json, day_folder, day_zip, merge, restore};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::views::GapView;
+use super::views::OpenItem;
 use crate::error::ServiceError;
 use crate::session::Session;
 
@@ -20,34 +20,34 @@ const BACKUP_EXT: &str = "json";
 pub enum ImportMode {
     /// The backup becomes the sheet.
     Replace,
-    /// By id: new entries are added, newer ones win (LF-72).
+    /// By id: new entries are added, newer ones win (LF-61).
     Merge,
 }
 
-/// A finished export: the file in the outbox and the required fields still open (LF-61).
+/// A finished export: the file in the outbox and what is still open (LF-60).
 #[derive(Debug, Serialize)]
 pub struct Export {
     pub path: PathBuf,
-    pub gaps: Vec<GapView>,
+    pub gaps: Vec<OpenItem>,
 }
 
 impl Session {
-    /// Writes the run's ZIP (LF-70) into the outbox as `<run name>.zip`.
-    pub fn export_run(&self, run: Uuid) -> Result<Export, ServiceError> {
+    /// Writes the day's ZIP (LF-60) into the outbox as `<Drehtag>.zip`.
+    pub fn export_day(&self, day: Uuid) -> Result<Export, ServiceError> {
         let sheet = self.sheet();
-        let bytes = run_zip(sheet, run)?;
-        let name = run_folder(sheet.run(run)?);
+        let bytes = day_zip(sheet, day)?;
+        let name = day_folder(sheet.day(day)?);
         let path = self
             .store()
             .put_outbox(&format!("{name}.{ZIP_EXT}"), &bytes)?;
 
         Ok(Export {
             path,
-            gaps: self.run_gaps(run)?,
+            gaps: self.open_items(day)?,
         })
     }
 
-    /// Writes all data as one JSON file into the outbox (LF-72).
+    /// Writes all data as one JSON file into the outbox (LF-61).
     pub fn backup(&self) -> Result<PathBuf, ServiceError> {
         let json = backup_json(self.sheet())?;
         let date = self.now().local().date();

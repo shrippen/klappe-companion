@@ -1,313 +1,451 @@
-use std::collections::HashSet;
-
-use jiff::civil::time;
-use uuid::Uuid;
+//! Carrying values over, completeness, warnings.
 
 use super::*;
 
-// ---- rules ----
+/// Take 1 of picture 12, setup 4 with the values of a first take.
+fn first_take(fx: &mut Fx) -> Uuid {
+    let take = fx
+        .sheet
+        .add_take(fx.day, slate("12", "4", 1), at(STAMP_A))
+        .unwrap();
+    let values = [
+        ("iso", json!(800)),
+        ("aperture", json!(2.8)),
+        ("lens", json!(fx.sirui.to_string())),
+        ("osmo", json!(true)),
+        ("focus_end", json!("1,1 m")),
+    ];
+    for (field, value) in values {
+        set(&mut fx.sheet, EntityKind::Take, take, field, value);
+    }
 
-#[test]
-fn next_take_copies_values_but_not_clips_checks_or_note() {
-    let mut fx = fixture();
-    let now = at("2026-12-03T22:00:00+01:00");
-    let mut first = fx.sheet.takes[0].clone();
-    first.pattern_near = true;
-    first.clap_audible = true;
-    first.useful = true;
-    first.notes = "note".to_string();
-    first.pattern_from_s = Some(1.5);
-    first.offset_s = Some(0.2);
-    first.vfx = vec![VfxTask {
-        art: VfxArt::Object,
-        from_frame: Some(1),
-        to_frame: Some(9),
-        text: "x".to_string(),
-    }];
-    fx.sheet.takes[0] = first.clone();
-
-    let id = fx.sheet.next_take(first.id, now).unwrap();
-    let next = fx.sheet.take(id).unwrap();
-
-    assert_eq!(next.number, 4);
-    assert_eq!(next.name, "Take4");
-    assert_eq!(next.time, now);
-    assert_eq!(next.hero_clip.as_deref(), Some("DSC_6530.MP4"));
-    assert_eq!(
-        next.osmo_clip.as_deref(),
-        Some("CAM_20261203221500_0002_D.OSV")
-    );
-    assert_eq!(
-        (next.pattern_near, next.clap_audible, next.useful),
-        (false, false, false)
-    );
-    assert_eq!(next.notes, "");
-    assert_eq!(next.pattern_from_s, Some(1.5));
-    assert_eq!(next.offset_s, Some(0.2));
-    assert_eq!(next.vfx, first.vfx);
+    take
 }
 
 #[test]
-fn next_take_leaves_unpatterned_clips_empty() {
+fn next_take_counts_up_and_carries_enabled_carry_fields() {
     let mut fx = fixture();
-    fx.sheet.takes[0].hero_clip = Some("Hero".to_string());
-    let id = fx
-        .sheet
-        .next_take(fx.sheet.takes[0].id, at(STAMP_A))
+    let first = first_take(&mut fx);
+    // Switched off: not carried, its value stays on the first take (LF-43).
+    let off = FieldEdit {
+        enabled: Some(false),
+        ..FieldEdit::default()
+    };
+    fx.sheet.edit_field(&id("osmo"), off, at(STAMP_A)).unwrap();
+    // A field without "carry": left empty.
+    let fresh = FieldEdit {
+        carry: Some(false),
+        ..FieldEdit::default()
+    };
+    fx.sheet
+        .edit_field(&id("focus_end"), fresh, at(STAMP_A))
         .unwrap();
 
-    assert_eq!(fx.sheet.take(id).unwrap().hero_clip, None);
+    let next = fx.sheet.next_take(first, at(TAKE_TIME)).unwrap();
+
+    let take = fx.sheet.take(next).unwrap();
+    assert_eq!(take.slate, slate("12", "4", 2));
+    assert_eq!(take.time, at(TAKE_TIME));
+    assert_eq!(take.values.get(&id("iso")), Some(&Value::Number(800.0)));
+    assert_eq!(take.values.get(&id("lens")), Some(&Value::Lens(fx.sirui)));
+    assert_eq!(
+        take.values.len(),
+        3,
+        "iso, aperture, lens: {:?}",
+        take.values
+    );
+    assert!(fx
+        .sheet
+        .take(first)
+        .unwrap()
+        .values
+        .contains_key(&id("osmo")));
 }
 
 #[test]
-fn next_take_of_unknown_id_is_an_error() {
+fn next_take_goes_past_the_highest_number_of_the_setup() {
     let mut fx = fixture();
+    let first = first_take(&mut fx);
+    let second = fx.sheet.next_take(first, at(STAMP_A)).unwrap();
+    fx.sheet.next_take(second, at(STAMP_A)).unwrap();
 
-    assert!(matches!(
-        fx.sheet.next_take(Uuid::new_v4(), at(STAMP_A)),
-        Err(VfxError::NotFound { .. })
-    ));
+    // From take 1 again: 1, 2, 3 exist, so 4.
+    let again = fx.sheet.next_take(first, at(STAMP_A)).unwrap();
+
+    assert_eq!(fx.sheet.take(again).unwrap().slate.take, 4);
 }
 
 #[test]
-fn duplicate_setup_keeps_rig_and_takes_next_free_number() {
-    let mut fx = fixture();
-    let now = at("2026-12-03T22:00:00+01:00");
+fn new_setup_starts_at_take_1_with_an_answers_record() {
+    let (mut fx, take) = spec_sheet();
+    assert_eq!(fx.sheet.setups.len(), 1);
 
-    let id = fx.sheet.duplicate_setup(fx.setups[0], now).unwrap();
-    let copy = fx.sheet.setup(id).unwrap();
+    let made = fx.sheet.new_setup(take, "5", at(STAMP_A)).unwrap();
 
-    // Setups 4 and 5 exist in run 1, scene 12.
-    assert_eq!(copy.number, "6");
-    assert_eq!(copy.lens_id, Some(fx.lenses[0]));
-    assert_eq!(copy.focal_mm, Some(75.0));
-    assert_eq!(copy.run_id, fx.runs[0]);
-    assert_eq!(copy.created, now);
-    assert_eq!(fx.sheet.takes_of(id).count(), 0);
+    let made = fx.sheet.take(made).unwrap();
+    assert_eq!(made.slate, slate("12", "5", 1));
+    assert_eq!(made.values.get(&id("iso")), Some(&Value::Number(800.0)));
+    assert_eq!(fx.sheet.setups.len(), 2);
+    let answers = fx.sheet.answers_of(made).unwrap();
+    assert!(answers.values.is_empty(), "HDRI is asked again");
+    assert_eq!(answers.setup, "5");
 }
 
 #[test]
-fn duplicate_run_keeps_room_and_clears_checklists() {
+fn the_setup_proposal_counts_numbers_only() {
     let mut fx = fixture();
-    let now = at("2026-12-03T22:00:00+01:00");
-    fx.sheet.runs[0].scan.in_light = true;
-    fx.sheet.runs[0].hdri.fixed_iso_wb = true;
-    fx.sheet.runs[0].after.backup = true;
+    let numeric = fx
+        .sheet
+        .add_take(fx.day, slate("12", "4", 1), at(STAMP_A))
+        .unwrap();
+    let letter = fx
+        .sheet
+        .add_take(fx.day, slate("12", "4A", 1), at(STAMP_A))
+        .unwrap();
 
-    let id = fx.sheet.duplicate_run(fx.runs[0], now).unwrap();
-    let copy = fx.sheet.run(id).unwrap();
-
-    assert_ne!(id, fx.runs[0]);
-    assert_eq!((copy.room.as_str(), copy.day_id), ("Saal", fx.day));
-    assert_eq!(copy.scan, Scan::default());
-    assert_eq!(copy.hdri, Hdri::default());
-    assert_eq!(copy.after, AfterShoot::default());
-    assert_eq!(fx.sheet.setups_of(id).count(), 0);
+    assert_eq!(fx.sheet.propose_setup(numeric).unwrap(), "5");
+    assert_eq!(fx.sheet.propose_setup(letter).unwrap(), "");
 }
 
 #[test]
-fn choosing_a_lens_fills_the_setup() {
+fn changed_fields_are_the_ones_that_differ_from_the_previous_take() {
     let mut fx = fixture();
-    let s = fx.sheet.setup(fx.setups[0]).unwrap();
+    let first = first_take(&mut fx);
+    assert!(fx.sheet.changed_fields(first).unwrap().is_empty());
 
-    assert_eq!(s.focal_mm, Some(75.0));
-    assert_eq!(s.optics, Some(Optik::Anamorphic133));
-    assert_eq!(s.ring.kind, Some(FokusringArt::Band));
-    assert_eq!(s.ring.diameter_mm, Some(78.0));
+    let second = fx.sheet.next_take(first, at(STAMP_A)).unwrap();
+    assert!(fx.sheet.changed_fields(second).unwrap().is_empty());
+
+    // fps was empty before, aperture 2.8 -> 4: both differ, in template order.
+    set(
+        &mut fx.sheet,
+        EntityKind::Take,
+        second,
+        "aperture",
+        json!(4),
+    );
+    set(&mut fx.sheet, EntityKind::Take, second, "fps", json!(25));
+    let want = vec![id("fps"), id("aperture")];
+    assert_eq!(fx.sheet.changed_fields(second).unwrap(), want);
+
+    // Clearing a value is a change too.
+    set(&mut fx.sheet, EntityKind::Take, second, "iso", Json::Null);
+    let want = vec![id("iso"), id("fps"), id("aperture")];
+    assert_eq!(fx.sheet.changed_fields(second).unwrap(), want);
+}
+
+#[test]
+fn the_previous_take_is_of_the_same_setup() {
+    let mut fx = fixture();
+    let a1 = first_take(&mut fx);
+    let b1 = fx
+        .sheet
+        .add_take(fx.day, slate("12", "5", 1), at(STAMP_A))
+        .unwrap();
+    let a2 = fx.sheet.next_take(a1, at(STAMP_A)).unwrap();
+
+    assert_eq!(fx.sheet.previous_take(a2).unwrap().unwrap().id, a1);
+    assert!(fx.sheet.previous_take(b1).unwrap().is_none());
+}
+
+#[test]
+fn visible_fields_follow_order_enabled_and_condition() {
+    let mut fx = fixture();
+    let template = &fx.sheet.template;
+    let mut values = Values::new();
+
+    let ids: Vec<_> = template
+        .visible(Level::Take, &values)
+        .iter()
+        .map(|f| f.id.0.clone())
+        .collect();
+    // Standard order of 6.1; `height` waits for the tripod; version 1 fields are off.
+    let want = [
+        "iso",
+        "kelvin",
+        "fps",
+        "shutter",
+        "lens",
+        "aperture",
+        "tripod",
+        "osmo",
+        "focus_start",
+        "focus_end",
+        "ring",
+        "pattern",
+    ];
+    assert_eq!(ids, want);
+
+    values.insert(id("tripod"), Value::Bool(true));
+    assert!(template
+        .visible(Level::Take, &values)
+        .iter()
+        .any(|f| f.id == id("height")));
+    // A false check hides it again.
+    values.insert(id("tripod"), Value::Bool(false));
+    assert!(!template
+        .visible(Level::Take, &values)
+        .iter()
+        .any(|f| f.id == id("height")));
 
     fx.sheet
-        .apply_lens(fx.setups[0], fx.lenses[1], at(STAMP_A))
+        .add_field(Level::Take, "Notiz", Kind::Text, at(STAMP_A))
         .unwrap();
-    let s = fx.sheet.setup(fx.setups[0]).unwrap();
-
-    assert_eq!(s.focal_mm, Some(35.0));
-    assert_eq!(s.optics, Some(Optik::Spherical));
-    assert_eq!(s.ring, Ring::default());
+    let last = fx
+        .sheet
+        .template
+        .visible(Level::Take, &values)
+        .pop()
+        .unwrap();
+    assert_eq!(last.label, Label::Text("Notiz".to_string()));
 }
 
 #[test]
-fn progress_counts_points_per_section() {
-    let fx = fixture();
-    let points = fx.sheet.points_of_run(fx.runs[0]).unwrap();
-
-    assert_eq!(
-        progress(&points, Section::Scan),
-        Progress { done: 0, total: 5 }
-    );
-    assert_eq!(progress(&points, Section::AfterShoot).total, 3);
-    assert_eq!(progress(&points, Section::Hdri).total, 7);
-    assert_eq!(progress(&points, Section::Takes).total, 2 * 6 * 2);
-    assert!(!progress(&points, Section::Scan).is_complete());
-
+fn an_empty_take_misses_the_required_fields_in_order() {
     let mut fx = fixture();
-    fx.sheet.runs[0].after = AfterShoot {
-        folders: true,
-        backup: true,
-        clean_plate: true,
-        clean_plate_clip: None,
+    let take = fx
+        .sheet
+        .add_take(fx.day, slate("1", "1", 1), at(STAMP_A))
+        .unwrap();
+    let names = |sheet: &Sheet| -> Vec<String> {
+        sheet
+            .gaps(Target::Take(take))
+            .unwrap()
+            .into_iter()
+            .map(|g| g.field.unwrap().0)
+            .collect()
     };
-    let points = fx.sheet.points_of_run(fx.runs[0]).unwrap();
 
-    assert!(progress(&points, Section::AfterShoot).is_complete());
+    // `height` is required but hidden without a tripod.
+    assert_eq!(
+        names(&fx.sheet),
+        ["iso", "kelvin", "fps", "shutter", "lens", "aperture"]
+    );
+
+    set(&mut fx.sheet, EntityKind::Take, take, "tripod", json!(true));
+    set(&mut fx.sheet, EntityKind::Take, take, "iso", json!(800));
+    assert_eq!(
+        names(&fx.sheet),
+        ["kelvin", "fps", "shutter", "lens", "aperture", "height"]
+    );
 }
 
 #[test]
-fn a_section_without_points_is_not_complete() {
-    assert!(!Progress { done: 0, total: 0 }.is_complete());
+fn a_complete_take_has_no_gaps() {
+    let (fx, take) = spec_sheet();
+
+    assert!(fx.sheet.gaps(Target::Take(take)).unwrap().is_empty());
 }
 
 #[test]
-fn required_gaps_name_what_export_needs() {
-    let fx = fixture();
-    let points = fx.sheet.points_of_setup(fx.setups[0]).unwrap();
-    let keys: Vec<_> = gaps(&points).iter().map(|g| g.key).collect();
+fn a_required_new_setup_field_counts_for_the_takes() {
+    let (mut fx, take) = spec_sheet();
+    let edit = FieldEdit {
+        required: Some(true),
+        ..FieldEdit::default()
+    };
+    fx.sheet
+        .edit_field(&id("resolution"), edit.clone(), at(STAMP_A))
+        .unwrap();
+    // Still off: not asked.
+    assert!(fx.sheet.gaps(Target::Take(take)).unwrap().is_empty());
 
-    // Lens, focal, optics are set by the lens; profiles are not. Clips are set.
-    assert_eq!(keys, ["vfx.rig.hero_profile", "vfx.witness.profile"]);
+    let on = FieldEdit {
+        enabled: Some(true),
+        ..edit
+    };
+    fx.sheet
+        .edit_field(&id("resolution"), on, at(STAMP_A))
+        .unwrap();
+
+    let gaps = fx.sheet.gaps(Target::Take(take)).unwrap();
+    assert_eq!(
+        gaps,
+        [Gap {
+            field: Some(id("resolution")),
+            kind: GapKind::Missing
+        }]
+    );
 }
 
 #[test]
-fn tripod_makes_the_height_required() {
+fn unchecked_splat_reminders_are_gaps() {
     let mut fx = fixture();
-    fx.sheet.setups[0].movement = Some(Bewegung::Tripod);
-    let points = fx.sheet.points_of_setup(fx.setups[0]).unwrap();
+    let splat = fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
+    assert_eq!(fx.sheet.gaps(Target::Splat(splat)).unwrap().len(), 5);
 
-    assert!(gaps(&points).iter().any(|g| g.key == Setup::HEIGHT));
-
-    fx.sheet.setups[0].height_cm = Some(142.0);
-    let points = fx.sheet.points_of_setup(fx.setups[0]).unwrap();
-
-    assert!(!gaps(&points).iter().any(|g| g.key == Setup::HEIGHT));
-
-    fx.sheet.setups[0].movement = Some(Bewegung::Hand);
-    fx.sheet.setups[0].height_cm = None;
-    let points = fx.sheet.points_of_setup(fx.setups[0]).unwrap();
-
-    assert!(!points.iter().any(|p| p.key == Setup::HEIGHT));
-}
-
-#[test]
-fn missing_clip_is_a_gap_on_the_take() {
-    let mut fx = fixture();
-    fx.sheet.takes[1].osmo_clip = None;
-    let id = fx.sheet.takes[1].id;
-    let found = gaps(&fx.sheet.points_of_run(fx.runs[0]).unwrap());
-    let hit = found.iter().find(|g| g.key == Take::OSMO_CLIP).unwrap();
-
-    assert_eq!(
-        hit.target,
-        Target {
-            kind: Kind::Take,
-            id
-        }
+    set(
+        &mut fx.sheet,
+        EntityKind::Splat,
+        splat,
+        "splat_pattern",
+        json!(true),
     );
-}
-
-#[test]
-fn open_list_of_a_day_is_in_sheet_order() {
-    let fx = fixture();
-    let list = open(&fx.sheet.points_of_day(fx.day).unwrap());
-    let targets: Vec<_> = list.iter().map(|g| g.target.id).collect();
-    let first_run = targets.iter().position(|id| *id == fx.runs[0]).unwrap();
-    let first_setup = targets.iter().position(|id| *id == fx.setups[0]).unwrap();
-    let second_run = targets.iter().position(|id| *id == fx.runs[1]).unwrap();
-
-    assert_eq!(list[0].key, Scan::IN_LIGHT);
-    assert!(first_run < first_setup && first_setup < second_run);
-    // Every unchecked scan point of both runs is listed.
-    assert_eq!(list.iter().filter(|g| g.key == Scan::OSMO).count(), 2);
-    assert!(fx.sheet.points_of_day(Uuid::new_v4()).is_err());
-}
-
-#[test]
-fn scan_warning_for_gap_and_for_day_night() {
-    let s = Settings::default();
-    let scan = at("2026-12-03T15:00:00+01:00");
-
-    assert!(s
-        .scan_light(&scan, &at("2026-12-03T16:30:00+01:00"))
-        .is_empty());
-    assert!(s
-        .scan_light(&scan, &at("2026-12-03T17:00:00+01:00"))
-        .is_empty());
-    assert_eq!(
-        s.scan_light(&scan, &at("2026-12-03T17:01:00+01:00")),
-        [ScanWarning::GapTooLarge]
+    set(
+        &mut fx.sheet,
+        EntityKind::Splat,
+        splat,
+        "splat_osmo",
+        json!(false),
     );
+
+    let gaps = fx.sheet.gaps(Target::Splat(splat)).unwrap();
+    let names: Vec<_> = gaps.iter().map(|g| g.field.clone().unwrap().0).collect();
     assert_eq!(
-        s.scan_light(
-            &at("2026-12-03T19:30:00+01:00"),
-            &at("2026-12-03T20:00:00+01:00")
-        ),
-        [ScanWarning::DayNightChange]
+        names,
+        [
+            "splat_colorcard",
+            "splat_light",
+            "splat_osmo",
+            "splat_nikon"
+        ]
     );
-    assert_eq!(
-        s.scan_light(&scan, &at("2026-12-03T23:00:00+01:00")),
-        [ScanWarning::GapTooLarge, ScanWarning::DayNightChange]
-    );
+    assert!(gaps.iter().all(|g| g.kind == GapKind::Unchecked));
 }
 
 #[test]
-fn day_window_uses_the_stored_offset_and_may_wrap() {
-    let mut s = Settings::default();
-    // 05:30 local at +01:00 is night although 04:30 UTC is too: same answer, other hour.
-    let early = at("2026-12-03T05:30:00+01:00");
-    let after = at("2026-12-03T06:10:00+01:00");
+fn a_twin_slate_is_a_gap_on_both_takes() {
+    let (mut fx, take) = spec_sheet();
+    let twin = fx
+        .sheet
+        .add_take(fx.day, slate("12", "4", 3), at(STAMP_A))
+        .unwrap();
 
-    assert_eq!(s.scan_light(&early, &after), [ScanWarning::DayNightChange]);
-
-    s.day_start = time(22, 0, 0, 0);
-    s.day_end = time(4, 0, 0, 0);
-
-    assert!(s
-        .scan_light(
-            &at("2026-12-03T23:00:00+01:00"),
-            &at("2026-12-04T01:00:00+01:00")
-        )
-        .is_empty());
-}
-
-#[test]
-fn run_warnings_name_each_take_and_need_a_scan_time() {
-    let mut fx = fixture();
-
-    assert!(fx.sheet.scan_warnings(fx.runs[0]).unwrap().is_empty());
-
-    fx.sheet.runs[0].scan.time = Some(at("2026-12-03T12:00:00+01:00"));
-    let found = fx.sheet.scan_warnings(fx.runs[0]).unwrap();
-
-    // Takes at 21:30: 9.5 h later and at night; 6 takes in run 1.
-    assert_eq!(found.len(), 12);
-    assert_eq!(ScanWarning::GapTooLarge.key(), "vfx.warn.scan_gap");
-}
-
-#[test]
-fn keys_are_unique() {
-    let mut keys = HashSet::new();
-    let all = Optik::ALL
-        .map(|v| v.key())
-        .into_iter()
-        .chain(Bewegung::ALL.map(|v| v.key()))
-        .chain(OsmoProfil::ALL.map(|v| v.key()))
-        .chain(OsmoObjektiv::ALL.map(|v| v.key()))
-        .chain(FokusringArt::ALL.map(|v| v.key()))
-        .chain(Traeger::ALL.map(|v| v.key()))
-        .chain(VfxArt::ALL.map(|v| v.key()))
-        .chain(Section::ALL.map(|v| v.key()))
-        .chain([Profil::NLog.key(), Profil::Custom(String::new()).key()])
-        .chain([
-            ScanWarning::GapTooLarge.key(),
-            ScanWarning::DayNightChange.key(),
-        ]);
-    let fx = fixture();
-    let points = fx.sheet.points_of_run(fx.runs[0]).unwrap();
-    let mut tripod = fx.sheet.clone();
-    tripod.setups[0].movement = Some(Bewegung::Tripod);
-    tripod.setups[0].ring.kind = Some(FokusringArt::Engraved);
-    let more = tripod.points_of_run(fx.runs[0]).unwrap();
-    let point_keys: HashSet<_> = points.iter().chain(&more).map(|p| p.key).collect();
-
-    for key in all.chain(point_keys) {
-        assert!(keys.insert(key), "duplicate key {key}");
+    for id in [take, twin] {
+        let gaps = fx.sheet.gaps(Target::Take(id)).unwrap();
+        assert!(gaps
+            .iter()
+            .any(|g| g.kind == GapKind::DuplicateSlate && g.field.is_none()));
     }
+}
+
+#[test]
+fn open_lists_the_day_then_takes_then_splats() {
+    let (mut fx, take) = spec_sheet();
+    assert!(fx.sheet.open(fx.day).unwrap().is_empty());
+
+    let empty = fx
+        .sheet
+        .add_take(fx.day, slate("12", "5", 1), at(STAMP_A))
+        .unwrap();
+    let splat = fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
+    let field = fx
+        .sheet
+        .add_field(Level::Day, "Wetter", Kind::Text, at(STAMP_A))
+        .unwrap();
+    let edit = FieldEdit {
+        required: Some(true),
+        ..FieldEdit::default()
+    };
+    fx.sheet.edit_field(&field, edit, at(STAMP_A)).unwrap();
+
+    let open = fx.sheet.open(fx.day).unwrap();
+
+    let targets: Vec<_> = open.iter().map(|o| o.target).collect();
+    assert_eq!(
+        targets,
+        [
+            Target::Day(fx.day),
+            Target::Take(empty),
+            Target::Splat(splat)
+        ]
+    );
+    assert!(!targets.contains(&Target::Take(take)));
+}
+
+fn light_fixture() -> (Fx, Uuid, Uuid) {
+    let mut fx = fixture();
+    let splat = fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
+    let take = fx
+        .sheet
+        .add_take(fx.day, slate("1", "1", 1), at(STAMP_A))
+        .unwrap();
+
+    (fx, splat, take)
+}
+
+fn light(fx: &mut Fx, splat: Uuid, splat_at: &str, take: Uuid, take_at: &str) -> Vec<LightWarning> {
+    let edit = SplatEdit {
+        time: Some(Some(at(splat_at))),
+        ..SplatEdit::default()
+    };
+    fx.sheet.edit_splat(splat, edit, at(STAMP_A)).unwrap();
+    fx.sheet
+        .set_take_time(take, at(take_at), at(STAMP_A))
+        .unwrap();
+
+    fx.sheet.light_warnings(take).unwrap()
+}
+
+#[test]
+fn the_light_warning_needs_a_gap_over_the_span_or_a_day_night_change() {
+    let (mut fx, splat, take) = light_fixture();
+    let (gap, night) = (LightWarning::GapTooLarge, LightWarning::DayNightChange);
+
+    // 21:30 -> 22:30: 1 h, both night.
+    let t = "2026-12-03T22:30:00+01:00";
+    assert!(light(&mut fx, splat, "2026-12-03T21:30:00+01:00", take, t).is_empty());
+    // 21:30 -> 23:30: exactly 2 h is not over the span.
+    let t = "2026-12-03T23:30:00+01:00";
+    assert!(light(&mut fx, splat, "2026-12-03T21:30:00+01:00", take, t).is_empty());
+    // 21:30 -> 00:10: 2 h 40, both night.
+    let t = "2026-12-04T00:10:00+01:00";
+    assert_eq!(
+        light(&mut fx, splat, "2026-12-03T21:30:00+01:00", take, t),
+        [gap]
+    );
+    // 18:00 (day) -> 19:30 (day): 1 h 30.
+    let t = "2026-12-03T19:30:00+01:00";
+    assert!(light(&mut fx, splat, "2026-12-03T18:00:00+01:00", take, t).is_empty());
+    // 18:00 -> 20:30: 2 h 30 and day to night.
+    let t = "2026-12-03T20:30:00+01:00";
+    assert_eq!(
+        light(&mut fx, splat, "2026-12-03T18:00:00+01:00", take, t),
+        [gap, night]
+    );
+    // 19:30 -> 20:10: 40 min but the window closes at 20:00.
+    let t = "2026-12-03T20:10:00+01:00";
+    assert_eq!(
+        light(&mut fx, splat, "2026-12-03T19:30:00+01:00", take, t),
+        [night]
+    );
+}
+
+#[test]
+fn only_the_last_splat_before_the_take_counts() {
+    let (mut fx, early, take) = light_fixture();
+    let late = fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
+    let after = fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
+    for (splat, time) in [
+        (early, "2026-12-03T10:00:00+01:00"),
+        (late, "2026-12-03T14:30:00+01:00"),
+        (after, "2026-12-03T16:00:00+01:00"),
+    ] {
+        let edit = SplatEdit {
+            time: Some(Some(at(time))),
+            ..SplatEdit::default()
+        };
+        fx.sheet.edit_splat(splat, edit, at(STAMP_A)).unwrap();
+    }
+
+    // Take at 15:00: last splat before it is 14:30, 30 min.
+    fx.sheet
+        .set_take_time(take, at("2026-12-03T15:00:00+01:00"), at(STAMP_A))
+        .unwrap();
+    assert!(fx.sheet.light_warnings(take).unwrap().is_empty());
+
+    // Take at 13:00: last before it is 10:00, 3 h.
+    fx.sheet
+        .set_take_time(take, at("2026-12-03T13:00:00+01:00"), at(STAMP_A))
+        .unwrap();
+    assert_eq!(
+        fx.sheet.light_warnings(take).unwrap(),
+        [LightWarning::GapTooLarge]
+    );
+
+    // Take at 09:00: no splat before it.
+    fx.sheet
+        .set_take_time(take, at("2026-12-03T09:00:00+01:00"), at(STAMP_A))
+        .unwrap();
+    assert!(fx.sheet.light_warnings(take).unwrap().is_empty());
 }
