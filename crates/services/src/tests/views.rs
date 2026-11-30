@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use super::*;
-use crate::vfx::{FieldEdit, ImportMode, Kind, Level};
+use crate::vfx::{FieldEdit, ImportMode, Kind, Level, Step};
 
 /// A take with the 6.1 values; a second take of the same setup after it.
 fn filled(dir: &TempDir) -> (Session, Uuid, Uuid, Uuid) {
@@ -406,4 +406,27 @@ fn a_twin_splat_number_is_warned_on_the_splat() {
         assert_eq!(view.warnings.len(), 1, "{:?}", view.warnings);
         assert!(view.warnings[0].contains("doppelt"));
     }
+}
+
+#[test]
+fn a_field_moves_and_the_view_names_the_edges() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, _) = with_take(&dir);
+    let take_ids = |s: &Session| -> Vec<String> {
+        let view = s.template_view(Level::Take);
+
+        view.fields.into_iter().map(|f| f.id).collect()
+    };
+    let before = take_ids(&session);
+
+    assert!(session.field_view(&before[0]).unwrap().first);
+    assert!(session.field_view(before.last().unwrap()).unwrap().last);
+    assert!(!session.field_view(&before[1]).unwrap().first);
+
+    session.move_field(&before[1], Step::Up).unwrap();
+    let after = take_ids(&session);
+
+    assert_eq!(after[..2], [before[1].clone(), before[0].clone()]);
+    assert!(session.field_view(&before[1]).unwrap().first);
+    assert!(session.move_field("nope", Step::Up).is_err());
 }

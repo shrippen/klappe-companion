@@ -7,7 +7,7 @@ import "data.js" as Data
 
 // One field of the template (Entwurf G, LF-40): its name, kind (a field of the project only),
 // whether it is required for the export, carried over, shown only under a check, and the key
-// in the export file. Every change is saved at once; "Ausblenden" switches it off, its values
+// in the export file, and its place among the fields of its level. Every change is saved at once; "Ausblenden" switches it off, its values
 // stay (LF-43).
 VfxPage {
     id: page
@@ -123,6 +123,25 @@ VfxPage {
             Layout.fillWidth: true
             row: ({ label: page.tr("ui.field.export_key"), value: page.view ? page.view.export_key : "" })
             onCommit: value => page.edit({ export_key: value ?? "" })
+        }
+
+        // Position among the fields of the level; whether a move is possible comes from the view.
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: KanteStyle.unit(10)
+
+            KanteButton {
+                Layout.fillWidth: true
+                enabled: page.view !== null && !page.view.first
+                text: page.tr("ui.field.move_up")
+                onClicked: Vfx.moveField(page.fieldId, "up")
+            }
+            KanteButton {
+                Layout.fillWidth: true
+                enabled: page.view !== null && !page.view.last
+                text: page.tr("ui.field.move_down")
+                onClicked: Vfx.moveField(page.fieldId, "down")
+            }
         }
 
         KanteButton {

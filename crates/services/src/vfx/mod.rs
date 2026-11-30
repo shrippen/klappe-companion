@@ -10,10 +10,10 @@ mod trash;
 mod views;
 
 pub use companion_vfx::{
-    Added, EntityKind, FieldEdit, FilterEdit, Kind, LensEdit, Level, Optics, TrashKind,
+    Added, EntityKind, FieldEdit, FilterEdit, Kind, LensEdit, Level, Optics, Step, TrashKind,
 };
 pub use join::{JoinNotes, Offer, OfferKind};
-pub use parse::{entity_kind, field_kind, import_mode, level, trash_kind};
+pub use parse::{entity_kind, field_kind, import_mode, level, step, trash_kind};
 pub use projects::{HomeView, ProjectItem, Resume};
 pub(crate) use transfer::AutoCopy;
 pub use transfer::{Export, ImportMode};

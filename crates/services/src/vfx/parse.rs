@@ -4,7 +4,7 @@
 use super::transfer::ImportMode;
 use companion_vfx::{
     ChoiceOption, EntityKind, Field, FieldEdit, FieldId, FilterEdit, Kind, Label, LensEdit, Level,
-    Optics, TrashKind,
+    Optics, Step, TrashKind,
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
@@ -31,6 +31,18 @@ pub fn trash_kind(name: &str) -> Result<TrashKind, ServiceError> {
 /// `day`, `take`, `new_setup`, `splat`.
 pub fn level(name: &str) -> Result<Level, ServiceError> {
     named("level", name)
+}
+
+/// `up`, `down`.
+pub fn step(name: &str) -> Result<Step, ServiceError> {
+    match name {
+        "up" => Ok(Step::Up),
+        "down" => Ok(Step::Down),
+        other => Err(ServiceError::Unknown {
+            what: "step",
+            name: other.to_string(),
+        }),
+    }
 }
 
 /// `replace`, `merge`.

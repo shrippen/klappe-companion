@@ -2,7 +2,7 @@
 
 use companion_vfx::{
     Added, Date, EntityKind, FieldEdit, FieldId, FilterEdit, Kind, LensEdit, Level, Now, Reg,
-    Settings, Sheet, Slate, SplatEdit, Stamp, Time, TrashKind, VfxError,
+    Settings, Sheet, Slate, SplatEdit, Stamp, Step, Time, TrashKind, VfxError,
 };
 use jiff::tz::Offset;
 use serde_json::Value;
@@ -399,6 +399,13 @@ impl Session {
         let field = FieldId::new(field);
 
         self.edit(|sheet, now| Ok(sheet.edit_field(&field, edit, now)?))
+    }
+
+    /// Moves a field one place up or down among the fields of its level.
+    pub fn move_field(&mut self, field: &str, step: Step) -> Result<(), ServiceError> {
+        let field = FieldId::new(field);
+
+        self.edit(|sheet, now| Ok(sheet.move_field(&field, step, now)?))
     }
 
     /// A user field only; a standard field is switched off by `edit_field`.
