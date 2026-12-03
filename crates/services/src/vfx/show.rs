@@ -297,14 +297,7 @@ impl Session {
         let day_date = self.default_on(None, day);
         let changed = sheet.changed_fields(id)?;
         let gaps = sheet.gaps(Target::Take(id))?;
-        let mut warnings: Vec<String> = sheet
-            .light_warnings(id)?
-            .iter()
-            .map(|w| self.text(w.key()).to_string())
-            .collect();
-        if gaps.iter().any(|g| g.kind == GapKind::DuplicateSlate) {
-            warnings.push(self.text(GapKind::DUPLICATE_SLATE).to_string());
-        }
+        let warnings = self.warning_texts(Target::Take(id))?;
 
         Ok(TakeView {
             id,
@@ -377,11 +370,7 @@ impl Session {
         let splat = sheet.splat(id)?;
         let gaps = sheet.gaps(Target::Splat(id))?;
         let date = self.default_on(splat.time.v.as_ref(), sheet.day(splat.day_id)?.date.v);
-        let twin = gaps.iter().any(|g| g.kind == GapKind::DuplicateSlate);
-        let warnings = twin
-            .then(|| self.text(GapKind::DUPLICATE_SLATE).to_string())
-            .into_iter()
-            .collect();
+        let warnings = self.warning_texts(Target::Splat(id))?;
 
         Ok(SplatView {
             id,
@@ -395,6 +384,13 @@ impl Session {
             incomplete: !gaps.is_empty(),
             warnings,
         })
+    }
+
+    /// The texts of the warnings `vfx` gives for a take or splat.
+    fn warning_texts(&self, target: Target) -> Result<Vec<String>, ServiceError> {
+        let keys = self.sheet().warnings(target)?;
+
+        Ok(keys.iter().map(|k| self.text(k).to_string()).collect())
     }
 
     /// LF-51: what is open on the day, as texts.
