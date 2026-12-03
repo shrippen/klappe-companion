@@ -84,7 +84,7 @@ ColumnLayout {
                 }
                 Text {
                     text: item.modelData.focal_mm !== null
-                        ? Data.fill(list.tr("ui.lens.summary"), [Data.show(item.modelData.focal_mm, Texts.language), item.modelData.optics_text])
+                        ? Data.fill(list.tr("ui.lens.summary"), [Data.parse(Vfx.numberText(item.modelData.focal_mm)), item.modelData.optics_text])
                         : item.modelData.optics_text
                     color: KanteStyle.mutedTextColor
                     font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)

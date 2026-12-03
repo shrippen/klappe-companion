@@ -430,3 +430,18 @@ fn a_field_moves_and_the_view_names_the_edges() {
     assert!(session.field_view(&before[1]).unwrap().first);
     assert!(session.move_field("nope", Step::Up).is_err());
 }
+
+/// Numbers the pages show (input fields, the lens list) are written by the session (NF-07).
+#[test]
+fn number_text() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+
+    assert_eq!(session.number_text(2.8), "2,8");
+    assert_eq!(session.number_text(35.0), "35");
+    assert_eq!(session.number_text(-0.5), "-0,5");
+
+    session.set_language(crate::Language::English).unwrap();
+    assert_eq!(session.number_text(2.8), "2.8");
+    assert_eq!(session.number_text(35.0), "35");
+}
