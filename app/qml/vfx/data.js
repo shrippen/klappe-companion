@@ -14,15 +14,6 @@ function parse(text) {
     return text ? JSON.parse(text) : null
 }
 
-// A number for display; a comma in German (NF-07), "" for no value.
-function show(value, language) {
-    if (value === null || value === undefined) {
-        return ""
-    }
-    const text = String(value)
-    return language === "de" ? text.replace(".", ",") : text
-}
-
 // The number a text means (comma or point): null for empty, undefined when it is no number.
 function toNumber(text) {
     const clean = text.trim().replace(",", ".")

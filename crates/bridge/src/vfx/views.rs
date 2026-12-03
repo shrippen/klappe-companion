@@ -80,4 +80,8 @@ impl Vfx {
     pub(super) fn prefs_view(self: Pin<&mut Self>) -> QString {
         self.show(Call::View, |s| Ok(s.prefs().clone()))
     }
+
+    pub(super) fn number_text(self: Pin<&mut Self>, number: f64) -> QString {
+        self.show(Call::View, |s| Ok(s.number_text(number)))
+    }
 }

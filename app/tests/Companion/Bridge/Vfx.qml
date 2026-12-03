@@ -28,6 +28,7 @@ QtObject {
     function splatView(id) { return "null" }
     function openView(day) { return "null" }
     function settingsView() { return "null" }
+    function numberText(number) { return JSON.stringify(String(number)) }
     function templateView() { return "null" }
     function setPrefs(theme, language) { return false }
 }
