@@ -3,11 +3,18 @@ import QtQuick
 
 // Test double of the bridge's `Vfx` (QML tests, app/tests): the members the pages read, with
 // neutral values. Views are JSON strings as in the real bridge; commands do nothing and fail.
+// A German text is its key, an English one "en:" and its key.
 QtObject {
+    id: vfx
+
     property bool ready: true
     property string error: ""
     property string detail: ""
     property int revision: 0
+    property string language: "de"
+    // Like the calls into Rust, `text` and `numberText` are not tracked by a binding: they read
+    // the language from a plain object, not from a property.
+    readonly property var current: ({ code: "de" })
     signal failed(string key)
     signal removed(string projectId, string kind, string key)
 
@@ -15,7 +22,14 @@ QtObject {
     property string dayListJson: "[]"
     property string dayViewJson: "null"
 
-    function open(dataDir, outboxDir) { return true }
+    // The device language the shell handed over at the start.
+    property string deviceLang: ""
+
+    function open(dataDir, outboxDir, deviceLang) {
+        vfx.deviceLang = deviceLang
+        return true
+    }
+    function text(key) { return vfx.current.code === "de" ? key : vfx.current.code + ":" + key }
 
     function homeView() { return JSON.stringify({ resume: null, projects: [], unreadable: [] }) }
     function joinOffers() { return "[]" }
@@ -28,7 +42,16 @@ QtObject {
     function splatView(id) { return "null" }
     function openView(day) { return "null" }
     function settingsView() { return "null" }
-    function numberText(number) { return JSON.stringify(String(number)) }
+    function numberText(number) {
+        const text = String(number)
+        return JSON.stringify(vfx.current.code === "de" ? text.replace(".", ",") : text)
+    }
     function templateView() { return "null" }
     function setPrefs(theme, language) { return false }
+
+    // As in Rust: the session switches the catalogue before `language` changes (the tests).
+    function switchTo(code) {
+        vfx.current.code = code
+        vfx.language = code
+    }
 }

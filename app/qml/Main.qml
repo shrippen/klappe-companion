@@ -9,8 +9,8 @@ import "vfx/data.js" as Data
 
 // The shell: Kante colours (dark by default for night sets, "Leinen" light on request), the drawer
 // with the list of modules, the settings and the about page, and the start-up wiring: the folders
-// go from the platform to the bridge; theme and language come from the saved choices of the
-// person (the bridge keeps them), the device language on the first start.
+// and the device language go from the platform to the bridge; the session decides theme and
+// language from the saved choices of the person, the device language while there is none.
 Kirigami.ApplicationWindow {
     id: root
 
@@ -18,10 +18,9 @@ Kirigami.ApplicationWindow {
     readonly property var modules: [
         { title: "ui.vfx.title", page: "vfx/HomePage.qml" }
     ]
-    // The device's choices; the bridge saves them (Vfx.setPrefs).
-    property string theme: "dark"
-    // "" until the person chose: then the device's language is used.
-    property string language: ""
+    // The device's choices as the session holds them (`theme`, `language`: "" for the device's);
+    // saved by Vfx.setPrefs.
+    property var prefs: ({})
     property bool errorSeen: false
     // What the last delete took (project, kind, key): what "Rückgängig" restores.
     property var undo: null
@@ -44,17 +43,8 @@ Kirigami.ApplicationWindow {
         root.pageStack.pop(root.pageStack.get(0))
     }
 
-    // The language in use: the person's, else the device's if the app has it (else German).
-    function applyLanguage() {
-        const device = Platform.language === "en" ? "en" : "de"
-        Texts.setLanguage(root.language !== "" ? root.language : device)
-    }
-
     function loadPrefs() {
-        const prefs = JSON.parse(Vfx.prefsView() || "{}")
-        root.theme = prefs.theme ?? "dark"
-        root.language = prefs.language ?? ""
-        root.applyLanguage()
+        root.prefs = JSON.parse(Vfx.prefsView() || "{}")
     }
 
     function savePrefs(theme, language) {
@@ -98,12 +88,12 @@ Kirigami.ApplicationWindow {
     Binding {
         target: KanteStyle
         property: "preferDark"
-        value: root.theme !== "light"
+        value: root.prefs.theme !== "light"
     }
     Binding {
         target: KanteStyle
         property: "preferLight"
-        value: root.theme === "light"
+        value: root.prefs.theme === "light"
     }
     // Dialogs, toasts and menus cover the page fully: busy take pages read through them in daylight.
     Binding {
@@ -215,10 +205,9 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    // Also when the data failed to open: the bridge then shows the default choices.
     Component.onCompleted: {
-        Texts.setLanguage(Platform.language === "en" ? "en" : "de")
-        if (Vfx.open(Platform.dataDir, Platform.outboxDir)) {
-            root.loadPrefs()
-        }
+        Vfx.open(Platform.dataDir, Platform.outboxDir, Platform.language)
+        root.loadPrefs()
     }
 }

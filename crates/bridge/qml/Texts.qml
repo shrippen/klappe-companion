@@ -2,23 +2,25 @@ pragma Singleton
 import QtQuick
 import Companion.Bridge
 
-// The text catalogue as the pages use it: `Texts.t("key")`. A call into Rust is not tracked by
-// a binding, so `t` reads `language` first: every binding showing a text is evaluated again when
-// the language changes. The pages call this, never `TextCatalogue`.
+// The texts as the pages use them: `Texts.t("key")`, `Texts.number(2.8)`. The session decides the
+// language and holds the one catalogue; `Vfx` hands them out. A call into Rust is not tracked by a
+// binding, so `t` and `number` read `language` first: every binding showing a text or a number is
+// evaluated again when the language changes. The pages call this, never `Vfx.text`.
 QtObject {
     id: texts
 
-    // "de" or "en", as the catalogue has it.
-    readonly property string language: TextCatalogue.language
-
-    // Switches the catalogue (and `Vfx`); an unknown code changes nothing.
-    function setLanguage(code: string) {
-        TextCatalogue.language = code
-    }
+    // "de" or "en", as the session decided it; empty before the data is opened.
+    readonly property string language: Vfx.language
 
     // The text for `key` in the current language; an unknown key returns the key.
     function t(key: string): string {
-        // The language is never empty; the read is what the binding depends on.
-        return texts.language === "" ? key : TextCatalogue.t(key)
+        // The read of `language` is what the binding depends on; before the start, the key.
+        return texts.language === "" ? key : Vfx.text(key)
+    }
+
+    // A number as the session writes it in the language (NF-07): "2,8" in German; "" before the start.
+    function number(value: real): string {
+        const json = texts.language === "" ? "" : Vfx.numberText(value)
+        return json ? JSON.parse(json) : ""
     }
 }

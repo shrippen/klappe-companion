@@ -139,7 +139,7 @@ VfxPage {
                         size: KanteButton.Size.Large
                         text: (chosen ? "✓ " : "") + Texts.t("ui.language." + modelData)
                         emphasis: chosen ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Normal
-                        onClicked: page.app.savePrefs(page.app.theme, modelData)
+                        onClicked: page.app.savePrefs(page.app.prefs.theme, modelData)
                     }
                 }
             }
@@ -157,12 +157,12 @@ VfxPage {
 
                     KanteButton {
                         required property var modelData
-                        readonly property bool chosen: page.app.theme === modelData.code
+                        readonly property bool chosen: page.app.prefs.theme === modelData.code
 
                         size: KanteButton.Size.Large
                         text: (chosen ? "✓ " : "") + Texts.t(modelData.key)
                         emphasis: chosen ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Normal
-                        onClicked: page.app.savePrefs(modelData.code, page.app.language)
+                        onClicked: page.app.savePrefs(modelData.code, page.app.prefs.language)
                     }
                 }
             }
