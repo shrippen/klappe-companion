@@ -291,6 +291,12 @@ fn numbers_use_a_point_and_whole_numbers_none() {
 fn splat_yaml_is_6_2() {
     let mut fx = fixture();
     let splat = fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
+    // Its time cleared: a splat without one.
+    let cleared = SplatEdit {
+        time: Some(None),
+        ..SplatEdit::default()
+    };
+    fx.sheet.edit_splat(splat, cleared, at(STAMP_A)).unwrap();
     fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
     let third = fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
     let edit = SplatEdit {

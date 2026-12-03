@@ -1,7 +1,7 @@
 //! What the pages need beyond the views: preferences, names and JSON edits, times typed
 //! with their dates, the sheet of a day's first take.
 
-use companion_vfx::Kind;
+use companion_vfx::{Kind, VfxError};
 
 use super::*;
 use crate::vfx::{entity_kind, field_kind, level, Level};
@@ -578,7 +578,10 @@ fn the_first_take_of_a_day_is_refused_when_the_day_has_takes() {
 
     let made = session.open_first(day, "13", "1", &json!({}));
 
-    assert!(matches!(made, Err(ServiceError::BadEdit(_))), "{made:?}");
+    assert!(
+        matches!(made, Err(ServiceError::Vfx(VfxError::DayHasTakes))),
+        "{made:?}"
+    );
     assert_eq!(session.sheet(), &before);
 }
 

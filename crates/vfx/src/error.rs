@@ -39,6 +39,10 @@ pub enum VfxError {
     BadCondition(String),
     #[error("filter name or strength {0:?} is empty, `-` as a name, or has `=` or `|`")]
     BadFilter(String),
+    #[error("the day has takes already")]
+    DayHasTakes,
+    #[error("field {0:?} is not asked with a new take")]
+    NotAnAnswer(String),
     #[error("these two cannot be joined: the same entry, or already one")]
     NotJoinable,
     #[error("json: {0}")]

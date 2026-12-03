@@ -117,7 +117,7 @@ impl Sheet {
 
     /// A new splat, numbered after the highest of the day, deleted ones included: one may
     /// come back (S1, S2, ...). Two devices may give the same number; that is warned about,
-    /// never changed (LF-30).
+    /// never changed (LF-30). Its time is `now`.
     pub fn add_splat(&mut self, day_id: Uuid, now: Now) -> Result<Uuid, VfxError> {
         self.day(day_id)?;
         let taken = self.splats.iter().filter(|s| s.day_id == day_id);
@@ -129,7 +129,7 @@ impl Sheet {
             number,
             room: Reg::new(String::new(), now.mark),
             light: Reg::new(String::new(), now.mark),
-            time: Reg::new(None, now.mark),
+            time: Reg::new(Some(now.stamp), now.mark),
             values: Values::new(),
             deleted: Reg::zero(None),
         };
