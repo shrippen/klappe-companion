@@ -170,26 +170,8 @@ impl Session {
         sheets: Vec<Sheet>,
         stale: Stale,
     ) -> Result<(), ServiceError> {
-        self.keep_unreadable(sheets.iter().map(|s| s.id))?;
-        for sheet in &sheets {
-            if self.sheets.iter().find(|s| s.id == sheet.id) != Some(sheet) {
-                self.store.save(&doc_name(sheet.id), sheet)?;
-            }
-        }
-        if stale == Stale::Remove {
-            for old in self
-                .sheets
-                .iter()
-                .filter(|o| !sheets.iter().any(|s| s.id == o.id))
-            {
-                self.store.remove(&doc_name(old.id))?;
-            }
-        }
-
         let high = sheets.iter().map(Sheet::high).max().unwrap_or(Mark::ZERO);
-        self.high = self.high.max(high);
-        self.view = read_as_one(&sheets);
-        self.sheets = sheets;
+        self.save_and_take(sheets, high, stale)?;
         self.follow_roots();
         if self.current.is_none_or(|id| !self.is_shown(id)) {
             self.current = self.ordered().first().map(|s| s.id);
@@ -200,13 +182,10 @@ impl Session {
 
     /// Adds a project made here and saves it.
     pub(crate) fn push_sheet(&mut self, sheet: Sheet, now: Now) -> Result<(), ServiceError> {
-        self.keep_unreadable(std::iter::once(sheet.id))?;
-        self.store.save(&doc_name(sheet.id), &sheet)?;
-        self.high = now.mark;
-        self.sheets.push(sheet);
-        self.view = read_as_one(&self.sheets);
+        let mut next = self.sheets.clone();
+        next.push(sheet);
 
-        Ok(())
+        self.save_and_take(next, now.mark, Stale::Keep)
     }
 
     pub(crate) fn find_text(&self, key: &str) -> Option<&str> {
@@ -247,7 +226,7 @@ impl Session {
 
         let mut next = self.sheets.clone();
         write_back(&mut next, &before, &after);
-        self.commit(next, now)?;
+        self.save_and_take(next, now.mark, Stale::Keep)?;
 
         Ok(out)
     }
@@ -260,7 +239,7 @@ impl Session {
         let now = self.next_now();
         let mut next = self.sheets.clone();
         let out = change(&mut next, now)?;
-        self.commit(next, now)?;
+        self.save_and_take(next, now.mark, Stale::Keep)?;
         self.follow_roots();
 
         Ok(out)
@@ -320,18 +299,36 @@ impl Session {
         Ok(())
     }
 
-    /// Saves the stored projects that differ from `next`, then takes it over. A write that
-    /// fails leaves the memory as it was.
-    fn commit(&mut self, next: Vec<Sheet>, now: Now) -> Result<(), ServiceError> {
+    /// The one step every write of projects goes through (an edit, an import, a new
+    /// project): copies an unreadable document aside before it is replaced, saves the
+    /// stored projects that differ from `next`, with `Stale::Remove` removes the files of
+    /// those not in `next`, then takes `next` over and keeps the marks of later edits above
+    /// `high`. A write that fails leaves the memory as it was.
+    fn save_and_take(
+        &mut self,
+        next: Vec<Sheet>,
+        high: Mark,
+        stale: Stale,
+    ) -> Result<(), ServiceError> {
         self.keep_unreadable(next.iter().map(|s| s.id))?;
         for sheet in &next {
             if self.sheets.iter().find(|s| s.id == sheet.id) != Some(sheet) {
                 self.store.save(&doc_name(sheet.id), sheet)?;
             }
         }
+        if stale == Stale::Remove {
+            for old in self
+                .sheets
+                .iter()
+                .filter(|o| !next.iter().any(|s| s.id == o.id))
+            {
+                self.store.remove(&doc_name(old.id))?;
+            }
+        }
+
+        self.high = self.high.max(high);
         self.view = read_as_one(&next);
         self.sheets = next;
-        self.high = now.mark;
 
         Ok(())
     }
