@@ -16,14 +16,7 @@ impl Vfx {
     /// `{"off": [names of fields switched off], "lenses": [names of lenses that stay two]}`;
     /// empty on failure.
     pub(super) fn join_projects(self: Pin<&mut Self>, a: &QString, b: &QString) -> QString {
-        let json = self.change(|s| {
-            let notes = s.join_projects(uuid(a)?, uuid(b)?)?;
-            let off = s.field_labels(&notes.off);
-
-            Ok(serde_json::json!({ "off": off, "lenses": notes.lenses }).to_string())
-        });
-
-        QString::from(json.unwrap_or_default().as_str())
+        self.answer(|s| Ok(s.join_projects(uuid(a)?, uuid(b)?)?))
     }
 
     pub(super) fn join_days(

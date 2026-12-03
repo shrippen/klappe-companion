@@ -134,6 +134,16 @@ impl Vfx {
         QString::from(json.unwrap_or_default().as_str())
     }
 
+    /// A change whose answer the page reads as JSON; empty on failure.
+    pub(super) fn answer<T: serde::Serialize>(
+        self: Pin<&mut Self>,
+        work: impl FnOnce(&mut Session) -> Outcome<T>,
+    ) -> QString {
+        let json = self.change(|s| Ok(serde_json::to_string(&work(s)?)?));
+
+        QString::from(json.unwrap_or_default().as_str())
+    }
+
     /// A change that makes an entity; its id, empty on failure.
     pub(super) fn make(
         self: Pin<&mut Self>,

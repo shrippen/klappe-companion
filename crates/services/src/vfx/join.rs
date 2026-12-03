@@ -36,7 +36,7 @@ pub struct Offer {
 /// so, not what was already.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct JoinNotes {
-    /// Ids of fields switched off: same key, other kind.
+    /// Names of fields switched off: same key, other kind.
     pub off: Vec<String>,
     /// Names of lenses that stay two.
     pub lenses: Vec<String>,
@@ -95,9 +95,10 @@ impl Session {
         self.note_use(id, None);
 
         let (off, lenses) = self.apart_in(id);
+        let off: Vec<String> = off.difference(&(&off_a | &off_b)).cloned().collect();
 
         Ok(JoinNotes {
-            off: off.difference(&(&off_a | &off_b)).cloned().collect(),
+            off: self.field_labels(&off),
             lenses: lenses
                 .difference(&(&lenses_a | &lenses_b))
                 .cloned()
