@@ -16,9 +16,9 @@ fn two_days() -> (TempDir, TempDir, Session, Session) {
     b.import("base.json", ImportMode::Merge).unwrap();
 
     let day = a.add_day("DT05").unwrap().id();
-    a.add_take(day, "12", "4", 1).unwrap();
+    a.open_first(day, "12", "4", &json!({})).unwrap();
     let day = b.add_day("dt05").unwrap().id();
-    b.add_take(day, "12", "4", 2).unwrap();
+    b.open_first(day, "12", "5", &json!({})).unwrap();
     hand_over(&b, &dir_b, &dir_a, "from-b.json");
     a.import("from-b.json", ImportMode::Merge).unwrap();
 
@@ -32,10 +32,10 @@ fn two_projects() -> (TempDir, TempDir, Session, Session) {
     let mut b = open_bare(dir_b.path(), NOW);
     a.add_project("Mythos").unwrap();
     let day = a.add_day("DT01").unwrap().id();
-    a.add_take(day, "1", "1", 1).unwrap();
+    a.open_first(day, "1", "1", &json!({})).unwrap();
     b.add_project("mythos").unwrap();
     let day = b.add_day("DT02").unwrap().id();
-    b.add_take(day, "2", "1", 1).unwrap();
+    b.open_first(day, "2", "1", &json!({})).unwrap();
     hand_over(&b, &dir_b, &dir_a, "from-b.json");
     a.import("from-b.json", ImportMode::Merge).unwrap();
 
@@ -83,7 +83,8 @@ fn a_join_is_saved_and_nothing_is_copied() {
 
     a.join_days(offer.project, offer.younger, offer.older)
         .unwrap();
-    let day = a.add_take(offer.older, "13", "1", 1).unwrap();
+    let older = a.day_view(offer.older).unwrap().takes[0].id;
+    let day = a.open_setup(older, "13", "1", &json!({})).unwrap();
 
     // The stored project still holds both days, the new take is in the older.
     let stored = &a.stored()[0];

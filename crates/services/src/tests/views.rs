@@ -117,7 +117,7 @@ fn a_take_view_shows_gaps_the_height_with_the_tripod_and_the_setup_answers() {
 #[test]
 fn the_warnings_come_as_texts() {
     let dir = TempDir::new().unwrap();
-    let (mut session, day, first, _) = filled(&dir);
+    let (mut session, day, first, second) = filled(&dir);
     let splat = session.add_splat(day).unwrap();
     session
         .set_splat_time(splat, "2026-12-03T18:00:00+01:00")
@@ -125,7 +125,7 @@ fn the_warnings_come_as_texts() {
     session
         .set_time(first, "2026-12-03T20:30:00+01:00")
         .unwrap();
-    session.add_take(day, "12", "4", 1).unwrap();
+    session.open_setup(second, "12", "4", &json!({})).unwrap();
 
     let view = session.take_view(first).unwrap();
 
@@ -322,7 +322,9 @@ fn a_take_view_of_a_sheet_with_300_takes_is_cheap() {
         n += 1;
         take = session.next_take(take).unwrap();
         if n % 30 == 0 {
-            take = session.new_setup(take, &n.to_string()).unwrap();
+            take = session
+                .open_setup(take, "12", &n.to_string(), &json!({}))
+                .unwrap();
         }
     }
     assert_eq!(session.sheet().takes.len(), 300);

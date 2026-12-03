@@ -64,7 +64,9 @@ fn a_refused_edit_changes_neither_sheet_nor_file() {
     assert!(matches!(bad, Err(ServiceError::Vfx(VfxError::BadValue(_)))));
     assert_eq!(session.sheet(), &before);
     assert_eq!(std::fs::read(project_file(&dir)).unwrap(), file);
-    assert!(session.add_take(Uuid::new_v4(), "1", "1", 1).is_err());
+    assert!(session
+        .open_first(Uuid::new_v4(), "1", "1", &json!({}))
+        .is_err());
     assert_eq!(session.sheet(), &before);
 }
 
@@ -89,7 +91,7 @@ fn next_take_and_new_setup_are_saved() {
     set(&mut session, EntityKind::Take, take, "iso", json!(800));
 
     let second = session.next_take(take).unwrap();
-    let other = session.new_setup(second, "5").unwrap();
+    let other = session.open_setup(second, "12", "5", &json!({})).unwrap();
     let setup = session.take_view(other).unwrap().setup_id.unwrap();
     set(&mut session, EntityKind::Setup, setup, "hdri", json!(true));
     drop(session);

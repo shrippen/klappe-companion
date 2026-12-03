@@ -163,28 +163,9 @@ impl Session {
         self.edit(|sheet, now| Ok(sheet.edit_day(day, name, date, now)?))
     }
 
-    /// A blank take with the given slate.
-    pub fn add_take(
-        &mut self,
-        day: Uuid,
-        picture: &str,
-        setup: &str,
-        take: u32,
-    ) -> Result<Uuid, ServiceError> {
-        let slate = Slate::from_input(picture, setup, take)?;
-
-        self.edit(|sheet, now| Ok(sheet.add_take(day, slate, now)?))
-    }
-
     /// LF-11: take + 1 with the carried values.
     pub fn next_take(&mut self, take: Uuid) -> Result<Uuid, ServiceError> {
         self.edit(|sheet, now| Ok(sheet.next_take(take, now)?))
-    }
-
-    /// LF-20: take 1 of the setup `setup`. The answers go in by `set_value` on the
-    /// `setup_id` of the new take's view.
-    pub fn new_setup(&mut self, take: Uuid, setup: &str) -> Result<Uuid, ServiceError> {
-        self.edit(|sheet, now| Ok(sheet.new_setup(take, setup, now)?))
     }
 
     /// LF-20 in one call: take 1 of setup `setup` in `picture` (the sheet's, typed; a new scene
