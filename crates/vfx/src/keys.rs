@@ -23,16 +23,7 @@ pub fn all_keys() -> Vec<String> {
     }
 
     let others = Level::ALL.iter().map(Level::key);
-    let kinds = [
-        Kind::Check,
-        Kind::YesNo,
-        Kind::Text,
-        Kind::Number { unit: None },
-        Kind::Choice { options: vec![] },
-        Kind::Lens,
-        Kind::Filter,
-        Kind::Time,
-    ];
+    let kinds = Kind::ALL;
     let kinds = kinds.iter().map(Kind::key);
     let optics = Optics::ALL.iter().map(Optics::key);
     let warns = LightWarning::ALL.iter().map(LightWarning::key);

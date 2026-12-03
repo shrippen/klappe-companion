@@ -411,8 +411,7 @@ Kirigami.Page {
         const takes = start.day.takes
         const splats = start.day.splats
         if (index === 0 && takes.length > 0) {
-            const s = takes[takes.length - 1].slate
-            return Data.fill(Texts.t("ui.slate"), [s.picture, s.setup, s.take])
+            return takes[takes.length - 1].slate.label
         }
         if (index === 1 && splats.length > 0) {
             return splats[splats.length - 1].label
