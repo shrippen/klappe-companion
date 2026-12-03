@@ -117,6 +117,12 @@ impl Session {
         list.iter().map(named).collect()
     }
 
+    /// A number as the pages show it, in the decimal sign of the language: `2,8` in German,
+    /// `2.8` in English, `35` for a whole number (NF-07).
+    pub fn number_text(&self, number: f64) -> String {
+        number.to_string().replace(POINT, self.decimal_sign())
+    }
+
     /// A number or shutter text in the decimal sign of the language.
     fn decimal(&self, field: &Field, text: &str) -> String {
         if !field.has_decimals() {
@@ -433,7 +439,7 @@ impl Session {
     }
 
     /// The names of the fields with these ids, for a message.
-    pub fn field_labels(&self, ids: &[String]) -> Vec<String> {
+    pub(crate) fn field_labels(&self, ids: &[String]) -> Vec<String> {
         let template = &self.sheet().template;
 
         ids.iter()

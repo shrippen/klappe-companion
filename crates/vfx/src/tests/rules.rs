@@ -80,7 +80,7 @@ fn new_setup_starts_at_take_1_with_an_answers_record() {
     let (mut fx, take) = spec_sheet();
     assert_eq!(fx.sheet.setups.len(), 1);
 
-    let made = fx.sheet.new_setup(take, "5", at(STAMP_A)).unwrap();
+    let made = fx.sheet.new_setup_in(take, "12", "5", at(STAMP_A)).unwrap();
 
     let made = fx.sheet.take(made).unwrap();
     assert_eq!(made.slate.v, slate("12", "5", 1));
@@ -212,7 +212,7 @@ fn the_first_take_of_a_new_setup_marks_what_changed_against_the_last_take() {
     let mut fx = fixture();
     let (_, t2) = two_takes(&mut fx);
 
-    let made = fx.sheet.new_setup(t2, "5", at(STAMP_A)).unwrap();
+    let made = fx.sheet.new_setup_in(t2, "12", "5", at(STAMP_A)).unwrap();
     set(
         &mut fx.sheet,
         EntityKind::Take,
@@ -580,5 +580,48 @@ fn a_shooting_day_in_the_future_keeps_its_own_date() {
     assert_eq!(
         default_date(None, date(2026, 12, 3), &now),
         date(2026, 12, 3)
+    );
+}
+
+#[test]
+fn a_typed_time_is_read_in_the_offset_of_the_first_take_of_its_day() {
+    let mut fx = fixture();
+    let first = fx
+        .sheet
+        .add_first_take(fx.day, slate("1", "1", 1), at(STAMP_A))
+        .unwrap();
+    let splat = fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
+    let setup = fx
+        .sheet
+        .answers_of(fx.sheet.take(first).unwrap())
+        .unwrap()
+        .id;
+    let empty = fx.sheet.add_day("DT06", at(STAMP_A)).unwrap().id();
+    // The phone moved on to summer time after midnight; a later take is made in it.
+    let now = stamp("2026-12-04T03:00:00+02:00");
+    let later = fx.sheet.next_take(first, at(&now.to_string())).unwrap();
+    let (winter, summer) = (jiff::tz::offset(1), jiff::tz::offset(2));
+
+    for (kind, id) in [
+        (EntityKind::Take, later),
+        (EntityKind::Splat, splat),
+        (EntityKind::Setup, setup),
+        (EntityKind::Day, fx.day),
+    ] {
+        assert_eq!(
+            fx.sheet.offset_of(kind, id, now).unwrap(),
+            winter,
+            "{kind:?}"
+        );
+    }
+    // No take on the day, or no day at all: the clock's.
+    let lens = fx.sirui;
+    assert_eq!(
+        fx.sheet.offset_of(EntityKind::Day, empty, now).unwrap(),
+        summer
+    );
+    assert_eq!(
+        fx.sheet.offset_of(EntityKind::Lens, lens, now).unwrap(),
+        summer
     );
 }

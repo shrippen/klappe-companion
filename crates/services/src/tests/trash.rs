@@ -134,8 +134,8 @@ fn restoring_a_field_brings_its_values_back_in_all_takes() {
 #[test]
 fn the_page_lists_the_newest_deletion_first() {
     let dir = TempDir::new().unwrap();
-    let (mut session, day, first) = with_take(&dir);
-    let second = session.add_take(day, "12", "4", 2).unwrap();
+    let (mut session, _, first) = with_take(&dir);
+    let second = session.next_take(first).unwrap();
 
     session.delete(EntityKind::Take, second).unwrap();
     session.delete(EntityKind::Take, first).unwrap();
@@ -202,7 +202,9 @@ fn merging_the_safety_copy_brings_the_replaced_project_back() {
     let (dir, mut b) = replaced();
     let name = b.trash_view().copies[0].name.clone();
 
-    b.merge_copy(&name).unwrap();
+    let merged = b.merge_copy(&name).unwrap();
+
+    assert_eq!(serde_json::to_value(&merged).unwrap(), json!({"off": []}));
 
     let mut names: Vec<_> = b.home_view().projects.into_iter().map(|p| p.name).collect();
     names.sort();

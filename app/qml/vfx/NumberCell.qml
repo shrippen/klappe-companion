@@ -38,9 +38,18 @@ CutButton {
         cell.commit(number, owner)
     }
 
+    // A number as the session writes it in the language (NF-07); "" for no value.
+    function shown(number) {
+        const language = Texts.language
+        if (number === null || number === undefined) {
+            return ""
+        }
+        return Data.parse(Vfx.numberText(number)) ?? ""
+    }
+
     // A preset chosen from the bar: the value as the field's text, saved at once.
     function take(preset) {
-        field.text = Data.show(preset, Texts.language)
+        field.text = cell.shown(preset)
         cell.save()
         field.focus = false
     }
@@ -91,7 +100,7 @@ CutButton {
                 Accessible.name: cell.row.label ?? ""
                 Binding on text {
                     when: !field.activeFocus
-                    value: Data.show(cell.value, Texts.language)
+                    value: cell.shown(cell.value)
                     restoreMode: Binding.RestoreNone
                 }
                 onTextEdited: {

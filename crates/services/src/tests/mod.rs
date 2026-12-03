@@ -61,7 +61,7 @@ fn open(dir: &TempDir) -> Session {
 fn with_take(dir: &TempDir) -> (Session, Uuid, Uuid) {
     let mut session = open(dir);
     let day = session.add_day("DT05").unwrap().id();
-    let take = session.add_take(day, "12", "4", 1).unwrap();
+    let take = session.open_first(day, "12", "4", &json!({})).unwrap();
 
     (session, day, take)
 }

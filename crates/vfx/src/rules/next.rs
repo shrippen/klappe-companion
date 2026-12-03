@@ -5,6 +5,7 @@ use uuid::Uuid;
 use crate::error::VfxError;
 use crate::mark::{Mark, Now, Reg};
 use crate::model::{SetupAnswers, Sheet, Slate, Take};
+use crate::rules::EntityKind;
 use crate::template::{FieldId, Level, Values};
 use crate::value::Value;
 
@@ -95,6 +96,45 @@ impl Sheet {
         Ok(self.push_take(day_id, slate, Values::new(), now))
     }
 
+    /// The first take of a day; refused when the day has takes: a later one is a new setup
+    /// or the next take.
+    pub fn add_first_take(
+        &mut self,
+        day_id: Uuid,
+        slate: Slate,
+        now: Now,
+    ) -> Result<Uuid, VfxError> {
+        if self.takes_of(day_id).next().is_some() {
+            return Err(VfxError::DayHasTakes);
+        }
+
+        self.add_take(day_id, slate, now)
+    }
+
+    /// Where an answer given with a new take goes: a take field to the take, a field of the
+    /// level Neue Einstellung to the answers of the take's setup. Any other field is refused.
+    pub fn answer_owner(
+        &self,
+        take: Uuid,
+        field: &FieldId,
+    ) -> Result<(EntityKind, Uuid), VfxError> {
+        let unknown = || VfxError::UnknownField(field.0.clone());
+        let level = self
+            .template
+            .field(field)
+            .map(|f| f.level)
+            .ok_or_else(unknown)?;
+
+        match level {
+            Level::Take => Ok((EntityKind::Take, take)),
+            Level::NewSetup => {
+                let setup = self.answers_of(self.take(take)?);
+                Ok((EntityKind::Setup, setup.map_or(take, |s| s.id)))
+            }
+            _ => Err(VfxError::NotAnAnswer(field.0.clone())),
+        }
+    }
+
     pub fn set_slate(&mut self, id: Uuid, slate: Slate, now: Now) -> Result<(), VfxError> {
         let day_id = self.take(id)?.day_id;
         self.ensure_setup(day_id, &slate.picture, &slate.setup, now);
@@ -168,15 +208,8 @@ impl Sheet {
         Ok(top.map_or(1, |n| n + 1).to_string())
     }
 
-    /// LF-20: take 1 of `setup` in the same picture, carried values copied from the day's
-    /// last take, answers record created.
-    pub fn new_setup(&mut self, id: Uuid, setup: &str, now: Now) -> Result<Uuid, VfxError> {
-        let picture = self.take(id)?.slate.v.picture.clone();
-
-        self.new_setup_in(id, &picture, setup, now)
-    }
-
-    /// Like `new_setup`, in the picture as typed (a new scene): take 1 of `setup`.
+    /// LF-20: take 1 of `setup` in `picture` as typed (a new scene when it differs from the
+    /// take's), carried values copied from the day's last take, answers record created.
     pub fn new_setup_in(
         &mut self,
         id: Uuid,

@@ -113,6 +113,10 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "joinOffers"]
         fn join_offers(self: Pin<&mut Vfx>) -> QString;
+        /// A number as the pages show it (decimal sign of the language), as JSON text.
+        #[qinvokable]
+        #[cxx_name = "numberText"]
+        fn number_text(self: Pin<&mut Vfx>, number: f64) -> QString;
 
         // Commands that make something named: `{"id", "existing"}` (the name was taken, nothing
         // was made), empty on failure.

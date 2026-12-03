@@ -137,8 +137,8 @@ fn two_devices_merge_each_into_the_other_and_hold_the_same_data() {
     hand_over(&a, &dir_a, &dir_b, "first.json");
     b.import("first.json", ImportMode::Merge).unwrap();
     let day_b = day_a;
-    let take_a = a.add_take(day_a, "12", "4", 1).unwrap();
-    let take_b = b.add_take(day_b, "12", "4", 2).unwrap();
+    let take_a = a.open_first(day_a, "12", "4", &json!({})).unwrap();
+    let take_b = b.open_first(day_b, "12", "5", &json!({})).unwrap();
     set(&mut a, EntityKind::Take, take_a, "iso", json!(800));
     set(&mut b, EntityKind::Take, take_b, "fps", json!(25));
     let splat_a = a.add_splat(day_a).unwrap();
@@ -170,6 +170,7 @@ fn two_devices_merge_each_into_the_other_and_hold_the_same_data() {
     assert!(a
         .import("from-b.json", ImportMode::Merge)
         .unwrap()
+        .off
         .is_empty());
     assert_eq!(stored(&dir_a), before);
     assert_eq!(open(&dir_a).sheet(), a.sheet());
@@ -180,7 +181,7 @@ fn after_a_merge_the_next_edit_wins_over_what_was_merged() {
     let (dir_a, dir_b) = (TempDir::new().unwrap(), TempDir::new().unwrap());
     let (mut a, mut b) = (open(&dir_a), open_bare(dir_b.path(), NOW));
     let day = a.add_day("DT05").unwrap().id();
-    let take = a.add_take(day, "1", "1", 1).unwrap();
+    let take = a.open_first(day, "1", "1", &json!({})).unwrap();
     set(&mut a, EntityKind::Take, take, "iso", json!(400));
     hand_over(&a, &dir_a, &dir_b, "from-a.json");
     b.import("from-a.json", ImportMode::Merge).unwrap();
@@ -227,28 +228,30 @@ fn an_import_names_the_fields_switched_off_by_a_key_clash() {
     hand_over(&b, &dir_b, &dir_a, "from-b.json");
     hand_over(&a, &dir_a, &dir_b, "from-a.json");
 
-    let off_a = a.import("from-b.json", ImportMode::Merge).unwrap();
-    let off_b = b.import("from-a.json", ImportMode::Merge).unwrap();
+    let imported = a.import("from-b.json", ImportMode::Merge).unwrap();
+    let off_b = b.import("from-a.json", ImportMode::Merge).unwrap().off;
 
-    assert_eq!(off_a, off_b);
-    assert_eq!(off_a.len(), 1);
-    assert!(off_a[0] == field_a || off_a[0] == field_b);
-    let labels = a.field_labels(&off_a);
-    assert_eq!(labels.len(), 1);
     let view = a.template_view(Level::Take);
     let marked: Vec<_> = view.fields.iter().filter(|f| f.key_clash).collect();
     assert_eq!(marked.len(), 1);
-    assert_eq!(marked[0].id, off_a[0]);
+    let off = marked[0].id.clone();
+    assert!(off == field_a || off == field_b);
+    // The answer names the field, as the page shows it.
+    assert_eq!(
+        serde_json::to_value(&imported).unwrap(),
+        json!({"off": [marked[0].label], "offers": []})
+    );
+    assert_eq!(imported.off, off_b);
     // Its row on the take screen is gone: the other one stays.
     let day = a.add_day("DT05").unwrap().id();
-    let take = a.add_take(day, "1", "1", 1).unwrap();
+    let take = a.open_first(day, "1", "1", &json!({})).unwrap();
     let shown = a.take_view(take).unwrap();
-    assert!(shown.fields.iter().all(|f| f.id != off_a[0]));
+    assert!(shown.fields.iter().all(|f| f.id != off));
     assert_eq!(
         shown
             .fields
             .iter()
-            .filter(|f| f.label == labels_other(&a, &off_a))
+            .filter(|f| f.label == labels_other(&a, std::slice::from_ref(&off)))
             .count(),
         1
     );

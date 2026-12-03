@@ -117,7 +117,7 @@ fn a_take_view_shows_gaps_the_height_with_the_tripod_and_the_setup_answers() {
 #[test]
 fn the_warnings_come_as_texts() {
     let dir = TempDir::new().unwrap();
-    let (mut session, day, first, _) = filled(&dir);
+    let (mut session, day, first, second) = filled(&dir);
     let splat = session.add_splat(day).unwrap();
     session
         .set_splat_time(splat, "2026-12-03T18:00:00+01:00")
@@ -125,7 +125,7 @@ fn the_warnings_come_as_texts() {
     session
         .set_time(first, "2026-12-03T20:30:00+01:00")
         .unwrap();
-    session.add_take(day, "12", "4", 1).unwrap();
+    session.open_setup(second, "12", "4", &json!({})).unwrap();
 
     let view = session.take_view(first).unwrap();
 
@@ -322,7 +322,9 @@ fn a_take_view_of_a_sheet_with_300_takes_is_cheap() {
         n += 1;
         take = session.next_take(take).unwrap();
         if n % 30 == 0 {
-            take = session.new_setup(take, &n.to_string()).unwrap();
+            take = session
+                .open_setup(take, "12", &n.to_string(), &json!({}))
+                .unwrap();
         }
     }
     assert_eq!(session.sheet().takes.len(), 300);
@@ -429,4 +431,19 @@ fn a_field_moves_and_the_view_names_the_edges() {
     assert_eq!(after[..2], [before[1].clone(), before[0].clone()]);
     assert!(session.field_view(&before[1]).unwrap().first);
     assert!(session.move_field("nope", Step::Up).is_err());
+}
+
+/// Numbers the pages show (input fields, the lens list) are written by the session (NF-07).
+#[test]
+fn number_text() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+
+    assert_eq!(session.number_text(2.8), "2,8");
+    assert_eq!(session.number_text(35.0), "35");
+    assert_eq!(session.number_text(-0.5), "-0,5");
+
+    session.set_language(crate::Language::English).unwrap();
+    assert_eq!(session.number_text(2.8), "2.8");
+    assert_eq!(session.number_text(35.0), "35");
 }

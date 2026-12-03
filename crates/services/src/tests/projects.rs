@@ -285,12 +285,12 @@ fn every_call_works_on_the_current_project() {
     let b = session.add_project("B").unwrap().id();
 
     assert!(session.day_list().is_empty());
-    assert!(session.add_take(day_a, "1", "1", 1).is_err());
+    assert!(session.open_first(day_a, "1", "1", &json!({})).is_err());
 
     session.open_project(a).unwrap();
 
     assert_eq!(session.day_list().len(), 1);
-    assert!(session.add_take(day_a, "1", "1", 1).is_ok());
+    assert!(session.open_first(day_a, "1", "1", &json!({})).is_ok());
     assert_ne!(a, b);
 }
 

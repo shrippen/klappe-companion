@@ -16,9 +16,9 @@ fn two_days() -> (TempDir, TempDir, Session, Session) {
     b.import("base.json", ImportMode::Merge).unwrap();
 
     let day = a.add_day("DT05").unwrap().id();
-    a.add_take(day, "12", "4", 1).unwrap();
+    a.open_first(day, "12", "4", &json!({})).unwrap();
     let day = b.add_day("dt05").unwrap().id();
-    b.add_take(day, "12", "4", 2).unwrap();
+    b.open_first(day, "12", "5", &json!({})).unwrap();
     hand_over(&b, &dir_b, &dir_a, "from-b.json");
     a.import("from-b.json", ImportMode::Merge).unwrap();
 
@@ -32,10 +32,10 @@ fn two_projects() -> (TempDir, TempDir, Session, Session) {
     let mut b = open_bare(dir_b.path(), NOW);
     a.add_project("Mythos").unwrap();
     let day = a.add_day("DT01").unwrap().id();
-    a.add_take(day, "1", "1", 1).unwrap();
+    a.open_first(day, "1", "1", &json!({})).unwrap();
     b.add_project("mythos").unwrap();
     let day = b.add_day("DT02").unwrap().id();
-    b.add_take(day, "2", "1", 1).unwrap();
+    b.open_first(day, "2", "1", &json!({})).unwrap();
     hand_over(&b, &dir_b, &dir_a, "from-b.json");
     a.import("from-b.json", ImportMode::Merge).unwrap();
 
@@ -83,7 +83,8 @@ fn a_join_is_saved_and_nothing_is_copied() {
 
     a.join_days(offer.project, offer.younger, offer.older)
         .unwrap();
-    let day = a.add_take(offer.older, "13", "1", 1).unwrap();
+    let older = a.day_view(offer.older).unwrap().takes[0].id;
+    let day = a.open_setup(older, "13", "1", &json!({})).unwrap();
 
     // The stored project still holds both days, the new take is in the older.
     let stored = &a.stored()[0];
@@ -214,9 +215,31 @@ fn what_joining_projects_leaves_apart_is_reported() {
     let notes = a.join_projects(offer.older, offer.younger).unwrap();
 
     // The later made of the two is off; the clock was the same, so which one is not fixed.
-    assert_eq!(notes.off.len(), 1);
-    assert!(notes.off[0] == text || notes.off[0] == number);
-    assert_eq!(notes.lenses, vec!["Nikkor".to_string()]);
+    let view = a.template_view(Level::Take);
+    let marked: Vec<_> = view.fields.iter().filter(|f| f.key_clash).collect();
+    assert_eq!(marked.len(), 1);
+    assert!(marked[0].id == text || marked[0].id == number);
+    // The answer names the field, as the page shows it.
+    assert_eq!(
+        serde_json::to_value(&notes).unwrap(),
+        json!({"off": ["Wert"], "lenses": ["Nikkor"]})
+    );
+}
+
+#[test]
+fn an_import_answers_with_what_can_be_joined() {
+    let (dir_a, dir_b) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let (mut a, mut b) = (open_bare(dir_a.path(), NOW), open_bare(dir_b.path(), NOW));
+    a.add_project("Mythos").unwrap();
+    b.add_project("mythos").unwrap();
+    hand_over(&b, &dir_b, &dir_a, "from-b.json");
+
+    let imported = a.import("from-b.json", ImportMode::Merge).unwrap();
+
+    assert!(imported.off.is_empty());
+    assert_eq!(imported.offers.len(), 1);
+    assert_eq!(imported.offers[0].kind, OfferKind::Project);
+    assert_eq!(imported.offers, a.join_offers());
 }
 
 #[test]

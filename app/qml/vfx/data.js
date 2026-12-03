@@ -9,19 +9,9 @@ var CLOCK_FROM = 11
 var CLOCK_TO = 16
 var CLOCK_PATTERN = /^([01]?\d|2[0-3]):[0-5]\d$/
 var KIND_NAMES = ["check", "yes_no", "text", "number", "choice", "lens", "filter", "time"]
-var LEVEL_NAMES = ["day", "take", "new_setup", "splat"]
 
 function parse(text) {
     return text ? JSON.parse(text) : null
-}
-
-// A number for display; a comma in German (NF-07), "" for no value.
-function show(value, language) {
-    if (value === null || value === undefined) {
-        return ""
-    }
-    const text = String(value)
-    return language === "de" ? text.replace(".", ",") : text
 }
 
 // The number a text means (comma or point): null for empty, undefined when it is no number.

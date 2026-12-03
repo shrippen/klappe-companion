@@ -493,3 +493,59 @@ fn a_choice_that_left_the_options_reads_as_empty_and_comes_back_with_the_option(
         .contains("wetter: \"regen\"\n"));
     assert!(filled(&fx));
 }
+
+#[test]
+fn a_new_splat_has_the_time_it_was_made() {
+    let mut fx = fixture();
+
+    let splat = fx.sheet.add_splat(fx.day, at(TAKE_TIME)).unwrap();
+
+    assert_eq!(
+        fx.sheet.splat(splat).unwrap().time.v,
+        Some(stamp(TAKE_TIME))
+    );
+}
+
+#[test]
+fn the_first_take_is_made_only_on_a_day_without_takes() {
+    let mut fx = fixture();
+
+    let first = fx
+        .sheet
+        .add_first_take(fx.day, slate("12", "4", 1), at(STAMP_A))
+        .unwrap();
+    let before = fx.sheet.clone();
+    let again = fx
+        .sheet
+        .add_first_take(fx.day, slate("13", "1", 1), at(STAMP_A));
+
+    assert_eq!(fx.sheet.take(first).unwrap().slate.v, slate("12", "4", 1));
+    assert!(matches!(again, Err(VfxError::DayHasTakes)), "{again:?}");
+    assert_eq!(fx.sheet, before);
+    let nowhere = fx
+        .sheet
+        .add_first_take(Uuid::new_v4(), slate("1", "1", 1), at(STAMP_A));
+    assert!(matches!(nowhere, Err(VfxError::NotFound { .. })));
+}
+
+#[test]
+fn an_answer_goes_to_the_take_or_to_the_answers_of_its_setup() {
+    let (fx, take) = spec_sheet();
+    let setup = fx
+        .sheet
+        .answers_of(fx.sheet.take(take).unwrap())
+        .unwrap()
+        .id;
+    let owner = |name: &str| fx.sheet.answer_owner(take, &id(name));
+
+    assert_eq!(owner("iso").unwrap(), (EntityKind::Take, take));
+    assert_eq!(owner("hdri").unwrap(), (EntityKind::Setup, setup));
+    // Asked once per day or per splat, not with a take.
+    for name in ["after_backup", "splat_osmo"] {
+        assert!(
+            matches!(owner(name), Err(VfxError::NotAnAnswer(_))),
+            "{name}"
+        );
+    }
+    assert!(matches!(owner("nope"), Err(VfxError::UnknownField(_))));
+}
