@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::i18n::{Catalogue, Language};
+use crate::vfx::SLATE_KEY;
 
 #[test]
 fn every_key_of_vfx_is_in_both_catalogues() {
@@ -92,11 +93,12 @@ fn the_catalogue_holds_no_page_key_the_pages_do_not_use() {
     let used = page_keys();
     let de = Catalogue::new(Language::German).unwrap();
 
-    // The `ui.error.*` texts are named by `ServiceError::key`, not by a page.
+    // The `ui.error.*` texts are named by `ServiceError::key`, the slate's form by the
+    // session, not by a page.
     let pages = de
         .keys()
         .into_iter()
-        .filter(|k| k.starts_with(PAGE_PREFIX) && !k.starts_with(ERROR_PREFIX));
+        .filter(|k| k.starts_with(PAGE_PREFIX) && !k.starts_with(ERROR_PREFIX) && *k != SLATE_KEY);
     for key in pages {
         let built = used
             .iter()

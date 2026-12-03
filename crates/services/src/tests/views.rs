@@ -458,3 +458,27 @@ fn number_text() {
     assert_eq!(session.number_text(2.8), "2.8");
     assert_eq!(session.number_text(35.0), "35");
 }
+
+/// The slate's form comes from the catalogue of the language (owner, 03.12.2026), in every
+/// place that names a take: its view, the open points and the trash.
+#[test]
+fn a_slate_is_written_in_the_form_of_the_language() {
+    for (lang, form) in [("de", "12/4 T1"), ("en", "12/4 T1")] {
+        let dir = TempDir::new().unwrap();
+        let (mut session, day, take) = with_take(&dir);
+        session.set_prefs("dark", lang).unwrap();
+        assert_eq!(session.text(crate::vfx::SLATE_KEY), "%1/%2 T%3", "{lang}");
+
+        assert_eq!(session.take_view(take).unwrap().slate.label, form, "{lang}");
+        let open = session.open_view(day).unwrap();
+        let place = open
+            .items
+            .iter()
+            .find(|i| i.id == take)
+            .map(|i| i.place.as_str());
+        assert_eq!(place, Some(form), "{lang}");
+
+        session.delete(EntityKind::Take, take).unwrap();
+        assert_eq!(session.trash_view().items[0].label, form, "{lang}");
+    }
+}

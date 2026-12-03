@@ -41,6 +41,17 @@ impl Language {
     }
 }
 
+/// `form` with `%1`, `%2` … replaced by `args` in order: `fill("%1/%2", &["12", "4"])` is
+/// `12/4`.
+pub(crate) fn fill(form: &str, args: &[&str]) -> String {
+    let mut text = form.to_string();
+    for (i, arg) in args.iter().enumerate() {
+        text = text.replace(&format!("%{}", i + 1), arg);
+    }
+
+    text
+}
+
 /// The texts of one language.
 #[derive(Debug)]
 pub struct Catalogue {

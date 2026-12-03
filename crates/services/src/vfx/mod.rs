@@ -15,6 +15,8 @@ pub use companion_vfx::{
 pub use join::{JoinNotes, Offer, OfferKind};
 pub use parse::{entity_kind, field_kind, import_mode, level, step, trash_kind};
 pub use projects::{HomeView, ProjectItem, Resume};
+#[cfg(test)]
+pub(crate) use show::SLATE_KEY;
 pub(crate) use transfer::AutoCopy;
 pub use transfer::{Export, ImportMode, Imported, Merged};
 pub use trash::{Removed, SafetyCopy, TrashItem, TrashView};
