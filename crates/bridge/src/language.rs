@@ -1,5 +1,5 @@
-//! The language the user reads, shared by `Texts` and `Vfx`: `Texts.language` sets it,
-//! `Vfx` follows it before each call.
+//! The language the user reads, shared by `TextCatalogue` and `Vfx`: `TextCatalogue.language`
+//! sets it (through QML's `Texts.setLanguage`), `Vfx` follows it before each call.
 
 use std::sync::Mutex;
 

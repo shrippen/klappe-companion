@@ -12,11 +12,6 @@ ColumnLayout {
 
     property var filters: []
 
-    function tr(key) {
-        const language = Texts.language
-        return Texts.t(key)
-    }
-
     function load() {
         if (Vfx.ready) {
             list.filters = Data.parse(Vfx.filterList()) ?? []
@@ -42,7 +37,7 @@ ColumnLayout {
     NameDialog {
         id: naming
 
-        label: list.tr("ui.filter.name")
+        label: Texts.t("ui.filter.name")
         onChosen: name => {
             const id = Vfx.addFilter(name)
             if (id !== "") {
@@ -54,8 +49,8 @@ ColumnLayout {
     KanteEmptyState {
         visible: list.filters.length === 0
         Layout.fillWidth: true
-        title: list.tr("ui.filter.none")
-        text: list.tr("ui.filter.none_hint")
+        title: Texts.t("ui.filter.none")
+        text: Texts.t("ui.filter.none_hint")
     }
     Repeater {
         model: list.filters
@@ -87,7 +82,7 @@ ColumnLayout {
                     elide: Text.ElideRight
                     text: item.modelData.strengths.length > 0
                         ? item.modelData.strengths.join(" ")
-                        : list.tr("ui.filter.without_strength")
+                        : Texts.t("ui.filter.without_strength")
                     color: KanteStyle.mutedTextColor
                     font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
                 }
@@ -99,7 +94,7 @@ ColumnLayout {
         Layout.preferredHeight: KanteStyle.unit(52)
         size: KanteButton.Size.Large
         emphasis: KanteButton.Emphasis.Data
-        text: "+ " + list.tr("ui.filter.add")
+        text: "+ " + Texts.t("ui.filter.add")
         onClicked: {
             naming.name = ""
             naming.open()

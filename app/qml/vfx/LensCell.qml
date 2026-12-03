@@ -15,11 +15,6 @@ ColumnLayout {
 
     signal commit(var value)
 
-    function tr(key) {
-        const language = Texts.language
-        return Texts.t(key)
-    }
-
     spacing: KanteStyle.unit(4)
 
     Text {
@@ -34,13 +29,13 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: KanteStyle.unit(52)
         edge: cell.row.gap ? KanteStyle.warningColor : "transparent"
-        accessibleName: cell.tr("ui.lens.none")
+        accessibleName: Texts.t("ui.lens.none")
         onClicked: cell.Window.window.pageStack.push(Qt.resolvedUrl("LensListPage.qml"))
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
             x: KanteStyle.unit(12)
-            text: cell.tr("ui.lens.none") + "  ›"
+            text: Texts.t("ui.lens.none") + "  ›"
             color: KanteStyle.focusColor
             font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize)
         }

@@ -15,11 +15,6 @@ Item {
     property bool stale: true
     property var items: []
 
-    function tr(key) {
-        const language = Texts.language
-        return Texts.t(key)
-    }
-
     function refreshIfStale() {
         if (!pane.stale || !pane.active) {
             return
@@ -33,8 +28,8 @@ Item {
     KanteEmptyState {
         visible: pane.items.length === 0
         anchors.fill: parent
-        title: pane.tr("ui.open.none")
-        text: pane.tr("ui.open.none_hint")
+        title: Texts.t("ui.open.none")
+        text: Texts.t("ui.open.none_hint")
     }
     Flickable {
         visible: pane.items.length > 0
@@ -76,14 +71,14 @@ Item {
                         spacing: KanteStyle.unit(2)
 
                         Text {
-                            text: pane.tr("ui.kind." + item.modelData.kind) + " · " + item.modelData.place
+                            text: Texts.t("ui.kind." + item.modelData.kind) + " · " + item.modelData.place
                             color: KanteStyle.strongTextColor
                             font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.1)
                         }
                         Text {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            text: pane.tr("ui.open.missing") + " " + item.modelData.missing.join(", ")
+                            text: Texts.t("ui.open.missing") + " " + item.modelData.missing.join(", ")
                             color: KanteStyle.warningColor
                             font: KanteStyle.defaultFont
                         }

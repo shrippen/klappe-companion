@@ -12,11 +12,6 @@ ColumnLayout {
 
     property var lenses: []
 
-    function tr(key) {
-        const language = Texts.language
-        return Texts.t(key)
-    }
-
     function load() {
         if (Vfx.ready) {
             list.lenses = Data.parse(Vfx.lensList()) ?? []
@@ -42,7 +37,7 @@ ColumnLayout {
     NameDialog {
         id: naming
 
-        label: list.tr("ui.lens.name")
+        label: Texts.t("ui.lens.name")
         onChosen: name => {
             const id = Vfx.addLens(name)
             if (id !== "") {
@@ -54,8 +49,8 @@ ColumnLayout {
     KanteEmptyState {
         visible: list.lenses.length === 0
         Layout.fillWidth: true
-        title: list.tr("ui.lens.none")
-        text: list.tr("ui.lens.none_hint")
+        title: Texts.t("ui.lens.none")
+        text: Texts.t("ui.lens.none_hint")
     }
     Repeater {
         model: list.lenses
@@ -84,7 +79,7 @@ ColumnLayout {
                 }
                 Text {
                     text: item.modelData.focal_mm !== null
-                        ? Data.fill(list.tr("ui.lens.summary"), [Data.show(item.modelData.focal_mm, Texts.language), item.modelData.optics_text])
+                        ? Data.fill(Texts.t("ui.lens.summary"), [Data.show(item.modelData.focal_mm, Texts.language), item.modelData.optics_text])
                         : item.modelData.optics_text
                     color: KanteStyle.mutedTextColor
                     font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
@@ -97,7 +92,7 @@ ColumnLayout {
         Layout.preferredHeight: KanteStyle.unit(52)
         size: KanteButton.Size.Large
         emphasis: KanteButton.Emphasis.Data
-        text: "+ " + list.tr("ui.lens.add")
+        text: "+ " + Texts.t("ui.lens.add")
         onClicked: {
             naming.name = ""
             naming.open()

@@ -17,11 +17,6 @@ Item {
     property var view: null
     readonly property string splatId: start.shownSplat
 
-    function tr(key) {
-        const language = Texts.language
-        return Texts.t(key)
-    }
-
     function refreshIfStale() {
         if (!pane.stale || !pane.active) {
             return
@@ -138,7 +133,7 @@ Item {
                         anchors.margins: KanteStyle.unit(12)
 
                         Text {
-                            text: pane.tr("ui.splat.one")
+                            text: Texts.t("ui.splat.one")
                             color: KanteStyle.mutedTextColor
                             font: KanteStyle.labelFont()
                         }
@@ -156,7 +151,7 @@ Item {
                     Layout.fillWidth: true
                     owner: pane.splatId
                     row: ({
-                        label: pane.tr("ui.time"),
+                        label: Texts.t("ui.time"),
                         value: pane.view ? pane.view.time : null,
                         default_date: pane.view ? pane.view.default_date : ""
                     })
@@ -169,19 +164,19 @@ Item {
                     TextCell {
                         Layout.fillWidth: true
                         owner: pane.splatId
-                        row: ({ label: pane.tr("ui.splat.room"), value: pane.view ? pane.view.room : "" })
+                        row: ({ label: Texts.t("ui.splat.room"), value: pane.view ? pane.view.room : "" })
                         onCommit: (value, owner) => Vfx.setSplatRoom(owner, value ?? "")
                     }
                     TextCell {
                         Layout.fillWidth: true
                         owner: pane.splatId
-                        row: ({ label: pane.tr("ui.splat.light"), value: pane.view ? pane.view.light : "" })
+                        row: ({ label: Texts.t("ui.splat.light"), value: pane.view ? pane.view.light : "" })
                         onCommit: (value, owner) => Vfx.setSplatLight(owner, value ?? "")
                     }
                 }
                 Text {
                     Layout.topMargin: KanteStyle.unit(4)
-                    text: pane.tr("ui.splat.reminders")
+                    text: Texts.t("ui.splat.reminders")
                     color: KanteStyle.mutedTextColor
                     font: KanteStyle.labelFont()
                 }
@@ -203,7 +198,7 @@ Item {
                 Layout.preferredHeight: KanteStyle.unit(56)
                 size: KanteButton.Size.Large
                 emphasis: KanteButton.Emphasis.Primary
-                text: pane.tr("ui.splat.new")
+                text: Texts.t("ui.splat.new")
                 onClicked: pane.addSplat()
             }
         }
@@ -212,13 +207,13 @@ Item {
     KanteEmptyState {
         visible: pane.view === null
         anchors.fill: parent
-        title: pane.tr("ui.splat.none")
-        text: pane.tr("ui.splat.none_hint")
+        title: Texts.t("ui.splat.none")
+        text: Texts.t("ui.splat.none_hint")
 
         KanteButton {
             size: KanteButton.Size.Large
             emphasis: KanteButton.Emphasis.Primary
-            text: pane.tr("ui.splat.new")
+            text: Texts.t("ui.splat.new")
             onClicked: pane.addSplat()
         }
     }

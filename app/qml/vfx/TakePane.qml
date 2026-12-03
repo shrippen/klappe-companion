@@ -30,11 +30,6 @@ Item {
     })
     readonly property var groups: [checks, lens, choices, numbers, texts]
 
-    function tr(key) {
-        const language = Texts.language
-        return Texts.t(key)
-    }
-
     function refreshIfStale() {
         if (!pane.stale || !pane.active) {
             return
@@ -132,7 +127,7 @@ Item {
     NameDialog {
         id: slateDialog
 
-        label: pane.tr("ui.slate.picture")
+        label: Texts.t("ui.slate.picture")
         allowed: "picture"
         onChosen: name => {
             const s = pane.view.slate
@@ -142,7 +137,7 @@ Item {
     TimeDialog {
         id: timeDialog
 
-        row: ({ label: pane.tr("ui.time"), value: pane.view ? pane.view.time : null })
+        row: ({ label: Texts.t("ui.time"), value: pane.view ? pane.view.time : null })
         owner: pane.view ? pane.view.id : ""
         onChanged: (value, owner) => {
             if (value) {
@@ -211,7 +206,7 @@ Item {
                     }
 
                     Figure {
-                        label: pane.tr("ui.slate.picture")
+                        label: Texts.t("ui.slate.picture")
                         value: pane.view ? pane.view.slate.picture : ""
                         onTapped: {
                             slateDialog.name = pane.view.slate.picture
@@ -219,7 +214,7 @@ Item {
                         }
                     }
                     Figure {
-                        label: pane.tr("ui.slate.setup")
+                        label: Texts.t("ui.slate.setup")
                         value: pane.view ? pane.view.slate.setup : ""
                         onTapped: setupDialog.openWith(pane.view.slate.setup)
                     }
@@ -229,7 +224,7 @@ Item {
 
                         Text {
                             Layout.alignment: Qt.AlignHCenter
-                            text: pane.tr("ui.slate.take")
+                            text: Texts.t("ui.slate.take")
                             color: KanteStyle.mutedTextColor
                             font: KanteStyle.labelFont()
                         }
@@ -241,7 +236,7 @@ Item {
                                 implicitWidth: KanteStyle.unit(48)
                                 implicitHeight: KanteStyle.unit(48)
                                 color: KanteStyle.tint1Color
-                                accessibleName: pane.tr("ui.take.down")
+                                accessibleName: Texts.t("ui.take.down")
                                 tappable: pane.view !== null && pane.view.slate.take > 1
                                 onClicked: pane.stepTake(-1)
 
@@ -263,7 +258,7 @@ Item {
                                 implicitWidth: KanteStyle.unit(48)
                                 implicitHeight: KanteStyle.unit(48)
                                 color: KanteStyle.tint1Color
-                                accessibleName: pane.tr("ui.take.up")
+                                accessibleName: Texts.t("ui.take.up")
                                 onClicked: pane.stepTake(1)
 
                                 Text {
@@ -291,7 +286,7 @@ Item {
                 implicitHeight: KanteStyle.unit(48)
                 implicitWidth: timeText.implicitWidth + KanteStyle.unit(20)
                 color: KanteStyle.tint1Color
-                accessibleName: pane.tr("ui.time")
+                accessibleName: Texts.t("ui.time")
                 onClicked: timeDialog.open()
 
                 Text {
@@ -299,7 +294,7 @@ Item {
 
                     anchors.centerIn: parent
                     text: pane.view
-                        ? Data.dayMonth(Data.dateOf(pane.view.time), pane.tr("ui.date.day_month")) + " " + Data.clock(pane.view.time)
+                        ? Data.dayMonth(Data.dateOf(pane.view.time), Texts.t("ui.date.day_month")) + " " + Data.clock(pane.view.time)
                         : ""
                     color: KanteStyle.focusColor
                     font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
@@ -309,16 +304,16 @@ Item {
                 Layout.fillWidth: true
                 elide: Text.ElideRight
                 text: pane.view && pane.view.previous
-                    ? pane.tr("ui.take.like").replace("%1", pane.previousNumber())
-                    : pane.tr("ui.take.first")
+                    ? Texts.t("ui.take.like").replace("%1", pane.previousNumber())
+                    : Texts.t("ui.take.first")
                 color: KanteStyle.mutedTextColor
                 font: KanteStyle.labelFont()
             }
             Text {
                 visible: pane.view !== null && pane.view.previous !== null
                 text: pane.changedCount === 0
-                    ? pane.tr("ui.take.unchanged")
-                    : pane.tr("ui.take.changed").replace("%1", pane.changedCount)
+                    ? Texts.t("ui.take.unchanged")
+                    : Texts.t("ui.take.changed").replace("%1", pane.changedCount)
                 color: KanteStyle.focusColor
                 font: KanteStyle.labelFont()
             }
@@ -416,7 +411,7 @@ Item {
             KanteButton {
                 Layout.preferredWidth: parent.width * 0.54
                 Layout.preferredHeight: KanteStyle.unit(56)
-                text: pane.tr("ui.setup.new")
+                text: Texts.t("ui.setup.new")
                 onClicked: pane.sheetOpen = true
             }
             KanteButton {
@@ -424,7 +419,7 @@ Item {
                 Layout.preferredHeight: KanteStyle.unit(56)
                 size: KanteButton.Size.Large
                 emphasis: KanteButton.Emphasis.Primary
-                text: pane.tr("ui.take.next")
+                text: Texts.t("ui.take.next")
                 onClicked: pane.nextTake()
             }
         }
@@ -434,13 +429,13 @@ Item {
     KanteEmptyState {
         visible: pane.view === null && !pane.sheetOpen
         anchors.fill: parent
-        title: pane.tr("ui.take.none")
-        text: pane.tr("ui.take.none_hint")
+        title: Texts.t("ui.take.none")
+        text: Texts.t("ui.take.none_hint")
 
         KanteButton {
             size: KanteButton.Size.Large
             emphasis: KanteButton.Emphasis.Primary
-            text: pane.tr("ui.setup.new")
+            text: Texts.t("ui.setup.new")
             onClicked: pane.sheetOpen = true
         }
     }
@@ -463,7 +458,7 @@ Item {
             setupDialog.open()
         }
 
-        label: pane.tr("ui.slate.setup")
+        label: Texts.t("ui.slate.setup")
         allowed: "digits"
         onChosen: name => {
             const s = pane.view.slate

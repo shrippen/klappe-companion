@@ -27,11 +27,6 @@ CutButton {
 
     signal commit(var value, string owner)
 
-    function tr(key) {
-        const language = Texts.language
-        return Texts.t(key)
-    }
-
     function save() {
         saveTimer.stop()
         const owner = cell.editOwner !== "" ? cell.editOwner : cell.owner
@@ -88,7 +83,7 @@ CutButton {
                 implicitWidth: KanteStyle.unit(48)
                 implicitHeight: KanteStyle.unit(48)
                 color: KanteStyle.tint1Color
-                accessibleName: cell.tr("ui.time.day_before")
+                accessibleName: Texts.t("ui.time.day_before")
                 onClicked: cell.step(-1)
 
                 Text {
@@ -101,7 +96,7 @@ CutButton {
             Text {
                 Layout.preferredWidth: KanteStyle.unit(64)
                 horizontalAlignment: Text.AlignHCenter
-                text: Data.dayMonth(cell.date, cell.tr("ui.date.day_month"))
+                text: Data.dayMonth(cell.date, Texts.t("ui.date.day_month"))
                 color: KanteStyle.focusColor
                 font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
             }
@@ -109,7 +104,7 @@ CutButton {
                 implicitWidth: KanteStyle.unit(48)
                 implicitHeight: KanteStyle.unit(48)
                 color: KanteStyle.tint1Color
-                accessibleName: cell.tr("ui.time.day_after")
+                accessibleName: Texts.t("ui.time.day_after")
                 onClicked: cell.step(1)
 
                 Text {
@@ -152,7 +147,7 @@ CutButton {
                 Layout.alignment: Qt.AlignVCenter
                 size: KanteButton.Size.Large
                 emphasis: KanteButton.Emphasis.Quiet
-                text: cell.tr("ui.now")
+                text: Texts.t("ui.now")
                 onClicked: cell.commit("now", cell.owner)
             }
         }

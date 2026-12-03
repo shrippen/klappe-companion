@@ -19,7 +19,7 @@ KanteDialog {
     size: KanteDialog.Size.Large
     title: cell.row.label ?? ""
     standardButtons: QQC2.Dialog.Ok
-    acceptText: { Texts.language; return Texts.t("ui.done") }
+    acceptText: Texts.t("ui.done")
 
     TimeCell {
         id: cell

@@ -17,10 +17,10 @@ KanteDialog {
     modal: true
     destructive: true
     size: KanteDialog.Size.Small
-    title: { Texts.language; return dialog.heading !== "" ? dialog.heading : Texts.t("ui.delete") }
+    title: dialog.heading !== "" ? dialog.heading : Texts.t("ui.delete")
     standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
-    acceptText: { Texts.language; return dialog.heading !== "" ? dialog.heading : Texts.t("ui.delete") }
-    rejectText: { Texts.language; return Texts.t("ui.cancel") }
+    acceptText: dialog.heading !== "" ? dialog.heading : Texts.t("ui.delete")
+    rejectText: Texts.t("ui.cancel")
 
     QQC2.Label {
         width: parent.width

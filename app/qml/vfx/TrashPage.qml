@@ -14,7 +14,7 @@ VfxPage {
     // The note after a merge of a safety copy: done, and which fields a key clash switched off.
     property string note: ""
 
-    title: tr("ui.trash")
+    title: Texts.t("ui.trash")
 
     onReload: {
         const view = Data.parse(Vfx.trashView()) ?? { items: [], copies: [] }
@@ -24,16 +24,16 @@ VfxPage {
 
     // "Take · Mythos · DT05" and when it was deleted.
     function details(item) {
-        const place = [page.tr("ui.trash.kind." + item.kind), item.project, item.day ?? ""]
+        const place = [Texts.t("ui.trash.kind." + item.kind), item.project, item.day ?? ""]
         return place.filter(t => t !== "").join(" · ") + " · " + Data.dateOf(item.deleted) + " " + Data.clock(item.deleted)
     }
 
     function mergeNote(result) {
         if (result === null) {
-            return page.tr("ui.import.failed")
+            return Texts.t("ui.import.failed")
         }
-        const done = page.tr("ui.import.done")
-        return result.off.length === 0 ? done : done + " " + page.tr("ui.import.off") + " " + result.off.join(", ")
+        const done = Texts.t("ui.import.done")
+        return result.off.length === 0 ? done : done + " " + Texts.t("ui.import.off") + " " + result.off.join(", ")
     }
 
     ColumnLayout {
@@ -41,7 +41,7 @@ VfxPage {
 
         Text {
             Layout.fillWidth: true
-            text: page.tr("ui.trash.hint")
+            text: Texts.t("ui.trash.hint")
             color: KanteStyle.mutedTextColor
             font: KanteStyle.defaultFont
             wrapMode: Text.Wrap
@@ -49,8 +49,8 @@ VfxPage {
         KanteEmptyState {
             visible: page.items.length === 0
             Layout.fillWidth: true
-            title: page.tr("ui.trash.none")
-            text: page.tr("ui.trash.none_hint")
+            title: Texts.t("ui.trash.none")
+            text: Texts.t("ui.trash.none_hint")
         }
         Repeater {
             model: page.items
@@ -94,7 +94,7 @@ VfxPage {
                     }
                     KanteButton {
                         Layout.alignment: Qt.AlignVCenter
-                        text: page.tr("ui.trash.restore")
+                        text: Texts.t("ui.trash.restore")
                         onClicked: Vfx.restore(entry.modelData.project_id, entry.modelData.kind, entry.modelData.key)
                     }
                 }
@@ -104,14 +104,14 @@ VfxPage {
             visible: page.copies.length > 0
             Layout.fillWidth: true
             Layout.topMargin: KanteStyle.unit(12)
-            text: page.tr("ui.trash.copies")
+            text: Texts.t("ui.trash.copies")
             color: KanteStyle.strongTextColor
             font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.1)
         }
         Text {
             visible: page.copies.length > 0
             Layout.fillWidth: true
-            text: page.tr("ui.trash.copies_hint")
+            text: Texts.t("ui.trash.copies_hint")
             color: KanteStyle.mutedTextColor
             font: KanteStyle.defaultFont
             wrapMode: Text.Wrap
@@ -153,7 +153,7 @@ VfxPage {
                     }
                     KanteButton {
                         Layout.alignment: Qt.AlignVCenter
-                        text: page.tr("ui.trash.merge")
+                        text: Texts.t("ui.trash.merge")
                         onClicked: page.note = page.mergeNote(Data.parse(Vfx.mergeCopy(copy.modelData.name)))
                     }
                 }

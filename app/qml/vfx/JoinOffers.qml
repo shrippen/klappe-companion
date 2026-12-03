@@ -32,15 +32,10 @@ ColumnLayout {
     // Something was joined: the offers are read again by whoever holds them.
     signal joined()
 
-    function tr(key) {
-        const language = Texts.language
-        return Texts.t(key)
-    }
-
     // Asks about two entries, by id and name.
     function ask(first, second, firstName, secondName, project) {
         root.pending = { first: first, second: second, project: project }
-        confirm.question = Data.fill(root.tr("ui.join.ask"), [firstName, secondName])
+        confirm.question = Data.fill(Texts.t("ui.join.ask"), [firstName, secondName])
         confirm.open()
     }
 
@@ -48,21 +43,21 @@ ColumnLayout {
         const pair = root.pending
         if (root.kind === "project") {
             const result = Data.parse(Vfx.joinProjects(pair.first, pair.second))
-            root.note = result ? root.notes(result) : root.tr("ui.join.failed")
+            root.note = result ? root.notes(result) : Texts.t("ui.join.failed")
         } else {
-            root.note = Vfx.joinDays(pair.project, pair.first, pair.second) ? root.tr("ui.join.done") : root.tr("ui.join.failed")
+            root.note = Vfx.joinDays(pair.project, pair.first, pair.second) ? Texts.t("ui.join.done") : Texts.t("ui.join.failed")
         }
         root.joined()
     }
 
     // What joining left apart, after "Zusammengelegt."
     function notes(result) {
-        let text = root.tr("ui.join.done")
+        let text = Texts.t("ui.join.done")
         if (result.off.length > 0) {
-            text += " " + root.tr("ui.join.off") + " " + result.off.join(", ")
+            text += " " + Texts.t("ui.join.off") + " " + result.off.join(", ")
         }
         if (result.lenses.length > 0) {
-            text += " " + root.tr("ui.join.lenses") + " " + result.lenses.join(", ")
+            text += " " + Texts.t("ui.join.lenses") + " " + result.lenses.join(", ")
         }
         return text
     }
@@ -73,7 +68,7 @@ ColumnLayout {
     ConfirmDialog {
         id: confirm
 
-        heading: root.tr("ui.join")
+        heading: Texts.t("ui.join")
         onAccepted: root.run()
     }
 
@@ -84,10 +79,10 @@ ColumnLayout {
         anchors.centerIn: parent
         modal: true
         size: KanteDialog.Size.Small
-        title: root.tr("ui.join.pick")
+        title: Texts.t("ui.join.pick")
         standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
-        acceptText: root.tr("ui.join")
-        rejectText: root.tr("ui.cancel")
+        acceptText: Texts.t("ui.join")
+        rejectText: Texts.t("ui.cancel")
         acceptEnabled: firstBox.currentIndex !== secondBox.currentIndex
         onAccepted: {
             const a = root.candidates[firstBox.currentIndex]
@@ -108,7 +103,7 @@ ColumnLayout {
                 currentIndex: 0
             }
             QQC2.Label {
-                text: root.tr("ui.join.with")
+                text: Texts.t("ui.join.with")
                 color: KanteStyle.mutedTextColor
             }
             KanteComboBox {
@@ -132,7 +127,7 @@ ColumnLayout {
             Layout.preferredHeight: KanteStyle.unit(52)
             size: KanteButton.Size.Large
             emphasis: KanteButton.Emphasis.Quiet
-            text: Data.fill(root.tr("ui.join.offer"), [modelData.name])
+            text: Data.fill(Texts.t("ui.join.offer"), [modelData.name])
             onClicked: root.ask(modelData.older, modelData.younger, modelData.name, modelData.name, modelData.project)
         }
     }
@@ -142,7 +137,7 @@ ColumnLayout {
         Layout.preferredHeight: KanteStyle.unit(52)
         size: KanteButton.Size.Large
         emphasis: KanteButton.Emphasis.Quiet
-        text: root.tr(root.kind === "project" ? "ui.join.projects" : "ui.join.days")
+        text: Texts.t(root.kind === "project" ? "ui.join.projects" : "ui.join.days")
         onClicked: picker.open()
     }
     QQC2.Label {

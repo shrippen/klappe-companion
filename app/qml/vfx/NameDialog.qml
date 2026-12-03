@@ -21,8 +21,8 @@ KanteDialog {
     size: KanteDialog.Size.Small
     title: label
     standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
-    acceptText: { Texts.language; return Texts.t("ui.ok") }
-    rejectText: { Texts.language; return Texts.t("ui.cancel") }
+    acceptText: Texts.t("ui.ok")
+    rejectText: Texts.t("ui.cancel")
     acceptEnabled: field.text.trim() !== ""
     onAccepted: dialog.chosen(field.text.trim())
     onAboutToShow: field.forceActiveFocus()

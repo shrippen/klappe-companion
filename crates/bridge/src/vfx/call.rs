@@ -77,7 +77,7 @@ pub(super) fn uuid(text: &QString) -> Outcome<Uuid> {
 }
 
 impl Vfx {
-    /// Runs `work` on the session with the language of `Texts`. A failure gives `None`; its
+    /// Runs `work` on the session with the language of `TextCatalogue`. A failure gives `None`; its
     /// English detail goes to `detail` (for the log) and, for a command, the key of its text to
     /// `error` (see `next_error`).
     pub(super) fn attempt<T>(
@@ -194,7 +194,7 @@ impl Vfx {
     }
 }
 
-/// Switches the session's catalogue when `Texts` changed the language.
+/// Switches the session's catalogue when `TextCatalogue` changed the language.
 fn follow(
     session: &mut Session,
     seen: &mut Option<companion_services::Language>,

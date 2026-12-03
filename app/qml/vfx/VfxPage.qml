@@ -31,7 +31,7 @@ Kirigami.ScrollablePage {
                 implicitWidth: KanteStyle.unit(48)
                 Layout.fillHeight: true
                 color: "transparent"
-                accessibleName: page.tr("ui.back")
+                accessibleName: Texts.t("ui.back")
                 onClicked: page.Kirigami.PageStack.pop()
 
                 Text {
@@ -54,12 +54,6 @@ Kirigami.ScrollablePage {
     // Shallow: a page sliding in is not swept (NF-08, 2.2 s -> 0.62 s on the Pixel 4).
     property Item kanteScope: KanteScope { target: page; shallow: true }
     background: Rectangle { color: KanteStyle.backgroundColor }
-
-    // The catalogue's text; follows the language.
-    function tr(key) {
-        const language = Texts.language
-        return Texts.t(key)
-    }
 
     // Another page above this one: a kept one if there is (PageCache), else made from its file.
     function push(name, props) {

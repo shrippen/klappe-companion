@@ -18,11 +18,6 @@ Item {
     // The finished ZIP of the day, "" until one was made; a change of the data makes it stale.
     property string path: ""
 
-    function tr(key) {
-        const language = Texts.language
-        return Texts.t(key)
-    }
-
     function refreshIfStale() {
         if (!pane.stale || !pane.active) {
             return
@@ -64,8 +59,8 @@ Item {
                 Layout.fillWidth: true
                 kind: KanteCallout.Kind.Warn
                 autoHide: false
-                title: pane.tr("ui.export.gaps")
-                text: pane.tr("ui.export.gaps_hint")
+                title: Texts.t("ui.export.gaps")
+                text: Texts.t("ui.export.gaps_hint")
             }
             Repeater {
                 model: pane.gaps
@@ -111,7 +106,7 @@ Item {
                 Layout.fillWidth: true
                 kind: KanteCallout.Kind.Ok
                 autoHide: false
-                text: pane.tr("ui.export.complete")
+                text: Texts.t("ui.export.complete")
             }
             Text {
                 visible: pane.path !== ""
@@ -125,7 +120,7 @@ Item {
                 fileName: pane.path !== "" ? Data.baseName(pane.path) : pane.start.shownDay + ".zip"
                 mime: "application/zip"
                 make: pane.make
-                shareText: pane.tr("ui.export.share")
+                shareText: Texts.t("ui.export.share")
             }
         }
     }
