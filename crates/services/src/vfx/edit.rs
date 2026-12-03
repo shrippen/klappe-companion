@@ -57,34 +57,6 @@ fn clock(text: &str) -> Result<Time, ServiceError> {
         .map_err(|_| VfxError::Time(text.to_string()).into())
 }
 
-/// The offset the times of a day are read in: the one its first take was made in (the clock may
-/// read another one by now), else the offset of `now`.
-fn day_offset(sheet: &Sheet, day: Uuid, now: Stamp) -> Offset {
-    sheet
-        .takes_of(day)
-        .next()
-        .map_or(now, |t| t.time.v)
-        .offset()
-}
-
-/// The offset a time typed for this entity is read in: that of its shooting day.
-fn entity_offset(
-    sheet: &Sheet,
-    kind: EntityKind,
-    id: Uuid,
-    now: Stamp,
-) -> Result<Offset, ServiceError> {
-    let day = match kind {
-        EntityKind::Take => sheet.take(id)?.day_id,
-        EntityKind::Splat => sheet.splat(id)?.day_id,
-        EntityKind::Setup => sheet.setup(id)?.day_id,
-        EntityKind::Day => id,
-        EntityKind::Lens | EntityKind::Filter => return Ok(now.offset()),
-    };
-
-    Ok(day_offset(sheet, day, now))
-}
-
 /// A page's value for a field; a time field also takes a time with its date and `now` (see `stamp`).
 fn time_value(
     sheet: &Sheet,
@@ -101,7 +73,7 @@ fn time_value(
 
     match value.as_str() {
         Some(text) if is_time && !text.is_empty() => {
-            let at = stamp(text, entity_offset(sheet, kind, id, now.stamp)?, now.stamp)?;
+            let at = stamp(text, sheet.offset_of(kind, id, now.stamp)?, now.stamp)?;
 
             Ok(Value::String(at.to_string()))
         }
@@ -109,8 +81,7 @@ fn time_value(
     }
 }
 
-/// Writes the answers of a new setup into the take just made: a take field to the take, a
-/// field of the level Neue Einstellung to the setup's answers.
+/// Writes the answers of a new setup into the take just made, each where `vfx` puts it.
 fn put_answers(
     sheet: &mut Sheet,
     take: Uuid,
@@ -123,19 +94,7 @@ fn put_answers(
 
     for (name, value) in answers {
         let field = FieldId::new(name);
-        let level = sheet
-            .template
-            .field(&field)
-            .map(|f| f.level)
-            .ok_or_else(|| VfxError::UnknownField(name.clone()))?;
-        let (kind, owner) = match level {
-            Level::Take => (EntityKind::Take, take),
-            Level::NewSetup => {
-                let setup = sheet.answers_of(sheet.take(take)?);
-                (EntityKind::Setup, setup.map_or(take, |s| s.id))
-            }
-            _ => return Err(ServiceError::BadEdit(name.clone())),
-        };
+        let (kind, owner) = sheet.answer_owner(take, &field)?;
         let value = time_value(sheet, kind, owner, &field, value, now)?;
         sheet.set_value(kind, owner, &field, &value, now)?;
     }
@@ -199,11 +158,7 @@ impl Session {
         let slate = Slate::from_input(picture, setup, 1)?;
 
         self.edit(|sheet, now| {
-            // The first take only: a later one is a new setup or the next take.
-            if sheet.takes_of(day).next().is_some() {
-                return Err(ServiceError::BadEdit("the day has takes".into()));
-            }
-            let id = sheet.add_take(day, slate, now)?;
+            let id = sheet.add_first_take(day, slate, now)?;
             put_answers(sheet, id, answers, now)?;
 
             Ok(id)
@@ -225,27 +180,15 @@ impl Session {
     /// The take's time, with its date: see `stamp`.
     pub fn set_time(&mut self, take: Uuid, time: &str) -> Result<(), ServiceError> {
         self.edit(|sheet, now| {
-            let time = stamp(
-                time,
-                entity_offset(sheet, EntityKind::Take, take, now.stamp)?,
-                now.stamp,
-            )?;
+            let offset = sheet.offset_of(EntityKind::Take, take, now.stamp)?;
+            let time = stamp(time, offset, now.stamp)?;
 
             Ok(sheet.set_take_time(take, time, now)?)
         })
     }
 
     pub fn add_splat(&mut self, day: Uuid) -> Result<Uuid, ServiceError> {
-        self.edit(|sheet, now| {
-            let id = sheet.add_splat(day, now)?;
-            let edit = SplatEdit {
-                time: Some(Some(now.stamp)),
-                ..SplatEdit::default()
-            };
-            sheet.edit_splat(id, edit, now)?;
-
-            Ok(id)
-        })
+        self.edit(|sheet, now| Ok(sheet.add_splat(day, now)?))
     }
 
     pub fn set_splat_room(&mut self, splat: Uuid, room: &str) -> Result<(), ServiceError> {
@@ -273,7 +216,7 @@ impl Session {
             let time = match time.is_empty() {
                 true => None,
                 false => {
-                    let offset = entity_offset(sheet, EntityKind::Splat, splat, now.stamp)?;
+                    let offset = sheet.offset_of(EntityKind::Splat, splat, now.stamp)?;
                     Some(stamp(time, offset, now.stamp)?)
                 }
             };
