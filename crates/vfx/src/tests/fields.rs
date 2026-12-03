@@ -211,3 +211,20 @@ fn the_distometer_reminder_stands_in_the_order_of_6_2() {
     let open = fx.sheet.gaps(Target::Splat(splat)).unwrap();
     assert!(open.iter().any(|g| g.field == Some(id("splat_distometer"))));
 }
+
+/// `Kind::ALL` is the one list of kinds: each once, its key the catalogue's `vfx.kind.<name>`,
+/// its name the stored `type`.
+#[test]
+fn every_kind_is_listed_once_with_its_key_and_stored_name() {
+    let names: Vec<&str> = Kind::ALL.iter().map(Kind::name).collect();
+    assert_eq!(
+        names,
+        ["check", "yes_no", "text", "number", "choice", "lens", "filter", "time"]
+    );
+
+    for kind in Kind::ALL {
+        assert_eq!(kind.key(), format!("vfx.kind.{}", kind.name()));
+        let stored = serde_json::to_value(&kind).unwrap();
+        assert_eq!(stored["type"], kind.name());
+    }
+}

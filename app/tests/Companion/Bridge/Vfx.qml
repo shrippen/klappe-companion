@@ -14,6 +14,8 @@ QtObject {
     // A day without takes: the take view of StartPage has its head, empty state and tabs.
     property string dayListJson: "[]"
     property string dayViewJson: "null"
+    // The field page: no field.
+    property string fieldViewJson: "null"
 
     function open(dataDir, outboxDir) { return true }
 
@@ -30,5 +32,6 @@ QtObject {
     function settingsView() { return "null" }
     function numberText(number) { return JSON.stringify(String(number)) }
     function templateView() { return "null" }
+    function fieldView(id) { return fieldViewJson }
     function setPrefs(theme, language) { return false }
 }

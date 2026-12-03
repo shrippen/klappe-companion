@@ -40,6 +40,13 @@ fn names_from_a_page_become_types() {
 }
 
 #[test]
+fn every_kind_is_read_back_by_its_name() {
+    for kind in Kind::ALL {
+        assert_eq!(field_kind(kind.name()).unwrap(), kind);
+    }
+}
+
+#[test]
 fn an_unknown_name_is_an_error_not_a_default() {
     assert!(matches!(
         entity_kind("run"),

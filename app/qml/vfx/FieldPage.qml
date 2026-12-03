@@ -17,7 +17,7 @@ VfxPage {
     readonly property bool number: view !== null && view.kind.name === "number"
     readonly property bool suggests: view !== null && (view.kind.name === "number" || view.kind.name === "text")
     readonly property bool choice: view !== null && view.kind.name === "choice"
-    readonly property var kinds: Data.KIND_NAMES.map(name => ({ value: name, text: Texts.t("vfx.kind." + name) }))
+    readonly property var kinds: view ? view.kinds : []
     readonly property var conditions: view ? view.condition_choices : []
 
     title: view ? view.label : ""

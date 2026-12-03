@@ -265,6 +265,14 @@ fn the_template_and_field_views_name_everything() {
         .iter()
         .any(|c| c.value == "osmo" && c.text == "Osmo lief"));
     assert!(detail.condition_choices.iter().all(|c| c.value != "height"));
+    assert_eq!(detail.kinds.len(), Kind::ALL.len());
+    assert_eq!(
+        (
+            detail.kinds[0].value.as_str(),
+            detail.kinds[0].text.as_str()
+        ),
+        ("check", "Haken")
+    );
     assert!(session.field_view("nope").is_err());
 }
 
@@ -378,7 +386,7 @@ fn focus_is_one_row_and_numbers_come_with_chips_in_the_language() {
 #[test]
 fn a_slate_is_stored_in_capitals_and_without_leading_zero() {
     let dir = TempDir::new().unwrap();
-    let (mut session, _, take) = with_take(&dir);
+    let (mut session, day, take) = with_take(&dir);
 
     session.set_slate(take, "12a", "04", 2).unwrap();
 
@@ -387,6 +395,9 @@ fn a_slate_is_stored_in_capitals_and_without_leading_zero() {
         (view.slate.picture.as_str(), view.slate.setup.as_str()),
         ("12A", "4")
     );
+    // The take list and the start page's tab show the label as it is.
+    let rows = session.day_view(day).unwrap().takes;
+    assert_eq!(rows[0].slate.label, "12A/4 T2");
     assert!(session.set_slate(take, "12", "4A", 2).is_err());
 }
 

@@ -195,9 +195,8 @@ pub struct Slate {
 }
 
 impl Slate {
-    /// `12/4 T3`: picture, setup and take as the trash and the list of open points name a
-    /// take. The pages write the same form from the catalogue key `ui.slate`; a test in
-    /// `services` holds the two equal.
+    /// `12/4 T3`: picture, setup and take as the pages, the trash and the list of open points
+    /// name a take.
     pub fn label(&self) -> String {
         format!("{}/{} T{}", self.picture, self.setup, self.take)
     }

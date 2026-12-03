@@ -79,7 +79,7 @@ pub struct ChoiceOption {
     pub label: Label,
 }
 
-/// How a field is asked and what it holds.
+/// How a field is asked and what it holds. A new kind goes into `Kind::ALL` too.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Kind {
@@ -94,6 +94,21 @@ pub enum Kind {
 }
 
 impl Kind {
+    /// Every kind, in the order a field's kind is offered; number and choice empty. Names
+    /// are read back and catalogue keys checked through this list.
+    pub const ALL: [Kind; 8] = [
+        Kind::Check,
+        Kind::YesNo,
+        Kind::Text,
+        Kind::Number { unit: None },
+        Kind::Choice {
+            options: Vec::new(),
+        },
+        Kind::Lens,
+        Kind::Filter,
+        Kind::Time,
+    ];
+
     pub fn key(&self) -> &'static str {
         match self {
             Kind::Check => "vfx.kind.check",

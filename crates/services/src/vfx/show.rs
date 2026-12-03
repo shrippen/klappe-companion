@@ -31,6 +31,7 @@ fn slate_view(slate: &Slate) -> SlateView {
         picture: slate.picture.clone(),
         setup: slate.setup.clone(),
         take: slate.take,
+        label: slate.label(),
     }
 }
 
@@ -434,6 +435,17 @@ impl Session {
         }
     }
 
+    /// Every kind as a choice: `check` with "Haken", ...
+    fn kind_choices(&self) -> Vec<OptionView> {
+        Kind::ALL
+            .iter()
+            .map(|k| OptionView {
+                value: k.name().to_string(),
+                text: self.text(k.key()).to_string(),
+            })
+            .collect()
+    }
+
     /// The names of the fields with these ids, for a message.
     pub(crate) fn field_labels(&self, ids: &[String]) -> Vec<String> {
         let template = &self.sheet().template;
@@ -504,6 +516,7 @@ impl Session {
             required: field.required,
             condition: template.condition_of(field).map(|c| c.0.clone()),
             condition_choices,
+            kinds: self.kind_choices(),
             export_key: field.export_key.clone(),
             suggestions: self.suggestion_views(field),
         })
