@@ -405,11 +405,7 @@ impl Session {
         for open in sheet.open(day)? {
             let (kind, id, place) = match open.target {
                 Target::Day(id) => (EntityKind::Day, id, sheet.day(id)?.name.v.clone()),
-                Target::Take(id) => {
-                    let s = &sheet.take(id)?.slate.v;
-                    let place = format!("{}/{} T{}", s.picture, s.setup, s.take);
-                    (EntityKind::Take, id, place)
-                }
+                Target::Take(id) => (EntityKind::Take, id, sheet.take(id)?.slate.v.label()),
                 Target::Splat(id) => (EntityKind::Splat, id, sheet.splat(id)?.label()),
             };
             let missing = open.gaps.iter().map(|g| self.gap_text(g)).collect();
