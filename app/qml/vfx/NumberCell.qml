@@ -40,11 +40,10 @@ CutButton {
 
     // A number as the session writes it in the language (NF-07); "" for no value.
     function shown(number) {
-        const language = Texts.language
         if (number === null || number === undefined) {
             return ""
         }
-        return Data.parse(Vfx.numberText(number)) ?? ""
+        return Texts.number(number)
     }
 
     // A preset chosen from the bar: the value as the field's text, saved at once.

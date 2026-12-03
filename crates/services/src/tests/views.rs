@@ -374,7 +374,7 @@ fn focus_is_one_row_and_numbers_come_with_chips_in_the_language() {
         Some("172,8°")
     );
 
-    session.set_language(crate::Language::English).unwrap();
+    session.set_prefs("dark", "en").unwrap();
     let view = session.take_view(second).unwrap();
     assert_eq!(row(&view.fields, "aperture").suggestions[0].text, "1.4");
     assert_eq!(
@@ -454,7 +454,7 @@ fn number_text() {
     assert_eq!(session.number_text(35.0), "35");
     assert_eq!(session.number_text(-0.5), "-0,5");
 
-    session.set_language(crate::Language::English).unwrap();
+    session.set_prefs("dark", "en").unwrap();
     assert_eq!(session.number_text(2.8), "2.8");
     assert_eq!(session.number_text(35.0), "35");
 }

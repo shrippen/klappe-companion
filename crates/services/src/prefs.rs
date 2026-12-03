@@ -69,7 +69,8 @@ impl Session {
             ..self.prefs.clone()
         };
 
-        self.save_prefs(next)
+        self.save_prefs(next)?;
+        self.follow_prefs()
     }
 
     /// Writes `next` and keeps it only when that worked.

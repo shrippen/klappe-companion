@@ -1,12 +1,14 @@
 import QtQuick
 import QtTest
 import Companion.Bridge
+import Companion.Platform
 
 // Audit finding 2: a text follows the language because `Texts.t` reads it, not because each page
 // carries its own helper. A page that looked a text up past `Texts` (or once, at start) kept the
-// old language after a switch. Runs the app's own Main.qml against the test double of the bridge
-// (app/tests/Companion): its catalogue answers "en:<key>" in English and, like the call into Rust,
-// is not tracked by a binding.
+// old language after a switch. Audit finding 3: the session decides the language, the shell only
+// hands it the device's; a number follows through `Texts.number`. Runs the app's own Main.qml
+// against the test double of the bridge (app/tests/Companion): its catalogue answers "en:<key>"
+// in English and, like the call into Rust, is not tracked by a binding.
 TestCase {
     name: "LanguageSwitch"
     width: 420
@@ -14,7 +16,7 @@ TestCase {
     when: windowShown
 
     function cleanup() {
-        TextCatalogue.switchTo("de")
+        Vfx.switchTo("de")
     }
 
     function window() {
@@ -42,7 +44,7 @@ TestCase {
         const page = win.pageStack.currentItem
         compare(page.title, data.key)
 
-        TextCatalogue.switchTo("en")
+        Vfx.switchTo("en")
 
         compare(Texts.language, "en")
         compare(page.title, "en:" + data.key)
@@ -56,9 +58,43 @@ TestCase {
         compare(dialog.rejectText, "ui.cancel")
         compare(dialog.title, "ui.delete")
 
-        TextCatalogue.switchTo("en")
+        Vfx.switchTo("en")
 
         compare(dialog.rejectText, "en:ui.cancel")
         compare(dialog.title, "en:ui.delete")
+    }
+
+    function test_device_language_goes_to_the_session() {
+        window()
+
+        compare(Vfx.deviceLang, Platform.language)
+    }
+
+    // The text field of a NumberCell: the item with an echo mode.
+    function field(item) {
+        if (item.echoMode !== undefined) {
+            return item
+        }
+        for (let i = 0; i < item.children.length; ++i) {
+            const found = field(item.children[i])
+            if (found) {
+                return found
+            }
+        }
+        return null
+    }
+
+    function test_number_follows() {
+        const win = window()
+        const comp = Qt.createComponent("../qml/vfx/NumberCell.qml")
+        compare(comp.status, Component.Ready, comp.errorString())
+        const cell = createTemporaryObject(comp, win.contentItem, { row: { value: 2.8 } })
+        const input = field(cell)
+        verify(input, "text field")
+        compare(input.text, "2,8")
+
+        Vfx.switchTo("en")
+
+        compare(input.text, "2.8")
     }
 }

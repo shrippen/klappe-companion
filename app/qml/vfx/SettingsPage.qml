@@ -12,7 +12,8 @@ import "data.js" as Data
 VfxPage {
     id: page
 
-    // The shell keeps the device's choices (theme, language) and applies them.
+    // The shell: it shows the saved choices (theme, language) and saves them; the session switches
+    // the language.
     required property var app
     property var view: ({ project: "", scan_gap_h: 0, day_start: "", day_end: "" })
     property string backupPath: ""
@@ -139,7 +140,7 @@ VfxPage {
                         size: KanteButton.Size.Large
                         text: (chosen ? "✓ " : "") + Texts.t("ui.language." + modelData)
                         emphasis: chosen ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Normal
-                        onClicked: page.app.savePrefs(page.app.theme, modelData)
+                        onClicked: page.app.savePrefs(page.app.prefs.theme, modelData)
                     }
                 }
             }
@@ -157,12 +158,12 @@ VfxPage {
 
                     KanteButton {
                         required property var modelData
-                        readonly property bool chosen: page.app.theme === modelData.code
+                        readonly property bool chosen: page.app.prefs.theme === modelData.code
 
                         size: KanteButton.Size.Large
                         text: (chosen ? "✓ " : "") + Texts.t(modelData.key)
                         emphasis: chosen ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Normal
-                        onClicked: page.app.savePrefs(modelData.code, page.app.language)
+                        onClicked: page.app.savePrefs(modelData.code, page.app.prefs.language)
                     }
                 }
             }
