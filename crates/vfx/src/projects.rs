@@ -55,6 +55,19 @@ pub fn find_project<'a>(sheets: &'a [Sheet], name: &str) -> Option<&'a Sheet> {
         .find(|s| s.shown() && same_name(&s.project.v, name))
 }
 
+/// What a replacing import leaves on this device: the projects of the backup, and the
+/// projects `own` deleted that the backup does not hold: they stay in its trash.
+pub fn replace_projects(own: &[Sheet], mut backup: Vec<Sheet>) -> Vec<Sheet> {
+    let kept: Vec<Sheet> = own
+        .iter()
+        .filter(|s| s.is_deleted() && !s.shown() && !backup.iter().any(|b| b.id == s.id))
+        .cloned()
+        .collect();
+    backup.extend(kept);
+
+    backup
+}
+
 impl Sheet {
     /// Renames the project; an empty name is refused.
     pub fn rename(&mut self, name: &str, now: Now) -> Result<(), VfxError> {

@@ -126,6 +126,30 @@ fn a_deleted_project_that_the_other_device_only_changed_stays_deleted() {
 }
 
 #[test]
+fn a_replacing_import_keeps_only_the_hidden_projects_deleted_here_that_it_lacks() {
+    let deleted = |name: &str| {
+        let mut sheet = new_sheet(name);
+        sheet.remove_project(at(STAMP_A));
+        sheet
+    };
+    let gone = deleted("Alt");
+    let live = new_sheet("Laufend");
+    let both = deleted("Beide");
+    // Deleted, then shown again by a day made after it.
+    let mut again = deleted("Wieder");
+    again.add_day("DT06", at(STAMP_A)).unwrap();
+    assert!(again.is_deleted() && again.shown());
+    let mut theirs = both.clone();
+    theirs.rename("Beide neu", at(STAMP_A)).unwrap();
+    let other = new_sheet("Fremd");
+
+    let own = [gone.clone(), live, both, again];
+    let next = replace_projects(&own, vec![theirs.clone(), other.clone()]);
+
+    assert_eq!(next, [theirs, other, gone]);
+}
+
+#[test]
 fn a_rename_on_one_device_and_a_delete_on_the_other_both_hold() {
     let (a0, _, _) = base();
     let (mut a, mut b) = (a0.fork(1), a0.fork(2));
