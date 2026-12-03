@@ -437,7 +437,7 @@ impl Session {
     }
 
     /// The names of the fields with these ids, for a message.
-    pub fn field_labels(&self, ids: &[String]) -> Vec<String> {
+    pub(crate) fn field_labels(&self, ids: &[String]) -> Vec<String> {
         let template = &self.sheet().template;
 
         ids.iter()

@@ -202,7 +202,9 @@ fn merging_the_safety_copy_brings_the_replaced_project_back() {
     let (dir, mut b) = replaced();
     let name = b.trash_view().copies[0].name.clone();
 
-    b.merge_copy(&name).unwrap();
+    let merged = b.merge_copy(&name).unwrap();
+
+    assert_eq!(serde_json::to_value(&merged).unwrap(), json!({"off": []}));
 
     let mut names: Vec<_> = b.home_view().projects.into_iter().map(|p| p.name).collect();
     names.sort();

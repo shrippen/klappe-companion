@@ -214,9 +214,31 @@ fn what_joining_projects_leaves_apart_is_reported() {
     let notes = a.join_projects(offer.older, offer.younger).unwrap();
 
     // The later made of the two is off; the clock was the same, so which one is not fixed.
-    assert_eq!(notes.off.len(), 1);
-    assert!(notes.off[0] == text || notes.off[0] == number);
-    assert_eq!(notes.lenses, vec!["Nikkor".to_string()]);
+    let view = a.template_view(Level::Take);
+    let marked: Vec<_> = view.fields.iter().filter(|f| f.key_clash).collect();
+    assert_eq!(marked.len(), 1);
+    assert!(marked[0].id == text || marked[0].id == number);
+    // The answer names the field, as the page shows it.
+    assert_eq!(
+        serde_json::to_value(&notes).unwrap(),
+        json!({"off": ["Wert"], "lenses": ["Nikkor"]})
+    );
+}
+
+#[test]
+fn an_import_answers_with_what_can_be_joined() {
+    let (dir_a, dir_b) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let (mut a, mut b) = (open_bare(dir_a.path(), NOW), open_bare(dir_b.path(), NOW));
+    a.add_project("Mythos").unwrap();
+    b.add_project("mythos").unwrap();
+    hand_over(&b, &dir_b, &dir_a, "from-b.json");
+
+    let imported = a.import("from-b.json", ImportMode::Merge).unwrap();
+
+    assert!(imported.off.is_empty());
+    assert_eq!(imported.offers.len(), 1);
+    assert_eq!(imported.offers[0].kind, OfferKind::Project);
+    assert_eq!(imported.offers, a.join_offers());
 }
 
 #[test]

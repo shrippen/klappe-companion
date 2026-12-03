@@ -31,15 +31,10 @@ impl Vfx {
         file_name: &QString,
         mode: &QString,
     ) -> QString {
-        let json = self.change(|s| {
+        self.answer(|s| {
             let mode = import_mode(&mode.to_string())?;
-            let off = s.import(&file_name.to_string(), mode)?;
 
-            let off = s.field_labels(&off);
-
-            Ok(serde_json::json!({ "off": off, "offers": s.join_offers() }).to_string())
-        });
-
-        QString::from(json.unwrap_or_default().as_str())
+            Ok(s.import(&file_name.to_string(), mode)?)
+        })
     }
 }

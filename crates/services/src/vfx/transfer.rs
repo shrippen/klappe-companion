@@ -9,6 +9,7 @@ use companion_vfx::{
 use serde::Serialize;
 use uuid::Uuid;
 
+use super::join::Offer;
 use super::trash::SafetyCopy;
 use super::views::OpenItem;
 use crate::error::ServiceError;
@@ -30,6 +31,20 @@ pub enum ImportMode {
     Replace,
     /// Both are joined: per value the later change wins, deletions hold (LF-61).
     Merge,
+}
+
+/// What an import tells the page: the fields it switched off, by name, and the projects and
+/// days of one name that can be joined now (LF-05).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Imported {
+    pub off: Vec<String>,
+    pub offers: Vec<Offer>,
+}
+
+/// What joining a safety copy tells the page: the fields it switched off, by name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Merged {
+    pub off: Vec<String>,
 }
 
 /// When a safety copy is made.
@@ -120,18 +135,21 @@ impl Session {
     }
 
     /// Reads a backup the platform copied into the outbox: it replaces all projects, or is
-    /// merged into them (LF-61). Gives the ids of the fields that count as switched off now,
-    /// in any project, because their export key clashes with an earlier field's.
-    pub fn import(&mut self, file: &str, mode: ImportMode) -> Result<Vec<String>, ServiceError> {
+    /// merged into them (LF-61).
+    pub fn import(&mut self, file: &str, mode: ImportMode) -> Result<Imported, ServiceError> {
         let bytes = self.store().read_outbox(file)?;
         let text = String::from_utf8(bytes).map_err(|_| ServiceError::NotText)?;
+        let off = self.join_backup(&text, mode)?;
 
-        self.join_backup(&text, mode)
+        Ok(Imported {
+            off,
+            offers: self.join_offers(),
+        })
     }
 
     /// Joins a safety copy of the `auto/` folder into the data, as an import in merge mode
     /// does, without a file dialog (LF-63). Only a copy that `safety_copies` lists.
-    pub fn merge_copy(&mut self, name: &str) -> Result<Vec<String>, ServiceError> {
+    pub fn merge_copy(&mut self, name: &str) -> Result<Merged, ServiceError> {
         if !self.safety_copies().iter().any(|c| c.name == name) {
             return Err(ServiceError::Unknown {
                 what: "safety copy",
@@ -142,9 +160,13 @@ impl Session {
         let bytes = self.store().read_auto(name)?;
         let text = String::from_utf8(bytes).map_err(|_| ServiceError::NotText)?;
 
-        self.join_backup(&text, ImportMode::Merge)
+        let off = self.join_backup(&text, ImportMode::Merge)?;
+
+        Ok(Merged { off })
     }
 
+    /// Joins a backup into the data. Gives the names of the fields that count as switched off
+    /// now, in any project, because their export key clashes with an earlier field's.
     fn join_backup(&mut self, text: &str, mode: ImportMode) -> Result<Vec<String>, ServiceError> {
         let backup = restore(text)?;
         if mode == ImportMode::Replace {
@@ -160,7 +182,9 @@ impl Session {
             .collect();
         self.replace_sheets(next, stale)?;
 
-        Ok(off.into_iter().map(|id| id.0).collect())
+        let ids: Vec<String> = off.into_iter().map(|id| id.0).collect();
+
+        Ok(self.field_labels(&ids))
     }
 
     /// The safety copies of the `auto/` folder (backups, not the copies of unreadable
