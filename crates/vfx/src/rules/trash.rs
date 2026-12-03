@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use crate::error::VfxError;
 use crate::mark::{Mark, Now, Reg};
-use crate::model::{Entity, Sheet, Slate};
+use crate::model::{Entity, Sheet};
 use crate::template::{Field, Label};
 
 /// What a trash entry is.
@@ -75,10 +75,6 @@ fn listed(deleted: Option<Mark>, parent: Option<Mark>) -> Option<Mark> {
     (parent != Some(mark)).then_some(mark)
 }
 
-fn take_label(slate: &Slate) -> String {
-    format!("{}/{} T{}", slate.picture, slate.setup, slate.take)
-}
-
 fn field_name(field: &Field) -> String {
     match &field.label {
         Label::Key(text) | Label::Text(text) => text.clone(),
@@ -125,7 +121,7 @@ impl Sheet {
                     t.id,
                     t.day_id,
                     t.deleted.v,
-                    take_label(&t.slate.v),
+                    t.slate.v.label(),
                 )
             })
             .chain(
