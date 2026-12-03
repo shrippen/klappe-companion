@@ -195,6 +195,13 @@ pub struct Slate {
 }
 
 impl Slate {
+    /// `12/4 T3`: picture, setup and take as the trash and the list of open points name a
+    /// take. The pages write the same form from the catalogue key `ui.slate`; a test in
+    /// `services` holds the two equal.
+    pub fn label(&self) -> String {
+        format!("{}/{} T{}", self.picture, self.setup, self.take)
+    }
+
     /// A slate as typed (LF-10): the picture takes letters and digits and is stored in capitals
     /// (`12a` is `12A`); for the setup see `setup_input`.
     pub fn from_input(picture: &str, setup: &str, take: u32) -> Result<Slate, VfxError> {
