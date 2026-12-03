@@ -18,8 +18,8 @@ the fields the project's template asks, and an export for the VFX pipeline. Such
 | `app/qml/Main.qml` | The shell: the list of modules, navigation between them, and the start-up wiring (hands the folders from the platform to the bridge). |
 | `app/qml/<module>/` | The pages of one module (`vfx/` first). Display and input only. |
 | `app/qml/Kante` | Copy of the Kante design system (`scripts/sync-kante.sh`); never edited here. |
-| `app/platform/` | What only the operating system can do, one implementation per system behind one interface: the app's data and outbox folders, the share dialog, "save to folder", picking a file to import; later the camera. C++, offered to QML as `Companion.Platform`. Works on files and paths, knows no module. |
-| `app/android/` | The Android package: manifest, resources and the Java helpers that `app/platform/` calls. |
+| `app/platform/` | What only the operating system can do: the app's data and outbox folders, the share dialog, "save to folder", picking a file to import; later the camera. One C++ class, offered to QML as `Companion.Platform`; what differs on Android sits in `#ifdef Q_OS_ANDROID` blocks of the same file and calls Android through JNI (`QJniObject`). Works on files and paths, knows no module. |
+| `app/android/` | The Android package: manifest, Gradle file and resources (the FileProvider's `share_paths.xml`). No Java code. |
 | `crates/bridge/` | The objects QML talks to (`Companion.Bridge`), a folder per module (`src/vfx/`). Thin: turns a call from QML into one call of `services/` and its answer into properties and lists. No rules, no files. |
 | `crates/services/` | The session, the one door for every page: opens the app's data and a Klappe project, hands out data ready to show, takes each edit, saves it at once, exports, imports, writes the sheet into a Klappe project. Holds all texts (`src/i18n/`, German and English). A folder per module (`src/vfx/`). |
 | `crates/vfx/` | The VFX data sheet without window, files or system: its data, the project's field template, its rules (next take and new setup carrying values over, what changed, completeness, the list of open points, warnings), the export formats as bytes (`take.yaml`, `splat.yaml`, `datenblatt.json`, `takes.csv`, the ZIP, later the PDF), backup and merge, joining entries of the same name (`joined/`: stored apart, read as one, edits written back), and reading older schema versions. |
@@ -94,7 +94,7 @@ A change that needs more places than listed is a finding for the audit.
 | New page or dialog of a module | `app/qml/<module>/`; its texts in `i18n/`; a call in `crates/services/src/<module>/` and `crates/bridge/src/<module>/` if it needs new data. |
 | New text in a surface | The same key in `crates/services/src/i18n/de.yaml` and `en.yaml`; QML looks it up through the bridge. |
 | Change to what goes into a Klappe project | `crates/services/src/<module>/klappe.rs`; Klappe's crates only by a PR in the Klappe repository. |
-| New thing the device must do (permission, sensor, system dialog) | `app/platform/` (the interface and one implementation per system); `app/android/` (manifest, Java helper); the call in the page. |
+| New thing the device must do (permission, sensor, system dialog) | `app/platform/` (the method, its Android part in an `#ifdef Q_OS_ANDROID` block through JNI); `app/android/` (manifest, resources; a Java helper only if JNI alone cannot do it); the call in the page. |
 | New module | A crate `crates/<module>/`; a folder each in `crates/services/src/`, `crates/bridge/src/` and `app/qml/`; its texts in `i18n/`; one entry in the module list of `Main.qml`; a row in this file. |
 | New component or colour | Kante first (its own repository), then `scripts/sync-kante.sh`; never in `app/qml/Kante`. |
 | Fix or rule that only shows in the running pages (speed of a push, scopes) | A test in `app/tests/`; a call the double lacks goes into `app/tests/Companion/`. |
@@ -109,5 +109,7 @@ A change that needs more places than listed is a finding for the audit.
 - A project keeps the standard template it was made with: fields, units, suggestions or filters
   added to the standard later (distometer, filter) reach only new projects; no migration before
   the first release.
+- The diagram under "Layers" names Java helpers in `app/android/`; there are none, the
+  platform calls Android from C++ through JNI (see Building blocks).
 - `services/` does not write into a Klappe project yet (`src/vfx/klappe.rs` and Klappe's
   crates as dependencies are missing).
