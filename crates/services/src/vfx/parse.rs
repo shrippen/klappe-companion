@@ -152,19 +152,25 @@ pub(super) fn filter_edit(json: &Value) -> Result<FilterEdit, ServiceError> {
     })
 }
 
+/// The kind of this name (`Kind::ALL`), a number with `unit`, a choice with `choices`.
 fn kind_named(
     name: &str,
     unit: Option<String>,
     choices: Vec<String>,
 ) -> Result<Kind, ServiceError> {
-    let kind = match name {
-        "check" => Kind::Check,
-        "yes_no" => Kind::YesNo,
-        "text" => Kind::Text,
-        "number" => Kind::Number {
+    let kind = Kind::ALL
+        .into_iter()
+        .find(|k| k.name() == name)
+        .ok_or_else(|| ServiceError::Unknown {
+            what: "field kind",
+            name: name.to_string(),
+        })?;
+
+    let kind = match kind {
+        Kind::Number { .. } => Kind::Number {
             unit: unit.filter(|u| !u.trim().is_empty()),
         },
-        "choice" => Kind::Choice {
+        Kind::Choice { .. } => Kind::Choice {
             options: choices
                 .into_iter()
                 .map(|c| ChoiceOption {
@@ -173,15 +179,7 @@ fn kind_named(
                 })
                 .collect(),
         },
-        "lens" => Kind::Lens,
-        "filter" => Kind::Filter,
-        "time" => Kind::Time,
-        other => {
-            return Err(ServiceError::Unknown {
-                what: "field kind",
-                name: other.to_string(),
-            })
-        }
+        other => other,
     };
 
     Ok(kind)

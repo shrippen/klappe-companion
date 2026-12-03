@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use companion_vfx::{
-    backup_json, day_zip, day_zip_stem, merge_projects, read_as_one, restore, Entity, Sheet,
+    backup_json, day_zip, day_zip_stem, merge_projects, read_as_one, replace_projects, restore,
 };
 use serde::Serialize;
 use uuid::Uuid;
@@ -174,7 +174,7 @@ impl Session {
             self.auto_backup(AutoCopy::BeforeReplace)?;
         }
         let (next, stale) = match mode {
-            ImportMode::Replace => (self.with_own_trash(backup), Stale::Remove),
+            ImportMode::Replace => (replace_projects(self.stored(), backup), Stale::Remove),
             ImportMode::Merge => (merge_projects(self.stored(), &backup), Stale::Keep),
         };
         let off: BTreeSet<_> = read_as_one(&next)
@@ -199,20 +199,6 @@ impl Session {
         copies.reverse();
 
         copies
-    }
-
-    /// The projects of the backup, and the projects this device deleted that it does not
-    /// hold: they stay in its trash.
-    fn with_own_trash(&self, mut backup: Vec<Sheet>) -> Vec<Sheet> {
-        let kept: Vec<Sheet> = self
-            .stored()
-            .iter()
-            .filter(|s| s.is_deleted() && !s.shown() && !backup.iter().any(|b| b.id == s.id))
-            .cloned()
-            .collect();
-        backup.extend(kept);
-
-        backup
     }
 }
 

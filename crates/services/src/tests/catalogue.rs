@@ -121,23 +121,3 @@ fn the_catalogue_is_usable_without_a_session() {
 
     assert_ne!(en.text("vfx.field.useful"), "vfx.field.useful");
 }
-
-/// The pages write a slate from `ui.slate`, trash and open points from `Slate::label`.
-#[test]
-fn the_pages_write_a_slate_as_its_label() {
-    let slate = companion_vfx::Slate {
-        picture: "12A".into(),
-        setup: "4".into(),
-        take: 3,
-    };
-    for lang in [Language::German, Language::English] {
-        let form = Catalogue::new(lang).unwrap().text("ui.slate").to_string();
-        let filled = form
-            .replace("%1", &slate.picture)
-            .replace("%2", &slate.setup)
-            .replace("%3", &slate.take.to_string());
-
-        assert_eq!(filled, slate.label(), "{lang:?}");
-    }
-    assert_eq!(slate.label(), "12A/4 T3");
-}

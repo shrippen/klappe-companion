@@ -12,6 +12,8 @@ pub struct SlateView {
     pub picture: String,
     pub setup: String,
     pub take: u32,
+    /// The slate as the pages show it: `12A/4 T3`.
+    pub label: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -217,6 +219,8 @@ pub struct FieldDetail {
     pub condition: Option<String>,
     /// Check fields of the level, to pick a condition from.
     pub condition_choices: Vec<OptionView>,
+    /// Every kind a field of the project can take: its name and text.
+    pub kinds: Vec<OptionView>,
     pub export_key: String,
     /// The preset values (LF-46), as the chips show them.
     pub suggestions: Vec<SuggestionView>,

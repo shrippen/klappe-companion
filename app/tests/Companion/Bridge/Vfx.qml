@@ -21,6 +21,8 @@ QtObject {
     // A day without takes: the take view of StartPage has its head, empty state and tabs.
     property string dayListJson: "[]"
     property string dayViewJson: "null"
+    // The field page: no field.
+    property string fieldViewJson: "null"
 
     // The device language the shell handed over at the start.
     property string deviceLang: ""
@@ -47,6 +49,7 @@ QtObject {
         return JSON.stringify(vfx.current.code === "de" ? text.replace(".", ",") : text)
     }
     function templateView() { return "null" }
+    function fieldView(id) { return fieldViewJson }
     function setPrefs(theme, language) { return false }
 
     // As in Rust: the session switches the catalogue before `language` changes (the tests).

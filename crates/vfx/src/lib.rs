@@ -31,7 +31,7 @@ pub use model::{
     Belongs, Day, Deleted, Entity, Filter, FilterSpec, Lens, LensSpec, Optics, Settings,
     SetupAnswers, Sheet, Slate, Splat, Take, EXPORT_SCHEMA, SCHEMA,
 };
-pub use projects::{clean_name, find_project, same_name, Added};
+pub use projects::{clean_name, find_project, replace_projects, same_name, Added};
 pub use rules::{
     default_date, EntityKind, FieldEdit, FilterEdit, Gap, GapKind, LensEdit, LightWarning, Open,
     SplatEdit, Step, Target, TrashEntry, TrashKind,
