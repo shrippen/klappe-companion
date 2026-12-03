@@ -166,7 +166,8 @@ impl Session {
     }
 
     /// Joins a backup into the data. Gives the names of the fields that count as switched off
-    /// now, in any project, because their export key clashes with an earlier field's.
+    /// now because their export key clashes with an earlier field's; named by the current
+    /// project's template, so a field only another project has is not named.
     fn join_backup(&mut self, text: &str, mode: ImportMode) -> Result<Vec<String>, ServiceError> {
         let backup = restore(text)?;
         if mode == ImportMode::Replace {
