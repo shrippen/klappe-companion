@@ -12,7 +12,8 @@ import "data.js" as Data
 VfxPage {
     id: page
 
-    // The shell keeps the device's choices (theme, language) and applies them.
+    // The shell: it shows the saved choices (theme, language) and saves them; the session switches
+    // the language.
     required property var app
     property var view: ({ project: "", scan_gap_h: 0, day_start: "", day_end: "" })
     property string backupPath: ""
