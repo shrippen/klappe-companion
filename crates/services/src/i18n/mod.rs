@@ -33,6 +33,12 @@ impl Language {
         }
     }
 
+    /// The language to show: the person's choice (`de`, `en`), else the device's.
+    /// `pick("", English)` is English, `pick("de", English)` German.
+    pub(crate) fn pick(chosen: &str, device: Language) -> Self {
+        Language::from_code(chosen).unwrap_or(device)
+    }
+
     pub fn code(self) -> &'static str {
         match self {
             Language::German => "de",
@@ -44,6 +50,7 @@ impl Language {
 /// The texts of one language.
 #[derive(Debug)]
 pub struct Catalogue {
+    lang: Language,
     texts: HashMap<String, String>,
     decimal_sign: &'static str,
 }
@@ -56,9 +63,14 @@ impl Catalogue {
         };
 
         Ok(Self {
+            lang,
             texts: serde_yaml_ng::from_str(source)?,
             decimal_sign,
         })
+    }
+
+    pub fn language(&self) -> Language {
+        self.lang
     }
 
     /// The text for `key`, or the key itself.

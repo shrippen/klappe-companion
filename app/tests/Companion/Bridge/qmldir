@@ -1,5 +1,4 @@
 module Companion.Bridge
 singleton Vfx 1.0 Vfx.qml
 singleton Texts 1.0 Texts.qml
-singleton TextCatalogue 1.0 TextCatalogue.qml
 singleton AppInfo 1.0 AppInfo.qml

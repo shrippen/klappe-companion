@@ -10,7 +10,7 @@ mod transfer;
 mod trash;
 mod views;
 
-use companion_services::{Language, Session};
+use companion_services::{Catalogue, Session};
 use cxx_qt_lib::QString;
 
 /// Backing data of `Vfx`.
@@ -20,8 +20,10 @@ pub struct VfxRust {
     error: QString,
     detail: QString,
     revision: i32,
+    language: QString,
     pub(crate) session: Option<Session>,
-    pub(crate) language: Option<Language>,
+    /// The texts when the session failed to open: the device's language, no choice to read.
+    fallback: Option<Catalogue>,
 }
 
 #[cxx_qt::bridge]
@@ -43,6 +45,9 @@ pub(crate) mod qobject {
         #[qproperty(QString, detail)]
         /// Counts every successful command or patch; pages read their view again.
         #[qproperty(i32, revision)]
+        /// The language of the texts, `de` or `en`, as the session decided it; empty before
+        /// `open`. Pages read it through `Texts.language`.
+        #[qproperty(QString, language, READ, NOTIFY)]
         type Vfx = super::VfxRust;
 
         /// A command failed; its `ui.error.*` key. Sent for every failure, also the same
@@ -55,8 +60,19 @@ pub(crate) mod qobject {
         #[qsignal]
         fn removed(self: Pin<&mut Vfx>, project_id: QString, kind: QString, key: QString);
 
+        /// `device_lang`: the device's language, two letters (`Platform.language`).
         #[qinvokable]
-        fn open(self: Pin<&mut Vfx>, data_dir: &QString, outbox_dir: &QString) -> bool;
+        fn open(
+            self: Pin<&mut Vfx>,
+            data_dir: &QString,
+            outbox_dir: &QString,
+            device_lang: &QString,
+        ) -> bool;
+
+        /// The text for `key` in `language`; an unknown key returns the key. Pages call
+        /// `Texts.t`, which makes a binding follow the language.
+        #[qinvokable]
+        fn text(self: &Vfx, key: &QString) -> QString;
 
         // Views: JSON of what a page shows, empty on failure.
         #[qinvokable]

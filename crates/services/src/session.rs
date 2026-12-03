@@ -52,6 +52,10 @@ pub struct Session {
     /// The highest mark of all sheets: the next edit's mark goes above it.
     high: Mark,
     clock: Box<dyn Clock>,
+    /// The device's language, as the platform names it; shown while the person chose none.
+    device_lang: Language,
+    /// The texts in the language shown: the person's choice, else the device's
+    /// (`Language::pick`). The only catalogue of the app.
     catalogue: Catalogue,
     pub(crate) prefs: Prefs,
     /// Names of the project documents that could not be read; kept on disk, copied aside
@@ -60,12 +64,13 @@ pub struct Session {
 }
 
 impl Session {
-    /// Opens the folders and loads the projects; a fresh device has none.
+    /// Opens the folders and loads the projects; a fresh device has none. `device_lang` is
+    /// the device's language, shown while the person chose none.
     pub fn open(
         data: &Path,
         outbox: &Path,
         clock: Box<dyn Clock>,
-        lang: Language,
+        device_lang: Language,
     ) -> Result<Self, ServiceError> {
         let store = Store::open(data, outbox)?;
         let (sheets, unreadable) = load_all(&store)?;
@@ -80,10 +85,14 @@ impl Session {
         let device = device_id(&store)?;
         let high = sheets.iter().map(Sheet::high).max().unwrap_or(Mark::ZERO);
         // The person's choices are not worth a failed start: unreadable ones give the defaults.
-        let prefs = store.load(prefs::DOC).unwrap_or_else(|e| {
-            eprintln!("prefs.yaml unreadable, using the defaults: {e}");
-            None
-        });
+        let prefs: Prefs = store
+            .load(prefs::DOC)
+            .unwrap_or_else(|e| {
+                eprintln!("prefs.yaml unreadable, using the defaults: {e}");
+                None
+            })
+            .unwrap_or_default();
+        let catalogue = Catalogue::new(Language::pick(&prefs.language, device_lang))?;
 
         let mut session = Self {
             store,
@@ -94,8 +103,9 @@ impl Session {
             device,
             high,
             clock,
-            catalogue: Catalogue::new(lang)?,
-            prefs: prefs.unwrap_or_default(),
+            device_lang,
+            catalogue,
+            prefs,
             unreadable,
         };
         session.current = session.ordered().first().map(|s| s.id);
@@ -107,7 +117,18 @@ impl Session {
         Ok(session)
     }
 
-    pub fn set_language(&mut self, lang: Language) -> Result<(), ServiceError> {
+    /// The language the texts are in.
+    pub fn language(&self) -> Language {
+        self.catalogue.language()
+    }
+
+    /// Puts the texts into the language the preferences ask for, after they changed.
+    pub(crate) fn follow_prefs(&mut self) -> Result<(), ServiceError> {
+        let lang = Language::pick(&self.prefs.language, self.device_lang);
+        if lang == self.language() {
+            return Ok(());
+        }
+
         self.catalogue = Catalogue::new(lang)?;
 
         Ok(())
@@ -196,7 +217,8 @@ impl Session {
         self.catalogue.decimal_sign()
     }
 
-    pub(crate) fn text<'a>(&'a self, key: &'a str) -> &'a str {
+    /// The text for `key` in the language shown, or the key itself.
+    pub fn text<'a>(&'a self, key: &'a str) -> &'a str {
         self.catalogue.text(key)
     }
 

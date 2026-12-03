@@ -3,6 +3,8 @@
 use core::pin::Pin;
 
 use companion_services::vfx::level;
+use companion_services::Prefs;
+use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 
 use super::call::{uuid, Call};
@@ -77,7 +79,14 @@ impl Vfx {
         self.show(Call::View, |s| Ok(s.settings_view()))
     }
 
+    /// Without a session (the data failed to open) the default choices: the shell still has
+    /// a theme.
     pub(super) fn prefs_view(self: Pin<&mut Self>) -> QString {
+        if self.rust().session.is_none() {
+            let json = serde_json::to_string(&Prefs::default()).unwrap_or_default();
+            return QString::from(json.as_str());
+        }
+
         self.show(Call::View, |s| Ok(s.prefs().clone()))
     }
 

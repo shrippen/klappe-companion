@@ -4,14 +4,13 @@ use core::pin::Pin;
 use std::error::Error;
 
 use companion_services::vfx::Added;
-use companion_services::{ServiceError, Session};
+use companion_services::{Catalogue, Language, ServiceError, Session};
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 use serde_json::json;
 use uuid::Uuid;
 
 use super::qobject::Vfx;
-use crate::language;
 use crate::qt_clock::QtClock;
 
 /// What a call can fail with; its text goes to `Vfx.error`.
@@ -77,18 +76,16 @@ pub(super) fn uuid(text: &QString) -> Outcome<Uuid> {
 }
 
 impl Vfx {
-    /// Runs `work` on the session with the language of `TextCatalogue`. A failure gives `None`; its
-    /// English detail goes to `detail` (for the log) and, for a command, the key of its text to
-    /// `error` (see `next_error`).
+    /// Runs `work` on the session. A failure gives `None`; its English detail goes to `detail`
+    /// (for the log) and, for a command, the key of its text to `error` (see `next_error`).
     pub(super) fn attempt<T>(
         mut self: Pin<&mut Self>,
         call: Call,
         work: impl FnOnce(&mut Session) -> Outcome<T>,
     ) -> Option<T> {
-        let lang = language::current();
         let rust = self.as_mut().rust_mut().get_mut();
         let result = match rust.session.as_mut() {
-            Some(session) => follow(session, &mut rust.language, lang).and_then(|()| work(session)),
+            Some(session) => work(session),
             None => Err(NotOpen.into()),
         };
         let (out, failed) = match result {
@@ -111,12 +108,14 @@ impl Vfx {
         out
     }
 
-    /// `attempt` for a change: counts a success in `revision`.
+    /// `attempt` for a change: counts a success in `revision`. A change of the preferences
+    /// may have switched the language.
     pub(super) fn change<T>(
         mut self: Pin<&mut Self>,
         work: impl FnOnce(&mut Session) -> Outcome<T>,
     ) -> Option<T> {
         let out = self.as_mut().attempt(Call::Command, work)?;
+        self.as_mut().follow_language();
         let next = self.revision().wrapping_add(1);
         self.as_mut().set_revision(next);
 
@@ -174,50 +173,79 @@ impl Vfx {
         self.change(work).is_some()
     }
 
-    pub(super) fn open(mut self: Pin<&mut Self>, data_dir: &QString, outbox_dir: &QString) -> bool {
-        let lang = language::current();
+    /// Opens the session; the session decides the language from the person's choice and
+    /// `device_lang`. Without a session the texts are in the device's language.
+    pub(super) fn open(
+        mut self: Pin<&mut Self>,
+        data_dir: &QString,
+        outbox_dir: &QString,
+        device_lang: &QString,
+    ) -> bool {
+        let device = Language::from_locale(&device_lang.to_string());
         let opened = Session::open(
             data_dir.to_string().as_ref(),
             outbox_dir.to_string().as_ref(),
             Box::new(QtClock),
-            lang,
+            device,
         );
 
-        let ok = match opened {
+        let rust = self.as_mut().rust_mut().get_mut();
+        let failure = match opened {
             Ok(session) => {
-                let rust = self.as_mut().rust_mut().get_mut();
                 rust.session = Some(session);
-                rust.language = Some(lang);
-                self.as_mut().set_error(QString::default());
-                true
+                None
             }
             Err(e) => {
+                rust.fallback = Catalogue::new(device).ok();
+                Some(e)
+            }
+        };
+        // The texts first: pages that react to `ready` or `error` read them.
+        self.as_mut().follow_language();
+
+        let ok = failure.is_none();
+        match failure {
+            None => self.as_mut().set_error(QString::default()),
+            Some(e) => {
                 self.as_mut()
                     .set_detail(QString::from(e.to_string().as_str()));
                 self.as_mut().set_error(QString::from(e.key()));
-                false
             }
-        };
+        }
         self.as_mut().set_ready(ok);
 
         ok
     }
-}
 
-/// Switches the session's catalogue when `TextCatalogue` changed the language.
-fn follow(
-    session: &mut Session,
-    seen: &mut Option<companion_services::Language>,
-    lang: companion_services::Language,
-) -> Outcome<()> {
-    if *seen == Some(lang) {
-        return Ok(());
+    /// The text for `key` in `language`, or the key itself.
+    pub(super) fn text(&self, key: &QString) -> QString {
+        let key = key.to_string();
+        let rust = self.rust();
+        let text = match (&rust.session, &rust.fallback) {
+            (Some(session), _) => session.text(&key),
+            (None, Some(catalogue)) => catalogue.text(&key),
+            (None, None) => key.as_str(),
+        };
+
+        QString::from(text)
     }
 
-    session.set_language(lang)?;
-    *seen = Some(lang);
+    /// Sets `language` to the language of the texts (the session's, else the fallback's).
+    fn follow_language(mut self: Pin<&mut Self>) {
+        let rust = self.rust();
+        let lang = match (&rust.session, &rust.fallback) {
+            (Some(session), _) => session.language(),
+            (None, Some(catalogue)) => catalogue.language(),
+            (None, None) => return,
+        };
+        let code = QString::from(lang.code());
+        if *self.language() == code {
+            return;
+        }
 
-    Ok(())
+        self.as_mut().rust_mut().get_mut().language = code;
+        self.as_mut().language_changed();
+    }
 }
 
 #[cfg(test)]

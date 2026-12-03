@@ -257,6 +257,45 @@ fn the_language_switches_the_texts() {
     let label = |s: &Session| s.take_view(take).unwrap().fields[5].label.clone();
 
     assert_eq!(label(&session), "Blende");
-    session.set_language(Language::English).unwrap();
+    session.set_prefs("dark", "en").unwrap();
+    assert_eq!(session.language(), Language::English);
     assert_eq!(label(&session), "Aperture");
+}
+
+/// Audit finding 3: the session decides the language. The person's choice, else the
+/// device's (English or German), else German.
+#[test]
+fn the_language_is_the_choice_else_the_device() {
+    let dir = TempDir::new().unwrap();
+    let on = |device| {
+        let clock = Box::new(Fixed(at(NOW)));
+        let path = dir.path();
+        Session::open(&path.join("data"), &path.join("out"), clock, device).unwrap()
+    };
+
+    let mut session = on(Language::English);
+    assert_eq!(session.language(), Language::English);
+    assert_eq!(session.text("ui.settings"), "Settings");
+
+    session.set_prefs("dark", "de").unwrap();
+    assert_eq!(session.language(), Language::German);
+    drop(session);
+
+    // The choice outlives a reopen on a device in another language.
+    let mut session = on(Language::English);
+    assert_eq!(session.language(), Language::German);
+
+    // No choice: the device's language again.
+    session.set_prefs("dark", "").unwrap();
+    assert_eq!(session.language(), Language::English);
+}
+
+/// What the platform names a device language: two letters (`QLocale`), anything the
+/// catalogue lacks is German.
+#[test]
+fn a_device_language_the_app_lacks_is_german() {
+    assert_eq!(Language::from_locale("en"), Language::English);
+    assert_eq!(Language::from_locale("de"), Language::German);
+    assert_eq!(Language::from_locale("fr"), Language::German);
+    assert_eq!(Language::from_locale(""), Language::German);
 }
