@@ -104,6 +104,12 @@ impl Catalogue {
         self.texts.contains_key(key)
     }
 
+    /// Puts `text` under `key`: a test shows that a text comes from the catalogue.
+    #[cfg(test)]
+    pub(crate) fn put(&mut self, key: &str, text: &str) {
+        self.texts.insert(key.to_string(), text.to_string());
+    }
+
     #[cfg(test)]
     pub(crate) fn keys(&self) -> std::collections::BTreeSet<&str> {
         self.texts.keys().map(String::as_str).collect()
