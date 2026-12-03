@@ -543,6 +543,45 @@ fn only_the_last_splat_before_the_take_counts() {
 }
 
 #[test]
+fn a_take_warns_of_the_light_then_of_its_twin_and_a_splat_of_its_twin() {
+    let (mut fx, splat, take) = light_fixture();
+    let twin = fx
+        .sheet
+        .add_take(fx.day, slate("1", "1", 1), at(STAMP_A))
+        .unwrap();
+    let other = fx.sheet.add_splat(fx.day, at(STAMP_A)).unwrap();
+    let warnings = |fx: &Fx, target| fx.sheet.warnings(target).unwrap();
+
+    // Splat 18:00 (day), take 20:30 (night): 2 h 30 and day to night, and 1/1 T1 twice.
+    let t = "2026-12-03T20:30:00+01:00";
+    light(&mut fx, splat, "2026-12-03T18:00:00+01:00", take, t);
+    assert_eq!(
+        warnings(&fx, Target::Take(take)),
+        [
+            "vfx.warn.light_gap",
+            "vfx.warn.light_day_night",
+            "vfx.warn.duplicate_slate"
+        ]
+    );
+    // The twin and splat S2 were both made at 21:30: no light warning.
+    assert_eq!(
+        warnings(&fx, Target::Take(twin)),
+        ["vfx.warn.duplicate_slate"]
+    );
+    assert!(warnings(&fx, Target::Splat(other)).is_empty());
+    assert!(warnings(&fx, Target::Day(fx.day)).is_empty());
+
+    // Two devices gave both splats the number 1.
+    fx.sheet.splats.iter_mut().for_each(|s| s.number = 1);
+    for id in [splat, other] {
+        assert_eq!(
+            warnings(&fx, Target::Splat(id)),
+            ["vfx.warn.duplicate_slate"]
+        );
+    }
+}
+
+#[test]
 fn a_time_input_starts_with_the_date_of_its_own_time() {
     let own = stamp("2026-12-04T00:30:00+01:00");
     let now = stamp("2026-12-05T10:00:00+01:00");

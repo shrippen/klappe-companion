@@ -1,9 +1,11 @@
-//! The light warning of LF-32. Never blocks; the page shows the text for the key.
+//! The warnings of a take or splat: the light warning of LF-32 and the doubled slate of
+//! LF-16. Never block; the page shows the text for the key.
 
 use uuid::Uuid;
 
 use crate::error::VfxError;
 use crate::model::{Settings, Sheet};
+use crate::rules::{GapKind, Target};
 use crate::stamp::Stamp;
 
 const SECS_PER_HOUR: f64 = 3600.0;
@@ -67,5 +69,20 @@ impl Sheet {
             .max();
 
         Ok(last.map_or_else(Vec::new, |at| self.settings.v.light(&at, &take.time.v)))
+    }
+
+    /// The keys of a take's or splat's warnings: the light warnings, then the doubled slate
+    /// (a gap too, LF-50). A day has none.
+    pub fn warnings(&self, target: Target) -> Result<Vec<&'static str>, VfxError> {
+        let mut out: Vec<&'static str> = match target {
+            Target::Take(id) => self.light_warnings(id)?.iter().map(|w| w.key()).collect(),
+            Target::Splat(_) | Target::Day(_) => Vec::new(),
+        };
+        let gaps = self.gaps(target)?;
+        if gaps.iter().any(|g| g.kind == GapKind::DuplicateSlate) {
+            out.push(GapKind::DUPLICATE_SLATE);
+        }
+
+        Ok(out)
     }
 }
