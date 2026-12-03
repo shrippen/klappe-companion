@@ -168,15 +168,8 @@ impl Sheet {
         Ok(top.map_or(1, |n| n + 1).to_string())
     }
 
-    /// LF-20: take 1 of `setup` in the same picture, carried values copied from the day's
-    /// last take, answers record created.
-    pub fn new_setup(&mut self, id: Uuid, setup: &str, now: Now) -> Result<Uuid, VfxError> {
-        let picture = self.take(id)?.slate.v.picture.clone();
-
-        self.new_setup_in(id, &picture, setup, now)
-    }
-
-    /// Like `new_setup`, in the picture as typed (a new scene): take 1 of `setup`.
+    /// LF-20: take 1 of `setup` in `picture` as typed (a new scene when it differs from the
+    /// take's), carried values copied from the day's last take, answers record created.
     pub fn new_setup_in(
         &mut self,
         id: Uuid,

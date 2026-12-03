@@ -80,7 +80,7 @@ fn new_setup_starts_at_take_1_with_an_answers_record() {
     let (mut fx, take) = spec_sheet();
     assert_eq!(fx.sheet.setups.len(), 1);
 
-    let made = fx.sheet.new_setup(take, "5", at(STAMP_A)).unwrap();
+    let made = fx.sheet.new_setup_in(take, "12", "5", at(STAMP_A)).unwrap();
 
     let made = fx.sheet.take(made).unwrap();
     assert_eq!(made.slate.v, slate("12", "5", 1));
@@ -212,7 +212,7 @@ fn the_first_take_of_a_new_setup_marks_what_changed_against_the_last_take() {
     let mut fx = fixture();
     let (_, t2) = two_takes(&mut fx);
 
-    let made = fx.sheet.new_setup(t2, "5", at(STAMP_A)).unwrap();
+    let made = fx.sheet.new_setup_in(t2, "12", "5", at(STAMP_A)).unwrap();
     set(
         &mut fx.sheet,
         EntityKind::Take,

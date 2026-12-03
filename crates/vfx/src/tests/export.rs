@@ -487,7 +487,10 @@ pub(super) fn acceptance_day() -> Fx {
         last = fx.sheet.next_take(last, at(STAMP_A)).unwrap();
     }
     for setup in ["5", "6"] {
-        let mut take = fx.sheet.new_setup(last, setup, at(STAMP_A)).unwrap();
+        let mut take = fx
+            .sheet
+            .new_setup_in(last, "12", setup, at(STAMP_A))
+            .unwrap();
         for _ in 0..3 {
             take = fx.sheet.next_take(take, at(STAMP_A)).unwrap();
         }

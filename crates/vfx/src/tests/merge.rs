@@ -328,8 +328,8 @@ fn both_devices_answer_the_same_setup_it_is_one_record_with_both_answers() {
     };
 
     // Setup 5 started on both devices from the same take, with different answers.
-    let t_a = a.edit(30, |s, now| s.new_setup(take, "5", now).unwrap());
-    let t_b = b.edit(31, |s, now| s.new_setup(take, "5", now).unwrap());
+    let t_a = a.edit(30, |s, now| s.new_setup_in(take, "12", "5", now).unwrap());
+    let t_b = b.edit(31, |s, now| s.new_setup_in(take, "12", "5", now).unwrap());
     let (r_a, r_b) = (record(&a, t_a), record(&b, t_b));
     a.put(32, EntityKind::Setup, r_a, "hdri", json!(true));
     b.put(33, EntityKind::Setup, r_b, "setup_note", json!("Kran"));
