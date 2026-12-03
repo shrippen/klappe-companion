@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use crate::error::VfxError;
 use crate::mark::{Mark, Now, Reg};
-use crate::model::{Entity, Sheet};
+use crate::model::{Entity, Sheet, Slate};
 use crate::template::{Field, Label};
 
 /// What a trash entry is.
@@ -31,20 +31,28 @@ pub enum TrashKind {
     Field,
 }
 
+/// How a trash entry is named.
+#[derive(Debug, Clone, PartialEq)]
+pub enum TrashName {
+    /// Its own name: the day's, `S3` for a splat.
+    Text(String),
+    /// A take, by its slate; the session writes it in the language (`12/4 T1`).
+    Slate(Slate),
+}
+
 /// One deleted entry that can still come back.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TrashEntry {
     pub kind: TrashKind,
     /// The id: a UUID, or the field's id.
     pub key: String,
-    /// Its name: the day's, `12/4 T1` for a take, `S3` for a splat.
-    pub label: String,
+    pub label: TrashName,
     /// The day a take or splat belongs to.
     pub day: Option<String>,
     pub deleted: Mark,
 }
 
-fn entry(kind: TrashKind, key: String, label: String, deleted: Mark) -> TrashEntry {
+fn entry(kind: TrashKind, key: String, label: TrashName, deleted: Mark) -> TrashEntry {
     TrashEntry {
         kind,
         key,
@@ -88,7 +96,12 @@ impl Sheet {
         if !self.shown() {
             if let Some(mark) = listed(self.deleted.v, None) {
                 let key = self.id.to_string();
-                out.push(entry(TrashKind::Project, key, self.project.v.clone(), mark));
+                out.push(entry(
+                    TrashKind::Project,
+                    key,
+                    TrashName::Text(self.project.v.clone()),
+                    mark,
+                ));
             }
         }
         self.trash_days(&mut out);
@@ -104,7 +117,12 @@ impl Sheet {
             let parent = self.deleted.v.filter(|_| !self.shown());
             if let Some(mark) = listed(day.deleted.v, parent) {
                 let key = day.id.to_string();
-                out.push(entry(TrashKind::Day, key, day.name.v.clone(), mark));
+                out.push(entry(
+                    TrashKind::Day,
+                    key,
+                    TrashName::Text(day.name.v.clone()),
+                    mark,
+                ));
             }
         }
     }
@@ -121,14 +139,13 @@ impl Sheet {
                     t.id,
                     t.day_id,
                     t.deleted.v,
-                    t.slate.v.label(),
+                    TrashName::Slate(t.slate.v.clone()),
                 )
             })
-            .chain(
-                self.splats
-                    .iter()
-                    .map(|s| (TrashKind::Splat, s.id, s.day_id, s.deleted.v, s.label())),
-            );
+            .chain(self.splats.iter().map(|s| {
+                let name = TrashName::Text(s.label());
+                (TrashKind::Splat, s.id, s.day_id, s.deleted.v, name)
+            }));
         for (kind, id, day_id, deleted, label) in items {
             let parent = day_of(day_id);
             let hidden = parent.filter(|d| !shown.contains(&d.id));
@@ -165,7 +182,7 @@ impl Sheet {
             .map(|f| (TrashKind::Field, f.id.0.clone(), f.deleted.v, field_name(f)));
         for (kind, key, deleted, label) in lenses.chain(filters).chain(fields) {
             if let Some(mark) = listed(deleted, None) {
-                out.push(entry(kind, key, label, mark));
+                out.push(entry(kind, key, TrashName::Text(label), mark));
             }
         }
     }

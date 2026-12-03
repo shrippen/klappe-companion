@@ -8,7 +8,7 @@
 
 use std::cmp::Reverse;
 
-use companion_vfx::{EntityKind, Stamp, TrashKind};
+use companion_vfx::{EntityKind, Stamp, TrashKind, TrashName};
 use jiff::Timestamp;
 use serde::Serialize;
 use uuid::Uuid;
@@ -75,6 +75,14 @@ impl Session {
         }
     }
 
+    /// The name a trash entry shows: a take by its slate in the language.
+    fn trash_name(&self, name: TrashName) -> String {
+        match name {
+            TrashName::Text(text) => text,
+            TrashName::Slate(slate) => self.slate_text(&slate),
+        }
+    }
+
     /// Every deleted entry of all projects, the newest deletion first.
     pub fn trash_view(&self) -> TrashView {
         let now = self.now();
@@ -97,7 +105,7 @@ impl Session {
                     project: sheet.project.v.clone(),
                     kind: entry.kind,
                     key: entry.key,
-                    label: entry.label,
+                    label: self.trash_name(entry.label),
                     day: entry.day,
                     deleted: Stamp::new(at, now.offset()).to_string(),
                 }

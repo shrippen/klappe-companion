@@ -14,6 +14,7 @@ use super::views::{
     TakeRow, TakeView, TemplateRow, TemplateView,
 };
 use crate::error::ServiceError;
+use crate::i18n::fill;
 use crate::session::Session;
 
 /// Appended to a label key for its short name.
@@ -25,21 +26,31 @@ const POINT: char = '.';
 const UNIT_FIRST_END: char = '/';
 /// The setup number offered for the first take of a day.
 const FIRST_SETUP: &str = "1";
-
-fn slate_view(slate: &Slate) -> SlateView {
-    SlateView {
-        picture: slate.picture.clone(),
-        setup: slate.setup.clone(),
-        take: slate.take,
-        label: slate.label(),
-    }
-}
+/// The catalogue's form of a slate: `%1/%2 T%3` (picture, setup, take).
+pub(crate) const SLATE_KEY: &str = "ui.slate";
 
 fn gap_on(gaps: &[Gap], field: &FieldId) -> bool {
     gaps.iter().any(|g| g.field.as_ref() == Some(field))
 }
 
 impl Session {
+    /// A slate as the pages, the trash and the open points name a take: `12/4 T3` in the
+    /// catalogue's form of the language.
+    pub(crate) fn slate_text(&self, slate: &Slate) -> String {
+        let take = slate.take.to_string();
+
+        fill(self.text(SLATE_KEY), &[&slate.picture, &slate.setup, &take])
+    }
+
+    fn slate_view(&self, slate: &Slate) -> SlateView {
+        SlateView {
+            picture: slate.picture.clone(),
+            setup: slate.setup.clone(),
+            take: slate.take,
+            label: self.slate_text(slate),
+        }
+    }
+
     fn label_text(&self, label: &Label) -> String {
         match label {
             Label::Key(key) => self.text(key).to_string(),
@@ -243,7 +254,7 @@ impl Session {
         for take in sheet.takes_of(day) {
             takes.push(TakeRow {
                 id: take.id,
-                slate: slate_view(&take.slate.v),
+                slate: self.slate_view(&take.slate.v),
                 time: take.time.v.to_string(),
                 incomplete: incomplete(Target::Take(take.id))?,
             });
@@ -303,7 +314,7 @@ impl Session {
         Ok(TakeView {
             id,
             day_id: take.day_id,
-            slate: slate_view(&take.slate.v),
+            slate: self.slate_view(&take.slate.v),
             time: take.time.v.to_string(),
             previous: sheet.previous_take(id)?.map(|t| t.id),
             setup_id: answers.map(|s| s.id),
@@ -408,7 +419,11 @@ impl Session {
         for open in sheet.open(day)? {
             let (kind, id, place) = match open.target {
                 Target::Day(id) => (EntityKind::Day, id, sheet.day(id)?.name.v.clone()),
-                Target::Take(id) => (EntityKind::Take, id, sheet.take(id)?.slate.v.label()),
+                Target::Take(id) => (
+                    EntityKind::Take,
+                    id,
+                    self.slate_text(&sheet.take(id)?.slate.v),
+                ),
                 Target::Splat(id) => (EntityKind::Splat, id, sheet.splat(id)?.label()),
             };
             let missing = open.gaps.iter().map(|g| self.gap_text(g)).collect();

@@ -323,7 +323,7 @@ fn the_trash_lists_every_deleted_entry_however_old() {
 
     assert_eq!(all.len(), 2);
     let second = all.iter().find(|e| e.key == other.to_string()).unwrap();
-    assert_eq!(second.label, "12/4 T2");
+    assert_eq!(second.label, TrashName::Slate(slate("12", "4", 2)));
     assert_eq!(second.day.as_deref(), Some("DT05"));
 }
 

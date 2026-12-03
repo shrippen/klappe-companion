@@ -222,6 +222,11 @@ impl Session {
         self.catalogue.text(key)
     }
 
+    #[cfg(test)]
+    pub(crate) fn put_text(&mut self, key: &str, text: &str) {
+        self.catalogue.put(key, text);
+    }
+
     /// Runs `change` on a copy of the current project and saves it; only a saved copy
     /// replaces the sheet, so a refused edit or a failed write leaves memory and file as
     /// they were. All changes of one edit carry one mark, above every mark the device holds.

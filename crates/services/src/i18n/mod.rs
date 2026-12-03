@@ -47,6 +47,17 @@ impl Language {
     }
 }
 
+/// `form` with `%1`, `%2` … replaced by `args` in order: `fill("%1/%2", &["12", "4"])` is
+/// `12/4`.
+pub(crate) fn fill(form: &str, args: &[&str]) -> String {
+    let mut text = form.to_string();
+    for (i, arg) in args.iter().enumerate() {
+        text = text.replace(&format!("%{}", i + 1), arg);
+    }
+
+    text
+}
+
 /// The texts of one language.
 #[derive(Debug)]
 pub struct Catalogue {
@@ -91,6 +102,12 @@ impl Catalogue {
     #[cfg(test)]
     pub(crate) fn has(&self, key: &str) -> bool {
         self.texts.contains_key(key)
+    }
+
+    /// Puts `text` under `key`: a test shows that a text comes from the catalogue.
+    #[cfg(test)]
+    pub(crate) fn put(&mut self, key: &str, text: &str) {
+        self.texts.insert(key.to_string(), text.to_string());
     }
 
     #[cfg(test)]
