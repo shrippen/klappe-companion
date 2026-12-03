@@ -34,17 +34,12 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: KanteStyle.unit(8)
 
-    function tr(key) {
-        const language = Texts.language
-        return Texts.t(key)
-    }
-
     FileDialog {
         id: dialog
 
         fileMode: FileDialog.SaveFile
         currentFolder: StandardPaths.standardLocations(StandardPaths.DocumentsLocation)[0]
-        onAccepted: actions.note = Platform.copyOut(actions.target, dialog.selectedFile) ? actions.tr("ui.saved") : actions.tr("ui.save.failed")
+        onAccepted: actions.note = Platform.copyOut(actions.target, dialog.selectedFile) ? Texts.t("ui.saved") : Texts.t("ui.save.failed")
     }
 
     KanteButton {
@@ -53,17 +48,17 @@ ColumnLayout {
         Layout.fillWidth: true
         size: KanteButton.Size.Large
         emphasis: KanteButton.Emphasis.Primary
-        text: actions.shareText !== "" ? actions.shareText : actions.tr("ui.share")
-        onClicked: actions.note = actions.ready() && Platform.share(actions.target, actions.mime) ? "" : actions.tr("ui.share.failed")
+        text: actions.shareText !== "" ? actions.shareText : Texts.t("ui.share")
+        onClicked: actions.note = actions.ready() && Platform.share(actions.target, actions.mime) ? "" : Texts.t("ui.share.failed")
     }
     KanteButton {
         enabled: actions.make !== null || actions.path !== ""
         Layout.fillWidth: true
         size: KanteButton.Size.Large
-        text: actions.tr("ui.save.folder")
+        text: Texts.t("ui.save.folder")
         onClicked: {
             if (!actions.ready()) {
-                actions.note = actions.tr("ui.save.failed")
+                actions.note = Texts.t("ui.save.failed")
                 return
             }
             dialog.selectedFile = dialog.currentFolder + "/" + encodeURIComponent(actions.fileName)

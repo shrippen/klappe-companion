@@ -25,7 +25,7 @@ VfxPage {
     AddDialog {
         id: adding
 
-        label: page.tr("ui.day.name")
+        label: Texts.t("ui.day.name")
         add: name => Vfx.addDay(name)
         onDone: id => {
             Vfx.openDay(page.start.projectId, id)
@@ -41,7 +41,7 @@ VfxPage {
     ConfirmDialog {
         id: removal
 
-        question: page.tr("ui.day.delete_ask")
+        question: Texts.t("ui.day.delete_ask")
         onAccepted: {
             const id = page.start.shownDay
             page.leave()
@@ -61,14 +61,14 @@ VfxPage {
 
             TextCell {
                 Layout.fillWidth: true
-                row: ({ label: page.tr("ui.day.name"), value: page.day ? page.day.name : "" })
+                row: ({ label: Texts.t("ui.day.name"), value: page.day ? page.day.name : "" })
                 onCommit: value => Vfx.editDay(page.start.shownDay, value ?? "", page.day.date)
             }
             // The date is saved when the field is left; the services read 2026-12-03 and 3.12.2026.
             TextCell {
                 Layout.fillWidth: true
                 live: false
-                row: ({ label: page.tr("ui.day.date"), value: page.day ? page.day.date : "" })
+                row: ({ label: Texts.t("ui.day.date"), value: page.day ? page.day.date : "" })
                 onCommit: value => {
                     if (value) {
                         Vfx.editDay(page.start.shownDay, page.day.name, value)
@@ -85,7 +85,7 @@ VfxPage {
 
         KanteSectionLabel {
             Layout.fillWidth: true
-            text: page.tr("ui.day.switch")
+            text: Texts.t("ui.day.switch")
             rule: true
         }
         Repeater {
@@ -126,7 +126,7 @@ VfxPage {
             Layout.preferredHeight: KanteStyle.unit(52)
             size: KanteButton.Size.Large
             emphasis: KanteButton.Emphasis.Primary
-            text: "+ " + page.tr("ui.day.add")
+            text: "+ " + Texts.t("ui.day.add")
             onClicked: adding.ask()
         }
         KanteButton {
@@ -134,7 +134,7 @@ VfxPage {
             size: KanteButton.Size.Large
             destructive: true
             emphasis: KanteButton.Emphasis.Quiet
-            text: page.tr("ui.day.delete")
+            text: Texts.t("ui.day.delete")
             onClicked: removal.open()
         }
     }

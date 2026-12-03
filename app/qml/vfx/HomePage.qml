@@ -17,11 +17,6 @@ Kirigami.Page {
     property var offers: []
     readonly property bool empty: home.view.projects.length === 0
 
-    function tr(key) {
-        const language = Texts.language
-        return Texts.t(key)
-    }
-
     function refresh() {
         if (Vfx.ready) {
             home.view = Data.parse(Vfx.homeView()) ?? { resume: null, projects: [], unreadable: [] }
@@ -42,7 +37,7 @@ Kirigami.Page {
         }
     }
 
-    title: tr("ui.vfx.title")
+    title: Texts.t("ui.vfx.title")
     padding: 0
     globalToolBarStyle: Kirigami.ApplicationHeaderStyle.None
     background: Rectangle { color: KanteStyle.backgroundColor }
@@ -69,7 +64,7 @@ Kirigami.Page {
     AddDialog {
         id: projectAdd
 
-        label: home.tr("ui.project.name")
+        label: Texts.t("ui.project.name")
         add: name => Vfx.addProject(name)
         onDone: id => home.openProject(id)
     }
@@ -94,7 +89,7 @@ Kirigami.Page {
                     implicitWidth: KanteStyle.unit(48)
                     Layout.fillHeight: true
                     color: "transparent"
-                    accessibleName: home.tr("ui.menu")
+                    accessibleName: Texts.t("ui.menu")
                     onClicked: home.Window.window.globalDrawer.open()
 
                     Column {
@@ -112,7 +107,7 @@ Kirigami.Page {
                     Layout.fillWidth: true
                     Layout.leftMargin: KanteStyle.unit(10)
                     elide: Text.ElideRight
-                    text: home.tr("ui.vfx.title")
+                    text: Texts.t("ui.vfx.title")
                     color: KanteStyle.strongTextColor
                     font: KanteStyle.labelFont()
                 }
@@ -132,7 +127,7 @@ Kirigami.Page {
                 anchors.fill: parent
                 anchors.margins: KanteStyle.unit(12)
                 wrapMode: Text.Wrap
-                text: Data.fill(home.tr("ui.home.unreadable"), [home.view.unreadable.join(", ")])
+                text: Data.fill(Texts.t("ui.home.unreadable"), [home.view.unreadable.join(", ")])
                 color: KanteStyle.warningColor
                 font: KanteStyle.defaultFont
             }
@@ -142,13 +137,13 @@ Kirigami.Page {
             visible: home.empty
             Layout.fillWidth: true
             Layout.fillHeight: true
-            title: home.tr("ui.project.none")
-            text: home.tr("ui.project.none_hint")
+            title: Texts.t("ui.project.none")
+            text: Texts.t("ui.project.none_hint")
 
             KanteButton {
                 size: KanteButton.Size.Large
                 emphasis: KanteButton.Emphasis.Primary
-                text: home.tr("ui.project.add")
+                text: Texts.t("ui.project.add")
                 onClicked: projectAdd.ask()
             }
         }
@@ -175,7 +170,7 @@ Kirigami.Page {
                     implicitHeight: KanteStyle.unit(96)
                     color: KanteStyle.tint2Color
                     edge: KanteStyle.focusColor
-                    accessibleName: home.view.resume ? Data.fill(home.tr("ui.home.resume"), [home.view.resume.project, home.view.resume.day]) : ""
+                    accessibleName: home.view.resume ? Data.fill(Texts.t("ui.home.resume"), [home.view.resume.project, home.view.resume.day]) : ""
                     onClicked: home.openDay(home.view.resume.project_id, home.view.resume.day_id)
 
                     Text {
@@ -184,7 +179,7 @@ Kirigami.Page {
                         verticalAlignment: Text.AlignVCenter
                         wrapMode: Text.Wrap
                         elide: Text.ElideRight
-                        text: home.view.resume ? Data.fill(home.tr("ui.home.resume"), [home.view.resume.project, home.view.resume.day]) : ""
+                        text: home.view.resume ? Data.fill(Texts.t("ui.home.resume"), [home.view.resume.project, home.view.resume.day]) : ""
                         color: KanteStyle.strongTextColor
                         font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.4)
                     }
@@ -193,7 +188,7 @@ Kirigami.Page {
                 KanteSectionLabel {
                     Layout.fillWidth: true
                     Layout.topMargin: KanteStyle.unit(8)
-                    text: home.tr("ui.home.projects")
+                    text: Texts.t("ui.home.projects")
                     rule: true
                 }
                 Repeater {
@@ -234,7 +229,7 @@ Kirigami.Page {
                     Layout.preferredHeight: KanteStyle.unit(52)
                     size: KanteButton.Size.Large
                     emphasis: KanteButton.Emphasis.Primary
-                    text: "+ " + home.tr("ui.project.add")
+                    text: "+ " + Texts.t("ui.project.add")
                     onClicked: projectAdd.ask()
                 }
                 JoinOffers {

@@ -16,11 +16,6 @@ CutButton {
 
     signal commit(var value)
 
-    function tr(key) {
-        const language = Texts.language
-        return Texts.t(key)
-    }
-
     implicitHeight: KanteStyle.unit(big ? 56 : 48)
     color: on ? KanteStyle.tint2Color : KanteStyle.cardColor
     edge: row.gap ? KanteStyle.warningColor : (row.changed ? KanteStyle.focusColor : "transparent")
@@ -49,7 +44,7 @@ CutButton {
         }
         Text {
             visible: cell.row.gap === true
-            text: cell.tr("ui.missing")
+            text: Texts.t("ui.missing")
             color: KanteStyle.warningColor
             font: KanteStyle.labelFont()
         }

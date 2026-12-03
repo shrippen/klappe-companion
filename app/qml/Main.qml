@@ -26,11 +26,6 @@ Kirigami.ApplicationWindow {
     // What the last delete took (project, kind, key): what "Rückgängig" restores.
     property var undo: null
 
-    function tr(key) {
-        const language = Texts.language
-        return Texts.t(key)
-    }
-
     function showPage(name, props) {
         drawer.close()
         root.pageStack.pop(root.pageStack.get(0))
@@ -52,7 +47,7 @@ Kirigami.ApplicationWindow {
     // The language in use: the person's, else the device's if the app has it (else German).
     function applyLanguage() {
         const device = Platform.language === "en" ? "en" : "de"
-        Texts.language = root.language !== "" ? root.language : device
+        Texts.setLanguage(root.language !== "" ? root.language : device)
     }
 
     function loadPrefs() {
@@ -128,7 +123,7 @@ Kirigami.ApplicationWindow {
         // LF-63: a delete offers "Rückgängig" for a few seconds.
         function onRemoved(projectId, kind, key) {
             root.undo = { project: projectId, kind: kind, key: key }
-            undoToast.text = Data.fill(root.tr("ui.trash.deleted"), [root.tr("ui.trash.kind." + kind)])
+            undoToast.text = Data.fill(Texts.t("ui.trash.deleted"), [Texts.t("ui.trash.kind." + kind)])
             undoToast.show()
         }
         // The English detail is for the log only.
@@ -147,7 +142,7 @@ Kirigami.ApplicationWindow {
         width: Math.min(implicitWidth, parent.width - 2 * KanteStyle.unit(16))
         // On set the hands are often busy (slate, camera): 6 s ran out before the tap.
         life: 10000
-        actionText: root.tr("ui.trash.undo")
+        actionText: Texts.t("ui.trash.undo")
         onActionTriggered: Vfx.restore(root.undo.project, root.undo.kind, root.undo.key)
     }
 
@@ -184,20 +179,20 @@ Kirigami.ApplicationWindow {
 
                     Layout.fillWidth: true
                     density: KanteListRow.Density.Comfortable
-                    text: root.tr(modelData.title)
+                    text: Texts.t(modelData.title)
                     onClicked: root.showModule(modelData.page)
                 }
             }
             KanteListRow {
                 Layout.fillWidth: true
                 density: KanteListRow.Density.Comfortable
-                text: root.tr("ui.settings")
+                text: Texts.t("ui.settings")
                 onClicked: root.showPage("SettingsPage", { app: root })
             }
             KanteListRow {
                 Layout.fillWidth: true
                 density: KanteListRow.Density.Comfortable
-                text: root.tr("ui.about")
+                text: Texts.t("ui.about")
                 onClicked: root.showPage("AboutPage", {})
             }
         }
@@ -215,13 +210,13 @@ Kirigami.ApplicationWindow {
             kind: KanteCallout.Kind.Danger
             autoHide: false
             dismissible: true
-            title: root.tr(Vfx.error)
+            title: Texts.t(Vfx.error)
             onDismissed: root.errorSeen = true
         }
     }
 
     Component.onCompleted: {
-        Texts.language = Platform.language === "en" ? "en" : "de"
+        Texts.setLanguage(Platform.language === "en" ? "en" : "de")
         if (Vfx.open(Platform.dataDir, Platform.outboxDir)) {
             root.loadPrefs()
         }

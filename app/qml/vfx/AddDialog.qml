@@ -50,15 +50,15 @@ Item {
         anchors.centerIn: parent
         modal: true
         size: KanteDialog.Size.Small
-        title: { Texts.language; return Texts.t("ui.open") }
+        title: Texts.t("ui.open")
         standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
-        acceptText: { Texts.language; return Texts.t("ui.open") }
-        rejectText: { Texts.language; return Texts.t("ui.cancel") }
+        acceptText: Texts.t("ui.open")
+        rejectText: Texts.t("ui.cancel")
         onAccepted: root.done(root.offered)
 
         QQC2.Label {
             width: parent.width
-            text: { Texts.language; return Data.fill(Texts.t("ui.name.taken"), [root.offeredName]) }
+            text: Data.fill(Texts.t("ui.name.taken"), [root.offeredName])
             wrapMode: Text.Wrap
             color: KanteStyle.textColor
         }

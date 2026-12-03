@@ -38,7 +38,7 @@ VfxPage {
     ConfirmDialog {
         id: removal
 
-        question: page.tr("ui.filter.delete_ask")
+        question: Texts.t("ui.filter.delete_ask")
         onAccepted: {
             page.leave()
             Vfx.remove("filter", page.filterId)
@@ -47,7 +47,7 @@ VfxPage {
     NameDialog {
         id: naming
 
-        label: page.tr("ui.filter.strength")
+        label: Texts.t("ui.filter.strength")
         onChosen: name => page.addStrength(name)
     }
 
@@ -58,19 +58,19 @@ VfxPage {
         TextCell {
             Layout.fillWidth: true
             live: false
-            row: ({ label: page.tr("ui.filter.name"), value: page.filter ? page.filter.name : "" })
+            row: ({ label: Texts.t("ui.filter.name"), value: page.filter ? page.filter.name : "" })
             onCommit: value => page.edit({ name: value ?? "" })
         }
         Text {
             Layout.fillWidth: true
-            text: page.tr("ui.filter.strengths")
+            text: Texts.t("ui.filter.strengths")
             color: KanteStyle.mutedTextColor
             font: KanteStyle.labelFont()
         }
         Text {
             visible: page.filter !== null && page.filter.strengths.length === 0
             Layout.fillWidth: true
-            text: page.tr("ui.filter.without_strength")
+            text: Texts.t("ui.filter.without_strength")
             color: KanteStyle.mutedTextColor
             font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
         }
@@ -88,7 +88,7 @@ VfxPage {
 
                     implicitHeight: KanteStyle.unit(48)
                     implicitWidth: Math.max(chipLabel.implicitWidth + KanteStyle.unit(28), KanteStyle.unit(48))
-                    accessibleName: Data.fill(page.tr("ui.filter.remove"), [modelData])
+                    accessibleName: Data.fill(Texts.t("ui.filter.remove"), [modelData])
                     onClicked: page.removeStrength(modelData)
 
                     Text {
@@ -107,7 +107,7 @@ VfxPage {
             Layout.preferredHeight: KanteStyle.unit(52)
             size: KanteButton.Size.Large
             emphasis: KanteButton.Emphasis.Data
-            text: "+ " + page.tr("ui.filter.strength_add")
+            text: "+ " + Texts.t("ui.filter.strength_add")
             onClicked: {
                 naming.name = ""
                 naming.open()
@@ -118,7 +118,7 @@ VfxPage {
             size: KanteButton.Size.Large
             destructive: true
             emphasis: KanteButton.Emphasis.Quiet
-            text: page.tr("ui.delete")
+            text: Texts.t("ui.delete")
             onClicked: removal.open()
         }
     }

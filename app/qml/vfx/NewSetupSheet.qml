@@ -25,11 +25,6 @@ Item {
 
     signal closed()
 
-    function tr(key) {
-        const language = Texts.language
-        return Texts.t(key)
-    }
-
     // A row as the sheet shows it: what was chosen here replaces the view's value.
     function shown(row) {
         if (!(row.id in sheet.pending)) {
@@ -170,7 +165,7 @@ Item {
 
                     Text {
                         Layout.fillWidth: true
-                        text: sheet.tr("vfx.level.new_setup")
+                        text: Texts.t("vfx.level.new_setup")
                         color: KanteStyle.warningColor
                         font: KanteStyle.labelFont()
                     }
@@ -178,7 +173,7 @@ Item {
                         size: KanteButton.Size.Large
                         emphasis: KanteButton.Emphasis.Quiet
                         text: "✕"
-                        Accessible.name: sheet.tr("ui.cancel")
+                        Accessible.name: Texts.t("ui.cancel")
                         onClicked: sheet.closed()
                     }
                 }
@@ -193,7 +188,7 @@ Item {
                         spacing: 0
 
                         Text {
-                            text: sheet.tr("ui.slate.picture")
+                            text: Texts.t("ui.slate.picture")
                             color: KanteStyle.mutedTextColor
                             font: KanteStyle.labelFont()
                         }
@@ -214,7 +209,7 @@ Item {
                             EnterKey.type: Qt.EnterKeyNext
                             onTextEdited: sheet.propose()
                             onAccepted: setup.forceActiveFocus()
-                            Accessible.name: sheet.tr("ui.slate.picture")
+                            Accessible.name: Texts.t("ui.slate.picture")
                         }
                     }
                     ColumnLayout {
@@ -222,7 +217,7 @@ Item {
                         spacing: 0
 
                         Text {
-                            text: sheet.tr("ui.slate.setup")
+                            text: Texts.t("ui.slate.setup")
                             color: KanteStyle.mutedTextColor
                             font: KanteStyle.labelFont()
                         }
@@ -246,7 +241,7 @@ Item {
                                 setup.focus = false
                                 Qt.inputMethod.hide()
                             }
-                            Accessible.name: sheet.tr("ui.slate.setup")
+                            Accessible.name: Texts.t("ui.slate.setup")
                         }
                     }
                     ColumnLayout {
@@ -254,7 +249,7 @@ Item {
                         spacing: 0
 
                         Text {
-                            text: sheet.tr("ui.slate.take")
+                            text: Texts.t("ui.slate.take")
                             color: KanteStyle.mutedTextColor
                             font: KanteStyle.labelFont()
                         }
@@ -287,7 +282,7 @@ Item {
                     visible: sheet.takeId !== ""
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    text: sheet.tr("ui.sheet.carried")
+                    text: Texts.t("ui.sheet.carried")
                     color: KanteStyle.mutedTextColor
                     font: KanteStyle.defaultFont
                 }
@@ -298,7 +293,7 @@ Item {
                     size: KanteButton.Size.Large
                     emphasis: KanteButton.Emphasis.Primary
                     enabled: setup.text.trim() !== "" && picture.text.trim() !== ""
-                    text: sheet.tr("ui.sheet.go")
+                    text: Texts.t("ui.sheet.go")
                     onClicked: sheet.go()
                 }
             }

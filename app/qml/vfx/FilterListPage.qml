@@ -7,7 +7,7 @@ import Companion.Bridge
 VfxPage {
     id: page
 
-    title: tr("ui.filter.list")
+    title: Texts.t("ui.filter.list")
 
     FilterList {
         width: page.width - 2 * KanteStyle.unit(16)

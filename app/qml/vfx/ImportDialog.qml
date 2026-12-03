@@ -27,9 +27,9 @@ KanteDialog {
     anchors.centerIn: parent
     modal: true
     size: KanteDialog.Size.Small
-    title: { Texts.language; return Texts.t("ui.import") }
+    title: Texts.t("ui.import")
     standardButtons: QQC2.Dialog.Cancel
-    rejectText: { Texts.language; return Texts.t("ui.cancel") }
+    rejectText: Texts.t("ui.cancel")
 
     ColumnLayout {
         width: parent.width
@@ -37,20 +37,20 @@ KanteDialog {
 
         QQC2.Label {
             Layout.fillWidth: true
-            text: { Texts.language; return Texts.t("ui.import.merge_ask") }
+            text: Texts.t("ui.import.merge_ask")
             wrapMode: Text.Wrap
             color: KanteStyle.textColor
         }
         KanteButton {
             Layout.fillWidth: true
             size: KanteButton.Size.Large
-            text: { Texts.language; return Texts.t("ui.import.merge") }
+            text: Texts.t("ui.import.merge")
             onClicked: dialog.run("merge")
         }
         QQC2.Label {
             Layout.fillWidth: true
             Layout.topMargin: KanteStyle.unit(8)
-            text: { Texts.language; return Texts.t("ui.import.ask") }
+            text: Texts.t("ui.import.ask")
             wrapMode: Text.Wrap
             color: KanteStyle.textColor
         }
@@ -58,7 +58,7 @@ KanteDialog {
             Layout.fillWidth: true
             size: KanteButton.Size.Large
             destructive: true
-            text: { Texts.language; return Texts.t("ui.import.replace") }
+            text: Texts.t("ui.import.replace")
             onClicked: dialog.run("replace")
         }
     }

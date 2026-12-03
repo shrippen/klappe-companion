@@ -34,11 +34,6 @@ Kirigami.Page {
     property int batch: 0
     property bool refreshing: false
 
-    function tr(key) {
-        const language = Texts.language
-        return Texts.t(key)
-    }
-
     // The chosen entity if the list still has it, else the last one (the newest).
     function pick(chosen, list) {
         if (list.some(e => e.id === chosen)) {
@@ -148,7 +143,7 @@ Kirigami.Page {
         start.Kirigami.PageStack.push(Qt.resolvedUrl("DayPage.qml"), { start: start })
     }
 
-    title: day ? day.name : tr("ui.vfx.title")
+    title: day ? day.name : Texts.t("ui.vfx.title")
     padding: 0
     globalToolBarStyle: Kirigami.ApplicationHeaderStyle.None
     background: Rectangle { color: KanteStyle.backgroundColor }
@@ -175,7 +170,7 @@ Kirigami.Page {
     AddDialog {
         id: dayDialog
 
-        label: start.tr("ui.day.name")
+        label: Texts.t("ui.day.name")
         add: name => Vfx.addDay(name)
         onDone: id => {
             Vfx.openDay(start.projectId, id)
@@ -191,7 +186,7 @@ Kirigami.Page {
     ConfirmDialog {
         id: removeTake
 
-        question: start.tr("ui.take.delete_ask")
+        question: Texts.t("ui.take.delete_ask")
         onAccepted: start.change(() => {
             Vfx.remove("take", start.shownTake)
             start.takeId = ""
@@ -200,7 +195,7 @@ Kirigami.Page {
     ConfirmDialog {
         id: removeSplat
 
-        question: start.tr("ui.splat.delete_ask")
+        question: Texts.t("ui.splat.delete_ask")
         onAccepted: start.change(() => {
             Vfx.remove("splat", start.shownSplat)
             start.splatId = ""
@@ -214,24 +209,24 @@ Kirigami.Page {
         KantePopupSkin { popup: more }
 
         KanteMenuItem {
-            text: start.tr("ui.take.all")
+            text: Texts.t("ui.take.all")
             visible: start.tab === 0 && start.shownTake !== ""
             onTriggered: start.Kirigami.PageStack.push(Qt.resolvedUrl("TakeListPage.qml"), { start: start })
         }
         KanteMenuItem {
-            text: start.tr("ui.take.delete")
+            text: Texts.t("ui.take.delete")
             visible: start.tab === 0 && start.shownTake !== ""
             destructive: true
             onTriggered: removeTake.open()
         }
         KanteMenuItem {
-            text: start.tr("ui.splat.delete")
+            text: Texts.t("ui.splat.delete")
             visible: start.tab === 1 && start.shownSplat !== ""
             destructive: true
             onTriggered: removeSplat.open()
         }
         KanteMenuItem {
-            text: start.tr("ui.day.fields")
+            text: Texts.t("ui.day.fields")
             onTriggered: start.openDay()
         }
     }
@@ -256,7 +251,7 @@ Kirigami.Page {
                     implicitWidth: KanteStyle.unit(48)
                     Layout.fillHeight: true
                     color: "transparent"
-                    accessibleName: start.tr("ui.back")
+                    accessibleName: Texts.t("ui.back")
                     onClicked: start.Kirigami.PageStack.pop()
 
                     Text {
@@ -270,7 +265,7 @@ Kirigami.Page {
                     implicitWidth: KanteStyle.unit(48)
                     Layout.fillHeight: true
                     color: "transparent"
-                    accessibleName: start.tr("ui.menu")
+                    accessibleName: Texts.t("ui.menu")
                     onClicked: start.Window.window.globalDrawer.open()
 
                     Column {
@@ -289,7 +284,7 @@ Kirigami.Page {
                     Layout.fillHeight: true
                     Layout.margins: KanteStyle.unit(4)
                     color: "transparent"
-                    accessibleName: start.tr("ui.day.fields")
+                    accessibleName: Texts.t("ui.day.fields")
                     edge: start.day && start.day.incomplete ? KanteStyle.warningColor : "transparent"
                     onClicked: start.openDay()
 
@@ -298,7 +293,7 @@ Kirigami.Page {
                         x: KanteStyle.unit(10)
                         width: parent.width - KanteStyle.unit(20)
                         elide: Text.ElideRight
-                        text: start.day ? start.day.name + " · " + start.day.date : start.tr("ui.day.none")
+                        text: start.day ? start.day.name + " · " + start.day.date : Texts.t("ui.day.none")
                         color: KanteStyle.strongTextColor
                         font: KanteStyle.labelFont()
                     }
@@ -308,7 +303,7 @@ Kirigami.Page {
                     implicitWidth: KanteStyle.unit(48)
                     Layout.fillHeight: true
                     color: "transparent"
-                    accessibleName: start.tr("ui.more")
+                    accessibleName: Texts.t("ui.more")
                     onClicked: more.popup()
 
                     Row {
@@ -329,13 +324,13 @@ Kirigami.Page {
             visible: start.day === null
             Layout.fillWidth: true
             Layout.fillHeight: true
-            title: start.tr("ui.start.empty")
-            text: start.tr("ui.start.empty_hint")
+            title: Texts.t("ui.start.empty")
+            text: Texts.t("ui.start.empty_hint")
 
             KanteButton {
                 size: KanteButton.Size.Large
                 emphasis: KanteButton.Emphasis.Primary
-                text: start.tr("ui.day.add")
+                text: Texts.t("ui.day.add")
                 onClicked: dayDialog.ask()
             }
         }
@@ -375,7 +370,7 @@ Kirigami.Page {
                         width: parent.width / 4
                         height: parent.height
                         Accessible.role: Accessible.PageTab
-                        Accessible.name: start.tr(modelData)
+                        Accessible.name: Texts.t(modelData)
 
                         Rectangle {
                             width: parent.width
@@ -388,7 +383,7 @@ Kirigami.Page {
 
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: start.tr(tabItem.modelData)
+                                text: Texts.t(tabItem.modelData)
                                 color: tabItem.current ? KanteStyle.focusColor : KanteStyle.mutedTextColor
                                 font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize)
                             }
@@ -417,7 +412,7 @@ Kirigami.Page {
         const splats = start.day.splats
         if (index === 0 && takes.length > 0) {
             const s = takes[takes.length - 1].slate
-            return Data.fill(start.tr("ui.slate"), [s.picture, s.setup, s.take])
+            return Data.fill(Texts.t("ui.slate"), [s.picture, s.setup, s.take])
         }
         if (index === 1 && splats.length > 0) {
             return splats[splats.length - 1].label

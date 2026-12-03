@@ -22,11 +22,6 @@ ColumnLayout {
 
     signal commit(var value)
 
-    function tr(key) {
-        const language = Texts.language
-        return Texts.t(key)
-    }
-
     // What is sent: filter and strength; the name is for showing only.
     function entries() {
         return cell.chosen.map(e => ({ filter: e.filter, strength: e.strength }))
@@ -78,7 +73,7 @@ ColumnLayout {
                 implicitHeight: KanteStyle.unit(48)
                 implicitWidth: usedLabel.implicitWidth + KanteStyle.unit(28)
                 color: KanteStyle.primaryColor
-                accessibleName: Data.fill(cell.tr("ui.filter.remove"), [shown])
+                accessibleName: Data.fill(Texts.t("ui.filter.remove"), [shown])
                 onClicked: cell.removeAt(index)
 
                 Text {
@@ -96,14 +91,14 @@ ColumnLayout {
             implicitHeight: KanteStyle.unit(48)
             implicitWidth: noneLabel.implicitWidth + KanteStyle.unit(28)
             color: cell.none ? KanteStyle.primaryColor : KanteStyle.cardColor
-            accessibleName: cell.tr("ui.filter.no_filters")
+            accessibleName: Texts.t("ui.filter.no_filters")
             onClicked: cell.commit(cell.none ? null : [])
 
             Text {
                 id: noneLabel
 
                 anchors.centerIn: parent
-                text: cell.tr("ui.filter.no_filters")
+                text: Texts.t("ui.filter.no_filters")
                 color: cell.none ? KanteStyle.primaryTextColor : KanteStyle.textColor
                 font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize)
             }
@@ -113,13 +108,13 @@ ColumnLayout {
         visible: cell.filters.length === 0
         Layout.fillWidth: true
         implicitHeight: KanteStyle.unit(52)
-        accessibleName: cell.tr("ui.filter.none")
+        accessibleName: Texts.t("ui.filter.none")
         onClicked: cell.Window.window.pageStack.push(Qt.resolvedUrl("FilterListPage.qml"))
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
             x: KanteStyle.unit(12)
-            text: cell.tr("ui.filter.none") + "  ›"
+            text: Texts.t("ui.filter.none") + "  ›"
             color: KanteStyle.focusColor
             font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize)
         }

@@ -1,4 +1,6 @@
-//! The text catalogue for QML: `Texts.t("key")`, `Texts.language`.
+//! The text catalogue behind QML's `Texts` (`qml/Texts.qml`): pages call `Texts.t("key")`,
+//! never `TextCatalogue` itself, since a call into Rust does not make a binding follow the
+//! language.
 
 // cxx-qt generates the FFI; the bridge has no hand-written unsafe code.
 #![allow(unsafe_code)]
@@ -23,24 +25,24 @@ mod qobject {
         #[qml_element]
         #[qml_singleton]
         #[qproperty(QString, language, READ, WRITE = set_lang, NOTIFY)]
-        type Texts = super::TextsRust;
+        type TextCatalogue = super::TextCatalogueRust;
 
         /// The text for `key`; an unknown key returns the key.
         #[qinvokable]
-        fn t(self: &Texts, key: &QString) -> QString;
+        fn t(self: &TextCatalogue, key: &QString) -> QString;
 
-        fn set_lang(self: Pin<&mut Texts>, code: &QString);
+        fn set_lang(self: Pin<&mut TextCatalogue>, code: &QString);
     }
 }
 
-/// Backing data of `Texts`.
+/// Backing data of `TextCatalogue`.
 #[derive(Debug)]
-pub struct TextsRust {
+pub struct TextCatalogueRust {
     language: QString,
     catalogue: Option<Catalogue>,
 }
 
-impl Default for TextsRust {
+impl Default for TextCatalogueRust {
     fn default() -> Self {
         let lang = language::current();
 
@@ -51,7 +53,7 @@ impl Default for TextsRust {
     }
 }
 
-impl qobject::Texts {
+impl qobject::TextCatalogue {
     fn t(&self, key: &QString) -> QString {
         let key = key.to_string();
         let Some(catalogue) = &self.rust().catalogue else {

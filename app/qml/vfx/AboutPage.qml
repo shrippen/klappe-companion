@@ -8,7 +8,7 @@ import Companion.Bridge
 VfxPage {
     id: page
 
-    title: tr("ui.about")
+    title: Texts.t("ui.about")
 
     ColumnLayout {
         spacing: KanteStyle.unit(12)
@@ -18,12 +18,12 @@ VfxPage {
 
             QQC2.Label {
                 Layout.fillWidth: true
-                text: page.tr("ui.version") + " " + AppInfo.version
+                text: Texts.t("ui.version") + " " + AppInfo.version
                 color: KanteStyle.textColor
             }
             QQC2.Label {
                 Layout.fillWidth: true
-                text: page.tr("ui.about.text")
+                text: Texts.t("ui.about.text")
                 color: KanteStyle.mutedTextColor
                 wrapMode: Text.Wrap
             }

@@ -7,7 +7,7 @@ import Companion.Bridge
 VfxPage {
     id: page
 
-    title: tr("ui.lens.list")
+    title: Texts.t("ui.lens.list")
 
     LensList {
         width: page.width - 2 * KanteStyle.unit(16)

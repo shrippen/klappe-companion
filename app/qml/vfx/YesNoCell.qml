@@ -16,11 +16,6 @@ Item {
 
     signal commit(var value)
 
-    function tr(key) {
-        const language = Texts.language
-        return Texts.t(key)
-    }
-
     implicitHeight: big ? column.implicitHeight : KanteStyle.unit(48)
 
     function pick(value) {
@@ -64,7 +59,7 @@ Item {
         }
         Text {
             visible: cell.row.gap === true
-            text: cell.tr("ui.missing")
+            text: Texts.t("ui.missing")
             color: KanteStyle.warningColor
             font: KanteStyle.labelFont()
         }
@@ -72,8 +67,8 @@ Item {
             Layout.fillWidth: true
             spacing: KanteStyle.unit(8)
 
-            Answer { value: false; text: cell.tr("ui.no") }
-            Answer { value: true; text: cell.tr("ui.yes") }
+            Answer { value: false; text: Texts.t("ui.no") }
+            Answer { value: true; text: Texts.t("ui.yes") }
         }
     }
 
@@ -84,13 +79,13 @@ Item {
 
         QQC2.Label {
             Layout.fillWidth: true
-            text: (cell.row.changed ? "Δ  " : "") + (cell.row.label ?? "") + (cell.row.gap === true ? "  ·  " + cell.tr("ui.missing") : "")
+            text: (cell.row.changed ? "Δ  " : "") + (cell.row.label ?? "") + (cell.row.gap === true ? "  ·  " + Texts.t("ui.missing") : "")
             wrapMode: Text.Wrap
             maximumLineCount: 2
             elide: Text.ElideRight
             color: cell.row.gap === true ? KanteStyle.warningColor : KanteStyle.textColor
         }
-        Answer { Layout.fillWidth: false; Layout.preferredWidth: KanteStyle.unit(72); value: false; text: cell.tr("ui.no") }
-        Answer { Layout.fillWidth: false; Layout.preferredWidth: KanteStyle.unit(72); value: true; text: cell.tr("ui.yes") }
+        Answer { Layout.fillWidth: false; Layout.preferredWidth: KanteStyle.unit(72); value: false; text: Texts.t("ui.no") }
+        Answer { Layout.fillWidth: false; Layout.preferredWidth: KanteStyle.unit(72); value: true; text: Texts.t("ui.yes") }
     }
 }

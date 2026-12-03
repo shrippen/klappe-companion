@@ -15,7 +15,7 @@ VfxPage {
     property var view: null
     readonly property var tabs: ["day", "take", "new_setup", "splat", "lenses"]
 
-    title: tr("ui.template")
+    title: Texts.t("ui.template")
 
     onLevelChanged: page.refresh()
     onReload: {
@@ -31,7 +31,7 @@ VfxPage {
     NameDialog {
         id: adding
 
-        label: page.tr("ui.field.name")
+        label: Texts.t("ui.field.name")
         onChosen: name => {
             const id = Vfx.addField(page.level, name, "text")
             if (id !== "") {
@@ -74,7 +74,7 @@ VfxPage {
                             id: label
 
                             anchors.centerIn: parent
-                            text: tab.modelData === "lenses" ? page.tr("ui.lens.list") : page.tr("vfx.level." + tab.modelData)
+                            text: tab.modelData === "lenses" ? Texts.t("ui.lens.list") : Texts.t("vfx.level." + tab.modelData)
                             color: tab.chosen ? KanteStyle.primaryTextColor : KanteStyle.textColor
                             font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 0.95)
                         }
@@ -124,19 +124,19 @@ VfxPage {
                         }
                         Text {
                             visible: item.field.key_clash
-                            text: page.tr("ui.template.key_clash")
+                            text: Texts.t("ui.template.key_clash")
                             color: KanteStyle.warningColor
                             font: KanteStyle.labelFont()
                         }
                         Text {
                             visible: item.field.required
-                            text: page.tr("ui.field.required_mark")
+                            text: Texts.t("ui.field.required_mark")
                             color: KanteStyle.warningColor
                             font: KanteStyle.labelFont()
                         }
                         Text {
                             visible: item.field.carry
-                            text: page.tr("ui.field.carry_mark")
+                            text: Texts.t("ui.field.carry_mark")
                             color: KanteStyle.focusColor
                             font: KanteStyle.labelFont()
                         }
@@ -147,7 +147,7 @@ VfxPage {
                         }
                         KanteSwitch {
                             checked: item.field.enabled
-                            Accessible.name: page.tr("ui.field.enabled")
+                            Accessible.name: Texts.t("ui.field.enabled")
                             onToggled: Vfx.editField(item.field.id, JSON.stringify({ enabled: checked }))
                         }
                     }
@@ -159,7 +159,7 @@ VfxPage {
                 Layout.topMargin: KanteStyle.unit(6)
                 size: KanteButton.Size.Large
                 emphasis: KanteButton.Emphasis.Data
-                text: "+ " + page.tr("ui.field.add")
+                text: "+ " + Texts.t("ui.field.add")
                 onClicked: {
                     adding.name = ""
                     adding.open()

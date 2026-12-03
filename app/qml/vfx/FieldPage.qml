@@ -17,7 +17,7 @@ VfxPage {
     readonly property bool number: view !== null && view.kind.name === "number"
     readonly property bool suggests: view !== null && (view.kind.name === "number" || view.kind.name === "text")
     readonly property bool choice: view !== null && view.kind.name === "choice"
-    readonly property var kinds: Data.KIND_NAMES.map(name => ({ value: name, text: tr("vfx.kind." + name) }))
+    readonly property var kinds: Data.KIND_NAMES.map(name => ({ value: name, text: Texts.t("vfx.kind." + name) }))
     readonly property var conditions: view ? view.condition_choices : []
 
     title: view ? view.label : ""
@@ -31,7 +31,7 @@ VfxPage {
     ConfirmDialog {
         id: removal
 
-        question: page.tr("ui.field.delete_ask")
+        question: Texts.t("ui.field.delete_ask")
         onAccepted: {
             page.leave()
             Vfx.removeField(page.fieldId)
@@ -42,7 +42,7 @@ VfxPage {
         KanteButton {
             Layout.preferredHeight: KanteStyle.unit(56)
             destructive: true
-            text: page.view && page.view.enabled ? page.tr("ui.field.hide") : page.tr("ui.field.show")
+            text: page.view && page.view.enabled ? Texts.t("ui.field.hide") : Texts.t("ui.field.show")
             onClicked: page.edit({ enabled: !(page.view && page.view.enabled) })
         }
         KanteButton {
@@ -50,7 +50,7 @@ VfxPage {
             Layout.preferredHeight: KanteStyle.unit(56)
             size: KanteButton.Size.Large
             emphasis: KanteButton.Emphasis.Primary
-            text: page.tr("ui.done")
+            text: Texts.t("ui.done")
             onClicked: page.leave()
         }
     }
@@ -61,7 +61,7 @@ VfxPage {
 
         TextCell {
             Layout.fillWidth: true
-            row: ({ label: page.tr("ui.field.label"), value: page.view ? page.view.label : "" })
+            row: ({ label: Texts.t("ui.field.label"), value: page.view ? page.view.label : "" })
             onCommit: value => page.edit({ label: value ?? "" })
         }
 
@@ -69,7 +69,7 @@ VfxPage {
         ChoiceCell {
             visible: page.view !== null && page.view.user
             Layout.fillWidth: true
-            row: ({ label: page.tr("ui.field.kind"), value: page.view ? page.view.kind.name : null, kind: { options: page.kinds } })
+            row: ({ label: Texts.t("ui.field.kind"), value: page.view ? page.view.kind.name : null, kind: { options: page.kinds } })
             onCommit: value => {
                 if (value !== null) {
                     page.edit({ kind: value })
@@ -78,50 +78,50 @@ VfxPage {
         }
         Text {
             visible: page.view !== null && !page.view.user
-            text: page.tr("ui.field.kind") + ": " + (page.view ? page.view.kind.text : "")
+            text: Texts.t("ui.field.kind") + ": " + (page.view ? page.view.kind.text : "")
             color: KanteStyle.mutedTextColor
             font: KanteStyle.labelFont()
         }
         TextCell {
             visible: page.number && page.view.user
             Layout.fillWidth: true
-            row: ({ label: page.tr("ui.field.unit"), value: page.view && page.view.kind.unit ? page.view.kind.unit : "" })
+            row: ({ label: Texts.t("ui.field.unit"), value: page.view && page.view.kind.unit ? page.view.kind.unit : "" })
             onCommit: value => page.edit({ unit: value ?? "" })
         }
         // The presets shown as chips while the field is typed in (LF-46): "100; 200; 400".
         TextCell {
             visible: page.suggests
             Layout.fillWidth: true
-            row: ({ label: page.tr("ui.field.suggestions"), value: page.view ? page.view.suggestions.map(s => s.text).join("; ") : "" })
+            row: ({ label: Texts.t("ui.field.suggestions"), value: page.view ? page.view.suggestions.map(s => s.text).join("; ") : "" })
             onCommit: value => page.edit({ suggestions: Data.toSuggestions(value ?? "") })
         }
         TextCell {
             visible: page.choice && page.view.user
             Layout.fillWidth: true
-            row: ({ label: page.tr("ui.field.choices"), value: page.view ? Data.choicesText(page.view.kind.options) : "" })
+            row: ({ label: Texts.t("ui.field.choices"), value: page.view ? Data.choicesText(page.view.kind.options) : "" })
             onCommit: value => page.edit({ choices: Data.toChoices(value ?? "") })
         }
 
         CheckCell {
             Layout.fillWidth: true
-            row: ({ label: page.tr("ui.field.required"), value: page.view ? page.view.required : false })
+            row: ({ label: Texts.t("ui.field.required"), value: page.view ? page.view.required : false })
             onCommit: value => page.edit({ required: value })
         }
         CheckCell {
             visible: page.view !== null && page.view.level === "take"
             Layout.fillWidth: true
-            row: ({ label: page.tr("ui.field.carry"), value: page.view ? page.view.carry : false })
+            row: ({ label: Texts.t("ui.field.carry"), value: page.view ? page.view.carry : false })
             onCommit: value => page.edit({ carry: value })
         }
         ChoiceCell {
             visible: page.conditions.length > 0
             Layout.fillWidth: true
-            row: ({ label: page.tr("ui.field.condition"), value: page.view ? page.view.condition : null, kind: { options: page.conditions } })
+            row: ({ label: Texts.t("ui.field.condition"), value: page.view ? page.view.condition : null, kind: { options: page.conditions } })
             onCommit: value => page.edit({ condition: value })
         }
         TextCell {
             Layout.fillWidth: true
-            row: ({ label: page.tr("ui.field.export_key"), value: page.view ? page.view.export_key : "" })
+            row: ({ label: Texts.t("ui.field.export_key"), value: page.view ? page.view.export_key : "" })
             onCommit: value => page.edit({ export_key: value ?? "" })
         }
 
@@ -133,13 +133,13 @@ VfxPage {
             KanteButton {
                 Layout.fillWidth: true
                 enabled: page.view !== null && !page.view.first
-                text: page.tr("ui.field.move_up")
+                text: Texts.t("ui.field.move_up")
                 onClicked: Vfx.moveField(page.fieldId, "up")
             }
             KanteButton {
                 Layout.fillWidth: true
                 enabled: page.view !== null && !page.view.last
-                text: page.tr("ui.field.move_down")
+                text: Texts.t("ui.field.move_down")
                 onClicked: Vfx.moveField(page.fieldId, "down")
             }
         }
@@ -150,7 +150,7 @@ VfxPage {
             size: KanteButton.Size.Large
             destructive: true
             emphasis: KanteButton.Emphasis.Quiet
-            text: page.tr("ui.delete")
+            text: Texts.t("ui.delete")
             onClicked: removal.open()
         }
     }

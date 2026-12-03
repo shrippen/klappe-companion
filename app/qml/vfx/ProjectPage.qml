@@ -35,20 +35,20 @@ VfxPage {
     AddDialog {
         id: dayAdd
 
-        label: page.tr("ui.day.name")
+        label: Texts.t("ui.day.name")
         add: name => Vfx.addDay(name)
         onDone: id => page.openDay(id)
     }
     NameDialog {
         id: renaming
 
-        label: page.tr("ui.project.name")
+        label: Texts.t("ui.project.name")
         onChosen: name => Vfx.renameProject(page.projectId, name)
     }
     ConfirmDialog {
         id: removal
 
-        question: page.tr("ui.project.delete_ask")
+        question: Texts.t("ui.project.delete_ask")
         onAccepted: Vfx.removeProject(page.projectId)
     }
 
@@ -57,14 +57,14 @@ VfxPage {
 
         KanteSectionLabel {
             Layout.fillWidth: true
-            text: page.tr("ui.home.days")
+            text: Texts.t("ui.home.days")
             rule: true
         }
         Text {
             visible: page.project !== null && page.project.days.length === 0
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: page.tr("ui.start.empty")
+            text: Texts.t("ui.start.empty")
             color: KanteStyle.mutedTextColor
             font: KanteStyle.labelFont()
         }
@@ -106,7 +106,7 @@ VfxPage {
             Layout.preferredHeight: KanteStyle.unit(52)
             size: KanteButton.Size.Large
             emphasis: KanteButton.Emphasis.Primary
-            text: "+ " + page.tr("ui.day.new")
+            text: "+ " + Texts.t("ui.day.new")
             onClicked: dayAdd.ask()
         }
         JoinOffers {
@@ -120,7 +120,7 @@ VfxPage {
         KanteSectionLabel {
             Layout.fillWidth: true
             Layout.topMargin: KanteStyle.unit(16)
-            text: page.tr("ui.project")
+            text: Texts.t("ui.project")
             rule: true
         }
         KanteButton {
@@ -128,7 +128,7 @@ VfxPage {
             Layout.preferredHeight: KanteStyle.unit(52)
             size: KanteButton.Size.Large
             emphasis: KanteButton.Emphasis.Quiet
-            text: page.tr("ui.project.rename")
+            text: Texts.t("ui.project.rename")
             onClicked: {
                 renaming.name = page.project ? page.project.name : ""
                 renaming.open()
@@ -140,7 +140,7 @@ VfxPage {
             size: KanteButton.Size.Large
             destructive: true
             emphasis: KanteButton.Emphasis.Quiet
-            text: page.tr("ui.project.delete")
+            text: Texts.t("ui.project.delete")
             onClicked: removal.open()
         }
     }

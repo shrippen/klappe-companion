@@ -20,10 +20,10 @@ VfxPage {
     }
 
     readonly property var optics: [
-        { value: "spherical", text: tr("vfx.optics.spherical") },
-        { value: "anamorphic133", text: tr("vfx.optics.anamorphic_133") },
-        { value: "anamorphic2", text: tr("vfx.optics.anamorphic_2") },
-        { value: "custom_squeeze", text: tr("vfx.optics.custom_squeeze") }
+        { value: "spherical", text: Texts.t("vfx.optics.spherical") },
+        { value: "anamorphic133", text: Texts.t("vfx.optics.anamorphic_133") },
+        { value: "anamorphic2", text: Texts.t("vfx.optics.anamorphic_2") },
+        { value: "custom_squeeze", text: Texts.t("vfx.optics.custom_squeeze") }
     ]
 
     function edit(part) {
@@ -33,7 +33,7 @@ VfxPage {
     ConfirmDialog {
         id: removal
 
-        question: page.tr("ui.lens.delete_ask")
+        question: Texts.t("ui.lens.delete_ask")
         onAccepted: {
             page.leave()
             Vfx.remove("lens", page.lensId)
@@ -46,17 +46,17 @@ VfxPage {
 
         TextCell {
             Layout.fillWidth: true
-            row: ({ label: page.tr("ui.lens.name"), value: page.lens ? page.lens.name : "" })
+            row: ({ label: Texts.t("ui.lens.name"), value: page.lens ? page.lens.name : "" })
             onCommit: value => page.edit({ name: value ?? "" })
         }
         NumberCell {
             Layout.fillWidth: true
-            row: ({ label: page.tr("ui.lens.focal"), value: page.lens ? page.lens.focal_mm : null, kind: { unit: page.tr("ui.unit.mm") } })
+            row: ({ label: Texts.t("ui.lens.focal"), value: page.lens ? page.lens.focal_mm : null, kind: { unit: Texts.t("ui.unit.mm") } })
             onCommit: value => page.edit({ focal_mm: value })
         }
         ChoiceCell {
             Layout.fillWidth: true
-            row: ({ label: page.tr("ui.lens.optics"), value: page.lens ? page.lens.optics : null, kind: { options: page.optics } })
+            row: ({ label: Texts.t("ui.lens.optics"), value: page.lens ? page.lens.optics : null, kind: { options: page.optics } })
             onCommit: value => {
                 if (value !== null) {
                     page.edit({ optics: value })
@@ -66,7 +66,7 @@ VfxPage {
         NumberCell {
             visible: page.lens !== null && page.lens.optics === "custom_squeeze"
             Layout.fillWidth: true
-            row: ({ label: page.tr("ui.lens.squeeze"), value: page.lens ? page.lens.squeeze : null, kind: { unit: page.tr("ui.unit.x") } })
+            row: ({ label: Texts.t("ui.lens.squeeze"), value: page.lens ? page.lens.squeeze : null, kind: { unit: Texts.t("ui.unit.x") } })
             onCommit: value => page.edit({ squeeze: value })
         }
         KanteButton {
@@ -74,7 +74,7 @@ VfxPage {
             size: KanteButton.Size.Large
             destructive: true
             emphasis: KanteButton.Emphasis.Quiet
-            text: page.tr("ui.delete")
+            text: Texts.t("ui.delete")
             onClicked: removal.open()
         }
     }

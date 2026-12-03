@@ -18,7 +18,7 @@ VfxPage {
     property string backupPath: ""
     property string note: ""
 
-    title: tr("ui.settings")
+    title: Texts.t("ui.settings")
 
     onReload: page.view = Data.parse(Vfx.settingsView()) ?? page.view
 
@@ -39,10 +39,10 @@ VfxPage {
     // The note after an import: done, and which fields a key clash switched off.
     function importNote(result) {
         if (result === null) {
-            return tr("ui.import.failed")
+            return Texts.t("ui.import.failed")
         }
-        const done = tr("ui.import.done")
-        return result.off.length === 0 ? done : done + " " + tr("ui.import.off") + " " + result.off.join(", ")
+        const done = Texts.t("ui.import.done")
+        return result.off.length === 0 ? done : done + " " + Texts.t("ui.import.off") + " " + result.off.join(", ")
     }
 
     FileDialog {
@@ -53,7 +53,7 @@ VfxPage {
         onAccepted: {
             const name = Platform.copyIn(picker.selectedFile)
             if (name === "") {
-                page.note = page.tr("ui.import.failed")
+                page.note = Texts.t("ui.import.failed")
                 return
             }
             importing.file = name
@@ -75,16 +75,16 @@ VfxPage {
         spacing: KanteStyle.unit(12)
 
         SectionCard {
-            title: page.tr("ui.project")
+            title: Texts.t("ui.project")
 
             TextCell {
                 Layout.fillWidth: true
-                row: ({ label: page.tr("ui.project.name"), value: page.view.project })
+                row: ({ label: Texts.t("ui.project.name"), value: page.view.project })
                 onCommit: value => Vfx.setProject(value ?? "")
             }
             NumberCell {
                 Layout.fillWidth: true
-                row: ({ label: page.tr("ui.project.span"), value: page.view.scan_gap_h, kind: { unit: page.tr("ui.unit.hours") } })
+                row: ({ label: Texts.t("ui.project.span"), value: page.view.scan_gap_h, kind: { unit: Texts.t("ui.unit.hours") } })
                 onCommit: value => page.saveWindow(value, page.view.day_start, page.view.day_end)
             }
             RowLayout {
@@ -93,37 +93,37 @@ VfxPage {
 
                 TextCell {
                     Layout.fillWidth: true
-                    row: ({ label: page.tr("ui.project.day_start"), value: page.view.day_start })
+                    row: ({ label: Texts.t("ui.project.day_start"), value: page.view.day_start })
                     onCommit: value => page.saveWindow(undefined, value ?? "", page.view.day_end)
                 }
                 TextCell {
                     Layout.fillWidth: true
-                    row: ({ label: page.tr("ui.project.day_end"), value: page.view.day_end })
+                    row: ({ label: Texts.t("ui.project.day_end"), value: page.view.day_end })
                     onCommit: value => page.saveWindow(undefined, page.view.day_start, value ?? "")
                 }
             }
             KanteButton {
                 Layout.fillWidth: true
                 size: KanteButton.Size.Large
-                text: page.tr("ui.template")
+                text: Texts.t("ui.template")
                 onClicked: page.push("TemplatePage", {})
             }
             KanteButton {
                 Layout.fillWidth: true
                 size: KanteButton.Size.Large
-                text: page.tr("ui.lens.list")
+                text: Texts.t("ui.lens.list")
                 onClicked: page.push("LensListPage", {})
             }
             KanteButton {
                 Layout.fillWidth: true
                 size: KanteButton.Size.Large
-                text: page.tr("ui.filter.list")
+                text: Texts.t("ui.filter.list")
                 onClicked: page.push("FilterListPage", {})
             }
         }
 
         SectionCard {
-            title: page.tr("ui.language")
+            title: Texts.t("ui.language")
 
             Flow {
                 Layout.fillWidth: true
@@ -137,7 +137,7 @@ VfxPage {
                         readonly property bool chosen: Texts.language === modelData
 
                         size: KanteButton.Size.Large
-                        text: (chosen ? "✓ " : "") + page.tr("ui.language." + modelData)
+                        text: (chosen ? "✓ " : "") + Texts.t("ui.language." + modelData)
                         emphasis: chosen ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Normal
                         onClicked: page.app.savePrefs(page.app.theme, modelData)
                     }
@@ -146,7 +146,7 @@ VfxPage {
         }
 
         SectionCard {
-            title: page.tr("ui.theme")
+            title: Texts.t("ui.theme")
 
             Flow {
                 Layout.fillWidth: true
@@ -160,7 +160,7 @@ VfxPage {
                         readonly property bool chosen: page.app.theme === modelData.code
 
                         size: KanteButton.Size.Large
-                        text: (chosen ? "✓ " : "") + page.tr(modelData.key)
+                        text: (chosen ? "✓ " : "") + Texts.t(modelData.key)
                         emphasis: chosen ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Normal
                         onClicked: page.app.savePrefs(modelData.code, page.app.language)
                     }
@@ -169,23 +169,23 @@ VfxPage {
         }
 
         SectionCard {
-            title: page.tr("ui.trash")
+            title: Texts.t("ui.trash")
 
             KanteButton {
                 Layout.fillWidth: true
                 size: KanteButton.Size.Large
-                text: page.tr("ui.trash")
+                text: Texts.t("ui.trash")
                 onClicked: page.push("TrashPage", {})
             }
         }
 
         SectionCard {
-            title: page.tr("ui.backup")
+            title: Texts.t("ui.backup")
 
             KanteButton {
                 Layout.fillWidth: true
                 size: KanteButton.Size.Large
-                text: page.tr("ui.backup.make")
+                text: Texts.t("ui.backup.make")
                 onClicked: {
                     page.backupPath = Vfx.backup()
                     page.note = ""
@@ -200,7 +200,7 @@ VfxPage {
             KanteButton {
                 Layout.fillWidth: true
                 size: KanteButton.Size.Large
-                text: page.tr("ui.import")
+                text: Texts.t("ui.import")
                 onClicked: picker.open()
             }
             QQC2.Label {
