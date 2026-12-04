@@ -74,7 +74,8 @@ decisions E-19 to E-23 in Klappe's `planung/KONZEPT.md`); Klappe sets the templa
   the last copy stays in use.
 - Only `remote/` talks to a network, and only to the account the person entered.
 - The device id (in every mark and the name of the device file) is made once per installation
-  and kept in the data folder. Marks in a backup carry the ids of the devices that made them,
+  and kept in the data folder, in a file the system's backup and device transfer leave out
+  (Android: `dataExtractionRules` in `app/android/`), so a new or handed-on phone makes its own. Marks in a backup carry the ids of the devices that made them,
   but a restore never takes over another device's id as its own, so a restored backup on another
   phone writes its own file.
 - Secrets live only in the system's keystore, on every system: the platform keeps them, the
@@ -143,5 +144,7 @@ A change that needs more places than listed is a finding for the audit.
   `crates/datenblatt/` (E-22).
 - The names of the standard fields, choices and kinds are still in `services/src/i18n`.
 - The platform has no keystore and no certificates yet (QtKeychain, `AndroidCAStore`).
+- `take.yaml` is still schema 2 without `shot` (LF-73).
+- The device id is still in the system's backup (no `dataExtractionRules`).
 - There is no sync yet: `crates/remote/`, the account, the Klappe project copy,
   `services/src/vfx/klappe.rs` and Klappe's crates as dependencies are missing.

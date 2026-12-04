@@ -446,5 +446,5 @@ sie dient dem Import (LF-61).
   Klappe schaltet ein Feld der Vorlage ein; nach dem Abgleich aller drei sind die Daten überall gleich,
   in `unterwegs/vfx/` liegt je Gerät eine Datei, und keine Konfliktkopie entsteht.
 - Flugmodus am Set, Takes anlegen, Netz wieder an: „Abgleichen“ lädt sie hoch, nichts fehlt.
-- Neue Einstellung zu Bild 12: die Shots von Szene 12 stehen zur Wahl, `12.3` ist vorgeschlagen; ein
+- Neue Einstellung zu Bild 12 nach Einstellung 2: die Shots von Szene 12 stehen zur Wahl, `12.3` ist vorgeschlagen; ein
   freier Text „12.3 Insert“ geht ebenso und steht in `take.yaml`.
