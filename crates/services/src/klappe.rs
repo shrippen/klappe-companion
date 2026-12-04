@@ -70,13 +70,14 @@ impl Session {
             return Err(ServiceError::NoFolderGiven);
         }
 
+        // The copy of another folder would offer the shots of the wrong Klappe project. It
+        // goes first: cut short, the link stays the old one, never the copy of the old folder.
         let mut links = self.links()?;
         let before = links.projects.insert(project, folder.to_string());
-        self.store().save(DOC, &links)?;
-        // The copy of another folder would offer the shots of the wrong Klappe project.
         if before.is_some_and(|old| old != folder) {
             self.store().drop_klappe(&project.to_string())?;
         }
+        self.store().save(DOC, &links)?;
         Ok(())
     }
 
