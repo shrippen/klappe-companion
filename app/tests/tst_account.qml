@@ -212,6 +212,19 @@ TestCase {
         compare(page.result, "ok")
     }
 
+    function test_check_keeps_a_typed_folder() {
+        Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
+        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        const page = openPage()
+        const fields = []
+        collect(page, fields)
+        fields[3].text = "Filme/Wartburg.klappe"
+
+        page.check()
+
+        compare(fields[3].text, "Filme/Wartburg.klappe")
+    }
+
     // The text fields below `item`, in the order shown.
     function collect(item, out) {
         for (let i = 0; i < item.children.length; i++) {

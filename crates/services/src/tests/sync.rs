@@ -169,3 +169,28 @@ fn sync_of_a_link_changed_meanwhile_is_refused() {
 
     assert!(matches!(taken, Err(ServiceError::LinkChanged)));
 }
+
+#[test]
+fn relink_after_a_join_changes_the_one_link() {
+    let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let mut session = linked(&dir);
+    let (_other, file) = other_device(&other_dir);
+    let first = job(&session);
+    session
+        .take_sync(fetch(&first, example(), vec![file]))
+        .unwrap();
+
+    session.link_klappe("Filme/Anderes.klappe").unwrap();
+
+    let link = session.klappe_link().unwrap().unwrap();
+    assert_eq!(link.folder, "Filme/Anderes.klappe");
+    assert_eq!(
+        link.project,
+        first.link().project,
+        "the same link, not a second one"
+    );
+    assert!(
+        session.shot_choices().unwrap().is_empty(),
+        "the old folder's copy is gone"
+    );
+}

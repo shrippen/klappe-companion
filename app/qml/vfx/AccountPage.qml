@@ -42,8 +42,12 @@ VfxPage {
         address.text = page.view.url
         user.text = page.view.user
         password.text = ""
+        // A typed folder stays until the link changes: saving the account reloads the page.
+        const before = page.klappe.folder
         page.klappe = Data.parse(Vfx.klappeView()) ?? page.klappe
-        folder.text = page.klappe.folder
+        if (page.klappe.folder !== before || folder.text === "") {
+            folder.text = page.klappe.folder
+        }
     }
 
     // The typed password is taken first: saving the account counts as a change, and the reload
