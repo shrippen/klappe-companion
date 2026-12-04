@@ -294,13 +294,13 @@ jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie z
 
 ## 6. Datenformate
 
-### 6.1 `take.yaml` (je Take, Schema 2; `shot` hebt `take.yaml` und die gespeicherten Daten auf Schema 3)
+### 6.1 `take.yaml` (je Take, Schema 3)
 
-Feste Schlüssel: `schema`, `klappe`, `drehtag`, `uhrzeit`, `hero.datei`, `witness.datei`. Alle anderen
+Feste Schlüssel: `schema`, `klappe`, `shot` (LF-73; ohne Wahl `null`, immer geschrieben), `drehtag`, `uhrzeit`, `hero.datei`, `witness.datei`. Alle anderen
 Schlüssel kommen aus den Exportschlüsseln der eingeschalteten Felder der Ebenen Take und Neue
 Einstellung; Punkte im Schlüssel bilden die Verschachtelung.
 
-- Reihenfolge: `schema`, `klappe`, `drehtag`, `uhrzeit`, dann die Take-Felder in der Reihenfolge der
+- Reihenfolge: `schema`, `klappe`, `shot`, `drehtag`, `uhrzeit`, dann die Take-Felder in der Reihenfolge der
   Vorlage, dann die Felder der Neuen Einstellung. Eine verschachtelte Gruppe steht dort, wo ihr erster
   Schlüssel steht; `hero.datei` und `witness.datei` sind der erste Schlüssel ihrer Gruppe. Hat eine
   der beiden Gruppen kein eingeschaltetes Feld, steht sie mit nur `datei` direkt nach `uhrzeit`.
@@ -320,9 +320,9 @@ Einstellung; Punkte im Schlüssel bilden die Verschachtelung.
   `uhrzeit` als ISO 8601 mit Datum und Zeitzone.
 
 ```yaml
-schema: 2
+schema: 3
 klappe: {bild: "12", einstellung: "4", take: 3}
-shot: {id: "k3m7q2xa", nummer: "12.4"}   # LF-73, ab Schema 3; frei: {id: null, nummer: "12.4 Insert"}; ohne Wahl: null
+shot: {id: "k3m7q2xa", nummer: "12.4"}   # frei: {id: null, nummer: "12.4 Insert"}; ohne Wahl: null
 drehtag: {name: "DT05", datum: "2026-12-03"}
 uhrzeit: "2026-12-03T22:13:00+01:00"
 hero:
@@ -376,7 +376,7 @@ Drehtag, Bild und Einstellung abgeleitet; die Felder der Standardvorlage haben f
 jedem Gerät, und gelten je Projekt; alle anderen, auch Projekt und Drehtag, zufällig). Löschvermerk und Feld-IDs gelten nur in
 ihrem Projekt. Zeitstempel und Werte von Zeitfeldern
 (ISO 8601 mit Zeitzone), `schema`. Werte je Feld-ID. `datenblatt.json` enthält die Daten des
-Drehtags ohne Änderungsmarken. Die Sicherung (Schema 4, alle Projekte) enthält zusätzlich je Wert eine
+Drehtags ohne Änderungsmarken. Die Sicherung (Schema 4, mit `shot` aus LF-73 Schema 5; alle Projekte) enthält zusätzlich je Wert eine
 Änderungsmarke (Zeit, Zähler, Gerät), je Eintrag den Löschstatus mit Marke und den Papierkorb (LF-63);
 sie dient dem Import (LF-61).
 

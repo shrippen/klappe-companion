@@ -28,7 +28,7 @@ decisions E-19 to E-23 in Klappe's `planung/KONZEPT.md`); Klappe sets the templa
 | Klappe's `klappe-datenblatt` | The VFX data sheet, kept in the Klappe repository (`crates/datenblatt/`, Git dependency) so Klappe reads the same data with the same rules: without window, files or system: its data, the project's field template, its rules (next take and new setup carrying values over, what changed, completeness, the list of open points, warnings), the export formats as bytes (`take.yaml`, `splat.yaml`, `datenblatt.json`, `takes.csv`, the ZIP, later the PDF), backup and merge, joining entries of the same name (`joined/`: stored apart, read as one, edits written back), and reading older schema versions. |
 | `crates/store/` | The only block that reads or writes the app's own files: named YAML documents in the data folder, written atomically, the app's own safety copies (backup files in `<data>/auto/`, flat, never shared), finished files in the outbox folder, the copy of each linked Klappe project as last fetched (`<data>/klappe/<id>/`) and the WebDAV address and user (`<data>/konto.yaml`, never in a backup or export). Never a secret. Knows no module. |
 | `crates/remote/` | The only block that talks to a server: WebDAV (list a folder, fetch a file, put a file, make a folder) with the account it is given, over HTTPS with the trusted certificates the platform hands over as bytes (the system's and those the person installed). Returns bytes; knows no module and touches no file. |
-| Klappe's `klappe-model`, `klappe-store` | Klappe's project data and the only door to a Klappe project folder, used as they are (Git dependency on the Klappe repository), never copied. The Companion only reads a Klappe project (shots, scenes, checklist), from the copy in `<data>/klappe/`; it never writes Klappe's own files (E-20). |
+| Klappe's `klappe-model`, `klappe-store` | Klappe's project data and the only door to a Klappe project folder, used as they are (Git dependency on the Klappe repository), never copied. The Companion only reads a Klappe project (shots, scenes), from the copy in `<data>/klappe/`; it never writes Klappe's own files (E-20). |
 | `app/tests/` | QML tests (Qt Quick Test, `scripts/qml-tests.sh`) of the shell and the pages, run offscreen against a test double of `Companion.Bridge` and `Companion.Platform` (QML singletons with neutral values, `app/tests/Companion/`). No logic of the app; only `Texts.qml` there is a link to the bridge's own file, so the tests check that texts follow the language. |
 | `scripts/` | Build and sync scripts. |
 
@@ -90,7 +90,7 @@ decisions E-19 to E-23 in Klappe's `planung/KONZEPT.md`); Klappe sets the templa
   above it.
 - Module crates stand side by side and do not depend on each other or on `klappe-model` and
   `klappe-store`.
-  What a module reads from a Klappe project (the shots a setup can belong to, lenses) is in
+  What a module reads from a Klappe project (the shots and scenes a setup can belong to) is in
   `services/<module>/klappe.rs`; the module's own data reaches Klappe only as its device file
   in `unterwegs/`.
 - The app's own data is YAML. JSON and CSV exist only as export and backup formats that
@@ -119,7 +119,7 @@ A change that needs more places than listed is a finding for the audit.
 | Change to the stored data (new document, renamed field) | `klappe-datenblatt` (a PR in Klappe, then its revision here) (data, schema number, reading the older schema once a release exists); `crates/store/` only if the way documents are kept changes. |
 | New page or dialog of a module | `app/qml/<module>/`; its texts in `i18n/`; a call in `crates/services/src/<module>/` and `crates/bridge/src/<module>/` if it needs new data. |
 | New text in a surface | The same key in `crates/services/src/i18n/de.yaml` and `en.yaml`; QML looks it up with `Texts.t(key)`. |
-| Change to what is read from a Klappe project (shots, scenes, lenses) | `crates/services/src/<module>/klappe.rs`; Klappe's crates only by a PR in the Klappe repository. |
+| Change to what is read from a Klappe project (shots, scenes) | `crates/services/src/<module>/klappe.rs`; Klappe's crates only by a PR in the Klappe repository. |
 | Change to the sync (when it runs, what it fetches) | `crates/services/` (the sync call); `crates/remote/` only for a new kind of request. |
 | New thing the device must do (permission, sensor, system dialog) | `app/platform/` (the method, its Android part in an `#ifdef Q_OS_ANDROID` block through JNI); `app/android/` (manifest, resources; a Java helper only if JNI alone cannot do it); the call in the page. |
 | New module | A crate in Klappe's `crates/` (its data and rules, so Klappe reads them too) and its folder in Klappe's `unterwegs/` (`FORMAT.md`); a folder each in `crates/services/src/`, `crates/bridge/src/` and `app/qml/`; its texts in `i18n/`; one entry in the module list of `Main.qml`; a row in this file. |
