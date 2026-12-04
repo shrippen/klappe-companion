@@ -218,3 +218,14 @@ fn klappe_copy_outlives_a_crash_in_the_swap() {
     assert_eq!(fs::read(copy.join("projekt.toml")).unwrap(), b"2");
     assert!(!klappe.join("p1.alt").exists());
 }
+
+#[test]
+fn klappe_fetch_failing_to_write_is_not_left_behind() {
+    let (dir, store) = store();
+
+    // `a` is written as a file, so `a/b` cannot be.
+    let staged = store.stage_klappe("p1", &files(&[("a", "1"), ("a/b", "2")]));
+
+    assert!(matches!(staged, Err(StoreError::Io { .. })));
+    assert!(!dir.path().join("data/klappe/p1.neu").exists());
+}

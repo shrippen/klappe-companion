@@ -30,16 +30,12 @@ impl Store {
     ) -> Result<PathBuf, StoreError> {
         let staged = self.klappe_path(id, Some(STAGED_EXT))?;
         remove_dir(&staged)?;
-        fs::create_dir_all(&staged).map_err(|source| io(&staged, source))?;
 
-        for (path, bytes) in files {
-            let target = staged.join(relative(path)?);
-            if let Some(parent) = target.parent() {
-                fs::create_dir_all(parent).map_err(|source| io(parent, source))?;
-            }
-            write_synced(&target, bytes)?;
+        // Half written (a full storage), it would only take room: it goes again.
+        if let Err(e) = write_files(&staged, files) {
+            remove_dir(&staged)?;
+            return Err(e);
         }
-
         Ok(staged)
     }
 
@@ -88,6 +84,18 @@ impl Store {
         };
         Ok(self.data.join(KLAPPE_DIR).join(name))
     }
+}
+
+fn write_files(dir: &Path, files: &[(String, Vec<u8>)]) -> Result<(), StoreError> {
+    fs::create_dir_all(dir).map_err(|source| io(dir, source))?;
+    for (path, bytes) in files {
+        let target = dir.join(relative(path)?);
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent).map_err(|source| io(parent, source))?;
+        }
+        write_synced(&target, bytes)?;
+    }
+    Ok(())
 }
 
 /// `szenen/a.json` as a path below the copy; every part must be a plain name, so no `..`,
