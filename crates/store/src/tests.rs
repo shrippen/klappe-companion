@@ -193,3 +193,22 @@ fn klappe_paths_cannot_leave_the_copy() {
         Err(StoreError::Name(_))
     ));
 }
+
+#[test]
+fn klappe_copy_outlives_a_crash_in_the_swap() {
+    let (dir, store) = store();
+    store
+        .stage_klappe("p1", &files(&[("projekt.toml", "1")]))
+        .unwrap();
+    store.keep_klappe("p1").unwrap();
+    // Ended between moving the copy aside and putting the new one in its place.
+    let klappe = dir.path().join("data/klappe");
+    fs::rename(klappe.join("p1"), klappe.join("p1.alt")).unwrap();
+    store
+        .stage_klappe("p1", &files(&[("projekt.toml", "2")]))
+        .unwrap();
+
+    let copy = store.klappe_dir("p1").unwrap().unwrap();
+
+    assert_eq!(fs::read(copy.join("projekt.toml")).unwrap(), b"1");
+}

@@ -39,9 +39,9 @@ fn example() -> Vec<Fetched> {
 fn linked(dir: &TempDir) -> Session {
     let mut session = open(dir);
     session.link_klappe(" /Filme/Wartburg.klappe/ ").unwrap();
-    let project = session.klappe_link().unwrap().unwrap().project;
+    let link = session.klappe_link().unwrap().unwrap();
     session
-        .keep_klappe(KlappeFiles::new(project, example()))
+        .keep_klappe(KlappeFiles::new(&link, example()))
         .unwrap();
 
     session
@@ -76,7 +76,41 @@ fn empty_folder_is_no_link() {
 
     let error = session.link_klappe(" / ").unwrap_err();
 
-    assert_eq!(error.key(), "ui.error.klappe_missing");
+    assert_eq!(error.key(), "ui.error.input");
+}
+
+#[test]
+fn link_to_another_folder_drops_the_old_copy() {
+    let dir = TempDir::new().unwrap();
+    let mut session = linked(&dir);
+
+    session.link_klappe("Filme/Anderes.klappe").unwrap();
+
+    assert!(session.shot_choices().unwrap().is_empty());
+}
+
+#[test]
+fn same_link_again_keeps_the_copy() {
+    let dir = TempDir::new().unwrap();
+    let mut session = linked(&dir);
+
+    session.link_klappe("Filme/Wartburg.klappe/").unwrap();
+
+    assert_eq!(session.shot_choices().unwrap().len(), 5);
+}
+
+#[test]
+fn fetch_of_a_link_changed_meanwhile_is_not_kept() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    session.link_klappe("Filme/Wartburg.klappe").unwrap();
+    let old = session.klappe_link().unwrap().unwrap();
+
+    session.link_klappe("Filme/Anderes.klappe").unwrap();
+    let kept = session.keep_klappe(KlappeFiles::new(&old, example()));
+
+    assert!(kept.is_err());
+    assert!(session.shot_choices().unwrap().is_empty());
 }
 
 #[test]
@@ -96,7 +130,7 @@ fn shots_come_from_the_kept_copy_in_cut_order() {
 fn unreadable_fetch_keeps_the_last_copy() {
     let dir = TempDir::new().unwrap();
     let session = linked(&dir);
-    let project = session.klappe_link().unwrap().unwrap().project;
+    let link = session.klappe_link().unwrap().unwrap();
     let mut broken = example();
     for file in &mut broken {
         if file.path == "szenen.toml" {
@@ -105,7 +139,7 @@ fn unreadable_fetch_keeps_the_last_copy() {
     }
 
     let error = session
-        .keep_klappe(KlappeFiles::new(project, broken))
+        .keep_klappe(KlappeFiles::new(&link, broken))
         .unwrap_err();
 
     assert_eq!(error.key(), "ui.error.klappe");
@@ -116,7 +150,7 @@ fn unreadable_fetch_keeps_the_last_copy() {
 fn newer_klappe_project_is_named_and_refused() {
     let dir = TempDir::new().unwrap();
     let session = linked(&dir);
-    let project = session.klappe_link().unwrap().unwrap().project;
+    let link = session.klappe_link().unwrap().unwrap();
     let mut newer = example();
     for file in &mut newer {
         if file.path == "projekt.toml" {
@@ -125,7 +159,7 @@ fn newer_klappe_project_is_named_and_refused() {
     }
 
     let error = session
-        .keep_klappe(KlappeFiles::new(project, newer))
+        .keep_klappe(KlappeFiles::new(&link, newer))
         .unwrap_err();
 
     assert!(matches!(error, ServiceError::Klappe(_)));

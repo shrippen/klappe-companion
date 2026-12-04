@@ -44,7 +44,7 @@ pub struct KlappeLink {
 /// A Klappe project as fetched, on its way from the network to the session.
 #[derive(Debug)]
 pub struct KlappeFiles {
-    project: Uuid,
+    link: KlappeLink,
     files: Vec<Fetched>,
 }
 
@@ -67,19 +67,29 @@ impl Session {
         let project = self.current().ok_or(ServiceError::NoProject)?;
         let folder = folder.trim().trim_matches('/');
         if folder.is_empty() {
-            return Err(ServiceError::NoKlappe);
+            return Err(ServiceError::NoFolderGiven);
         }
 
         let mut links = self.links()?;
-        links.projects.insert(project, folder.to_string());
+        let before = links.projects.insert(project, folder.to_string());
         self.store().save(DOC, &links)?;
+        // The copy of another folder would offer the shots of the wrong Klappe project.
+        if before.is_some_and(|old| old != folder) {
+            self.store().drop_klappe(&project.to_string())?;
+        }
         Ok(())
     }
 
     /// Takes a fetched Klappe project as the project's copy, once it reads; an unreadable or
     /// newer one is refused and the last copy stays in use.
+    /// A fetch whose link changed meanwhile is refused: it belongs to another folder.
     pub fn keep_klappe(&self, fetched: KlappeFiles) -> Result<(), ServiceError> {
-        let id = fetched.project.to_string();
+        let folder = self.links()?.projects.get(&fetched.link.project).cloned();
+        if folder.as_ref() != Some(&fetched.link.folder) {
+            return Err(ServiceError::LinkChanged);
+        }
+
+        let id = fetched.link.project.to_string();
         let files: Vec<(String, Vec<u8>)> = fetched
             .files
             .into_iter()
@@ -114,7 +124,7 @@ impl Connection {
             .ok_or(ServiceError::NoKlappe)?;
 
         Ok(KlappeFiles {
-            project: link.project,
+            link: link.clone(),
             files,
         })
     }
@@ -128,8 +138,11 @@ fn skipped(path: &str) -> bool {
 
 #[cfg(test)]
 impl KlappeFiles {
-    pub(crate) fn new(project: Uuid, files: Vec<Fetched>) -> Self {
-        Self { project, files }
+    pub(crate) fn new(link: &KlappeLink, files: Vec<Fetched>) -> Self {
+        Self {
+            link: link.clone(),
+            files,
+        }
     }
 }
 

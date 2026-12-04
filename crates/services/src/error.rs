@@ -29,6 +29,10 @@ pub enum ServiceError {
     NoFolder,
     #[error("the Klappe project's folder is not on the server")]
     NoKlappe,
+    #[error("no folder given")]
+    NoFolderGiven,
+    #[error("the project was linked to another Klappe project meanwhile")]
+    LinkChanged,
     #[error("Klappe project: {0}")]
     Klappe(#[from] klappe_store::StoreError),
 }
@@ -39,9 +43,9 @@ impl ServiceError {
     pub fn key(&self) -> &'static str {
         match self {
             ServiceError::Store(_) => "ui.error.store",
-            ServiceError::Vfx(VfxError::NotFound { .. }) | ServiceError::NoProject => {
-                "ui.error.gone"
-            }
+            ServiceError::Vfx(VfxError::NotFound { .. })
+            | ServiceError::NoProject
+            | ServiceError::LinkChanged => "ui.error.gone",
             ServiceError::Vfx(VfxError::BadFilter(_)) => "ui.error.filter",
             ServiceError::Vfx(
                 VfxError::SchemaTooNew { .. }

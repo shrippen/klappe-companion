@@ -5,7 +5,8 @@
 //! ```text
 //! <data>/klappe/<id>.neu/   stage_klappe: the fetched files
 //! <data>/klappe/<id>/       keep_klappe: <id>.neu takes its place; the old copy goes to
-//! <data>/klappe/<id>.alt/   <id>.alt for the moment of the swap, then away
+//! <data>/klappe/<id>.alt/   <id>.alt for the moment of the swap, then away (in use if the
+//!                           swap was cut short)
 //! ```
 
 use std::fs;
@@ -48,10 +49,10 @@ impl Store {
         let current = self.klappe_path(id, None)?;
         let old = self.klappe_path(id, Some(OLD_EXT))?;
 
-        remove_dir(&old)?;
-        match fs::rename(&current, &old) {
-            Err(e) if e.kind() != ErrorKind::NotFound => return Err(io(&current, e)),
-            _ => {}
+        // Without `<id>/` an earlier swap was cut short: `<id>.alt/` is the copy in use.
+        if current.is_dir() {
+            remove_dir(&old)?;
+            fs::rename(&current, &old).map_err(|source| io(&current, source))?;
         }
         fs::rename(&staged, &current).map_err(|source| io(&staged, source))?;
 
@@ -61,7 +62,17 @@ impl Store {
     /// The folder of the copy in use for `id`; `None` before the first one was kept.
     pub fn klappe_dir(&self, id: &str) -> Result<Option<PathBuf>, StoreError> {
         let current = self.klappe_path(id, None)?;
-        Ok(current.is_dir().then_some(current))
+        let old = self.klappe_path(id, Some(OLD_EXT))?;
+
+        Ok([current, old].into_iter().find(|dir| dir.is_dir()))
+    }
+
+    /// Removes the copy of `id` and whatever a fetch left of it.
+    pub fn drop_klappe(&self, id: &str) -> Result<(), StoreError> {
+        for ext in [None, Some(STAGED_EXT), Some(OLD_EXT)] {
+            remove_dir(&self.klappe_path(id, ext)?)?;
+        }
+        Ok(())
     }
 
     fn klappe_path(&self, id: &str, ext: Option<&str>) -> Result<PathBuf, StoreError> {
