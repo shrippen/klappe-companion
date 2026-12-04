@@ -3,6 +3,7 @@
 // cxx-qt generates the FFI; the bridge has no hand-written unsafe code.
 #![allow(unsafe_code)]
 
+mod account;
 mod call;
 mod commands;
 mod join;
@@ -32,6 +33,9 @@ pub(crate) mod qobject {
         include!("cxx-qt-lib/qstring.h");
         type QString = cxx_qt_lib::QString;
     }
+
+    // The account check answers from its own thread (`vfx/account.rs`).
+    impl cxx_qt::Threading for Vfx {}
 
     extern "RustQt" {
         #[qobject]
@@ -296,5 +300,24 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "importFile"]
         fn import_file(self: Pin<&mut Vfx>, file_name: &QString, mode: &QString) -> QString;
+
+        // The WebDAV account (LF-70). The password and the certificates (PEM) come from the
+        // platform through the page; neither is kept.
+        #[qinvokable]
+        #[cxx_name = "accountView"]
+        fn account_view(self: Pin<&mut Vfx>) -> QString;
+        #[qinvokable]
+        #[cxx_name = "setAccount"]
+        fn set_account(self: Pin<&mut Vfx>, url: &QString, user: &QString) -> bool;
+        /// Logs in beside the pages; `accountChecked` brings the answer.
+        #[qinvokable]
+        #[cxx_name = "checkAccount"]
+        fn check_account(self: Pin<&mut Vfx>, password: &QString, certificates: &QString);
+
+        /// The check of the account ended: the key of the failure's text, empty when the
+        /// server took the login.
+        #[qsignal]
+        #[cxx_name = "accountChecked"]
+        fn account_checked(self: Pin<&mut Vfx>, key: QString);
     }
 }

@@ -1,0 +1,54 @@
+//! The WebDAV account: its view, saving it, and the check that runs beside the pages.
+
+use core::pin::Pin;
+
+use cxx_qt::{CxxQtType, Threading};
+use cxx_qt_lib::QString;
+
+use super::call::{Call, NOT_OPEN_KEY};
+use super::qobject::Vfx;
+
+impl Vfx {
+    pub(super) fn account_view(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.account_view()?))
+    }
+
+    pub(super) fn set_account(self: Pin<&mut Self>, url: &QString, user: &QString) -> bool {
+        self.alter(|s| Ok(s.set_account(&url.to_string(), &user.to_string())?))
+    }
+
+    /// Connects with the saved account here, logs in on a thread of its own, and answers with
+    /// `accountChecked` on the Qt thread, so no page waits for the network.
+    pub(super) fn check_account(
+        mut self: Pin<&mut Self>,
+        password: &QString,
+        certificates: &QString,
+    ) {
+        let connected = match self.rust().session.as_ref() {
+            Some(session) => session
+                .connect(&password.to_string(), certificates.to_string().as_bytes())
+                .map_err(|e| e.key()),
+            None => Err(NOT_OPEN_KEY),
+        };
+        let connection = match connected {
+            Ok(connection) => connection,
+            Err(key) => {
+                self.as_mut().account_checked(QString::from(key));
+                return;
+            }
+        };
+
+        let qt = self.qt_thread();
+        std::thread::spawn(move || {
+            let key = match connection.check() {
+                Ok(()) => "",
+                Err(e) => {
+                    eprintln!("account check failed: {e}");
+                    e.key()
+                }
+            };
+            // Fails only when the object is gone, and then nobody waits for the answer.
+            let _ = qt.queue(move |vfx| vfx.account_checked(QString::from(key)));
+        });
+    }
+}

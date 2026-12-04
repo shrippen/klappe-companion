@@ -7,6 +7,12 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 QuickDialogs2)
 find_package(KF6Kirigami REQUIRED)
+# The WebDAV password in the system's keystore (app/platform).
+find_package(Qt6Keychain REQUIRED)
+# The system's certificates through Qt Network on the desktop; Android asks AndroidCAStore.
+if(NOT ANDROID)
+    find_package(Qt6 6.10 REQUIRED COMPONENTS Network)
+endif()
 qt_standard_project_setup(REQUIRES 6.10)
 
 # Rust bridge as a static library with its QML module Companion.Bridge.
@@ -38,7 +44,10 @@ qt_add_qml_module(companion_platform
     STATIC
     SOURCES platform/platform.h platform/platform.cpp)
 target_include_directories(companion_platform PRIVATE platform)   # the generated registration includes <platform.h>
-target_link_libraries(companion_platform PRIVATE Qt6::Core Qt6::Qml)
+target_link_libraries(companion_platform PRIVATE Qt6::Core Qt6::Qml Qt6Keychain::Qt6Keychain)
+if(NOT ANDROID)
+    target_link_libraries(companion_platform PRIVATE Qt6::Network)
+endif()
 
 qt_add_executable(companion main.cpp)
 qt_add_qml_module(companion
@@ -47,6 +56,7 @@ qt_add_qml_module(companion
     QML_FILES
         qml/Main.qml
         qml/vfx/AboutPage.qml
+        qml/vfx/AccountPage.qml
         qml/vfx/AddDialog.qml
         qml/vfx/BottomBar.qml
         qml/vfx/CheckCell.qml
@@ -94,6 +104,12 @@ qt_add_qml_module(companion
         qml/vfx/VfxPage.qml
         qml/vfx/YesNoCell.qml
         qml/vfx/data.js)
+
+# QtKeychain is linked statically on Android; its licence asks that the binary carries it.
+qt_add_resources(companion "licences"
+    PREFIX "/licences"
+    BASE third_party
+    FILES third_party/qtkeychain/COPYING)
 
 # Kante (scripts/sync-kante.sh) as the QML module "Kante" in the resources.
 file(GLOB_RECURSE KANTE_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS qml/Kante/*)

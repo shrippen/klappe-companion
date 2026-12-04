@@ -4,12 +4,17 @@
 #include <QFile>
 #include <QLocale>
 #include <QSaveFile>
+#include <QSettings>
 #include <QStandardPaths>
+#include <qt6keychain/keychain.h>
 
 #ifdef Q_OS_ANDROID
 #include <QCoreApplication>
 #include <QJniEnvironment>
 #include <QJniObject>
+#else
+#include <QSslCertificate>
+#include <QSslConfiguration>
 #endif
 
 namespace {
@@ -19,8 +24,15 @@ constexpr auto kOutboxSub = "/outbox";     // <cache-path> in android/res/xml/sh
 constexpr int kLanguageLetters = 2;
 constexpr qint64 kChunk = 1 << 16;
 constexpr auto kImportName = "import-%1.json";
+constexpr auto kKeyService = "Klappe Companion";
+// Where QtKeychain keeps the encrypted secrets on Android (their key stays in the Android
+// Keystore); left out of the system's backup (android/res/xml), since no other phone can read it.
+constexpr auto kKeystoreFile = "/keystore.ini";
 
 #ifdef Q_OS_ANDROID
+constexpr auto kCaStore = "AndroidCAStore";
+constexpr auto kSystemAlias = "system:";       // the store's own entries; "user:" ones a person added
+constexpr int kPemLine = 64;
 constexpr auto kAuthority = ".fileprovider";    // the provider's authorities in the manifest
 constexpr jint kGrantRead = 0x00000001;         // Intent.FLAG_GRANT_READ_URI_PERMISSION
 constexpr jint kNewTask = 0x10000000;           // Intent.FLAG_ACTIVITY_NEW_TASK
@@ -70,7 +82,79 @@ bool shareOnAndroid(const QString &path, const QString &mimeType)
     env->CallVoidMethod(context.object(), start, chooser.object());
     return !env.checkAndClearExceptions();
 }
+
+// DER bytes as one PEM block: base64 in lines of 64 between the two markers.
+QString pemBlock(const QByteArray &der)
+{
+    const QByteArray base64 = der.toBase64();
+    QString pem = QStringLiteral("-----BEGIN CERTIFICATE-----\n");
+    for (qsizetype at = 0; at < base64.size(); at += kPemLine) {
+        pem += QString::fromLatin1(base64.mid(at, kPemLine)) + QLatin1Char('\n');
+    }
+    return pem + QStringLiteral("-----END CERTIFICATE-----\n");
+}
+
+// KeyStore("AndroidCAStore") ──aliases──► "system:…" only ──getEncoded()──► PEM.
+QString certificatesOnAndroid()
+{
+    QJniEnvironment env;
+    const QJniObject store = QJniObject::callStaticObjectMethod(
+        "java/security/KeyStore", "getInstance", "(Ljava/lang/String;)Ljava/security/KeyStore;",
+        jstr(QLatin1String(kCaStore)).object<jstring>());
+    if (env.checkAndClearExceptions() || !store.isValid()) {
+        return QString();
+    }
+    store.callMethod<void>("load", "(Ljava/security/KeyStore$LoadStoreParameter;)V",
+                           static_cast<jobject>(nullptr));
+    const QJniObject aliases = store.callObjectMethod("aliases", "()Ljava/util/Enumeration;");
+    if (env.checkAndClearExceptions() || !aliases.isValid()) {
+        return QString();
+    }
+
+    QString pem;
+    while (aliases.callMethod<jboolean>("hasMoreElements", "()Z")) {
+        const QString alias = aliases.callObjectMethod("nextElement", "()Ljava/lang/Object;").toString();
+        if (!alias.startsWith(QLatin1String(kSystemAlias))) {
+            continue;
+        }
+        const QJniObject cert = store.callObjectMethod(
+            "getCertificate", "(Ljava/lang/String;)Ljava/security/cert/Certificate;",
+            jstr(alias).object<jstring>());
+        const QJniObject encoded = cert.callObjectMethod("getEncoded", "()[B");
+        if (env.checkAndClearExceptions() || !encoded.isValid()) {
+            continue;
+        }
+
+        const auto bytes = encoded.object<jbyteArray>();
+        QByteArray der(env->GetArrayLength(bytes), Qt::Uninitialized);
+        env->GetByteArrayRegion(bytes, 0, der.size(), reinterpret_cast<jbyte *>(der.data()));
+        pem += pemBlock(der);
+    }
+    return pem;
+}
 #endif
+
+Platform::SecretStatus statusOf(const QKeychain::Job *job)
+{
+    if (job->error() == QKeychain::NoError) {
+        return Platform::SecretStatus::Ok;
+    }
+    if (job->error() == QKeychain::EntryNotFound) {
+        return Platform::SecretStatus::Missing;
+    }
+    return Platform::SecretStatus::Failed;
+}
+
+// A job for `key`. No parent: the backend's callback holds the job until it answers, then it
+// deletes itself. No insecure fallback: a secret is never written in plain text.
+template<typename Job>
+Job *keyJob(const QString &key, const QString &settingsFile)
+{
+    auto *job = new Job(QLatin1String(kKeyService));
+    job->setKey(key);
+    job->setSettings(new QSettings(settingsFile, QSettings::IniFormat, job));
+    return job;
+}
 
 // All of `in` into `out`. A read that gives nothing before the end, or a short write, is a
 // failure: the copy would be cut short.
@@ -173,6 +257,43 @@ bool Platform::share(const QString &path, const QString &mimeType)
 bool Platform::copyOut(const QString &path, const QUrl &targetUrl)
 {
     return copyFile(path, fileName(targetUrl));
+}
+
+QString Platform::certificates() const
+{
+#ifdef Q_OS_ANDROID
+    return certificatesOnAndroid();
+#else
+    QString pem;
+    for (const QSslCertificate &cert : QSslConfiguration::systemCaCertificates()) {
+        pem += QString::fromLatin1(cert.toPem());
+    }
+    return pem;
+#endif
+}
+
+void Platform::readSecret(const QString &key)
+{
+    auto *job = keyJob<QKeychain::ReadPasswordJob>(key, keystoreFile());
+    connect(job, &QKeychain::Job::finished, this, [this, job, key] {
+        Q_EMIT secretRead(key, statusOf(job), job->textData());
+    });
+    job->start();
+}
+
+void Platform::writeSecret(const QString &key, const QString &secret)
+{
+    auto *job = keyJob<QKeychain::WritePasswordJob>(key, keystoreFile());
+    job->setTextData(secret);
+    connect(job, &QKeychain::Job::finished, this, [this, job, key] {
+        Q_EMIT secretWritten(key, statusOf(job));
+    });
+    job->start();
+}
+
+QString Platform::keystoreFile() const
+{
+    return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QLatin1String(kKeystoreFile);
 }
 
 QString Platform::copyIn(const QUrl &sourceUrl)

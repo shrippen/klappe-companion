@@ -2,6 +2,7 @@
 //! the sheet in use, takes each edit and saves it at once, builds the views and exports,
 //! and holds the texts. The bridge calls this crate only.
 
+mod account;
 mod clock;
 mod error;
 mod i18n;
@@ -9,6 +10,7 @@ mod prefs;
 mod session;
 pub mod vfx;
 
+pub use account::{Account, AccountView, Connection};
 pub use clock::{stamp_at, Clock};
 pub use error::ServiceError;
 pub use i18n::{Catalogue, Language};

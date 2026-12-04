@@ -1,5 +1,6 @@
 //! The one error type of the crate.
 
+use companion_remote::RemoteError;
 use companion_store::StoreError;
 use klappe_datenblatt::VfxError;
 
@@ -22,6 +23,10 @@ pub enum ServiceError {
     NoProject,
     #[error("the edit is not an object of known parts: {0}")]
     BadEdit(String),
+    #[error(transparent)]
+    Remote(#[from] RemoteError),
+    #[error("the account's address names no folder")]
+    NoFolder,
 }
 
 impl ServiceError {
@@ -42,6 +47,15 @@ impl ServiceError {
                 | VfxError::Yaml(_),
             ) => "ui.error.save",
             ServiceError::Yaml(_) => "ui.error.save",
+            ServiceError::Remote(RemoteError::Address(_)) | ServiceError::NoFolder => {
+                "ui.error.account_address"
+            }
+            ServiceError::Remote(RemoteError::NoCertificates) => "ui.error.certificates",
+            ServiceError::Remote(RemoteError::Login) => "ui.error.login",
+            ServiceError::Remote(RemoteError::Network(_)) => "ui.error.network",
+            ServiceError::Remote(RemoteError::Status { .. } | RemoteError::Answer(_)) => {
+                "ui.error.server"
+            }
             _ => "ui.error.input",
         }
     }

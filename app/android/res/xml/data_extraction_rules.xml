@@ -1,11 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 12 and newer: the device id stays on this phone (ARCHITECTURE.md, Layers). A new or
-     handed-on phone makes its own, so two phones never write the same file in unterwegs/. -->
+     handed-on phone makes its own, so two phones never write the same file in unterwegs/. The
+     keystore file (QtKeychain's encrypted secrets) stays too: its key lives in this phone's
+     Android Keystore, so no other phone can read it. The account (konto.yaml) goes with it: it
+     is never in a backup (ARCHITECTURE.md). -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="data/device.yaml" />
+        <exclude domain="file" path="keystore.ini" />
+        <exclude domain="file" path="data/konto.yaml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="data/device.yaml" />
+        <exclude domain="file" path="keystore.ini" />
+        <exclude domain="file" path="data/konto.yaml" />
     </device-transfer>
 </data-extraction-rules>

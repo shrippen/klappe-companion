@@ -21,7 +21,7 @@ decisions E-19 to E-23 in Klappe's `planung/KONZEPT.md`); Klappe sets the templa
 | `app/qml/Main.qml` | The shell: the list of modules, navigation between them, and the start-up wiring (hands the folders and the device language from the platform to the bridge). |
 | `app/qml/<module>/` | The pages of one module (`vfx/` first). Display and input only. |
 | `app/qml/Kante` | Copy of the Kante design system (`scripts/sync-kante.sh`); never edited here. |
-| `app/platform/` | What only the operating system can do: the app's data and outbox folders, the share dialog, "save to folder", picking a file to import, the trusted certificates as bytes (the system's; on Android the system entries of `AndroidCAStore`), keeping secrets (the WebDAV password) in the system's keystore (QtKeychain: Android Keystore, Secret Service or KWallet, Windows, macOS); later the camera. One C++ class, offered to QML as `Companion.Platform`; what differs on Android sits in `#ifdef Q_OS_ANDROID` blocks of the same file and calls Android through JNI (`QJniObject`). Works on files and paths, knows no module. |
+| `app/platform/` | What only the operating system can do: the app's data and outbox folders, the share dialog, "save to folder", picking a file to import, the trusted certificates as bytes (the system's; on Android the system entries of `AndroidCAStore`), keeping secrets (the WebDAV password) in the system's keystore (QtKeychain: Android Keystore, Secret Service or KWallet, Windows, macOS; on Android QtKeychain keeps them encrypted in `files/keystore.ini`, its key in the Android Keystore, and the system's backup leaves the file out); later the camera. One C++ class, offered to QML as `Companion.Platform`; what differs on Android sits in `#ifdef Q_OS_ANDROID` blocks of the same file and calls Android through JNI (`QJniObject`). Works on files and paths, knows no module. |
 | `app/android/` | The Android package: manifest, Gradle file and resources (the FileProvider's `share_paths.xml`). No Java code. |
 | `crates/bridge/` | The objects QML talks to (`Companion.Bridge`), a folder per module (`src/vfx/`). Thin: turns a call from QML into one call of `services/` and its answer into properties and lists. No rules, no files. Pages read texts and numbers with `Texts.t(key)` and `Texts.number(n)` (`qml/Texts.qml`), which follow the language the session decided. |
 | `crates/services/` | The session, the one door for every page: opens the app's data and a Klappe project, hands out data ready to show, takes each edit, saves it at once, exports, imports, syncs with the linked Klappe project (fetches it and the other devices' files, uploads its own). Decides the language (the person's choice, else the device's, else German) and holds all texts (`src/i18n/`, German and English), the one catalogue. A folder per module (`src/vfx/`). |
@@ -141,8 +141,10 @@ A change that needs more places than listed is a finding for the audit.
   added to the standard later (distometer, filter) reach only new projects; no migration before
   the first release.
 - The names of the standard fields, choices and kinds are still in `services/src/i18n`.
-- The platform has no keystore and no certificates yet (QtKeychain, `AndroidCAStore`).
 - `take.yaml` is still schema 2: without `shot` (LF-73) and `splat` (LF-17), and focus as text
   (LF-14, LF-18). The take time already has whole seconds (LF-13).
-- There is no sync yet: the account, the Klappe project copy,
+- The page hands the password to the bridge for each account check, not at start; the session
+  keeps it for no longer than the check.
+- There is no sync yet: the account can be saved and checked, but linking a Klappe project, the
+  Klappe project copy,
   `services/src/vfx/klappe.rs` and `klappe-model` and `klappe-store` as dependencies are missing.

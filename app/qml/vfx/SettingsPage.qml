@@ -8,7 +8,7 @@ import Companion.Platform
 import "data.js" as Data
 
 // Settings: the project (its name, the span and the day window of the light warning, LF-32), the
-// field template, language, theme, backup and import (LF-61).
+// field template, the account for the sync with Klappe, language, theme, backup and import (LF-61).
 VfxPage {
     id: page
 
@@ -120,6 +120,17 @@ VfxPage {
                 size: KanteButton.Size.Large
                 text: Texts.t("ui.filter.list")
                 onClicked: page.push("FilterListPage", {})
+            }
+        }
+
+        SectionCard {
+            title: Texts.t("ui.sync")
+
+            KanteButton {
+                Layout.fillWidth: true
+                size: KanteButton.Size.Large
+                text: Texts.t("ui.account")
+                onClicked: page.push("AccountPage", {})
             }
         }
 

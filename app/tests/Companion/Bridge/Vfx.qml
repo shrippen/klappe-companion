@@ -17,6 +17,12 @@ QtObject {
     readonly property var current: ({ code: "de" })
     signal failed(string key)
     signal removed(string projectId, string kind, string key)
+    signal accountChecked(string key)
+
+    // The account page: what it saved and what it handed to the check.
+    property var account: ({ url: "", user: "" })
+    property string checkedPassword: ""
+    property string checkedCertificates: ""
 
     // A day without takes: the take view of StartPage has its head, empty state and tabs.
     property string dayListJson: "[]"
@@ -51,6 +57,21 @@ QtObject {
     function templateView() { return "null" }
     function fieldView(id) { return fieldViewJson }
     function setPrefs(theme, language) { return false }
+    function accountView() {
+        const a = vfx.account
+        return JSON.stringify({ url: a.url, user: a.user, secret_key: "webdav " + a.user + " " + a.url })
+    }
+    function setAccount(url, user) {
+        vfx.account = { url: url, user: user }
+        // Like every saved change of the real bridge: the pages read their views again.
+        vfx.revision++
+        return true
+    }
+    function checkAccount(password, certificates) {
+        vfx.checkedPassword = password
+        vfx.checkedCertificates = certificates
+        vfx.accountChecked("")
+    }
 
     // As in Rust: the session switches the catalogue before `language` changes (the tests).
     function switchTo(code) {
