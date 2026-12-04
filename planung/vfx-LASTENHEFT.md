@@ -251,7 +251,12 @@ jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie z
 - **LF-71 Muss** Ein Projekt ist mit einem Klappe-Projekt verknüpft: „Neues Projekt“ bietet die
   Klappe-Projekte des Kontos an (Ordner mit `projekt.toml`); ein vorhandenes Projekt lässt sich
   nachträglich verknüpfen. Ein Klappe-Projekt, in dem schon Geräte Daten abgelegt haben, bringt sie
-  beim ersten Abgleich mit. Ohne Verknüpfung bleibt ein Projekt nur auf dem Gerät.
+  beim ersten Abgleich mit: „Neues Projekt“ übernimmt dann deren Projekt mit seinen Kennungen,
+  statt ein zweites anzulegen, und ein nachträglich verknüpftes eigenes Projekt wird mit ihm
+  zusammengelegt (LF-05, ohne Rückfrage, weil der Nutzer die Verknüpfung gewählt hat). Drehtage
+  gleichen Namens, die zwei Geräte offline angelegt haben, bietet die App wie in LF-05 zum
+  Zusammenlegen an; Felder gleichen Schlüssels behandelt LF-61. Ohne Verknüpfung bleibt ein Projekt
+  nur auf dem Gerät.
 - **LF-72 Muss** Abgleich beim Start der App und mit einem Tipp „Abgleichen“: die App holt das
   Klappe-Projekt (nur lesend) und die Dateien der anderen Geräte, führt zusammen (LF-61), speichert
   und lädt ihre eigene Datei hoch (`unterwegs/vfx/<gerät>.yaml`; die Kennung des Geräts entsteht je
