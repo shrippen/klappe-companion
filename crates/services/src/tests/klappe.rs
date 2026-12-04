@@ -144,6 +144,8 @@ fn unreadable_fetch_keeps_the_last_copy() {
 
     assert_eq!(error.key(), "ui.error.klappe");
     assert_eq!(session.shot_choices().unwrap().len(), 5);
+    let staged = dir.path().join(format!("data/klappe/{}.neu", link.project));
+    assert!(!staged.exists(), "the refused fetch is not left behind");
 }
 
 #[test]

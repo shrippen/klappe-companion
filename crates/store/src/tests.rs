@@ -211,4 +211,10 @@ fn klappe_copy_outlives_a_crash_in_the_swap() {
     let copy = store.klappe_dir("p1").unwrap().unwrap();
 
     assert_eq!(fs::read(copy.join("projekt.toml")).unwrap(), b"1");
+
+    store.keep_klappe("p1").unwrap();
+
+    let copy = store.klappe_dir("p1").unwrap().unwrap();
+    assert_eq!(fs::read(copy.join("projekt.toml")).unwrap(), b"2");
+    assert!(!klappe.join("p1.alt").exists());
 }

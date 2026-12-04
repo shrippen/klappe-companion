@@ -98,7 +98,10 @@ impl Session {
             .collect();
 
         let staged = self.store().stage_klappe(&id, &files)?;
-        klappe_store::load(&staged)?;
+        if let Err(e) = klappe_store::load(&staged) {
+            self.store().unstage_klappe(&id)?;
+            return Err(e.into());
+        }
         self.store().keep_klappe(&id)?;
         Ok(())
     }

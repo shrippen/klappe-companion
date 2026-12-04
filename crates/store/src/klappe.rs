@@ -67,6 +67,11 @@ impl Store {
         Ok([current, old].into_iter().find(|dir| dir.is_dir()))
     }
 
+    /// Removes the copy staged for `id`, one that did not read.
+    pub fn unstage_klappe(&self, id: &str) -> Result<(), StoreError> {
+        remove_dir(&self.klappe_path(id, Some(STAGED_EXT))?)
+    }
+
     /// Removes the copy of `id` and whatever a fetch left of it.
     pub fn drop_klappe(&self, id: &str) -> Result<(), StoreError> {
         for ext in [None, Some(STAGED_EXT), Some(OLD_EXT)] {
