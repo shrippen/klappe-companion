@@ -141,8 +141,8 @@ A change that needs more places than listed is a finding for the audit.
   added to the standard later (distometer, filter) reach only new projects; no migration before
   the first release.
 - The names of the standard fields, choices and kinds are still in `services/src/i18n`.
-- The platform has no keystore and no certificates yet (QtKeychain, `AndroidCAStore`).
 - `take.yaml` is still schema 2: without `shot` (LF-73) and `splat` (LF-17), and focus as text
   (LF-14, LF-18). The take time already has whole seconds (LF-13).
-- There is no sync yet: the account, the Klappe project copy,
+- There is no sync yet: the account can be saved and checked, but linking a Klappe project, the
+  Klappe project copy,
   `services/src/vfx/klappe.rs` and `klappe-model` and `klappe-store` as dependencies are missing.

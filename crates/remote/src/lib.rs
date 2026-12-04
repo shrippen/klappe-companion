@@ -17,7 +17,7 @@ use std::time::Duration;
 use base64::Engine as _;
 use percent_encoding::{utf8_percent_encode, AsciiSet, CONTROLS};
 use ureq::http::{Method, Request, Response};
-use ureq::tls::{Certificate, RootCerts, TlsConfig};
+use ureq::tls::{parse_pem, Certificate, PemItem, RootCerts, TlsConfig};
 use ureq::{Agent, Body};
 
 pub use listing::{Entry, EntryKind};
@@ -119,19 +119,22 @@ impl fmt::Debug for Client {
 }
 
 impl Client {
-    /// Connects nothing yet; checks the address and keeps the trusted certificates (DER).
-    pub fn new(account: &Account, roots: &[Vec<u8>]) -> Result<Self, RemoteError> {
+    /// Connects nothing yet; checks the address and keeps the trusted certificates, given as
+    /// PEM (`-----BEGIN CERTIFICATE-----` blocks, as the platform hands them over).
+    pub fn new(account: &Account, roots_pem: &[u8]) -> Result<Self, RemoteError> {
         if !account.url.starts_with("https://") {
             return Err(RemoteError::Address(account.url.clone()));
         }
-        if roots.is_empty() {
+
+        let certs: Vec<Certificate<'static>> = parse_pem(roots_pem)
+            .filter_map(|item| match item {
+                Ok(PemItem::Certificate(cert)) => Some(cert),
+                _ => None,
+            })
+            .collect();
+        if certs.is_empty() {
             return Err(RemoteError::NoCertificates);
         }
-
-        let certs: Vec<Certificate<'static>> = roots
-            .iter()
-            .map(|der| Certificate::from_der(der).to_owned())
-            .collect();
         let tls = TlsConfig::builder()
             .root_certs(RootCerts::new_with_certs(&certs))
             .unversioned_rustls_crypto_provider(crypto())

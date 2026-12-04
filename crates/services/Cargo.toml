@@ -8,6 +8,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+companion-remote.workspace = true
 companion-store.workspace = true
 klappe-datenblatt.workspace = true
 jiff.workspace = true

@@ -28,7 +28,7 @@ impl std::fmt::Display for NotOpen {
 
 impl Error for NotOpen {}
 
-const NOT_OPEN_KEY: &str = "ui.error.not_open";
+pub(super) const NOT_OPEN_KEY: &str = "ui.error.not_open";
 /// A value from QML that is no id, no JSON, no number: the input, not the data.
 const INPUT_KEY: &str = "ui.error.input";
 

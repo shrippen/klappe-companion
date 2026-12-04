@@ -6,7 +6,8 @@
 #include <QtQml/qqmlregistration.h>
 
 // What only the OS can do: the app's folders, share dialog, save to / import from a folder
-// picked by the user. Works on files and paths; knows no module.
+// picked by the user, the trusted certificates and the keystore. Works on files and paths;
+// knows no module.
 class Platform : public QObject
 {
     Q_OBJECT
@@ -18,6 +19,10 @@ class Platform : public QObject
     Q_PROPERTY(QString language READ language CONSTANT)
 
 public:
+    // How a keystore call ended: `Missing` when nothing is kept under the key.
+    enum class SecretStatus { Ok, Missing, Failed };
+    Q_ENUM(SecretStatus)
+
     explicit Platform(QObject *parent = nullptr);
 
     QString dataDir() const;
@@ -36,6 +41,21 @@ public:
     // Copies a picked file into outboxDir() as import-<n>.json; returns its name, "" on failure.
     Q_INVOKABLE QString copyIn(const QUrl &sourceUrl);
 
+    // The certificates this device trusts for HTTPS, as PEM: the system's only, never one a
+    // person or a device manager added (Android: the "system:" entries of AndroidCAStore).
+    Q_INVOKABLE QString certificates() const;
+
+    // The system's keystore (QtKeychain: Android Keystore, Secret Service or KWallet, Windows,
+    // macOS). It may wait for the person to unlock it, so the answer comes as a signal.
+    Q_INVOKABLE void readSecret(const QString &key);
+    Q_INVOKABLE void writeSecret(const QString &key, const QString &secret);
+
+Q_SIGNALS:
+    void secretRead(const QString &key, Platform::SecretStatus status, const QString &secret);
+    void secretWritten(const QString &key, Platform::SecretStatus status);
+
 private:
+    QString keystoreFile() const;
+
     int m_importCount = 0;
 };

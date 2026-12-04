@@ -93,7 +93,7 @@ jobs:
       - name: Qt, Kirigami, Rust
         run: |
           pacman -Syu --noconfirm --needed nodejs git base-devel clang cmake ninja rust \
-            qt6-base qt6-declarative qt6-svg kirigami noto-fonts
+            qt6-base qt6-declarative qt6-svg kirigami qtkeychain-qt6 noto-fonts
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
         # Without the cache the job only takes longer.

@@ -37,7 +37,7 @@ struct Server {
     seen: Arc<Mutex<Vec<Seen>>>,
 }
 
-/// A test CA, a certificate for `localhost` signed by it, and the DER of the CA.
+/// A test CA, a certificate for `localhost` signed by it, and the CA as PEM.
 fn certificates() -> (CertificateDer<'static>, PrivateKeyDer<'static>, Vec<u8>) {
     let ca_key = KeyPair::generate().unwrap();
     let mut ca_params = CertificateParams::new(Vec::<String>::new()).unwrap();
@@ -49,7 +49,7 @@ fn certificates() -> (CertificateDer<'static>, PrivateKeyDer<'static>, Vec<u8>) 
     let params = CertificateParams::new(vec!["localhost".to_string()]).unwrap();
     let cert = params.signed_by(&key, &issuer).unwrap();
     let private = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.serialize_der()));
-    (cert.der().clone(), private, ca_cert.der().to_vec())
+    (cert.der().clone(), private, ca_cert.pem().into_bytes())
 }
 
 /// Serves every connection with `answer`, one request each, and records what came.
@@ -137,7 +137,7 @@ fn client(server: &Server) -> Client {
         user: "anna".into(),
         password: "geheim".into(),
     };
-    Client::new(&account, std::slice::from_ref(&server.ca)).unwrap()
+    Client::new(&account, &server.ca).unwrap()
 }
 
 fn seen(server: &Server) -> Vec<Seen> {
@@ -268,7 +268,7 @@ fn certificate_not_handed_over_is_refused() {
         password: "geheim".into(),
     };
 
-    let result = Client::new(&account, &[other_ca]).unwrap().get("x.yaml");
+    let result = Client::new(&account, &other_ca).unwrap().get("x.yaml");
 
     assert!(matches!(result, Err(RemoteError::Network(_))));
     assert!(seen(&server).is_empty());
@@ -287,11 +287,11 @@ fn plain_http_and_missing_certificates_are_refused() {
     };
 
     assert!(matches!(
-        Client::new(&account, &[vec![1]]),
+        Client::new(&account, b""),
         Err(RemoteError::Address(_))
     ));
     assert!(matches!(
-        Client::new(&https, &[]),
+        Client::new(&https, b"no certificate"),
         Err(RemoteError::NoCertificates)
     ));
 }
@@ -303,7 +303,8 @@ fn debug_never_shows_the_password() {
         user: "anna".into(),
         password: "geheim".into(),
     };
-    let client = Client::new(&account, &[vec![1]]).unwrap();
+    let (_, _, ca) = certificates();
+    let client = Client::new(&account, &ca).unwrap();
 
     let printed = format!("{account:?} {client:?}");
 
