@@ -1,0 +1,171 @@
+//! The sync with the linked Klappe project, from the fetched files on: what is kept, merged,
+//! joined and written.
+
+use companion_remote::Fetched;
+use klappe_datenblatt::{device_file, device_yaml, read_device};
+
+use super::klappe::{example, linked};
+use super::*;
+use crate::vfx::{SyncFetch, SyncJob};
+use crate::{KlappeFiles, ServiceError};
+
+/// Earlier than `NOW`: the other device's project is the older one.
+const EARLIER: &str = "2026-12-01T08:00:00+01:00";
+
+/// Another device with project "Q" and day "DT01", and its device file.
+fn other_device(dir: &TempDir) -> (Session, Fetched) {
+    let mut other = open_bare(dir.path(), EARLIER);
+    other.add_project("Q").unwrap();
+    other.add_day("DT01").unwrap();
+    let file = Fetched {
+        path: device_file(other.device()),
+        bytes: device_yaml(other.stored()).unwrap().into_bytes(),
+    };
+
+    (other, file)
+}
+
+fn job(session: &Session) -> SyncJob {
+    session.sync_job().unwrap().unwrap()
+}
+
+fn fetch(job: &SyncJob, klappe: Vec<Fetched>, devices: Vec<Fetched>) -> SyncFetch {
+    SyncFetch::new(job.clone(), KlappeFiles::new(job.link(), klappe), devices)
+}
+
+fn day_names(session: &Session) -> Vec<String> {
+    session.view()[0]
+        .days
+        .iter()
+        .map(|d| d.name.v.clone())
+        .collect()
+}
+
+#[test]
+fn project_without_link_has_no_sync() {
+    let dir = TempDir::new().unwrap();
+    let session = open(&dir);
+
+    assert!(session.sync_job().unwrap().is_none());
+}
+
+#[test]
+fn other_devices_project_is_joined_into_the_linked_one() {
+    let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let mut session = linked(&dir);
+    let (_other, file) = other_device(&other_dir);
+    let job = job(&session);
+    assert!(job.own().ends_with(".yaml"));
+
+    let (report, upload) = session
+        .take_sync(fetch(&job, example(), vec![file]))
+        .unwrap();
+
+    assert_eq!(report.devices, 1);
+    assert!(report.refused.is_empty());
+    assert_eq!(report.klappe, "");
+    assert_eq!(session.view().len(), 1, "one project, the other joined in");
+    assert_eq!(day_names(&session), ["DT01"]);
+    // The older project of the other device is shown now; the link follows it.
+    assert_ne!(session.view()[0].id, job.link().project);
+    assert_eq!(session.klappe_link().unwrap().as_ref(), Some(job.link()));
+    assert_eq!(session.shot_choices().unwrap().len(), 5);
+    let written = read_device(std::str::from_utf8(upload.unwrap().bytes()).unwrap()).unwrap();
+    assert_eq!(written.len(), 2, "both projects go into this device's file");
+}
+
+#[test]
+fn second_sync_with_the_same_files_changes_nothing() {
+    let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let mut session = linked(&dir);
+    let (_other, file) = other_device(&other_dir);
+    session
+        .take_sync(fetch(&job(&session), example(), vec![file.clone()]))
+        .unwrap();
+    let stored = session.stored().to_vec();
+
+    session
+        .take_sync(fetch(&job(&session), example(), vec![file]))
+        .unwrap();
+
+    assert_eq!(session.stored(), stored);
+}
+
+#[test]
+fn own_file_with_conflict_markers_is_neither_read_nor_written() {
+    let dir = TempDir::new().unwrap();
+    let mut session = linked(&dir);
+    let job = job(&session);
+    let own = Fetched {
+        path: job.own().to_string(),
+        bytes: b"schema: 4\n<<<<<<< HEAD\nprojects: []\n".to_vec(),
+    };
+
+    let (report, upload) = session
+        .take_sync(fetch(&job, example(), vec![own]))
+        .unwrap();
+
+    assert!(upload.is_none());
+    assert!(!report.upload);
+    assert_eq!(report.refused, [job.own()]);
+}
+
+#[test]
+fn newer_file_of_another_device_is_named_and_left_out() {
+    let dir = TempDir::new().unwrap();
+    let mut session = linked(&dir);
+    let job = job(&session);
+    let newer = Fetched {
+        path: "0000beef.yaml".into(),
+        bytes: b"schema: 99\nprojects: []\n".to_vec(),
+    };
+
+    let (report, upload) = session
+        .take_sync(fetch(&job, example(), vec![newer]))
+        .unwrap();
+
+    assert_eq!(report.refused, ["0000beef.yaml"]);
+    assert_eq!(report.devices, 0);
+    assert!(
+        upload.is_some(),
+        "another device's file does not stop this one's"
+    );
+}
+
+#[test]
+fn unreadable_klappe_project_is_named_and_the_files_still_merged() {
+    let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let mut session = linked(&dir);
+    let (_other, file) = other_device(&other_dir);
+    let mut broken = example();
+    for f in &mut broken {
+        if f.path == "szenen.toml" {
+            f.bytes = b"[[szene]\n".to_vec();
+        }
+    }
+
+    let (report, _) = session
+        .take_sync(fetch(&job(&session), broken, vec![file]))
+        .unwrap();
+
+    assert_eq!(report.klappe, "ui.error.klappe");
+    assert_eq!(report.devices, 1);
+    assert_eq!(day_names(&session), ["DT01"]);
+    assert_eq!(
+        session.shot_choices().unwrap().len(),
+        5,
+        "the last copy stays"
+    );
+}
+
+#[test]
+fn sync_of_a_link_changed_meanwhile_is_refused() {
+    let dir = TempDir::new().unwrap();
+    let mut session = linked(&dir);
+    let job = job(&session);
+    session.link_klappe("Filme/Anderes.klappe").unwrap();
+
+    let taken = session.take_sync(fetch(&job, example(), Vec::new()));
+
+    assert!(matches!(taken, Err(ServiceError::LinkChanged)));
+}

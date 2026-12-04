@@ -7,6 +7,7 @@ mod account;
 mod call;
 mod commands;
 mod join;
+mod klappe;
 mod transfer;
 mod trash;
 mod views;
@@ -34,7 +35,8 @@ pub(crate) mod qobject {
         type QString = cxx_qt_lib::QString;
     }
 
-    // The account check answers from its own thread (`vfx/account.rs`).
+    // The account check and the sync answer from their own threads (`vfx/account.rs`,
+    // `vfx/klappe.rs`).
     impl cxx_qt::Threading for Vfx {}
 
     extern "RustQt" {
@@ -319,5 +321,24 @@ pub(crate) mod qobject {
         #[qsignal]
         #[cxx_name = "accountChecked"]
         fn account_checked(self: Pin<&mut Vfx>, key: QString);
+
+        // The link to a Klappe project and the sync with it (E-19 to E-23).
+        /// `{folder, shots}` of the project shown; `folder` empty without a link.
+        #[qinvokable]
+        #[cxx_name = "klappeView"]
+        fn klappe_view(self: Pin<&mut Vfx>) -> QString;
+        #[qinvokable]
+        #[cxx_name = "linkKlappe"]
+        fn link_klappe(self: Pin<&mut Vfx>, folder: &QString) -> bool;
+        /// Syncs beside the pages; `klappeSynced` brings the answer.
+        #[qinvokable]
+        #[cxx_name = "syncKlappe"]
+        fn sync_klappe(self: Pin<&mut Vfx>, password: &QString, certificates: &QString);
+
+        /// The sync ended: JSON `{key, report}`, `key` the failure's text (empty for none),
+        /// `report` what it found (`null` when it failed before taking anything).
+        #[qsignal]
+        #[cxx_name = "klappeSynced"]
+        fn klappe_synced(self: Pin<&mut Vfx>, answer: QString);
     }
 }

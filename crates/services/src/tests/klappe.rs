@@ -31,12 +31,12 @@ fn fetched(dir: &Path) -> Vec<Fetched> {
     files
 }
 
-fn example() -> Vec<Fetched> {
+pub(super) fn example() -> Vec<Fetched> {
     fetched(&Path::new(env!("CARGO_MANIFEST_DIR")).join(EXAMPLE))
 }
 
 /// A session whose project is linked and has the example as its copy.
-fn linked(dir: &TempDir) -> Session {
+pub(super) fn linked(dir: &TempDir) -> Session {
     let mut session = open(dir);
     session.link_klappe(" /Filme/Wartburg.klappe/ ").unwrap();
     let link = session.klappe_link().unwrap().unwrap();

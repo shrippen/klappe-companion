@@ -6,12 +6,13 @@ mod klappe;
 mod parse;
 mod projects;
 mod show;
+mod sync;
 mod transfer;
 mod trash;
 mod views;
 
 pub use join::{JoinNotes, Offer, OfferKind};
-pub use klappe::ShotChoice;
+pub use klappe::{KlappeView, ShotChoice};
 pub use klappe_datenblatt::{
     Added, EntityKind, FieldEdit, FilterEdit, Kind, LensEdit, Level, Optics, Step, TrashKind,
 };
@@ -19,6 +20,7 @@ pub use parse::{entity_kind, field_kind, import_mode, level, step, trash_kind};
 pub use projects::{HomeView, ProjectItem, Resume};
 #[cfg(test)]
 pub(crate) use show::SLATE_KEY;
+pub use sync::{SyncFetch, SyncJob, SyncReport, SyncUpload};
 pub(crate) use transfer::AutoCopy;
 pub use transfer::{Export, ImportMode, Imported, Merged};
 pub use trash::{Removed, SafetyCopy, TrashItem, TrashView};

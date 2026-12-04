@@ -11,6 +11,7 @@
 use std::collections::BTreeMap;
 
 use companion_remote::Fetched;
+use klappe_datenblatt::view_ids;
 use klappe_store::Loaded;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -49,22 +50,20 @@ pub struct KlappeFiles {
 }
 
 impl Session {
-    /// The link of the project shown; `None` when it has none.
+    /// The link of the project shown; `None` when it has none. A link follows its project
+    /// when a join (a sync) puts it under an older one.
     pub fn klappe_link(&self) -> Result<Option<KlappeLink>, ServiceError> {
         let Some(project) = self.current() else {
             return Ok(None);
         };
         let links = self.links()?;
 
-        Ok(links.projects.get(&project).map(|folder| KlappeLink {
-            project,
-            folder: folder.clone(),
-        }))
+        Ok(self.link_of(&links, project))
     }
 
     /// Links the project shown to the Klappe project in `folder` of the account.
     pub fn link_klappe(&mut self, folder: &str) -> Result<(), ServiceError> {
-        let project = self.current().ok_or(ServiceError::NoProject)?;
+        let current = self.current().ok_or(ServiceError::NoProject)?;
         let folder = folder.trim().trim_matches('/');
         if folder.is_empty() {
             return Err(ServiceError::NoFolderGiven);
@@ -73,6 +72,7 @@ impl Session {
         // The copy of another folder would offer the shots of the wrong Klappe project. It
         // goes first: cut short, the link stays the old one, never the copy of the old folder.
         let mut links = self.links()?;
+        let project = self.link_of(&links, current).map_or(current, |l| l.project);
         let before = links.projects.insert(project, folder.to_string());
         if before.is_some_and(|old| old != folder) {
             self.store().drop_klappe(&project.to_string())?;
@@ -81,12 +81,32 @@ impl Session {
         Ok(())
     }
 
+    /// Whether `link` is still saved as it is: a fetch for a changed one belongs elsewhere.
+    pub(crate) fn link_holds(&self, link: &KlappeLink) -> Result<bool, ServiceError> {
+        let folder = self.links()?.projects.get(&link.project).cloned();
+        Ok(folder.as_ref() == Some(&link.folder))
+    }
+
+    /// The link whose project is shown as `project`, its own id or one joined into it.
+    fn link_of(&self, links: &Links, project: Uuid) -> Option<KlappeLink> {
+        let ids = view_ids(self.stored());
+        let shown = |id: &Uuid| ids.get(id).copied().unwrap_or(*id);
+
+        links
+            .projects
+            .iter()
+            .find(|(id, _)| shown(id) == project)
+            .map(|(id, folder)| KlappeLink {
+                project: *id,
+                folder: folder.clone(),
+            })
+    }
+
     /// Takes a fetched Klappe project as the project's copy, once it reads; an unreadable or
     /// newer one is refused and the last copy stays in use.
     /// A fetch whose link changed meanwhile is refused: it belongs to another folder.
     pub fn keep_klappe(&self, fetched: KlappeFiles) -> Result<(), ServiceError> {
-        let folder = self.links()?.projects.get(&fetched.link.project).cloned();
-        if folder.as_ref() != Some(&fetched.link.folder) {
+        if !self.link_holds(&fetched.link)? {
             return Err(ServiceError::LinkChanged);
         }
 

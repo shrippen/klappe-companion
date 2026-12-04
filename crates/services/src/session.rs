@@ -155,6 +155,10 @@ impl Session {
         &self.sheets
     }
 
+    pub(crate) fn device(&self) -> DeviceId {
+        self.device
+    }
+
     pub(crate) fn current(&self) -> Option<Uuid> {
         self.current
     }

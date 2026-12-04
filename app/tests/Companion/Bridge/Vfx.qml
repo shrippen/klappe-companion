@@ -18,11 +18,18 @@ QtObject {
     signal failed(string key)
     signal removed(string projectId, string kind, string key)
     signal accountChecked(string key)
+    signal klappeSynced(string answer)
 
     // The account page: what it saved and what it handed to the check.
     property var account: ({ url: "", user: "" })
     property string checkedPassword: ""
     property string checkedCertificates: ""
+    // The sync: the link, the password it got, and the answer it gives.
+    property string klappeFolder: ""
+    property string syncedPassword: ""
+    property string syncAnswer: JSON.stringify({
+        key: "", report: { devices: 1, refused: [], klappe: "", upload: true }
+    })
 
     // A day without takes: the take view of StartPage has its head, empty state and tabs.
     property string dayListJson: "[]"
@@ -71,6 +78,18 @@ QtObject {
         vfx.checkedPassword = password
         vfx.checkedCertificates = certificates
         vfx.accountChecked("")
+    }
+    function klappeView() {
+        return JSON.stringify({ folder: vfx.klappeFolder, shots: vfx.klappeFolder === "" ? 0 : 5 })
+    }
+    function linkKlappe(folder) {
+        vfx.klappeFolder = folder.trim()
+        vfx.revision++
+        return true
+    }
+    function syncKlappe(password, certificates) {
+        vfx.syncedPassword = password
+        vfx.klappeSynced(vfx.syncAnswer)
     }
 
     // As in Rust: the session switches the catalogue before `language` changes (the tests).

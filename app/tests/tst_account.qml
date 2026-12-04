@@ -17,6 +17,11 @@ TestCase {
         Platform.secrets = {}
         Vfx.account = { url: "", user: "" }
         Vfx.checkedPassword = ""
+        Vfx.klappeFolder = ""
+        Vfx.syncedPassword = ""
+        Vfx.syncAnswer = JSON.stringify({
+            key: "", report: { devices: 1, refused: [], klappe: "", upload: true }
+        })
         const comp = Qt.createComponent("../qml/Main.qml")
         compare(comp.status, Component.Ready, comp.errorString())
         win = createTemporaryObject(comp, null)
@@ -44,7 +49,7 @@ TestCase {
         const page = openPage()
         const fields = []
         collect(page, fields)
-        compare(fields.length, 3)
+        compare(fields.length, 4)
         fields[0].text = "https://cloud.example/dav/"
         fields[1].text = "anna"
         fields[2].text = "geheim"
@@ -106,6 +111,70 @@ TestCase {
 
         compare(Vfx.checkedPassword, "")
         compare(page.result, "ui.account.no_password")
+    }
+
+    function test_sync_links_the_folder_and_takes_the_kept_password() {
+        Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
+        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        const page = openPage()
+        const fields = []
+        collect(page, fields)
+        fields[3].text = " Filme/Wartburg.klappe "
+
+        page.sync()
+
+        compare(Vfx.klappeFolder, "Filme/Wartburg.klappe")
+        compare(Vfx.syncedPassword, "alt")
+        compare(Vfx.checkedPassword, "", "a sync is no check")
+        compare(page.synced, "ok")
+        compare(page.syncText(), "ui.klappe.synced")
+        compare(fields[3].text, "Filme/Wartburg.klappe")
+    }
+
+    function test_sync_names_refused_files_and_the_klappe_project() {
+        Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
+        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Vfx.syncAnswer = JSON.stringify({ key: "", report: {
+            devices: 0, refused: ["0000beef.yaml"], klappe: "ui.error.klappe_newer", upload: true
+        } })
+        const page = openPage()
+        const fields = []
+        collect(page, fields)
+        fields[3].text = "Filme/Wartburg.klappe"
+
+        page.sync()
+
+        // The double's texts are their keys, without the place for the names.
+        compare(page.syncText().split("\n"),
+                ["ui.klappe.synced", "ui.error.klappe_newer", "ui.klappe.refused"])
+    }
+
+    function test_failed_sync_shows_its_text() {
+        Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
+        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Vfx.syncAnswer = JSON.stringify({ key: "ui.error.network", report: null })
+        const page = openPage()
+        const fields = []
+        collect(page, fields)
+        fields[3].text = "Filme/Wartburg.klappe"
+
+        page.sync()
+
+        compare(page.synced, "ui.error.network")
+        compare(page.syncText(), "ui.error.network")
+    }
+
+    function test_sync_without_kept_password_is_named() {
+        const page = openPage()
+        const fields = []
+        collect(page, fields)
+        fields[3].text = "Filme/Wartburg.klappe"
+
+        page.sync()
+
+        compare(Vfx.syncedPassword, "")
+        compare(page.synced, "ui.account.no_password")
+        compare(page.result, "", "the check's answer stays untouched")
     }
 
     // The text fields below `item`, in the order shown.
