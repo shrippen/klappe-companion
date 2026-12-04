@@ -28,11 +28,16 @@ impl Vfx {
     }
 
     /// Syncs the project shown with its Klappe project; `klappeSynced` brings the answer.
+    /// One at a time, whichever page started it: two could write this device's file in the
+    /// wrong order. A second start while one runs is ignored; `syncing` shows it.
     pub(super) fn sync_klappe(
         mut self: Pin<&mut Self>,
         password: &QString,
         certificates: &QString,
     ) {
+        if *self.syncing() {
+            return;
+        }
         let started = match self.rust().session.as_ref() {
             Some(session) => session.sync_job().and_then(|job| {
                 let job = job.ok_or(ServiceError::NoKlappe)?;
@@ -52,6 +57,7 @@ impl Vfx {
             }
         };
 
+        self.as_mut().set_syncing(true);
         let qt = self.qt_thread();
         std::thread::spawn(move || {
             let fetched = connection.fetch_sync(job);
@@ -67,6 +73,7 @@ impl Vfx {
         connection: Connection,
         fetched: Result<SyncFetch, ServiceError>,
     ) {
+        let fetched_ok = fetched.is_ok();
         let taken = match self.as_mut().rust_mut().get_mut().session.as_mut() {
             Some(session) => fetched.and_then(|f| session.take_sync(f)),
             None => {
@@ -75,8 +82,8 @@ impl Vfx {
             }
         };
         // Also a failed take may have saved part of it (the copy, the merge): the pages read
-        // again. Only a changed link stopped before anything was saved.
-        if !matches!(taken, Err(ServiceError::LinkChanged)) {
+        // again. A failed fetch and a changed link stopped before anything was saved.
+        if fetched_ok && !matches!(taken, Err(ServiceError::LinkChanged)) {
             let next = self.revision().wrapping_add(1);
             self.as_mut().set_revision(next);
         }
@@ -96,8 +103,10 @@ impl Vfx {
         std::thread::spawn(move || put(&connection, &upload, report, qt));
     }
 
-    /// `klappeSynced` with the key of a failure (empty for none) and what the sync found.
-    fn synced(self: Pin<&mut Self>, key: &str, report: Option<SyncReport>) {
+    /// The end of every sync: `klappeSynced` with the key of a failure (empty for none) and
+    /// what the sync found; the next one may start.
+    fn synced(mut self: Pin<&mut Self>, key: &str, report: Option<SyncReport>) {
+        self.as_mut().set_syncing(false);
         let answer = json!({ "key": key, "report": report });
         self.klappe_synced(QString::from(answer.to_string().as_str()));
     }

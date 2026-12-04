@@ -18,6 +18,7 @@ TestCase {
         Vfx.account = { url: "", user: "" }
         Vfx.checkedPassword = ""
         Vfx.klappeFolder = ""
+        Vfx.syncing = false
         Vfx.syncedPassword = ""
         Vfx.syncAnswer = JSON.stringify({
             key: "", report: { devices: 1, refused: [], klappe: "", upload: true }
@@ -223,6 +224,37 @@ TestCase {
         page.check()
 
         compare(fields[3].text, "Filme/Wartburg.klappe")
+    }
+
+    function test_sync_running_from_an_earlier_page_blocks_a_new_one() {
+        Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
+        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Vfx.syncing = true
+        const page = openPage()
+        const fields = []
+        collect(page, fields)
+        fields[3].text = "Filme/Wartburg.klappe"
+
+        page.sync()
+
+        compare(Vfx.syncedPassword, "")
+        compare(page.syncText(), "ui.klappe.syncing")
+    }
+
+    function test_failed_upload_still_shows_what_was_read() {
+        Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
+        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Vfx.syncAnswer = JSON.stringify({ key: "ui.error.network", report: {
+            devices: 2, refused: [], klappe: "", upload: true
+        } })
+        const page = openPage()
+        const fields = []
+        collect(page, fields)
+        fields[3].text = "Filme/Wartburg.klappe"
+
+        page.sync()
+
+        compare(page.syncText().split("\n"), ["ui.error.network", "ui.klappe.synced"])
     }
 
     // The text fields below `item`, in the order shown.

@@ -31,9 +31,10 @@ VfxPage {
     property string synced: ""
     // What the last sync found: {devices, refused, klappe, upload}; null before.
     property var report: null
-    // One at a time: a second start would answer the first one's password, and two syncs
-    // could write this device's file in the wrong order.
+    // One at a time: a second start would answer the first one's password. A sync started on
+    // an earlier page still runs in the bridge (`Vfx.syncing`), which refuses a second one.
     readonly property bool busy: page.result === "checking" || page.synced === "syncing"
+        || Vfx.syncing
 
     title: Texts.t("ui.account")
 
@@ -104,20 +105,21 @@ VfxPage {
         page.result = key
     }
 
-    // "Abgeglichen: 2 andere Geräte." and what was left alone.
+    // The failure, if any, then what the sync read: "Abgeglichen. Daten anderer Geräte: 2."
+    // and what was left alone. A failed upload still read and saved the others' data.
     function syncText() {
-        if (page.synced === "syncing") {
+        if (page.synced === "syncing" || Vfx.syncing) {
             return Texts.t("ui.klappe.syncing")
         }
-        if (page.synced !== "ok") {
-            return Texts.t(page.synced)
-        }
-        let lines = [Data.fill(Texts.t("ui.klappe.synced"), [page.report.devices])]
-        if (page.report.klappe !== "") {
-            lines.push(Texts.t(page.report.klappe))
-        }
-        if (page.report.refused.length > 0) {
-            lines.push(Data.fill(Texts.t("ui.klappe.refused"), [page.report.refused.join(", ")]))
+        let lines = page.synced === "ok" ? [] : [Texts.t(page.synced)]
+        if (page.report) {
+            lines.push(Data.fill(Texts.t("ui.klappe.synced"), [page.report.devices]))
+            if (page.report.klappe !== "") {
+                lines.push(Texts.t(page.report.klappe))
+            }
+            if (page.report.refused.length > 0) {
+                lines.push(Data.fill(Texts.t("ui.klappe.refused"), [page.report.refused.join(", ")]))
+            }
         }
         return lines.join("\n")
     }
@@ -275,11 +277,11 @@ VfxPage {
                 onClicked: page.sync()
             }
             QQC2.Label {
-                visible: page.synced !== ""
+                visible: page.synced !== "" || Vfx.syncing
                 Layout.fillWidth: true
                 text: page.syncText()
-                color: page.synced === "ok" ? KanteStyle.positiveTextColor
-                    : page.synced === "syncing" ? KanteStyle.mutedTextColor
+                color: page.synced === "syncing" || Vfx.syncing ? KanteStyle.mutedTextColor
+                    : page.synced === "ok" ? KanteStyle.positiveTextColor
                     : KanteStyle.negativeTextColor
                 wrapMode: Text.Wrap
             }

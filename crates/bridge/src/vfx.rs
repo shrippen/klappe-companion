@@ -22,6 +22,7 @@ pub struct VfxRust {
     error: QString,
     detail: QString,
     revision: i32,
+    syncing: bool,
     language: QString,
     pub(crate) session: Option<Session>,
     /// The texts when the session failed to open: the device's language, no choice to read.
@@ -51,6 +52,8 @@ pub(crate) mod qobject {
         #[qproperty(QString, detail)]
         /// Counts every successful command or patch; pages read their view again.
         #[qproperty(i32, revision)]
+        /// A sync with Klappe is running; another one waits until it ended (`vfx/klappe.rs`).
+        #[qproperty(bool, syncing)]
         /// The language of the texts, `de` or `en`, as the session decided it; empty before
         /// `open`. Pages read it through `Texts.language`.
         #[qproperty(QString, language, READ, NOTIFY)]
