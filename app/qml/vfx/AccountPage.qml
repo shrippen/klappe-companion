@@ -171,7 +171,9 @@ VfxPage {
         function onKlappeSynced(answer) {
             const parsed = Data.parse(answer) ?? { key: "ui.error.server", report: null }
             page.report = parsed.report
-            page.synced = parsed.key === "" ? "ok" : parsed.key
+            // Its own file left alone on the server: this device's data did not go up.
+            const kept = parsed.report !== null && !parsed.report.upload
+            page.synced = parsed.key !== "" ? parsed.key : kept ? "ui.klappe.not_uploaded" : "ok"
             page.klappe = Data.parse(Vfx.klappeView()) ?? page.klappe
         }
     }

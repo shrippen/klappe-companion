@@ -273,6 +273,24 @@ TestCase {
         compare(page.result, "", "account B was never checked")
     }
 
+    function test_own_file_left_alone_says_this_devices_data_did_not_go_up() {
+        Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
+        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Vfx.syncAnswer = JSON.stringify({ key: "", report: {
+            devices: 1, refused: ["0000beef.yaml"], klappe: "", upload: false
+        } })
+        const page = openPage()
+        const fields = []
+        collect(page, fields)
+        fields[3].text = "Filme/Wartburg.klappe"
+
+        page.sync()
+
+        compare(page.synced, "ui.klappe.not_uploaded")
+        compare(page.syncText().split("\n"),
+                ["ui.klappe.not_uploaded", "ui.klappe.synced", "ui.klappe.refused"])
+    }
+
     // The text fields below `item`, in the order shown.
     function collect(item, out) {
         for (let i = 0; i < item.children.length; i++) {
