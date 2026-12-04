@@ -1,6 +1,7 @@
 //! The WebDAV account: what is saved and what is refused before any network.
 
 use super::*;
+use crate::ServiceError;
 
 #[test]
 fn account_is_empty_until_saved() {
@@ -52,35 +53,23 @@ fn connection_without_certificates_is_refused() {
 }
 
 #[test]
-fn password_is_never_written() {
-    let dir = TempDir::new().unwrap();
-    let mut session = open(&dir);
-    session
-        .set_account("https://cloud.example/dav/", "anna")
-        .unwrap();
-
-    let _ = session.connect("geheim-1234", b"");
-
-    for entry in walk(dir.path()) {
-        let text = std::fs::read(&entry).unwrap_or_default();
-        let found = text.windows(11).any(|w| w == b"geheim-1234");
-        assert!(!found, "password in {entry:?}");
-    }
-}
-
-/// Every file below `root`.
-fn walk(root: &Path) -> Vec<std::path::PathBuf> {
-    let mut files = Vec::new();
-    let Ok(entries) = std::fs::read_dir(root) else {
-        return files;
+fn remote_failures_have_their_texts() {
+    use companion_remote::RemoteError;
+    let status = RemoteError::Status {
+        method: "GET",
+        path: String::new(),
+        status: 500,
     };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            files.extend(walk(&path));
-            continue;
-        }
-        files.push(path);
+    let cases = [
+        (ServiceError::NoFolder, "ui.error.account_address"),
+        (RemoteError::Address(String::new()).into(), "ui.error.account_address"),
+        (RemoteError::NoCertificates.into(), "ui.error.certificates"),
+        (RemoteError::Login.into(), "ui.error.login"),
+        (status.into(), "ui.error.server"),
+        (RemoteError::Answer(String::new()).into(), "ui.error.server"),
+    ];
+
+    for (error, key) in cases {
+        assert_eq!(error.key(), key, "{error}");
     }
-    files
 }

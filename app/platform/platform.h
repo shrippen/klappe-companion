@@ -41,8 +41,9 @@ public:
     // Copies a picked file into outboxDir() as import-<n>.json; returns its name, "" on failure.
     Q_INVOKABLE QString copyIn(const QUrl &sourceUrl);
 
-    // The certificates this device trusts for HTTPS, as PEM: the system's only, never one a
-    // person or a device manager added (Android: the "system:" entries of AndroidCAStore).
+    // The certificates this device trusts for HTTPS, as PEM: the system's store. On Android only
+    // its own "system:" entries of AndroidCAStore, never one a person or a device manager added;
+    // on the desktop the system's store as the administrator keeps it.
     Q_INVOKABLE QString certificates() const;
 
     // The system's keystore (QtKeychain: Android Keystore, Secret Service or KWallet, Windows,

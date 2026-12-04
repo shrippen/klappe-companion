@@ -22,6 +22,8 @@ VfxPage {
     property var view: ({ url: "", user: "" })
     // The answer of the last check: "" none yet, "checking", "ok", or the key of a failure.
     property string result: ""
+    // The typed password between handing it to the keystore and the check; then emptied.
+    property string typed: ""
 
     title: Texts.t("ui.account")
 
@@ -33,14 +35,19 @@ VfxPage {
         page.result = ""
     }
 
+    // The typed password is taken first: saving the account counts as a change, and the reload
+    // that follows empties the field.
     function check() {
-        page.result = "checking"
+        const typed = password.text
         if (!Vfx.setAccount(address.text, user.text)) {
             page.result = Vfx.error
             return
         }
-        if (password.text !== "") {
-            Platform.writeSecret(page.secretKey, password.text)
+        page.result = "checking"
+        password.text = ""
+        if (typed !== "") {
+            page.typed = typed
+            Platform.writeSecret(page.secretKey, typed)
             return
         }
         Platform.readSecret(page.secretKey)
@@ -57,12 +64,12 @@ VfxPage {
             if (key !== page.secretKey) {
                 return
             }
+            const secret = page.typed
+            page.typed = ""
             if (status !== Platform.SecretStatus.Ok) {
                 page.result = "ui.account.keystore"
                 return
             }
-            const secret = password.text
-            password.text = ""
             page.connectWith(secret)
         }
 

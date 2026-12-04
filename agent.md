@@ -21,7 +21,7 @@ Bausteine, Schichten und wohin Neues gehört: `ARCHITECTURE.md`, nur dort.
 - Desktop: `cmake -S app -B ~/.cache/claude/klappe-companion/build-desktop -G Ninja && cmake --build …`
   (System-Qt und System-Rust; dazu `qtkeychain-qt6`).
 - Android: `scripts/build-android.sh [debug|release]` → `dist/android/`. Braucht Qt 6.11.3
-  unter `~/Qt` (Host und `android_arm64_v8a`), NDK 27.2 unter `~/android-sdk`, Kirigami für
+  unter `~/Qt` (Host und `android_arm64_v8a`), NDK 27.2 unter `~/android-sdk`, Kirigami und QtKeychain für
   Android unter `~/kf6-android` (gebaut von `../mitori-app/scripts/build-kf6-android.sh`)
   und ein eigenes rustup unter `~/.local/share/klappe-companion-rust` (nicht `~/.cargo`,
   damit andere Repos beim System-Rust bleiben).

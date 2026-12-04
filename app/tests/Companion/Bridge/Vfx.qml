@@ -60,6 +60,8 @@ QtObject {
     function accountView() { return JSON.stringify(vfx.account) }
     function setAccount(url, user) {
         vfx.account = { url: url, user: user }
+        // Like every saved change of the real bridge: the pages read their views again.
+        vfx.revision++
         return true
     }
     function checkAccount(password, certificates) {
