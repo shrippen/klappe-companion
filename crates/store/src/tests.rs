@@ -121,3 +121,111 @@ fn a_document_is_copied_to_the_safety_folder_byte_for_byte() {
     );
     assert!(store.copy_to_auto("missing", "m.yaml").is_err());
 }
+
+fn files(list: &[(&str, &str)]) -> Vec<(String, Vec<u8>)> {
+    list.iter()
+        .map(|(path, text)| (path.to_string(), text.as_bytes().to_vec()))
+        .collect()
+}
+
+#[test]
+fn klappe_copy_is_in_use_only_once_kept() {
+    let (_dir, store) = store();
+
+    let staged = store
+        .stage_klappe(
+            "p1",
+            &files(&[("projekt.toml", "P"), ("szenen/a.json", "A")]),
+        )
+        .unwrap();
+
+    assert_eq!(fs::read(staged.join("szenen/a.json")).unwrap(), b"A");
+    assert_eq!(store.klappe_dir("p1").unwrap(), None);
+
+    store.keep_klappe("p1").unwrap();
+
+    let copy = store.klappe_dir("p1").unwrap().unwrap();
+    assert_eq!(fs::read(copy.join("projekt.toml")).unwrap(), b"P");
+    assert!(!staged.exists());
+}
+
+#[test]
+fn kept_klappe_copy_replaces_the_old_one_whole() {
+    let (_dir, store) = store();
+    store
+        .stage_klappe("p1", &files(&[("alt.toml", "1"), ("projekt.toml", "1")]))
+        .unwrap();
+    store.keep_klappe("p1").unwrap();
+
+    store
+        .stage_klappe("p1", &files(&[("projekt.toml", "2")]))
+        .unwrap();
+    store.keep_klappe("p1").unwrap();
+
+    let copy = store.klappe_dir("p1").unwrap().unwrap();
+    assert_eq!(fs::read(copy.join("projekt.toml")).unwrap(), b"2");
+    assert!(
+        !copy.join("alt.toml").exists(),
+        "a file gone on the server goes here too"
+    );
+}
+
+#[test]
+fn klappe_paths_cannot_leave_the_copy() {
+    let (_dir, store) = store();
+    for path in [
+        "../x",
+        "/etc/x",
+        "a//b",
+        "szenen/../../x",
+        ".sicherung/x",
+        "a\\b",
+    ] {
+        let staged = store.stage_klappe("p1", &files(&[(path, "x")]));
+
+        assert!(
+            matches!(staged, Err(StoreError::Name(_))),
+            "{path:?} was taken"
+        );
+    }
+    assert!(matches!(
+        store.stage_klappe("../p", &[]),
+        Err(StoreError::Name(_))
+    ));
+}
+
+#[test]
+fn klappe_copy_outlives_a_crash_in_the_swap() {
+    let (dir, store) = store();
+    store
+        .stage_klappe("p1", &files(&[("projekt.toml", "1")]))
+        .unwrap();
+    store.keep_klappe("p1").unwrap();
+    // Ended between moving the copy aside and putting the new one in its place.
+    let klappe = dir.path().join("data/klappe");
+    fs::rename(klappe.join("p1"), klappe.join("p1.alt")).unwrap();
+    store
+        .stage_klappe("p1", &files(&[("projekt.toml", "2")]))
+        .unwrap();
+
+    let copy = store.klappe_dir("p1").unwrap().unwrap();
+
+    assert_eq!(fs::read(copy.join("projekt.toml")).unwrap(), b"1");
+
+    store.keep_klappe("p1").unwrap();
+
+    let copy = store.klappe_dir("p1").unwrap().unwrap();
+    assert_eq!(fs::read(copy.join("projekt.toml")).unwrap(), b"2");
+    assert!(!klappe.join("p1.alt").exists());
+}
+
+#[test]
+fn klappe_fetch_failing_to_write_is_not_left_behind() {
+    let (dir, store) = store();
+
+    // `a` is written as a file, so `a/b` cannot be.
+    let staged = store.stage_klappe("p1", &files(&[("a", "1"), ("a/b", "2")]));
+
+    assert!(matches!(staged, Err(StoreError::Io { .. })));
+    assert!(!dir.path().join("data/klappe/p1.neu").exists());
+}

@@ -9,6 +9,7 @@
 //! over are trusted, and only HTTPS is spoken.
 
 mod listing;
+mod tree;
 
 use std::fmt;
 use std::sync::Arc;
@@ -21,6 +22,7 @@ use ureq::tls::{parse_pem, Certificate, PemItem, RootCerts, TlsConfig};
 use ureq::{Agent, Body};
 
 pub use listing::{Entry, EntryKind};
+pub use tree::Fetched;
 
 /// A stalled connection on set gives up after this, so a sync never hangs.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);

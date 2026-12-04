@@ -338,3 +338,73 @@ fn redirect_is_an_error_not_followed() {
     ));
     assert_eq!(seen(&server).len(), 1);
 }
+
+/// A project folder: one file, a folder with one file, and a folder to skip.
+fn tree_answer(request: &Seen) -> (u16, Vec<u8>) {
+    let folder = |href: &str| {
+        format!("<d:response><d:href>{href}</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>")
+    };
+    let file = |href: &str| {
+        format!("<d:response><d:href>{href}</d:href><d:propstat><d:prop><d:resourcetype/></d:prop></d:propstat></d:response>")
+    };
+    let listing = |responses: Vec<String>| {
+        let xml = format!(
+            r#"<d:multistatus xmlns:d="DAV:">{}</d:multistatus>"#,
+            responses.concat()
+        );
+        (207, xml.into_bytes())
+    };
+
+    match (request.method.as_str(), request.path.as_str()) {
+        ("PROPFIND", "/dav/Film%201.klappe/") => listing(vec![
+            folder("/dav/Film%201.klappe/"),
+            file("/dav/Film%201.klappe/projekt.toml"),
+            folder("/dav/Film%201.klappe/szenen/"),
+            folder("/dav/Film%201.klappe/bilder/"),
+        ]),
+        ("PROPFIND", "/dav/Film%201.klappe/szenen/") => listing(vec![
+            folder("/dav/Film%201.klappe/szenen/"),
+            file("/dav/Film%201.klappe/szenen/a.json"),
+        ]),
+        ("GET", "/dav/Film%201.klappe/projekt.toml") => (200, b"P".to_vec()),
+        ("GET", "/dav/Film%201.klappe/szenen/a.json") => (200, b"A".to_vec()),
+        _ => (404, Vec::new()),
+    }
+}
+
+#[test]
+fn fetch_tree_gets_every_file_below_but_skipped_ones() {
+    let server = serve(tree_answer);
+
+    let mut files = client(&server)
+        .fetch_tree("Film 1.klappe", |path| path == "bilder")
+        .unwrap()
+        .unwrap();
+
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    assert_eq!(
+        files,
+        vec![
+            Fetched {
+                path: "projekt.toml".into(),
+                bytes: b"P".to_vec()
+            },
+            Fetched {
+                path: "szenen/a.json".into(),
+                bytes: b"A".to_vec()
+            },
+        ]
+    );
+    let bilder = seen(&server).iter().any(|s| s.path.contains("bilder"));
+    assert!(!bilder, "a skipped folder is never listed");
+}
+
+#[test]
+fn fetch_tree_of_missing_folder_is_none() {
+    let server = serve(tree_answer);
+
+    assert_eq!(
+        client(&server).fetch_tree("Fehlt", |_| false).unwrap(),
+        None
+    );
+}

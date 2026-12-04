@@ -1,0 +1,177 @@
+//! The link of a project to a Klappe project on the account, and the copy of that Klappe
+//! project on the device (ARCHITECTURE.md, "Sync with Klappe"). The link names a folder on
+//! this device's account, so it stays on the device (`klappe.yaml`), out of every backup.
+//!
+//! ```text
+//! klappe_link ──folder──▶ Connection::fetch_klappe ──KlappeFiles──▶ Session::keep_klappe
+//!  (session)               (beside the pages)                       (session: store stages,
+//!                                                                    klappe-store reads, kept)
+//! ```
+
+use std::collections::BTreeMap;
+
+use companion_remote::Fetched;
+use klappe_store::Loaded;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+use crate::account::Connection;
+use crate::error::ServiceError;
+use crate::session::Session;
+
+/// Name of the links' document in the data folder.
+const DOC: &str = "klappe";
+
+/// What the Companion never reads of a Klappe project: images, locked script versions and
+/// the set data (synced on its own). Hidden ones (Klappe's backups) are left out too.
+const SKIP: [&str; 3] = ["bilder", "drehbuch/fassungen", "unterwegs"];
+
+/// The Klappe folder of each linked project, by project id.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Links {
+    projects: BTreeMap<Uuid, String>,
+}
+
+/// A project and the folder of its Klappe project, relative to the account's address
+/// (`Filme/Wartburg.klappe`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KlappeLink {
+    pub project: Uuid,
+    pub folder: String,
+}
+
+/// A Klappe project as fetched, on its way from the network to the session.
+#[derive(Debug)]
+pub struct KlappeFiles {
+    link: KlappeLink,
+    files: Vec<Fetched>,
+}
+
+impl Session {
+    /// The link of the project shown; `None` when it has none.
+    pub fn klappe_link(&self) -> Result<Option<KlappeLink>, ServiceError> {
+        let Some(project) = self.current() else {
+            return Ok(None);
+        };
+        let links = self.links()?;
+
+        Ok(links.projects.get(&project).map(|folder| KlappeLink {
+            project,
+            folder: folder.clone(),
+        }))
+    }
+
+    /// Links the project shown to the Klappe project in `folder` of the account.
+    pub fn link_klappe(&mut self, folder: &str) -> Result<(), ServiceError> {
+        let project = self.current().ok_or(ServiceError::NoProject)?;
+        let folder = folder.trim().trim_matches('/');
+        if folder.is_empty() {
+            return Err(ServiceError::NoFolderGiven);
+        }
+
+        // The copy of another folder would offer the shots of the wrong Klappe project. It
+        // goes first: cut short, the link stays the old one, never the copy of the old folder.
+        let mut links = self.links()?;
+        let before = links.projects.insert(project, folder.to_string());
+        if before.is_some_and(|old| old != folder) {
+            self.store().drop_klappe(&project.to_string())?;
+        }
+        self.store().save(DOC, &links)?;
+        Ok(())
+    }
+
+    /// Takes a fetched Klappe project as the project's copy, once it reads; an unreadable or
+    /// newer one is refused and the last copy stays in use.
+    /// A fetch whose link changed meanwhile is refused: it belongs to another folder.
+    pub fn keep_klappe(&self, fetched: KlappeFiles) -> Result<(), ServiceError> {
+        let folder = self.links()?.projects.get(&fetched.link.project).cloned();
+        if folder.as_ref() != Some(&fetched.link.folder) {
+            return Err(ServiceError::LinkChanged);
+        }
+
+        let id = fetched.link.project.to_string();
+        let files: Vec<(String, Vec<u8>)> = fetched
+            .files
+            .into_iter()
+            .map(|f| (f.path, f.bytes))
+            .collect();
+
+        let staged = self.store().stage_klappe(&id, &files)?;
+        if let Err(e) = klappe_store::load(&staged) {
+            self.store().unstage_klappe(&id)?;
+            return Err(e.into());
+        }
+        self.store().keep_klappe(&id)?;
+        Ok(())
+    }
+
+    /// The copy of the Klappe project linked to `project`, read; `None` before the first fetch.
+    pub(crate) fn klappe(&self, project: Uuid) -> Result<Option<Loaded>, ServiceError> {
+        let Some(dir) = self.store().klappe_dir(&project.to_string())? else {
+            return Ok(None);
+        };
+        Ok(Some(klappe_store::load(&dir)?))
+    }
+
+    fn links(&self) -> Result<Links, ServiceError> {
+        Ok(self.store().load(DOC)?.unwrap_or_default())
+    }
+}
+
+impl Connection {
+    /// Fetches the linked Klappe project's files, all but what the Companion never reads.
+    pub fn fetch_klappe(&self, link: &KlappeLink) -> Result<KlappeFiles, ServiceError> {
+        let files = self
+            .client()
+            .fetch_tree(&link.folder, skipped)?
+            .ok_or(ServiceError::NoKlappe)?;
+
+        Ok(KlappeFiles {
+            link: link.clone(),
+            files,
+        })
+    }
+}
+
+/// Whether a path in a Klappe project (`bilder`, `szenen/a.json`) is left out of the copy.
+fn skipped(path: &str) -> bool {
+    let hidden = path.split('/').any(|part| part.starts_with('.'));
+    hidden || SKIP.contains(&path)
+}
+
+#[cfg(test)]
+impl KlappeFiles {
+    pub(crate) fn new(link: &KlappeLink, files: Vec<Fetched>) -> Self {
+        Self {
+            link: link.clone(),
+            files,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn copy_leaves_out_images_versions_set_data_and_hidden() {
+        for path in [
+            "bilder",
+            "drehbuch/fassungen",
+            "unterwegs",
+            ".sicherung",
+            "a/.x",
+        ] {
+            assert!(skipped(path), "{path}");
+        }
+        for path in [
+            "projekt.toml",
+            "szenen",
+            "drehbuch",
+            "breakdown/szenen/a.toml",
+        ] {
+            assert!(!skipped(path), "{path}");
+        }
+    }
+}
