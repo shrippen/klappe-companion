@@ -2,6 +2,7 @@
 
 mod edit;
 mod join;
+mod klappe;
 mod parse;
 mod projects;
 mod show;
@@ -10,6 +11,7 @@ mod trash;
 mod views;
 
 pub use join::{JoinNotes, Offer, OfferKind};
+pub use klappe::ShotChoice;
 pub use klappe_datenblatt::{
     Added, EntityKind, FieldEdit, FilterEdit, Kind, LensEdit, Level, Optics, Step, TrashKind,
 };

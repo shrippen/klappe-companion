@@ -15,6 +15,7 @@ mod auto;
 mod catalogue;
 mod filters;
 mod joins;
+mod klappe;
 mod pages;
 mod projects;
 mod session;

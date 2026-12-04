@@ -27,6 +27,10 @@ pub enum ServiceError {
     Remote(#[from] RemoteError),
     #[error("the account's address names no folder")]
     NoFolder,
+    #[error("the Klappe project's folder is not on the server")]
+    NoKlappe,
+    #[error("Klappe project: {0}")]
+    Klappe(#[from] klappe_store::StoreError),
 }
 
 impl ServiceError {
@@ -56,6 +60,11 @@ impl ServiceError {
             ServiceError::Remote(RemoteError::Status { .. } | RemoteError::Answer(_)) => {
                 "ui.error.server"
             }
+            ServiceError::NoKlappe => "ui.error.klappe_missing",
+            ServiceError::Klappe(klappe_store::StoreError::NewerFormat { .. }) => {
+                "ui.error.klappe_newer"
+            }
+            ServiceError::Klappe(_) => "ui.error.klappe",
             _ => "ui.error.input",
         }
     }

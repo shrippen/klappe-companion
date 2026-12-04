@@ -4,6 +4,7 @@
 //! <data>/<name>.yaml      documents, written atomically: <name>.yaml.tmp, fsync, rename
 //! <data>/auto/<file>      the app's own safety copies, a flat folder, never shared
 //! <outbox>/<file>         finished exports and files picked for import
+//! <data>/klappe/<id>/     the copy of a linked Klappe project as last fetched (klappe.rs)
 //! ```
 //! Names are flat (`project-<id>`, `prefs`); a name with a path separator is refused, so no
 //! caller can leave the two folders.
@@ -14,6 +15,8 @@ use std::path::{Path, PathBuf};
 
 use serde::de::DeserializeOwned;
 use serde::Serialize;
+
+mod klappe;
 
 const DOC_EXT: &str = "yaml";
 const TMP_EXT: &str = "yaml.tmp";

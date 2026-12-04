@@ -88,6 +88,10 @@ impl Session {
 }
 
 impl Connection {
+    pub(crate) fn client(&self) -> &Client {
+        &self.client
+    }
+
     /// Logs in and lists the account's folder: fine when the server answers as WebDAV there.
     pub fn check(&self) -> Result<(), ServiceError> {
         match self.client.list("")? {
