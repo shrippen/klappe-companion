@@ -257,6 +257,22 @@ TestCase {
         compare(page.syncText().split("\n"), ["ui.error.network", "ui.klappe.synced"])
     }
 
+    function test_changed_account_drops_the_old_checks_answer() {
+        Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
+        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        const page = openPage()
+        page.check()
+        compare(page.result, "ok")
+        const fields = []
+        collect(page, fields)
+        fields[0].text = "https://cloud.b.example/dav/"
+        fields[3].text = "Filme/Wartburg.klappe"
+
+        page.sync()
+
+        compare(page.result, "", "account B was never checked")
+    }
+
     // The text fields below `item`, in the order shown.
     function collect(item, out) {
         for (let i = 0; i < item.children.length; i++) {

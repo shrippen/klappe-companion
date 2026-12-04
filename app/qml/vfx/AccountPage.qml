@@ -72,8 +72,13 @@ VfxPage {
             page[answer] = Vfx.error
             return
         }
-        // Read again here: the entry belongs to the address and user just saved.
-        page.secretKey = (Data.parse(Vfx.accountView()) ?? page.view).secret_key
+        // Read again here: the entry belongs to the address and user just saved. Another
+        // account was never checked: the old answer goes.
+        const key = (Data.parse(Vfx.accountView()) ?? page.view).secret_key
+        if (key !== page.secretKey) {
+            page.result = ""
+        }
+        page.secretKey = key
         page.action = action
         page[answer] = action === "check" ? "checking" : "syncing"
         if (action === "sync") {
