@@ -320,3 +320,20 @@ fn get_reads_files_over_ten_megabytes() {
 
     assert_eq!(bytes.map(|b| b.len()), Some(11 * 1024 * 1024));
 }
+
+#[test]
+fn redirect_is_an_error_not_followed() {
+    // A followed 301 turns PUT into GET; the upload would be lost silently.
+    let server = serve(|r| match r.method.as_str() {
+        "PUT" => (301, Vec::new()),
+        _ => (200, Vec::new()),
+    });
+
+    let result = client(&server).put("x.yaml", b"a");
+
+    assert!(matches!(
+        result,
+        Err(RemoteError::Status { status: 301, .. })
+    ));
+    assert_eq!(seen(&server).len(), 1);
+}

@@ -141,6 +141,8 @@ impl Client {
             .https_only(true)
             .http_status_as_error(false)
             .allow_non_standard_methods(true)
+            // A redirect is an error: followed, it would turn PUT into GET and lose the upload.
+            .max_redirects(0)
             .timeout_connect(Some(CONNECT_TIMEOUT))
             .timeout_global(Some(REQUEST_TIMEOUT))
             .build()
