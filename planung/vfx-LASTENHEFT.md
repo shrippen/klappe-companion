@@ -100,7 +100,7 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Eintrags, sonst das des Drehtags) und änderbar, „jetzt“ setzt beides. Die App rät kein Datum.
 - **LF-14 Muss** Standardfelder je Take (Standardvorlage, LF-42), alle mit „übernehmen“:
   Muster drin (Haken), Osmo lief (Haken), Objektiv (aus der Objektivliste), Filter (LF-48), ISO, Blende, FPS,
-  Shutter (Winkel oder Zeit), Farbtemperatur (K), Fokus von–bis (zwei Zahlen, `fokus.start` und `fokus.ende`, in einer Zeile; Einheit m oder ft je Projekt, Vorgabe m; jeder Take speichert die Einheit, in der er erfasst wurde, und exportiert sie als `fokus.einheit`, ein späterer Wechsel der Projekteinheit gilt nur für neue Eingaben), Fokusring (Gravur
+  Shutter (Winkel oder Zeit), Farbtemperatur (K), Fokus von–bis (zwei Zahlen, `fokus.start` und `fokus.ende`, in einer Zeile; Einheit m oder ft je Projekt, Vorgabe m; jeder Take speichert die Einheit, in der er erfasst wurde, und exportiert sie als `fokus.einheit`, ein späterer Wechsel der Projekteinheit gilt nur für neue Eingaben; „∞“ ist ein eigener Wert mit eigenem Tippziel und steht in `take.yaml` als `.inf`), Fokusring (Gravur
   oder Band), Stativ (Haken), Kamerahöhe Objektivmitte (cm, nur wenn Stativ). Pflicht: Objektiv, Blende,
   ISO, FPS, Shutter, Farbtemperatur, Kamerahöhe (wenn sichtbar). Die Reihenfolge der Standardvorlage ist
   die des Beispiels in 6.1; der Take-Bildschirm gruppiert nach Art (Haken und Ja/Nein oben, dann
@@ -116,9 +116,10 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   daraus seine Szenen). Beim Anlegen ist der letzte Splat des Drehtags vor der Uhrzeit des Takes
   vorbelegt, sonst keiner; änderbar, auch auf „kein Scan“. Wird der Splat erst nach den Takes gedreht,
   wählt man ihn an den Takes von Hand. Ein gelöschter Splat liest sich wie „kein Scan“ (LF-63).
-- **LF-18 Muss** Vorhandene Fokuswerte (Text bis Fassung 2.3) werden einmal in Zahlen in der Einheit
+- **LF-18 Muss** Vorhandene Fokuswerte (Text bis Fassung 2.2) werden einmal in Zahlen in der Einheit
   des Projekts umgewandelt (`2,4 m` wird 2.4; `8 ft` oder `8'` in einem Projekt mit m wird 2.44,
-  `240 cm` wird 2.4; eine Zahl ohne Einheit gilt in der Einheit des Projekts); ein Text, der sich nicht als Zahl lesen lässt, wird an die Notiz des Takes
+  `240 cm` wird 2.4; eine Zahl ohne Einheit gilt in der Einheit des Projekts; „∞“ oder „unendlich“
+  wird ∞); ein Text, der sich nicht als Zahl lesen lässt, wird an die Notiz des Takes
   angehängt („Fokus: …“) und geht nicht verloren.
 - **LF-16 Muss** Eine Klappe, die im Drehtag schon vorkommt (z. B. Take per − auf eine vorhandene Nummer
   gestellt), ist erlaubt, wird aber am Take und in „Offen“ gewarnt. Im Export bekommt der Ordner des
