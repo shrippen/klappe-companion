@@ -1,0 +1,312 @@
+//! Requests against a small HTTPS server on localhost with its own test CA.
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpListener;
+use std::sync::{Arc, Mutex};
+use std::thread;
+
+use rcgen::{BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair};
+use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
+use rustls::{ServerConfig, ServerConnection, StreamOwned};
+
+use super::*;
+
+/// One request as the server saw it.
+#[derive(Debug, Clone)]
+struct Seen {
+    method: String,
+    path: String,
+    headers: Vec<(String, String)>,
+    body: Vec<u8>,
+}
+
+impl Seen {
+    fn header(&self, name: &str) -> Option<&str> {
+        self.headers
+            .iter()
+            .find(|(n, _)| n.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.as_str())
+    }
+}
+
+type Answer = fn(&Seen) -> (u16, Vec<u8>);
+
+struct Server {
+    url: String,
+    ca: Vec<u8>,
+    seen: Arc<Mutex<Vec<Seen>>>,
+}
+
+/// A test CA, a certificate for `localhost` signed by it, and the DER of the CA.
+fn certificates() -> (CertificateDer<'static>, PrivateKeyDer<'static>, Vec<u8>) {
+    let ca_key = KeyPair::generate().unwrap();
+    let mut ca_params = CertificateParams::new(Vec::<String>::new()).unwrap();
+    ca_params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+    let ca_cert = ca_params.self_signed(&ca_key).unwrap();
+    let issuer = Issuer::new(ca_params, ca_key);
+
+    let key = KeyPair::generate().unwrap();
+    let params = CertificateParams::new(vec!["localhost".to_string()]).unwrap();
+    let cert = params.signed_by(&key, &issuer).unwrap();
+    let private = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.serialize_der()));
+    (cert.der().clone(), private, ca_cert.der().to_vec())
+}
+
+/// Serves every connection with `answer`, one request each, and records what came.
+fn serve(answer: Answer) -> Server {
+    let (cert, key, ca) = certificates();
+    let config = ServerConfig::builder_with_provider(crypto())
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(vec![cert], key)
+        .unwrap();
+    let config = Arc::new(config);
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let seen = Arc::new(Mutex::new(Vec::new()));
+
+    let log = Arc::clone(&seen);
+    thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(stream) = stream else { continue };
+            let conn = ServerConnection::new(Arc::clone(&config)).unwrap();
+            let mut tls = StreamOwned::new(conn, stream);
+            let Some(request) = read_request(&mut tls) else {
+                continue;
+            };
+            log.lock().unwrap().push(request.clone());
+
+            let (status, body) = answer(&request);
+            let head = format!(
+                "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+            let _ = tls.write_all(head.as_bytes());
+            let _ = tls.write_all(&body);
+            let _ = tls.flush();
+            tls.conn.send_close_notify();
+            let _ = tls.flush();
+        }
+    });
+
+    Server {
+        url: format!("https://localhost:{port}/dav/"),
+        ca,
+        seen,
+    }
+}
+
+fn read_request(stream: &mut impl Read) -> Option<Seen> {
+    let mut reader = BufReader::new(stream);
+    let mut line = String::new();
+    reader.read_line(&mut line).ok()?;
+    let mut parts = line.split_whitespace();
+    let method = parts.next()?.to_string();
+    let path = parts.next()?.to_string();
+
+    let mut headers = Vec::new();
+    loop {
+        let mut header = String::new();
+        reader.read_line(&mut header).ok()?;
+        let header = header.trim_end();
+        if header.is_empty() {
+            break;
+        }
+        let (name, value) = header.split_once(':')?;
+        headers.push((name.trim().to_string(), value.trim().to_string()));
+    }
+
+    let mut seen = Seen {
+        method,
+        path,
+        headers,
+        body: Vec::new(),
+    };
+    let length: usize = seen
+        .header("content-length")
+        .map_or(0, |v| v.parse().unwrap_or(0));
+    seen.body = vec![0; length];
+    reader.read_exact(&mut seen.body).ok()?;
+    Some(seen)
+}
+
+fn client(server: &Server) -> Client {
+    let account = Account {
+        url: server.url.clone(),
+        user: "anna".into(),
+        password: "geheim".into(),
+    };
+    Client::new(&account, std::slice::from_ref(&server.ca)).unwrap()
+}
+
+fn seen(server: &Server) -> Vec<Seen> {
+    server.seen.lock().unwrap().clone()
+}
+
+#[test]
+fn get_fetches_bytes_with_login_and_encoded_path() {
+    let server = serve(|_| (200, b"takes: []".to_vec()));
+
+    let bytes = client(&server).get("Film 1/a.yaml").unwrap();
+
+    assert_eq!(bytes, Some(b"takes: []".to_vec()));
+    let request = &seen(&server)[0];
+    assert_eq!(request.method, "GET");
+    assert_eq!(request.path, "/dav/Film%201/a.yaml");
+    // "anna:geheim" in Base64.
+    assert_eq!(
+        request.header("authorization"),
+        Some("Basic YW5uYTpnZWhlaW0=")
+    );
+}
+
+#[test]
+fn get_of_missing_file_is_none() {
+    let server = serve(|_| (404, Vec::new()));
+
+    assert_eq!(client(&server).get("x.yaml").unwrap(), None);
+}
+
+#[test]
+fn refused_login_is_named() {
+    let server = serve(|_| (401, Vec::new()));
+
+    let result = client(&server).get("x.yaml");
+
+    assert!(matches!(result, Err(RemoteError::Login)));
+}
+
+#[test]
+fn other_status_is_an_error() {
+    let server = serve(|_| (500, Vec::new()));
+
+    let result = client(&server).put("x.yaml", b"a");
+
+    assert!(matches!(
+        result,
+        Err(RemoteError::Status { status: 500, .. })
+    ));
+}
+
+#[test]
+fn put_sends_the_bytes() {
+    let server = serve(|_| (201, Vec::new()));
+
+    client(&server)
+        .put("unterwegs/vfx/g1.yaml", b"takes: []")
+        .unwrap();
+
+    let request = &seen(&server)[0];
+    assert_eq!(request.method, "PUT");
+    assert_eq!(request.path, "/dav/unterwegs/vfx/g1.yaml");
+    assert_eq!(request.body, b"takes: []");
+}
+
+#[test]
+fn make_folder_makes_each_level_and_accepts_existing() {
+    // The first level exists already (405), the second is new (201).
+    let server = serve(|r| match r.path.as_str() {
+        "/dav/unterwegs/" => (405, Vec::new()),
+        _ => (201, Vec::new()),
+    });
+
+    client(&server).make_folder("unterwegs/vfx").unwrap();
+
+    let paths: Vec<(String, String)> = seen(&server)
+        .into_iter()
+        .map(|r| (r.method, r.path))
+        .collect();
+    assert_eq!(
+        paths,
+        vec![
+            ("MKCOL".to_string(), "/dav/unterwegs/".to_string()),
+            ("MKCOL".to_string(), "/dav/unterwegs/vfx/".to_string()),
+        ]
+    );
+}
+
+#[test]
+fn list_reads_the_folder() {
+    let server = serve(|_| {
+        let xml = r#"<d:multistatus xmlns:d="DAV:">
+<d:response><d:href>/dav/unterwegs/vfx/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>
+<d:response><d:href>/dav/unterwegs/vfx/g1.yaml</d:href><d:propstat><d:prop><d:resourcetype/></d:prop></d:propstat></d:response>
+</d:multistatus>"#;
+        (207, xml.as_bytes().to_vec())
+    });
+
+    let entries = client(&server).list("unterwegs/vfx").unwrap();
+
+    assert_eq!(
+        entries,
+        Some(vec![Entry {
+            name: "g1.yaml".into(),
+            kind: EntryKind::File
+        }])
+    );
+    let request = &seen(&server)[0];
+    assert_eq!(request.method, "PROPFIND");
+    assert_eq!(request.path, "/dav/unterwegs/vfx/");
+    assert_eq!(request.header("depth"), Some("1"));
+}
+
+#[test]
+fn list_of_missing_folder_is_none() {
+    let server = serve(|_| (404, Vec::new()));
+
+    assert_eq!(client(&server).list("unterwegs").unwrap(), None);
+}
+
+#[test]
+fn certificate_not_handed_over_is_refused() {
+    let server = serve(|_| (200, Vec::new()));
+    let (_, _, other_ca) = certificates();
+    let account = Account {
+        url: server.url.clone(),
+        user: "anna".into(),
+        password: "geheim".into(),
+    };
+
+    let result = Client::new(&account, &[other_ca]).unwrap().get("x.yaml");
+
+    assert!(matches!(result, Err(RemoteError::Network(_))));
+    assert!(seen(&server).is_empty());
+}
+
+#[test]
+fn plain_http_and_missing_certificates_are_refused() {
+    let account = Account {
+        url: "http://h.example/dav/".into(),
+        user: "anna".into(),
+        password: "geheim".into(),
+    };
+    let https = Account {
+        url: "https://h.example/dav/".into(),
+        ..account.clone()
+    };
+
+    assert!(matches!(
+        Client::new(&account, &[vec![1]]),
+        Err(RemoteError::Address(_))
+    ));
+    assert!(matches!(
+        Client::new(&https, &[]),
+        Err(RemoteError::NoCertificates)
+    ));
+}
+
+#[test]
+fn debug_never_shows_the_password() {
+    let account = Account {
+        url: "https://h.example/dav/".into(),
+        user: "anna".into(),
+        password: "geheim".into(),
+    };
+    let client = Client::new(&account, &[vec![1]]).unwrap();
+
+    let printed = format!("{account:?} {client:?}");
+
+    assert!(!printed.contains("geheim"));
+    assert!(!printed.contains("YW5uYTpnZWhlaW0"));
+}
