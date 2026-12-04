@@ -3,7 +3,7 @@
 //!
 //! ```text
 //! page -> bridge -> Session -> Store  (<data>/project-<id>.yaml each, prefs.yaml, <outbox>/...)
-//!                      └────> vfx::Sheet (rules), one per project
+//!                      └────> klappe_datenblatt::Sheet (rules), one per project
 //! ```
 //! Projects that were joined (LF-05) are stored apart and read as one: `sheets` is what is
 //! stored, `view` what every page and export sees; an edit of the view is written back to

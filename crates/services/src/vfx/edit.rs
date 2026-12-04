@@ -1,4 +1,4 @@
-//! Edits: each one changes the sheet through `vfx` and is saved before it returns.
+//! Edits: each one changes the sheet through `klappe_datenblatt` and is saved before it returns.
 
 use jiff::tz::Offset;
 use klappe_datenblatt::{
