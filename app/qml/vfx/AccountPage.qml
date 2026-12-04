@@ -119,7 +119,7 @@ VfxPage {
 
                 Layout.fillWidth: true
                 inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase
-                placeholderText: "https://"
+                placeholderText: Texts.t("ui.account.url_hint")
             }
             QQC2.Label {
                 text: Texts.t("ui.account.user")

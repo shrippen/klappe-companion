@@ -62,7 +62,10 @@ fn remote_failures_have_their_texts() {
     };
     let cases = [
         (ServiceError::NoFolder, "ui.error.account_address"),
-        (RemoteError::Address(String::new()).into(), "ui.error.account_address"),
+        (
+            RemoteError::Address(String::new()).into(),
+            "ui.error.account_address",
+        ),
         (RemoteError::NoCertificates.into(), "ui.error.certificates"),
         (RemoteError::Login.into(), "ui.error.login"),
         (status.into(), "ui.error.server"),

@@ -143,6 +143,8 @@ A change that needs more places than listed is a finding for the audit.
 - The names of the standard fields, choices and kinds are still in `services/src/i18n`.
 - `take.yaml` is still schema 2: without `shot` (LF-73) and `splat` (LF-17), and focus as text
   (LF-14, LF-18). The take time already has whole seconds (LF-13).
+- The page hands the password to the bridge for each account check, not at start; the session
+  keeps it for no longer than the check.
 - There is no sync yet: the account can be saved and checked, but linking a Klappe project, the
   Klappe project copy,
   `services/src/vfx/klappe.rs` and `klappe-model` and `klappe-store` as dependencies are missing.
