@@ -294,7 +294,7 @@ jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie z
 
 ## 6. Datenformate
 
-### 6.1 `take.yaml` (je Take, Schema 2)
+### 6.1 `take.yaml` (je Take, Schema 2; `shot` hebt `take.yaml` und die gespeicherten Daten auf Schema 3)
 
 Feste Schlüssel: `schema`, `klappe`, `drehtag`, `uhrzeit`, `hero.datei`, `witness.datei`. Alle anderen
 Schlüssel kommen aus den Exportschlüsseln der eingeschalteten Felder der Ebenen Take und Neue
@@ -322,7 +322,7 @@ Einstellung; Punkte im Schlüssel bilden die Verschachtelung.
 ```yaml
 schema: 2
 klappe: {bild: "12", einstellung: "4", take: 3}
-shot: {id: "k3m7q2xa", nummer: "12.4"}   # LF-73; frei: {id: null, nummer: "12.4 Insert"}; ohne Wahl: null
+shot: {id: "k3m7q2xa", nummer: "12.4"}   # LF-73, ab Schema 3; frei: {id: null, nummer: "12.4 Insert"}; ohne Wahl: null
 drehtag: {name: "DT05", datum: "2026-12-03"}
 uhrzeit: "2026-12-03T22:13:00+01:00"
 hero:

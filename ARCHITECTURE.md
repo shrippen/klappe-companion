@@ -53,7 +53,8 @@ decisions E-19 to E-23 in Klappe's `planung/KONZEPT.md`); Klappe sets the templa
 - A block calls only the block directly below it. Nothing calls upwards.
 - QML has two neighbours below, side by side: the bridge for everything about the data, the
   platform for everything about the device. They never call each other; a page connects
-  them by handing a path from one to the other.
+  them by handing a path, the password or the certificates from one to the other (platform →
+  page → bridge → `services/` → `remote/`).
 - Export: the module crate builds the bytes, `services/` has `store/` write them into the
   outbox, the bridge returns the path, the page gives it to the platform to share or save. Import runs
   the other way: the platform copies the chosen file into the outbox, the page gives its
@@ -138,5 +139,6 @@ A change that needs more places than listed is a finding for the audit.
 - The VFX data sheet is still `crates/vfx/` (`companion-vfx`) here; it moves to Klappe's
   `crates/datenblatt/` (E-22).
 - The names of the standard fields, choices and kinds are still in `services/src/i18n`.
+- The platform has no keystore and no certificates yet (QtKeychain, `AndroidCAStore`).
 - There is no sync yet: `crates/remote/`, the account, the Klappe project copy,
   `services/src/vfx/klappe.rs` and Klappe's crates as dependencies are missing.
