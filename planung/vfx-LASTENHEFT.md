@@ -245,8 +245,9 @@ Die Daten fließen in das Klappe-Projekt zurück (Klappe `FORMAT.md`, Abschnitt 
 jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie zusammen wie in LF-61.
 
 - **LF-70 Muss** Konto in den Einstellungen: WebDAV-Adresse (z. B. Nextcloud), Benutzer,
-  App-Passwort; „Prüfen“ meldet, ob die Verbindung steht. Das Passwort bleibt auf dem Gerät und
-  steht in keiner Sicherung und keinem Export. Ohne Konto arbeitet die App wie bisher.
+  App-Passwort; „Prüfen“ meldet, ob die Verbindung steht. Das Passwort liegt nur im
+  Schlüsselspeicher des Systems (Android Keystore, auf dem Desktop Secret Service oder KWallet) und
+  steht in keiner Datei der App, keiner Sicherung, keinem Export und keinem Log. Ohne Konto arbeitet die App wie bisher.
 - **LF-71 Muss** Ein Projekt ist mit einem Klappe-Projekt verknüpft: „Neues Projekt“ bietet die
   Klappe-Projekte des Kontos an (Ordner mit `projekt.toml`); ein vorhandenes Projekt lässt sich
   nachträglich verknüpfen. Ein Klappe-Projekt, in dem schon Geräte Daten abgelegt haben, bringt sie
