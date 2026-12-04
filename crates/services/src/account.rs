@@ -26,6 +26,16 @@ pub struct Account {
     pub user: String,
 }
 
+/// The account as the page shows it, with the name of its password in the keystore.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AccountView {
+    pub url: String,
+    pub user: String,
+    /// Bound to address and user: a changed address finds no password, so a kept one never
+    /// goes to another server.
+    pub secret_key: String,
+}
+
 /// A connection to the account, ready to use on another thread: it holds no session.
 #[derive(Debug)]
 pub struct Connection {
@@ -36,6 +46,16 @@ impl Session {
     /// The account as saved; the default when none was.
     pub fn account(&self) -> Result<Account, ServiceError> {
         Ok(self.store().load(DOC)?.unwrap_or_default())
+    }
+
+    /// The account and the keystore name of its password.
+    pub fn account_view(&self) -> Result<AccountView, ServiceError> {
+        let account = self.account()?;
+        Ok(AccountView {
+            secret_key: format!("webdav {} {}", account.user, account.url),
+            url: account.url,
+            user: account.user,
+        })
     }
 
     /// Saves address and user. Only an `https://` address is taken.

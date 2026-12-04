@@ -10,7 +10,7 @@ use super::qobject::Vfx;
 
 impl Vfx {
     pub(super) fn account_view(self: Pin<&mut Self>) -> QString {
-        self.show(Call::View, |s| Ok(s.account()?))
+        self.show(Call::View, |s| Ok(s.account_view()?))
     }
 
     pub(super) fn set_account(self: Pin<&mut Self>, url: &QString, user: &QString) -> bool {

@@ -57,7 +57,10 @@ QtObject {
     function templateView() { return "null" }
     function fieldView(id) { return fieldViewJson }
     function setPrefs(theme, language) { return false }
-    function accountView() { return JSON.stringify(vfx.account) }
+    function accountView() {
+        const a = vfx.account
+        return JSON.stringify({ url: a.url, user: a.user, secret_key: "webdav " + a.user + " " + a.url })
+    }
     function setAccount(url, user) {
         vfx.account = { url: url, user: user }
         // Like every saved change of the real bridge: the pages read their views again.

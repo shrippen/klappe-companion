@@ -17,9 +17,9 @@ import "data.js" as Data
 VfxPage {
     id: page
 
-    // The keystore entry of the WebDAV password.
-    readonly property string secretKey: "webdav"
-    property var view: ({ url: "", user: "" })
+    property var view: ({ url: "", user: "", secret_key: "" })
+    // The keystore entry of the password, as the session names it for the saved address and user.
+    property string secretKey: ""
     // The answer of the last check: "" none yet, "checking", "ok", or the key of a failure.
     property string result: ""
     // The typed password between handing it to the keystore and the check; then emptied.
@@ -43,6 +43,8 @@ VfxPage {
             page.result = Vfx.error
             return
         }
+        // Read again here: the entry belongs to the address and user just saved.
+        page.secretKey = (Data.parse(Vfx.accountView()) ?? page.view).secret_key
         page.result = "checking"
         password.text = ""
         if (typed !== "") {

@@ -10,7 +10,7 @@ mod prefs;
 mod session;
 pub mod vfx;
 
-pub use account::{Account, Connection};
+pub use account::{Account, AccountView, Connection};
 pub use clock::{stamp_at, Clock};
 pub use error::ServiceError;
 pub use i18n::{Catalogue, Language};

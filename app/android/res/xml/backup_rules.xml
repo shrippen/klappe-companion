@@ -3,4 +3,5 @@
 <full-backup-content>
     <exclude domain="file" path="data/device.yaml" />
         <exclude domain="file" path="keystore.ini" />
+        <exclude domain="file" path="data/konto.yaml" />
 </full-backup-content>

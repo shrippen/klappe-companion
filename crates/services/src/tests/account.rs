@@ -27,6 +27,22 @@ fn account_is_saved_trimmed_and_read_again() {
 }
 
 #[test]
+fn password_key_follows_address_and_user() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    session.set_account("https://a.example/dav/", "anna").unwrap();
+    let first = session.account_view().unwrap().secret_key;
+
+    session.set_account("https://b.example/dav/", "anna").unwrap();
+    let other_host = session.account_view().unwrap().secret_key;
+    session.set_account("https://b.example/dav/", "ben").unwrap();
+    let other_user = session.account_view().unwrap().secret_key;
+
+    assert_ne!(first, other_host);
+    assert_ne!(other_host, other_user);
+}
+
+#[test]
 fn plain_http_address_is_refused() {
     let dir = TempDir::new().unwrap();
     let mut session = open(&dir);

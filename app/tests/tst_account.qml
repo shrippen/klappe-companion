@@ -26,8 +26,9 @@ TestCase {
 
     function cleanup() {
         // PageCache has finished its async preload; torn down earlier it calls into a dead window.
-        tryVerify(() => win.pages.cool.running, 5000)
-        tryVerify(() => !win.pages.cool.running, 5000)
+        // The last page made starts `cool` at once, so "made and cooled" is the end, also on a
+        // busy machine where the short `cool.running` could be missed.
+        tryVerify(() => win.pages.items["FieldPage"] !== undefined && !win.pages.cool.running, 15000)
     }
 
     function openPage() {
@@ -50,7 +51,7 @@ TestCase {
 
         page.check()
 
-        compare(Platform.secrets["webdav"], "geheim")
+        compare(Platform.secrets["webdav anna https://cloud.example/dav/"], "geheim")
         compare(Vfx.account.url, "https://cloud.example/dav/")
         compare(Vfx.account.password, undefined)
         compare(Vfx.checkedPassword, "geheim")
@@ -60,13 +61,42 @@ TestCase {
     }
 
     function test_empty_field_uses_the_kept_password() {
-        Platform.secrets = { webdav: "alt" }
+        Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
+        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
         const page = openPage()
 
         page.check()
 
         compare(Vfx.checkedPassword, "alt")
         compare(page.result, "ok")
+    }
+
+    function test_changed_address_needs_the_password_again() {
+        Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
+        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        const page = openPage()
+        const fields = []
+        collect(page, fields)
+        fields[0].text = "https://cloud.b.example/dav/"
+
+        page.check()
+
+        compare(Vfx.checkedPassword, "")
+        compare(page.result, "ui.account.no_password")
+    }
+
+    function test_changed_user_needs_the_password_again() {
+        Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
+        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        const page = openPage()
+        const fields = []
+        collect(page, fields)
+        fields[1].text = "ben"
+
+        page.check()
+
+        compare(Vfx.checkedPassword, "")
+        compare(page.result, "ui.account.no_password")
     }
 
     function test_no_kept_password_is_named() {
