@@ -87,9 +87,12 @@ QtObject {
         vfx.revision++
         return true
     }
+    // An empty `syncAnswer` holds the answer back: the sync is still running.
     function syncKlappe(password, certificates) {
         vfx.syncedPassword = password
-        vfx.klappeSynced(vfx.syncAnswer)
+        if (vfx.syncAnswer !== "") {
+            vfx.klappeSynced(vfx.syncAnswer)
+        }
     }
 
     // As in Rust: the session switches the catalogue before `language` changes (the tests).

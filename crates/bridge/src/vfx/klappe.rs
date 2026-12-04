@@ -74,6 +74,12 @@ impl Vfx {
                 return;
             }
         };
+        // Also a failed take may have saved part of it (the copy, the merge): the pages read
+        // again. Only a changed link stopped before anything was saved.
+        if !matches!(taken, Err(ServiceError::LinkChanged)) {
+            let next = self.revision().wrapping_add(1);
+            self.as_mut().set_revision(next);
+        }
         let (report, upload) = match taken {
             Ok(taken) => taken,
             Err(e) => {
@@ -81,8 +87,6 @@ impl Vfx {
                 return;
             }
         };
-        let next = self.revision().wrapping_add(1);
-        self.as_mut().set_revision(next);
 
         let Some(upload) = upload else {
             self.as_mut().synced("", Some(report));

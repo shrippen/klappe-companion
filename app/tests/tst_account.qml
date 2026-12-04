@@ -177,6 +177,41 @@ TestCase {
         compare(page.result, "", "the check's answer stays untouched")
     }
 
+    function test_no_check_while_a_sync_runs() {
+        Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
+        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Vfx.syncAnswer = ""
+        const page = openPage()
+        const fields = []
+        collect(page, fields)
+        fields[3].text = "Filme/Wartburg.klappe"
+        page.sync()
+        compare(page.synced, "syncing")
+
+        page.check()
+        page.sync()
+
+        compare(Vfx.checkedPassword, "", "no check while the sync runs")
+        compare(page.synced, "syncing")
+        compare(page.action, "sync")
+    }
+
+    function test_sync_leaves_the_checks_answer() {
+        Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
+        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        const page = openPage()
+        page.check()
+        compare(page.result, "ok")
+        const fields = []
+        collect(page, fields)
+        fields[3].text = "Filme/Wartburg.klappe"
+
+        page.sync()
+
+        compare(page.synced, "ok")
+        compare(page.result, "ok")
+    }
+
     // The text fields below `item`, in the order shown.
     function collect(item, out) {
         for (let i = 0; i < item.children.length; i++) {

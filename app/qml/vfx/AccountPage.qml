@@ -31,6 +31,9 @@ VfxPage {
     property string synced: ""
     // What the last sync found: {devices, refused, klappe, upload}; null before.
     property var report: null
+    // One at a time: a second start would answer the first one's password, and two syncs
+    // could write this device's file in the wrong order.
+    readonly property bool busy: page.result === "checking" || page.synced === "syncing"
 
     title: Texts.t("ui.account")
 
@@ -39,7 +42,6 @@ VfxPage {
         address.text = page.view.url
         user.text = page.view.user
         password.text = ""
-        page.result = ""
         page.klappe = Data.parse(Vfx.klappeView()) ?? page.klappe
         folder.text = page.klappe.folder
     }
@@ -56,6 +58,9 @@ VfxPage {
     }
 
     function withPassword(action, link) {
+        if (page.busy) {
+            return
+        }
         const typed = password.text
         const answer = action === "check" ? "result" : "synced"
         if (!Vfx.setAccount(address.text, user.text) || (link !== "" && !Vfx.linkKlappe(link))) {
@@ -65,9 +70,10 @@ VfxPage {
         // Read again here: the entry belongs to the address and user just saved.
         page.secretKey = (Data.parse(Vfx.accountView()) ?? page.view).secret_key
         page.action = action
-        page.result = action === "check" ? "checking" : ""
-        page.synced = action === "sync" ? "syncing" : ""
-        page.report = null
+        page[answer] = action === "check" ? "checking" : "syncing"
+        if (action === "sync") {
+            page.report = null
+        }
         password.text = ""
         if (typed !== "") {
             page.typed = typed
@@ -211,7 +217,7 @@ VfxPage {
                 Layout.fillWidth: true
                 size: KanteButton.Size.Large
                 emphasis: KanteButton.Emphasis.Primary
-                enabled: page.result !== "checking"
+                enabled: !page.busy
                 text: Texts.t("ui.account.check")
                 onClicked: page.check()
             }
@@ -260,8 +266,7 @@ VfxPage {
                 Layout.fillWidth: true
                 size: KanteButton.Size.Large
                 emphasis: KanteButton.Emphasis.Primary
-                enabled: page.synced !== "syncing" && page.result !== "checking"
-                    && folder.text.trim() !== ""
+                enabled: !page.busy && folder.text.trim() !== ""
                 text: Texts.t("ui.klappe.sync")
                 onClicked: page.sync()
             }
