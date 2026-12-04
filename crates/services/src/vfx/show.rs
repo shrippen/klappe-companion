@@ -1,7 +1,7 @@
 //! Views: the sheet turned into data ready to show, texts resolved.
 
-use companion_vfx::Value as CoreValue;
-use companion_vfx::{
+use klappe_datenblatt::Value as CoreValue;
+use klappe_datenblatt::{
     default_date, Date, EntityKind, Field, FieldId, Gap, GapKind, Kind, Label, Level, Slate, Stamp,
     Target, Values,
 };
@@ -117,7 +117,7 @@ impl Session {
         let CoreValue::Filters(list) = value else {
             return value.to_json();
         };
-        let named = |used: &companion_vfx::FilterUse| {
+        let named = |used: &klappe_datenblatt::FilterUse| {
             let name = self
                 .sheet()
                 .filter_any(used.filter)
@@ -502,7 +502,7 @@ impl Session {
         let id = FieldId::new(id);
         let field = template
             .field(&id)
-            .ok_or_else(|| companion_vfx::VfxError::UnknownField(id.0.clone()))?;
+            .ok_or_else(|| klappe_datenblatt::VfxError::UnknownField(id.0.clone()))?;
 
         let siblings = template.of_level(field.level);
         let first = siblings.first().is_some_and(|f| f.id == field.id);

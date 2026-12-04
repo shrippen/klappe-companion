@@ -3,9 +3,9 @@
 
 use std::fmt::Debug;
 
-use companion_vfx::Stamp;
 use jiff::tz::Offset;
 use jiff::Timestamp;
+use klappe_datenblatt::Stamp;
 
 /// "Now", with the offset of the device's time zone.
 pub trait Clock: Debug {

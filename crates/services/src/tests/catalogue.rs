@@ -9,7 +9,7 @@ use crate::vfx::SLATE_KEY;
 fn every_key_of_vfx_is_in_both_catalogues() {
     for lang in [Language::German, Language::English] {
         let catalogue = Catalogue::new(lang).unwrap();
-        for key in companion_vfx::all_keys() {
+        for key in klappe_datenblatt::all_keys() {
             assert!(catalogue.has(&key), "{lang:?} lacks {key}");
         }
     }
@@ -30,7 +30,7 @@ const SHORT_SUFFIX: &str = ".short";
 
 #[test]
 fn the_catalogue_holds_no_key_vfx_does_not_use() {
-    let used = companion_vfx::all_keys();
+    let used = klappe_datenblatt::all_keys();
     let used: BTreeSet<&str> = used.iter().map(String::as_str).collect();
     let de = Catalogue::new(Language::German).unwrap();
     let theirs: BTreeSet<&str> = de
@@ -45,7 +45,7 @@ fn the_catalogue_holds_no_key_vfx_does_not_use() {
 /// A short name belongs to a key vfx uses, and both languages have it (the same-keys test).
 #[test]
 fn every_short_name_belongs_to_a_label_vfx_uses() {
-    let used = companion_vfx::all_keys();
+    let used = klappe_datenblatt::all_keys();
     let de = Catalogue::new(Language::German).unwrap();
 
     for key in de.keys().into_iter().filter(|k| k.ends_with(SHORT_SUFFIX)) {

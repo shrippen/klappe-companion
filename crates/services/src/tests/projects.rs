@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use companion_vfx::{Added, DeviceId, Mark, Now, Sheet, Slate};
+use klappe_datenblatt::{Added, DeviceId, Mark, Now, Sheet, Slate};
 
 use super::*;
 use crate::vfx::ImportMode;
@@ -66,7 +66,7 @@ fn a_new_project_is_saved_alone_and_becomes_the_current_one() {
     );
     assert_eq!(
         session.sheet().template,
-        companion_vfx::Template::standard()
+        klappe_datenblatt::Template::standard()
     );
 }
 

@@ -79,11 +79,6 @@ jobs:
       # The Qt bridge builds in the job `app` (Arch: current Qt 6 and Kirigami).
       - run: cargo clippy --workspace --exclude companion_bridge --all-targets -- -D warnings
       - run: cargo test --workspace --exclude companion_bridge
-      # take.yaml as the VFX pipeline reads it: PyYAML (YAML 1.1), every free text a string.
-      - name: take.yaml loads with PyYAML
-        run: |
-          EXPORT_DIR="$RUNNER_TEMP/vfx" cargo test -p companion-vfx -- --ignored
-          pipx run scripts/check-take-yaml.py "$RUNNER_TEMP/vfx"
       - run: command -v cargo-deny || cargo install --locked cargo-deny
       - run: cargo deny check licenses bans sources
 

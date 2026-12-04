@@ -8,8 +8,8 @@
 
 use std::cmp::Reverse;
 
-use companion_vfx::{EntityKind, Stamp, TrashKind, TrashName};
 use jiff::Timestamp;
+use klappe_datenblatt::{EntityKind, Stamp, TrashKind, TrashName};
 use serde::Serialize;
 use uuid::Uuid;
 

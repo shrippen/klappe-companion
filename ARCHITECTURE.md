@@ -140,11 +140,9 @@ A change that needs more places than listed is a finding for the audit.
 - A project keeps the standard template it was made with: fields, units, suggestions or filters
   added to the standard later (distometer, filter) reach only new projects; no migration before
   the first release.
-- The VFX data sheet is still `crates/vfx/` (`companion-vfx`) here; it moves to Klappe's
-  `crates/datenblatt/` (E-22).
 - The names of the standard fields, choices and kinds are still in `services/src/i18n`.
 - The platform has no keystore and no certificates yet (QtKeychain, `AndroidCAStore`).
 - `take.yaml` is still schema 2: without `shot` (LF-73) and `splat` (LF-17), and focus as text
   (LF-14, LF-18). The take time already has whole seconds (LF-13).
 - There is no sync yet: `crates/remote/`, the account, the Klappe project copy,
-  `services/src/vfx/klappe.rs` and Klappe's crates as dependencies are missing.
+  `services/src/vfx/klappe.rs` and `klappe-model` and `klappe-store` as dependencies are missing.

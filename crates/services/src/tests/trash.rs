@@ -1,7 +1,7 @@
 //! The trash: "Rückgängig", the page, restoring, and the
 //! trash area of a replacing import (LF-63).
 
-use companion_vfx::{Entity, TrashKind};
+use klappe_datenblatt::{Entity, TrashKind};
 
 use super::*;
 use crate::vfx::{ImportMode, Removed};

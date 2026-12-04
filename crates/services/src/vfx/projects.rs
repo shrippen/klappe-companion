@@ -6,7 +6,7 @@
 //!             days:   P1 -> D3   the day used last, per project
 //! ```
 
-use companion_vfx::{clean_name, find_project, Added, Sheet, TrashKind};
+use klappe_datenblatt::{clean_name, find_project, Added, Sheet, TrashKind};
 use serde::Serialize;
 use uuid::Uuid;
 
