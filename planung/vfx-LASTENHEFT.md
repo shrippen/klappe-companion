@@ -1,10 +1,11 @@
 # Lastenheft: VFX-Datenblatt (Modul der Klappe Companion, Android)
 
-Fassung 2.2 · Stand 30.11.2026 · Auftraggeber: VFX-Supervisor „Mythos Wartburg“ · Status: Entwurf, vom
+Fassung 2.3 · Stand 04.12.2026 · Auftraggeber: VFX-Supervisor „Mythos Wartburg“ · Status: Entwurf, vom
 Eigentümer zu bestätigen. Fassung 1 (Durchlauf, Clipnamen am Set) steht in der Git-Geschichte.
 Neu in 2.1 (Rückmeldung nach dem ersten Anschauen): Startseite mit Projekten, Zusammenlegen, Uhrzeit mit Datum, Bild mit Buchstaben,
 Vorschläge für Zahlenfelder, Fokus als Bereich, ZIP direkt teilen, Papierkorb und Rückgängig,
-flüssige Übergänge. Neu in 2.2: Filter je Take aus einer Filterliste des Projekts (LF-48).
+flüssige Übergänge. Neu in 2.2: Filter je Take aus einer Filterliste des Projekts (LF-48). Neu in 2.3:
+Abgleich mit Klappe über WebDAV (LF-70 bis LF-74; Klappe E-19 bis E-23).
 
 Entwürfe der Oberfläche: Leinwand „Klappe Companion – Eingabe am Set“
 (https://claude.ai/artifact/S3wqxHNGzxrjwR9DvWikYZ, privat), Reihe „Nach Rückmeldung“: A2 Take, A3 Neue
@@ -156,7 +157,7 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   vorhandene Werte stehen; ein ausgeschaltetes Feld verschwindet aus Eingabe und Export, sein Wert bleibt.
 - **LF-44 Muss** Objektivliste je Projekt: Name, Brennweite (mm), Optik (sphärisch, anamorph 1,33x,
   anamorph 2x, eigener Squeeze).
-- **LF-45 Soll** Feldvorlage und Objektivliste aus einem Klappe-Projekt laden.
+- **LF-45 Muss** Feldvorlage, Objektiv- und Filterliste lassen sich in Klappe einstellen (LF-74).
 - **LF-48 Muss** Filterliste je Projekt, wie die Objektivliste: je Filter ein Name und seine Stärken
   (Liste von Texten). Standard: ND `0.3` `0.6` `0.9` `1.2` `1.5` `1.8`; Black Pro-Mist `1/8` `1/4` `1/2`
   `1`; Pol (ohne Stärke). Ein Feld der Art Filter nimmt je Take keinen, einen oder mehrere Filter aus der
@@ -238,9 +239,48 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 - **LF-62 Soll** `datenblatt.pdf` je Drehtag: eine Tabelle der Takes mit einer Spalte je
   eingeschaltetem Take-Feld, dazu die Splats.
 
+### Abgleich mit Klappe
+
+Die Daten fließen in das Klappe-Projekt zurück (Klappe `FORMAT.md`, Abschnitt `unterwegs/`):
+jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie zusammen wie in LF-61.
+
+- **LF-70 Muss** Konto in den Einstellungen: WebDAV-Adresse (z. B. Nextcloud), Benutzer,
+  App-Passwort; „Prüfen“ meldet, ob die Verbindung steht. Verbunden wird nur über HTTPS mit
+  einem Zertifikat, dem das System vertraut; selbst installierte Zertifikate gelten nicht, weil
+  jemand mit einem solchen das Passwort mitlesen könnte. Das Passwort liegt nur im
+  Schlüsselspeicher des Systems (Android Keystore, auf dem Desktop Secret Service oder KWallet) und
+  steht in keiner Datei der App, keiner Sicherung, keinem Export und keinem Log. Ohne Konto arbeitet die App wie bisher.
+- **LF-71 Muss** Ein Projekt ist mit einem Klappe-Projekt verknüpft: „Neues Projekt“ bietet die
+  Klappe-Projekte des Kontos an (Ordner mit `projekt.toml`); ein vorhandenes Projekt lässt sich
+  nachträglich verknüpfen. Ein Klappe-Projekt, in dem schon Geräte Daten abgelegt haben, bringt sie
+  beim ersten Abgleich mit: „Neues Projekt“ übernimmt dann deren Projekt mit seinen Kennungen,
+  statt ein zweites anzulegen, und ein nachträglich verknüpftes eigenes Projekt wird mit ihm
+  zusammengelegt (LF-05, ohne Rückfrage, weil der Nutzer die Verknüpfung gewählt hat). Drehtage
+  gleichen Namens, die zwei Geräte offline angelegt haben, bietet die App wie in LF-05 zum
+  Zusammenlegen an; Felder gleichen Schlüssels behandelt LF-61. Ohne Verknüpfung bleibt ein Projekt
+  nur auf dem Gerät.
+- **LF-72 Muss** Abgleich beim Start der App und mit einem Tipp „Abgleichen“: die App holt das
+  Klappe-Projekt (nur lesend) und die Dateien der anderen Geräte, führt zusammen (LF-61), speichert
+  und lädt ihre eigene Datei hoch (`unterwegs/vfx/<gerät>.yaml`; die Kennung des Geräts entsteht je
+  Installation; eine eingespielte Sicherung übernimmt nie die Kennung eines anderen Geräts als
+  eigene, so dass ein zweites Handy seine eigene Datei schreibt). Die Eingabe am Set wartet nie darauf; ohne Netz geht nichts
+  verloren, die Startseite zeigt „zuletzt abgeglichen“ mit Uhrzeit. Ein Klappe-Projekt, das die App
+  nicht lesen kann (neueres Format), und eine Gerätedatei mit neuerem Schema werden gemeldet und
+  nicht überschrieben; die App arbeitet mit dem zuletzt geholten Stand weiter.
+- **LF-73 Muss** Shot je Einstellung: Das Blatt „Neue Einstellung“ (LF-20) bietet die Shots der Szene
+  aus dem Klappe-Projekt an (Bild = Szenennummer), vorgeschlagen ist der mit der Nummer
+  `<Bild>.<Einstellung>`. Gibt es den passenden Shot im Plan nicht (Unvorhergesehenes am Set), nimmt
+  das Feld freien Text. Die Wahl gilt für alle Takes der Einstellung, ist änderbar und steht in
+  `take.yaml` (`shot`).
+- **LF-74 Muss** Was Klappe in seiner eigenen Datei einstellt (Feldvorlage, Objektive, Filter),
+  übernimmt die App beim Abgleich wie eine Änderung eines anderen Geräts; Änderungen am Set fließen
+  ebenso zurück. Shots, Szenen und die VFX-Checkliste schreibt nur Klappe; „erledigt“ übernimmt
+  Klappe selbst aus den Set-Daten.
+
 ## 5. Nichtfunktionale Anforderungen
 
-- **NF-01 Muss** Vollständig offline; keine Anmeldung, kein Server, keine Werbung, kein Tracking.
+- **NF-01 Muss** Vollständig offline nutzbar; Abgleich nur mit dem WebDAV-Konto der Produktion
+  (LF-70), kein eigener Server, kein Konto beim Hersteller, keine Werbung, kein Tracking.
 - **NF-02 Muss** Jede Eingabe sofort lokal gespeichert (kein Speichern-Knopf); App-Abbruch, Akku leer
   oder Absturz mitten im Schreiben verliert nichts außer höchstens der Eingabe, die gerade getippt
   wurde. Ist der Speicher voll, sagt die App es, und der zuletzt gespeicherte Stand bleibt lesbar.
@@ -261,13 +301,13 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 
 ## 6. Datenformate
 
-### 6.1 `take.yaml` (je Take, Schema 2)
+### 6.1 `take.yaml` (je Take, Schema 3)
 
-Feste Schlüssel: `schema`, `klappe`, `drehtag`, `uhrzeit`, `hero.datei`, `witness.datei`. Alle anderen
+Feste Schlüssel: `schema`, `klappe`, `shot` (LF-73; ohne Wahl `null`, immer geschrieben), `drehtag`, `uhrzeit`, `hero.datei`, `witness.datei`. Alle anderen
 Schlüssel kommen aus den Exportschlüsseln der eingeschalteten Felder der Ebenen Take und Neue
 Einstellung; Punkte im Schlüssel bilden die Verschachtelung.
 
-- Reihenfolge: `schema`, `klappe`, `drehtag`, `uhrzeit`, dann die Take-Felder in der Reihenfolge der
+- Reihenfolge: `schema`, `klappe`, `shot`, `drehtag`, `uhrzeit`, dann die Take-Felder in der Reihenfolge der
   Vorlage, dann die Felder der Neuen Einstellung. Eine verschachtelte Gruppe steht dort, wo ihr erster
   Schlüssel steht; `hero.datei` und `witness.datei` sind der erste Schlüssel ihrer Gruppe. Hat eine
   der beiden Gruppen kein eingeschaltetes Feld, steht sie mit nur `datei` direkt nach `uhrzeit`.
@@ -287,8 +327,9 @@ Einstellung; Punkte im Schlüssel bilden die Verschachtelung.
   `uhrzeit` als ISO 8601 mit Datum und Zeitzone.
 
 ```yaml
-schema: 2
+schema: 3
 klappe: {bild: "12", einstellung: "4", take: 3}
+shot: {id: "k3m7q2xa", nummer: "12.4"}   # frei: {id: null, nummer: "12.4 Insert"}; ohne Wahl: null
 drehtag: {name: "DT05", datum: "2026-12-03"}
 uhrzeit: "2026-12-03T22:13:00+01:00"
 hero:
@@ -342,14 +383,14 @@ Drehtag, Bild und Einstellung abgeleitet; die Felder der Standardvorlage haben f
 jedem Gerät, und gelten je Projekt; alle anderen, auch Projekt und Drehtag, zufällig). Löschvermerk und Feld-IDs gelten nur in
 ihrem Projekt. Zeitstempel und Werte von Zeitfeldern
 (ISO 8601 mit Zeitzone), `schema`. Werte je Feld-ID. `datenblatt.json` enthält die Daten des
-Drehtags ohne Änderungsmarken. Die Sicherung (Schema 4, alle Projekte) enthält zusätzlich je Wert eine
+Drehtags ohne Änderungsmarken. Die Sicherung (Schema 4, mit `shot` aus LF-73 Schema 5; alle Projekte) enthält zusätzlich je Wert eine
 Änderungsmarke (Zeit, Zähler, Gerät), je Eintrag den Löschstatus mit Marke und den Papierkorb (LF-63);
 sie dient dem Import (LF-61).
 
 ## 7. Abgrenzung (nicht in dieser Fassung)
 
 - Keine Verbindung zu Kameras, Osmo-App oder Timecode; keine Zuordnung von Dateien (macht Klecks).
-- Keine Mehrbenutzer- oder Cloud-Synchronisierung.
+- Kein eigener Server; abgeglichen wird nur über WebDAV (LF-72). Keine Rechte je Person.
 - Kein Durchlauf, keine Lageskizze, keine Stoppuhr.
 - Kein iOS.
 
@@ -401,3 +442,9 @@ sie dient dem Import (LF-61).
   und enthält die festen Schlüssel aus 6.1.
 - JSON-Sicherung exportieren, App-Daten löschen, importieren: alle Daten wieder da.
 - „Nächster Take“ zeigt den neuen Take auf einem Pixel 4 in unter 300 ms (NF-08).
+- Zwei Handys und Klappe mit demselben Klappe-Projekt auf einer Nextcloud: A legt Takes an, B Splats,
+  Klappe schaltet ein Feld der Vorlage ein; nach dem Abgleich aller drei sind die Daten überall gleich,
+  in `unterwegs/vfx/` liegt je Gerät eine Datei, und keine Konfliktkopie entsteht.
+- Flugmodus am Set, Takes anlegen, Netz wieder an: „Abgleichen“ lädt sie hoch, nichts fehlt.
+- Neue Einstellung zu Bild 12 nach Einstellung 2: die Shots von Szene 12 stehen zur Wahl, `12.3` ist vorgeschlagen; ein
+  freier Text „12.3 Insert“ geht ebenso und steht in `take.yaml`.
