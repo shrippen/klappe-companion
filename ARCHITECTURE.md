@@ -67,13 +67,16 @@ decisions E-19 to E-23 in Klappe's `planung/KONZEPT.md`); Klappe sets the templa
 - Sync with Klappe (one call of the session, at start and by hand): `services/` has `remote/`
   fetch the Klappe project's files and every other device's file in `unterwegs/<module>/`,
   has `store/` keep the project copy, merges the other files into its own data with the module
-  crate, saves, and has `remote/` put its own file. Recording on set never waits for it: without
+  crate, saves, and has `remote/` put its own file. Only the network calls run beside the pages;
+  merging and saving run on the session's state one after the other with every edit, so no input
+  is lost. Recording on set never waits for it: without
   a network the app works on and syncs later; an unreadable or newer Klappe project is named,
   the last copy stays in use.
 - Only `remote/` talks to a network, and only to the account the person entered.
 - The device id (in every mark and the name of the device file) is made once per installation
-  and kept in the data folder; it is never in a backup or export, so a restored backup on
-  another phone writes its own file.
+  and kept in the data folder. Marks in a backup carry the ids of the devices that made them,
+  but a restore never takes over another device's id as its own, so a restored backup on another
+  phone writes its own file.
 - Secrets live only in the system's keystore, on every system: the platform keeps them, the
   page hands the password from the platform to the bridge at start, and the session holds it in
   memory only. No file of the app, no backup, export or log holds a secret.
