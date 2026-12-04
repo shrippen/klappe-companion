@@ -254,7 +254,9 @@ jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie z
   beim ersten Abgleich mit. Ohne Verknüpfung bleibt ein Projekt nur auf dem Gerät.
 - **LF-72 Muss** Abgleich beim Start der App und mit einem Tipp „Abgleichen“: die App holt das
   Klappe-Projekt (nur lesend) und die Dateien der anderen Geräte, führt zusammen (LF-61), speichert
-  und lädt ihre eigene Datei hoch. Die Eingabe am Set wartet nie darauf; ohne Netz geht nichts
+  und lädt ihre eigene Datei hoch (`unterwegs/vfx/<gerät>.yaml`; die Kennung des Geräts entsteht je
+  Installation und steht in keiner Sicherung, so dass ein zweites Handy mit eingespielter Sicherung
+  seine eigene Datei schreibt). Die Eingabe am Set wartet nie darauf; ohne Netz geht nichts
   verloren, die Startseite zeigt „zuletzt abgeglichen“ mit Uhrzeit. Ein Klappe-Projekt, das die App
   nicht lesen kann (neueres Format), und eine Gerätedatei mit neuerem Schema werden gemeldet und
   nicht überschrieben; die App arbeitet mit dem zuletzt geholten Stand weiter.

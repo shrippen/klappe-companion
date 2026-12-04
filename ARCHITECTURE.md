@@ -21,13 +21,13 @@ decisions E-19 to E-23 in Klappe's `planung/KONZEPT.md`); Klappe sets the templa
 | `app/qml/Main.qml` | The shell: the list of modules, navigation between them, and the start-up wiring (hands the folders and the device language from the platform to the bridge). |
 | `app/qml/<module>/` | The pages of one module (`vfx/` first). Display and input only. |
 | `app/qml/Kante` | Copy of the Kante design system (`scripts/sync-kante.sh`); never edited here. |
-| `app/platform/` | What only the operating system can do: the app's data and outbox folders, the share dialog, "save to folder", picking a file to import, keeping secrets (the WebDAV password) in the system's keystore (QtKeychain: Android Keystore, Secret Service or KWallet, Windows, macOS); later the camera. One C++ class, offered to QML as `Companion.Platform`; what differs on Android sits in `#ifdef Q_OS_ANDROID` blocks of the same file and calls Android through JNI (`QJniObject`). Works on files and paths, knows no module. |
+| `app/platform/` | What only the operating system can do: the app's data and outbox folders, the share dialog, "save to folder", picking a file to import, the trusted certificates as bytes (on Android the system's and the person's, `AndroidCAStore`), keeping secrets (the WebDAV password) in the system's keystore (QtKeychain: Android Keystore, Secret Service or KWallet, Windows, macOS); later the camera. One C++ class, offered to QML as `Companion.Platform`; what differs on Android sits in `#ifdef Q_OS_ANDROID` blocks of the same file and calls Android through JNI (`QJniObject`). Works on files and paths, knows no module. |
 | `app/android/` | The Android package: manifest, Gradle file and resources (the FileProvider's `share_paths.xml`). No Java code. |
 | `crates/bridge/` | The objects QML talks to (`Companion.Bridge`), a folder per module (`src/vfx/`). Thin: turns a call from QML into one call of `services/` and its answer into properties and lists. No rules, no files. Pages read texts and numbers with `Texts.t(key)` and `Texts.number(n)` (`qml/Texts.qml`), which follow the language the session decided. |
 | `crates/services/` | The session, the one door for every page: opens the app's data and a Klappe project, hands out data ready to show, takes each edit, saves it at once, exports, imports, syncs with the linked Klappe project (fetches it and the other devices' files, uploads its own). Decides the language (the person's choice, else the device's, else German) and holds all texts (`src/i18n/`, German and English), the one catalogue. A folder per module (`src/vfx/`). |
 | Klappe's `klappe-datenblatt` | The VFX data sheet, kept in the Klappe repository (`crates/datenblatt/`, Git dependency) so Klappe reads the same data with the same rules: without window, files or system: its data, the project's field template, its rules (next take and new setup carrying values over, what changed, completeness, the list of open points, warnings), the export formats as bytes (`take.yaml`, `splat.yaml`, `datenblatt.json`, `takes.csv`, the ZIP, later the PDF), backup and merge, joining entries of the same name (`joined/`: stored apart, read as one, edits written back), and reading older schema versions. |
 | `crates/store/` | The only block that reads or writes the app's own files: named YAML documents in the data folder, written atomically, the app's own safety copies (backup files in `<data>/auto/`, flat, never shared), finished files in the outbox folder, the copy of each linked Klappe project as last fetched (`<data>/klappe/<id>/`) and the WebDAV address and user (`<data>/konto.yaml`, never in a backup or export). Never a secret. Knows no module. |
-| `crates/remote/` | The only block that talks to a server: WebDAV (list a folder, fetch a file, put a file, make a folder) with the account it is given, over HTTPS with the system's certificates from the folder the platform names. Returns bytes; knows no module and no file. |
+| `crates/remote/` | The only block that talks to a server: WebDAV (list a folder, fetch a file, put a file, make a folder) with the account it is given, over HTTPS with the trusted certificates the platform hands over as bytes (the system's and those the person installed). Returns bytes; knows no module and touches no file. |
 | Klappe's `klappe-model`, `klappe-store` | Klappe's project data and the only door to a Klappe project folder, used as they are (Git dependency on the Klappe repository), never copied. The Companion only reads a Klappe project (shots, scenes, checklist), from the copy in `<data>/klappe/`; it never writes Klappe's own files (E-20). |
 | `app/tests/` | QML tests (Qt Quick Test, `scripts/qml-tests.sh`) of the shell and the pages, run offscreen against a test double of `Companion.Bridge` and `Companion.Platform` (QML singletons with neutral values, `app/tests/Companion/`). No logic of the app; only `Texts.qml` there is a link to the bridge's own file, so the tests check that texts follow the language. |
 | `scripts/` | Build and sync scripts. |
@@ -70,6 +70,9 @@ decisions E-19 to E-23 in Klappe's `planung/KONZEPT.md`); Klappe sets the templa
   a network the app works on and syncs later; an unreadable or newer Klappe project is named,
   the last copy stays in use.
 - Only `remote/` talks to a network, and only to the account the person entered.
+- The device id (in every mark and the name of the device file) is made once per installation
+  and kept in the data folder; it is never in a backup or export, so a restored backup on
+  another phone writes its own file.
 - Secrets live only in the system's keystore, on every system: the platform keeps them, the
   page hands the password from the platform to the bridge at start, and the session holds it in
   memory only. No file of the app, no backup, export or log holds a secret.
@@ -84,7 +87,8 @@ decisions E-19 to E-23 in Klappe's `planung/KONZEPT.md`); Klappe sets the templa
   document that cannot be read is skipped, kept as it is, and named on the home page; an import that brings that project first moves the file aside into `auto/`.
 - Every accepted input is saved by the session at once; there is no save step in any layer
   above it.
-- Module crates stand side by side and do not depend on each other or on Klappe's crates.
+- Module crates stand side by side and do not depend on each other or on `klappe-model` and
+  `klappe-store`.
   What a module reads from a Klappe project (the shots a setup can belong to, lenses) is in
   `services/<module>/klappe.rs`; the module's own data reaches Klappe only as its device file
   in `unterwegs/`.
@@ -95,7 +99,9 @@ decisions E-19 to E-23 in Klappe's `planung/KONZEPT.md`); Klappe sets the templa
 - Texts shown to the user come from the catalogue in `services/src/i18n`, German and English,
   never from code or QML. The fields of the standard template, their choices and the field
   kinds are named once, by key, in the module crate; pages, PDF and the list of gaps look the
-  key up. A field the project adds carries the name the user gave it.
+  key up. Their German and English names are a data file of `klappe-datenblatt`, so Klappe
+  shows the same names; the catalogue of `services/` reads it from there. A field the project
+  adds carries the name the user gave it.
 - Colours, fonts and components come from Kante; a missing one is added in Kante.
 
 ## Where new things go
@@ -105,8 +111,8 @@ A change that needs more places than listed is a finding for the audit.
 | Change | Touch |
 |---|---|
 | New field asked on set | No code: the project adds it to its field template in the app. |
-| New field in the standard template | `klappe-datenblatt` (a PR in Klappe, then its revision here) (the standard template and its tests); its name in `i18n/`. |
-| New kind of field (how it is entered, stored and exported) | `klappe-datenblatt` (a PR in Klappe, then its revision here) (the kind, its value, validation, export, tests); `crates/services/src/vfx/` (its view); `i18n/`; the input row in `app/qml/vfx/`. |
+| New field in the standard template | `klappe-datenblatt` (a PR in Klappe, then its revision here: the standard template, its tests and its names). |
+| New kind of field (how it is entered, stored and exported) | `klappe-datenblatt` (a PR in Klappe, then its revision here: the kind, its value, validation, export, tests and its name); `crates/services/src/vfx/` (its view); the input row in `app/qml/vfx/`. |
 | New rule (warning, carrying over, what counts as open) | `klappe-datenblatt` (a PR in Klappe, then its revision here) and its tests only. A page changes only if it shows something new. |
 | New export format or changed export file | `klappe-datenblatt` (a PR in Klappe, then its revision here) (the writer, returns bytes; its place in the ZIP); `crates/services/src/vfx/` and a call in `crates/bridge/src/vfx/` only if the page offers it separately. |
 | Change to the stored data (new document, renamed field) | `klappe-datenblatt` (a PR in Klappe, then its revision here) (data, schema number, reading the older schema once a release exists); `crates/store/` only if the way documents are kept changes. |
@@ -131,5 +137,6 @@ A change that needs more places than listed is a finding for the audit.
   the first release.
 - The VFX data sheet is still `crates/vfx/` (`companion-vfx`) here; it moves to Klappe's
   `crates/datenblatt/` (E-22).
+- The names of the standard fields, choices and kinds are still in `services/src/i18n`.
 - There is no sync yet: `crates/remote/`, the account, the Klappe project copy,
   `services/src/vfx/klappe.rs` and Klappe's crates as dependencies are missing.
