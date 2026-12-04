@@ -116,7 +116,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 - **LF-17 Muss** Scan je Take: Der Take nennt den Splat, zu dem er gehört (`splat: "S3"`, Klecks baut
   daraus seine Szenen). Beim Anlegen ist der letzte Splat des Drehtags vor der Uhrzeit des Takes
   vorbelegt, sonst keiner; änderbar, auch auf „kein Scan“. Wird der Splat erst nach den Takes gedreht,
-  wählt man ihn an den Takes von Hand. Ein gelöschter Splat liest sich wie „kein Scan“ (LF-63).
+  wählt man ihn an den Takes von Hand. Gespeichert wird die Kennung des Splats, exportiert sein Name; ein gelöschter Splat liest sich
+  wie „kein Scan“ (LF-63), auch wenn später ein anderer denselben Namen trägt.
 - **LF-18 Muss** Vorhandene Fokuswerte (Text bis Fassung 2.2) werden einmal in Zahlen in der Einheit
   des Projekts umgewandelt (`2,4 m` wird 2.4; `8 ft` oder `8'` in einem Projekt mit m wird 2.44,
   `240 cm` wird 2.4; eine Zahl ohne Einheit gilt in der Einheit des Projekts; „∞“ oder „unendlich“
