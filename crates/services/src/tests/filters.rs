@@ -165,7 +165,7 @@ fn the_filter_list_and_values_are_saved_at_once() {
         .take(take)
         .unwrap()
         .values
-        .contains_key(&companion_vfx::FieldId::new("filter")));
+        .contains_key(&klappe_datenblatt::FieldId::new("filter")));
 }
 
 #[test]

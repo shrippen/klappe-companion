@@ -1,7 +1,7 @@
 //! What the pages need beyond the views: preferences, names and JSON edits, times typed
 //! with their dates, the sheet of a day's first take.
 
-use companion_vfx::{Kind, VfxError};
+use klappe_datenblatt::{Kind, VfxError};
 
 use super::*;
 use crate::vfx::{entity_kind, field_kind, level, Level};
@@ -291,7 +291,7 @@ fn the_first_take_of_a_day_takes_its_answers_too() {
 #[test]
 fn every_failure_has_a_page_text() {
     use crate::ServiceError;
-    use companion_vfx::VfxError;
+    use klappe_datenblatt::VfxError;
 
     let gone = ServiceError::Vfx(VfxError::NotFound {
         kind: "take",

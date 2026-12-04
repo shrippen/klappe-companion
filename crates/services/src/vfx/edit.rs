@@ -1,10 +1,10 @@
 //! Edits: each one changes the sheet through `vfx` and is saved before it returns.
 
-use companion_vfx::{
+use jiff::tz::Offset;
+use klappe_datenblatt::{
     Added, Date, EntityKind, FieldEdit, FieldId, FilterEdit, Kind, LensEdit, Level, Now, Reg,
     Settings, Sheet, Slate, SplatEdit, Stamp, Step, Time, TrashKind, VfxError,
 };
-use jiff::tz::Offset;
 use serde_json::Value;
 use uuid::Uuid;
 

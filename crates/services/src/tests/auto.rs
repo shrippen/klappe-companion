@@ -30,7 +30,7 @@ fn opening_makes_one_copy_per_day() {
     assert!(names[1].starts_with("auto-2026-12-04"));
     // Same format as the manual backup: restorable.
     let text = std::fs::read_to_string(dir.path().join("data/auto").join(&names[1])).unwrap();
-    assert!(companion_vfx::restore(&text).is_ok());
+    assert!(klappe_datenblatt::restore(&text).is_ok());
 }
 
 #[test]

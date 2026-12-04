@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 
-use companion_vfx::{join_projects, project_offers};
+use klappe_datenblatt::{join_projects, project_offers};
 use serde::Serialize;
 use uuid::Uuid;
 

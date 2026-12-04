@@ -140,8 +140,6 @@ A change that needs more places than listed is a finding for the audit.
 - A project keeps the standard template it was made with: fields, units, suggestions or filters
   added to the standard later (distometer, filter) reach only new projects; no migration before
   the first release.
-- The VFX data sheet is still `crates/vfx/` (`companion-vfx`) here; it moves to Klappe's
-  `crates/datenblatt/` (E-22).
 - The names of the standard fields, choices and kinds are still in `services/src/i18n`.
 - The platform has no keystore and no certificates yet (QtKeychain, `AndroidCAStore`).
 - `take.yaml` is still schema 2 without `shot` (LF-73).

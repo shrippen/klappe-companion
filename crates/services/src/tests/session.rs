@@ -1,6 +1,6 @@
 //! Opening, edits, saving.
 
-use companion_vfx::{Entity, VfxError, SCHEMA};
+use klappe_datenblatt::{Entity, VfxError, SCHEMA};
 
 use super::*;
 use crate::vfx::{LensEdit, Optics};
@@ -15,7 +15,7 @@ fn a_new_folder_gets_a_saved_sheet_with_the_standard_template() {
     assert!(session.sheet().days.is_empty());
     assert_eq!(
         session.sheet().template,
-        companion_vfx::Template::standard()
+        klappe_datenblatt::Template::standard()
     );
     assert!(project_file(&dir).exists());
 }
@@ -167,7 +167,7 @@ fn lens_template_and_day_edits_are_saved() {
     assert!(again
         .sheet()
         .template
-        .field(&companion_vfx::FieldId::new(&field))
+        .field(&klappe_datenblatt::FieldId::new(&field))
         .is_some());
 }
 

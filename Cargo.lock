@@ -105,8 +105,8 @@ name = "companion-services"
 version = "0.0.1"
 dependencies = [
  "companion-store",
- "companion-vfx",
  "jiff",
+ "klappe-datenblatt",
  "serde",
  "serde_json",
  "serde_yaml_ng",
@@ -123,18 +123,6 @@ dependencies = [
  "serde_yaml_ng",
  "tempfile",
  "thiserror 2.0.21",
-]
-
-[[package]]
-name = "companion-vfx"
-version = "0.0.1"
-dependencies = [
- "jiff",
- "serde",
- "serde_json",
- "serde_yaml_ng",
- "thiserror 2.0.21",
- "uuid",
 ]
 
 [[package]]
@@ -459,6 +447,19 @@ dependencies = [
  "cfg-if",
  "futures-util",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "klappe-datenblatt"
+version = "0.0.1"
+source = "git+https://github.com/shrippen/klappe.git?rev=709489f16b34670fef72577a899675375d61b8b4#709489f16b34670fef72577a899675375d61b8b4"
+dependencies = [
+ "jiff",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "thiserror 2.0.21",
+ "uuid",
 ]
 
 [[package]]

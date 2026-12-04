@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use companion_vfx::Stamp;
+use klappe_datenblatt::Stamp;
 use serde_json::{json, Value as Json};
 use tempfile::TempDir;
 use uuid::Uuid;

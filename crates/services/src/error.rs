@@ -1,7 +1,7 @@
 //! The one error type of the crate.
 
 use companion_store::StoreError;
-use companion_vfx::VfxError;
+use klappe_datenblatt::VfxError;
 
 /// What can go wrong in a session call.
 #[derive(Debug, thiserror::Error)]

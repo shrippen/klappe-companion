@@ -2,7 +2,7 @@
 //! bridge. Values are plain JSON: bool, text, number, choice value, lens id, filters as a list of
 //! `{filter, strength, name}`, ISO time.
 
-use companion_vfx::{EntityKind, Level};
+use klappe_datenblatt::{EntityKind, Level};
 use serde::Serialize;
 use serde_json::Value;
 use uuid::Uuid;

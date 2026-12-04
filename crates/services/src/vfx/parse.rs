@@ -2,7 +2,7 @@
 //! JSON of a lens or field edit.
 
 use super::transfer::ImportMode;
-use companion_vfx::{
+use klappe_datenblatt::{
     ChoiceOption, EntityKind, Field, FieldEdit, FieldId, FilterEdit, Kind, Label, LensEdit, Level,
     Optics, Step, TrashKind,
 };

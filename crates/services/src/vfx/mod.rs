@@ -9,10 +9,10 @@ mod transfer;
 mod trash;
 mod views;
 
-pub use companion_vfx::{
+pub use join::{JoinNotes, Offer, OfferKind};
+pub use klappe_datenblatt::{
     Added, EntityKind, FieldEdit, FilterEdit, Kind, LensEdit, Level, Optics, Step, TrashKind,
 };
-pub use join::{JoinNotes, Offer, OfferKind};
 pub use parse::{entity_kind, field_kind, import_mode, level, step, trash_kind};
 pub use projects::{HomeView, ProjectItem, Resume};
 #[cfg(test)]

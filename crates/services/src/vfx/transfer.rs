@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use companion_vfx::{
+use klappe_datenblatt::{
     backup_json, day_zip, day_zip_stem, merge_projects, read_as_one, replace_projects, restore,
 };
 use serde::Serialize;
