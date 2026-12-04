@@ -87,15 +87,14 @@ impl Session {
         Ok(folder.as_ref() == Some(&link.folder))
     }
 
-    /// The link whose project is shown as `project`, its own id or one joined into it.
+    /// The link whose project is shown as `project`: its own first, else one of a project
+    /// joined into it. Two linked projects joined keep the link of the one shown.
     fn link_of(&self, links: &Links, project: Uuid) -> Option<KlappeLink> {
         let ids = view_ids(self.stored());
         let shown = |id: &Uuid| ids.get(id).copied().unwrap_or(*id);
+        let own = links.projects.get_key_value(&project);
 
-        links
-            .projects
-            .iter()
-            .find(|(id, _)| shown(id) == project)
+        own.or_else(|| links.projects.iter().find(|(id, _)| shown(id) == project))
             .map(|(id, folder)| KlappeLink {
                 project: *id,
                 folder: folder.clone(),

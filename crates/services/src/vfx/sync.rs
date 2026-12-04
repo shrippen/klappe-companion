@@ -160,9 +160,7 @@ impl Connection {
         // Only the files right in the folder; none while no device wrote one.
         let devices = self
             .client()
-            .fetch_tree(&folder, |path| {
-                path.contains('/') || !path.ends_with(DEVICE_EXT)
-            })?
+            .fetch_tree(&folder, device_skipped)?
             .unwrap_or_default();
 
         Ok(SyncFetch {
@@ -180,6 +178,11 @@ impl Connection {
             .put(&format!("{folder}/{}", upload.job.own), &upload.bytes)?;
         Ok(())
     }
+}
+
+/// Whether a path below `unterwegs/vfx/` is no device file: only `*.yaml` right there count.
+fn device_skipped(path: &str) -> bool {
+    path.contains('/') || !path.ends_with(DEVICE_EXT)
 }
 
 fn device_folder(link: &KlappeLink) -> String {
@@ -217,5 +220,37 @@ impl SyncJob {
 impl SyncUpload {
     pub(crate) fn bytes(&self) -> &[u8] {
         &self.bytes
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_device_files_right_in_the_folder_are_fetched() {
+        assert!(!device_skipped("0000beef.yaml"));
+        for path in [
+            "notiz.txt",
+            "alt",
+            "alt/0000beef.yaml",
+            "x.yaml/0000beef.yaml",
+        ] {
+            assert!(device_skipped(path), "{path}");
+        }
+    }
+
+    #[test]
+    fn device_file_goes_into_the_projects_unterwegs_vfx() {
+        let link = KlappeLink {
+            project: Uuid::nil(),
+            folder: "Filme/Wartburg.klappe".into(),
+        };
+
+        assert_eq!(device_folder(&link), "Filme/Wartburg.klappe/unterwegs/vfx");
+        assert_eq!(
+            device_file(klappe_datenblatt::DeviceId::new(0xbeef)),
+            "0000beef.yaml"
+        );
     }
 }

@@ -168,3 +168,21 @@ fn newer_klappe_project_is_named_and_refused() {
     assert_eq!(error.key(), "ui.error.klappe_newer");
     assert_eq!(session.shot_choices().unwrap().len(), 5);
 }
+
+#[test]
+fn joined_projects_with_two_links_take_the_link_of_the_one_shown() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let older = session.view()[0].id;
+    session.link_klappe("Filme/A.klappe").unwrap();
+    let younger = session.add_project("Q").unwrap().id();
+    session.open_project(younger).unwrap();
+    session.link_klappe("Filme/B.klappe").unwrap();
+
+    session.join_projects(older, younger).unwrap();
+
+    let link = session.klappe_link().unwrap().unwrap();
+    assert_eq!(session.view()[0].id, older);
+    assert_eq!(link.project, older);
+    assert_eq!(link.folder, "Filme/A.klappe");
+}
