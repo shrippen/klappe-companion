@@ -145,4 +145,4 @@ A change that needs more places than listed is a finding for the audit.
 - `take.yaml` is still schema 2 without `shot` (LF-73).
 - The device id is still in the system's backup (no `dataExtractionRules`).
 - There is no sync yet: `crates/remote/`, the account, the Klappe project copy,
-  `services/src/vfx/klappe.rs` and Klappe's crates as dependencies are missing.
+  `services/src/vfx/klappe.rs` and `klappe-model` and `klappe-store` as dependencies are missing.
