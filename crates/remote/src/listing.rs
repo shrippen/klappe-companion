@@ -41,37 +41,68 @@ struct Response {
 pub(crate) fn parse(xml: &[u8], url: &str) -> Result<Vec<Entry>, RemoteError> {
     let text = std::str::from_utf8(xml).map_err(|e| RemoteError::Answer(e.to_string()))?;
     let mut reader = NsReader::from_str(text);
-    let own = path_of(url);
-    let mut entries = Vec::new();
-    let mut current = Response::default();
+    let mut walk = Walk {
+        own: path_of(url),
+        entries: Vec::new(),
+        current: Response::default(),
+    };
 
     loop {
         let (ns, event) = reader
             .read_resolved_event()
             .map_err(|e| RemoteError::Answer(e.to_string()))?;
+        if matches!(event, Event::Eof) {
+            return Ok(walk.entries);
+        }
         let dav = matches!(ns, ResolveResult::Bound(n) if n == DAV);
+        walk.step(dav, event)?;
+    }
+}
 
+/// The state while reading the answer, one event after the other.
+struct Walk {
+    own: String,
+    entries: Vec<Entry>,
+    current: Response,
+}
+
+impl Walk {
+    fn step(&mut self, dav: bool, event: Event<'_>) -> Result<(), RemoteError> {
         match event {
-            Event::Eof => break,
-            Event::Start(e) | Event::Empty(e) if dav => match e.local_name().as_ref() {
-                "response" => current = Response::default(),
-                "href" => current.in_href = true,
-                "collection" => current.folder = true,
-                _ => {}
-            },
-            Event::End(e) if dav => match e.local_name().as_ref() {
-                "href" => current.in_href = false,
-                "response" => entries.extend(entry(&std::mem::take(&mut current), &own)?),
-                _ => {}
-            },
-            Event::Text(t) if current.in_href => current.href.push_str(&t.xml10_content()),
-            Event::GeneralRef(r) if current.in_href => {
-                current.href.push_str(&format!("&{};", r.into_inner()));
+            Event::Start(e) | Event::Empty(e) if dav => self.open(e.local_name().as_ref()),
+            Event::End(e) if dav => return self.close(e.local_name().as_ref()),
+            Event::Text(t) if self.current.in_href => {
+                self.current.href.push_str(&t.xml10_content());
+            }
+            Event::GeneralRef(r) if self.current.in_href => {
+                // `&amp;` arrives apart from the text; it is unescaped with the whole href.
+                self.current.href.push_str(&format!("&{};", r.into_inner()));
             }
             _ => {}
         }
+        Ok(())
     }
-    Ok(entries)
+
+    fn open(&mut self, name: &str) {
+        match name {
+            "response" => self.current = Response::default(),
+            "href" => self.current.in_href = true,
+            "collection" => self.current.folder = true,
+            _ => {}
+        }
+    }
+
+    fn close(&mut self, name: &str) -> Result<(), RemoteError> {
+        match name {
+            "href" => self.current.in_href = false,
+            "response" => {
+                let done = std::mem::take(&mut self.current);
+                self.entries.extend(entry(&done, &self.own)?);
+            }
+            _ => {}
+        }
+        Ok(())
+    }
 }
 
 /// The entry one response names; `None` for the listed folder itself.

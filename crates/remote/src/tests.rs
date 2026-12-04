@@ -310,3 +310,13 @@ fn debug_never_shows_the_password() {
     assert!(!printed.contains("geheim"));
     assert!(!printed.contains("YW5uYTpnZWhlaW0"));
 }
+
+#[test]
+fn get_reads_files_over_ten_megabytes() {
+    // ureq stops reading at 10 MB unless told otherwise.
+    let server = serve(|_| (200, vec![b'a'; 11 * 1024 * 1024]));
+
+    let bytes = client(&server).get("big.yaml").unwrap();
+
+    assert_eq!(bytes.map(|b| b.len()), Some(11 * 1024 * 1024));
+}

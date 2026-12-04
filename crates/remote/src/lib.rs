@@ -26,6 +26,9 @@ pub use listing::{Entry, EntryKind};
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
 
+/// The largest answer read; ureq's own default (10 MB) is too tight for a long production.
+const MAX_BODY: u64 = 256 * 1024 * 1024;
+
 // HTTP and WebDAV status codes (RFC 9110, RFC 4918).
 const OK: u16 = 200;
 const CREATED: u16 = 201;
@@ -168,7 +171,7 @@ impl Client {
             NOT_FOUND => return Ok(None),
             other => return Err(self.failed(PROPFIND, path, other)),
         }
-        let xml = response.body_mut().read_to_vec()?;
+        let xml = read_body(&mut response)?;
         listing::parse(&xml, &url).map(Some)
     }
 
@@ -182,7 +185,7 @@ impl Client {
         let mut response = self.agent.run(request)?;
 
         match status(&response) {
-            OK => Ok(Some(response.body_mut().read_to_vec()?)),
+            OK => Ok(Some(read_body(&mut response)?)),
             NOT_FOUND => Ok(None),
             other => Err(self.failed("GET", path, other)),
         }
@@ -279,6 +282,15 @@ fn crypto() -> Arc<rustls::crypto::CryptoProvider> {
 /// A WebDAV method (`PROPFIND`, `MKCOL`), which `http` knows only by name.
 fn dav_method(name: &str) -> Result<Method, RemoteError> {
     Method::from_bytes(name.as_bytes()).map_err(|e| RemoteError::Answer(e.to_string()))
+}
+
+fn read_body(response: &mut Response<Body>) -> Result<Vec<u8>, RemoteError> {
+    let bytes = response
+        .body_mut()
+        .with_config()
+        .limit(MAX_BODY)
+        .read_to_vec()?;
+    Ok(bytes)
 }
 
 fn status(response: &Response<Body>) -> u16 {
