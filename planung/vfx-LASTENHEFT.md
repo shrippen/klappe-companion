@@ -5,7 +5,9 @@ Eigentümer zu bestätigen. Fassung 1 (Durchlauf, Clipnamen am Set) steht in der
 Neu in 2.1 (Rückmeldung nach dem ersten Anschauen): Startseite mit Projekten, Zusammenlegen, Uhrzeit mit Datum, Bild mit Buchstaben,
 Vorschläge für Zahlenfelder, Fokus als Bereich, ZIP direkt teilen, Papierkorb und Rückgängig,
 flüssige Übergänge. Neu in 2.2: Filter je Take aus einer Filterliste des Projekts (LF-48). Neu in 2.3:
-Abgleich mit Klappe über WebDAV (LF-70 bis LF-74; Klappe E-19 bis E-23).
+Abgleich mit Klappe über WebDAV (LF-70 bis LF-74; Klappe E-19 bis E-23); für Klecks: Scan je Take
+(LF-17), Fokus als Zahl (LF-14, LF-18), Uhrzeit auf die Sekunde (LF-13), vom Eigentümer am 04.12.2026
+entschieden.
 
 Entwürfe der Oberfläche: Leinwand „Klappe Companion – Eingabe am Set“
 (https://claude.ai/artifact/S3wqxHNGzxrjwR9DvWikYZ, privat), Reihe „Nach Rückmeldung“: A2 Take, A3 Neue
@@ -91,12 +93,15 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 - **LF-11 Muss** „Nächster Take“ mit einem Tipp: Take + 1, gleiche Bild- und Einstellungsnummer; jedes
   Feld mit „übernehmen“ bekommt den Wert des vorigen Takes, die anderen bleiben leer.
 - **LF-12 Muss** Gegenüber dem vorigen Take geänderte Werte sind markiert (nicht nur durch Farbe).
-- **LF-13 Muss** Uhrzeit des Takes automatisch beim Anlegen, änderbar. Jede Uhrzeit (Take, Splat,
+- **LF-13 Muss** Uhrzeit des Takes automatisch beim Anlegen (Tipp auf „Nächster Take“ oder „Neue
+  Einstellung“, nicht beim Klatsch), auf die Sekunde, mit der Zeitzone des Geräts, änderbar. Sie dient
+  Klecks zur groben Zuordnung der Clips; genau synchronisiert wird über den Ton. Jede Uhrzeit (Take, Splat,
   Zeitfelder) wird mit ihrem Datum eingegeben; das Datum ist vorausgefüllt (das eigene Datum des
   Eintrags, sonst das des Drehtags) und änderbar, „jetzt“ setzt beides. Die App rät kein Datum.
 - **LF-14 Muss** Standardfelder je Take (Standardvorlage, LF-42), alle mit „übernehmen“:
   Muster drin (Haken), Osmo lief (Haken), Objektiv (aus der Objektivliste), Filter (LF-48), ISO, Blende, FPS,
-  Shutter (Winkel oder Zeit), Farbtemperatur (K), Fokus von–bis (zwei Textfelder, `fokus.start` und `fokus.ende`, in einer Zeile), Fokusring (Gravur
+  Shutter (Winkel oder Zeit), Farbtemperatur (K), Fokus von–bis (zwei Zahlen, `fokus.start` und `fokus.ende`, in einer Zeile; Einheit m oder ft je Projekt, Vorgabe m; jeder Take speichert die Einheit, in der er erfasst wurde, und exportiert sie als `fokus.einheit`, ein späterer Wechsel der Projekteinheit gilt nur für neue Eingaben; „∞“ ist ein eigener Wert mit eigenem Tippziel, verschieden von leer: in `take.yaml` `.inf`, in
+  `datenblatt.json` und der Sicherung der Text `"inf"`, in `takes.csv` `inf`), Fokusring (Gravur
   oder Band), Stativ (Haken), Kamerahöhe Objektivmitte (cm, nur wenn Stativ). Pflicht: Objektiv, Blende,
   ISO, FPS, Shutter, Farbtemperatur, Kamerahöhe (wenn sichtbar). Die Reihenfolge der Standardvorlage ist
   die des Beispiels in 6.1; der Take-Bildschirm gruppiert nach Art (Haken und Ja/Nein oben, dann
@@ -108,6 +113,17 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   der deutschen Anzeige ein Komma.
 - **LF-15 Muss** Ein Take passt ohne Scrollen auf einen Handybildschirm, solange die Vorlage nicht mehr
   als die Standardfelder hat; Hauptaktionen unten.
+- **LF-17 Muss** Scan je Take: Der Take nennt den Splat, zu dem er gehört (`splat: "S3"`, Klecks baut
+  daraus seine Szenen). Beim Anlegen ist der letzte Splat des Drehtags vor der Uhrzeit des Takes
+  vorbelegt, sonst keiner; änderbar, auch auf „kein Scan“. Wird der Splat erst nach den Takes gedreht,
+  wählt man ihn an den Takes von Hand. Gespeichert wird die Kennung des Splats, exportiert sein Name; ein gelöschter Splat liest sich
+  wie „kein Scan“ (LF-63), auch wenn später ein anderer denselben Namen trägt.
+- **LF-18 Muss** Vorhandene Fokuswerte (Text bis Fassung 2.2) werden einmal in Zahlen in der Einheit
+  des Projekts umgewandelt (`2,4 m` wird 2.4; `8 ft` oder `8'` in einem Projekt mit m wird 2.44,
+  `240 cm` wird 2.4; eine Zahl ohne Einheit gilt in der Einheit des Projekts; „∞“ oder „unendlich“
+  wird ∞); ein Text, der sich nicht als Zahl lesen lässt, wird an die Notiz des Takes
+  angehängt („Fokus: …“) und geht nicht verloren; ist die Notiz in der Vorlage des Projekts aus,
+  schaltet die Umwandlung sie ein, damit der Text sichtbar ist und exportiert wird.
 - **LF-16 Muss** Eine Klappe, die im Drehtag schon vorkommt (z. B. Take per − auf eine vorhandene Nummer
   gestellt), ist erlaubt, wird aber am Take und in „Offen“ gewarnt. Im Export bekommt der Ordner des
   später angelegten Takes `_2`, `_3` usw.
@@ -143,7 +159,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   (aus der Objektivliste), Filter (aus der Filterliste, LF-48), Uhrzeit.
 - **LF-42 Muss** Die Standardvorlage enthält die Felder aus LF-14, LF-20 und LF-31. Die Felder der
   Fassung 1 liegen als ausgeschaltete Felder bereit:
-  - Take: Hero-Profil, Osmo-Profil (Text), Fokusring Ø und Strich (mm), Träger (Tape/Papier), Osmo fest
+  - Take: Hero-Profil, Osmo-Profil (Text; `hero.farbraum`, `witness.farbraum`, Klecks bietet sie als
+    Vorauswahl seiner Farbwahl an), Fokusring Ø und Strich (mm), Träger (Tape/Papier), Osmo fest
     am Rig, Fokusring ganz in einem Bildkreis, Klappe hörbar, brauchbar (Haken), Muster von und bis,
     Zeitversatz (s), VFX-Aufgaben und Notiz (Text; Frames stehen im Text), Bewegung (Hand, Gimbal,
     Dolly, Kran, Schwenk), Osmo-Objektiv sieht Fokusring (vorne/hinten), Fahrt über die ganze Skala,
@@ -303,14 +320,14 @@ jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie z
 
 ### 6.1 `take.yaml` (je Take, Schema 3)
 
-Feste Schlüssel: `schema`, `klappe`, `shot` (LF-73; ohne Wahl `null`, immer geschrieben), `drehtag`, `uhrzeit`, `hero.datei`, `witness.datei`. Alle anderen
+Feste Schlüssel: `schema`, `klappe`, `shot` (LF-73; ohne Wahl `null`, immer geschrieben), `drehtag`, `uhrzeit`, `splat` (LF-17; ohne Scan `null`), `hero.datei`, `witness.datei`. Alle anderen
 Schlüssel kommen aus den Exportschlüsseln der eingeschalteten Felder der Ebenen Take und Neue
 Einstellung; Punkte im Schlüssel bilden die Verschachtelung.
 
-- Reihenfolge: `schema`, `klappe`, `shot`, `drehtag`, `uhrzeit`, dann die Take-Felder in der Reihenfolge der
+- Reihenfolge: `schema`, `klappe`, `shot`, `drehtag`, `uhrzeit`, `splat`, dann die Take-Felder in der Reihenfolge der
   Vorlage, dann die Felder der Neuen Einstellung. Eine verschachtelte Gruppe steht dort, wo ihr erster
   Schlüssel steht; `hero.datei` und `witness.datei` sind der erste Schlüssel ihrer Gruppe. Hat eine
-  der beiden Gruppen kein eingeschaltetes Feld, steht sie mit nur `datei` direkt nach `uhrzeit`.
+  der beiden Gruppen kein eingeschaltetes Feld, steht sie mit nur `datei` direkt nach `splat`.
 - Ein Feld der Art Objektiv mit dem Exportschlüssel `K` schreibt `K.name`, `K.brennweite_mm`,
   `K.anamorph`, `K.squeeze` (`null` bei sphärisch). Andere Felder dürfen in dieselbe Gruppe schreiben
   (`objektiv.blende`).
@@ -331,7 +348,8 @@ schema: 3
 klappe: {bild: "12", einstellung: "4", take: 3}
 shot: {id: "k3m7q2xa", nummer: "12.4"}   # frei: {id: null, nummer: "12.4 Insert"}; ohne Wahl: null
 drehtag: {name: "DT05", datum: "2026-12-03"}
-uhrzeit: "2026-12-03T22:13:00+01:00"
+uhrzeit: "2026-12-03T22:13:07+01:00"   # auf die Sekunde (LF-13)
+splat: "S3"
 hero:
   datei: null                  # über die Klappe zugeordnet
   iso: 800
@@ -353,7 +371,7 @@ kamera:
 witness:
   datei: null                  # über die Klappe zugeordnet
   lief: true
-fokus: {start: "2,4 m", ende: "1,1 m"}
+fokus: {start: 2.4, ende: 1.1, einheit: "m"}
 fokusring: {art: "band"}       # band | graviert
 muster: {drin: true}
 einstellung_neu:               # Felder der Ebene „Neue Einstellung“ dieser Einstellung
@@ -446,5 +464,8 @@ sie dient dem Import (LF-61).
   Klappe schaltet ein Feld der Vorlage ein; nach dem Abgleich aller drei sind die Daten überall gleich,
   in `unterwegs/vfx/` liegt je Gerät eine Datei, und keine Konfliktkopie entsteht.
 - Flugmodus am Set, Takes anlegen, Netz wieder an: „Abgleichen“ lädt sie hoch, nichts fehlt.
+- Splat S3 um 20:00, Take um 20:30: der Take nennt `splat: "S3"`; ein Take vor jedem Splat hat
+  `splat: null`, einer wird von Hand auf S3 gestellt. Fokus `2,4` bei Einheit m steht als
+  `fokus: {start: 2.4, …, einheit: "m"}` in `take.yaml`; ein alter Fokustext „Wand“ steht danach in der Notiz.
 - Neue Einstellung zu Bild 12 nach Einstellung 2: die Shots von Szene 12 stehen zur Wahl, `12.3` ist vorgeschlagen; ein
   freier Text „12.3 Insert“ geht ebenso und steht in `take.yaml`.
