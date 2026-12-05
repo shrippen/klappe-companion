@@ -81,10 +81,24 @@ Item {
         return before ? before.slate.take : 0
     }
 
-    // Take −/+: the slate with another take number.
-    function stepTake(by) {
+    // ‹ and ›, the strip: shows another take of the day.
+    function openTake(id) {
+        if (!id) {
+            return
+        }
+        pane.start.change(() => {
+            pane.start.takeId = id
+        })
+    }
+
+    // The take number typed in the dialog: the slate with that number.
+    function renumber(text) {
+        const number = parseInt(text, 10)
+        if (!(number >= 1)) {
+            return
+        }
         const s = pane.view.slate
-        Vfx.setSlate(pane.view.id, s.picture, s.setup, s.take + by)
+        Vfx.setSlate(pane.view.id, s.picture, s.setup, number)
     }
 
     function nextTake() {
@@ -157,7 +171,7 @@ Item {
         spacing: 0
         visible: pane.view !== null
 
-        // The slate (LF-10): picture and setup tap to edit, the take steps with − and +.
+        // The slate (LF-10): picture and setup tap to edit, the take number opens a dialog, ‹ and › browse the day's takes.
         Rectangle {
             Layout.fillWidth: true
             Layout.maximumWidth: pane.width
@@ -242,33 +256,48 @@ Item {
                                 implicitHeight: KanteStyle.unit(48)
                                 color: KanteStyle.tint1Color
                                 accessibleName: Texts.t("ui.take.down")
-                                tappable: pane.view !== null && pane.view.slate.take > 1
-                                onClicked: pane.stepTake(-1)
+                                objectName: "takePrevious"
+                                tappable: pane.view !== null && pane.view.previous !== null
+                                onClicked: pane.openTake(pane.view.previous)
 
                                 Text {
                                     anchors.centerIn: parent
-                                    text: "−"
+                                    opacity: parent.tappable ? 1 : 0.4
+                                    text: "‹"
                                     color: KanteStyle.textColor
                                     font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 1.4)
                                 }
                             }
                             Text {
+                                objectName: "takeNumber"
                                 Layout.minimumWidth: KanteStyle.unit(28)
                                 horizontalAlignment: Text.AlignHCenter
                                 text: pane.view ? pane.view.slate.take : ""
                                 color: KanteStyle.warningColor
                                 font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 2)
+                                Accessible.role: Accessible.Button
+                                Accessible.name: Texts.t("ui.take.number")
+
+                                TapHandler {
+                                    onTapped: {
+                                        numberDialog.name = String(pane.view.slate.take)
+                                        numberDialog.open()
+                                    }
+                                }
                             }
                             CutButton {
                                 implicitWidth: KanteStyle.unit(48)
                                 implicitHeight: KanteStyle.unit(48)
                                 color: KanteStyle.tint1Color
                                 accessibleName: Texts.t("ui.take.up")
-                                onClicked: pane.stepTake(1)
+                                objectName: "takeNext"
+                                tappable: pane.view !== null && pane.view.next !== null
+                                onClicked: pane.openTake(pane.view.next)
 
                                 Text {
                                     anchors.centerIn: parent
-                                    text: "+"
+                                    opacity: parent.tappable ? 1 : 0.4
+                                    text: "›"
                                     color: KanteStyle.textColor
                                     font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 1.4)
                                 }
@@ -276,6 +305,28 @@ Item {
                         }
                     }
                 }
+            }
+        }
+
+        // An earlier take looks like the current one: the strip says so and leads to the last.
+        CutButton {
+            objectName: "earlierStrip"
+            visible: pane.view !== null && pane.view.last !== null
+            Layout.fillWidth: true
+            Layout.leftMargin: KanteStyle.unit(12)
+            Layout.rightMargin: KanteStyle.unit(12)
+            Layout.topMargin: KanteStyle.unit(4)
+            implicitHeight: KanteStyle.unit(48)
+            color: KanteStyle.tint1Color
+            edge: KanteStyle.warningColor
+            accessibleName: Texts.t("ui.take.earlier")
+            onClicked: pane.openTake(pane.view.last)
+
+            Text {
+                anchors.centerIn: parent
+                text: Texts.t("ui.take.earlier")
+                color: KanteStyle.warningColor
+                font: KanteStyle.labelFont()
             }
         }
 
@@ -470,6 +521,15 @@ Item {
         onClosed: pane.sheetOpen = false
     }
 
+    NameDialog {
+        id: numberDialog
+
+        objectName: "numberDialog"
+
+        label: Texts.t("ui.take.number")
+        allowed: "digits"
+        onChosen: name => pane.renumber(name)
+    }
     NameDialog {
         id: setupDialog
 

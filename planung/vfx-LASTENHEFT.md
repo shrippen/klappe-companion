@@ -85,7 +85,7 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 
 ### Take (Entwurf A2)
 
-- **LF-10 Muss** Oben die Klappe: Bild, Einstellung, Take, groß. Take mit −/+ änderbar, Bild und
+- **LF-10 Muss** Oben die Klappe: Bild, Einstellung, Take, groß. Take mit ‹/› blättern, die Nummer per Tipp ändern (QA Q1-01, Eigentümer 06.12.2026), Bild und
   Einstellung antippbar. Bild nimmt Ziffern und Buchstaben (`12`, `12A`, Tastatur mit Buchstaben) und
   speichert Buchstaben groß (`12a` wird `12A`, damit zwei Ordner im ZIP sich nicht nur in der Schreibung
   unterscheiden);
