@@ -39,7 +39,7 @@ VfxPage {
     ConfirmDialog {
         id: removal
 
-        question: Texts.t("ui.filter.delete_ask")
+        question: Data.fill(Texts.t("ui.filter.delete_ask"), [page.filter ? page.filter.name : ""])
         onAccepted: {
             page.leave()
             Vfx.remove("filter", page.filterId)

@@ -42,7 +42,7 @@ VfxPage {
     ConfirmDialog {
         id: removal
 
-        question: Texts.t("ui.day.delete_ask")
+        question: Data.fill(Texts.t("ui.day.delete_ask"), [page.day ? page.day.name : ""])
         onAccepted: {
             const id = page.start.shownDay
             page.leave()
