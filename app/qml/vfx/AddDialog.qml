@@ -12,6 +12,8 @@ Item {
     property string label: ""
     // The call that makes it: a name to the JSON of the bridge (`{id, existing}`), "" on failure.
     property var add: null
+    // The name to offer in the field (QA Q1-03): a call to the bridge's JSON text, or null.
+    property var propose: null
     property string offered: ""
     property string offeredName: ""
 
@@ -19,7 +21,7 @@ Item {
     signal done(string id)
 
     function ask() {
-        naming.name = ""
+        naming.name = root.propose ? (Data.parse(root.propose()) ?? "") : ""
         naming.open()
     }
 

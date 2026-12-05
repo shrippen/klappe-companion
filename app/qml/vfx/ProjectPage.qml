@@ -36,6 +36,7 @@ VfxPage {
         id: dayAdd
 
         label: Texts.t("ui.day.name")
+        propose: () => Vfx.dayProposal()
         add: name => Vfx.addDay(name)
         onDone: id => page.openDay(id)
     }

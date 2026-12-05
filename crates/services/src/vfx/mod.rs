@@ -19,7 +19,7 @@ pub use klappe_datenblatt::{
 pub use parse::{entity_kind, field_kind, import_mode, level, step, trash_kind};
 pub use projects::{HomeView, ProjectItem, Resume};
 #[cfg(test)]
-pub(crate) use show::{SHOT_LABEL_KEY, SLATE_KEY};
+pub(crate) use show::{FIRST_DAY_KEY, SHOT_LABEL_KEY, SLATE_KEY};
 pub use sync::{SyncFetch, SyncJob, SyncReport, SyncUpload};
 pub(crate) use transfer::AutoCopy;
 pub use transfer::{Export, ImportMode, Imported, Merged};

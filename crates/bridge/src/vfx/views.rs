@@ -39,6 +39,10 @@ impl Vfx {
         self.show(Call::View, |s| Ok(s.first_setup_view(uuid(day_id)?)?))
     }
 
+    pub(super) fn day_proposal(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.day_proposal()))
+    }
+
     pub(super) fn setup_proposal(
         self: Pin<&mut Self>,
         day_id: &QString,
