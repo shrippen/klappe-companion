@@ -2,8 +2,8 @@ import QtQuick
 import QtTest
 import Companion.Bridge
 
-// LF-73: the sheet "Neue Einstellung" proposes the shot of the plan and hands the choice to the
-// bridge for the take it made. Runs the app's own sheet against the test double of the bridge.
+// LF-73: the sheet "Neue Einstellung" shows the shot of the plan and sends a typed one with the
+// answers of the take it makes. Runs the app's own sheet against the test double of the bridge.
 TestCase {
     name: "ShotChoice"
     width: 420
@@ -35,6 +35,7 @@ TestCase {
         Vfx.shotRowJson = JSON.stringify(row)
         Vfx.shotSet = ""
         Vfx.shotSetFor = ""
+        Vfx.madeWith = null
     }
 
     function cleanup() {
@@ -53,33 +54,26 @@ TestCase {
         return sheet
     }
 
-    function test_the_proposal_goes_to_the_new_take() {
+    // The proposal is the session's: the sheet sends no shot, and makes the take in one call.
+    function test_the_proposal_is_left_to_the_session() {
         const sheet = makeSheet()
-        compare(sheet.shotValue(), "12.3")
 
         sheet.go()
 
-        compare(Vfx.shotSetFor, "take-1")
-        compare(Vfx.shotSet, "12.3")
+        verify(Vfx.madeWith !== null, "the take was made")
+        verify(!("shot" in Vfx.madeWith), JSON.stringify(Vfx.madeWith))
+        compare(Vfx.shotSetFor, "", "no second save")
     }
 
-    function test_a_typed_shot_replaces_the_proposal() {
+    function test_a_typed_shot_goes_with_the_answers() {
         const sheet = makeSheet()
 
         sheet.shotText = " 12.9 "
         sheet.shotTyped = true
         sheet.go()
 
-        compare(Vfx.shotSet, "12.9")
-    }
-
-    function test_no_row_sets_no_shot() {
-        Vfx.shotRowJson = "null"
-        const sheet = makeSheet()
-
-        sheet.go()
-
-        compare(Vfx.shotSetFor, "")
+        compare(Vfx.madeWith.shot, " 12.9 ")
+        compare(Vfx.shotSetFor, "", "no second save")
     }
 
     // The first item below `item` that has the property `name`.

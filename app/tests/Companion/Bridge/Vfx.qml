@@ -115,11 +115,16 @@ QtObject {
     property string shotRowJson: "null"
     property string shotSet: ""
     property string shotSetFor: ""
+    // The answers the last new take was made with, as the page sent them.
+    property var madeWith: null
     function firstSetupView(day) {
         return JSON.stringify({ take_id: null, picture: "", proposed: "1", fields: [], lens: null })
     }
     function setupProposal(day, picture) { return JSON.stringify("1") }
-    function firstTake(day, picture, setup, answers) { return "take-1" }
+    function firstTake(day, picture, setup, answers) {
+        vfx.madeWith = JSON.parse(answers)
+        return "take-1"
+    }
     function shotRow(picture, setup, takeId) { return shotRowJson }
     function setShot(takeId, text) {
         vfx.shotSetFor = takeId

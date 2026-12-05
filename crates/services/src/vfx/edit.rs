@@ -3,11 +3,12 @@
 use jiff::tz::Offset;
 use klappe_datenblatt::{
     Added, Date, EntityKind, FieldEdit, FieldId, FilterEdit, Kind, LensEdit, Level, Now, Reg,
-    Settings, Sheet, Slate, SplatEdit, Stamp, Step, Time, TrashKind, VfxError,
+    Settings, Sheet, ShotRef, Slate, SplatEdit, Stamp, Step, Time, TrashKind, VfxError,
 };
 use serde_json::Value;
 use uuid::Uuid;
 
+use super::klappe::SHOT_FIELD;
 use super::trash::{trashed, Removed};
 use crate::error::ServiceError;
 use crate::session::Session;
@@ -102,6 +103,38 @@ fn put_answers(
     Ok(())
 }
 
+/// The shot typed on the sheet, taken out of its answers: `{"shot": "12.9", "hdri": true}`.
+fn split_shot(answers: &Value) -> Result<(Option<String>, Value), ServiceError> {
+    let mut rest = answers.clone();
+    let Some(map) = rest.as_object_mut() else {
+        return Ok((None, rest));
+    };
+    let typed = match map.remove(SHOT_FIELD) {
+        None => None,
+        Some(Value::String(text)) => Some(text),
+        Some(_) => return Err(ServiceError::BadEdit(SHOT_FIELD.to_string())),
+    };
+
+    Ok((typed, rest))
+}
+
+/// The shot of the new take's setup, in the same save as the take.
+fn put_shot(
+    sheet: &mut Sheet,
+    take: Uuid,
+    shot: Option<ShotRef>,
+    now: Now,
+) -> Result<(), ServiceError> {
+    if shot.is_none() {
+        return Ok(());
+    }
+    let record = sheet.take(take)?;
+    let (day, slate) = (record.day_id, record.slate.v.clone());
+    sheet.set_shot(day, &slate, shot, now)?;
+
+    Ok(())
+}
+
 impl Session {
     /// A new shooting day dated today, now the day used last; or the day that already has
     /// the name (LF-04), which is not opened.
@@ -138,9 +171,13 @@ impl Session {
         setup: &str,
         answers: &Value,
     ) -> Result<Uuid, ServiceError> {
+        let (typed, answers) = split_shot(answers)?;
+        let shot = self.new_shot(picture, setup, typed.as_deref());
+
         self.edit(|sheet, now| {
             let id = sheet.new_setup_in(take, picture, setup, now)?;
-            put_answers(sheet, id, answers, now)?;
+            put_answers(sheet, id, &answers, now)?;
+            put_shot(sheet, id, shot, now)?;
 
             Ok(id)
         })
@@ -156,10 +193,13 @@ impl Session {
         answers: &Value,
     ) -> Result<Uuid, ServiceError> {
         let slate = Slate::from_input(picture, setup, 1)?;
+        let (typed, answers) = split_shot(answers)?;
+        let shot = self.new_shot(&slate.picture, &slate.setup, typed.as_deref());
 
         self.edit(|sheet, now| {
             let id = sheet.add_first_take(day, slate, now)?;
-            put_answers(sheet, id, answers, now)?;
+            put_answers(sheet, id, &answers, now)?;
+            put_shot(sheet, id, shot, now)?;
 
             Ok(id)
         })

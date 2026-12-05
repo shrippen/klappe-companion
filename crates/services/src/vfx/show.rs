@@ -8,7 +8,7 @@ use klappe_datenblatt::{
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use super::klappe::ShotChoice;
+use super::klappe::SHOT_FIELD;
 use super::views::{
     DayItem, DayView, FieldDetail, FieldRow, FilterItem, KindView, LensItem, LensRow, NewSetupView,
     OpenItem, OpenView, OptionView, SettingsView, SlateView, SplatRow, SplatView, SuggestionView,
@@ -31,8 +31,6 @@ const FIRST_SETUP: &str = "1";
 pub(crate) const SLATE_KEY: &str = "ui.slate";
 /// The catalogue's name of the shot row.
 pub(crate) const SHOT_LABEL_KEY: &str = "ui.shot";
-/// The id of the shot row, for the page's edit and its key.
-const SHOT_FIELD: &str = "shot";
 
 fn gap_on(gaps: &[Gap], field: &FieldId) -> bool {
     gaps.iter().any(|g| g.field.as_ref() == Some(field))
@@ -73,7 +71,7 @@ impl Session {
             .map(str::to_string)
     }
 
-    pub(super) fn kind_view(&self, kind: &Kind) -> KindView {
+    fn kind_view(&self, kind: &Kind) -> KindView {
         let mut view = KindView {
             name: kind.name(),
             text: self.text(kind.key()).to_string(),
@@ -371,11 +369,7 @@ impl Session {
             return Ok(None);
         }
 
-        let shots: Vec<ShotChoice> = self
-            .shot_choices()?
-            .into_iter()
-            .filter(|s| s.scene == picture)
-            .collect();
+        let shots = self.scene_shots(picture);
         let proposed = format!("{picture}.{setup}");
         let chosen = match take {
             Some(take) => self.sheet().answers_of(self.sheet().take(take)?),

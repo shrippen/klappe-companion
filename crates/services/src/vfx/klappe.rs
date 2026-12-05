@@ -47,29 +47,71 @@ impl Session {
     }
 }
 
+/// The id of the shot row, and the key of a typed shot among the answers of a new setup.
+pub(super) const SHOT_FIELD: &str = "shot";
+
 impl Session {
     /// Sets the shot of the take's setup, for all its takes: the number of a shot of the
     /// scene keeps that shot's id, other text stays free text, empty clears it.
     pub fn set_shot(&mut self, take: Uuid, text: &str) -> Result<(), ServiceError> {
         let record = self.sheet().take(take)?;
         let (day, slate) = (record.day_id, record.slate.v.clone());
-        let text = text.trim();
-        let shot = match text.is_empty() {
-            true => None,
-            false => {
-                let known = self
-                    .shot_choices()?
-                    .into_iter()
-                    .find(|s| s.scene == slate.picture && s.number == text);
+        let shot = self.shot_named(&slate.picture, text);
 
-                Some(ShotRef {
-                    id: known.map(|s| s.id),
-                    number: text.to_string(),
-                })
+        self.edit(|sheet, now| Ok(sheet.set_shot(day, &slate, shot, now)?))
+    }
+
+    /// The shots of scene `picture`. None when the copy cannot be read: recording never
+    /// waits for Klappe (the reason goes to the log).
+    pub(super) fn scene_shots(&self, picture: &str) -> Vec<ShotChoice> {
+        let all = match self.shot_choices() {
+            Ok(all) => all,
+            Err(e) => {
+                eprintln!("shots of the Klappe copy unreadable: {e}");
+                return Vec::new();
             }
         };
 
-        self.edit(|sheet, now| Ok(sheet.set_shot(day, &slate, shot, now)?))
+        all.into_iter().filter(|s| s.scene == picture).collect()
+    }
+
+    /// The shot a new setup starts with: the one typed, else the planned `<picture>.<setup>`.
+    pub(super) fn new_shot(
+        &self,
+        picture: &str,
+        setup: &str,
+        typed: Option<&str>,
+    ) -> Option<ShotRef> {
+        if let Some(text) = typed {
+            return self.shot_named(picture, text);
+        }
+
+        let proposed = format!("{picture}.{setup}");
+        self.scene_shots(picture)
+            .into_iter()
+            .find(|s| s.number == proposed)
+            .map(|s| ShotRef {
+                id: Some(s.id),
+                number: s.number,
+            })
+    }
+
+    /// The shot `text` names in scene `picture`: `12.2` of the plan keeps its id, other text
+    /// is free; empty is none.
+    fn shot_named(&self, picture: &str, text: &str) -> Option<ShotRef> {
+        let text = text.trim();
+        if text.is_empty() {
+            return None;
+        }
+        let known = self
+            .scene_shots(picture)
+            .into_iter()
+            .find(|s| s.number == text);
+
+        Some(ShotRef {
+            id: known.map(|s| s.id),
+            number: text.to_string(),
+        })
     }
 }
 

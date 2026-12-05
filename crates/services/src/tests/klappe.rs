@@ -365,3 +365,61 @@ fn shot_choice_holds_for_every_take_of_the_setup() {
     let view = session.take_view(second).unwrap();
     assert_eq!(view.shot.unwrap().value, Some(json!("12.5")));
 }
+
+/// The shot stored for the setup of `take`.
+fn stored_shot(session: &Session, take: Uuid) -> Option<ShotRef> {
+    let sheet = session.sheet();
+    let answers = sheet.answers_of(sheet.take(take).unwrap()).unwrap();
+
+    answers.shot.v.clone()
+}
+
+#[test]
+fn take_view_survives_an_unreadable_copy() {
+    let dir = TempDir::new().unwrap();
+    let (session, take) = shot_take(&dir);
+    let project = session.klappe_link().unwrap().unwrap().project;
+    let copy = dir.path().join("data/klappe").join(project.to_string());
+    std::fs::write(copy.join("projekt.toml"), "[[kaputt\n").unwrap();
+
+    let view = session.take_view(take).unwrap();
+
+    let row = view.shot.expect("the row stays, as free text");
+    assert!(row.suggestions.is_empty());
+}
+
+#[test]
+fn new_setup_keeps_the_proposed_shot_in_the_same_call() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, first) = shot_take(&dir);
+
+    let next = session.open_setup(first, "12", "4", &json!({})).unwrap();
+
+    assert_eq!(
+        stored_shot(&session, first).unwrap().id.as_deref(),
+        Some("s12-3")
+    );
+    assert_eq!(
+        stored_shot(&session, next).unwrap().id.as_deref(),
+        Some("s12-4")
+    );
+}
+
+#[test]
+fn typed_shot_goes_with_the_first_take() {
+    let dir = TempDir::new().unwrap();
+    let mut session = linked(&dir);
+    let day = session.add_day("DT05").unwrap().id();
+
+    let take = session
+        .open_first(day, "12", "3", &json!({ "shot": " 12.9 " }))
+        .unwrap();
+
+    assert_eq!(
+        stored_shot(&session, take),
+        Some(ShotRef {
+            id: None,
+            number: "12.9".to_string()
+        })
+    );
+}

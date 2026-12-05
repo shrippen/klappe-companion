@@ -33,14 +33,6 @@ Item {
 
     signal closed()
 
-    // The shot as it is now: what was typed, else the proposal.
-    function shotValue() {
-        if (sheet.shotTyped) {
-            return sheet.shotText.trim()
-        }
-        return sheet.shotRow && sheet.shotRow.value ? sheet.shotRow.value : ""
-    }
-
     // The shot row again for the picture and setup typed; its suggestions follow the picture.
     function readShot() {
         sheet.shotRow = Data.parse(Vfx.shotRow(picture.text.trim(), setup.text.trim(), ""))
@@ -123,20 +115,17 @@ Item {
     // belongs and save once. The sheet stays open if the call fails. Answers given before this are
     // kept here only: they are lost if the app is closed first.
     function go() {
-        const answers = JSON.stringify(sheet.pending)
+        // A typed shot goes with the answers; without one the session takes its proposal.
+        const shot = sheet.shotTyped ? { shot: sheet.shotText } : {}
+        const answers = JSON.stringify(Object.assign({}, sheet.pending, shot))
         const setupName = setup.text.trim()
         let made = ""
         sheet.start.change(() => {
             made = sheet.takeId !== ""
                 ? Vfx.newSetup(sheet.takeId, picture.text.trim(), setupName, answers)
                 : Vfx.firstTake(sheet.start.shownDay, picture.text.trim(), setupName, answers)
-            if (made === "") {
-                return
-            }
-            sheet.start.takeId = made
-            const shot = sheet.shotValue()
-            if (shot !== "") {
-                Vfx.setShot(made, shot)
+            if (made !== "") {
+                sheet.start.takeId = made
             }
         })
         if (made !== "") {
