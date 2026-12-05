@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 import "data.js" as Data
+import "../shell"
 
 // The project's field template (Entwurf F2, LF-40): the fields of one level in order, each with
 // its kind and a switch; a tap opens the field (G). The fourth tab is the lens list.

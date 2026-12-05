@@ -19,6 +19,7 @@ decisions E-19 to E-23 in Klappe's `planung/KONZEPT.md`); Klappe sets the templa
 |---|---|
 | `app/main.cpp` | Starts the QML shell. No logic. |
 | `app/qml/Main.qml` | The shell: the list of modules, navigation between them, and the start-up wiring (hands the folders and the device language from the platform to the bridge). |
+| `app/qml/shell/` | What every module's pages share: `ShellPage` (the base of every pushed page: Kante head with back button, colours, `push`), the page cache (`PageCache`), dialogs, buttons, cards, bars, the share actions and the about page. Names no module; a module's page base inherits `ShellPage`. |
 | `app/qml/<module>/` | The pages of one module (`vfx/` first). Display and input only. |
 | `app/qml/Kante` | Copy of the Kante design system (`scripts/sync-kante.sh`); never edited here. |
 | `app/platform/` | What only the operating system can do: the app's data and outbox folders, the share dialog, "save to folder", picking a file to import, the trusted certificates as bytes (the system's; on Android the system entries of `AndroidCAStore`), keeping secrets (the WebDAV password) in the system's keystore (QtKeychain: Android Keystore, Secret Service or KWallet, Windows, macOS; on Android QtKeychain keeps them encrypted in `files/keystore.ini`, its key in the Android Keystore, and the system's backup leaves the file out); later the camera. One C++ class, offered to QML as `Companion.Platform`; what differs on Android sits in `#ifdef Q_OS_ANDROID` blocks of the same file and calls Android through JNI (`QJniObject`). Works on files and paths, knows no module. |
@@ -126,7 +127,7 @@ A change that needs more places than listed is a finding for the audit.
 | Change to what is read from a Klappe project (shots, scenes) | `crates/services/src/<module>/klappe.rs`; Klappe's crates only by a PR in the Klappe repository. |
 | Change to the sync (when it runs, what it fetches) | `crates/services/` (the sync call); `crates/remote/` only for a new kind of request. |
 | New thing the device must do (permission, sensor, system dialog) | `app/platform/` (the method, its Android part in an `#ifdef Q_OS_ANDROID` block through JNI); `app/android/` (manifest, resources; a Java helper only if JNI alone cannot do it); the call in the page. |
-| New module | A crate in Klappe's `crates/` (its data and rules, so Klappe reads them too) and its folder in Klappe's `unterwegs/` (`FORMAT.md`); a folder each in `crates/services/src/`, `crates/bridge/src/` and `app/qml/`; its texts in `i18n/`; one entry in the module list of `Main.qml`; a row in this file. |
+| New module | A crate in Klappe's `crates/` (its data and rules, so Klappe reads them too) and its folder in Klappe's `unterwegs/` (`FORMAT.md`); a folder each in `crates/services/src/`, `crates/bridge/src/` and `app/qml/`; its texts in `i18n/`; one entry in the module list of `Main.qml`, with the pages it keeps ready in `preload`; a page base that inherits `app/qml/shell/ShellPage.qml` (it sets `folder`, e.g. `"vfx/"`, so `push("TemplatePage", …)` finds the page); what several modules use goes in `app/qml/shell/`, not in the module's folder; a row in this file. |
 | New component or colour | Kante first (its own repository), then `scripts/sync-kante.sh`; never in `app/qml/Kante`. |
 | Fix or rule that only shows in the running pages (speed of a push, scopes) | A test in `app/tests/`; a call the double lacks goes into `app/tests/Companion/`. |
 | New fact about the app itself (version, licences) | `crates/bridge/src/app_info.rs` and the shell. |
@@ -149,3 +150,8 @@ A change that needs more places than listed is a finding for the audit.
   `connect` on the Qt thread, `fetch_sync` on a thread, `take_sync` on the Qt thread, `put_sync`
   on a thread), lets one sync run at a time and decides when the pages read again; the account
   check likewise needs `connect` and `check`.
+- Settings, account, trash and safety copy (their pages) are in `app/qml/vfx/`, though they
+  belong to the shell; whether project, link, sync, trash and safety copy are shell or VFX is
+  not decided.
+- `Main.qml` still knows the VFX module: the undo toast, `vfx/data.js` and `vfx/HomePage` as the
+  initial page; `showModule` does not switch modules yet; the bridge has one object, `Vfx`, for everything.

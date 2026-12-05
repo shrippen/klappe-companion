@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 import "data.js" as Data
+import "../shell"
 
 // A number with its unit fixed beside it, the digit keyboard, a comma on screen in German and
 // a number to the bridge (NF-04, NF-07). An empty field clears the value; text that is no

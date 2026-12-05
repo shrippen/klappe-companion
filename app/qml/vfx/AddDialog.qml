@@ -3,6 +3,7 @@ import QtQuick.Controls as QQC2
 import Kante
 import Companion.Bridge
 import "data.js" as Data
+import "../shell"
 
 // "New" with a name (LF-04): asks for the name and calls `add`. A name that is taken is not made
 // again; the existing one is offered, and `done` gets its id when the person takes it.

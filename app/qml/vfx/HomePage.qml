@@ -4,6 +4,7 @@ import org.kde.kirigami as Kirigami
 import Kante
 import Companion.Bridge
 import "data.js" as Data
+import "../shell"
 
 // LF-04: the start page of the module. Large on top "Weiter: <Projekt> · <Drehtag>" (one tap opens
 // that day's takes), below the projects (last used first) and "Neues Projekt". A project opens its
@@ -27,7 +28,7 @@ Kirigami.Page {
     // The days of a project open on the take screen, which belongs to the current project.
     function openDay(projectId, dayId) {
         if (Vfx.openDay(projectId, dayId)) {
-            home.Window.window.pages.open(home, "StartPage", { dayId: dayId, projectId: projectId })
+            home.Window.window.pages.open(home, "vfx/StartPage", { dayId: dayId, projectId: projectId })
         }
     }
 

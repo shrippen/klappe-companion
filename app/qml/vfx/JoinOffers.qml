@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 import "data.js" as Data
+import "../shell"
 
 // LF-05: two projects, or two days of a project, of one name are offered for joining; joining by
 // hand is possible any time. Joining asks first and cannot be undone. The rules are the bridge's:

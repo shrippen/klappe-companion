@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 import "data.js" as Data
+import "../shell"
 
 // LF-60: the day as a ZIP. The gaps are named first (LF-50); the export stays possible. The ZIP
 // is made on the tap of "ZIP teilen" (share sheet at once) or "In Ordner speichern", never on

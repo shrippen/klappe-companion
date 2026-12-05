@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import Kante
+import "../shell"
 
 // One of a fixed set of values, as chips. Tapping the chosen one again clears it.
 ColumnLayout {

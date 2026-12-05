@@ -6,6 +6,7 @@ import Kante
 import Companion.Bridge
 import Companion.Platform
 import "data.js" as Data
+import "../shell"
 
 // Settings: the project (its name, the span and the day window of the light warning, LF-32), the
 // field template, the account for the sync with Klappe, language, theme, backup and import (LF-61).

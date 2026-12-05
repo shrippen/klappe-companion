@@ -3,6 +3,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import Kante
 import Companion.Bridge
+import "../shell"
 
 // The lens of the take: the project's lenses as chips (LF-14), a tap chooses. "+ Objektiv"
 // makes a lens by its name and chooses it at once, without leaving the take (QA Q1-02);

@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 import "data.js" as Data
+import "../shell"
 
 // A time with its date (LF-13, LF-30): the date (03.12.) with a step back and forth, the clock
 // (21:30), and "jetzt", which sets both. Nothing is guessed about the day: with no time yet the

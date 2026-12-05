@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Kante
+import "../shell"
 
 // The preset values of the field being typed in (LF-46), as chips in one scrolling row above the
 // keyboard. A tap sets the value; the shown field is typed in as before.

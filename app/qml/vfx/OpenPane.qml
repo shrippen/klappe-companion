@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 import "data.js" as Data
+import "../shell"
 
 // LF-51: what is open on the day: the day itself, incomplete takes and splats with what is
 // missing. A tap goes to the take, splat or day.
