@@ -18,6 +18,7 @@ TestCase {
         Vfx.account = { url: "", user: "" }
         Vfx.checkedPassword = ""
         Vfx.klappeFolder = ""
+        Vfx.linkRefused = false
         Vfx.syncing = false
         Vfx.syncedPassword = ""
         Vfx.syncAnswer = JSON.stringify({
@@ -271,6 +272,23 @@ TestCase {
         page.sync()
 
         compare(page.result, "", "account B was never checked")
+    }
+
+    function test_changed_account_with_refused_link_drops_the_checks_answer() {
+        Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
+        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        const page = openPage()
+        page.check()
+        compare(page.result, "ok")
+        const fields = []
+        collect(page, fields)
+        fields[0].text = "https://cloud.b.example/dav/"
+        fields[3].text = "Filme/Wartburg.klappe"
+        Vfx.linkRefused = true
+
+        page.sync()
+
+        compare(page.result, "", "account B was saved but never checked")
     }
 
     function test_own_file_left_alone_says_this_devices_data_did_not_go_up() {

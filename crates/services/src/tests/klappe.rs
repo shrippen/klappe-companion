@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use companion_remote::Fetched;
 
 use super::*;
+use crate::vfx::KlappeView;
 use crate::{KlappeFiles, ServiceError};
 
 const EXAMPLE: &str = "testdata/beispiel.klappe";
@@ -205,4 +206,44 @@ fn shown_project_without_own_link_takes_the_link_of_the_oldest_joined() {
     assert_eq!(session.view()[0].id, shown);
     let link = session.klappe_link().unwrap().unwrap();
     assert_eq!(link.folder, "Filme/A.klappe");
+}
+
+#[test]
+fn view_without_link_is_empty() {
+    let dir = TempDir::new().unwrap();
+    let session = open(&dir);
+
+    assert_eq!(session.klappe_view().unwrap(), KlappeView::default());
+}
+
+#[test]
+fn view_names_the_folder_and_the_shots_of_the_copy() {
+    let dir = TempDir::new().unwrap();
+    let session = linked(&dir);
+
+    let view = session.klappe_view().unwrap();
+
+    assert_eq!(view.folder, "Filme/Wartburg.klappe");
+    assert_eq!(view.shots, 5);
+}
+
+#[test]
+fn view_follows_the_link_of_a_joined_project() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let shown = session.view()[0].id;
+    let joined = session.add_project("P").unwrap().id();
+    session.open_project(joined).unwrap();
+    session.link_klappe("Filme/Wartburg.klappe").unwrap();
+    let link = session.klappe_link().unwrap().unwrap();
+    session
+        .keep_klappe(KlappeFiles::new(&link, example()))
+        .unwrap();
+
+    session.join_projects(shown, joined).unwrap();
+
+    assert_eq!(session.view()[0].id, shown);
+    let view = session.klappe_view().unwrap();
+    assert_eq!(view.folder, "Filme/Wartburg.klappe");
+    assert_eq!(view.shots, 5);
 }

@@ -26,6 +26,8 @@ QtObject {
     property string checkedCertificates: ""
     // The sync: the link, the password it got, and the answer it gives.
     property string klappeFolder: ""
+    // Linking fails, as without an open project.
+    property bool linkRefused: false
     // A sync is running, started on this page or an earlier one.
     property bool syncing: false
     property string syncedPassword: ""
@@ -90,6 +92,10 @@ QtObject {
         return JSON.stringify({ folder: vfx.klappeFolder, shots: vfx.klappeFolder === "" ? 0 : 5 })
     }
     function linkKlappe(folder) {
+        if (vfx.linkRefused) {
+            vfx.error = "ui.error.gone"
+            return false
+        }
         vfx.klappeFolder = folder.trim()
         vfx.revision++
         return true

@@ -71,17 +71,21 @@ VfxPage {
         if (action === "sync") {
             page.report = null
         }
-        if (!Vfx.setAccount(address.text, user.text) || (link !== "" && !Vfx.linkKlappe(link))) {
+        if (!Vfx.setAccount(address.text, user.text)) {
             page[answer] = Vfx.error
             return
         }
         // Read again here: the entry belongs to the address and user just saved. Another
-        // account was never checked: the old answer goes.
+        // account was never checked: the old answer goes, also if the link below fails.
         const key = (Data.parse(Vfx.accountView()) ?? page.view).secret_key
         if (key !== page.secretKey) {
             page.result = ""
         }
         page.secretKey = key
+        if (link !== "" && !Vfx.linkKlappe(link)) {
+            page[answer] = Vfx.error
+            return
+        }
         page.action = action
         page[answer] = action === "check" ? "checking" : "syncing"
         password.text = ""
