@@ -64,6 +64,7 @@ qt_add_qml_module(companion
         qml/vfx/ConfirmDialog.qml
         qml/vfx/CutButton.qml
         qml/vfx/DayPage.qml
+        qml/vfx/DistanceCell.qml
         qml/vfx/ExportPane.qml
         qml/vfx/FieldList.qml
         qml/vfx/FieldPage.qml
