@@ -465,3 +465,14 @@ fn a_failing_prefs_write_does_not_stop_opening_a_project_or_day() {
     assert!(session.open_day(a, day).is_ok());
     assert_eq!(session.sheet().id, a);
 }
+
+#[test]
+fn a_new_day_is_offered_the_next_name() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    assert_eq!(session.day_proposal(), "DT01", "the catalogue's first name");
+
+    session.add_day("DT05").unwrap();
+
+    assert_eq!(session.day_proposal(), "DT06");
+}

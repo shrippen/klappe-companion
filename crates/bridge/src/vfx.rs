@@ -106,6 +106,9 @@ pub(crate) mod qobject {
         #[cxx_name = "firstSetupView"]
         fn first_setup_view(self: Pin<&mut Vfx>, day_id: &QString) -> QString;
         #[qinvokable]
+        #[cxx_name = "dayProposal"]
+        fn day_proposal(self: Pin<&mut Vfx>) -> QString;
+        #[qinvokable]
         #[cxx_name = "setupProposal"]
         fn setup_proposal(self: Pin<&mut Vfx>, day_id: &QString, picture: &QString) -> QString;
         #[qinvokable]

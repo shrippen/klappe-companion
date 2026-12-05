@@ -171,6 +171,7 @@ Kirigami.Page {
         id: dayDialog
 
         label: Texts.t("ui.day.name")
+        propose: () => Vfx.dayProposal()
         add: name => Vfx.addDay(name)
         onDone: id => {
             Vfx.openDay(start.projectId, id)
