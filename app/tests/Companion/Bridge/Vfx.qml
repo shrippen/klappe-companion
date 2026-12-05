@@ -127,6 +127,7 @@ QtObject {
         return JSON.stringify({ take_id: null, picture: "", proposed: "1", fields: [], lens: null })
     }
     function setupProposal(day, picture) { return JSON.stringify("1") }
+    function dayProposal() { return JSON.stringify("DT06") }
     function firstTake(day, picture, setup, answers) {
         vfx.madeWith = JSON.parse(answers)
         return "take-1"

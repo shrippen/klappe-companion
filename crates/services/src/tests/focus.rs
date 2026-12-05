@@ -145,3 +145,16 @@ fn a_take_shows_the_unit_of_new_focus_input() {
     assert_eq!(focus.kind.name, "distance");
     assert_eq!(focus.kind.unit.as_deref(), Some("ft"));
 }
+
+#[test]
+fn a_focus_answered_with_a_new_setup_is_a_distance() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let day = session.add_day("DT05").unwrap().id();
+
+    let take = session
+        .open_first(day, "12", "1", &json!({"focus_start": 2.4}))
+        .unwrap();
+
+    assert_eq!(held(&session, take, "focus_start"), Some(metres(2.4)));
+}

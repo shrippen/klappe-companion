@@ -29,6 +29,8 @@ const UNIT_FIRST_END: char = '/';
 const FIRST_SETUP: &str = "1";
 /// The catalogue's form of a slate: `%1/%2 T%3` (picture, setup, take).
 pub(crate) const SLATE_KEY: &str = "ui.slate";
+/// The name offered for the first day of a project.
+pub(crate) const FIRST_DAY_KEY: &str = "ui.day.first";
 /// The catalogue's name of the shot row.
 pub(crate) const SHOT_LABEL_KEY: &str = "ui.shot";
 pub(crate) const SPLAT_LABEL_KEY: &str = "ui.take.splat";
@@ -424,6 +426,12 @@ impl Session {
         }))
     }
 
+    /// The name to offer for a new day of the project shown (QA Q1-03): the newest day's name
+    /// counted on (`DT05` gives `DT06`), the catalogue's first name while there is none.
+    pub fn day_proposal(&self) -> String {
+        self.sheet().propose_day(self.text(FIRST_DAY_KEY))
+    }
+
     /// The row that asks the splat of a take (LF-17): "no scan" and the living splats of its
     /// day. None when the day has no splat.
     fn splat_row(&self, take: Uuid) -> Result<Option<FieldRow>, ServiceError> {
@@ -692,7 +700,7 @@ impl Session {
 }
 
 /// `m`, `ft`: a unit as stored.
-pub(super) fn unit_name(unit: Unit) -> String {
+fn unit_name(unit: Unit) -> String {
     serde_json::to_value(unit)
         .ok()
         .and_then(|v| v.as_str().map(str::to_string))

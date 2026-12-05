@@ -12,6 +12,9 @@ mod transfer;
 mod trash;
 mod views;
 
+#[cfg(test)]
+mod exposed;
+
 use companion_services::{Catalogue, Session};
 use cxx_qt_lib::QString;
 
@@ -105,6 +108,9 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "firstSetupView"]
         fn first_setup_view(self: Pin<&mut Vfx>, day_id: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "dayProposal"]
+        fn day_proposal(self: Pin<&mut Vfx>) -> QString;
         #[qinvokable]
         #[cxx_name = "setupProposal"]
         fn setup_proposal(self: Pin<&mut Vfx>, day_id: &QString, picture: &QString) -> QString;
@@ -347,6 +353,7 @@ pub(crate) mod qobject {
         fn set_shot(self: Pin<&mut Vfx>, take_id: &QString, text: &QString) -> bool;
 
         /// Sets the scan (splat) of a take (LF-17); an empty `splatId` is "no scan".
+        #[qinvokable]
         #[cxx_name = "setTakeSplat"]
         fn set_take_splat(self: Pin<&mut Vfx>, take_id: &QString, splat_id: &QString) -> bool;
         #[qinvokable]
