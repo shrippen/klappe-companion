@@ -153,8 +153,12 @@ TestCase {
         verify(texts(halves[0]).indexOf(Texts.t("ui.unit.ft")) >= 0, "the value's unit at rest")
 
         stage.requestActivate()
-        input(halves[0]).forceActiveFocus()
+        const field = input(halves[0])
+        field.forceActiveFocus()
         tryVerify(() => halves[0].focused, 2000, "the field has the focus")
+        verify(texts(halves[0]).indexOf(Texts.t("ui.unit.ft")) >= 0, "only looked at: still its own unit")
+        field.text = "1"
+        field.textEdited()
 
         const shown = texts(halves[0])
         verify(shown.indexOf(Texts.t("ui.unit.m")) >= 0, "the project's unit while typing: " + shown)
@@ -183,8 +187,11 @@ TestCase {
         const cell = make(pair({ reach: "inf", unit: "m" }, null))
         const half = cell.children[0].children.filter(c => c.item !== undefined)[0].item
         stage.requestActivate()
-        input(half).forceActiveFocus()
+        const field = input(half)
+        field.forceActiveFocus()
         tryVerify(() => half.focused, 2000, "the field has the focus")
+        field.text = "3"
+        field.textEdited()
 
         verify(texts(half).indexOf(Texts.t("ui.unit.m")) >= 0, "the unit while typing: " + texts(half))
     }

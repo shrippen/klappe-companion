@@ -18,10 +18,10 @@ CutButton {
     readonly property var value: row.value ?? null
     readonly property string oldText: typeof value === "string" ? value : ""
     readonly property var reach: value && oldText === "" ? value.reach : null
-    // While typing, the unit a typed number is saved in: the project's (LF-14); at rest the
-    // value's own.
+    // Once something is typed, the unit it is saved in: the project's (LF-14); before, the
+    // value's own, also while the field only has the focus.
     readonly property string projectUnit: row.kind && row.kind.unit ? row.kind.unit : ""
-    readonly property string unit: reach !== null && !focused ? value.unit : projectUnit
+    readonly property string unit: reach !== null && !typed ? value.unit : projectUnit
     readonly property bool focused: field.activeFocus
 
     // Who the value is for, as the field's list names it, and who it was when the person
@@ -136,7 +136,7 @@ CutButton {
                 }
             }
             Text {
-                visible: cell.unit !== "" && (cell.focused || (cell.reach !== Data.INFINITE && cell.oldText === ""))
+                visible: cell.unit !== "" && (cell.typed || (cell.reach !== Data.INFINITE && cell.oldText === ""))
                 text: Texts.t("ui.unit." + cell.unit)
                 color: KanteStyle.mutedTextColor
                 font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
