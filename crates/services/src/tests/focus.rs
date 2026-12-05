@@ -66,10 +66,11 @@ fn old_focus_is_read_up_on_open_and_unreadable_text_stays() {
     let start = view.fields.iter().find(|f| f.id == "focus_start").unwrap();
     let end = start.pair.as_ref().unwrap();
     assert_eq!(end.value, Some(json!("Wand")));
+    assert_eq!(start.kind.name, "distance", "the template was read up too");
 }
 
 #[test]
-fn a_page_number_is_a_distance_in_the_project_unit_or_the_one_it_had() {
+fn a_typed_number_is_a_distance_in_the_project_unit() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, take) = with_take(&dir);
 
@@ -114,10 +115,13 @@ fn a_page_number_is_a_distance_in_the_project_unit_or_the_one_it_had() {
         json!(8),
     );
 
+    // New input counts in the project's unit, also over a value in m (LF-14).
     assert_eq!(
         held(&session, take, "focus_start"),
-        Some(metres(3.0)),
-        "keeps m"
+        Some(Value::Distance(Distance {
+            reach: Reach::Finite(3.0),
+            unit: Unit::Ft,
+        }))
     );
     assert_eq!(
         held(&session, other, "focus_start"),

@@ -1,7 +1,6 @@
 //! Edits: each one changes the sheet through `klappe_datenblatt` and is saved before it returns.
 
 use jiff::tz::Offset;
-use klappe_datenblatt::Value as CoreValue;
 use klappe_datenblatt::{
     Added, Date, EntityKind, FieldEdit, FieldId, FilterEdit, Kind, LensEdit, Level, Now, Reg,
     Settings, Sheet, ShotRef, Slate, SplatEdit, Stamp, Step, Time, TrashKind, Unit, VfxError,
@@ -85,34 +84,20 @@ fn time_value(
     }
 }
 
-/// A page's value for a distance field: a number or `inf` becomes a distance in the unit the
-/// value had, else the project's focus unit (LF-14): `2.4` -> `{reach: 2.4, unit: m}`.
-fn distance_value(
-    sheet: &Sheet,
-    kind: EntityKind,
-    id: Uuid,
-    field: &FieldId,
-    value: Value,
-) -> Result<Value, ServiceError> {
+/// A page's value for a distance field: a number or `inf` becomes a distance in the project's
+/// focus unit, the unit of all new input (LF-14): `2.4` -> `{reach: 2.4, unit: m}`. A value
+/// carried from the take before keeps its own unit until a number is typed over it.
+fn distance_value(sheet: &Sheet, field: &FieldId, value: Value) -> Value {
     let is_distance = sheet
         .template
         .field(field)
         .is_some_and(|f| f.kind == Kind::Distance);
     let reach_given = value.is_number() || value.as_str() == Some(INFINITE);
     if !is_distance || !reach_given {
-        return Ok(value);
+        return value;
     }
 
-    let held = match kind {
-        EntityKind::Take => sheet.take(id)?.values.get(field).cloned(),
-        _ => None,
-    };
-    let unit = match held {
-        Some(CoreValue::Distance(d)) => d.unit,
-        _ => sheet.settings.v.focus_unit,
-    };
-
-    Ok(json!({"reach": value, "unit": unit}))
+    json!({"reach": value, "unit": sheet.settings.v.focus_unit})
 }
 
 /// Writes the answers of a new setup into the take just made, each where `vfx` puts it.
@@ -130,7 +115,7 @@ fn put_answers(
         let field = FieldId::new(name);
         let (kind, owner) = sheet.answer_owner(take, &field)?;
         let value = time_value(sheet, kind, owner, &field, value, now)?;
-        let value = distance_value(sheet, kind, owner, &field, value)?;
+        let value = distance_value(sheet, &field, value);
         sheet.set_value(kind, owner, &field, &value, now)?;
     }
 
@@ -337,7 +322,7 @@ impl Session {
 
         self.edit(|sheet, now| {
             let value = time_value(sheet, kind, id, &field, &value, now)?;
-            let value = distance_value(sheet, kind, id, &field, value)?;
+            let value = distance_value(sheet, &field, value);
 
             Ok(sheet.set_value(kind, id, &field, &value, now)?)
         })
