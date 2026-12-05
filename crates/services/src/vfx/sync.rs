@@ -27,6 +27,7 @@ use crate::session::{Session, Stale};
 
 const DEVICE_EXT: &str = ".yaml";
 const NOT_UPLOADED_KEY: &str = "ui.error.klappe_not_uploaded";
+const NO_COPY_KEY: &str = "ui.error.klappe_no_copy";
 
 /// What a sync fetches: the link and the name of this device's file.
 #[derive(Debug, Clone)]
@@ -59,18 +60,26 @@ pub struct SyncReport {
     pub refused: Vec<String>,
     /// The key of the text why the Klappe project's copy was not renewed; empty when it was.
     pub klappe: String,
-    /// Whether this device's file is to be written: not when it was refused.
+    /// Whether this device's file is to be written: not when it was refused, nor before the
+    /// folder was ever read as a Klappe project.
     pub upload: bool,
+    /// Whether a copy of the Klappe project was ever read from the folder.
+    #[serde(skip)]
+    copy: bool,
 }
 
 impl SyncReport {
     /// The key of the text when the sync, though it ran, did not do its part: this device's
-    /// own file was left alone, so its data did not go up. Empty when it went well.
+    /// data did not go up, as the folder is no Klappe project or its own file was left alone.
+    /// Empty when it went well.
     pub fn key(&self) -> &'static str {
-        match self.upload {
-            true => "",
-            false => NOT_UPLOADED_KEY,
+        if self.upload {
+            return "";
         }
+        if !self.copy {
+            return NO_COPY_KEY;
+        }
+        NOT_UPLOADED_KEY
     }
 }
 
@@ -121,8 +130,11 @@ impl Session {
         }
         self.join_incoming(job.link.project, incoming)?;
 
-        report.upload = own_ok;
-        if !own_ok {
+        // A folder never read as a Klappe project (mistyped) gets no `unterwegs/` of ours.
+        let dir = self.store().klappe_dir(&job.link.project.to_string())?;
+        report.copy = dir.is_some();
+        report.upload = own_ok && report.copy;
+        if !report.upload {
             return Ok((report, None));
         }
         let bytes = device_yaml(&self.group(job.link.project))?.into_bytes();

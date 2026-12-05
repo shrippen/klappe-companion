@@ -310,6 +310,7 @@ ui.error.klappe_missing: "Den Ordner des Klappe-Projekts gibt es auf dem Server 
 ui.error.klappe: "Das Klappe-Projekt lässt sich nicht lesen."
 ui.error.klappe_newer: "Das Klappe-Projekt stammt aus einer neueren Klappe. Aktualisiere die App."
 ui.error.klappe_not_uploaded: "Die Daten dieses Geräts sind nicht hochgeladen: seine Datei im Klappe-Projekt hat einen Konflikt oder stammt aus einer neueren App. Sie bleiben auf dem Gerät."
+ui.error.klappe_no_copy: "Die Daten dieses Geräts sind nicht hochgeladen: im Ordner liegt kein lesbares Klappe-Projekt. Sie bleiben auf dem Gerät."
 ui.time.day_before: "Einen Tag zurück"
 ui.time.day_after: "Einen Tag vor"
 ui.date.day_month: "%1.%2."

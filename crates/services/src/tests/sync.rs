@@ -146,7 +146,7 @@ fn unreadable_klappe_project_is_named_and_the_files_still_merged() {
         }
     }
 
-    let (report, _) = session
+    let (report, upload) = session
         .take_sync(fetch(&job(&session), broken, vec![file]))
         .unwrap();
 
@@ -158,6 +158,34 @@ fn unreadable_klappe_project_is_named_and_the_files_still_merged() {
         5,
         "the last copy stays"
     );
+    assert!(
+        upload.is_some(),
+        "the folder was read as a Klappe project before"
+    );
+}
+
+#[test]
+fn folder_never_read_as_klappe_project_gets_no_device_file() {
+    let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let mut session = open(&dir);
+    session.link_klappe("Filme").unwrap();
+    let (_other, file) = other_device(&other_dir);
+    let not_klappe = vec![Fetched {
+        path: "Notizen.txt".to_string(),
+        bytes: b"kein Projekt".to_vec(),
+    }];
+
+    let (report, upload) = session
+        .take_sync(fetch(&job(&session), not_klappe, vec![file]))
+        .unwrap();
+
+    assert_eq!(report.klappe, "ui.error.klappe");
+    assert!(
+        upload.is_none(),
+        "nothing is written into a folder that is no Klappe project"
+    );
+    assert_eq!(report.key(), "ui.error.klappe_no_copy");
+    assert_eq!(day_names(&session), ["DT01"]);
 }
 
 #[test]
