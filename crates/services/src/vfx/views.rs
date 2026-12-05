@@ -246,4 +246,6 @@ pub struct SettingsView {
     /// `HH:MM`.
     pub day_start: String,
     pub day_end: String,
+    /// `m` or `ft`, the unit of new focus input.
+    pub focus_unit: String,
 }

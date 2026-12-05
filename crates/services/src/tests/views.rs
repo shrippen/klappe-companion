@@ -265,7 +265,8 @@ fn the_template_and_field_views_name_everything() {
         .iter()
         .any(|c| c.value == "osmo" && c.text == "Osmo lief"));
     assert!(detail.condition_choices.iter().all(|c| c.value != "height"));
-    assert_eq!(detail.kinds.len(), Kind::ALL.len());
+    assert_eq!(detail.kinds.len(), Kind::ALL.len() - 1, "no distance");
+    assert!(detail.kinds.iter().all(|k| k.value != "distance"));
     assert_eq!(
         (
             detail.kinds[0].value.as_str(),

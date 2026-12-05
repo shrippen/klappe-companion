@@ -5,6 +5,9 @@
 
 // A text is saved at most this long after the last keystroke (NF-02).
 var SAVE_DELAY_MS = 500
+// ∞ of a distance: as the bridge takes it, and as shown and typed.
+var INFINITE = "inf"
+var INFINITE_SIGN = "∞"
 var CLOCK_FROM = 11
 var CLOCK_TO = 16
 var CLOCK_PATTERN = /^([01]?\d|2[0-3]):[0-5]\d$/

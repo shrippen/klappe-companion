@@ -278,6 +278,7 @@ pub(crate) mod qobject {
             scan_gap_h: f64,
             day_start: &QString,
             day_end: &QString,
+            focus_unit: &QString,
         ) -> bool;
         #[qinvokable]
         #[cxx_name = "setPrefs"]

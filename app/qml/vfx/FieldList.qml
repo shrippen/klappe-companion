@@ -34,7 +34,8 @@ Flow {
         "choice": "ChoiceCell.qml",
         "lens": "LensCell.qml",
         "filter": "FilterCell.qml",
-        "time": "TimeCell.qml"
+        "time": "TimeCell.qml",
+        "distance": "DistanceCell.qml"
     })
 
     spacing: KanteStyle.unit(6)

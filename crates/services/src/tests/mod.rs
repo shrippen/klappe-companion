@@ -14,6 +14,7 @@ mod account;
 mod auto;
 mod catalogue;
 mod filters;
+mod focus;
 mod joins;
 mod klappe;
 mod pages;
