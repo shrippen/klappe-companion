@@ -44,3 +44,4 @@ Prüfbar heißt: der Overseer liest den Endzustand im Datenordner der Sitzung
 ## Runden
 
 - **Runde 1 (Probelauf):** P1 mit A01, A02, A03.
+- **Runde 2:** P1 mit A01, A02, A04, A05 (Nachprüfung Q1-02, Q1-03, Q1-06, Q1-07); P2 mit A06, A07, A08, A13; P3 (360 px) mit A09, A10, A11, K02.
