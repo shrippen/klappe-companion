@@ -81,6 +81,14 @@ TestCase {
         tryVerify(() => certificateSwitch(page).checked, 2000)
     }
 
+    function test_switch_shows_the_saved_check() {
+        Vfx.debugBuild = true
+        Vfx.account = { url: "", user: "", certificates: "off" }
+        const page = openPage()
+
+        verify(certificateSwitch(page).checked)
+    }
+
     function test_typed_password_goes_through_the_keystore() {
         const page = openPage()
         const fields = []

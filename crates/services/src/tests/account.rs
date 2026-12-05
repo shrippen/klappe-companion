@@ -86,11 +86,17 @@ fn certificate_check_is_off_only_in_a_debug_build() {
 
     if cfg!(debug_assertions) {
         assert!(off.is_ok());
-        assert_eq!(session.account().unwrap().certificates, crate::Check::Off);
+        assert_eq!(
+            session.account().unwrap().certificates,
+            crate::account::Check::Off
+        );
         assert!(session.account_view().unwrap().debug);
     } else {
         assert!(off.is_err());
-        assert_eq!(session.account().unwrap().certificates, crate::Check::Roots);
+        assert_eq!(
+            session.account().unwrap().certificates,
+            crate::account::Check::Roots
+        );
     }
 }
 
@@ -107,7 +113,10 @@ fn saving_the_account_keeps_the_certificate_check() {
         .set_account("https://cloud.example/dav/", "anna")
         .unwrap();
 
-    assert_eq!(session.account().unwrap().certificates, crate::Check::Off);
+    assert_eq!(
+        session.account().unwrap().certificates,
+        crate::account::Check::Off
+    );
 }
 
 #[test]

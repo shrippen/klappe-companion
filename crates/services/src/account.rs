@@ -1,6 +1,7 @@
-//! The WebDAV account for the sync with Klappe (LF-70): address and user in `konto.yaml`,
-//! never in a backup or export. The password lives in the system's keystore; the platform
-//! reads it, the page hands it in per connection, and it stays in memory only.
+//! The WebDAV account for the sync with Klappe (LF-70): address, user and the certificate
+//! check (debug builds may turn it off) in `konto.yaml`, never in a backup or export. The
+//! password lives in the system's keystore; the platform reads it, the page hands it in per
+//! connection, and it stays in memory only.
 //!
 //! ```text
 //! page ──password, certificates──▶ Session::connect ──▶ Connection ──▶ companion_remote
