@@ -21,7 +21,7 @@ klappe-store = { git = "https://github.com/shrippen/klappe.git", rev = "e46f0dee
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 # YAML for the app's own files (serde_yaml is unmaintained; this is its maintained fork).
-serde_yaml_ng = "0.10"
+serde_norway = "0.9"
 serde_json = "1"
 # Time without a tz database: fixed offsets only (the stored offset is the local time).
 jiff = { version = "0.2", default-features = false, features = ["std", "serde"] }

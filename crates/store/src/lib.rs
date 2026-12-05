@@ -35,7 +35,7 @@ pub enum StoreError {
     #[error("document {path}: {source}")]
     Yaml {
         path: PathBuf,
-        source: serde_yaml_ng::Error,
+        source: serde_norway::Error,
     },
 }
 
@@ -67,7 +67,7 @@ impl Store {
             Err(source) => return Err(io(&path, source)),
         };
 
-        serde_yaml_ng::from_str(&text)
+        serde_norway::from_str(&text)
             .map(Some)
             .map_err(|source| StoreError::Yaml { path, source })
     }
@@ -75,7 +75,7 @@ impl Store {
     /// Writes document `name` so that a crash leaves the old or the new file, never half.
     pub fn save<T: Serialize>(&self, name: &str, doc: &T) -> Result<(), StoreError> {
         let path = self.doc_path(name)?;
-        let text = serde_yaml_ng::to_string(doc).map_err(|source| StoreError::Yaml {
+        let text = serde_norway::to_string(doc).map_err(|source| StoreError::Yaml {
             path: path.clone(),
             source,
         })?;

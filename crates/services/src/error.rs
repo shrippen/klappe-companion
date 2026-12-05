@@ -14,7 +14,7 @@ pub enum ServiceError {
     #[error("json: {0}")]
     Json(#[from] serde_json::Error),
     #[error("yaml: {0}")]
-    Yaml(#[from] serde_yaml_ng::Error),
+    Yaml(#[from] serde_norway::Error),
     #[error("the file is not text")]
     NotText,
     #[error("unknown {what} {name:?}")]
