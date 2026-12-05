@@ -147,3 +147,6 @@ A change that needs more places than listed is a finding for the audit.
   start; the session keeps it for no longer than that call.
 - The sync runs only by hand, on the account page, not at start; the folder of the Klappe
   project is typed, not picked from the account; a take does not name its shot yet.
+- The sync is not one call of the session: the bridge runs its steps (`fetch_sync` on a
+  thread, `take_sync` on the Qt thread, `put_sync` on a thread) and decides when the pages read
+  again; the account check likewise needs `connect` and `check`.
