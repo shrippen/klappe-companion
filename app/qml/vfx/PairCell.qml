@@ -27,14 +27,39 @@ Item {
 
             Layout.fillWidth: true
             Layout.preferredWidth: 1
-            Component.onCompleted: setSource(cell.half, { "row": Qt.binding(() => cell.row), "big": cell.big })
+            source: cell.half
         }
         Loader {
             id: to
 
             Layout.fillWidth: true
             Layout.preferredWidth: 1
-            Component.onCompleted: setSource(cell.half, { "row": Qt.binding(() => cell.row.pair ?? ({})), "big": cell.big })
+            source: cell.half
+        }
+        // Row, size and owner follow the pair, also into a half loaded again for another kind.
+        Binding {
+            target: from.item
+            property: "row"
+            value: cell.row
+            when: from.item !== null
+        }
+        Binding {
+            target: to.item
+            property: "row"
+            value: cell.row.pair ?? ({})
+            when: to.item !== null
+        }
+        Binding {
+            target: from.item
+            property: "big"
+            value: cell.big
+            when: from.item !== null
+        }
+        Binding {
+            target: to.item
+            property: "big"
+            value: cell.big
+            when: to.item !== null
         }
         Binding {
             target: from.item

@@ -69,8 +69,8 @@ TestCase {
         const shown = texts(cell)
 
         verify(shown.indexOf("8") >= 0, shown)
-        verify(shown.indexOf("ft") >= 0, "the value's unit: " + shown)
-        verify(shown.indexOf("m") >= 0, "the project's unit for the empty one: " + shown)
+        verify(shown.indexOf(Texts.t("ui.unit.ft")) >= 0, "the value's unit: " + shown)
+        verify(shown.indexOf(Texts.t("ui.unit.m")) >= 0, "the project's unit for the empty one: " + shown)
     }
 
     function test_infinity_shows_without_unit() {
@@ -78,7 +78,7 @@ TestCase {
         const shown = texts(cell)
 
         verify(shown.indexOf("∞") >= 0, shown)
-        compare(shown.filter(t => t === "m").length, 1, "only the finite one has a unit: " + shown)
+        compare(shown.filter(t => t === Texts.t("ui.unit.m")).length, 1, "only the finite one has a unit: " + shown)
     }
 
     function test_the_infinity_button_and_a_typed_number_reach_the_right_field() {
@@ -106,7 +106,7 @@ TestCase {
         const shown = texts(cell)
 
         verify(shown.indexOf("Wand") >= 0, shown)
-        compare(shown.filter(t => t === "m").length, 1, "no unit beside old text: " + shown)
+        compare(shown.filter(t => t === Texts.t("ui.unit.m")).length, 1, "no unit beside old text: " + shown)
 
         halves[0].save()
         compare(sent.count, 0, "left as it was, nothing sent")
@@ -114,5 +114,20 @@ TestCase {
         halves[0].take(3)
         compare(sent.count, 1)
         compare(sent.signalArguments[0][1], 3)
+    }
+
+    function test_a_half_follows_a_change_of_kind() {
+        const row = pair({ reach: 2, unit: "m" }, null)
+        const cell = make(row)
+        const textRow = JSON.parse(JSON.stringify(row))
+        textRow.kind.name = "text"
+        textRow.value = "Wand"
+        textRow.pair.kind.name = "text"
+
+        cell.row = textRow
+        const halves = cell.children[0].children.filter(c => c.item !== undefined)
+
+        tryVerify(() => halves[0].item.reach === undefined, 1000, "a text cell after the change")
+        compare(halves[0].item.row.value, "Wand")
     }
 }

@@ -125,7 +125,7 @@ CutButton {
             }
             Text {
                 visible: cell.unit !== "" && cell.reach !== Data.INFINITE && cell.oldText === ""
-                text: cell.unit
+                text: Texts.t("ui.unit." + cell.unit)
                 color: KanteStyle.mutedTextColor
                 font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
             }

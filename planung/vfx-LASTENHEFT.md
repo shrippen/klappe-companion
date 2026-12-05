@@ -118,13 +118,12 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   vorbelegt, sonst keiner; änderbar, auch auf „kein Scan“. Wird der Splat erst nach den Takes gedreht,
   wählt man ihn an den Takes von Hand. Gespeichert wird die Kennung des Splats, exportiert sein Name; ein gelöschter Splat liest sich
   wie „kein Scan“ (LF-63), auch wenn später ein anderer denselben Namen trägt.
-- **LF-18 Muss** Vorhandene Fokuswerte (Text bis Fassung 2.2) werden einmal in Zahlen in der Einheit
-  des Projekts umgewandelt (`2,4 m` wird 2.4; `8 ft` oder `8'` in einem Projekt mit m wird 2.44,
-  `240 cm` wird 2.4; eine Zahl ohne Einheit gilt in der Einheit des Projekts; „∞“ oder „unendlich“
-  wird ∞); ein Text, der sich nicht als Zahl lesen lässt, bleibt im Fokusfeld, wird dort als Text
+- **LF-18 Muss** Vorhandene Fokuswerte (Text bis Fassung 2.2) werden einmal in Zahlen in m
+  umgewandelt (`2,4 m` wird 2.4; `8 ft` oder `8'` wird 2.44, `240 cm` wird 2.4; eine Zahl ohne
+  Einheit gilt in m; „∞“ oder „unendlich“ wird ∞); ein Text, der sich nicht als Zahl lesen lässt, bleibt im Fokusfeld, wird dort als Text
   gezeigt und so exportiert, bis eine Zahl ihn ersetzt (Eigentümer 05.12.2026: ein automatisches
-  Verschieben in die Notiz verlöre Text, wenn zwei Geräte es vor ihrem Abgleich tun). Die
-  Umwandlung gilt in m, denn alte Daten kennen keine Projekteinheit.
+  Verschieben in die Notiz verlöre Text, wenn zwei Geräte es vor ihrem Abgleich tun). m, weil
+  alte Daten keine Projekteinheit kennen.
 - **LF-16 Muss** Eine Klappe, die im Drehtag schon vorkommt (z. B. Take per − auf eine vorhandene Nummer
   gestellt), ist erlaubt, wird aber am Take und in „Offen“ gewarnt. Im Export bekommt der Ordner des
   später angelegten Takes `_2`, `_3` usw.

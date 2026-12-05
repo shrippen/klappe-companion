@@ -141,8 +141,9 @@ A change that needs more places than listed is a finding for the audit.
   added to the standard later (distometer, filter) reach only new projects; no migration before
   the first release.
 - The names of the standard fields, choices and kinds are still in `services/src/i18n`.
-- `take.yaml` is still schema 2: without `shot` (LF-73) and `splat` (LF-17), and focus as text
-  (LF-14, LF-18). The take time already has whole seconds (LF-13).
+- `take.yaml` is still schema 2: without `shot` (LF-73) and `splat` (LF-17), and focus written as
+  text (`2.4 m`, `∞`) though stored as a distance (LF-14, LF-18); schema 3 comes with Klappe #521.
+  The take time already has whole seconds (LF-13).
 - The page hands the password to the bridge for each account check and each sync, not at
   start; the session keeps it for no longer than that call.
 - The sync runs only by hand, on the account page, not at start; the folder of the Klappe
