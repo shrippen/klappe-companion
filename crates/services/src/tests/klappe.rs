@@ -232,7 +232,7 @@ fn view_follows_the_link_of_a_joined_project() {
     let dir = TempDir::new().unwrap();
     let mut session = open(&dir);
     let shown = session.view()[0].id;
-    let joined = session.add_project("P").unwrap().id();
+    let joined = session.add_project("Q").unwrap().id();
     session.open_project(joined).unwrap();
     session.link_klappe("Filme/Wartburg.klappe").unwrap();
     let link = session.klappe_link().unwrap().unwrap();
