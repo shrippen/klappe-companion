@@ -128,6 +128,10 @@ pub struct TakeView {
     pub slate: SlateView,
     pub time: String,
     pub previous: Option<Uuid>,
+    /// The take made right after this one on the same day; none for the last.
+    pub next: Option<Uuid>,
+    /// The day's last take; none when this is it.
+    pub last: Option<Uuid>,
     /// The answers record of the setup; the id for `set_value` of `EntityKind::Setup`.
     pub setup_id: Option<Uuid>,
     pub fields: Vec<FieldRow>,

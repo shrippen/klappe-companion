@@ -489,3 +489,28 @@ fn a_slate_is_written_in_the_form_of_the_language() {
         assert_eq!(session.trash_view().items[0].label, shown);
     }
 }
+
+#[test]
+fn a_take_view_names_the_next_and_the_last_take_of_the_day() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, first, second) = filled(&dir);
+    let third = session.next_take(second).unwrap();
+
+    let view = session.take_view(first).unwrap();
+    assert_eq!(
+        (view.previous, view.next, view.last),
+        (None, Some(second), Some(third))
+    );
+
+    let view = session.take_view(second).unwrap();
+    assert_eq!(
+        (view.previous, view.next, view.last),
+        (Some(first), Some(third), Some(third))
+    );
+
+    let view = session.take_view(third).unwrap();
+    assert_eq!(
+        (view.previous, view.next, view.last),
+        (Some(second), None, None)
+    );
+}
