@@ -63,6 +63,12 @@ QtObject {
         vfx.lensMade = name
         return "lens-new"
     }
+    // The edits made to a lens, as [id, json] pairs.
+    property var lensEdits: []
+    function editLens(id, editJson) {
+        vfx.lensEdits = vfx.lensEdits.concat([[id, editJson]])
+        return true
+    }
     function filterList() { return "[]" }
     // The take view of TakePane; `takeViewJson` for any take.
     property string takeViewJson: "null"

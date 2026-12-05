@@ -35,16 +35,10 @@ ColumnLayout {
         }
     }
 
-    NameDialog {
+    LensDialog {
         id: naming
 
-        label: Texts.t("ui.lens.name")
-        onChosen: name => {
-            const id = Vfx.addLens(name)
-            if (id !== "") {
-                list.Kirigami.PageStack.push(Qt.resolvedUrl("LensPage.qml"), { lensId: id })
-            }
-        }
+        onMade: id => list.Kirigami.PageStack.push(Qt.resolvedUrl("LensPage.qml"), { lensId: id })
     }
 
     KanteEmptyState {
@@ -94,9 +88,6 @@ ColumnLayout {
         size: KanteButton.Size.Large
         emphasis: KanteButton.Emphasis.Data
         text: "+ " + Texts.t("ui.lens.add")
-        onClicked: {
-            naming.name = ""
-            naming.open()
-        }
+        onClicked: naming.open()
     }
 }

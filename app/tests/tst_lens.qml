@@ -68,7 +68,7 @@ TestCase {
         // A dialog is no child item: it sits in the cell's data.
         let dialog = null
         for (let i = 0; i < cell.data.length; i++) {
-            if (cell.data[i].chosen !== undefined && cell.data[i].name !== undefined) {
+            if (cell.data[i].made !== undefined && cell.data[i].name !== undefined) {
                 dialog = cell.data[i]
             }
         }
@@ -80,6 +80,68 @@ TestCase {
         compare(Vfx.lensMade, "32 mm")
         compare(chosen.count, 1)
         compare(chosen.signalArguments[0][0], "lens-new")
+    }
+
+    // Every text field below `item`, in order: name, focal length, squeeze.
+    function fields(item, found) {
+        for (let i = 0; i < item.children.length; i++) {
+            const child = item.children[i]
+            if (child.echoMode !== undefined && child.placeholderText !== undefined) {
+                found.push(child)
+            }
+            fields(child, found)
+        }
+        return found
+    }
+
+    // The dialog of a lens cell, opened.
+    function opened(cell) {
+        named(cell, Texts.t("ui.lens.add")).clicked()
+        for (let i = 0; i < cell.data.length; i++) {
+            if (cell.data[i].made !== undefined) {
+                tryVerify(() => cell.data[i].opened)
+                return cell.data[i]
+            }
+        }
+        return null
+    }
+
+    // QA Q2-06: focal length and optics are asked when the lens is made.
+    function test_focal_and_anamorphic_squeeze_are_saved() {
+        const comp = Qt.createComponent("../qml/vfx/LensCell.qml")
+        const cell = createTemporaryObject(comp, stage.contentItem, {
+            width: 400, row: { label: "Objektiv", value: null, kind: { lenses: [] } }
+        })
+        Vfx.lensMade = ""
+        Vfx.lensEdits = []
+        const dialog = opened(cell)
+        verify(dialog, "the lens dialog")
+
+        dialog.name = "Anamorphic"
+        fields(dialog.contentItem, [])[1].text = "50"
+        named(dialog.contentItem, Texts.t("vfx.optics.custom_squeeze")).clicked()
+        fields(dialog.contentItem, [])[2].text = "1,5"
+        dialog.accept()
+
+        compare(Vfx.lensMade, "Anamorphic")
+        compare(Vfx.lensEdits.length, 1)
+        compare(Vfx.lensEdits[0][0], "lens-new")
+        compare(JSON.parse(Vfx.lensEdits[0][1]), { focal_mm: 50, optics: "custom_squeeze", squeeze: 1.5 })
+    }
+
+    // Name only: no edit, as before.
+    function test_the_name_alone_is_enough() {
+        const comp = Qt.createComponent("../qml/vfx/LensCell.qml")
+        const cell = createTemporaryObject(comp, stage.contentItem, {
+            width: 400, row: { label: "Objektiv", value: null, kind: { lenses: [] } }
+        })
+        Vfx.lensEdits = []
+        const dialog = opened(cell)
+
+        dialog.name = "32 mm"
+        dialog.accept()
+
+        compare(Vfx.lensEdits.length, 0)
     }
 
     // QA Q2: the name can be typed at once, without a tap into the field.
@@ -95,7 +157,7 @@ TestCase {
 
         let dialog = null
         for (let i = 0; i < cell.data.length; i++) {
-            if (cell.data[i].chosen !== undefined && cell.data[i].name !== undefined) {
+            if (cell.data[i].made !== undefined && cell.data[i].name !== undefined) {
                 dialog = cell.data[i]
             }
         }

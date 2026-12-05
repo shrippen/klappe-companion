@@ -1,0 +1,115 @@
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import Kante
+import Companion.Bridge
+import "data.js" as Data
+import "../shell"
+
+// Makes a lens (QA Q2-06): the name is required; focal length and optics may stay empty and
+// are what the lens page edits later. Nothing is read from the name.
+KanteDialog {
+    id: dialog
+
+    readonly property string customSqueeze: "custom_squeeze"
+    readonly property var opticsOptions: [
+        { value: "spherical", text: Texts.t("vfx.optics.spherical") },
+        { value: "anamorphic133", text: Texts.t("vfx.optics.anamorphic_133") },
+        { value: "anamorphic2", text: Texts.t("vfx.optics.anamorphic_2") },
+        { value: customSqueeze, text: Texts.t("vfx.optics.custom_squeeze") }
+    ]
+    property alias name: nameField.text
+    property var optics: null
+    readonly property var focal: Data.toNumber(focalField.text)
+    readonly property var squeeze: Data.toNumber(squeezeField.text)
+
+    // The id of the lens made.
+    signal made(string id)
+
+    // What is set beyond the name; empty fields and no optics add nothing.
+    function details() {
+        const part = {}
+        if (dialog.focal !== null) {
+            part.focal_mm = dialog.focal
+        }
+        if (dialog.optics !== null) {
+            part.optics = dialog.optics
+        }
+        if (dialog.optics === dialog.customSqueeze && dialog.squeeze !== null) {
+            part.squeeze = dialog.squeeze
+        }
+        return part
+    }
+
+    parent: QQC2.Overlay.overlay
+    anchors.centerIn: parent
+    modal: true
+    size: KanteDialog.Size.Small
+    title: Texts.t("ui.lens.name")
+    standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
+    acceptText: Texts.t("ui.ok")
+    rejectText: Texts.t("ui.cancel")
+    acceptEnabled: nameField.text.trim() !== "" && focal !== undefined && squeeze !== undefined
+    onAboutToShow: {
+        nameField.text = ""
+        focalField.text = ""
+        squeezeField.text = ""
+        dialog.optics = null
+        nameField.forceActiveFocus()
+    }
+    onAccepted: {
+        const id = Vfx.addLens(nameField.text.trim())
+        if (id === "") {
+            return
+        }
+        const part = dialog.details()
+        if (Object.keys(part).length > 0) {
+            Vfx.editLens(id, JSON.stringify(part))
+        }
+        dialog.made(id)
+    }
+
+    ColumnLayout {
+        width: parent.width
+        spacing: KanteStyle.unit(10)
+
+        KanteTextField {
+            id: nameField
+
+            Layout.fillWidth: true
+            Accessible.name: Texts.t("ui.lens.name")
+            onAccepted: dialog.accept()
+        }
+        Text {
+            text: Texts.t("ui.lens.focal") + " (" + Texts.t("ui.unit.mm") + ")"
+            color: KanteStyle.mutedTextColor
+            font: KanteStyle.labelFont()
+        }
+        KanteTextField {
+            id: focalField
+
+            Layout.fillWidth: true
+            inputMethodHints: Qt.ImhFormattedNumbersOnly
+            Accessible.name: Texts.t("ui.lens.focal")
+        }
+        ChoiceCell {
+            Layout.fillWidth: true
+            row: ({ label: Texts.t("ui.lens.optics"), value: dialog.optics, kind: { options: dialog.opticsOptions } })
+            onCommit: value => dialog.optics = value
+        }
+        Text {
+            visible: dialog.optics === dialog.customSqueeze
+            text: Texts.t("ui.lens.squeeze") + " (" + Texts.t("ui.unit.x") + ")"
+            color: KanteStyle.mutedTextColor
+            font: KanteStyle.labelFont()
+        }
+        KanteTextField {
+            id: squeezeField
+
+            visible: dialog.optics === dialog.customSqueeze
+            Layout.fillWidth: true
+            inputMethodHints: Qt.ImhFormattedNumbersOnly
+            Accessible.name: Texts.t("ui.lens.squeeze")
+        }
+    }
+}
