@@ -12,6 +12,9 @@ mod transfer;
 mod trash;
 mod views;
 
+#[cfg(test)]
+mod exposed;
+
 use companion_services::{Catalogue, Session};
 use cxx_qt_lib::QString;
 
@@ -348,6 +351,11 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "setShot"]
         fn set_shot(self: Pin<&mut Vfx>, take_id: &QString, text: &QString) -> bool;
+
+        /// Sets the scan (splat) of a take (LF-17); an empty `splatId` is "no scan".
+        #[qinvokable]
+        #[cxx_name = "setTakeSplat"]
+        fn set_take_splat(self: Pin<&mut Vfx>, take_id: &QString, splat_id: &QString) -> bool;
         #[qinvokable]
         #[cxx_name = "linkKlappe"]
         fn link_klappe(self: Pin<&mut Vfx>, folder: &QString) -> bool;

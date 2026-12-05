@@ -132,6 +132,14 @@ QtObject {
         vfx.madeWith = JSON.parse(answers)
         return "take-1"
     }
+    // The scan the page set last, with the take it was for (LF-17).
+    property string splatSet: ""
+    property string splatSetFor: ""
+    function setTakeSplat(takeId, splatId) {
+        vfx.splatSetFor = takeId
+        vfx.splatSet = splatId
+        return true
+    }
     function shotRow(picture, setup, takeId) { return shotRowJson }
     function setShot(takeId, text) {
         vfx.shotSetFor = takeId

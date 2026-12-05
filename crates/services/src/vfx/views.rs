@@ -134,6 +134,8 @@ pub struct TakeView {
     pub setup_fields: Vec<FieldRow>,
     /// The setup's shot (LF-73); none without a link to a Klappe project.
     pub shot: Option<FieldRow>,
+    /// The scan (splat) the take belongs to (LF-17), a choice; none when the day has no splat.
+    pub splat: Option<FieldRow>,
     pub incomplete: bool,
     /// Light warning (LF-32) and slate warning (LF-16), as texts.
     pub warnings: Vec<String>,
