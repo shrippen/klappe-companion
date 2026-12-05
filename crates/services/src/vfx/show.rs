@@ -31,6 +31,10 @@ const FIRST_SETUP: &str = "1";
 pub(crate) const SLATE_KEY: &str = "ui.slate";
 /// The catalogue's name of the shot row.
 pub(crate) const SHOT_LABEL_KEY: &str = "ui.shot";
+pub(crate) const SPLAT_LABEL_KEY: &str = "ui.take.splat";
+pub(crate) const NO_SPLAT_KEY: &str = "ui.take.no_splat";
+/// The id of the splat row.
+const SPLAT_FIELD: &str = "splat";
 
 fn gap_on(gaps: &[Gap], field: &FieldId) -> bool {
     gaps.iter().any(|g| g.field.as_ref() == Some(field))
@@ -326,6 +330,7 @@ impl Session {
             fields: self.rows(Level::Take, &take.values, (&changed, &gaps), take_date),
             setup_fields: self.rows(Level::NewSetup, setup_values, (&[], &gaps), day_date),
             shot: self.shot_row(&take.slate.v.picture, &take.slate.v.setup, Some(id))?,
+            splat: self.splat_row(id)?,
             incomplete: !gaps.is_empty(),
             warnings,
         })
@@ -414,6 +419,44 @@ impl Session {
                     },
                 })
                 .collect(),
+            shown: None,
+            pair: None,
+        }))
+    }
+
+    /// The row that asks the splat of a take (LF-17): "no scan" and the living splats of its
+    /// day. None when the day has no splat.
+    fn splat_row(&self, take: Uuid) -> Result<Option<FieldRow>, ServiceError> {
+        let sheet = self.sheet();
+        let take = sheet.take(take)?;
+        let splats: Vec<_> = sheet.splats_of(take.day_id).collect();
+        if splats.is_empty() {
+            return Ok(None);
+        }
+
+        let option = |value: String, text: String| OptionView { value, text };
+        let none = option(String::new(), self.text(NO_SPLAT_KEY).to_string());
+        let mut kind = self.kind_view(&Kind::Choice {
+            options: Vec::new(),
+        });
+        kind.options = std::iter::once(none)
+            .chain(splats.iter().map(|s| option(s.id.to_string(), s.label())))
+            .collect();
+        let held = sheet
+            .take_splat(take)
+            .map_or(String::new(), |s| s.id.to_string());
+
+        Ok(Some(FieldRow {
+            id: SPLAT_FIELD.to_string(),
+            label: self.text(SPLAT_LABEL_KEY).to_string(),
+            short: None,
+            kind,
+            value: Some(Value::String(held)),
+            default_date: None,
+            changed: false,
+            gap: false,
+            required: false,
+            suggestions: Vec::new(),
             shown: None,
             pair: None,
         }))

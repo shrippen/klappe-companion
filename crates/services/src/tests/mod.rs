@@ -20,6 +20,7 @@ mod klappe;
 mod pages;
 mod projects;
 mod session;
+mod splat_take;
 mod sync;
 mod transfer;
 mod trash;

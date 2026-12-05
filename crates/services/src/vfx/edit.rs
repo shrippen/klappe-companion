@@ -174,6 +174,11 @@ impl Session {
         self.edit(|sheet, now| Ok(sheet.edit_day(day, name, date, now)?))
     }
 
+    /// LF-17: the splat the take belongs to; `None` is "no scan".
+    pub fn set_take_splat(&mut self, take: Uuid, splat: Option<Uuid>) -> Result<(), ServiceError> {
+        self.edit(|sheet, now| Ok(sheet.set_take_splat(take, splat, now)?))
+    }
+
     /// LF-11: take + 1 with the carried values.
     pub fn next_take(&mut self, take: Uuid) -> Result<Uuid, ServiceError> {
         self.edit(|sheet, now| Ok(sheet.next_take(take, now)?))

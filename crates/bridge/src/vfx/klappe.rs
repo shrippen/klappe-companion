@@ -44,6 +44,22 @@ impl Vfx {
         self.alter(|s| Ok(s.set_shot(uuid(take_id)?, &text.to_string())?))
     }
 
+    pub(super) fn set_take_splat(
+        self: Pin<&mut Self>,
+        take_id: &QString,
+        splat_id: &QString,
+    ) -> bool {
+        self.alter(|s| {
+            let text = splat_id.to_string();
+            let splat = match text.is_empty() {
+                true => None,
+                false => Some(uuid(splat_id)?),
+            };
+
+            Ok(s.set_take_splat(uuid(take_id)?, splat)?)
+        })
+    }
+
     pub(super) fn link_klappe(self: Pin<&mut Self>, folder: &QString) -> bool {
         self.alter(|s| Ok(s.link_klappe(&folder.to_string())?))
     }

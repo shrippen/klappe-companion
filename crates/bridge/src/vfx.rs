@@ -345,6 +345,10 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "setShot"]
         fn set_shot(self: Pin<&mut Vfx>, take_id: &QString, text: &QString) -> bool;
+
+        /// Sets the scan (splat) of a take (LF-17); an empty `splatId` is "no scan".
+        #[cxx_name = "setTakeSplat"]
+        fn set_take_splat(self: Pin<&mut Vfx>, take_id: &QString, splat_id: &QString) -> bool;
         #[qinvokable]
         #[cxx_name = "linkKlappe"]
         fn link_klappe(self: Pin<&mut Vfx>, folder: &QString) -> bool;

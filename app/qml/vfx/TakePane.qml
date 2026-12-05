@@ -50,6 +50,7 @@ Item {
         }
         setupFields.update(next ? next.setup_fields : [])
         shotField.update(next && next.shot ? [next.shot] : [])
+        splatField.update(next && next.splat ? [next.splat] : [])
     }
 
     function countChanged() {
@@ -125,6 +126,7 @@ Item {
     FieldsModel { id: texts }
     FieldsModel { id: setupFields }
     FieldsModel { id: shotField }
+    FieldsModel { id: splatField }
 
     NameDialog {
         id: slateDialog
@@ -369,6 +371,13 @@ Item {
                     fields: choices
                     entityKind: "take"
                     entityId: pane.takeId
+                }
+                // The scan the take belongs to (LF-17); "no scan" is the empty value.
+                FieldList {
+                    Layout.fillWidth: true
+                    fields: splatField
+                    // A choice commits at once, so the shown take is the one meant.
+                    onEdited: (field, value) => Vfx.setTakeSplat(pane.takeId, value ?? "")
                 }
                 FieldList {
                     Layout.fillWidth: true
