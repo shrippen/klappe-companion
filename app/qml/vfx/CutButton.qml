@@ -55,10 +55,11 @@ Item {
 
         enabled: button.tappable
         gesturePolicy: TapHandler.ReleaseWithinBounds
-        // Taking the focus ends typing elsewhere, so the keyboard goes (KeyboardSpace).
+        // Taking the focus ends typing elsewhere, so the keyboard goes (KeyboardSpace); taken
+        // before the tap is reported, so a field the tap opens keeps it (QA Q2).
         onTapped: {
-            button.clicked()
             button.forceActiveFocus()
+            button.clicked()
         }
     }
 }
