@@ -11,7 +11,8 @@
         android:normalScreens="true"
         android:smallScreens="true" />
 
-    <!-- No permissions: the app works offline (NF-01). -->
+    <!-- The network, for the sync with Klappe only (LF-70); without it the app works on (NF-01). -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:hardwareAccelerated="true"

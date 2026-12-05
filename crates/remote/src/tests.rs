@@ -408,3 +408,11 @@ fn fetch_tree_of_missing_folder_is_none() {
         None
     );
 }
+
+#[test]
+fn android_package_may_use_the_network() {
+    // Without it Android refuses every socket, also to a server on the same device.
+    let manifest = include_str!("../../../app/android/AndroidManifest.xml");
+
+    assert!(manifest.contains(r#"<uses-permission android:name="android.permission.INTERNET" />"#));
+}
