@@ -61,5 +61,14 @@ VfxPage {
                 }
             }
         }
+
+        // Deleted takes wait here once the undo toast is gone.
+        KanteButton {
+            objectName: "trashButton"
+            Layout.fillWidth: true
+            Layout.topMargin: KanteStyle.unit(12)
+            text: Texts.t("ui.trash")
+            onClicked: page.push("TrashPage", {})
+        }
     }
 }
