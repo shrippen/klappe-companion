@@ -15,7 +15,8 @@ TestCase {
 
     function init() {
         Platform.secrets = {}
-        Vfx.account = { url: "", user: "" }
+        Vfx.account = { url: "", user: "", certificates: "roots" }
+        Vfx.debugBuild = false
         Vfx.checkedPassword = ""
         Vfx.klappeFolder = ""
         Vfx.linkRefused = false
@@ -46,6 +47,39 @@ TestCase {
         return page
     }
 
+
+    // The certificate switch of debug builds, or null.
+    function certificateSwitch(item) {
+        if (item.toggled !== undefined && item.checkable === true) {
+            return item
+        }
+        for (let i = 0; i < item.children.length; i++) {
+            const found = certificateSwitch(item.children[i])
+            if (found) {
+                return found
+            }
+        }
+        return null
+    }
+
+    function test_release_build_offers_no_certificate_switch() {
+        const page = openPage()
+
+        verify(!certificateSwitch(page).visible)
+    }
+
+    function test_debug_build_turns_the_certificate_check_off() {
+        Vfx.debugBuild = true
+        const page = openPage()
+        const toggle = certificateSwitch(page)
+        verify(toggle.visible)
+
+        toggle.toggle()
+        toggle.toggled()
+
+        compare(Vfx.account.certificates, "off")
+        tryVerify(() => certificateSwitch(page).checked, 2000)
+    }
 
     function test_typed_password_goes_through_the_keystore() {
         const page = openPage()

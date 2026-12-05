@@ -75,6 +75,57 @@ fn connection_without_certificates_is_refused() {
 }
 
 #[test]
+fn certificate_check_is_off_only_in_a_debug_build() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    session
+        .set_account("https://cloud.example/dav/", "anna")
+        .unwrap();
+
+    let off = session.set_certificates("off");
+
+    if cfg!(debug_assertions) {
+        assert!(off.is_ok());
+        assert_eq!(session.account().unwrap().certificates, crate::Check::Off);
+        assert!(session.account_view().unwrap().debug);
+    } else {
+        assert!(off.is_err());
+        assert_eq!(session.account().unwrap().certificates, crate::Check::Roots);
+    }
+}
+
+#[test]
+fn saving_the_account_keeps_the_certificate_check() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    if !cfg!(debug_assertions) {
+        return;
+    }
+    session.set_certificates("off").unwrap();
+
+    session
+        .set_account("https://cloud.example/dav/", "anna")
+        .unwrap();
+
+    assert_eq!(session.account().unwrap().certificates, crate::Check::Off);
+}
+
+#[test]
+fn without_the_check_no_certificates_are_needed() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    if !cfg!(debug_assertions) {
+        return;
+    }
+    session
+        .set_account("https://cloud.example/dav/", "anna")
+        .unwrap();
+    session.set_certificates("off").unwrap();
+
+    assert!(session.connect("geheim", b"").is_ok());
+}
+
+#[test]
 fn remote_failures_have_their_texts() {
     use companion_remote::RemoteError;
     let status = RemoteError::Status {

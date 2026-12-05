@@ -18,7 +18,7 @@ import "../shell"
 VfxPage {
     id: page
 
-    property var view: ({ url: "", user: "", secret_key: "" })
+    property var view: ({ url: "", user: "", secret_key: "", certificates: "roots", debug: false })
     property var klappe: ({ folder: "", shots: 0 })
     // The keystore entry of the password, as the session names it for the saved address and user.
     property string secretKey: ""
@@ -270,6 +270,18 @@ VfxPage {
                 echoMode: TextInput.Password
                 inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
                 placeholderText: Texts.t("ui.account.password_kept")
+            }
+            // Debug builds only: a test server with a self-signed certificate.
+            KanteSwitch {
+                visible: page.view.debug
+                Layout.fillWidth: true
+                text: Texts.t("ui.account.any_certificate")
+                checked: page.view.certificates === "off"
+                onToggled: {
+                    if (!Vfx.setCertificates(checked ? "off" : "roots")) {
+                        page.result = Vfx.error
+                    }
+                }
             }
             KanteButton {
                 Layout.fillWidth: true

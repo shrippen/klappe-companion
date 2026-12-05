@@ -7,7 +7,7 @@
 //!                                    (konto.yaml)        (runs beside the pages)
 //! ```
 
-use companion_remote::{Client, Entry, EntryKind, RemoteError};
+use companion_remote::{Client, Entry, EntryKind, RemoteError, Trust};
 use serde::{Deserialize, Serialize};
 
 use crate::error::ServiceError;
@@ -18,6 +18,20 @@ const DOC: &str = "konto";
 const HTTPS: &str = "https://";
 /// A Klappe project is a folder named `<name>.klappe` (Klappe's `FORMAT.md`).
 const PROJECT_SUFFIX: &str = ".klappe";
+/// A debug build may turn the certificate check off; a release build never.
+const DEBUG_BUILD: bool = cfg!(debug_assertions);
+
+/// How the server's certificate is checked.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Check {
+    /// Against the roots the platform trusts.
+    #[default]
+    Roots,
+    /// Not at all, for a test server with a self-signed certificate. A release build reads it
+    /// as `Roots`.
+    Off,
+}
 
 /// Where and as whom the device logs in. Empty fields: no account yet.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,6 +40,7 @@ pub struct Account {
     /// The WebDAV address, e.g. `https://cloud.example/remote.php/dav/files/anna/`.
     pub url: String,
     pub user: String,
+    pub certificates: Check,
 }
 
 /// The account as the page shows it, with the name of its password in the keystore.
@@ -36,6 +51,9 @@ pub struct AccountView {
     /// Bound to address and user: a changed address finds no password, so a kept one never
     /// goes to another server.
     pub secret_key: String,
+    pub certificates: Check,
+    /// The page offers to turn the certificate check off.
+    pub debug: bool,
 }
 
 /// A subfolder of the account as the folder picker shows it.
@@ -67,6 +85,8 @@ impl Session {
             secret_key: format!("webdav {} {}", account.user, account.url),
             url: account.url,
             user: account.user,
+            certificates: account.certificates,
+            debug: DEBUG_BUILD,
         })
     }
 
@@ -91,6 +111,28 @@ impl Session {
         let account = Account {
             url: url.to_string(),
             user: user.trim().to_string(),
+            ..self.account()?
+        };
+        self.store().save(DOC, &account)?;
+        Ok(())
+    }
+
+    /// Checks the server's certificate (`roots`) or not (`off`, debug builds only).
+    pub fn set_certificates(&mut self, name: &str) -> Result<(), ServiceError> {
+        let certificates = match name {
+            "roots" => Check::Roots,
+            "off" if DEBUG_BUILD => Check::Off,
+            _ => {
+                return Err(ServiceError::Unknown {
+                    what: "certificate check",
+                    name: name.to_string(),
+                })
+            }
+        };
+
+        let account = Account {
+            certificates,
+            ..self.account()?
         };
         self.store().save(DOC, &account)?;
         Ok(())
@@ -105,9 +147,20 @@ impl Session {
             user: account.user,
             password: password.to_string(),
         };
-        let client = Client::new(&login, roots_pem)?;
+        let client = Client::new(&login, roots_pem, trust(account.certificates))?;
         Ok(Connection { client })
     }
+}
+
+/// What the client accepts: off only counts in a debug build.
+#[cfg_attr(not(debug_assertions), allow(unused_variables))]
+fn trust(check: Check) -> Trust {
+    #[cfg(debug_assertions)]
+    if check == Check::Off {
+        return Trust::Any;
+    }
+
+    Trust::Roots
 }
 
 impl Connection {

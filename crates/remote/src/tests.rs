@@ -137,7 +137,7 @@ fn client(server: &Server) -> Client {
         user: "anna".into(),
         password: "geheim".into(),
     };
-    Client::new(&account, &server.ca).unwrap()
+    Client::new(&account, &server.ca, Trust::Roots).unwrap()
 }
 
 fn seen(server: &Server) -> Vec<Seen> {
@@ -268,10 +268,29 @@ fn certificate_not_handed_over_is_refused() {
         password: "geheim".into(),
     };
 
-    let result = Client::new(&account, &other_ca).unwrap().get("x.yaml");
+    let result = Client::new(&account, &other_ca, Trust::Roots)
+        .unwrap()
+        .get("x.yaml");
 
     assert!(matches!(result, Err(RemoteError::Network(_))));
     assert!(seen(&server).is_empty());
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn any_trust_takes_a_certificate_not_handed_over() {
+    let server = serve(|_| (200, b"da".to_vec()));
+    let account = Account {
+        url: server.url.clone(),
+        user: "anna".into(),
+        password: "geheim".into(),
+    };
+
+    let got = Client::new(&account, b"", Trust::Any)
+        .unwrap()
+        .get("x.yaml");
+
+    assert_eq!(got.unwrap(), Some(b"da".to_vec()));
 }
 
 #[test]
@@ -287,11 +306,11 @@ fn plain_http_and_missing_certificates_are_refused() {
     };
 
     assert!(matches!(
-        Client::new(&account, b""),
+        Client::new(&account, b"", Trust::Roots),
         Err(RemoteError::Address(_))
     ));
     assert!(matches!(
-        Client::new(&https, b"no certificate"),
+        Client::new(&https, b"no certificate", Trust::Roots),
         Err(RemoteError::NoCertificates)
     ));
 }
@@ -304,7 +323,7 @@ fn debug_never_shows_the_password() {
         password: "geheim".into(),
     };
     let (_, _, ca) = certificates();
-    let client = Client::new(&account, &ca).unwrap();
+    let client = Client::new(&account, &ca, Trust::Roots).unwrap();
 
     let printed = format!("{account:?} {client:?}");
 
