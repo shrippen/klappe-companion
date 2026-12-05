@@ -306,7 +306,7 @@ fn every_failure_has_a_page_text() {
     assert_eq!(store.key(), "ui.error.store");
 
     let de = crate::Catalogue::new(crate::Language::German).unwrap();
-    let other = ServiceError::Yaml(serde_yaml_ng::from_str::<u8>("[").unwrap_err());
+    let other = ServiceError::Yaml(serde_norway::from_str::<u8>("[").unwrap_err());
     assert_eq!(other.key(), "ui.error.save");
     for error in [&gone, &input, &store, &other] {
         assert!(de.has(error.key()), "{}", error.key());

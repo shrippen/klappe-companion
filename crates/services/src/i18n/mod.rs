@@ -75,7 +75,7 @@ impl Catalogue {
 
         Ok(Self {
             lang,
-            texts: serde_yaml_ng::from_str(source)?,
+            texts: serde_norway::from_str(source)?,
             decimal_sign,
         })
     }

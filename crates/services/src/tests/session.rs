@@ -251,7 +251,7 @@ fn an_unreadable_project_is_skipped_kept_and_named_on_the_home_page() {
 }
 
 /// Removes `key` from every mapping in `doc`; whether one had it.
-fn drop_key(doc: &mut serde_yaml_ng::Value, key: &str) -> bool {
+fn drop_key(doc: &mut serde_norway::Value, key: &str) -> bool {
     let mut dropped = false;
     if let Some(map) = doc.as_mapping_mut() {
         dropped |= map.remove(key).is_some();
@@ -286,10 +286,10 @@ fn a_project_of_the_older_schema_is_read_and_written_as_the_current() {
         .unwrap();
     // As schema 4 wrote it: the number, and no `shot` anywhere.
     let text = std::fs::read_to_string(&file).unwrap();
-    let mut doc: serde_yaml_ng::Value = serde_yaml_ng::from_str(&text).unwrap();
+    let mut doc: serde_norway::Value = serde_norway::from_str(&text).unwrap();
     doc["schema"] = MIN_SCHEMA.into();
     assert!(drop_key(&mut doc, "shot"), "the setup had a shot to drop");
-    std::fs::write(&file, serde_yaml_ng::to_string(&doc).unwrap()).unwrap();
+    std::fs::write(&file, serde_norway::to_string(&doc).unwrap()).unwrap();
 
     let mut session = open(&dir);
     session.add_day("DT06").unwrap();
