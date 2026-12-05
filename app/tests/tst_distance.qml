@@ -130,4 +130,34 @@ TestCase {
         tryVerify(() => halves[0].item.reach === undefined, 1000, "a text cell after the change")
         compare(halves[0].item.row.value, "Wand")
     }
+
+    // The number field below `item`.
+    function input(item) {
+        for (let i = 0; i < item.children.length; i++) {
+            const child = item.children[i]
+            if (child.inputMethodHints !== undefined) {
+                return child
+            }
+            const found = input(child)
+            if (found) {
+                return found
+            }
+        }
+        return null
+    }
+
+    function test_typing_shows_the_unit_it_is_saved_in() {
+        // A carried 8 ft in a project in m: what is typed counts in m (LF-14).
+        const cell = make(pair({ reach: 8, unit: "ft" }, null))
+        const halves = cell.children[0].children.filter(c => c.item !== undefined).map(c => c.item)
+        verify(texts(halves[0]).indexOf(Texts.t("ui.unit.ft")) >= 0, "the value's unit at rest")
+
+        stage.requestActivate()
+        input(halves[0]).forceActiveFocus()
+        tryVerify(() => halves[0].focused, 2000, "the field has the focus")
+
+        const shown = texts(halves[0])
+        verify(shown.indexOf(Texts.t("ui.unit.m")) >= 0, "the project's unit while typing: " + shown)
+        verify(shown.indexOf(Texts.t("ui.unit.ft")) < 0, "not the carried one: " + shown)
+    }
 }
