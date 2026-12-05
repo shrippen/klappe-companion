@@ -177,6 +177,8 @@ pub struct OpenItem {
     /// Where it is: the day name, `12/4 T3`, `S3`.
     pub place: String,
     pub missing: Vec<String>,
+    /// What is wrong beside the gaps: the slate twice in the day.
+    pub warnings: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
