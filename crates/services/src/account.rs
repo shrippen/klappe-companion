@@ -58,6 +58,17 @@ impl Session {
         })
     }
 
+    /// The keystore name of the password when a sync is due at start: an account with an
+    /// address, and the project shown linked to a Klappe folder. `None` otherwise.
+    pub fn start_sync_key(&self) -> Result<Option<String>, ServiceError> {
+        let view = self.account_view()?;
+        if view.url.is_empty() || self.klappe_link()?.is_none() {
+            return Ok(None);
+        }
+
+        Ok(Some(view.secret_key))
+    }
+
     /// Saves address and user. Only an `https://` address is taken.
     pub fn set_account(&mut self, url: &str, user: &str) -> Result<(), ServiceError> {
         let url = url.trim();

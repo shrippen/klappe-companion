@@ -144,8 +144,8 @@ A change that needs more places than listed is a finding for the audit.
 - The names of the standard fields, choices and kinds are still in `services/src/i18n`.
 - The page hands the password to the bridge for each account check and each sync, not at
   start; the session keeps it for no longer than that call.
-- The sync runs only by hand, on the account page, not at start; the folder of the Klappe
-  project is typed, not picked from the account.
+- The sync runs at start and by hand; the folder of the Klappe project is typed, not picked
+  from the account.
 - The sync is not one call of the session: the bridge runs its steps (`sync_job` and
   `connect` on the Qt thread, `fetch_sync` on a thread, `take_sync` on the Qt thread, `put_sync`
   on a thread), lets one sync run at a time and decides when the pages read again; the account

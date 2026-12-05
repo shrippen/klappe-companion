@@ -1,0 +1,83 @@
+import QtQuick
+import QtTest
+import Companion.Bridge
+import Companion.Platform
+
+// The sync at start: with a password key from the session the shell reads the secret from the
+// keystore and syncs with it; without a key it does nothing; a failure is told as a notice.
+TestCase {
+    name: "StartSync"
+    width: 420
+    height: 800
+    when: windowShown
+
+    property var win: null
+
+    function init() {
+        Platform.secrets = { "webdav anna x": "geheim" }
+        Vfx.syncing = false
+        Vfx.syncedPassword = ""
+        Vfx.startKey = ""
+        Vfx.syncAnswer = JSON.stringify({
+            key: "", report: { devices: 1, refused: [], klappe: "", upload: true }
+        })
+    }
+
+    function start() {
+        const comp = Qt.createComponent("../qml/Main.qml")
+        compare(comp.status, Component.Ready, comp.errorString())
+        win = createTemporaryObject(comp, null)
+        win.show()
+        tryVerify(() => win.visible, 2000)
+    }
+
+    function cleanup() {
+        // PageCache has finished its async preload; torn down earlier it calls into a dead window.
+        tryVerify(() => win.pages.items["vfx/FieldPage"] !== undefined && !win.pages.cool.running, 15000)
+    }
+
+    // The text of any item below `item`, e.g. a notice's label.
+    function hasText(item, text) {
+        if (item.text === text) {
+            return true
+        }
+        const kids = item.children
+        for (let i = 0; i < kids.length; i++) {
+            if (hasText(kids[i], text)) {
+                return true
+            }
+        }
+        return false
+    }
+
+    function test_key_reads_the_secret_and_syncs() {
+        Vfx.startKey = "webdav anna x"
+        start()
+
+        tryCompare(Vfx, "syncedPassword", "geheim")
+    }
+
+    function test_no_key_syncs_nothing() {
+        start()
+
+        wait(300)
+        compare(Vfx.syncedPassword, "")
+    }
+
+    function test_missing_password_syncs_nothing() {
+        Platform.secrets = {}
+        Vfx.startKey = "webdav anna x"
+        start()
+
+        wait(300)
+        compare(Vfx.syncedPassword, "")
+    }
+
+    function test_failure_is_told() {
+        Vfx.startKey = "webdav anna x"
+        Vfx.syncAnswer = JSON.stringify({ key: "ui.error.server", report: null })
+        start()
+
+        tryVerify(() => hasText(win.overlay.parent, "ui.error.server"), 2000)
+    }
+}

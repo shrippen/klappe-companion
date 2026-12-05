@@ -9,6 +9,13 @@ use super::call::{Call, NOT_OPEN_KEY};
 use super::qobject::Vfx;
 
 impl Vfx {
+    /// The keystore name of the password when a sync is due at start; empty for none.
+    pub(super) fn start_sync_key(self: Pin<&mut Self>) -> QString {
+        let key = self.attempt(Call::View, |s| Ok(s.start_sync_key()?));
+
+        QString::from(key.flatten().unwrap_or_default().as_str())
+    }
+
     pub(super) fn account_view(self: Pin<&mut Self>) -> QString {
         self.show(Call::View, |s| Ok(s.account_view()?))
     }
