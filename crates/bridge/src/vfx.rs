@@ -325,6 +325,10 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "setAccount"]
         fn set_account(self: Pin<&mut Vfx>, url: &QString, user: &QString) -> bool;
+        /// `roots` checks the server's certificate, `off` (debug builds only) does not.
+        #[qinvokable]
+        #[cxx_name = "setCertificates"]
+        fn set_certificates(self: Pin<&mut Vfx>, check: &QString) -> bool;
         /// Logs in beside the pages; `accountChecked` brings the answer.
         #[qinvokable]
         #[cxx_name = "checkAccount"]

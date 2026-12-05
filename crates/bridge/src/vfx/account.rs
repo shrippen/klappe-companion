@@ -27,6 +27,10 @@ impl Vfx {
         self.alter(|s| Ok(s.set_account(&url.to_string(), &user.to_string())?))
     }
 
+    pub(super) fn set_certificates(self: Pin<&mut Self>, check: &QString) -> bool {
+        self.alter(|s| Ok(s.set_certificates(&check.to_string())?))
+    }
+
     /// Connects with the saved account here, logs in on a thread of its own, and answers with
     /// `accountChecked` on the Qt thread, so no page waits for the network.
     pub(super) fn check_account(

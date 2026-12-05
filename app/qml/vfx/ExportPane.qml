@@ -95,7 +95,7 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
-                            text: gap.modelData.missing.join(", ")
+                            text: gap.modelData.missing.concat(gap.modelData.warnings.map(w => Data.WARN_SIGN + w)).join(", ")
                             color: KanteStyle.warningColor
                             font: KanteStyle.smallFont
                         }

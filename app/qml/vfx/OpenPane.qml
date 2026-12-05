@@ -77,11 +77,26 @@ Item {
                             font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.1)
                         }
                         Text {
+                            visible: item.modelData.missing.length > 0
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             text: Texts.t("ui.open.missing") + " " + item.modelData.missing.join(", ")
                             color: KanteStyle.warningColor
                             font: KanteStyle.defaultFont
+                        }
+                        // A warning is no gap: the slate twice in the day (Q3-03).
+                        Repeater {
+                            model: item.modelData.warnings
+
+                            Text {
+                                required property string modelData
+
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                text: Data.WARN_SIGN + modelData
+                                color: KanteStyle.negativeTextColor
+                                font: KanteStyle.defaultFont
+                            }
                         }
                     }
                 }

@@ -207,6 +207,27 @@ fn the_open_view_names_what_is_missing() {
 }
 
 #[test]
+fn the_open_view_warns_of_a_double_slate_apart_from_the_gaps() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, first, second) = filled(&dir);
+    session.open_setup(second, "12", "4", &json!({})).unwrap();
+
+    let view = session.open_view(day).unwrap();
+
+    let item = view.items.iter().find(|i| i.id == first).unwrap();
+    assert!(
+        item.missing.iter().all(|m| !m.contains("doppelt")),
+        "{:?}",
+        item.missing
+    );
+    assert!(
+        item.warnings.iter().any(|w| w.contains("doppelt")),
+        "{:?}",
+        item.warnings
+    );
+}
+
+#[test]
 fn the_splat_view_shows_the_reminders() {
     let dir = TempDir::new().unwrap();
     let (mut session, day, _) = with_take(&dir);

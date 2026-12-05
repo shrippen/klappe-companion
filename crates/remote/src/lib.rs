@@ -86,6 +86,17 @@ pub enum RemoteError {
     Network(#[from] ureq::Error),
 }
 
+/// Which server certificates a client accepts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Trust {
+    /// Those that lead to one of the given roots.
+    Roots,
+    /// Any, also a self-signed one, for a test server. Debug builds only: a release build
+    /// has no way to turn the check off.
+    #[cfg(debug_assertions)]
+    Any,
+}
+
 /// Where and as whom to log in. The password lives here in memory only.
 #[derive(Clone)]
 pub struct Account {
@@ -123,24 +134,19 @@ impl fmt::Debug for Client {
 impl Client {
     /// Connects nothing yet; checks the address and keeps the trusted certificates, given as
     /// PEM (`-----BEGIN CERTIFICATE-----` blocks, as the platform hands them over).
-    pub fn new(account: &Account, roots_pem: &[u8]) -> Result<Self, RemoteError> {
+    pub fn new(account: &Account, roots_pem: &[u8], trust: Trust) -> Result<Self, RemoteError> {
         if !account.url.starts_with("https://") {
             return Err(RemoteError::Address(account.url.clone()));
         }
 
-        let certs: Vec<Certificate<'static>> = parse_pem(roots_pem)
-            .filter_map(|item| match item {
-                Ok(PemItem::Certificate(cert)) => Some(cert),
-                _ => None,
-            })
-            .collect();
-        if certs.is_empty() {
-            return Err(RemoteError::NoCertificates);
-        }
-        let tls = TlsConfig::builder()
-            .root_certs(RootCerts::new_with_certs(&certs))
-            .unversioned_rustls_crypto_provider(crypto())
-            .build();
+        let tls = match trust {
+            Trust::Roots => trusting(roots_pem)?,
+            #[cfg(debug_assertions)]
+            Trust::Any => TlsConfig::builder()
+                .disable_verification(true)
+                .unversioned_rustls_crypto_provider(crypto())
+                .build(),
+        };
         let agent = Agent::config_builder()
             .tls_config(tls)
             .https_only(true)
@@ -276,6 +282,24 @@ impl Client {
 enum Kind {
     File,
     Folder,
+}
+
+/// TLS that accepts only certificates leading to one of `roots_pem`.
+fn trusting(roots_pem: &[u8]) -> Result<TlsConfig, RemoteError> {
+    let certs: Vec<Certificate<'static>> = parse_pem(roots_pem)
+        .filter_map(|item| match item {
+            Ok(PemItem::Certificate(cert)) => Some(cert),
+            _ => None,
+        })
+        .collect();
+    if certs.is_empty() {
+        return Err(RemoteError::NoCertificates);
+    }
+
+    Ok(TlsConfig::builder()
+        .root_certs(RootCerts::new_with_certs(&certs))
+        .unversioned_rustls_crypto_provider(crypto())
+        .build())
 }
 
 /// The crypto of rustls: ring, which builds for Android with the NDK alone. rustls 0.23.48
