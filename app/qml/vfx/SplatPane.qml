@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 import "data.js" as Data
+import "../shell"
 
 // The splat screen (Entwurf D2): the splat's slate S<n>, room, light and time (button "jetzt"),
 // the reminders as checks with big tap targets; a reminder not ticked is marked "fehlt" (LF-30,

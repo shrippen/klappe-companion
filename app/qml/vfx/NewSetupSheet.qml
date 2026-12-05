@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 import "data.js" as Data
+import "../shell"
 
 // "Neue Einstellung" (Entwurf A3): a sheet over the take screen. The setup number is proposed,
 // the questions of the level (HDRI?) are answered big, the lens can be changed at once. Nothing

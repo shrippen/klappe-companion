@@ -5,6 +5,7 @@ import org.kde.kirigami as Kirigami
 import Kante
 import Companion.Bridge
 import "data.js" as Data
+import "../shell"
 
 // LF-02: the current day. Head with the day (a tap opens its fields), the four tabs below
 // (Takes, Splats, Offen, Export). The tabs are made once and swap their data, so a tap on a tab

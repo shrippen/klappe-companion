@@ -3,6 +3,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import Kante
 import Companion.Bridge
+import "../shell"
 
 // A check (an Osmo that ran, a reminder): the whole tile is the tap target, one tap sets or
 // clears it (NF-04). A changed value (LF-12) and a missing one carry a sign and a bar, not

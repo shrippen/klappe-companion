@@ -31,15 +31,15 @@ TestCase {
 
     function test_page_title_follows_data() {
         return [
-            { tag: "StartPage", page: "StartPage.qml", props: { projectId: "p" }, key: "ui.vfx.title" },
-            { tag: "HomePage", page: "HomePage.qml", props: {}, key: "ui.vfx.title" },
-            { tag: "AboutPage", page: "AboutPage.qml", props: {}, key: "ui.about" }
+            { tag: "StartPage", page: "vfx/StartPage.qml", props: { projectId: "p" }, key: "ui.vfx.title" },
+            { tag: "HomePage", page: "vfx/HomePage.qml", props: {}, key: "ui.vfx.title" },
+            { tag: "AboutPage", page: "shell/AboutPage.qml", props: {}, key: "ui.about" }
         ]
     }
 
     function test_page_title_follows(data) {
         const win = window()
-        win.pageStack.push(Qt.resolvedUrl("../qml/vfx/" + data.page), data.props)
+        win.pageStack.push(Qt.resolvedUrl("../qml/" + data.page), data.props)
         tryCompare(win.pageStack, "depth", 2, 2000)
         const page = win.pageStack.currentItem
         compare(page.title, data.key)
@@ -52,7 +52,7 @@ TestCase {
 
     function test_dialog_follows() {
         const win = window()
-        const comp = Qt.createComponent("../qml/vfx/ConfirmDialog.qml")
+        const comp = Qt.createComponent("../qml/shell/ConfirmDialog.qml")
         compare(comp.status, Component.Ready, comp.errorString())
         const dialog = createTemporaryObject(comp, win.contentItem)
         compare(dialog.rejectText, "ui.cancel")

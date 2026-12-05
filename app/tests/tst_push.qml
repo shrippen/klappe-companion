@@ -28,9 +28,10 @@ TestCase {
 
     function test_push_sweeps_nothing_data() {
         return [
-            { tag: "StartPage", page: "StartPage.qml", props: { projectId: "p" } },
-            { tag: "HomePage", page: "HomePage.qml", props: {} },
-            { tag: "VfxPage", page: "VfxPage.qml", props: {} }
+            { tag: "StartPage", page: "vfx/StartPage.qml", props: { projectId: "p" } },
+            { tag: "HomePage", page: "vfx/HomePage.qml", props: {} },
+            { tag: "VfxPage", page: "vfx/VfxPage.qml", props: {} },
+            { tag: "AboutPage", page: "shell/AboutPage.qml", props: {} }
         ]
     }
 
@@ -42,7 +43,7 @@ TestCase {
         win.show()
         tryVerify(() => win.visible, 2000)
 
-        win.pageStack.push(Qt.resolvedUrl("../qml/vfx/" + data.page), data.props)
+        win.pageStack.push(Qt.resolvedUrl("../qml/" + data.page), data.props)
         tryCompare(win.pageStack, "depth", 2, 2000)
         const page = win.pageStack.currentItem
         // Past the slide and past Kante's `disabledDelay`.

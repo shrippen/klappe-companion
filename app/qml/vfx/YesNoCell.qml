@@ -3,6 +3,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import Kante
 import Companion.Bridge
+import "../shell"
 
 // A question with the two answers Yes and No. Big: the question above two large buttons (the
 // sheet of a new setup); small: question and answers in one row. Tapping the chosen answer

@@ -4,6 +4,7 @@ import org.kde.kirigami as Kirigami
 import Kante
 import Companion.Bridge
 import Companion.Platform
+import "shell"
 import "vfx"
 import "vfx/data.js" as Data
 
@@ -16,7 +17,15 @@ Kirigami.ApplicationWindow {
 
     // The modules: one entry each; its start page is shown when it is chosen.
     readonly property var modules: [
-        { title: "ui.vfx.title", page: "vfx/HomePage.qml" }
+        {
+            title: "ui.vfx.title",
+            page: "vfx/HomePage.qml",
+            // The heavy pages kept by PageCache; `warm` ones are drawn once out of sight.
+            preload: [
+                { name: "vfx/TemplatePage", props: {}, warm: true },
+                { name: "vfx/FieldPage", props: { fieldId: "" } }
+            ]
+        }
     ]
     // The device's choices as the session holds them (`theme`, `language`: "" for the device's);
     // saved by Vfx.setPrefs.
@@ -29,6 +38,15 @@ Kirigami.ApplicationWindow {
         drawer.close()
         root.pageStack.pop(root.pageStack.get(0))
         root.pages.open(root.pageStack.get(0), name, props)
+    }
+
+    // Hands PageCache the pages every module keeps ready.
+    function preloadPages() {
+        const specs = []
+        for (const module of root.modules) {
+            specs.push(...module.preload)
+        }
+        root.pages.preload(specs)
     }
 
     function showModule(file) {
@@ -71,7 +89,7 @@ Kirigami.ApplicationWindow {
     Timer {
         interval: 500
         running: Vfx.ready
-        onTriggered: root.pages.preload()
+        onTriggered: root.preloadPages()
     }
     // The start pages have no bar (their head is their own); the pages above them have theirs.
     pageStack.globalToolBar.style: pageStack.depth > 1 ? Kirigami.ApplicationHeaderStyle.Titles : Kirigami.ApplicationHeaderStyle.None
@@ -177,13 +195,13 @@ Kirigami.ApplicationWindow {
                 Layout.fillWidth: true
                 density: KanteListRow.Density.Comfortable
                 text: Texts.t("ui.settings")
-                onClicked: root.showPage("SettingsPage", { app: root })
+                onClicked: root.showPage("vfx/SettingsPage", { app: root })
             }
             KanteListRow {
                 Layout.fillWidth: true
                 density: KanteListRow.Density.Comfortable
                 text: Texts.t("ui.about")
-                onClicked: root.showPage("AboutPage", {})
+                onClicked: root.showPage("shell/AboutPage", {})
             }
         }
     }

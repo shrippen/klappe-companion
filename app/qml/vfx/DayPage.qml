@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 import "data.js" as Data
+import "../shell"
 
 // The day (LF-02, LF-03): its name and date, the fields of the level Drehtag, the other days to
 // switch to, a new day, delete.
