@@ -14,7 +14,7 @@ use std::path::Path;
 
 use companion_store::Store;
 use klappe_datenblatt::{
-    check_schema, read_as_one, view_ids, write_back, DeviceId, Mark, Now, Sheet, Stamp,
+    check_schema, read_as_one, view_ids, write_back, DeviceId, Mark, Now, Sheet, Stamp, SCHEMA,
 };
 use serde_yaml_ng::Value;
 use uuid::Uuid;
@@ -411,5 +411,8 @@ fn read_project(store: &Store, name: &str) -> Result<Option<Sheet>, ServiceError
     };
     check_schema(doc.get("schema").and_then(Value::as_u64))?;
 
-    Ok(Some(serde_yaml_ng::from_value(doc)?))
+    let mut sheet: Sheet = serde_yaml_ng::from_value(doc)?;
+    // Read is read up: an older schema (4, without the shot) is written as the current one.
+    sheet.schema = SCHEMA;
+    Ok(Some(sheet))
 }

@@ -1,6 +1,6 @@
 //! Opening, edits, saving.
 
-use klappe_datenblatt::{Entity, VfxError, SCHEMA};
+use klappe_datenblatt::{Entity, VfxError, MIN_SCHEMA, SCHEMA};
 
 use super::*;
 use crate::vfx::{LensEdit, Optics};
@@ -248,6 +248,55 @@ fn an_unreadable_project_is_skipped_kept_and_named_on_the_home_page() {
         let kept = std::fs::read_to_string(data.join(format!("project-{name}.yaml"))).unwrap();
         assert_eq!(&kept, text, "{name}");
     }
+}
+
+/// Removes `key` from every mapping in `doc`; whether one had it.
+fn drop_key(doc: &mut serde_yaml_ng::Value, key: &str) -> bool {
+    let mut dropped = false;
+    if let Some(map) = doc.as_mapping_mut() {
+        dropped |= map.remove(key).is_some();
+        for value in map.values_mut() {
+            dropped |= drop_key(value, key);
+        }
+    }
+    if let Some(list) = doc.as_sequence_mut() {
+        for value in list {
+            dropped |= drop_key(value, key);
+        }
+    }
+
+    dropped
+}
+
+#[test]
+fn a_project_of_the_older_schema_is_read_and_written_as_the_current() {
+    let dir = TempDir::new().unwrap();
+    let (first, _, take) = with_take(&dir);
+    drop(first);
+    let file = std::fs::read_dir(dir.path().join("data"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| {
+            p.file_name()
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .starts_with("project-")
+        })
+        .unwrap();
+    // As schema 4 wrote it: the number, and no `shot` anywhere.
+    let text = std::fs::read_to_string(&file).unwrap();
+    let mut doc: serde_yaml_ng::Value = serde_yaml_ng::from_str(&text).unwrap();
+    doc["schema"] = MIN_SCHEMA.into();
+    assert!(drop_key(&mut doc, "shot"), "the setup had a shot to drop");
+    std::fs::write(&file, serde_yaml_ng::to_string(&doc).unwrap()).unwrap();
+
+    let mut session = open(&dir);
+    session.add_day("DT06").unwrap();
+
+    assert!(session.take_view(take).is_ok(), "the take is still there");
+    let saved = std::fs::read_to_string(&file).unwrap();
+    assert!(saved.contains(&format!("schema: {SCHEMA}\n")), "{saved}");
 }
 
 #[test]
