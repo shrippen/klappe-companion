@@ -94,6 +94,13 @@ VfxPage {
                 row: ({ label: Texts.t("ui.project.span"), value: page.view.scan_gap_h, kind: { unit: Texts.t("ui.unit.hours") } })
                 onCommit: value => page.saveWindow(value, page.view.day_start, page.view.day_end)
             }
+            Text {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                text: Texts.t("ui.project.span_hint")
+                color: KanteStyle.mutedTextColor
+                font: KanteStyle.labelFont()
+            }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: KanteStyle.unit(6)
