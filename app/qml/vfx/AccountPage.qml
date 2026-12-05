@@ -26,8 +26,11 @@ VfxPage {
     property string result: ""
     // The typed password between handing it to the keystore and the check; then emptied.
     property string typed: ""
-    // What the password is wanted for: "check" or "sync".
+    // What the password is wanted for: "check", "sync" or "pick" (the folder picker).
     property string action: ""
+    // The keystore was asked for or given the password, and has not answered yet. The folder
+    // picker on top asks for the same entry; its answer is not this page's.
+    property bool waiting: false
     // The answer of the last sync: "" none yet, "syncing", "ok", or the key of a failure.
     property string synced: ""
     // What the last sync found: {devices, refused, klappe, upload}; null before.
@@ -35,7 +38,7 @@ VfxPage {
     // One at a time: a second start would answer the first one's password. A sync started on
     // an earlier page still runs in the bridge (`Vfx.syncing`), which refuses a second one.
     readonly property bool busy: page.result === "checking" || page.synced === "syncing"
-        || Vfx.syncing
+        || Vfx.syncing || page.waiting
 
     title: Texts.t("ui.account")
 
@@ -68,7 +71,7 @@ VfxPage {
             return
         }
         const typed = password.text
-        const answer = action === "check" ? "result" : "synced"
+        const answer = action === "sync" ? "synced" : "result"
         if (action === "sync") {
             page.report = null
         }
@@ -88,17 +91,42 @@ VfxPage {
             return
         }
         page.action = action
-        page[answer] = action === "check" ? "checking" : "syncing"
+        if (action !== "pick") {
+            page[answer] = action === "check" ? "checking" : "syncing"
+        }
         password.text = ""
         if (typed !== "") {
             page.typed = typed
+            page.waiting = true
             Platform.writeSecret(page.secretKey, typed)
             return
         }
+        // The picker reads the password itself.
+        if (action === "pick") {
+            page.openFolders()
+            return
+        }
+        page.waiting = true
         Platform.readSecret(page.secretKey)
     }
 
+    // The account is saved and its password kept: the picker lists the folders with it.
+    function pick() {
+        page.withPassword("pick", "")
+    }
+
+    function openFolders() {
+        page.push("FolderPage", {
+            secretKey: page.secretKey,
+            choose: path => { folder.text = path }
+        })
+    }
+
     function connectWith(secret) {
+        if (page.action === "pick") {
+            page.openFolders()
+            return
+        }
         if (page.action === "sync") {
             Vfx.syncKlappe(secret, Platform.certificates())
             return
@@ -150,9 +178,10 @@ VfxPage {
         target: Platform
 
         function onSecretWritten(key, status) {
-            if (key !== page.secretKey) {
+            if (!page.waiting || key !== page.secretKey) {
                 return
             }
+            page.waiting = false
             const secret = page.typed
             page.typed = ""
             if (status !== Platform.SecretStatus.Ok) {
@@ -163,9 +192,10 @@ VfxPage {
         }
 
         function onSecretRead(key, status, secret) {
-            if (key !== page.secretKey) {
+            if (!page.waiting || key !== page.secretKey) {
                 return
             }
+            page.waiting = false
             if (status === Platform.SecretStatus.Missing) {
                 page.keystoreFailed("ui.account.no_password")
                 return
@@ -289,6 +319,13 @@ VfxPage {
                 text: Data.fill(Texts.t("ui.klappe.shots"), [page.klappe.shots])
                 color: KanteStyle.mutedTextColor
                 wrapMode: Text.Wrap
+            }
+            KanteButton {
+                Layout.fillWidth: true
+                size: KanteButton.Size.Large
+                enabled: !page.busy && page.view.url !== ""
+                text: Texts.t("ui.klappe.pick")
+                onClicked: page.pick()
             }
             KanteButton {
                 Layout.fillWidth: true

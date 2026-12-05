@@ -19,6 +19,7 @@ QtObject {
     signal removed(string projectId, string kind, string key)
     signal accountChecked(string key)
     signal klappeSynced(string answer)
+    signal foldersListed(string answer)
 
     // The account page: what it saved and what it handed to the check.
     property var account: ({ url: "", user: "" })
@@ -98,6 +99,18 @@ QtObject {
         vfx.checkedPassword = password
         vfx.checkedCertificates = certificates
         vfx.accountChecked("")
+    }
+    // The server's folders by parent path; a path not in it fails with `folderError`.
+    property var tree: ({})
+    property string folderError: ""
+    property string listedPassword: ""
+    property var listedPaths: []
+    function listFolders(password, certificates, path) {
+        vfx.listedPassword = password
+        vfx.listedPaths = vfx.listedPaths.concat([path])
+        const folders = vfx.tree[path]
+        const key = vfx.folderError !== "" ? vfx.folderError : folders === undefined ? "ui.error.account_address" : ""
+        vfx.foldersListed(JSON.stringify({ key: key, path: path, folders: key === "" ? folders : [] }))
     }
     function klappeView() {
         return JSON.stringify({ folder: vfx.klappeFolder, shots: vfx.klappeFolder === "" ? 0 : 5 })

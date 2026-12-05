@@ -80,6 +80,7 @@ qt_add_qml_module(companion
         qml/vfx/FilterListPage.qml
         qml/vfx/FilterPage.qml
         qml/vfx/FieldsModel.qml
+        qml/vfx/FolderPage.qml
         qml/vfx/HomePage.qml
         qml/vfx/ImportDialog.qml
         qml/vfx/JoinOffers.qml
