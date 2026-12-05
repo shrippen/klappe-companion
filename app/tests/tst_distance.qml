@@ -160,4 +160,32 @@ TestCase {
         verify(shown.indexOf(Texts.t("ui.unit.m")) >= 0, "the project's unit while typing: " + shown)
         verify(shown.indexOf(Texts.t("ui.unit.ft")) < 0, "not the carried one: " + shown)
     }
+
+    function test_the_same_number_typed_in_another_unit_is_saved() {
+        // A carried 8 ft in a project in m; "8" typed beside "m" means 8 m.
+        const cell = make(pair({ reach: 8, unit: "ft" }, null))
+        sent.target = cell
+        sent.clear()
+        const half = cell.children[0].children.filter(c => c.item !== undefined)[0].item
+        const field = input(half)
+
+        half.save()
+        compare(sent.count, 0, "focus in and out without typing changes nothing")
+
+        field.text = "8"
+        field.textEdited()
+        half.save()
+        compare(sent.count, 1, "typed over the carried unit")
+        compare(sent.signalArguments[0][1], 8)
+    }
+
+    function test_typing_over_infinity_shows_the_unit() {
+        const cell = make(pair({ reach: "inf", unit: "m" }, null))
+        const half = cell.children[0].children.filter(c => c.item !== undefined)[0].item
+        stage.requestActivate()
+        input(half).forceActiveFocus()
+        tryVerify(() => half.focused, 2000, "the field has the focus")
+
+        verify(texts(half).indexOf(Texts.t("ui.unit.m")) >= 0, "the unit while typing: " + texts(half))
+    }
 }

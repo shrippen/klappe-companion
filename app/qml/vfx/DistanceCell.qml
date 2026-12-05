@@ -28,13 +28,17 @@ CutButton {
     // began to type: a tap on another splat or take must not move typed text.
     property string owner: ""
     property string editOwner: ""
+    // Something was typed since the last save (not only focus in and out).
+    property bool typed: false
 
     signal commit(var value, string owner)
 
     function save() {
         saveTimer.stop()
+        const typed = cell.typed
         const owner = cell.editOwner !== "" ? cell.editOwner : cell.owner
         cell.editOwner = ""
+        cell.typed = false
         // Old text left as it was stays; emptied, it is cleared.
         if (cell.oldText !== "" && field.text === cell.oldText) {
             field.invalid = false
@@ -42,7 +46,11 @@ CutButton {
         }
         const reach = field.text.trim() === Data.INFINITE_SIGN ? Data.INFINITE : Data.toNumber(field.text)
         field.invalid = reach === undefined
-        if (reach === undefined || (reach === cell.reach && cell.oldText === "")) {
+        // The same number typed beside the project's unit is new input when the value had
+        // another unit (a carried 8 ft, "8" typed beside "m"): saved in the project's unit.
+        const sameUnit = cell.value === null || cell.value.unit === cell.projectUnit
+        const unchanged = reach === cell.reach && cell.oldText === "" && (sameUnit || !typed)
+        if (reach === undefined || unchanged) {
             return
         }
         cell.commit(reach, owner)
@@ -115,6 +123,7 @@ CutButton {
                     restoreMode: Binding.RestoreNone
                 }
                 onTextEdited: {
+                    cell.typed = true
                     if (cell.editOwner === "") {
                         cell.editOwner = cell.owner
                     }
@@ -127,7 +136,7 @@ CutButton {
                 }
             }
             Text {
-                visible: cell.unit !== "" && cell.reach !== Data.INFINITE && cell.oldText === ""
+                visible: cell.unit !== "" && (cell.focused || (cell.reach !== Data.INFINITE && cell.oldText === ""))
                 text: Texts.t("ui.unit." + cell.unit)
                 color: KanteStyle.mutedTextColor
                 font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
