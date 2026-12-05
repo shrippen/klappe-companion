@@ -44,3 +44,26 @@ impl Session {
         Ok(choices)
     }
 }
+
+/// The link of the project shown, as the page shows it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct KlappeView {
+    /// The Klappe project's folder on the account; empty without a link.
+    pub folder: String,
+    /// How many shots its copy offers; 0 before the first sync.
+    pub shots: usize,
+}
+
+impl Session {
+    /// The link of the project shown and what its copy holds.
+    pub fn klappe_view(&self) -> Result<KlappeView, ServiceError> {
+        let Some(link) = self.klappe_link()? else {
+            return Ok(KlappeView::default());
+        };
+
+        Ok(KlappeView {
+            folder: link.folder,
+            shots: self.shot_choices()?.len(),
+        })
+    }
+}

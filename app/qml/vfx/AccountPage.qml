@@ -6,24 +6,35 @@ import Companion.Bridge
 import Companion.Platform
 import "data.js" as Data
 
-// The WebDAV account for the sync with Klappe (LF-70). Address and user go to the session; the
-// password goes only to the system's keystore and, for the check, from there to the session,
-// which holds it in memory only.
+// The WebDAV account and the sync with Klappe (LF-70, E-19 to E-23). Address and user go to the
+// session; the password goes only to the system's keystore and, for the check or the sync, from
+// there to the session, which holds it in memory only.
 //
-//   check ─► Vfx.setAccount ─► typed password? ─yes─► Platform.writeSecret ─┐
-//                                              └─no──► Platform.readSecret ─┤
-//            Vfx.checkAccount(password, Platform.certificates()) ◄──────────┘
-//            ◄─ Vfx.accountChecked(key): "" connected, else the failure's text
+//   check / sync ─► Vfx.setAccount ─► typed password? ─yes─► Platform.writeSecret ─┐
+//   (sync: also Vfx.linkKlappe)                      └─no──► Platform.readSecret ─┤
+//   Vfx.checkAccount / Vfx.syncKlappe(password, Platform.certificates()) ◄────────┘
+//   ◄─ Vfx.accountChecked(key) / Vfx.klappeSynced({key, report})
 VfxPage {
     id: page
 
     property var view: ({ url: "", user: "", secret_key: "" })
+    property var klappe: ({ folder: "", shots: 0 })
     // The keystore entry of the password, as the session names it for the saved address and user.
     property string secretKey: ""
     // The answer of the last check: "" none yet, "checking", "ok", or the key of a failure.
     property string result: ""
     // The typed password between handing it to the keystore and the check; then emptied.
     property string typed: ""
+    // What the password is wanted for: "check" or "sync".
+    property string action: ""
+    // The answer of the last sync: "" none yet, "syncing", "ok", or the key of a failure.
+    property string synced: ""
+    // What the last sync found: {devices, refused, klappe, upload}; null before.
+    property var report: null
+    // One at a time: a second start would answer the first one's password. A sync started on
+    // an earlier page still runs in the bridge (`Vfx.syncing`), which refuses a second one.
+    readonly property bool busy: page.result === "checking" || page.synced === "syncing"
+        || Vfx.syncing
 
     title: Texts.t("ui.account")
 
@@ -32,20 +43,51 @@ VfxPage {
         address.text = page.view.url
         user.text = page.view.user
         password.text = ""
-        page.result = ""
+        // A typed folder stays until the link changes: saving the account reloads the page.
+        const before = page.klappe.folder
+        page.klappe = Data.parse(Vfx.klappeView()) ?? page.klappe
+        if (page.klappe.folder !== before || folder.text === "") {
+            folder.text = page.klappe.folder
+        }
     }
 
     // The typed password is taken first: saving the account counts as a change, and the reload
     // that follows empties the field.
     function check() {
-        const typed = password.text
-        if (!Vfx.setAccount(address.text, user.text)) {
-            page.result = Vfx.error
+        page.withPassword("check", "")
+    }
+
+    // The folder is saved as the open project's link before the sync starts.
+    function sync() {
+        page.withPassword("sync", folder.text)
+    }
+
+    function withPassword(action, link) {
+        if (page.busy) {
             return
         }
-        // Read again here: the entry belongs to the address and user just saved.
-        page.secretKey = (Data.parse(Vfx.accountView()) ?? page.view).secret_key
-        page.result = "checking"
+        const typed = password.text
+        const answer = action === "check" ? "result" : "synced"
+        if (action === "sync") {
+            page.report = null
+        }
+        if (!Vfx.setAccount(address.text, user.text)) {
+            page[answer] = Vfx.error
+            return
+        }
+        // Read again here: the entry belongs to the address and user just saved. Another
+        // account was never checked: the old answer goes, also if the link below fails.
+        const key = (Data.parse(Vfx.accountView()) ?? page.view).secret_key
+        if (key !== page.secretKey) {
+            page.result = ""
+        }
+        page.secretKey = key
+        if (link !== "" && !Vfx.linkKlappe(link)) {
+            page[answer] = Vfx.error
+            return
+        }
+        page.action = action
+        page[answer] = action === "check" ? "checking" : "syncing"
         password.text = ""
         if (typed !== "") {
             page.typed = typed
@@ -56,7 +98,39 @@ VfxPage {
     }
 
     function connectWith(secret) {
+        if (page.action === "sync") {
+            Vfx.syncKlappe(secret, Platform.certificates())
+            return
+        }
         Vfx.checkAccount(secret, Platform.certificates())
+    }
+
+    // A keystore failure ends what waited for the password.
+    function keystoreFailed(key) {
+        if (page.action === "sync") {
+            page.synced = key
+            return
+        }
+        page.result = key
+    }
+
+    // The failure, if any, then what the sync read: "Abgeglichen. Daten anderer Geräte: 2."
+    // and what was left alone. A failed upload still read and saved the others' data.
+    function syncText() {
+        if (page.synced === "syncing" || Vfx.syncing) {
+            return Texts.t("ui.klappe.syncing")
+        }
+        let lines = page.synced === "ok" ? [] : [Texts.t(page.synced)]
+        if (page.report) {
+            lines.push(Data.fill(Texts.t("ui.klappe.synced"), [page.report.devices]))
+            if (page.report.klappe !== "") {
+                lines.push(Texts.t(page.report.klappe))
+            }
+            if (page.report.refused.length > 0) {
+                lines.push(Data.fill(Texts.t("ui.klappe.refused"), [page.report.refused.join(", ")]))
+            }
+        }
+        return lines.join("\n")
     }
 
     Connections {
@@ -69,7 +143,7 @@ VfxPage {
             const secret = page.typed
             page.typed = ""
             if (status !== Platform.SecretStatus.Ok) {
-                page.result = "ui.account.keystore"
+                page.keystoreFailed("ui.account.keystore")
                 return
             }
             page.connectWith(secret)
@@ -80,11 +154,11 @@ VfxPage {
                 return
             }
             if (status === Platform.SecretStatus.Missing) {
-                page.result = "ui.account.no_password"
+                page.keystoreFailed("ui.account.no_password")
                 return
             }
             if (status !== Platform.SecretStatus.Ok) {
-                page.result = "ui.account.keystore"
+                page.keystoreFailed("ui.account.keystore")
                 return
             }
             page.connectWith(secret)
@@ -96,6 +170,13 @@ VfxPage {
 
         function onAccountChecked(key) {
             page.result = key === "" ? "ok" : key
+        }
+
+        function onKlappeSynced(answer) {
+            const parsed = Data.parse(answer) ?? { key: "ui.error.server", report: null }
+            page.report = parsed.report
+            page.synced = parsed.key === "" ? "ok" : parsed.key
+            page.klappe = Data.parse(Vfx.klappeView()) ?? page.klappe
         }
     }
 
@@ -151,7 +232,7 @@ VfxPage {
                 Layout.fillWidth: true
                 size: KanteButton.Size.Large
                 emphasis: KanteButton.Emphasis.Primary
-                enabled: page.result !== "checking"
+                enabled: !page.busy
                 text: Texts.t("ui.account.check")
                 onClicked: page.check()
             }
@@ -163,6 +244,53 @@ VfxPage {
                     : Texts.t(page.result)
                 color: page.result === "ok" ? KanteStyle.positiveTextColor
                     : page.result === "checking" ? KanteStyle.mutedTextColor
+                    : KanteStyle.negativeTextColor
+                wrapMode: Text.Wrap
+            }
+        }
+
+        SectionCard {
+            title: Texts.t("ui.klappe")
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: Texts.t("ui.klappe.hint")
+                color: KanteStyle.mutedTextColor
+                wrapMode: Text.Wrap
+            }
+            QQC2.Label {
+                text: Texts.t("ui.klappe.folder")
+                color: KanteStyle.mutedTextColor
+                font: KanteStyle.labelFont()
+            }
+            KanteTextField {
+                id: folder
+
+                Layout.fillWidth: true
+                inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
+                placeholderText: Texts.t("ui.klappe.folder_hint")
+            }
+            QQC2.Label {
+                visible: page.klappe.folder !== ""
+                Layout.fillWidth: true
+                text: Data.fill(Texts.t("ui.klappe.shots"), [page.klappe.shots])
+                color: KanteStyle.mutedTextColor
+                wrapMode: Text.Wrap
+            }
+            KanteButton {
+                Layout.fillWidth: true
+                size: KanteButton.Size.Large
+                emphasis: KanteButton.Emphasis.Primary
+                enabled: !page.busy && folder.text.trim() !== ""
+                text: Texts.t("ui.klappe.sync")
+                onClicked: page.sync()
+            }
+            QQC2.Label {
+                visible: page.synced !== "" || Vfx.syncing
+                Layout.fillWidth: true
+                text: page.syncText()
+                color: page.synced === "syncing" || Vfx.syncing ? KanteStyle.mutedTextColor
+                    : page.synced === "ok" ? KanteStyle.positiveTextColor
                     : KanteStyle.negativeTextColor
                 wrapMode: Text.Wrap
             }

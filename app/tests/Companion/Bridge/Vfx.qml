@@ -18,11 +18,22 @@ QtObject {
     signal failed(string key)
     signal removed(string projectId, string kind, string key)
     signal accountChecked(string key)
+    signal klappeSynced(string answer)
 
     // The account page: what it saved and what it handed to the check.
     property var account: ({ url: "", user: "" })
     property string checkedPassword: ""
     property string checkedCertificates: ""
+    // The sync: the link, the password it got, and the answer it gives.
+    property string klappeFolder: ""
+    // Linking fails, as without an open project.
+    property bool linkRefused: false
+    // A sync is running, started on this page or an earlier one.
+    property bool syncing: false
+    property string syncedPassword: ""
+    property string syncAnswer: JSON.stringify({
+        key: "", report: { devices: 1, refused: [], klappe: "", upload: true }
+    })
 
     // A day without takes: the take view of StartPage has its head, empty state and tabs.
     property string dayListJson: "[]"
@@ -62,6 +73,11 @@ QtObject {
         return JSON.stringify({ url: a.url, user: a.user, secret_key: "webdav " + a.user + " " + a.url })
     }
     function setAccount(url, user) {
+        // As the session: a plain http address is refused.
+        if (url.startsWith("http://")) {
+            vfx.error = "ui.error.account_address"
+            return false
+        }
         vfx.account = { url: url, user: user }
         // Like every saved change of the real bridge: the pages read their views again.
         vfx.revision++
@@ -71,6 +87,25 @@ QtObject {
         vfx.checkedPassword = password
         vfx.checkedCertificates = certificates
         vfx.accountChecked("")
+    }
+    function klappeView() {
+        return JSON.stringify({ folder: vfx.klappeFolder, shots: vfx.klappeFolder === "" ? 0 : 5 })
+    }
+    function linkKlappe(folder) {
+        if (vfx.linkRefused) {
+            vfx.error = "ui.error.gone"
+            return false
+        }
+        vfx.klappeFolder = folder.trim()
+        vfx.revision++
+        return true
+    }
+    // An empty `syncAnswer` holds the answer back: the sync is still running.
+    function syncKlappe(password, certificates) {
+        vfx.syncedPassword = password
+        if (vfx.syncAnswer !== "") {
+            vfx.klappeSynced(vfx.syncAnswer)
+        }
     }
 
     // As in Rust: the session switches the catalogue before `language` changes (the tests).

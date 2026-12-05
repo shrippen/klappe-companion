@@ -143,8 +143,10 @@ A change that needs more places than listed is a finding for the audit.
 - The names of the standard fields, choices and kinds are still in `services/src/i18n`.
 - `take.yaml` is still schema 2: without `shot` (LF-73) and `splat` (LF-17), and focus as text
   (LF-14, LF-18). The take time already has whole seconds (LF-13).
-- The page hands the password to the bridge for each account check, not at start; the session
-  keeps it for no longer than the check.
-- There is no sync yet: the account can be saved and checked, a project can be linked to a
-  Klappe project and its copy fetched and read (the shots), but no page offers it, the device
-  files in `unterwegs/` are neither read nor written, and a take does not name its shot.
+- The page hands the password to the bridge for each account check and each sync, not at
+  start; the session keeps it for no longer than that call.
+- The sync runs only by hand, on the account page, not at start; the folder of the Klappe
+  project is typed, not picked from the account; a take does not name its shot yet.
+- The sync is not one call of the session: the bridge runs its steps (`fetch_sync` on a
+  thread, `take_sync` on the Qt thread, `put_sync` on a thread) and decides when the pages read
+  again; the account check likewise needs `connect` and `check`.

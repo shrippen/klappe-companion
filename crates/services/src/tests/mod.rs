@@ -19,6 +19,7 @@ mod klappe;
 mod pages;
 mod projects;
 mod session;
+mod sync;
 mod transfer;
 mod trash;
 mod views;
