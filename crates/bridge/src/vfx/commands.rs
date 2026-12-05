@@ -192,11 +192,12 @@ impl Vfx {
         scan_gap_h: f64,
         day_start: &QString,
         day_end: &QString,
+        focus_unit: &QString,
     ) -> bool {
         self.alter(|s| {
             let (start, end) = (day_start.to_string(), day_end.to_string());
 
-            Ok(s.set_settings(scan_gap_h, &start, &end)?)
+            Ok(s.set_settings(scan_gap_h, &start, &end, &focus_unit.to_string())?)
         })
     }
 

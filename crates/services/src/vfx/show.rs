@@ -3,7 +3,7 @@
 use klappe_datenblatt::Value as CoreValue;
 use klappe_datenblatt::{
     default_date, Date, EntityKind, Field, FieldId, Gap, GapKind, Kind, Label, Level, Slate, Stamp,
-    Target, Values,
+    Target, Unit, Values,
 };
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -108,6 +108,8 @@ impl Session {
                     .collect();
             }
             Kind::Filter => view.filters = self.filter_list(),
+            // The unit of new input; a value shows its own.
+            Kind::Distance => view.unit = Some(unit_name(self.sheet().settings.v.focus_unit)),
             _ => {}
         }
 
@@ -515,10 +517,11 @@ impl Session {
         }
     }
 
-    /// Every kind as a choice: `check` with "Haken", ...
+    /// Every kind a field of one's own may have, as a choice: `check` with "Haken", ...
     fn kind_choices(&self) -> Vec<OptionView> {
         Kind::ALL
             .iter()
+            .filter(|k| k.for_own_fields())
             .map(|k| OptionView {
                 value: k.name().to_string(),
                 text: self.text(k.key()).to_string(),
@@ -640,6 +643,15 @@ impl Session {
             scan_gap_h: sheet.settings.v.scan_gap_h,
             day_start: sheet.settings.v.day_start.strftime(TIME_FORMAT).to_string(),
             day_end: sheet.settings.v.day_end.strftime(TIME_FORMAT).to_string(),
+            focus_unit: unit_name(sheet.settings.v.focus_unit),
         }
     }
+}
+
+/// `m`, `ft`: a unit as stored.
+pub(super) fn unit_name(unit: Unit) -> String {
+    serde_json::to_value(unit)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_default()
 }

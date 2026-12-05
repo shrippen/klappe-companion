@@ -3,9 +3,9 @@
 use jiff::tz::Offset;
 use klappe_datenblatt::{
     Added, Date, EntityKind, FieldEdit, FieldId, FilterEdit, Kind, LensEdit, Level, Now, Reg,
-    Settings, Sheet, ShotRef, Slate, SplatEdit, Stamp, Step, Time, TrashKind, VfxError,
+    Settings, Sheet, ShotRef, Slate, SplatEdit, Stamp, Step, Time, TrashKind, Unit, VfxError,
 };
-use serde_json::Value;
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::klappe::SHOT_FIELD;
@@ -19,6 +19,8 @@ const CLOCK_LEN: usize = 5;
 const NOW: &str = "now";
 /// Digits of a year.
 const YEAR_LEN: usize = 4;
+/// ∞ as a page sends it for a distance.
+const INFINITE: &str = "inf";
 
 /// A time from a page, always with its date: `now`, full ISO 8601 with offset, or
 /// `2026-12-03 21:30` / `03.12.2026 21:30` read in `offset`. A bare `21:30` is an error: nothing
@@ -82,6 +84,22 @@ fn time_value(
     }
 }
 
+/// A page's value for a distance field: a number or `inf` becomes a distance in the project's
+/// focus unit, the unit of all new input (LF-14): `2.4` -> `{reach: 2.4, unit: m}`. A value
+/// carried from the take before keeps its own unit until a number is typed over it.
+fn distance_value(sheet: &Sheet, field: &FieldId, value: Value) -> Value {
+    let is_distance = sheet
+        .template
+        .field(field)
+        .is_some_and(|f| f.kind == Kind::Distance);
+    let reach_given = value.is_number() || value.as_str() == Some(INFINITE);
+    if !is_distance || !reach_given {
+        return value;
+    }
+
+    json!({"reach": value, "unit": sheet.settings.v.focus_unit})
+}
+
 /// Writes the answers of a new setup into the take just made, each where `vfx` puts it.
 fn put_answers(
     sheet: &mut Sheet,
@@ -97,6 +115,7 @@ fn put_answers(
         let field = FieldId::new(name);
         let (kind, owner) = sheet.answer_owner(take, &field)?;
         let value = time_value(sheet, kind, owner, &field, value, now)?;
+        let value = distance_value(sheet, &field, value);
         sheet.set_value(kind, owner, &field, &value, now)?;
     }
 
@@ -303,6 +322,7 @@ impl Session {
 
         self.edit(|sheet, now| {
             let value = time_value(sheet, kind, id, &field, &value, now)?;
+            let value = distance_value(sheet, &field, value);
 
             Ok(sheet.set_value(kind, id, &field, &value, now)?)
         })
@@ -384,17 +404,25 @@ impl Session {
         self.edit(|sheet, now| Ok(sheet.rename(name, now)?))
     }
 
-    /// LF-32: the span in hours and the daylight window as `HH:MM`.
+    /// LF-32: the span in hours and the daylight window as `HH:MM`; LF-14: the unit of new
+    /// focus input, `m` or `ft`.
     pub fn set_settings(
         &mut self,
         scan_gap_h: f64,
         day_start: &str,
         day_end: &str,
+        focus_unit: &str,
     ) -> Result<(), ServiceError> {
         let settings = Settings {
             scan_gap_h,
             day_start: clock(day_start)?,
             day_end: clock(day_end)?,
+            focus_unit: serde_json::from_value::<Unit>(json!(focus_unit)).map_err(|_| {
+                ServiceError::Unknown {
+                    what: "unit",
+                    name: focus_unit.to_string(),
+                }
+            })?,
         };
         settings.validate()?;
 

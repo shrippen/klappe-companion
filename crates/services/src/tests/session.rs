@@ -190,7 +190,7 @@ fn project_and_settings_are_edited_and_saved() {
     let dir = TempDir::new().unwrap();
     let mut session = open(&dir);
 
-    session.set_settings(3.5, "05:30", "21:00").unwrap();
+    session.set_settings(3.5, "05:30", "21:00", "ft").unwrap();
     drop(session);
 
     let view = open(&dir).settings_view();
@@ -198,9 +198,10 @@ fn project_and_settings_are_edited_and_saved() {
         (
             view.scan_gap_h,
             view.day_start.as_str(),
-            view.day_end.as_str()
+            view.day_end.as_str(),
+            view.focus_unit.as_str()
         ),
-        (3.5, "05:30", "21:00")
+        (3.5, "05:30", "21:00", "ft")
     );
 }
 
@@ -210,9 +211,12 @@ fn bad_settings_change_nothing() {
     let mut session = open(&dir);
     let before = session.sheet().clone();
 
-    assert!(session.set_settings(-1.0, "06:00", "20:00").is_err());
-    assert!(session.set_settings(f64::NAN, "06:00", "20:00").is_err());
-    assert!(session.set_settings(2.0, "6 Uhr", "20:00").is_err());
+    assert!(session.set_settings(-1.0, "06:00", "20:00", "m").is_err());
+    assert!(session
+        .set_settings(f64::NAN, "06:00", "20:00", "m")
+        .is_err());
+    assert!(session.set_settings(2.0, "6 Uhr", "20:00", "m").is_err());
+    assert!(session.set_settings(2.0, "06:00", "20:00", "yd").is_err());
     assert_eq!(session.sheet(), &before);
 }
 

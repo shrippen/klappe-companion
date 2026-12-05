@@ -15,7 +15,7 @@ VfxPage {
     // The shell: it shows the saved choices (theme, language) and saves them; the session switches
     // the language.
     required property var app
-    property var view: ({ project: "", scan_gap_h: 0, day_start: "", day_end: "" })
+    property var view: ({ project: "", scan_gap_h: 0, day_start: "", day_end: "", focus_unit: "m" })
     property string backupPath: ""
     property string note: ""
 
@@ -31,7 +31,12 @@ VfxPage {
         if (span === null || !Data.validClock(from) || !Data.validClock(to)) {
             return
         }
-        Vfx.setSettings(span, from, to)
+        Vfx.setSettings(span, from, to, page.view.focus_unit)
+    }
+
+    // The unit of new focus input (LF-14); the other settings go along as they are.
+    function saveUnit(unit) {
+        Vfx.setSettings(page.view.scan_gap_h, page.view.day_start, page.view.day_end, unit)
     }
 
     // What the last import offers to join (LF-05).
@@ -101,6 +106,20 @@ VfxPage {
                     Layout.fillWidth: true
                     row: ({ label: Texts.t("ui.project.day_end"), value: page.view.day_end })
                     onCommit: value => page.saveWindow(undefined, page.view.day_start, value ?? "")
+                }
+            }
+            ChoiceCell {
+                Layout.fillWidth: true
+                row: ({
+                    label: Texts.t("ui.project.focus_unit"),
+                    value: page.view.focus_unit,
+                    kind: { options: [{ value: "m", text: Texts.t("ui.unit.m") }, { value: "ft", text: Texts.t("ui.unit.ft") }] }
+                })
+                // A tap on the chosen unit keeps it: a project always has one.
+                onCommit: value => {
+                    if (value) {
+                        page.saveUnit(value)
+                    }
                 }
             }
             KanteButton {
