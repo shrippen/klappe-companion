@@ -157,6 +157,21 @@ fn folders_are_the_subfolders_by_name() {
 }
 
 #[test]
+fn folders_sort_as_a_reader_reads_names() {
+    use companion_remote::EntryKind::Folder;
+    let entries = vec![
+        entry("Zeug", Folder),
+        entry("archiv", Folder),
+        entry("Übungen", Folder),
+    ];
+
+    let folders = crate::account::folders_of("", Some(entries)).unwrap();
+
+    let names: Vec<&str> = folders.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(names, ["archiv", "Übungen", "Zeug"]);
+}
+
+#[test]
 fn folder_at_the_root_has_a_plain_path() {
     use companion_remote::EntryKind::Folder;
 

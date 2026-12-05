@@ -157,7 +157,6 @@ TestCase {
         compare(account.result, "")
     }
 
-    // The text fields below `item`, in the order shown.
     // PR-Agent (#66): a second tap while the keystore still writes opens no second picker.
     function test_a_second_tap_while_saving_opens_one_picker() {
         Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
@@ -176,6 +175,7 @@ TestCase {
         compare(win.pageStack.depth, 3, "one picker")
     }
 
+    // The text fields below `item`, in the order shown.
     function collect(item, out) {
         for (let i = 0; i < item.children.length; i++) {
             const child = item.children[i]

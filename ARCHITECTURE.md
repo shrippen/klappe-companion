@@ -145,12 +145,10 @@ A change that needs more places than listed is a finding for the audit.
 - The password goes to the bridge for each account check, folder listing and sync (also the
   one at start), not once at start for the session to hold; the session keeps it for no longer than
   that call.
-- The sync runs at start and by hand; the folder of the Klappe project is picked from the
-  account (`FolderPage`) or typed.
 - The sync is not one call of the session: the bridge runs its steps (`sync_job` and
   `connect` on the Qt thread, `fetch_sync` on a thread, `take_sync` on the Qt thread, `put_sync`
   on a thread), lets one sync run at a time and decides when the pages read again; the account
-  check likewise needs `connect` and `check`.
+  check and the folder listing likewise need `connect` and then `check` or `folders`.
 - Settings, account, trash and safety copy (their pages) are in `app/qml/vfx/`, though they
   belong to the shell; whether project, link, sync, trash and safety copy are shell or VFX is
   not decided.

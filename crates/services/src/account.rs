@@ -151,6 +151,21 @@ pub(crate) fn folders_of(
             name: e.name,
         })
         .collect();
-    folders.sort_by(|a, b| a.name.cmp(&b.name));
+    folders.sort_by_key(|f| reading_key(&f.name));
     Ok(folders)
+}
+
+/// How a reader orders names: case aside, an umlaut with its vowel (`Übungen` beside `Uhr`,
+/// not after `Zeug`), `ß` as `ss`.
+fn reading_key(name: &str) -> String {
+    name.to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'ä' => "a".to_string(),
+            'ö' => "o".to_string(),
+            'ü' => "u".to_string(),
+            'ß' => "ss".to_string(),
+            other => other.to_string(),
+        })
+        .collect()
 }
