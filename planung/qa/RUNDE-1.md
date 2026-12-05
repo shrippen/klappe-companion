@@ -52,8 +52,8 @@ das erste Objektiv, das sie mitten im Take anlegen musste. Am meisten verunsiche
 | Getan / Gesehen / Erwartet | „Noch kein Objektiv ›“, „+ Objektiv“, Name „32 mm“, Brennweite getrennt eingeben, in der Liste antippen öffnet wieder die Bearbeitung, zweimal zurück, Chip „32 MM“ antippen: neun Schritte. Brennweite blieb trotz Name „32 mm“ leer. Erwartet: anlegen, damit gewählt, zurück im Take. |
 | Beleg | shot-010 bis shot-027 |
 | Nachgeprüft | ja (Bilder) |
-| Einordnung | vorhanden, aber umständlich (LF-44). Vorschlag: ein aus dem Take angelegtes Objektiv ist gleich gewählt, und die Brennweite wird aus einem Namen wie „32 mm“ vorbelegt. |
-| Status | offen (Vorschlag) |
+| Einordnung | vorhanden, aber umständlich (LF-44). |
+| Status | behoben in diesem PR: „+ Objektiv“ am Take fragt den Namen, legt an und wählt (drei Schritte). Offen als Vorschlag: Brennweite aus einem Namen wie „32 mm“ vorbelegen. |
 
 ### Q1-03 „(DT05)“ in der Frage nach dem ersten Drehtag
 | Feld | Inhalt |
@@ -101,7 +101,7 @@ das erste Objektiv, das sie mitten im Take anlegen musste. Am meisten verunsiche
 | Beleg | shot-066 |
 | Nachgeprüft | ja (Bild; `YesNoCell.qml`: „Nein“ gewählt nur in `tint2Color`) |
 | Einordnung | Ja und Nein werden gewählt gleich deutlich gezeigt wie eine gewählte Auswahl. |
-| Status | in Arbeit |
+| Status | behoben in diesem PR |
 
 ### Q1-07 Fokusfelder ohne Einheit
 | Feld | Inhalt |
