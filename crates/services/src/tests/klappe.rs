@@ -423,3 +423,25 @@ fn typed_shot_goes_with_the_first_take() {
         })
     );
 }
+
+#[test]
+fn take_shows_only_the_stored_shot_not_the_proposal() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, take) = shot_take(&dir);
+
+    session.set_shot(take, "").unwrap();
+
+    let row = session.take_view(take).unwrap().shot.unwrap();
+    assert_eq!(row.value, None, "a cleared shot shows empty");
+}
+
+#[test]
+fn take_view_survives_an_unreadable_link_file() {
+    let dir = TempDir::new().unwrap();
+    let (session, take) = shot_take(&dir);
+    std::fs::write(dir.path().join("data/klappe.yaml"), "projects: [kaputt\n").unwrap();
+
+    let view = session.take_view(take).unwrap();
+
+    assert!(view.shot.is_none());
+}

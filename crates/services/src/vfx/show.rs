@@ -357,27 +357,34 @@ impl Session {
     }
 
     /// The row that asks the shot of a setup (LF-73): the shots of the scene `picture`
-    /// as suggestions; none without a Klappe link. The value is the setup's choice, else the
-    /// shot numbered `<picture>.<setup>` if the plan has it. `take` is a take of the setup.
+    /// as suggestions; none without a Klappe link. With `take` (a take of the setup) the value
+    /// is the setup's choice; without, the shot numbered `<picture>.<setup>` if the plan has it.
     pub fn shot_row(
         &self,
         picture: &str,
         setup: &str,
         take: Option<Uuid>,
     ) -> Result<Option<FieldRow>, ServiceError> {
-        if self.klappe_link()?.is_none() {
-            return Ok(None);
+        // An unreadable link reads as none: recording never waits for Klappe.
+        match self.klappe_link() {
+            Ok(Some(_)) => {}
+            Ok(None) => return Ok(None),
+            Err(e) => {
+                eprintln!("Klappe link unreadable: {e}");
+                return Ok(None);
+            }
         }
 
         let shots = self.scene_shots(picture);
         let proposed = format!("{picture}.{setup}");
-        let chosen = match take {
-            Some(take) => self.sheet().answers_of(self.sheet().take(take)?),
-            None => None,
-        }
-        .and_then(|answers| answers.shot.v.as_ref());
-        let value = match chosen {
-            Some(shot) => Some(shot.number.clone()),
+        // A take shows what is stored; only a setup not yet made shows the proposal.
+        let value = match take {
+            Some(take) => {
+                let answers = self.sheet().answers_of(self.sheet().take(take)?);
+                answers
+                    .and_then(|a| a.shot.v.as_ref())
+                    .map(|s| s.number.clone())
+            }
             None => shots
                 .iter()
                 .find(|s| s.number == proposed)
