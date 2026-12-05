@@ -4,6 +4,9 @@ use core::pin::Pin;
 
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
+use serde_json::json;
+
+use companion_services::FolderEntry;
 
 use super::call::{Call, NOT_OPEN_KEY};
 use super::qobject::Vfx;
@@ -58,4 +61,48 @@ impl Vfx {
             let _ = qt.queue(move |vfx| vfx.account_checked(QString::from(key)));
         });
     }
+}
+
+impl Vfx {
+    /// Like `check_account`, but lists the subfolders of `path`; answers with `foldersListed`.
+    pub(super) fn list_folders(
+        mut self: Pin<&mut Self>,
+        password: &QString,
+        certificates: &QString,
+        path: &QString,
+    ) {
+        let path = path.to_string();
+        let connected = match self.rust().session.as_ref() {
+            Some(session) => session
+                .connect(&password.to_string(), certificates.to_string().as_bytes())
+                .map_err(|e| e.key()),
+            None => Err(NOT_OPEN_KEY),
+        };
+        let connection = match connected {
+            Ok(connection) => connection,
+            Err(key) => {
+                self.as_mut()
+                    .folders_listed(folders_answer(key, &path, &[]));
+                return;
+            }
+        };
+
+        let qt = self.qt_thread();
+        std::thread::spawn(move || {
+            let answer = match connection.folders(&path) {
+                Ok(folders) => folders_answer("", &path, &folders),
+                Err(e) => {
+                    eprintln!("listing folders failed: {e}");
+                    folders_answer(e.key(), &path, &[])
+                }
+            };
+            // Fails only when the object is gone, and then nobody waits for the answer.
+            let _ = qt.queue(move |vfx| vfx.folders_listed(answer));
+        });
+    }
+}
+
+fn folders_answer(key: &str, path: &str, folders: &[FolderEntry]) -> QString {
+    let answer = json!({ "key": key, "path": path, "folders": folders });
+    QString::from(answer.to_string().as_str())
 }

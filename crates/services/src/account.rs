@@ -7,7 +7,7 @@
 //!                                    (konto.yaml)        (runs beside the pages)
 //! ```
 
-use companion_remote::{Client, RemoteError};
+use companion_remote::{Client, Entry, EntryKind, RemoteError};
 use serde::{Deserialize, Serialize};
 
 use crate::error::ServiceError;
@@ -16,6 +16,8 @@ use crate::session::Session;
 /// Name of the account's document in the data folder.
 const DOC: &str = "konto";
 const HTTPS: &str = "https://";
+/// A Klappe project is a folder named `<name>.klappe` (Klappe's `FORMAT.md`).
+const PROJECT_SUFFIX: &str = ".klappe";
 
 /// Where and as whom the device logs in. Empty fields: no account yet.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -34,6 +36,16 @@ pub struct AccountView {
     /// Bound to address and user: a changed address finds no password, so a kept one never
     /// goes to another server.
     pub secret_key: String,
+}
+
+/// A subfolder of the account as the folder picker shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FolderEntry {
+    pub name: String,
+    /// Relative to the account, `/`-separated: what the Klappe link takes.
+    pub path: String,
+    /// A Klappe project (`<name>.klappe`), to be picked rather than opened.
+    pub project: bool,
 }
 
 /// A connection to the account, ready to use on another thread: it holds no session.
@@ -110,4 +122,35 @@ impl Connection {
             None => Err(ServiceError::NoFolder),
         }
     }
+
+    /// The subfolders of `path` (relative to the account, empty for its root), by name.
+    pub fn folders(&self, path: &str) -> Result<Vec<FolderEntry>, ServiceError> {
+        let listed = self.client.list(path.trim_matches('/'))?;
+        folders_of(path, listed)
+    }
+}
+
+/// The subfolders among the `listed` entries of the folder `parent`, by name; `None`: the
+/// server has no such folder.
+pub(crate) fn folders_of(
+    parent: &str,
+    listed: Option<Vec<Entry>>,
+) -> Result<Vec<FolderEntry>, ServiceError> {
+    let entries = listed.ok_or(ServiceError::NoFolder)?;
+    let parent = parent.trim_matches('/');
+    let mut folders: Vec<FolderEntry> = entries
+        .into_iter()
+        .filter(|e| e.kind == EntryKind::Folder)
+        .map(|e| FolderEntry {
+            path: if parent.is_empty() {
+                e.name.clone()
+            } else {
+                format!("{parent}/{}", e.name)
+            },
+            project: e.name.ends_with(PROJECT_SUFFIX),
+            name: e.name,
+        })
+        .collect();
+    folders.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(folders)
 }

@@ -336,6 +336,23 @@ pub(crate) mod qobject {
         #[cxx_name = "accountChecked"]
         fn account_checked(self: Pin<&mut Vfx>, key: QString);
 
+        /// Lists the subfolders of `path` in the account beside the pages; `foldersListed`
+        /// brings the answer.
+        #[qinvokable]
+        #[cxx_name = "listFolders"]
+        fn list_folders(
+            self: Pin<&mut Vfx>,
+            password: &QString,
+            certificates: &QString,
+            path: &QString,
+        );
+
+        /// The listing ended: JSON `{key, path, folders: [{name, path, project}]}`; `key` is
+        /// empty when it worked, else the key of the failure's text.
+        #[qsignal]
+        #[cxx_name = "foldersListed"]
+        fn folders_listed(self: Pin<&mut Vfx>, answer: QString);
+
         // The link to a Klappe project and the sync with it (E-19 to E-23).
         /// `{folder, shots}` of the project shown; `folder` empty without a link.
         #[qinvokable]

@@ -1,0 +1,146 @@
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import Kante
+import Companion.Bridge
+import Companion.Platform
+import "data.js" as Data
+import "../shell"
+
+// Picks the folder of the Klappe project on the server: the subfolders of the current folder,
+// "up", and a tap on a project (`<name>.klappe`, as the session says) hands its path back. The
+// password comes from the keystore for each listing and is never kept.
+//
+//   open(path) ─► Platform.readSecret ─► Vfx.listFolders(secret, certificates, path)
+//   ◄─ Vfx.foldersListed({key, path, folders})      project tapped ─► choose(path), back
+VfxPage {
+    id: page
+
+    // The keystore entry of the account's password (`Vfx.accountView().secret_key`).
+    property string secretKey: ""
+    // Called with the path of the project that was picked.
+    property var choose: null
+    // The folder shown, relative to the account; empty is the root.
+    property string path: ""
+    property var folders: []
+    // "loading", "ok", or the key of a failure.
+    property string state_: "loading"
+    // A password was asked of the keystore and has not come yet.
+    property bool waiting: false
+
+    title: Texts.t("ui.folder.title")
+
+    onReload: {
+        if (page.state_ === "loading" && !page.waiting) {
+            page.open(page.path)
+        }
+    }
+
+    function open(path) {
+        page.path = path
+        page.folders = []
+        page.state_ = "loading"
+        page.waiting = true
+        Platform.readSecret(page.secretKey)
+    }
+
+    function parentOf(path) {
+        const cut = path.lastIndexOf("/")
+        return cut < 0 ? "" : path.substring(0, cut)
+    }
+
+    function tap(folder) {
+        if (!folder.project) {
+            page.open(folder.path)
+            return
+        }
+        if (page.choose) {
+            page.choose(folder.path)
+        }
+        page.leave()
+    }
+
+    Connections {
+        target: Platform
+
+        function onSecretRead(key, status, secret) {
+            if (!page.waiting || key !== page.secretKey) {
+                return
+            }
+            page.waiting = false
+            if (status === Platform.SecretStatus.Missing) {
+                page.state_ = "ui.account.no_password"
+                return
+            }
+            if (status !== Platform.SecretStatus.Ok) {
+                page.state_ = "ui.account.keystore"
+                return
+            }
+            Vfx.listFolders(secret, Platform.certificates(), page.path)
+        }
+    }
+
+    Connections {
+        target: Vfx
+
+        function onFoldersListed(answer) {
+            const parsed = Data.parse(answer)
+            // An answer for a folder left meanwhile is not shown.
+            if (parsed === null || parsed.path !== page.path) {
+                return
+            }
+            page.folders = parsed.folders
+            page.state_ = parsed.key === "" ? "ok" : parsed.key
+        }
+    }
+
+    ColumnLayout {
+        spacing: KanteStyle.unit(8)
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            text: Data.fill(Texts.t("ui.folder.here"), ["/" + page.path])
+            color: KanteStyle.mutedTextColor
+            wrapMode: Text.Wrap
+        }
+        KanteButton {
+            visible: page.path !== ""
+            Layout.fillWidth: true
+            size: KanteButton.Size.Large
+            text: "‹ " + Texts.t("ui.folder.up")
+            onClicked: page.open(page.parentOf(page.path))
+        }
+        QQC2.Label {
+            visible: page.state_ === "loading"
+            Layout.fillWidth: true
+            text: Texts.t("ui.folder.loading")
+            color: KanteStyle.mutedTextColor
+        }
+        QQC2.Label {
+            visible: page.state_ !== "loading" && page.state_ !== "ok"
+            Layout.fillWidth: true
+            text: Texts.t(page.state_)
+            color: KanteStyle.negativeTextColor
+            wrapMode: Text.Wrap
+        }
+        QQC2.Label {
+            visible: page.state_ === "ok" && page.folders.length === 0
+            Layout.fillWidth: true
+            text: Texts.t("ui.folder.none")
+            color: KanteStyle.mutedTextColor
+        }
+        Repeater {
+            model: page.folders
+
+            KanteButton {
+                required property var modelData
+
+                Layout.fillWidth: true
+                size: KanteButton.Size.Large
+                emphasis: modelData.project ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Normal
+                text: modelData.project ? modelData.name : modelData.name + " ›"
+                onClicked: page.tap(modelData)
+            }
+        }
+    }
+}
