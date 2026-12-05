@@ -13,6 +13,9 @@ QtObject {
     readonly property bool canShare: false
     readonly property string language: "de"
     property var secrets: ({})
+    // Holds the keystore's answers until `answer()`, as a slow keystore on a phone does.
+    property bool slow: false
+    property var pending: []
 
     signal secretRead(string key, int status, string secret)
     signal secretWritten(string key, int status)
@@ -20,12 +23,26 @@ QtObject {
     function certificates() { return "PEM" }
 
     function readSecret(key) {
+        if (platform.slow) {
+            platform.pending.push(key)
+            return
+        }
         const kept = platform.secrets[key]
         if (kept === undefined) {
             platform.secretRead(key, Platform.SecretStatus.Missing, "")
             return
         }
         platform.secretRead(key, Platform.SecretStatus.Ok, kept)
+    }
+
+    // Gives the held answers.
+    function answer() {
+        const keys = platform.pending
+        platform.pending = []
+        platform.slow = false
+        for (const key of keys) {
+            platform.readSecret(key)
+        }
     }
 
     function writeSecret(key, secret) {

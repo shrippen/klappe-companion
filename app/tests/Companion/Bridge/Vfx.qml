@@ -80,6 +80,9 @@ QtObject {
         const a = vfx.account
         return JSON.stringify({ url: a.url, user: a.user, secret_key: "webdav " + a.user + " " + a.url })
     }
+    // The key of the password a sync at start needs; empty: none is due.
+    property string startKey: ""
+    function startSyncKey() { return vfx.startKey }
     function setAccount(url, user) {
         // As the session: a plain http address is refused.
         if (url.startsWith("http://")) {

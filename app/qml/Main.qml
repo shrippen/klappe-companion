@@ -122,8 +122,62 @@ Kirigami.ApplicationWindow {
     // Pages carry their own scopes: the window does not watch every item of a new page (NF-08).
     KanteWindowScope { window: root; shallow: true }
 
+    // The sync at start: the password's keystore name while the read is out; empty otherwise.
+    // Once per start of the app. The page's own sync answers on its own account page.
+    property string startKey: ""
+    property bool startSynced: false
+    // The sync at start runs: only its failure is told here, the account page tells its own.
+    property bool startSyncing: false
+
+    function syncAtStart() {
+        if (root.startSynced || !Vfx.ready || Vfx.syncing) {
+            return
+        }
+        root.startSynced = true
+        const key = Vfx.startSyncKey()
+        if (key === "") {
+            return
+        }
+        root.startKey = key
+        Platform.readSecret(key)
+    }
+
+    Connections {
+        target: Platform
+        function onSecretRead(key, status, secret) {
+            if (root.startKey === "" || key !== root.startKey) {
+                return
+            }
+            root.startKey = ""
+            if (status !== Platform.SecretStatus.Ok) {
+                console.warn("Sync at start: no password from the keystore, status", status)
+                return
+            }
+            // A sync started by hand while the keystore answered runs already.
+            if (Vfx.syncing) {
+                return
+            }
+            root.startSyncing = true
+            Vfx.syncKlappe(secret, Platform.certificates())
+        }
+    }
+
     Connections {
         target: Vfx
+        function onReadyChanged() {
+            root.syncAtStart()
+        }
+        // A failed sync at start tells; a good one is silent, the pages read again.
+        function onKlappeSynced(answer) {
+            if (!root.startSyncing) {
+                return
+            }
+            root.startSyncing = false
+            const key = Data.parse(answer)?.key ?? ""
+            if (key !== "") {
+                root.showPassiveNotification(Texts.t(key))
+            }
+        }
         // Every failed command, also the same one again: the message shows once more.
         function onFailed(key) {
             root.errorSeen = false
@@ -227,5 +281,6 @@ Kirigami.ApplicationWindow {
     Component.onCompleted: {
         Vfx.open(Platform.dataDir, Platform.outboxDir, Platform.language)
         root.loadPrefs()
+        root.syncAtStart()
     }
 }

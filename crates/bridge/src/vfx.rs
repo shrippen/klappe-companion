@@ -318,6 +318,10 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "accountView"]
         fn account_view(self: Pin<&mut Vfx>) -> QString;
+        /// The keystore name of the password when a sync is due at start; empty for none.
+        #[qinvokable]
+        #[cxx_name = "startSyncKey"]
+        fn start_sync_key(self: Pin<&mut Vfx>) -> QString;
         #[qinvokable]
         #[cxx_name = "setAccount"]
         fn set_account(self: Pin<&mut Vfx>, url: &QString, user: &QString) -> bool;

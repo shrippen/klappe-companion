@@ -98,3 +98,35 @@ fn remote_failures_have_their_texts() {
         assert_eq!(error.key(), key, "{error}");
     }
 }
+
+#[test]
+fn no_start_sync_without_account() {
+    let dir = TempDir::new().unwrap();
+    let session = super::klappe::linked(&dir);
+
+    assert_eq!(session.start_sync_key().unwrap(), None);
+}
+
+#[test]
+fn no_start_sync_without_link() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    session
+        .set_account("https://cloud.example/dav/", "anna")
+        .unwrap();
+
+    assert_eq!(session.start_sync_key().unwrap(), None);
+}
+
+#[test]
+fn start_sync_names_the_password_of_the_account() {
+    let dir = TempDir::new().unwrap();
+    let mut session = super::klappe::linked(&dir);
+    session
+        .set_account("https://cloud.example/dav/", "anna")
+        .unwrap();
+
+    let key = session.start_sync_key().unwrap();
+
+    assert_eq!(key, Some(session.account_view().unwrap().secret_key));
+}
