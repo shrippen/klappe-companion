@@ -93,6 +93,7 @@ qt_add_qml_module(companion
         qml/vfx/OpenPane.qml
         qml/vfx/PairCell.qml
         qml/vfx/ProjectPage.qml
+        qml/vfx/SaveWhileTyping.qml
         qml/vfx/SettingsPage.qml
         qml/vfx/SplatPane.qml
         qml/vfx/SuggestionBar.qml
