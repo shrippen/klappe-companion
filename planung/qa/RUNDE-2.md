@@ -41,6 +41,18 @@ mit „−/+“ (wie in Runde 1) und Dialoge, die ihren Gegenstand nicht nennen.
 | A11 Sicherung ablegen | P3 | nicht prüfbar (Speicherdialog der Testumgebung) |
 | K02 Doppeltes Projekt zusammenführen | P3 | mit Umweg (Q2-07) |
 
+## Nachprüfung der Funde aus Runde 1
+
+| Fund | Ergebnis |
+|---|---|
+| Q1-01 „−/+“ nummerieren den Take um | wieder gefunden: P2 tippte auf Take 2 „−“, um Take 1 anzusehen; „1“ und „The slate appears twice in the shooting day“, „+“ stellte 2 wieder her (P2 shot-041, -044, -047). Weiter offen (Entscheidung). |
+| Q1-02 Erstes Objektiv aus dem Take | behoben: angelegt und gleich gewählt (P1 shot-024 bis -030; Nachprüfung). Brennweite aus dem Namen weiter offen (Q2-06). |
+| Q1-03 „(DT05)“ in der Frage nach dem Drehtag | behoben: „DT01“ vorgeschlagen (P1 shot-009). |
+| Q1-04 Früherer Take sieht aus wie der laufende | nicht geprüft; P2 sah beim geöffneten Take 1 unten weiter „5/2 T3“ (P2 shot-159). Weiter offen. |
+| Q1-05 Frühere Takes schwer zu finden | nicht geprüft; P2 fand „⋯ → All takes“ erst nach dem Umweg über „−“. Weiter offen. |
+| Q1-06 Gewähltes „Nein“ kaum zu erkennen | behoben: „Nein“ gewählt gelb wie jede Wahl, von P1 nicht mehr bemängelt (P1 shot-079). |
+| Q1-07 Fokusfelder ohne Einheit | nicht prüfbar: Feld fehlte (Q2-01); in der Nachprüfung mit #60 „m“ neben dem Feld. |
+
 ## Funde
 
 ### Q2-01 Fokusfelder fehlen im Take
