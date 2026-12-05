@@ -57,7 +57,9 @@ QtObject {
     function prefsView() { return "{}" }
     function lensList() { return "[]" }
     function filterList() { return "[]" }
-    function takeView(id) { return "null" }
+    // The take view of TakePane; `takeViewJson` for any take.
+    property string takeViewJson: "null"
+    function takeView(id) { return takeViewJson }
     function splatView(id) { return "null" }
     function openView(day) { return "null" }
     function settingsView() { return "null" }
@@ -106,6 +108,28 @@ QtObject {
         if (vfx.syncAnswer !== "") {
             vfx.klappeSynced(vfx.syncAnswer)
         }
+    }
+
+    // The shot row of a setup (LF-73): the row given, `null` for none (no Klappe link); the
+    // shot the page set last, with the take it was for.
+    property string shotRowJson: "null"
+    property string shotSet: ""
+    property string shotSetFor: ""
+    // The answers the last new take was made with, as the page sent them.
+    property var madeWith: null
+    function firstSetupView(day) {
+        return JSON.stringify({ take_id: null, picture: "", proposed: "1", fields: [], lens: null })
+    }
+    function setupProposal(day, picture) { return JSON.stringify("1") }
+    function firstTake(day, picture, setup, answers) {
+        vfx.madeWith = JSON.parse(answers)
+        return "take-1"
+    }
+    function shotRow(picture, setup, takeId) { return shotRowJson }
+    function setShot(takeId, text) {
+        vfx.shotSetFor = takeId
+        vfx.shotSet = text
+        return true
     }
 
     // As in Rust: the session switches the catalogue before `language` changes (the tests).

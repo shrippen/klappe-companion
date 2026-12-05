@@ -132,6 +132,8 @@ pub struct TakeView {
     pub setup_id: Option<Uuid>,
     pub fields: Vec<FieldRow>,
     pub setup_fields: Vec<FieldRow>,
+    /// The setup's shot (LF-73); none without a link to a Klappe project.
+    pub shot: Option<FieldRow>,
     pub incomplete: bool,
     /// Light warning (LF-32) and slate warning (LF-16), as texts.
     pub warnings: Vec<String>,

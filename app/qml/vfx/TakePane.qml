@@ -49,6 +49,7 @@ Item {
             pane.groups[g].update(rows.filter(r => pane.groupOf[r.kind.name] === g))
         }
         setupFields.update(next ? next.setup_fields : [])
+        shotField.update(next && next.shot ? [next.shot] : [])
     }
 
     function countChanged() {
@@ -123,6 +124,7 @@ Item {
     FieldsModel { id: numbers }
     FieldsModel { id: texts }
     FieldsModel { id: setupFields }
+    FieldsModel { id: shotField }
 
     NameDialog {
         id: slateDialog
@@ -390,6 +392,14 @@ Item {
                     fields: setupFields
                     entityKind: "setup"
                     entityId: pane.view && pane.view.setup_id ? pane.view.setup_id : ""
+                }
+                // The shot of the setup (LF-73), the same for every take of it.
+                FieldList {
+                    Layout.fillWidth: true
+                    fields: shotField
+                    owner: pane.takeId
+                    onEdited: (field, value, owner) => Vfx.setShot(owner, value)
+                    onSuggesting: (row, cell, focused) => pane.suggest(row, cell, focused)
                 }
             }
         }

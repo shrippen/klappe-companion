@@ -12,12 +12,15 @@ Flow {
     required property FieldsModel fields
     property string entityKind: ""
     property string entityId: ""
+    // Whom the inputs are for in a list without `entityId`: `edited` names the owner a value was
+    // typed for, also when the list moved on to another one meanwhile.
+    property string owner: ""
     // Cells per row for the small kinds; yes/no, choice, lens and filter take a whole row.
     property int columns: 1
     // Large tap targets (reminders, the questions of a new setup).
     property bool big: false
 
-    signal edited(string field, var value)
+    signal edited(string field, var value, string owner)
     // The input of a field with presets gained (focused) or lost the focus: the page shows the
     // chips (LF-46) and sets the value through `cell.take(value)`.
     signal suggesting(var row, var cell, bool focused)
@@ -57,7 +60,7 @@ Flow {
 
             function send(field, value, owner) {
                 if (list.entityId === "") {
-                    list.edited(field, value)
+                    list.edited(field, value, owner)
                     return
                 }
                 const target = owner ? owner : list.entityId
@@ -94,7 +97,7 @@ Flow {
             Binding {
                 target: loader.item
                 property: "owner"
-                value: list.entityId
+                value: list.entityId !== "" ? list.entityId : list.owner
                 when: loader.item !== null && loader.item.owner !== undefined
             }
             Component.onCompleted: cell.load()

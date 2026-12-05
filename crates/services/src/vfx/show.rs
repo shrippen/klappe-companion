@@ -8,6 +8,7 @@ use klappe_datenblatt::{
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use super::klappe::{as_stored, SHOT_FIELD};
 use super::views::{
     DayItem, DayView, FieldDetail, FieldRow, FilterItem, KindView, LensItem, LensRow, NewSetupView,
     OpenItem, OpenView, OptionView, SettingsView, SlateView, SplatRow, SplatView, SuggestionView,
@@ -28,6 +29,8 @@ const UNIT_FIRST_END: char = '/';
 const FIRST_SETUP: &str = "1";
 /// The catalogue's form of a slate: `%1/%2 T%3` (picture, setup, take).
 pub(crate) const SLATE_KEY: &str = "ui.slate";
+/// The catalogue's name of the shot row.
+pub(crate) const SHOT_LABEL_KEY: &str = "ui.shot";
 
 fn gap_on(gaps: &[Gap], field: &FieldId) -> bool {
     gaps.iter().any(|g| g.field.as_ref() == Some(field))
@@ -320,6 +323,7 @@ impl Session {
             setup_id: answers.map(|s| s.id),
             fields: self.rows(Level::Take, &take.values, (&changed, &gaps), take_date),
             setup_fields: self.rows(Level::NewSetup, setup_values, (&[], &gaps), day_date),
+            shot: self.shot_row(&take.slate.v.picture, &take.slate.v.setup, Some(id))?,
             incomplete: !gaps.is_empty(),
             warnings,
         })
@@ -350,6 +354,67 @@ impl Session {
             fields: self.rows(Level::NewSetup, &Values::new(), (&[], &[]), self.today()),
             lens: self.lens_row(&Values::new()),
         })
+    }
+
+    /// The row that asks the shot of a setup (LF-73): the shots of the scene `picture`
+    /// as suggestions; none without a Klappe link. With `take` (a take of the setup) the value
+    /// is the setup's choice; without, the shot numbered `<picture>.<setup>` if the plan has it.
+    pub fn shot_row(
+        &self,
+        picture: &str,
+        setup: &str,
+        take: Option<Uuid>,
+    ) -> Result<Option<FieldRow>, ServiceError> {
+        // An unreadable link reads as none: recording never waits for Klappe.
+        match self.klappe_link() {
+            Ok(Some(_)) => {}
+            Ok(None) => return Ok(None),
+            Err(e) => {
+                eprintln!("Klappe link unreadable: {e}");
+                return Ok(None);
+            }
+        }
+
+        let (picture, setup) = as_stored(picture, setup);
+        let shots = self.scene_shots(&picture);
+        let proposed = format!("{picture}.{setup}");
+        // A take shows what is stored; only a setup not yet made shows the proposal.
+        let value = match take {
+            Some(take) => {
+                let answers = self.sheet().answers_of(self.sheet().take(take)?);
+                answers
+                    .and_then(|a| a.shot.v.as_ref())
+                    .map(|s| s.number.clone())
+            }
+            None => shots
+                .iter()
+                .find(|s| s.number == proposed)
+                .map(|s| s.number.clone()),
+        };
+
+        Ok(Some(FieldRow {
+            id: SHOT_FIELD.to_string(),
+            label: self.text(SHOT_LABEL_KEY).to_string(),
+            short: None,
+            kind: self.kind_view(&Kind::Text),
+            value: value.map(Value::String),
+            default_date: None,
+            changed: false,
+            gap: false,
+            required: false,
+            suggestions: shots
+                .iter()
+                .map(|s| SuggestionView {
+                    value: Value::String(s.number.clone()),
+                    text: match s.name.is_empty() {
+                        true => s.number.clone(),
+                        false => format!("{} {}", s.number, s.name),
+                    },
+                })
+                .collect(),
+            shown: None,
+            pair: None,
+        }))
     }
 
     /// The setup the sheet offers for the picture typed on it (a rule of `vfx`).

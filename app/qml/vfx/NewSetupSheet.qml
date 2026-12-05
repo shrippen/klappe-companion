@@ -22,8 +22,34 @@ Item {
     property var view: null
     // The setup was typed by the person: the proposal for the picture leaves it alone.
     property bool setupTyped: false
+    // The shot row for the typed picture and setup (null without a Klappe link), and the shot
+    // the person typed or tapped: until then the row's proposal stands (LF-73).
+    property var shotRow: null
+    property bool shotTyped: false
+    property string shotText: ""
+    // The field being typed in, when it has presets: its row and its cell.
+    property var chipRow: null
+    property var chipCell: null
 
     signal closed()
+
+    // The shot row again for the picture and setup typed; its suggestions follow the picture.
+    function readShot() {
+        sheet.shotRow = Data.parse(Vfx.shotRow(picture.text.trim(), setup.text.trim(), ""))
+        sheet.fill()
+    }
+
+    function suggest(row, cell, focused) {
+        if (focused) {
+            sheet.chipRow = row
+            sheet.chipCell = cell
+            return
+        }
+        if (sheet.chipRow && sheet.chipRow.id === row.id) {
+            sheet.chipRow = null
+            sheet.chipCell = null
+        }
+    }
 
     // A row as the sheet shows it: what was chosen here replaces the view's value.
     function shown(row) {
@@ -37,6 +63,10 @@ Item {
         const rows = sheet.view ? sheet.view.fields.map(sheet.shown) : []
         answers.update(rows)
         lensRow.update(sheet.view && sheet.view.lens ? [sheet.shown(sheet.view.lens)] : [])
+        const shot = sheet.shotRow
+            ? [Object.assign({}, sheet.shotRow, { value: sheet.shotTyped ? sheet.shotText : sheet.shotRow.value })]
+            : []
+        shotField.update(shot)
     }
 
     // The view again (a lens made meanwhile shows up); the answers given stay.
@@ -54,14 +84,27 @@ Item {
         setup.text = Data.parse(Vfx.setupProposal(sheet.start.shownDay, picture.text))
     }
 
+    function typedPicture() {
+        sheet.propose()
+        sheet.readShot()
+    }
+
+    function typedSetup() {
+        sheet.setupTyped = true
+        sheet.readShot()
+    }
+
     function begin() {
         sheet.setupTyped = false
+        sheet.shotTyped = false
+        sheet.shotText = ""
         sheet.pending = ({})
         sheet.reread()
         if (sheet.view) {
             picture.text = sheet.view.picture
             setup.text = sheet.view.proposed
         }
+        sheet.readShot()
         // The first take of a day starts with the picture: typing begins at once.
         if (sheet.takeId === "") {
             Qt.callLater(() => picture.forceActiveFocus())
@@ -72,7 +115,9 @@ Item {
     // belongs and save once. The sheet stays open if the call fails. Answers given before this are
     // kept here only: they are lost if the app is closed first.
     function go() {
-        const answers = JSON.stringify(sheet.pending)
+        // A typed shot goes with the answers; without one the session takes its proposal.
+        const shot = sheet.shotTyped ? { shot: sheet.shotText } : {}
+        const answers = JSON.stringify(Object.assign({}, sheet.pending, shot))
         const setupName = setup.text.trim()
         let made = ""
         sheet.start.change(() => {
@@ -109,6 +154,7 @@ Item {
 
     FieldsModel { id: answers }
     FieldsModel { id: lensRow }
+    FieldsModel { id: shotField }
 
     // The take screen behind stays visible, dimmed.
     Rectangle {
@@ -207,7 +253,7 @@ Item {
                             inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhPreferUppercase
                             validator: RegularExpressionValidator { regularExpression: /^[A-Za-z0-9]*$/ }
                             EnterKey.type: Qt.EnterKeyNext
-                            onTextEdited: sheet.propose()
+                            onTextEdited: sheet.typedPicture()
                             onAccepted: setup.forceActiveFocus()
                             Accessible.name: Texts.t("ui.slate.picture")
                         }
@@ -235,7 +281,7 @@ Item {
                             font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 2.4)
                             inputMethodHints: Qt.ImhDigitsOnly
                             validator: RegularExpressionValidator { regularExpression: /^[0-9]*$/ }
-                            onTextEdited: sheet.setupTyped = true
+                            onTextEdited: sheet.typedSetup()
                             EnterKey.type: Qt.EnterKeyDone
                             onAccepted: {
                                 setup.focus = false
@@ -261,6 +307,16 @@ Item {
                     }
                 }
 
+                // The shot of the setup (LF-73): the plan's shots of the scene as chips.
+                FieldList {
+                    Layout.fillWidth: true
+                    fields: shotField
+                    onEdited: (field, value) => {
+                        sheet.shotText = value
+                        sheet.shotTyped = true
+                    }
+                    onSuggesting: (row, cell, focused) => sheet.suggest(row, cell, focused)
+                }
                 FieldList {
                     Layout.fillWidth: true
                     fields: answers
@@ -298,5 +354,15 @@ Item {
                 }
             }
         }
+    }
+
+    // The shots of the scene sit right above the keyboard while the shot is typed in.
+    SuggestionBar {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: card.top
+        visible: sheet.chipRow !== null && sheet.chipRow.suggestions.length > 0
+        suggestions: sheet.chipRow ? sheet.chipRow.suggestions : []
+        onPicked: value => sheet.chipCell.take(value)
     }
 }
