@@ -38,6 +38,21 @@ TestCase {
         return null
     }
 
+    // The first text field below `item`.
+    function typed(item) {
+        for (let i = 0; i < item.children.length; i++) {
+            const child = item.children[i]
+            if (child.echoMode !== undefined && child.placeholderText !== undefined) {
+                return child
+            }
+            const found = typed(child)
+            if (found) {
+                return found
+            }
+        }
+        return null
+    }
+
     function test_a_lens_made_here_is_chosen() {
         const comp = Qt.createComponent("../qml/vfx/LensCell.qml")
         compare(comp.status, Component.Ready, comp.errorString())
@@ -65,5 +80,28 @@ TestCase {
         compare(Vfx.lensMade, "32 mm")
         compare(chosen.count, 1)
         compare(chosen.signalArguments[0][0], "lens-new")
+    }
+
+    // QA Q2: the name can be typed at once, without a tap into the field.
+    function test_the_name_field_has_the_cursor() {
+        const comp = Qt.createComponent("../qml/vfx/LensCell.qml")
+        const cell = createTemporaryObject(comp, stage.contentItem, {
+            width: 400, row: { label: "Objektiv", value: null, kind: { lenses: [] } }
+        })
+        stage.requestActivate()
+        const add = named(cell, Texts.t("ui.lens.add"))
+
+        mouseClick(add)
+
+        let dialog = null
+        for (let i = 0; i < cell.data.length; i++) {
+            if (cell.data[i].chosen !== undefined && cell.data[i].name !== undefined) {
+                dialog = cell.data[i]
+            }
+        }
+        tryVerify(() => dialog.opened, 2000, "the dialog opens")
+        const field = typed(dialog.contentItem)
+        verify(field, "the name field")
+        tryVerify(() => field.activeFocus, 2000, "the name field has the focus")
     }
 }
