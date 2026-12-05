@@ -4,8 +4,9 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 
-// The lens of the take: the project's lenses as chips (LF-14), a tap chooses. With no lens in
-// the list a hint and a tap to the list.
+// The lens of the take: the project's lenses as chips (LF-14), a tap chooses. "+ Objektiv"
+// makes a lens by its name and chooses it at once, without leaving the take (QA Q1-02);
+// focal length and optics are set later in the lens list.
 ColumnLayout {
     id: cell
 
@@ -17,28 +18,24 @@ ColumnLayout {
 
     spacing: KanteStyle.unit(4)
 
+    NameDialog {
+        id: naming
+
+        label: Texts.t("ui.lens.name")
+        onChosen: name => {
+            const id = Vfx.addLens(name)
+            if (id !== "") {
+                cell.commit(id)
+            }
+        }
+    }
+
     Text {
         Layout.fillWidth: true
         text: (cell.row.label ?? "") + (cell.row.changed ? "  Δ" : "")
         elide: Text.ElideRight
         color: cell.row.gap ? KanteStyle.warningColor : KanteStyle.mutedTextColor
         font: KanteStyle.labelFont()
-    }
-    CutButton {
-        visible: cell.lenses.length === 0
-        Layout.fillWidth: true
-        implicitHeight: KanteStyle.unit(52)
-        edge: cell.row.gap ? KanteStyle.warningColor : "transparent"
-        accessibleName: Texts.t("ui.lens.none")
-        onClicked: cell.Window.window.pageStack.push(Qt.resolvedUrl("LensListPage.qml"))
-
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            x: KanteStyle.unit(12)
-            text: Texts.t("ui.lens.none") + "  ›"
-            color: KanteStyle.focusColor
-            font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize)
-        }
     }
     Flow {
         Layout.fillWidth: true
@@ -68,6 +65,26 @@ ColumnLayout {
                     color: chip.chosen ? KanteStyle.primaryTextColor : KanteStyle.textColor
                     font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize)
                 }
+            }
+        }
+        // One more lens, chosen at once.
+        CutButton {
+            implicitHeight: KanteStyle.unit(48)
+            implicitWidth: more.implicitWidth + KanteStyle.unit(28)
+            edge: cell.lenses.length === 0 && cell.row.gap ? KanteStyle.warningColor : "transparent"
+            accessibleName: Texts.t("ui.lens.add")
+            onClicked: {
+                naming.name = ""
+                naming.open()
+            }
+
+            Text {
+                id: more
+
+                anchors.centerIn: parent
+                text: "+ " + Texts.t("ui.lens.add")
+                color: KanteStyle.focusColor
+                font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize)
             }
         }
     }

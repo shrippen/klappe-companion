@@ -56,6 +56,12 @@ QtObject {
     function dayView(id) { return dayViewJson }
     function prefsView() { return "{}" }
     function lensList() { return "[]" }
+    // The name of the last lens made, and the id the double gives it.
+    property string lensMade: ""
+    function addLens(name) {
+        vfx.lensMade = name
+        return "lens-new"
+    }
     function filterList() { return "[]" }
     // The take view of TakePane; `takeViewJson` for any take.
     property string takeViewJson: "null"
