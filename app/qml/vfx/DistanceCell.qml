@@ -25,20 +25,16 @@ CutButton {
     readonly property string unit: reach !== null && !typed ? value.unit : projectUnit
     readonly property bool focused: field.activeFocus
 
-    // Who the value is for, as the field's list names it, and who it was when the person
-    // began to type: a tap on another splat or take must not move typed text.
+    // Who the value is for, as the field's list names it.
     property string owner: ""
-    property string editOwner: ""
     // Something was typed since the last save (not only focus in and out).
     property bool typed: false
 
     signal commit(var value, string owner)
 
     function save() {
-        saveTimer.stop()
         const typed = cell.typed
-        const owner = cell.editOwner !== "" ? cell.editOwner : cell.owner
-        cell.editOwner = ""
+        const owner = typing.settle()
         cell.typed = false
         // Old text left as it was stays; emptied, it is cleared.
         if (cell.oldText !== "" && field.text === cell.oldText) {
@@ -67,7 +63,6 @@ CutButton {
 
     // ∞ by its button: no keyboard has the sign.
     function infinite() {
-        saveTimer.stop()
         field.text = Data.INFINITE_SIGN
         cell.save()
         field.focus = false
@@ -125,10 +120,7 @@ CutButton {
                 }
                 onTextEdited: {
                     cell.typed = true
-                    if (cell.editOwner === "") {
-                        cell.editOwner = cell.owner
-                    }
-                    saveTimer.restart()
+                    typing.typed()
                 }
                 onEditingFinished: cell.save()
                 onAccepted: {
@@ -150,10 +142,10 @@ CutButton {
             }
         }
     }
-    Timer {
-        id: saveTimer
+    SaveWhileTyping {
+        id: typing
 
-        interval: Data.SAVE_DELAY_MS
-        onTriggered: cell.save()
+        owner: cell.owner
+        onDue: cell.save()
     }
 }

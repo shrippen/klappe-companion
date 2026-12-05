@@ -20,17 +20,13 @@ CutButton {
     readonly property bool unitFirst: row.kind && row.kind.unit_first ? true : false
     readonly property bool focused: field.activeFocus
 
-    // Who the value is for, as the field's list names it, and who it was when the person
-    // began to type: a tap on another splat or take must not move typed text.
+    // Who the value is for, as the field's list names it.
     property string owner: ""
-    property string editOwner: ""
 
     signal commit(var value, string owner)
 
     function save() {
-        saveTimer.stop()
-        const owner = cell.editOwner !== "" ? cell.editOwner : cell.owner
-        cell.editOwner = ""
+        const owner = typing.settle()
         const number = Data.toNumber(field.text)
         field.invalid = number === undefined
         if (number === undefined || number === cell.value) {
@@ -104,10 +100,7 @@ CutButton {
                     restoreMode: Binding.RestoreNone
                 }
                 onTextEdited: {
-                    if (cell.editOwner === "") {
-                        cell.editOwner = cell.owner
-                    }
-                    saveTimer.restart()
+                    typing.typed()
                 }
                 onEditingFinished: cell.save()
                 onAccepted: {
@@ -123,10 +116,10 @@ CutButton {
             }
         }
     }
-    Timer {
-        id: saveTimer
+    SaveWhileTyping {
+        id: typing
 
-        interval: Data.SAVE_DELAY_MS
-        onTriggered: cell.save()
+        owner: cell.owner
+        onDue: cell.save()
     }
 }
