@@ -49,9 +49,18 @@ QtObject {
         vfx.deviceLang = deviceLang
         return true
     }
-    function text(key) { return vfx.current.code === "de" ? key : vfx.current.code + ":" + key }
+    // Texts a test wants in full, by key (with their %1); every other text is its key.
+    property var templates: ({})
+    function text(key) {
+        if (vfx.templates[key] !== undefined) {
+            return vfx.templates[key]
+        }
+        return vfx.current.code === "de" ? key : vfx.current.code + ":" + key
+    }
 
-    function homeView() { return JSON.stringify({ resume: null, projects: [], unreadable: [] }) }
+    // The projects of the home view; empty unless a test sets them.
+    property var homeProjects: []
+    function homeView() { return JSON.stringify({ resume: null, projects: vfx.homeProjects, unreadable: [] }) }
     function joinOffers() { return "[]" }
     function dayList() { return dayListJson }
     function dayView(id) { return dayViewJson }

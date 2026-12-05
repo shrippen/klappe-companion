@@ -43,6 +43,12 @@ Kirigami.Page {
         return list.length > 0 ? list[list.length - 1].id : ""
     }
 
+    // The text the page shows for the entity with this id, e.g. "5/2 T3" of a take.
+    function labelOf(list, id, text) {
+        const found = list.find(e => e.id === id)
+        return found ? text(found) : ""
+    }
+
     // Runs `work` (commands that may change which entity is shown) and reads the views after.
     function change(work) {
         start.batch++
@@ -188,7 +194,7 @@ Kirigami.Page {
     ConfirmDialog {
         id: removeTake
 
-        question: Texts.t("ui.take.delete_ask")
+        question: Data.fill(Texts.t("ui.take.delete_ask"), [start.labelOf(start.day ? start.day.takes : [], start.shownTake, t => t.slate.label)])
         onAccepted: start.change(() => {
             Vfx.remove("take", start.shownTake)
             start.takeId = ""
@@ -197,7 +203,7 @@ Kirigami.Page {
     ConfirmDialog {
         id: removeSplat
 
-        question: Texts.t("ui.splat.delete_ask")
+        question: Data.fill(Texts.t("ui.splat.delete_ask"), [start.labelOf(start.day ? start.day.splats : [], start.shownSplat, s => s.label)])
         onAccepted: start.change(() => {
             Vfx.remove("splat", start.shownSplat)
             start.splatId = ""
