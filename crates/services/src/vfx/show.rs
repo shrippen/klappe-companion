@@ -8,7 +8,7 @@ use klappe_datenblatt::{
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use super::klappe::SHOT_FIELD;
+use super::klappe::{as_stored, SHOT_FIELD};
 use super::views::{
     DayItem, DayView, FieldDetail, FieldRow, FilterItem, KindView, LensItem, LensRow, NewSetupView,
     OpenItem, OpenView, OptionView, SettingsView, SlateView, SplatRow, SplatView, SuggestionView,
@@ -375,7 +375,8 @@ impl Session {
             }
         }
 
-        let shots = self.scene_shots(picture);
+        let (picture, setup) = as_stored(picture, setup);
+        let shots = self.scene_shots(&picture);
         let proposed = format!("{picture}.{setup}");
         // A take shows what is stored; only a setup not yet made shows the proposal.
         let value = match take {

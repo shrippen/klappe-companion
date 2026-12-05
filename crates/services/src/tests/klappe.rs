@@ -445,3 +445,19 @@ fn take_view_survives_an_unreadable_link_file() {
 
     assert!(view.shot.is_none());
 }
+
+#[test]
+fn proposal_reads_the_slate_as_it_is_stored() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, first) = shot_take(&dir);
+
+    let next = session.open_setup(first, " 12 ", "04", &json!({})).unwrap();
+    let row = session.shot_row(" 12 ", "04", None).unwrap().unwrap();
+
+    assert_eq!(
+        stored_shot(&session, next).unwrap().id.as_deref(),
+        Some("s12-4")
+    );
+    assert_eq!(row.value, Some(json!("12.4")));
+    assert_eq!(row.suggestions.len(), 5);
+}

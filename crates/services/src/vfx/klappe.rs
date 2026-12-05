@@ -1,7 +1,7 @@
 //! What the VFX data sheet reads from the linked Klappe project: the shots a take can belong
 //! to (E-23), from the copy on the device.
 
-use klappe_datenblatt::ShotRef;
+use klappe_datenblatt::{ShotRef, Slate};
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -47,6 +47,15 @@ impl Session {
     }
 }
 
+/// Picture and setup as the slate stores them (`12a`, `04` → `12A`, `4`), so they match the
+/// plan's numbers; as typed while they are no slate yet.
+pub(super) fn as_stored(picture: &str, setup: &str) -> (String, String) {
+    match Slate::from_input(picture, setup, 1) {
+        Ok(slate) => (slate.picture, slate.setup),
+        Err(_) => (picture.trim().to_string(), setup.trim().to_string()),
+    }
+}
+
 /// The id of the shot row, and the key of a typed shot among the answers of a new setup.
 pub(super) const SHOT_FIELD: &str = "shot";
 
@@ -82,6 +91,8 @@ impl Session {
         setup: &str,
         typed: Option<&str>,
     ) -> Option<ShotRef> {
+        let (picture, setup) = as_stored(picture, setup);
+        let (picture, setup) = (picture.as_str(), setup.as_str());
         if let Some(text) = typed {
             return self.shot_named(picture, text);
         }
