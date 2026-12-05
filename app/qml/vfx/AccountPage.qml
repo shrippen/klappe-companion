@@ -68,6 +68,9 @@ VfxPage {
         }
         const typed = password.text
         const answer = action === "check" ? "result" : "synced"
+        if (action === "sync") {
+            page.report = null
+        }
         if (!Vfx.setAccount(address.text, user.text) || (link !== "" && !Vfx.linkKlappe(link))) {
             page[answer] = Vfx.error
             return
@@ -81,9 +84,6 @@ VfxPage {
         page.secretKey = key
         page.action = action
         page[answer] = action === "check" ? "checking" : "syncing"
-        if (action === "sync") {
-            page.report = null
-        }
         password.text = ""
         if (typed !== "") {
             page.typed = typed
@@ -171,9 +171,7 @@ VfxPage {
         function onKlappeSynced(answer) {
             const parsed = Data.parse(answer) ?? { key: "ui.error.server", report: null }
             page.report = parsed.report
-            // Its own file left alone on the server: this device's data did not go up.
-            const kept = parsed.report !== null && !parsed.report.upload
-            page.synced = parsed.key !== "" ? parsed.key : kept ? "ui.klappe.not_uploaded" : "ok"
+            page.synced = parsed.key === "" ? "ok" : parsed.key
             page.klappe = Data.parse(Vfx.klappeView()) ?? page.klappe
         }
     }

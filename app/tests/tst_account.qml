@@ -276,7 +276,7 @@ TestCase {
     function test_own_file_left_alone_says_this_devices_data_did_not_go_up() {
         Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
         Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
-        Vfx.syncAnswer = JSON.stringify({ key: "", report: {
+        Vfx.syncAnswer = JSON.stringify({ key: "ui.error.klappe_not_uploaded", report: {
             devices: 1, refused: ["0000beef.yaml"], klappe: "", upload: false
         } })
         const page = openPage()
@@ -286,9 +286,25 @@ TestCase {
 
         page.sync()
 
-        compare(page.synced, "ui.klappe.not_uploaded")
+        compare(page.synced, "ui.error.klappe_not_uploaded")
         compare(page.syncText().split("\n"),
-                ["ui.klappe.not_uploaded", "ui.klappe.synced", "ui.klappe.refused"])
+                ["ui.error.klappe_not_uploaded", "ui.klappe.synced", "ui.klappe.refused"])
+    }
+
+    function test_sync_failing_before_it_ran_drops_the_last_report() {
+        Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
+        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        const page = openPage()
+        const fields = []
+        collect(page, fields)
+        fields[3].text = "Filme/Wartburg.klappe"
+        page.sync()
+        verify(page.report !== null)
+        fields[0].text = "http://kein-https.example/"
+
+        page.sync()
+
+        compare(page.report, null)
     }
 
     // The text fields below `item`, in the order shown.

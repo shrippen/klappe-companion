@@ -64,6 +64,7 @@ fn other_devices_project_is_joined_into_the_linked_one() {
     assert_eq!(report.devices, 1);
     assert!(report.refused.is_empty());
     assert_eq!(report.klappe, "");
+    assert_eq!(report.key(), "", "a sync that wrote its file went well");
     assert_eq!(session.view().len(), 1, "one project, the other joined in");
     assert_eq!(day_names(&session), ["DT01"]);
     // The older project of the other device is shown now; the link follows it.
@@ -108,6 +109,7 @@ fn own_file_with_conflict_markers_is_neither_read_nor_written() {
     assert!(upload.is_none());
     assert!(!report.upload);
     assert_eq!(report.refused, [job.own()]);
+    assert_eq!(report.key(), "ui.error.klappe_not_uploaded");
 }
 
 #[test]

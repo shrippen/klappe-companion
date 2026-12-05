@@ -26,6 +26,7 @@ use crate::klappe::{KlappeFiles, KlappeLink};
 use crate::session::{Session, Stale};
 
 const DEVICE_EXT: &str = ".yaml";
+const NOT_UPLOADED_KEY: &str = "ui.error.klappe_not_uploaded";
 
 /// What a sync fetches: the link and the name of this device's file.
 #[derive(Debug, Clone)]
@@ -60,6 +61,17 @@ pub struct SyncReport {
     pub klappe: String,
     /// Whether this device's file is to be written: not when it was refused.
     pub upload: bool,
+}
+
+impl SyncReport {
+    /// The key of the text when the sync, though it ran, did not do its part: this device's
+    /// own file was left alone, so its data did not go up. Empty when it went well.
+    pub fn key(&self) -> &'static str {
+        match self.upload {
+            true => "",
+            false => NOT_UPLOADED_KEY,
+        }
+    }
 }
 
 impl Session {

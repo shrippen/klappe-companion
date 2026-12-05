@@ -96,7 +96,7 @@ impl Vfx {
         };
 
         let Some(upload) = upload else {
-            self.as_mut().synced("", Some(report));
+            self.as_mut().synced(report.key(), Some(report));
             return;
         };
         let qt = self.qt_thread();

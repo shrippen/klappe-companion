@@ -71,6 +71,11 @@ QtObject {
         return JSON.stringify({ url: a.url, user: a.user, secret_key: "webdav " + a.user + " " + a.url })
     }
     function setAccount(url, user) {
+        // As the session: a plain http address is refused.
+        if (url.startsWith("http://")) {
+            vfx.error = "ui.error.account_address"
+            return false
+        }
         vfx.account = { url: url, user: user }
         // Like every saved change of the real bridge: the pages read their views again.
         vfx.revision++
