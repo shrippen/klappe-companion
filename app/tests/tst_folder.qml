@@ -16,6 +16,8 @@ TestCase {
 
     function init() {
         Platform.secrets = {}
+        Platform.slow = false
+        Platform.pending = []
         Vfx.account = { url: "", user: "" }
         Vfx.klappeFolder = ""
         Vfx.listedPaths = []
@@ -156,6 +158,24 @@ TestCase {
     }
 
     // The text fields below `item`, in the order shown.
+    // PR-Agent (#66): a second tap while the keystore still writes opens no second picker.
+    function test_a_second_tap_while_saving_opens_one_picker() {
+        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        const account = openAccount()
+        const fields = []
+        collect(account, fields)
+        fields[2].text = "neu"
+        Platform.slow = true
+
+        account.pick()
+        account.pick()
+        Platform.answer()
+
+        tryCompare(win.pageStack, "depth", 3, 2000)
+        wait(300)
+        compare(win.pageStack.depth, 3, "one picker")
+    }
+
     function collect(item, out) {
         for (let i = 0; i < item.children.length; i++) {
             const child = item.children[i]

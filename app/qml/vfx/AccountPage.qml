@@ -38,7 +38,7 @@ VfxPage {
     // One at a time: a second start would answer the first one's password. A sync started on
     // an earlier page still runs in the bridge (`Vfx.syncing`), which refuses a second one.
     readonly property bool busy: page.result === "checking" || page.synced === "syncing"
-        || Vfx.syncing
+        || Vfx.syncing || page.waiting
 
     title: Texts.t("ui.account")
 

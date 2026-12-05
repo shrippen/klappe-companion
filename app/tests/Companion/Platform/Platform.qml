@@ -24,7 +24,7 @@ QtObject {
 
     function readSecret(key) {
         if (platform.slow) {
-            platform.pending.push(key)
+            platform.pending.push({ key: key })
             return
         }
         const kept = platform.secrets[key]
@@ -37,15 +37,23 @@ QtObject {
 
     // Gives the held answers.
     function answer() {
-        const keys = platform.pending
+        const held = platform.pending
         platform.pending = []
         platform.slow = false
-        for (const key of keys) {
-            platform.readSecret(key)
+        for (const call of held) {
+            if (call.secret !== undefined) {
+                platform.writeSecret(call.key, call.secret)
+            } else {
+                platform.readSecret(call.key)
+            }
         }
     }
 
     function writeSecret(key, secret) {
+        if (platform.slow) {
+            platform.pending.push({ key: key, secret: secret })
+            return
+        }
         platform.secrets[key] = secret
         platform.secretWritten(key, Platform.SecretStatus.Ok)
     }
