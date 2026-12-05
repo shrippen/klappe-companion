@@ -18,7 +18,7 @@ decisions E-19 to E-23 in Klappe's `planung/KONZEPT.md`); Klappe sets the templa
 | Path | Its one task |
 |---|---|
 | `app/main.cpp` | Starts the QML shell. No logic. |
-| `app/qml/Main.qml` | The shell: the list of modules, navigation between them, and the start-up wiring (hands the folders and the device language from the platform to the bridge). |
+| `app/qml/Main.qml` | The shell: the list of modules, navigation between them, and the start-up wiring (hands the folders and the device language from the platform to the bridge, and for the sync at start the password and the certificates). |
 | `app/qml/shell/` | What every module's pages share: `ShellPage` (the base of every pushed page: Kante head with back button, colours, `push`), the page cache (`PageCache`), dialogs, buttons, cards, bars, the share actions and the about page. Names no module; a module's page base inherits `ShellPage`. |
 | `app/qml/<module>/` | The pages of one module (`vfx/` first). Display and input only. |
 | `app/qml/Kante` | Copy of the Kante design system (`scripts/sync-kante.sh`); never edited here. |
@@ -142,8 +142,9 @@ A change that needs more places than listed is a finding for the audit.
   added to the standard later (distometer, filter) reach only new projects; no migration before
   the first release.
 - The names of the standard fields, choices and kinds are still in `services/src/i18n`.
-- The page hands the password to the bridge for each account check and each sync, not at
-  start; the session keeps it for no longer than that call.
+- The password goes to the bridge for each account check and each sync (also the one at
+  start), not once at start for the session to hold; the session keeps it for no longer than
+  that call.
 - The sync runs at start and by hand; the folder of the Klappe project is typed, not picked
   from the account.
 - The sync is not one call of the session: the bridge runs its steps (`sync_job` and
