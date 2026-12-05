@@ -30,7 +30,7 @@ decisions E-19 to E-23 in Klappe's `planung/KONZEPT.md`); Klappe sets the templa
 | `crates/remote/` | The only block that talks to a server: WebDAV (list a folder, fetch a file, put a file, make a folder) with the account it is given, over HTTPS with the trusted certificates the platform hands over as bytes (the system's only; certificates a person or a device manager installed are not trusted, as on Android since version 7). Returns bytes; knows no module and touches no file. |
 | Klappe's `klappe-model`, `klappe-store` | Klappe's project data and the only door to a Klappe project folder, used as they are (Git dependency on the Klappe repository), never copied. The Companion only reads a Klappe project (shots, scenes), from the copy in `<data>/klappe/`; it never writes Klappe's own files (E-20). |
 | `app/tests/` | QML tests (Qt Quick Test, `scripts/qml-tests.sh`) of the shell and the pages, run offscreen against a test double of `Companion.Bridge` and `Companion.Platform` (QML singletons with neutral values, `app/tests/Companion/`). No logic of the app; only `Texts.qml` there is a link to the bridge's own file, so the tests check that texts follow the language. |
-| `scripts/` | Build and sync scripts. |
+| `scripts/` | Build and sync scripts, and the QA sessions: the app in its own X server and sandbox, driven by `qactl.py` (`qa-session.sh`; skill `qa-personas`). |
 
 ## Layers
 
