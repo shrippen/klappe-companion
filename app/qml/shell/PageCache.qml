@@ -8,8 +8,11 @@ import org.kde.kirigami as Kirigami
 // The take view is not kept: on the Pixel 4 pushing a kept one took 1.1 s, making it 0.5 s.
 // The settings are not kept either: they hold the last backup and import, and are made fast.
 //
-//   start  ──► [TemplatePage] ─► [FieldPage]   (one each, in pool)
+//   start  ──► [vfx/TemplatePage] ─► [vfx/FieldPage]   (one each, in pool)
 //   open(from, name, props): props set on the page, page.reuse() reads its data, push the item
+//
+// A page is named by its path under app/qml ("vfx/TemplatePage"). Each module's entry in
+// Main.qml lists the pages to keep (`preload`: name, props, and `warm` for the first draw).
 QtObject {
     id: cache
 
@@ -18,7 +21,7 @@ QtObject {
 
     readonly property var items: ({})
     readonly property var inUse: ({})
-    readonly property var warmed: ["TemplatePage"]
+    property var warmed: []
     property var queue: []
     // Hides the pool again once the warm pages have been drawn.
     readonly property Timer cool: Timer {
@@ -26,11 +29,10 @@ QtObject {
         onTriggered: cache.pool.visible = false
     }
 
-    function preload() {
-        cache.queue = [
-            { name: "TemplatePage", props: {} },
-            { name: "FieldPage", props: { fieldId: "" } }
-        ]
+    // `specs`: [{ name, props, warm }], kept in this order.
+    function preload(specs) {
+        cache.queue = specs
+        cache.warmed = specs.filter(spec => spec.warm).map(spec => spec.name)
         cache.next()
     }
 
@@ -40,7 +42,7 @@ QtObject {
             return
         }
         const spec = cache.queue.shift()
-        const comp = Qt.createComponent(Qt.resolvedUrl(spec.name + ".qml"), Component.Asynchronous)
+        const comp = Qt.createComponent(Qt.resolvedUrl("../" + spec.name + ".qml"), Component.Asynchronous)
         if (comp.status === Component.Loading) {
             comp.statusChanged.connect(() => cache.build(spec, comp))
             return
@@ -107,7 +109,7 @@ QtObject {
     function open(from, name, props) {
         const page = cache.take(name, props)
         if (!page) {
-            from.Kirigami.PageStack.push(Qt.resolvedUrl(name + ".qml"), props)
+            from.Kirigami.PageStack.push(Qt.resolvedUrl("../" + name + ".qml"), props)
             return
         }
         cache.inUse[name] = true

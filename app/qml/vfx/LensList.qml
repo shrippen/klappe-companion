@@ -5,6 +5,7 @@ import org.kde.kirigami as Kirigami
 import Kante
 import Companion.Bridge
 import "data.js" as Data
+import "../shell"
 
 // LF-44: the project's lenses; a tap edits one, the button adds one.
 ColumnLayout {

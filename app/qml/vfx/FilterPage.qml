@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 import "data.js" as Data
+import "../shell"
 
 // One filter (LF-48): its name and its strengths. A tap on a strength removes it; values already
 // saved with it stay.

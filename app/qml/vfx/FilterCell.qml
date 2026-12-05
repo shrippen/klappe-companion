@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 import "data.js" as Data
+import "../shell"
 
 // The filters of the take (LF-48): the ones chosen as chips (a tap removes one), "Keine Filter",
 // then the project's filters; two taps add one, the filter and its strength. The same filter may

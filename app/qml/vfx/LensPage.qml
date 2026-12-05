@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 import "data.js" as Data
+import "../shell"
 
 // One lens (LF-44): name, focal length, optics; the squeeze only for an own squeeze.
 VfxPage {

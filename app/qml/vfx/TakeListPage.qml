@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 import "data.js" as Data
+import "../shell"
 
 // All takes of the day, newest first; a tap shows the take on the take screen.
 VfxPage {

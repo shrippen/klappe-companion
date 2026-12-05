@@ -5,7 +5,7 @@ import Kante
 import Companion.Bridge
 
 // Version and what the app is.
-VfxPage {
+ShellPage {
     id: page
 
     title: Texts.t("ui.about")

@@ -5,6 +5,7 @@ import Kante
 import Companion.Bridge
 import Companion.Platform
 import "data.js" as Data
+import "../shell"
 
 // The WebDAV account and the sync with Klappe (LF-70, E-19 to E-23). Address and user go to the
 // session; the password goes only to the system's keystore and, for the check or the sync, from

@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 import "data.js" as Data
+import "../shell"
 
 // LF-04: one project. Its days (newest first) and "Neuer Drehtag"; rename and delete the project.
 // The project is the current one while this page is open.
