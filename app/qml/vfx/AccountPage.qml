@@ -114,6 +114,18 @@ VfxPage {
         page.result = key
     }
 
+    // How the result reads: running, good, up but with a warning (`partly`, as the session
+    // decided), or failed.
+    function syncTone() {
+        if (page.synced === "syncing" || Vfx.syncing) {
+            return "busy"
+        }
+        if (page.synced !== "ok") {
+            return "failed"
+        }
+        return page.report && page.report.partly ? "partly" : "ok"
+    }
+
     // The failure, if any, then what the sync read: "Abgeglichen. Daten anderer Geräte: 2."
     // and what was left alone. A failed upload still read and saved the others' data.
     function syncText() {
@@ -289,9 +301,12 @@ VfxPage {
                 visible: page.synced !== "" || Vfx.syncing
                 Layout.fillWidth: true
                 text: page.syncText()
-                color: page.synced === "syncing" || Vfx.syncing ? KanteStyle.mutedTextColor
-                    : page.synced === "ok" ? KanteStyle.positiveTextColor
-                    : KanteStyle.negativeTextColor
+                color: ({
+                    busy: KanteStyle.mutedTextColor,
+                    ok: KanteStyle.positiveTextColor,
+                    partly: KanteStyle.neutralTextColor,
+                    failed: KanteStyle.negativeTextColor
+                })[page.syncTone()]
                 wrapMode: Text.Wrap
             }
         }
