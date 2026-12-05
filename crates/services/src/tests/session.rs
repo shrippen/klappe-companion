@@ -1,6 +1,6 @@
 //! Opening, edits, saving.
 
-use klappe_datenblatt::{Entity, VfxError, SCHEMA};
+use klappe_datenblatt::{Entity, VfxError, MIN_SCHEMA, SCHEMA};
 
 use super::*;
 use crate::vfx::{LensEdit, Optics};
@@ -248,6 +248,38 @@ fn an_unreadable_project_is_skipped_kept_and_named_on_the_home_page() {
         let kept = std::fs::read_to_string(data.join(format!("project-{name}.yaml"))).unwrap();
         assert_eq!(&kept, text, "{name}");
     }
+}
+
+#[test]
+fn a_project_of_the_older_schema_is_read_and_written_as_the_current() {
+    let dir = TempDir::new().unwrap();
+    let (first, _, take) = with_take(&dir);
+    drop(first);
+    let file = std::fs::read_dir(dir.path().join("data"))
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| {
+            p.file_name()
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .starts_with("project-")
+        })
+        .unwrap();
+    let text = std::fs::read_to_string(&file).unwrap();
+    let older = text.replace(
+        &format!("schema: {SCHEMA}\n"),
+        &format!("schema: {MIN_SCHEMA}\n"),
+    );
+    assert_ne!(older, text);
+    std::fs::write(&file, older).unwrap();
+
+    let mut session = open(&dir);
+    session.add_day("DT06").unwrap();
+
+    assert!(session.take_view(take).is_ok(), "the take is still there");
+    let saved = std::fs::read_to_string(&file).unwrap();
+    assert!(saved.contains(&format!("schema: {SCHEMA}\n")), "{saved}");
 }
 
 #[test]
