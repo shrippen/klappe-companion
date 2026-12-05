@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use companion_remote::Fetched;
+use klappe_datenblatt::ShotRef;
 
 use super::*;
 use crate::vfx::KlappeView;
@@ -246,4 +247,121 @@ fn view_follows_the_link_of_a_joined_project() {
     let view = session.klappe_view().unwrap();
     assert_eq!(view.folder, "Filme/Wartburg.klappe");
     assert_eq!(view.shots, 5);
+}
+
+/// A linked session with a take 12 / 3 / 1.
+fn shot_take(dir: &TempDir) -> (Session, Uuid) {
+    let mut session = linked(dir);
+    let day = session.add_day("DT05").unwrap().id();
+    let take = session.open_first(day, "12", "3", &json!({})).unwrap();
+
+    (session, take)
+}
+
+#[test]
+fn shot_row_needs_a_link() {
+    let dir = TempDir::new().unwrap();
+    let session = open(&dir);
+
+    assert!(session.shot_row("12", "3", None).unwrap().is_none());
+}
+
+#[test]
+fn shot_row_suggests_the_shots_of_the_scene_only() {
+    let dir = TempDir::new().unwrap();
+    let session = linked(&dir);
+
+    let row = session.shot_row("12", "3", None).unwrap().unwrap();
+    let none = session.shot_row("99", "1", None).unwrap().unwrap();
+
+    assert_eq!(row.id, "shot");
+    assert_eq!(row.suggestions.len(), 5);
+    assert_eq!(row.suggestions[0].value, json!("12.1"));
+    assert!(row.suggestions[0].text.starts_with("12.1"));
+    assert!(none.suggestions.is_empty());
+}
+
+#[test]
+fn shot_row_proposes_picture_dot_setup() {
+    let dir = TempDir::new().unwrap();
+    let session = linked(&dir);
+
+    let found = session.shot_row("12", "3", None).unwrap().unwrap();
+    let missing = session.shot_row("12", "9", None).unwrap().unwrap();
+
+    assert_eq!(found.value, Some(json!("12.3")));
+    assert_eq!(missing.value, None);
+}
+
+#[test]
+fn set_shot_keeps_the_id_of_a_planned_shot() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, take) = shot_take(&dir);
+
+    session.set_shot(take, " 12.2 ").unwrap();
+
+    let sheet = session.sheet();
+    let shot = sheet
+        .answers_of(sheet.take(take).unwrap())
+        .unwrap()
+        .shot
+        .v
+        .clone();
+    assert_eq!(
+        shot,
+        Some(ShotRef {
+            id: Some("s12-2".to_string()),
+            number: "12.2".to_string()
+        })
+    );
+}
+
+#[test]
+fn set_shot_takes_free_text_without_an_id() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, take) = shot_take(&dir);
+
+    session.set_shot(take, "12.9").unwrap();
+
+    let sheet = session.sheet();
+    let shot = sheet
+        .answers_of(sheet.take(take).unwrap())
+        .unwrap()
+        .shot
+        .v
+        .clone();
+    assert_eq!(
+        shot,
+        Some(ShotRef {
+            id: None,
+            number: "12.9".to_string()
+        })
+    );
+}
+
+#[test]
+fn set_shot_with_empty_text_clears_it() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, take) = shot_take(&dir);
+    session.set_shot(take, "12.2").unwrap();
+
+    session.set_shot(take, "").unwrap();
+
+    let sheet = session.sheet();
+    assert_eq!(
+        sheet.answers_of(sheet.take(take).unwrap()).unwrap().shot.v,
+        None
+    );
+}
+
+#[test]
+fn shot_choice_holds_for_every_take_of_the_setup() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, take) = shot_take(&dir);
+    session.set_shot(take, "12.5").unwrap();
+
+    let second = session.next_take(take).unwrap();
+
+    let view = session.take_view(second).unwrap();
+    assert_eq!(view.shot.unwrap().value, Some(json!("12.5")));
 }

@@ -15,12 +15,33 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use serde_json::json;
 
-use super::call::{Call, NOT_OPEN_KEY};
+use super::call::{uuid, Call, NOT_OPEN_KEY};
 use super::qobject::Vfx;
 
 impl Vfx {
     pub(super) fn klappe_view(self: Pin<&mut Self>) -> QString {
         self.show(Call::View, |s| Ok(s.klappe_view()?))
+    }
+
+    pub(super) fn shot_row(
+        self: Pin<&mut Self>,
+        picture: &QString,
+        setup: &QString,
+        take_id: &QString,
+    ) -> QString {
+        self.show(Call::View, |s| {
+            // An empty id is no take: the row of a setup not yet made.
+            let take = match take_id.is_empty() {
+                true => None,
+                false => Some(uuid(take_id)?),
+            };
+
+            Ok(s.shot_row(&picture.to_string(), &setup.to_string(), take)?)
+        })
+    }
+
+    pub(super) fn set_shot(self: Pin<&mut Self>, take_id: &QString, text: &QString) -> bool {
+        self.alter(|s| Ok(s.set_shot(uuid(take_id)?, &text.to_string())?))
     }
 
     pub(super) fn link_klappe(self: Pin<&mut Self>, folder: &QString) -> bool {

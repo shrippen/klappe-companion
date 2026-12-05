@@ -330,6 +330,20 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "klappeView"]
         fn klappe_view(self: Pin<&mut Vfx>) -> QString;
+        /// The row that asks the setup's shot (LF-73) as JSON, `null` without a link; `takeId`
+        /// empty for a setup not yet made.
+        #[qinvokable]
+        #[cxx_name = "shotRow"]
+        fn shot_row(
+            self: Pin<&mut Vfx>,
+            picture: &QString,
+            setup: &QString,
+            take_id: &QString,
+        ) -> QString;
+        /// Sets the shot of the take's setup: a number of the plan or free text; empty clears.
+        #[qinvokable]
+        #[cxx_name = "setShot"]
+        fn set_shot(self: Pin<&mut Vfx>, take_id: &QString, text: &QString) -> bool;
         #[qinvokable]
         #[cxx_name = "linkKlappe"]
         fn link_klappe(self: Pin<&mut Vfx>, folder: &QString) -> bool;
