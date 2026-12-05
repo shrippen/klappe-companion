@@ -87,18 +87,27 @@ impl Session {
         Ok(folder.as_ref() == Some(&link.folder))
     }
 
-    /// The link whose project is shown as `project`: its own first, else one of a project
-    /// joined into it. Two linked projects joined keep the link of the one shown.
+    /// The link whose project is shown as `project`: its own first, else that of the oldest
+    /// project joined into it, so linked projects joined always keep the same one.
     fn link_of(&self, links: &Links, project: Uuid) -> Option<KlappeLink> {
         let ids = view_ids(self.stored());
         let shown = |id: &Uuid| ids.get(id).copied().unwrap_or(*id);
+        let born = |id: &Uuid| self.stored().iter().find(|s| s.id == *id).map(|s| s.born);
         let own = links.projects.get_key_value(&project);
+        let joined = || {
+            let mut found: Vec<_> = links
+                .projects
+                .iter()
+                .filter(|(id, _)| shown(id) == project)
+                .collect();
+            found.sort_by_key(|(id, _)| (born(id), **id));
+            found.into_iter().next()
+        };
 
-        own.or_else(|| links.projects.iter().find(|(id, _)| shown(id) == project))
-            .map(|(id, folder)| KlappeLink {
-                project: *id,
-                folder: folder.clone(),
-            })
+        own.or_else(joined).map(|(id, folder)| KlappeLink {
+            project: *id,
+            folder: folder.clone(),
+        })
     }
 
     /// Takes a fetched Klappe project as the project's copy, once it reads; an unreadable or

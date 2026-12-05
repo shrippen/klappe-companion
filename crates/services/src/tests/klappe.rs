@@ -186,3 +186,23 @@ fn joined_projects_with_two_links_take_the_link_of_the_one_shown() {
     assert_eq!(link.project, older);
     assert_eq!(link.folder, "Filme/A.klappe");
 }
+
+#[test]
+fn shown_project_without_own_link_takes_the_link_of_the_oldest_joined() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let shown = session.view()[0].id;
+    let first = session.add_project("P1").unwrap().id();
+    session.open_project(first).unwrap();
+    session.link_klappe("Filme/A.klappe").unwrap();
+    let second = session.add_project("P2").unwrap().id();
+    session.open_project(second).unwrap();
+    session.link_klappe("Filme/B.klappe").unwrap();
+
+    session.join_projects(shown, first).unwrap();
+    session.join_projects(shown, second).unwrap();
+
+    assert_eq!(session.view()[0].id, shown);
+    let link = session.klappe_link().unwrap().unwrap();
+    assert_eq!(link.folder, "Filme/A.klappe");
+}
