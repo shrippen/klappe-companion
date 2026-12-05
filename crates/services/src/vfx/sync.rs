@@ -66,6 +66,8 @@ pub struct SyncReport {
     /// Whether a copy of the Klappe project was ever read from the folder.
     #[serde(skip)]
     copy: bool,
+    /// The data went up, but a line warns: the copy was not renewed or a file was left out.
+    partly: bool,
 }
 
 impl SyncReport {
@@ -137,6 +139,7 @@ impl Session {
         if !report.upload {
             return Ok((report, None));
         }
+        report.partly = !report.klappe.is_empty() || !report.refused.is_empty();
         let bytes = device_yaml(&self.group(job.link.project))?.into_bytes();
 
         Ok((report, Some(SyncUpload { job, bytes })))

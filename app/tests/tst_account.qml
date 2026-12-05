@@ -151,6 +151,22 @@ TestCase {
                 ["ui.klappe.synced", "ui.error.klappe_newer", "ui.klappe.refused"])
     }
 
+    function test_sync_that_went_up_with_a_warning_is_not_shown_as_good() {
+        Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
+        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Vfx.syncAnswer = JSON.stringify({ key: "", report: {
+            devices: 0, refused: [], klappe: "ui.error.klappe_newer", upload: true, partly: true
+        } })
+        const page = openPage()
+        const fields = []
+        collect(page, fields)
+        fields[3].text = "Filme/Wartburg.klappe"
+
+        page.sync()
+
+        compare(page.syncTone(), "partly")
+    }
+
     function test_failed_sync_shows_its_text() {
         Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
         Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
