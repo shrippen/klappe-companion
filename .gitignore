@@ -3,3 +3,6 @@
 /build-*/
 /dist/
 .qmlls.ini
+
+# Worktrees of Claude Code agents
+/.claude/worktrees/
