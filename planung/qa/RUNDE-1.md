@@ -65,7 +65,7 @@ das erste Objektiv, das sie mitten im Take anlegen musste. Am meisten verunsiche
 | Beleg | shot-006 |
 | Nachgeprüft | ja (Bild; Katalog `ui.day.name`) |
 | Einordnung | Beispiel im Text liest sich wie ein Zählerstand. |
-| Status | in Arbeit: Vorschlag des nächsten Namens im Feld (`DT01`, nach `DT05` `DT06`), Beispiel aus dem Text entfernt |
+| Status | offen, folgt: Vorschlag des nächsten Namens im Feld (`DT01`, nach `DT05` `DT06`) in Klappe #521, danach hier mit der neuen Revision, Beispiel aus dem Text entfernt |
 
 ### Q1-04 Ein früherer Take sieht aus wie der laufende
 | Feld | Inhalt |
@@ -112,7 +112,7 @@ das erste Objektiv, das sie mitten im Take anlegen musste. Am meisten verunsiche
 | Beleg | shot-063, shot-066 |
 | Nachgeprüft | ja (Bild) |
 | Einordnung | im getesteten Stand Fokus noch Text; der PR „Fokus als Entfernung“ zeigt die Einheit (m oder ft) am Feld und ∞ als eigenen Knopf. |
-| Status | behoben im PR zu LF-14 |
+| Status | offen, folgt mit #56 (Fokus als Entfernung: Einheit am Feld, ∞ als eigener Knopf) |
 
 ## Nicht bestätigt
 
