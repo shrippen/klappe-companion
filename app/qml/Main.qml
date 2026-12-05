@@ -153,6 +153,10 @@ Kirigami.ApplicationWindow {
                 console.warn("Sync at start: no password from the keystore, status", status)
                 return
             }
+            // A sync started by hand while the keystore answered runs already.
+            if (Vfx.syncing) {
+                return
+            }
             root.startSyncing = true
             Vfx.syncKlappe(secret, Platform.certificates())
         }

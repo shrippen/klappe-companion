@@ -15,6 +15,8 @@ TestCase {
 
     function init() {
         Platform.secrets = { "webdav anna x": "geheim" }
+        Platform.slow = false
+        Platform.pending = []
         Vfx.syncing = false
         Vfx.syncedPassword = ""
         Vfx.startKey = ""
@@ -79,5 +81,19 @@ TestCase {
         start()
 
         tryVerify(() => hasText(win.overlay.parent, "ui.error.server"), 2000)
+    }
+
+    // PR-Agent (#65): a sync started by hand while the keystore answers is not doubled.
+    function test_a_sync_started_meanwhile_is_not_doubled() {
+        Platform.slow = true
+        Vfx.startKey = "webdav anna x"
+        start()
+        tryVerify(() => Platform.pending.length === 1, 2000, "the shell asked the keystore")
+
+        Vfx.syncing = true
+        Platform.answer()
+
+        compare(Vfx.syncedPassword, "", "no second sync")
+        Vfx.syncing = false
     }
 }

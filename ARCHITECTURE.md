@@ -153,5 +153,5 @@ A change that needs more places than listed is a finding for the audit.
 - Settings, account, trash and safety copy (their pages) are in `app/qml/vfx/`, though they
   belong to the shell; whether project, link, sync, trash and safety copy are shell or VFX is
   not decided.
-- `Main.qml` still knows the VFX module: the undo toast, `vfx/data.js` and `vfx/HomePage` as the
-  initial page; `showModule` does not switch modules yet; the bridge has one object, `Vfx`, for everything.
+- `Main.qml` still knows the VFX module: the undo toast, `vfx/data.js`, `vfx/HomePage` as the
+  initial page and the sync at start (`Vfx.startSyncKey`, `Vfx.syncKlappe`); `showModule` does not switch modules yet; the bridge has one object, `Vfx`, for everything.
