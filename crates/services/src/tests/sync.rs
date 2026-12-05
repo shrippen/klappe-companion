@@ -196,3 +196,35 @@ fn relink_after_a_join_changes_the_one_link() {
         "the old folder's copy is gone"
     );
 }
+
+#[test]
+fn a_third_device_after_the_first_join_is_joined_too() {
+    let dirs = [
+        TempDir::new().unwrap(),
+        TempDir::new().unwrap(),
+        TempDir::new().unwrap(),
+    ];
+    let mut session = linked(&dirs[0]);
+    let (_b, b_file) = other_device(&dirs[1]);
+    session
+        .take_sync(fetch(&job(&session), example(), vec![b_file.clone()]))
+        .unwrap();
+    // A new installation the next day, with a project of its own.
+    let mut c = open_bare(dirs[2].path(), "2026-12-04T08:00:00+01:00");
+    c.add_project("R").unwrap();
+    c.add_day("DT02").unwrap();
+    let c_file = Fetched {
+        path: device_file(c.device()),
+        bytes: device_yaml(c.stored()).unwrap().into_bytes(),
+    };
+
+    let (report, _) = session
+        .take_sync(fetch(&job(&session), example(), vec![b_file, c_file]))
+        .unwrap();
+
+    assert_eq!(report.devices, 2);
+    assert_eq!(session.view().len(), 1);
+    let mut days = day_names(&session);
+    days.sort();
+    assert_eq!(days, ["DT01", "DT02"]);
+}
