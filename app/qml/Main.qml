@@ -34,10 +34,10 @@ Kirigami.ApplicationWindow {
     // What the last delete took (project, kind, key): what "Rückgängig" restores.
     property var undo: null
 
+    // On top of the current page, so back returns to where the person came from.
     function showPage(name, props) {
         drawer.close()
-        root.pageStack.pop(root.pageStack.get(0))
-        root.pages.open(root.pageStack.get(0), name, props)
+        root.pages.open(root.pageStack.lastItem, name, props)
     }
 
     // Hands PageCache the pages every module keeps ready.
