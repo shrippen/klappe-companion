@@ -30,14 +30,16 @@ Item {
 
         Layout.fillWidth: true
         Layout.preferredHeight: cell.big ? KanteStyle.unit(96) : KanteStyle.unit(48)
-        color: cell.answer === value ? (value ? KanteStyle.primaryColor : KanteStyle.tint2Color) : KanteStyle.cardColor
+        // The chosen answer stands out the same for Yes and No, like a chosen chip: "No" is
+        // recorded too (QA Q1-06).
+        color: cell.answer === value ? KanteStyle.primaryColor : KanteStyle.cardColor
         accessibleName: text
         onClicked: cell.pick(value)
 
         Text {
             anchors.centerIn: parent
             text: button.text
-            color: cell.answer === button.value && button.value ? KanteStyle.primaryTextColor : KanteStyle.textColor
+            color: cell.answer === button.value ? KanteStyle.primaryTextColor : KanteStyle.textColor
             font: KanteStyle.headingFont(cell.big ? KanteStyle.defaultFont.pointSize * 1.6 : KanteStyle.defaultFont.pointSize)
         }
     }
