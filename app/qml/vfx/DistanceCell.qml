@@ -15,7 +15,8 @@ CutButton {
 
     property var row: ({})
     property bool big: false
-    // `{reach: 2.4, unit: "m"}`, `reach: "inf"` for ∞, old text as a string, or null.
+    // `{reach: 2.4, unit: "m", unit_text: "m"}`, `reach: "inf"` for ∞, old text as a string,
+    // or null.
     readonly property var value: row.value ?? null
     readonly property string oldText: typeof value === "string" ? value : ""
     readonly property var reach: value && oldText === "" ? value.reach : null
@@ -23,6 +24,8 @@ CutButton {
     // value's own, also while the field only has the focus.
     readonly property string projectUnit: row.kind && row.kind.unit ? row.kind.unit : ""
     readonly property string unit: reach !== null && !typed ? value.unit : projectUnit
+    readonly property string projectUnitText: row.kind && row.kind.unit_text ? row.kind.unit_text : ""
+    readonly property string unitText: reach !== null && !typed ? value.unit_text : projectUnitText
     readonly property bool focused: field.activeFocus
 
     // Who the value is for, as the field's list names it.
@@ -130,7 +133,7 @@ CutButton {
             }
             Text {
                 visible: cell.unit !== "" && (cell.typed || (cell.reach !== Data.INFINITE && cell.oldText === ""))
-                text: Texts.t("ui.unit." + cell.unit)
+                text: cell.unitText
                 color: KanteStyle.mutedTextColor
                 font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
             }

@@ -70,7 +70,13 @@ pub(crate) mod qobject {
         /// Something was deleted and can be taken back: what `restore` takes. The page shows
         /// "Rückgängig" for a few seconds.
         #[qsignal]
-        fn removed(self: Pin<&mut Vfx>, project_id: QString, kind: QString, key: QString);
+        fn removed(
+            self: Pin<&mut Vfx>,
+            project_id: QString,
+            kind: QString,
+            key: QString,
+            kind_text: QString,
+        );
 
         /// `device_lang`: the device's language, two letters (`Platform.language`).
         #[qinvokable]

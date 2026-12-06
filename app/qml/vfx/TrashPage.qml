@@ -24,7 +24,7 @@ VfxPage {
 
     // "Take · Mythos · DT05" and when it was deleted.
     function details(item) {
-        const place = [Texts.t("ui.trash.kind." + item.kind), item.project, item.day ?? ""]
+        const place = [item.kind_text, item.project, item.day ?? ""]
         return place.filter(t => t !== "").join(" · ") + " · " + Data.dateOf(item.deleted) + " " + Data.clock(item.deleted)
     }
 

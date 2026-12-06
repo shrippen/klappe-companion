@@ -25,10 +25,15 @@ impl Vfx {
         };
         if let Some(what) = removed {
             let (project, kind) = (what.project.to_string(), kind_name(&what));
+            let kind_text = self
+                .as_mut()
+                .attempt(Call::View, |s| Ok(s.trash_kind_text(what.kind)))
+                .unwrap_or_default();
             self.as_mut().removed(
                 QString::from(project.as_str()),
                 QString::from(kind.as_str()),
                 QString::from(what.key.as_str()),
+                QString::from(kind_text.as_str()),
             );
         }
 
