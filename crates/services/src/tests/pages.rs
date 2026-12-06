@@ -627,10 +627,10 @@ fn the_setup_proposal_follows_the_typed_picture() {
 fn a_value_filled_in_later_goes_into_the_takes_that_copied_the_gap() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, first) = with_take(&dir);
-    set(&mut session, EntityKind::Take, first, "fps", Json::Null);
+    set(&mut session, "take", first, "fps", Json::Null);
     let second = session.next_take(first).unwrap();
     let third = session.next_take(second).unwrap();
-    set(&mut session, EntityKind::Take, first, "fps", json!(25));
+    set(&mut session, "take", first, "fps", json!(25));
 
     assert_eq!(
         session.gap_followers(first, "fps").unwrap(),
@@ -652,7 +652,7 @@ fn a_value_filled_in_later_goes_into_the_takes_that_copied_the_gap() {
 fn a_cleared_value_offers_nothing_to_the_takes_after() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, first) = with_take(&dir);
-    set(&mut session, EntityKind::Take, first, "fps", Json::Null);
+    set(&mut session, "take", first, "fps", Json::Null);
     session.next_take(first).unwrap();
 
     assert!(session.gap_followers(first, "fps").unwrap().is_empty());
@@ -665,14 +665,8 @@ fn an_unticked_box_offers_nothing_to_the_takes_after() {
     let (mut session, _, first) = with_take(&dir);
     session.next_take(first).unwrap();
 
-    set(&mut session, EntityKind::Take, first, "tripod", json!(true));
-    set(
-        &mut session,
-        EntityKind::Take,
-        first,
-        "tripod",
-        json!(false),
-    );
+    set(&mut session, "take", first, "tripod", json!(true));
+    set(&mut session, "take", first, "tripod", json!(false));
 
     assert!(session.gap_followers(first, "tripod").unwrap().is_empty());
 }
