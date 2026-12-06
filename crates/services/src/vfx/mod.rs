@@ -25,8 +25,8 @@ pub(crate) use show::{
     FIRST_DAY_KEY, NO_SPLAT_KEY, ONLY_WITH_KEY, SHOT_LABEL_KEY, SLATE_KEY, SPLAT_LABEL_KEY,
 };
 #[cfg(test)]
-pub(crate) use sync::{SyncFetch, SyncFetched, SyncJob};
-pub use sync::{SyncOutcome, SyncPut, SyncReport, SyncRun, SyncStep, SyncTaken};
+pub(crate) use sync::{SyncFetch, SyncJob};
+pub use sync::{SyncFetched, SyncOutcome, SyncPut, SyncReport, SyncRun, SyncStep, SyncTaken};
 pub(crate) use transfer::AutoCopy;
 pub use transfer::{Export, ImportMode, Imported, Merged};
 pub use trash::{Removed, SafetyCopy, TrashItem, TrashView};

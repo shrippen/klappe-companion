@@ -54,13 +54,7 @@ impl Vfx {
 
         let qt = self.qt_thread();
         std::thread::spawn(move || {
-            let key = match connection.check() {
-                Ok(()) => "",
-                Err(e) => {
-                    eprintln!("account check failed: {e}");
-                    e.key()
-                }
-            };
+            let key = connection.check_key();
             // Fails only when the object is gone, and then nobody waits for the answer.
             let _ = qt.queue(move |vfx| vfx.account_checked(QString::from(key)));
         });
@@ -93,12 +87,9 @@ impl Vfx {
 
         let qt = self.qt_thread();
         std::thread::spawn(move || {
-            let answer = match connection.folders(&path) {
+            let answer = match connection.folders_key(&path) {
                 Ok(folders) => folders_answer("", &path, &folders),
-                Err(e) => {
-                    eprintln!("listing folders failed: {e}");
-                    folders_answer(e.key(), &path, &[])
-                }
+                Err(key) => folders_answer(key, &path, &[]),
             };
             // Fails only when the object is gone, and then nobody waits for the answer.
             let _ = qt.queue(move |vfx| vfx.folders_listed(answer));
