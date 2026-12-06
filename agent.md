@@ -33,6 +33,8 @@ Bausteine, Schichten und wohin Neues gehört: `ARCHITECTURE.md`, nur dort.
   außerhalb von Tests; Fehler als eigene Fehlertypen je Crate.
 - Abhängigkeiten nur unter MIT, Apache-2.0, BSD, ISC, Zlib, Unlicense, CC0 (`deny.toml`);
   Qt und KDE Frameworks nur dynamisch. Neue Abhängigkeit nur mit Begründung im PR.
+  Ausnahme (Eigentümer 06.12.2026): FFmpeg (LGPL 2.1 oder später), nur dynamisch und nur so,
+  wie Qt es für Qt Multimedia mitliefert; sein Lizenztext geht ins Paket.
 - Schriften aus der Kante-Kopie (`app/qml/Kante/fonts/`) stehen unter SIL OFL 1.1 und gehen mit
   ihrem Lizenztext ins Paket (Eigentümer 30.11.2026).
 - Texte der Oberfläche deutsch und englisch, nur über Schlüssel im Katalog.
