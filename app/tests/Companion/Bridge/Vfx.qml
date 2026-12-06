@@ -53,6 +53,9 @@ QtObject {
     property string dayFieldsJson: "[]"
     function dayFields(id) { return dayFieldsJson }
     function openView(day) { return "null" }
+    // The VFX shots of the day (LF-76): `{ note, shots }`.
+    property string dayShotsJson: "{\"note\":null,\"shots\":[]}"
+    function dayShots(day) { return dayShotsJson }
     // The settings of SettingsPage; the first day's names set, and whether the session takes them.
     property string settingsViewJson: "null"
     function settingsView() { return settingsViewJson }

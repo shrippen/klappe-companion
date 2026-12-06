@@ -7,7 +7,8 @@ import "../shell/data.js" as Data
 import "../shell"
 
 // LF-51: what is open on the day: the day itself, incomplete takes and splats with what is
-// missing. A tap goes to the take, splat or day.
+// missing. A tap goes to the take, splat or day. Above them LF-76: the VFX shots of the
+// day's scenes with their state; display only.
 Item {
     id: pane
 
@@ -15,6 +16,8 @@ Item {
     property bool active: false
     property bool stale: true
     property var items: []
+    // The day's VFX shots (LF-76): `{ note, shots }`.
+    property var shotsView: ({ note: null, shots: [] })
 
     function refreshIfStale() {
         if (!pane.stale || !pane.active) {
@@ -23,17 +26,11 @@ Item {
         pane.stale = false
         const view = Data.parse(Vfx.openView(pane.start.shownDay))
         pane.items = view ? view.items : []
+        pane.shotsView = Data.parse(Vfx.dayShots(pane.start.shownDay)) ?? { note: null, shots: [] }
     }
     onActiveChanged: refreshIfStale()
 
-    KanteEmptyState {
-        visible: pane.items.length === 0
-        anchors.fill: parent
-        title: Texts.t("ui.open.none")
-        text: Texts.t("ui.open.none_hint")
-    }
     Flickable {
-        visible: pane.items.length > 0
         anchors.fill: parent
         clip: true
         contentHeight: list.implicitHeight + KanteStyle.unit(16)
@@ -47,6 +44,37 @@ Item {
             width: parent.width - 2 * KanteStyle.unit(12)
             spacing: KanteStyle.unit(6)
 
+            KanteSectionLabel {
+                Layout.fillWidth: true
+                text: Texts.t("ui.shots.title")
+                rule: true
+            }
+            Text {
+                visible: pane.shotsView.note !== null
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: pane.shotsView.note ?? ""
+                color: KanteStyle.mutedTextColor
+                font: KanteStyle.defaultFont
+            }
+            Repeater {
+                model: pane.shotsView.shots
+
+                DayShotCard {
+                    required property var modelData
+
+                    Layout.fillWidth: true
+                    shot: modelData
+                }
+            }
+
+            KanteEmptyState {
+                visible: pane.items.length === 0
+                Layout.fillWidth: true
+                Layout.topMargin: KanteStyle.unit(12)
+                title: Texts.t("ui.open.none")
+                text: Texts.t("ui.open.none_hint")
+            }
             Repeater {
                 model: pane.items
 
