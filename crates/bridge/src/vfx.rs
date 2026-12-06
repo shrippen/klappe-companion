@@ -195,7 +195,6 @@ pub(crate) mod qobject {
         fn splat_now(self: Pin<&mut Vfx>, splat_id: &QString) -> bool;
         #[qinvokable]
         fn remove(self: Pin<&mut Vfx>, kind: &QString, id: &QString) -> bool;
-        /// True when the value was written; false on failure or when it was there already.
         /// Attaches the outbox file as a photo or voice note; the new id, empty on failure.
         #[qinvokable]
         #[cxx_name = "attachMedia"]
@@ -215,6 +214,7 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "restoreMedia"]
         fn restore_media(self: Pin<&mut Vfx>, id: &QString) -> bool;
+        /// True when the value was written; false on failure or when it was there already.
         #[qinvokable]
         #[cxx_name = "setValue"]
         fn set_value(
