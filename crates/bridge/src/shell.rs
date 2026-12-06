@@ -162,6 +162,11 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "klappeView"]
         fn klappe_view(self: Pin<&mut Shell>) -> QString;
+        /// `{linked, last, waiting}` of the project shown (LF-75): `last` the time of the last
+        /// upload, empty before the first; `waiting` when an edit is not yet uploaded.
+        #[qinvokable]
+        #[cxx_name = "syncStatus"]
+        fn sync_status(self: Pin<&mut Shell>) -> QString;
         /// Syncs beside the pages; `klappeSynced` brings the answer.
         #[qinvokable]
         #[cxx_name = "syncKlappe"]
