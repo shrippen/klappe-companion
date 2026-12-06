@@ -304,6 +304,9 @@ pub(crate) mod qobject {
             focus_unit: &QString,
         ) -> bool;
         #[qinvokable]
+        #[cxx_name = "setFirstDay"]
+        fn set_first_day(self: Pin<&mut Vfx>, name: &QString) -> bool;
+        #[qinvokable]
         #[cxx_name = "setPrefs"]
         fn set_prefs(self: Pin<&mut Vfx>, theme: &QString, language: &QString) -> bool;
 

@@ -27,9 +27,7 @@ pub use parse::trash_kind;
 pub(crate) use parse::{entity_kind, field_kind, level};
 pub use projects::{HomeView, ProjectItem, Resume};
 #[cfg(test)]
-pub(crate) use show::{
-    FIRST_DAY_KEY, NO_SPLAT_KEY, ONLY_WITH_KEY, SHOT_LABEL_KEY, SLATE_KEY, SPLAT_LABEL_KEY,
-};
+pub(crate) use show::{NO_SPLAT_KEY, ONLY_WITH_KEY, SHOT_LABEL_KEY, SLATE_KEY, SPLAT_LABEL_KEY};
 #[cfg(test)]
 pub(crate) use sync::{SyncFetch, SyncJob};
 pub use sync::{SyncFetched, SyncOutcome, SyncPut, SyncReport, SyncRun, SyncStep, SyncTaken};
