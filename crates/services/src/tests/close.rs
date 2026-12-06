@@ -100,3 +100,25 @@ fn the_close_is_not_in_a_backup_nor_an_export() {
     assert!(!String::from_utf8_lossy(&zip).contains("abgeschlossen"));
     assert!(dir.path().join("data/tagesabschluss.yaml").exists());
 }
+
+/// An entry another device made before the close, merged in after it, has a lower mark than
+/// the day's highest: the close must still read as changed.
+#[test]
+fn an_older_entry_merged_in_after_the_close_shows_it() {
+    let (dir_a, dir_b) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let (mut a, mut b) = (open(&dir_a), open_bare(dir_b.path(), NOW));
+    let day = a.add_day("DT05").unwrap().id();
+    super::transfer::hand_over(&a, &dir_a, &dir_b, "first.json");
+    b.import("first.json", "merge").unwrap();
+    let take = b.open_first(day, "12", "5", &json!({})).unwrap();
+    for (field, value) in [("iso", 800), ("fps", 25), ("aperture", 4)] {
+        let _ = b.set_value("take", take, field, json!(value));
+    }
+    b.close_day(day).unwrap();
+    a.open_first(day, "13", "1", &json!({})).unwrap();
+    super::transfer::hand_over(&a, &dir_a, &dir_b, "from-a.json");
+
+    b.import("from-a.json", "merge").unwrap();
+
+    assert_eq!(b.day_close(day).unwrap().state, CloseState::Changed);
+}

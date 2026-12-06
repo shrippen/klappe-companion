@@ -3,13 +3,13 @@
 //! backup holds the projects only).
 //!
 //! ```text
-//! Session::close_day ─▶ tagesabschluss.yaml {day: at, high}
-//! day_close: closed while the day's highest mark is still `high`, else changed since
+//! Session::close_day ─▶ tagesabschluss.yaml {day: at, print}
+//! day_close: closed while the print of the day's data is still `print`, else changed since
 //! ```
 
 use std::collections::BTreeMap;
 
-use klappe_datenblatt::{Mark, Sheet, Stamp};
+use klappe_datenblatt::{Sheet, Stamp};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -34,8 +34,8 @@ pub(crate) struct CloseRecord {
 struct Closed {
     /// When it was closed, as a stamp (instant and offset).
     at: String,
-    /// The highest mark of the day's data then.
-    high: Mark,
+    /// A print of the day's data then (`day_print`).
+    print: String,
 }
 
 /// Whether and how the day was closed.
@@ -57,36 +57,47 @@ pub struct DayClose {
     pub text: String,
 }
 
-/// The records of a day's entities only, so that its `high` ignores the rest of the project.
-fn day_high(sheet: &Sheet, blank: &Sheet, day: Uuid) -> Mark {
-    let part = Sheet {
-        days: sheet.days.iter().filter(|d| d.id == day).cloned().collect(),
-        takes: sheet
-            .takes
-            .iter()
-            .filter(|t| t.day_id == day)
-            .cloned()
-            .collect(),
-        splats: sheet
-            .splats
-            .iter()
-            .filter(|s| s.day_id == day)
-            .cloned()
-            .collect(),
-        setups: sheet
-            .setups
-            .iter()
-            .filter(|s| s.day_id == day)
-            .cloned()
-            .collect(),
-        ..blank.clone()
-    };
+const FNV_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
+const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
-    part.high()
+/// FNV-1a: stable across builds, unlike `DefaultHasher`, as the print is kept on disk.
+fn fnv(hash: u64, bytes: &[u8]) -> u64 {
+    bytes
+        .iter()
+        .fold(hash, |h, b| (h ^ u64::from(*b)).wrapping_mul(FNV_PRIME))
+}
+
+/// A print of everything the day holds (its entries, deleted ones too, with their marks and
+/// values), so that an entry that arrives or changes, whatever its mark, changes the print.
+/// Entries are taken by id: the order a merge leaves them in does not matter.
+fn day_print(sheet: &Sheet, day: Uuid) -> String {
+    let mut parts: Vec<(Uuid, String)> = Vec::new();
+    let mut add = |id: Uuid, json: serde_json::Result<String>| {
+        parts.push((id, json.unwrap_or_default()));
+    };
+    for d in sheet.days.iter().filter(|d| d.id == day) {
+        add(d.id, serde_json::to_string(d));
+    }
+    for t in sheet.takes.iter().filter(|t| t.day_id == day) {
+        add(t.id, serde_json::to_string(t));
+    }
+    for sp in sheet.splats.iter().filter(|sp| sp.day_id == day) {
+        add(sp.id, serde_json::to_string(sp));
+    }
+    for st in sheet.setups.iter().filter(|st| st.day_id == day) {
+        add(st.id, serde_json::to_string(st));
+    }
+    parts.sort();
+
+    let hash = parts.iter().fold(FNV_BASIS, |h, (id, json)| {
+        fnv(fnv(h, id.as_bytes()), json.as_bytes())
+    });
+
+    format!("{hash:016x}")
 }
 
 impl Session {
-    /// Marks the day closed now, above everything it holds. Closing again replaces the mark.
+    /// Marks the day closed now. Closing again replaces the mark.
     pub fn close_day(&self, day: Uuid) -> Result<DayClose, ServiceError> {
         let sheet = self.sheet();
         sheet.day(day)?;
@@ -94,7 +105,7 @@ impl Session {
         let mut record = self.close_record();
         let closed = Closed {
             at: self.now().to_string(),
-            high: day_high(sheet, self.blank_sheet(), day),
+            print: day_print(sheet, day),
         };
         record.days.insert(day, closed);
         self.store().save(DOC, &record)?;
@@ -116,7 +127,7 @@ impl Session {
             return DayClose::default();
         };
         let time = self.close_time(&closed.at);
-        let changed = day_high(sheet, self.blank_sheet(), day) > closed.high;
+        let changed = day_print(sheet, day) != closed.print;
         if changed {
             return DayClose {
                 state: CloseState::Changed,
