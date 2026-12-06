@@ -181,3 +181,69 @@ fn a_splat_shows_who_changed_it_last() {
 
     assert_eq!(view.changed_by, "Zuletzt: dieses Gerät · 21:30");
 }
+
+/// The moment another device edits one part later on.
+const LATER: &str = "2026-12-02T10:15:00+01:00";
+const LATER_LINE: &str = "Zuletzt: anderes Gerät · 2.12. 10:15";
+
+/// Another device makes a take and a splat at `EARLIER`, then `edit` changes one part of them
+/// at `LATER`; this device syncs the result and shows the take's and the splat's lines.
+fn after_edit(edit: impl FnOnce(&mut Session, Uuid, Uuid)) -> (String, String) {
+    let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let mut other = open_bare(other_dir.path(), EARLIER);
+    other.add_project("Q").unwrap();
+    let day = other.add_day("DT01").unwrap().id();
+    let take = other.open_first(day, "12", "4", &json!({})).unwrap();
+    let splat = other.add_splat(day).unwrap();
+    drop(other);
+
+    let mut other = open_bare(other_dir.path(), LATER);
+    edit(&mut other, take, splat);
+    let file = Fetched {
+        path: device_file(other.device()),
+        bytes: device_yaml(other.stored()).unwrap().into_bytes(),
+    };
+    let mut session = linked(&dir);
+    sync_with(&mut session, vec![file], vec![]);
+
+    (
+        session.take_view(take).unwrap().changed_by,
+        session.splat_view(splat).unwrap().changed_by,
+    )
+}
+
+#[test]
+fn a_later_change_of_a_take_value_alone_is_the_latest() {
+    let (take, _) = after_edit(|other, take, _| {
+        set(other, "take", take, "iso", json!(800));
+        set(other, "take", take, "focus_start", json!(2.4));
+    });
+
+    assert_eq!(take, LATER_LINE);
+}
+
+#[test]
+fn a_later_change_of_a_setup_answer_alone_is_the_latest() {
+    let (take, _) = after_edit(|other, take, _| {
+        let setup = other.take_view(take).unwrap().setup_id.unwrap();
+        set(other, "setup", setup, "hdri", json!(true));
+    });
+
+    assert_eq!(take, LATER_LINE);
+}
+
+#[test]
+fn a_later_change_of_the_shot_alone_is_the_latest() {
+    let (take, _) = after_edit(|other, take, _| other.set_shot(take, "Freier Shot").unwrap());
+
+    assert_eq!(take, LATER_LINE);
+}
+
+#[test]
+fn a_later_change_of_a_splat_value_alone_is_the_latest() {
+    let (_, splat) = after_edit(|other, _, splat| {
+        set(other, "splat", splat, "splat_pattern", json!(true));
+    });
+
+    assert_eq!(splat, LATER_LINE);
+}
