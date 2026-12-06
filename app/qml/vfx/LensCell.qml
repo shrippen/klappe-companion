@@ -6,8 +6,8 @@ import Companion.Bridge
 import "../shell"
 
 // The lens of the take: the project's lenses as chips (LF-14), a tap chooses. "+ Objektiv"
-// makes a lens by its name and chooses it at once, without leaving the take (QA Q1-02);
-// focal length and optics are set later in the lens list.
+// makes a lens (name, focal length, optics; QA Q1-02, Q2-06) and chooses it at once, without
+// leaving the take.
 ColumnLayout {
     id: cell
 
@@ -19,16 +19,10 @@ ColumnLayout {
 
     spacing: KanteStyle.unit(4)
 
-    NameDialog {
+    LensDialog {
         id: naming
 
-        label: Texts.t("ui.lens.name")
-        onChosen: name => {
-            const id = Vfx.addLens(name)
-            if (id !== "") {
-                cell.commit(id)
-            }
-        }
+        onMade: id => cell.commit(id)
     }
 
     Text {
@@ -74,10 +68,7 @@ ColumnLayout {
             implicitWidth: more.implicitWidth + KanteStyle.unit(28)
             edge: cell.lenses.length === 0 && cell.row.gap ? KanteStyle.warningColor : "transparent"
             accessibleName: Texts.t("ui.lens.add")
-            onClicked: {
-                naming.name = ""
-                naming.open()
-            }
+            onClicked: naming.open()
 
             Text {
                 id: more

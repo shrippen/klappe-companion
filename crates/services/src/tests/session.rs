@@ -24,7 +24,7 @@ fn a_new_folder_gets_a_saved_sheet_with_the_standard_template() {
 fn an_edit_survives_a_reopen() {
     let dir = TempDir::new().unwrap();
     let (mut session, day, take) = with_take(&dir);
-    let lens = session.add_lens("Nikkor 35").unwrap();
+    let lens = session.make_lens("Nikkor 35", &json!({})).unwrap();
     set(&mut session, EntityKind::Take, take, "aperture", json!(2.8));
     set(
         &mut session,
@@ -144,7 +144,7 @@ fn splat_edits_and_the_now_button() {
 fn lens_template_and_day_edits_are_saved() {
     let dir = TempDir::new().unwrap();
     let (mut session, day, _) = with_take(&dir);
-    let lens = session.add_lens("SIRUI").unwrap();
+    let lens = session.make_lens("SIRUI", &json!({})).unwrap();
     let edit = LensEdit {
         optics: Some(Optics::Anamorphic133),
         focal_mm: Some(Some(75.0)),

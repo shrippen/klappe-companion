@@ -476,3 +476,28 @@ fn a_new_day_is_offered_the_next_name() {
 
     assert_eq!(session.day_proposal(), "DT06");
 }
+
+#[test]
+fn a_rename_to_a_name_in_use_is_offered_not_done() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let first = session.add_project("Nachtfalter").unwrap().id();
+    let second = session.add_project("Nachtfalter 2").unwrap().id();
+
+    session.rename_project(second, " nachtfalter ").unwrap();
+
+    assert_eq!(project_id(&session, "Nachtfalter"), first);
+    assert_eq!(project_id(&session, "Nachtfalter 2"), second);
+    assert_eq!(names(&session).len(), 2);
+}
+
+#[test]
+fn a_rename_may_change_the_case_of_its_own_name() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let id = session.add_project("nachtfalter").unwrap().id();
+
+    session.rename_project(id, "Nachtfalter").unwrap();
+
+    assert_eq!(names(&session), ["Nachtfalter"]);
+}

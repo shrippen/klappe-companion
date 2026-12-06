@@ -204,9 +204,9 @@ fn what_joining_projects_leaves_apart_is_reported() {
     };
     let text = keyed(&mut a, Kind::Text);
     let number = keyed(&mut b, Kind::Number { unit: None });
-    let lens = a.add_lens("Nikkor").unwrap();
+    let lens = a.make_lens("Nikkor", &json!({})).unwrap();
     a.patch_lens(lens, &json!({"focal_mm": 35})).unwrap();
-    let lens = b.add_lens("Nikkor").unwrap();
+    let lens = b.make_lens("Nikkor", &json!({})).unwrap();
     b.patch_lens(lens, &json!({"focal_mm": 50})).unwrap();
     hand_over(&b, &dir_b, &dir_a, "from-b.json");
     a.import("from-b.json", ImportMode::Merge).unwrap();
@@ -256,9 +256,9 @@ fn joining_reports_only_what_the_join_left_apart() {
     };
     keyed(&mut a, Kind::Text);
     keyed(&mut b, Kind::Number { unit: None });
-    let lens = a.add_lens("Nikkor").unwrap();
+    let lens = a.make_lens("Nikkor", &json!({})).unwrap();
     a.patch_lens(lens, &json!({"focal_mm": 35})).unwrap();
-    let lens = b.add_lens("Nikkor").unwrap();
+    let lens = b.make_lens("Nikkor", &json!({})).unwrap();
     b.patch_lens(lens, &json!({"focal_mm": 50})).unwrap();
     hand_over(&b, &dir_b, &dir_a, "from-b.json");
     a.import("from-b.json", ImportMode::Merge).unwrap();
@@ -306,4 +306,45 @@ fn a_project_that_gains_an_older_member_stays_the_current_one() {
     assert_eq!(a.prefs().recent[0], p0);
     assert_eq!(a.prefs().days.get(&p0), Some(&day));
     assert!(!a.prefs().recent.contains(&p1));
+}
+
+#[test]
+fn an_offer_tells_the_two_projects_apart_by_days_and_takes() {
+    let (_da, _db, a, _b) = two_projects();
+
+    let offer = a.join_offers().remove(0);
+
+    assert_eq!((offer.older_size.days, offer.older_size.takes), (1, 1));
+    assert_eq!((offer.younger_size.days, offer.younger_size.takes), (1, 1));
+    assert!(a.home_view().projects.iter().all(|p| p.takes == 1));
+}
+
+#[test]
+fn a_day_offer_counts_its_takes() {
+    let (_da, _db, a, _b) = two_days();
+
+    let offer = a.join_offers().remove(0);
+
+    assert_eq!((offer.older_size.days, offer.older_size.takes), (1, 1));
+    assert_eq!((offer.younger_size.days, offer.younger_size.takes), (1, 1));
+}
+
+#[test]
+fn days_of_one_name_are_offered_after_the_projects_are_joined() {
+    let (dir_a, dir_b) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let mut a = open_bare(dir_a.path(), NOW);
+    let mut b = open_bare(dir_b.path(), NOW);
+    a.add_project("Mythos").unwrap();
+    a.add_day("DT01").unwrap();
+    b.add_project("mythos").unwrap();
+    b.add_day("DT01").unwrap();
+    hand_over(&b, &dir_b, &dir_a, "from-b.json");
+    a.import("from-b.json", ImportMode::Merge).unwrap();
+    let offer = a.join_offers().remove(0);
+
+    a.join_projects(offer.older, offer.younger).unwrap();
+
+    let offers = a.join_offers();
+    assert_eq!(offers.len(), 1);
+    assert_eq!(offers[0].kind, OfferKind::Day);
 }

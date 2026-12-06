@@ -51,6 +51,17 @@ ColumnLayout {
         root.joined()
     }
 
+    // "Drehtage: 2 · Takes: 14": what an entry holds, to tell entries of one name apart.
+    function sizeText(days, takes) {
+        return Data.fill(Texts.t("ui.join.size"), [days, takes])
+    }
+
+    // Days of one name are joined in the project, which the app offers there only when it can.
+    function daysOffered() {
+        const now = Data.parse(Vfx.joinOffers()) ?? []
+        return now.some(o => o.kind === "day")
+    }
+
     // What joining left apart, after "Zusammengelegt."
     function notes(result) {
         let text = Texts.t("ui.join.done")
@@ -59,6 +70,9 @@ ColumnLayout {
         }
         if (result.lenses.length > 0) {
             text += " " + Texts.t("ui.join.lenses") + " " + result.lenses.join(", ")
+        }
+        if (root.daysOffered()) {
+            text += " " + Texts.t("ui.join.hint")
         }
         return text
     }
@@ -128,7 +142,9 @@ ColumnLayout {
             Layout.preferredHeight: KanteStyle.unit(52)
             size: KanteButton.Size.Large
             emphasis: KanteButton.Emphasis.Quiet
-            text: Data.fill(Texts.t("ui.join.offer"), [modelData.name])
+            text: Data.fill(Texts.t("ui.join.offer"), [modelData.name,
+                root.sizeText(modelData.older_size.days, modelData.older_size.takes),
+                root.sizeText(modelData.younger_size.days, modelData.younger_size.takes)])
             onClicked: root.ask(modelData.older, modelData.younger, modelData.name, modelData.name, modelData.project)
         }
     }

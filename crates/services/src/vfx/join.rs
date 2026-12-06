@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 
-use klappe_datenblatt::{join_projects, project_offers};
+use klappe_datenblatt::{join_projects, project_offers, Sheet};
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -21,6 +21,23 @@ pub enum OfferKind {
     Day,
 }
 
+/// How much an entry holds, to tell two of one name apart.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct Size {
+    pub days: usize,
+    pub takes: usize,
+}
+
+/// The shown days of the sheet and their takes.
+pub(super) fn size_of(sheet: &Sheet) -> Size {
+    let days = sheet.live_days();
+
+    Size {
+        days: days.len(),
+        takes: days.iter().map(|d| sheet.takes_of(d.id).count()).sum(),
+    }
+}
+
 /// Two entries of one name that can be joined: the older and the younger.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Offer {
@@ -30,6 +47,9 @@ pub struct Offer {
     pub older: Uuid,
     pub younger: Uuid,
     pub name: String,
+    /// What each holds: its days and takes; for two days one day and its takes.
+    pub older_size: Size,
+    pub younger_size: Size,
 }
 
 /// What joining two projects left apart (LF-05): the app tells it. Only what this join made
@@ -42,6 +62,14 @@ pub struct JoinNotes {
     pub lenses: Vec<String>,
 }
 
+/// One day and its takes.
+fn day_size(sheet: &Sheet, day: Uuid) -> Size {
+    Size {
+        days: 1,
+        takes: sheet.takes_of(day).count(),
+    }
+}
+
 impl Session {
     /// The projects, and in each project the days, that share a name (LF-05).
     pub fn join_offers(&self) -> Vec<Offer> {
@@ -49,6 +77,7 @@ impl Session {
             let sheet = self.sheet_of(id);
             sheet.map(|s| s.project.v.clone()).unwrap_or_default()
         };
+        let size = |id: Uuid| self.sheet_of(id).map(size_of).unwrap_or_default();
         let projects = project_offers(self.view())
             .into_iter()
             .map(|(older, younger)| Offer {
@@ -57,6 +86,8 @@ impl Session {
                 older,
                 younger,
                 name: name(older),
+                older_size: size(older),
+                younger_size: size(younger),
             });
         let days = self.view().iter().filter(|s| s.shown()).flat_map(|sheet| {
             sheet
@@ -71,6 +102,8 @@ impl Session {
                         .day(older)
                         .map(|d| d.name.v.clone())
                         .unwrap_or_default(),
+                    older_size: day_size(sheet, older),
+                    younger_size: day_size(sheet, younger),
                 })
         });
 

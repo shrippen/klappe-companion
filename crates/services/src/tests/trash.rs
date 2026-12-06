@@ -50,7 +50,7 @@ fn every_kind_of_delete_can_be_undone() {
     let dir = TempDir::new().unwrap();
     let (mut session, day, _) = with_take(&dir);
     let splat = session.add_splat(day).unwrap();
-    let lens = session.add_lens("Nikkor").unwrap();
+    let lens = session.make_lens("Nikkor", &json!({})).unwrap();
     let filter = session.add_filter("Mist").unwrap();
     let field = session.add_field(Level::Take, "Notiz", Kind::Text).unwrap();
     let before = session.sheet().clone();

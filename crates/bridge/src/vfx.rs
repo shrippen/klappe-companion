@@ -185,7 +185,7 @@ pub(crate) mod qobject {
         fn add_splat(self: Pin<&mut Vfx>, day_id: &QString) -> QString;
         #[qinvokable]
         #[cxx_name = "addLens"]
-        fn add_lens(self: Pin<&mut Vfx>, name: &QString) -> QString;
+        fn add_lens(self: Pin<&mut Vfx>, name: &QString, details: &QString) -> QString;
         #[qinvokable]
         #[cxx_name = "addFilter"]
         fn add_filter(self: Pin<&mut Vfx>, name: &QString) -> QString;
@@ -198,10 +198,12 @@ pub(crate) mod qobject {
             kind: &QString,
         ) -> QString;
 
-        // Commands that change something: true when it was saved.
+        // `{id, existing}` as `addProject`: `existing` when the name is taken, nothing renamed.
         #[qinvokable]
         #[cxx_name = "renameProject"]
-        fn rename_project(self: Pin<&mut Vfx>, project_id: &QString, name: &QString) -> bool;
+        fn rename_project(self: Pin<&mut Vfx>, project_id: &QString, name: &QString) -> QString;
+
+        // Commands that change something: true when it was saved.
         #[qinvokable]
         #[cxx_name = "removeProject"]
         fn remove_project(self: Pin<&mut Vfx>, project_id: &QString) -> bool;

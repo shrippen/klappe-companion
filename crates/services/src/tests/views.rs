@@ -8,7 +8,7 @@ use crate::vfx::{FieldEdit, ImportMode, Kind, Level, Step};
 /// A take with the 6.1 values; a second take of the same setup after it.
 fn filled(dir: &TempDir) -> (Session, Uuid, Uuid, Uuid) {
     let (mut session, day, first) = with_take(dir);
-    let lens = session.add_lens("SIRUI 75 mm 1,33x").unwrap();
+    let lens = session.make_lens("SIRUI 75 mm 1,33x", &json!({})).unwrap();
     for (field, value) in [
         ("iso", json!(800)),
         ("kelvin", json!(3200)),
@@ -302,7 +302,7 @@ fn the_template_and_field_views_name_everything() {
 fn the_lens_list_has_the_optics_text() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, _) = with_take(&dir);
-    let lens = session.add_lens("SIRUI").unwrap();
+    let lens = session.make_lens("SIRUI", &json!({})).unwrap();
     let edit = crate::vfx::LensEdit {
         optics: Some(crate::vfx::Optics::Anamorphic133),
         ..Default::default()

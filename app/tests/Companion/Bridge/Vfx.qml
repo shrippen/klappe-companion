@@ -63,16 +63,35 @@ QtObject {
     // The projects of the home view; empty unless a test sets them.
     property var homeProjects: []
     function homeView() { return JSON.stringify({ resume: null, projects: vfx.homeProjects, unreadable: [] }) }
-    function joinOffers() { return "[]" }
+    // The join offers and the answer to a rename (`{id, existing}`), set by a test.
+    property string joinOffersJson: "[]"
+    property string renameAnswer: ""
+    property string renamed: ""
+    function joinOffers() { return vfx.joinOffersJson }
+    function renameProject(id, name) {
+        vfx.renamed = name
+        return vfx.renameAnswer
+    }
+    function joinProjects(a, b) {
+        return JSON.stringify({ off: [], lenses: [] })
+    }
     function dayList() { return dayListJson }
     function dayView(id) { return dayViewJson }
     function prefsView() { return "{}" }
     function lensList() { return "[]" }
-    // The name of the last lens made, and the id the double gives it.
+    // The name and details (JSON) of the last lens made, and the id the double gives it.
     property string lensMade: ""
-    function addLens(name) {
+    property string lensDetails: ""
+    function addLens(name, details) {
         vfx.lensMade = name
+        vfx.lensDetails = details
         return "lens-new"
+    }
+    // The edits made to a lens, as [id, json] pairs.
+    property var lensEdits: []
+    function editLens(id, editJson) {
+        vfx.lensEdits = vfx.lensEdits.concat([[id, editJson]])
+        return true
     }
     function filterList() { return "[]" }
     // The take view of TakePane; `takeViewJson` for any take.
