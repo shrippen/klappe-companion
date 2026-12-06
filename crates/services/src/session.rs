@@ -120,6 +120,11 @@ impl Session {
             .unwrap_or(self.sheets.blank())
     }
 
+    /// An empty project: the ground of a part of a sheet.
+    pub(crate) fn blank_sheet(&self) -> &Sheet {
+        self.sheets.blank()
+    }
+
     pub(crate) fn sheet_of(&self, id: Uuid) -> Option<&Sheet> {
         self.sheets.of(id)
     }

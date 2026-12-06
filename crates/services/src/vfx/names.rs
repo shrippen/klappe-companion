@@ -46,7 +46,13 @@ fn unit_key(unit: Unit) -> &'static str {
 /// Every key this file names, for the catalogue tests (a page may use some of them too).
 #[cfg(test)]
 pub(crate) fn named_keys() -> Vec<&'static str> {
-    let mut keys = vec![OPEN_DAY_KEY, OPEN_TAKE_KEY, OPEN_SPLAT_KEY];
+    let mut keys = vec![
+        OPEN_DAY_KEY,
+        OPEN_TAKE_KEY,
+        OPEN_SPLAT_KEY,
+        super::close::CLOSED_KEY,
+        super::close::CHANGED_KEY,
+    ];
     keys.extend(TRASH_KINDS.map(trash_kind_key));
     keys.extend(UNITS.map(unit_key));
 

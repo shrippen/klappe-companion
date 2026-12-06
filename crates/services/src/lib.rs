@@ -32,6 +32,7 @@ pub(crate) use sync::{SyncFetch, SyncJob};
 pub use sync::{SyncFetched, SyncOutcome, SyncPut, SyncReport, SyncRun, SyncStep, SyncTaken};
 pub use sync_status::{SyncDone, SyncStatus};
 pub use trash::{Removed, TrashItem, TrashView};
+pub use vfx::{CloseState, DayClose};
 
 #[cfg(test)]
 mod tests;

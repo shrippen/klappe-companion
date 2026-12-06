@@ -5,6 +5,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use super::views::DayItem;
+use crate::session::Session;
 
 /// How much an entry holds, to tell two of one name apart.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
@@ -32,7 +33,8 @@ pub(super) fn day_size(sheet: &Sheet, day: Uuid) -> Size {
 }
 
 /// The shown days of a project, the newest first: by date, then by when they were made.
-pub(crate) fn days_newest_first(sheet: &Sheet) -> Vec<DayItem> {
+pub(crate) fn days_newest_first(session: &Session, sheet: &Sheet) -> Vec<DayItem> {
+    let record = session.close_record();
     let mut days = sheet.live_days();
     days.sort_by_key(|d| std::cmp::Reverse((d.date.v, d.born, d.id)));
 
@@ -41,6 +43,7 @@ pub(crate) fn days_newest_first(sheet: &Sheet) -> Vec<DayItem> {
             id: d.id,
             name: d.name.v.clone(),
             date: d.date.v.to_string(),
+            close: session.close_of(&record, sheet, d.id),
         })
         .collect()
 }

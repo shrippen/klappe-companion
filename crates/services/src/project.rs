@@ -113,7 +113,7 @@ impl Session {
             .map(|s| ProjectItem {
                 id: s.id,
                 name: s.project.v.clone(),
-                days: days_newest_first(s),
+                days: days_newest_first(self, s),
                 takes: size_of(s).takes,
             })
             .collect();

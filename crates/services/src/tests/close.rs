@@ -1,0 +1,102 @@
+//! The day close (LF-76): closed, edited after it, never closed, kept off the backup.
+
+use super::*;
+use crate::CloseState;
+
+#[test]
+fn a_day_never_closed_shows_nothing() {
+    let dir = TempDir::new().unwrap();
+    let (session, day, _) = with_take(&dir);
+
+    let close = session.day_close(day).unwrap();
+
+    assert_eq!(close.state, CloseState::Never);
+    assert_eq!(close.text, "");
+}
+
+#[test]
+fn a_closed_day_shows_the_time_in_its_view_and_in_the_day_list() {
+    let dir = TempDir::new().unwrap();
+    let (session, day, _) = with_take(&dir);
+
+    let close = session.close_day(day).unwrap();
+
+    assert_eq!(close.state, CloseState::Closed);
+    assert_eq!(close.text, "Tag abgeschlossen 21:30");
+    assert_eq!(session.day_view(day).unwrap().close, close);
+    assert_eq!(session.day_list()[0].close, close);
+}
+
+#[test]
+fn the_close_survives_a_restart() {
+    let dir = TempDir::new().unwrap();
+    let (session, day, _) = with_take(&dir);
+    session.close_day(day).unwrap();
+    drop(session);
+
+    let again = open(&dir);
+
+    assert_eq!(again.day_close(day).unwrap().state, CloseState::Closed);
+}
+
+#[test]
+fn an_edit_of_the_day_after_the_close_shows_it() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, take) = with_take(&dir);
+    session.close_day(day).unwrap();
+
+    set(&mut session, "take", take, "iso", json!(800));
+
+    let close = session.day_close(day).unwrap();
+    assert_eq!(close.state, CloseState::Changed);
+    assert_eq!(close.text, "Tag abgeschlossen 21:30, danach geändert");
+}
+
+#[test]
+fn closing_again_takes_the_edit_in() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, take) = with_take(&dir);
+    session.close_day(day).unwrap();
+    set(&mut session, "take", take, "iso", json!(800));
+
+    session.close_day(day).unwrap();
+
+    assert_eq!(session.day_close(day).unwrap().state, CloseState::Closed);
+}
+
+#[test]
+fn an_edit_of_another_day_leaves_the_close_alone() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, _) = with_take(&dir);
+    session.close_day(day).unwrap();
+
+    let other = session.add_day("DT06").unwrap().id();
+    session.open_first(other, "13", "1", &json!({})).unwrap();
+
+    assert_eq!(session.day_close(day).unwrap().state, CloseState::Closed);
+    assert_eq!(session.day_close(other).unwrap().state, CloseState::Never);
+}
+
+#[test]
+fn an_unknown_day_cannot_be_closed_or_asked() {
+    let dir = TempDir::new().unwrap();
+    let (session, _, _) = with_take(&dir);
+
+    assert!(session.close_day(Uuid::new_v4()).is_err());
+    assert!(session.day_close(Uuid::new_v4()).is_err());
+}
+
+#[test]
+fn the_close_is_not_in_a_backup_nor_an_export() {
+    let dir = TempDir::new().unwrap();
+    let (session, day, _) = with_take(&dir);
+    session.close_day(day).unwrap();
+
+    let backup = std::fs::read_to_string(session.backup().unwrap()).unwrap();
+    let zip = std::fs::read(session.export_day(day).unwrap().path).unwrap();
+
+    assert!(!backup.contains("tagesabschluss"));
+    assert!(!backup.contains("abgeschlossen"));
+    assert!(!String::from_utf8_lossy(&zip).contains("abgeschlossen"));
+    assert!(dir.path().join("data/tagesabschluss.yaml").exists());
+}
