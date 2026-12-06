@@ -158,7 +158,7 @@ Kirigami.Page {
         propose: () => Vfx.dayProposal()
         add: name => Vfx.addDay(name)
         onDone: id => {
-            Vfx.openDay(start.projectId, id)
+            Shell.openDay(start.projectId, id)
             start.change(() => {
                 start.dayId = id
                 start.takeId = ""

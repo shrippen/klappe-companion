@@ -19,16 +19,16 @@ VfxPage {
     title: project ? project.name : ""
 
     onReload: {
-        const home = Data.parse(Vfx.homeView())
+        const home = Data.parse(Shell.homeView())
         page.project = home ? home.projects.find(p => p.id === page.projectId) ?? null : null
-        page.offers = Data.parse(Vfx.joinOffers()) ?? []
+        page.offers = Data.parse(Shell.joinOffers()) ?? []
         if (page.project === null) {
             page.leave()
         }
     }
 
     function openDay(dayId) {
-        if (Vfx.openDay(page.projectId, dayId)) {
+        if (Shell.openDay(page.projectId, dayId)) {
             page.push("StartPage", { dayId: dayId, projectId: page.projectId })
         }
     }
@@ -47,9 +47,9 @@ VfxPage {
 
         label: Texts.t("ui.project.name")
         propose: () => JSON.stringify(page.project ? page.project.name : "")
-        add: name => Vfx.renameProject(page.projectId, name)
+        add: name => Shell.renameProject(page.projectId, name)
         onDone: id => {
-            if (id !== page.projectId && Vfx.openProject(id)) {
+            if (id !== page.projectId && Shell.openProject(id)) {
                 page.push("ProjectPage", { projectId: id })
             }
         }
@@ -58,7 +58,7 @@ VfxPage {
         id: removal
 
         question: Data.fill(Texts.t("ui.project.delete_ask"), [page.project ? page.project.name : ""])
-        onAccepted: Vfx.removeProject(page.projectId)
+        onAccepted: Shell.removeProject(page.projectId)
     }
 
     ColumnLayout {

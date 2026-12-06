@@ -83,4 +83,13 @@ TestCase {
 
         verify(!win.footer.visible)
     }
+
+    // LF-63: a removed project (Shell) and a removed entry (Vfx) both offer the undo.
+    function test_a_delete_of_either_object_offers_the_undo() {
+        Shell.removed("p1", "project", "p1", "Projekt")
+        compare(win.undo, { project: "p1", kind: "project", key: "p1" })
+
+        Vfx.removed("p1", "take", "t1", "Take")
+        compare(win.undo, { project: "p1", kind: "take", key: "t1" })
+    }
 }

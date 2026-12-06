@@ -19,6 +19,31 @@ QtObject {
     signal accountChecked(string key)
     signal klappeSynced(string answer)
     signal foldersListed(string answer)
+    signal removed(string projectId, string kind, string key, string kindText)
+
+    // The projects of the home view; empty unless a test sets them.
+    property var homeProjects: []
+    function homeView() { return JSON.stringify({ resume: null, projects: shell.homeProjects, unreadable: [] }) }
+    // The join offers and the answer to a rename (`{id, existing}`), set by a test.
+    property string joinOffersJson: "[]"
+    property string renameAnswer: ""
+    property string renamed: ""
+    function joinOffers() { return shell.joinOffersJson }
+    function renameProject(id, name) {
+        shell.renamed = name
+        return shell.renameAnswer
+    }
+    function joinProjects(a, b) {
+        return JSON.stringify({ off: [], lenses: [] })
+    }
+    // The trash page: no deleted entries. `restore` records what it was asked to take back.
+    property string trashViewJson: JSON.stringify({ items: [], copies: [] })
+    function trashView() { return shell.trashViewJson }
+    property var restored: []
+    function restore(project, kind, key) {
+        shell.restored = [project, kind, key]
+        return true
+    }
 
     // The account page: what it saved and what it handed to the check.
     property var account: ({ url: "", user: "", certificates: "roots" })

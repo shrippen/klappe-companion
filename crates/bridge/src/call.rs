@@ -5,7 +5,7 @@ use core::pin::Pin;
 use std::error::Error;
 
 use companion_services::vfx::Added;
-use companion_services::{ServiceError, Session};
+use companion_services::{Removed, ServiceError, Session};
 use cxx_qt_lib::QString;
 use serde_json::json;
 use uuid::Uuid;
@@ -74,6 +74,14 @@ pub(crate) fn uuid(text: &QString) -> Outcome<Uuid> {
     Ok(Uuid::parse_str(&text.to_string())?)
 }
 
+/// The name of a trash kind as QML knows it (`take`, `field`, ...).
+fn kind_name(removed: &Removed) -> String {
+    let name = serde_json::to_value(removed.kind).ok();
+
+    name.and_then(|n| n.as_str().map(str::to_string))
+        .unwrap_or_default()
+}
+
 /// What `Shell` and `Vfx` share: run a call on the session and report its failure through the
 /// object's `error`, `detail` and `failed`.
 pub(crate) trait Reports: Sized {
@@ -83,6 +91,26 @@ pub(crate) trait Reports: Sized {
     fn announce(self: Pin<&mut Self>, key: &str);
     /// What a successful change does: the pages read again.
     fn succeeded(self: Pin<&mut Self>);
+    /// Sends the object's `removed` signal: project id, kind, key and the kind's text.
+    fn send_removed(self: Pin<&mut Self>, project: &str, kind: &str, key: &str, text: &str);
+
+    /// Sends `removed` for a delete that went to the trash; true when it was saved.
+    fn announce_removed(mut self: Pin<&mut Self>, done: Option<Option<Removed>>) -> bool {
+        let Some(removed) = done else {
+            return false;
+        };
+        let Some(what) = removed else {
+            return true;
+        };
+        let (project, kind) = (what.project.to_string(), kind_name(&what));
+        let text = self
+            .as_mut()
+            .attempt(Call::View, |s| Ok(s.trash_kind_text(what.kind)))
+            .unwrap_or_default();
+        self.send_removed(&project, &kind, &what.key, &text);
+
+        true
+    }
 
     /// Runs `work` on the session. A failure gives `None`; its English detail goes to `detail`
     /// (for the log) and, for a command, the key of its text to `error` (see `next_error`).

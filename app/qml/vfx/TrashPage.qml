@@ -17,7 +17,7 @@ VfxPage {
     title: Texts.t("ui.trash")
 
     onReload: {
-        const view = Data.parse(Vfx.trashView()) ?? { items: [], copies: [] }
+        const view = Data.parse(Shell.trashView()) ?? { items: [], copies: [] }
         page.items = view.items
         page.copies = view.copies
     }
@@ -95,7 +95,7 @@ VfxPage {
                     KanteButton {
                         Layout.alignment: Qt.AlignVCenter
                         text: Texts.t("ui.trash.restore")
-                        onClicked: Vfx.restore(entry.modelData.project_id, entry.modelData.kind, entry.modelData.key)
+                        onClicked: Shell.restore(entry.modelData.project_id, entry.modelData.kind, entry.modelData.key)
                     }
                 }
             }
@@ -154,7 +154,7 @@ VfxPage {
                     KanteButton {
                         Layout.alignment: Qt.AlignVCenter
                         text: Texts.t("ui.trash.merge")
-                        onClicked: page.note = page.mergeNote(Data.parse(Vfx.mergeCopy(copy.modelData.name)))
+                        onClicked: page.note = page.mergeNote(Data.parse(Shell.mergeCopy(copy.modelData.name)))
                     }
                 }
             }

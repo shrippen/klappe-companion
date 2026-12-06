@@ -274,7 +274,7 @@ VfxPage {
                 size: KanteButton.Size.Large
                 text: Texts.t("ui.backup.make")
                 onClicked: {
-                    page.backupPath = Vfx.backup()
+                    page.backupPath = Shell.backup()
                     page.note = ""
                 }
             }
@@ -303,7 +303,7 @@ VfxPage {
                 offers: page.joinable
                 offersOnly: true
                 kind: "project"
-                onJoined: page.joinable = Data.parse(Vfx.joinOffers()) ?? []
+                onJoined: page.joinable = Data.parse(Shell.joinOffers()) ?? []
             }
             JoinOffers {
                 Layout.fillWidth: true
@@ -311,7 +311,7 @@ VfxPage {
                 offersOnly: true
                 kind: "day"
                 project: ""
-                onJoined: page.joinable = Data.parse(Vfx.joinOffers()) ?? []
+                onJoined: page.joinable = Data.parse(Shell.joinOffers()) ?? []
             }
         }
     }

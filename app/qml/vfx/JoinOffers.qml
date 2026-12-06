@@ -43,7 +43,7 @@ ColumnLayout {
     function run() {
         const pair = root.pending
         if (root.kind === "project") {
-            const result = Data.parse(Vfx.joinProjects(pair.first, pair.second))
+            const result = Data.parse(Shell.joinProjects(pair.first, pair.second))
             root.note = result ? root.notes(result) : Texts.t("ui.join.failed")
         } else {
             root.note = Vfx.joinDays(pair.project, pair.first, pair.second) ? Texts.t("ui.join.done") : Texts.t("ui.join.failed")
@@ -58,7 +58,7 @@ ColumnLayout {
 
     // Days of one name are joined in the project, which the app offers there only when it can.
     function daysOffered() {
-        const now = Data.parse(Vfx.joinOffers()) ?? []
+        const now = Data.parse(Shell.joinOffers()) ?? []
         return now.some(o => o.kind === "day")
     }
 

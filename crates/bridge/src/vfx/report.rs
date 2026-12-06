@@ -28,4 +28,13 @@ impl Reports for Vfx {
     fn succeeded(self: Pin<&mut Self>) {
         self.changed();
     }
+
+    fn send_removed(self: Pin<&mut Self>, project: &str, kind: &str, key: &str, text: &str) {
+        self.removed(
+            QString::from(project),
+            QString::from(kind),
+            QString::from(key),
+            QString::from(text),
+        );
+    }
 }

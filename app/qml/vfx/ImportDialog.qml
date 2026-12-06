@@ -20,7 +20,7 @@ KanteDialog {
     function run(mode) {
         dialog.close()
         dialog.aboutToRun()
-        dialog.done(Data.parse(Vfx.importFile(dialog.file, mode)))
+        dialog.done(Data.parse(Shell.importFile(dialog.file, mode)))
     }
 
     parent: QQC2.Overlay.overlay

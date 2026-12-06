@@ -48,7 +48,7 @@ pub(crate) mod qobject {
         #[qsignal]
         fn failed(self: Pin<&mut Vfx>, key: QString);
 
-        /// Something was deleted and can be taken back: what `restore` takes. The page shows
+        /// Something was deleted and can be taken back: what `Shell.restore` takes. The page shows
         /// "Rückgängig" for a few seconds.
         #[qsignal]
         fn removed(
@@ -60,9 +60,6 @@ pub(crate) mod qobject {
         );
 
         // Views: JSON of what a page shows, empty on failure.
-        #[qinvokable]
-        #[cxx_name = "homeView"]
-        fn home_view(self: Pin<&mut Vfx>) -> QString;
         #[qinvokable]
         #[cxx_name = "dayList"]
         fn day_list(self: Pin<&mut Vfx>) -> QString;
@@ -118,21 +115,12 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "settingsView"]
         fn settings_view(self: Pin<&mut Vfx>) -> QString;
-        #[qinvokable]
-        #[cxx_name = "trashView"]
-        fn trash_view(self: Pin<&mut Vfx>) -> QString;
-        #[qinvokable]
-        #[cxx_name = "joinOffers"]
-        fn join_offers(self: Pin<&mut Vfx>) -> QString;
 
         // Commands that make something named: `{"id", "existing"}` (the name was taken, nothing
         // was made), empty on failure.
         #[qinvokable]
         #[cxx_name = "addDay"]
         fn add_day(self: Pin<&mut Vfx>, name: &QString) -> QString;
-        #[qinvokable]
-        #[cxx_name = "addProject"]
-        fn add_project(self: Pin<&mut Vfx>, name: &QString) -> QString;
 
         // Commands that make something: its id, empty on failure.
         #[qinvokable]
@@ -174,31 +162,7 @@ pub(crate) mod qobject {
             kind: &QString,
         ) -> QString;
 
-        // `{id, existing}` as `addProject`: `existing` when the name is taken, nothing renamed.
-        #[qinvokable]
-        #[cxx_name = "renameProject"]
-        fn rename_project(self: Pin<&mut Vfx>, project_id: &QString, name: &QString) -> QString;
-
         // Commands that change something: true when it was saved.
-        #[qinvokable]
-        #[cxx_name = "removeProject"]
-        fn remove_project(self: Pin<&mut Vfx>, project_id: &QString) -> bool;
-        #[qinvokable]
-        fn restore(
-            self: Pin<&mut Vfx>,
-            project_id: &QString,
-            kind: &QString,
-            key: &QString,
-        ) -> bool;
-        #[qinvokable]
-        #[cxx_name = "mergeCopy"]
-        fn merge_copy(self: Pin<&mut Vfx>, name: &QString) -> QString;
-        #[qinvokable]
-        #[cxx_name = "openProject"]
-        fn open_project(self: Pin<&mut Vfx>, project_id: &QString) -> bool;
-        #[qinvokable]
-        #[cxx_name = "openDay"]
-        fn open_day(self: Pin<&mut Vfx>, project_id: &QString, day_id: &QString) -> bool;
         #[qinvokable]
         #[cxx_name = "editDay"]
         fn edit_day(self: Pin<&mut Vfx>, day_id: &QString, name: &QString, date: &QString) -> bool;
@@ -277,10 +241,7 @@ pub(crate) mod qobject {
         #[cxx_name = "setFirstDay"]
         fn set_first_day(self: Pin<&mut Vfx>, name: &QString) -> bool;
 
-        // Joining (LF-05): the notes as JSON, empty on failure; joining days: true when saved.
-        #[qinvokable]
-        #[cxx_name = "joinProjects"]
-        fn join_projects(self: Pin<&mut Vfx>, older: &QString, younger: &QString) -> QString;
+        // Joining days (LF-05): true when saved.
         #[qinvokable]
         #[cxx_name = "joinDays"]
         fn join_days(
@@ -290,15 +251,10 @@ pub(crate) mod qobject {
             younger: &QString,
         ) -> bool;
 
-        // Transfer: files lie in the outbox, the platform moves them.
+        // Export: the file lies in the outbox, the platform moves it.
         #[qinvokable]
         #[cxx_name = "exportDay"]
         fn export_day(self: Pin<&mut Vfx>, day_id: &QString) -> QString;
-        #[qinvokable]
-        fn backup(self: Pin<&mut Vfx>) -> QString;
-        #[qinvokable]
-        #[cxx_name = "importFile"]
-        fn import_file(self: Pin<&mut Vfx>, file_name: &QString, mode: &QString) -> QString;
 
         // The shots of the linked Klappe project (E-19 to E-23).
         /// `{folder, shots}` of the project shown; `folder` empty without a link.
