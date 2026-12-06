@@ -30,6 +30,8 @@ pub struct TrashItem {
     pub project_id: Uuid,
     pub project: String,
     pub kind: TrashKind,
+    /// What it is: "Take".
+    pub kind_text: String,
     pub key: String,
     pub label: String,
     /// The day a take or splat belongs to.
@@ -104,6 +106,7 @@ impl Session {
                     project_id: sheet.id,
                     project: sheet.project.v.clone(),
                     kind: entry.kind,
+                    kind_text: self.trash_kind_text(entry.kind),
                     key: entry.key,
                     label: self.trash_name(entry.label),
                     day: entry.day,
