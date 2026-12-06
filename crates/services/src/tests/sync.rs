@@ -6,7 +6,7 @@ use klappe_datenblatt::{device_file, device_yaml, read_device};
 
 use super::klappe::{example, linked};
 use super::*;
-use crate::vfx::{SyncFetch, SyncJob};
+use crate::vfx::{SyncFetch, SyncFetched, SyncJob, SyncStep};
 use crate::{KlappeFiles, ServiceError};
 
 /// Earlier than `NOW`: the other device's project is the older one.
@@ -261,4 +261,124 @@ fn a_third_device_after_the_first_join_is_joined_too() {
     let mut days = day_names(&session);
     days.sort();
     assert_eq!(days, ["DT01", "DT02"]);
+}
+
+/// A session whose project is linked and which has an account; its server is never asked.
+fn with_account(dir: &TempDir) -> Session {
+    let mut session = linked(dir);
+    session
+        .set_account("https://cloud.example/dav/", "anna")
+        .unwrap();
+    session.set_certificates("off").unwrap();
+
+    session
+}
+
+fn fetched(session: &Session, job: &SyncJob, files: Vec<Fetched>) -> SyncFetched {
+    let connection = session.connect("secret", b"").unwrap();
+
+    SyncFetched::new(connection, Ok(fetch(job, example(), files)))
+}
+
+#[test]
+fn start_without_link_names_the_missing_klappe_project() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    session
+        .set_account("https://cloud.example/dav/", "anna")
+        .unwrap();
+
+    let started = session.sync_start("secret", b"");
+
+    assert_eq!(started.unwrap_err().key, "ui.error.klappe_missing");
+}
+
+#[test]
+fn start_without_account_names_the_address() {
+    let dir = TempDir::new().unwrap();
+    let session = linked(&dir);
+
+    let started = session.sync_start("secret", b"");
+    let outcome = started.unwrap_err();
+
+    assert_eq!(outcome.key, "ui.error.account_address");
+    assert!(outcome.report.is_none());
+}
+
+#[test]
+fn start_with_link_and_account_is_ready_to_fetch() {
+    let dir = TempDir::new().unwrap();
+    let session = with_account(&dir);
+
+    assert!(session.sync_start("secret", b"").is_ok());
+}
+
+#[test]
+fn take_of_a_fetch_goes_on_to_upload_and_the_pages_read_again() {
+    let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let mut session = with_account(&dir);
+    let (_other, file) = other_device(&other_dir);
+    let job = job(&session);
+
+    let taken = session.sync_take(fetched(&session, &job, vec![file]));
+
+    assert!(taken.changed);
+    assert!(matches!(taken.step, SyncStep::Upload(_)));
+    assert_eq!(day_names(&session), ["DT01"]);
+}
+
+#[test]
+fn take_without_upload_ends_with_the_reports_key() {
+    let dir = TempDir::new().unwrap();
+    let mut session = with_account(&dir);
+    let job = job(&session);
+    let own = Fetched {
+        path: job.own().to_string(),
+        bytes: b"schema: 4\n<<<<<<< HEAD\nprojects: []\n".to_vec(),
+    };
+
+    let taken = session.sync_take(fetched(&session, &job, vec![own]));
+
+    assert!(taken.changed, "the copy and merge may have been saved");
+    let SyncStep::Done(outcome) = taken.step else {
+        panic!("no upload expected");
+    };
+    assert_eq!(outcome.key, "ui.error.klappe_not_uploaded");
+    assert_eq!(outcome.report.unwrap().refused, [job.own()]);
+}
+
+#[test]
+fn take_of_a_failed_fetch_ends_with_its_key_and_changes_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut session = with_account(&dir);
+    let connection = session.connect("secret", b"").unwrap();
+    let stored = session.stored().to_vec();
+    let failed = SyncFetched::new(connection, Err(ServiceError::NoFolder));
+
+    let taken = session.sync_take(failed);
+
+    assert!(!taken.changed);
+    let SyncStep::Done(outcome) = taken.step else {
+        panic!("a failed fetch ends the sync");
+    };
+    assert_eq!(outcome.key, "ui.error.account_address");
+    assert!(outcome.report.is_none());
+    assert_eq!(session.stored(), stored);
+}
+
+#[test]
+fn take_of_a_link_changed_meanwhile_leaves_the_pages_alone() {
+    let dir = TempDir::new().unwrap();
+    let mut session = with_account(&dir);
+    let job = job(&session);
+    let stale = fetched(&session, &job, Vec::new());
+    session.link_klappe("Filme/Anderes.klappe").unwrap();
+
+    let taken = session.sync_take(stale);
+
+    assert!(!taken.changed);
+    let SyncStep::Done(outcome) = taken.step else {
+        panic!("a refused fetch ends the sync");
+    };
+    assert_eq!(outcome.key, "ui.error.gone");
 }

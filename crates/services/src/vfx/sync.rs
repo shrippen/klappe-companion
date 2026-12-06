@@ -1,12 +1,14 @@
 //! The sync of the data sheet with the linked Klappe project (ARCHITECTURE.md, "Sync with
 //! Klappe"; Klappe's FORMAT.md, "Daten vom Set"). The network steps run beside the pages;
-//! merging and saving run on the session like any edit.
+//! merging and saving run on the session like any edit. The caller (the bridge) only walks
+//! the four hand-overs and shows the end:
 //!
 //! ```text
-//! Session::sync_job ─▶ Connection::fetch_sync ─▶ Session::take_sync ─▶ Connection::put_sync
-//!  link, own file       the Klappe project and     copy kept; files merged,  own file into
-//!                       unterwegs/vfx/*.yaml       joined to the project;    unterwegs/vfx/
-//!                                                  own file made
+//! Session::sync_start ─▶ SyncRun::fetch ─▶ Session::sync_take ─▶ SyncPut::run ─▶ SyncOutcome
+//!  Qt: link, own file,    thread: the        Qt: copy kept; files   thread: own      key of a failure,
+//!  connection             Klappe project     merged, joined to      file into        what the sync
+//!                         and unterwegs/     the project; own       unterwegs/vfx/   found
+//!                         vfx/*.yaml         file made
 //! ```
 //! Every device file of the folder belongs to the linked project, so what it holds is joined
 //! into it. A file with Git conflict markers or a newer schema is named and left alone; when
@@ -28,6 +30,63 @@ use crate::session::{Session, Stale};
 const DEVICE_EXT: &str = ".yaml";
 const NOT_UPLOADED_KEY: &str = "ui.error.klappe_not_uploaded";
 const NO_COPY_KEY: &str = "ui.error.klappe_no_copy";
+
+/// How a sync ended: the key of the text of a failure (empty for none) and what it found.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SyncOutcome {
+    pub key: &'static str,
+    pub report: Option<SyncReport>,
+}
+
+impl SyncOutcome {
+    /// A failure: its English detail goes to the log, the key of its text to the page.
+    fn failed(e: &ServiceError) -> Self {
+        eprintln!("sync with Klappe failed: {e}");
+
+        Self {
+            key: e.key(),
+            report: None,
+        }
+    }
+}
+
+/// A started sync: the link and a connection, ready for another thread.
+#[derive(Debug)]
+pub struct SyncRun {
+    job: SyncJob,
+    connection: Connection,
+}
+
+/// What came back from the network, on its way to the session.
+#[derive(Debug)]
+pub struct SyncFetched {
+    connection: Connection,
+    fetch: Result<SyncFetch, ServiceError>,
+}
+
+/// This device's file on its way to the server, with what the sync found.
+#[derive(Debug)]
+pub struct SyncPut {
+    connection: Connection,
+    upload: SyncUpload,
+    report: SyncReport,
+}
+
+/// What the session did with a fetch.
+#[derive(Debug)]
+pub struct SyncTaken {
+    /// The data may have changed: the pages read again. Also a failed take may have saved
+    /// part of it (the copy, the merge); a failed fetch and a changed link stopped before.
+    pub changed: bool,
+    pub step: SyncStep,
+}
+
+/// What is left of a sync after the session took the fetch.
+#[derive(Debug)]
+pub enum SyncStep {
+    Done(SyncOutcome),
+    Upload(SyncPut),
+}
 
 /// What a sync fetches: the link and the name of this device's file.
 #[derive(Debug, Clone)]
@@ -86,8 +145,45 @@ impl SyncReport {
 }
 
 impl Session {
+    /// Starts the sync of the project shown with the saved account; the password and the
+    /// certificates (PEM) are held for this call only. A failure is already logged.
+    pub fn sync_start(&self, password: &str, roots_pem: &[u8]) -> Result<SyncRun, SyncOutcome> {
+        let started = self.sync_job().and_then(|job| {
+            let job = job.ok_or(ServiceError::NoKlappe)?;
+            let connection = self.connect(password, roots_pem)?;
+
+            Ok(SyncRun { job, connection })
+        });
+
+        started.map_err(|e| SyncOutcome::failed(&e))
+    }
+
+    /// Takes what the network part brought: the session keeps, merges and saves it, and
+    /// makes this device's file; the caller then runs `SyncPut::run` or shows the outcome.
+    pub fn sync_take(&mut self, fetched: SyncFetched) -> SyncTaken {
+        let SyncFetched { connection, fetch } = fetched;
+        let fetched_ok = fetch.is_ok();
+        let taken = fetch.and_then(|f| self.take_sync(f));
+        let changed = fetched_ok && !matches!(taken, Err(ServiceError::LinkChanged));
+
+        let step = match taken {
+            Err(e) => SyncStep::Done(SyncOutcome::failed(&e)),
+            Ok((report, None)) => SyncStep::Done(SyncOutcome {
+                key: report.key(),
+                report: Some(report),
+            }),
+            Ok((report, Some(upload))) => SyncStep::Upload(SyncPut {
+                connection,
+                upload,
+                report,
+            }),
+        };
+
+        SyncTaken { changed, step }
+    }
+
     /// The sync of the project shown; `None` when it is linked to no Klappe project.
-    pub fn sync_job(&self) -> Result<Option<SyncJob>, ServiceError> {
+    pub(crate) fn sync_job(&self) -> Result<Option<SyncJob>, ServiceError> {
         let own = device_file(self.device());
         Ok(self.klappe_link()?.map(|link| SyncJob { link, own }))
     }
@@ -95,7 +191,7 @@ impl Session {
     /// Takes what a sync fetched: keeps the Klappe project's copy, merges every readable
     /// device file and joins what it holds into the linked project, and makes this device's
     /// file from the result. A fetch whose link changed meanwhile is refused.
-    pub fn take_sync(
+    pub(crate) fn take_sync(
         &mut self,
         fetch: SyncFetch,
     ) -> Result<(SyncReport, Option<SyncUpload>), ServiceError> {
@@ -177,9 +273,36 @@ impl Session {
     }
 }
 
+impl SyncRun {
+    /// The network part before the merge; runs without the session, on a thread of its own.
+    pub fn fetch(self) -> SyncFetched {
+        let fetch = self.connection.fetch_sync(self.job);
+
+        SyncFetched {
+            connection: self.connection,
+            fetch,
+        }
+    }
+}
+
+impl SyncPut {
+    /// Writes this device's file; runs without the session, on a thread of its own.
+    pub fn run(self) -> SyncOutcome {
+        let key = match self.connection.put_sync(&self.upload) {
+            Ok(()) => "",
+            Err(e) => SyncOutcome::failed(&e).key,
+        };
+
+        SyncOutcome {
+            key,
+            report: Some(self.report),
+        }
+    }
+}
+
 impl Connection {
     /// Fetches the linked Klappe project and every device file in its `unterwegs/vfx/`.
-    pub fn fetch_sync(&self, job: SyncJob) -> Result<SyncFetch, ServiceError> {
+    pub(crate) fn fetch_sync(&self, job: SyncJob) -> Result<SyncFetch, ServiceError> {
         let klappe = self.fetch_klappe(&job.link)?;
         let folder = device_folder(&job.link);
         // Only the files right in the folder; none while no device wrote one.
@@ -196,7 +319,7 @@ impl Connection {
     }
 
     /// Writes this device's file, and the folders above it where missing.
-    pub fn put_sync(&self, upload: &SyncUpload) -> Result<(), ServiceError> {
+    pub(crate) fn put_sync(&self, upload: &SyncUpload) -> Result<(), ServiceError> {
         let folder = device_folder(&upload.job.link);
         self.client().make_folder(&folder)?;
         self.client()
@@ -217,6 +340,13 @@ fn device_folder(link: &KlappeLink) -> String {
 fn read_file(file: &Fetched) -> Result<Vec<Sheet>, ServiceError> {
     let text = std::str::from_utf8(&file.bytes).map_err(|_| ServiceError::NotText)?;
     Ok(read_device(text)?)
+}
+
+#[cfg(test)]
+impl SyncFetched {
+    pub(crate) fn new(connection: Connection, fetch: Result<SyncFetch, ServiceError>) -> Self {
+        Self { connection, fetch }
+    }
 }
 
 #[cfg(test)]
