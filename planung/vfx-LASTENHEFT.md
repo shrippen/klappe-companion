@@ -304,6 +304,17 @@ jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie z
   gleicht ab (LF-72); ohne Konto öffnet er die Kontoeinstellungen. Kommt das Netz zurück, während Änderungen warten, gleicht die App von selbst
   ab. Ohne Verknüpfung zeigt die App nichts. Der Stand liegt nur auf dem Gerät, in keiner
   Sicherung und keinem Export.
+- **LF-77 Muss** Shots des Drehtags: Der Tab „Offen“ (LF-51) zeigt über den offenen Punkten die
+  VFX-Shots der Szenen, die an diesem Drehtag mindestens einen Take haben (Klappe kennt noch
+  keinen Drehplan); sie wächst mit jedem neuen Bild. VFX-Shot ist ein Shot des verknüpften
+  Klappe-Projekts, der nach Klappes Regel VFX verlangt (ein Effekt oder ein Bedarf an einem Punkt
+  der VFX-Checkliste des Projekts). Je Shot: Nummer, Effekttext, die benötigten Checklistenpunkte
+  mit ihren Namen, die Zahl der Takes heute und insgesamt (LF-73), der Stand „offen“ (kein Take)
+  oder „gedreht“ (mindestens ein Take) und „HDRI“, wenn eine Einstellung des Shots in „Neue
+  Einstellung“ das Feld `hdri` mit Ja beantwortet. Nur lesend: Die App schreibt nichts nach Klappe
+  (E-20) und hakt nichts ab. Ohne Verknüpfung oder vor dem ersten Abgleich erklärt die Liste, dass
+  sie die Klappe-Verknüpfung braucht; ein unlesbarer Stand der Kopie ergibt eine leere Liste mit
+  Hinweis, nie einen Fehler. Die Eingabe am Set bleibt unberührt.
 
 ## 5. Nichtfunktionale Anforderungen
 
