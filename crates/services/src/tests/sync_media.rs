@@ -1,0 +1,233 @@
+//! The media step of the sync (LF-79): upload of own files, download of the others', against
+//! a server kept in memory.
+
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
+
+use companion_remote::{Entry, EntryKind, Fetched, RemoteError};
+use klappe_datenblatt::{device_file, device_yaml, MediaKind};
+
+use super::sync::{fetched, job, with_account};
+use super::*;
+use crate::sync_media::MediaRemote;
+use crate::{SyncOutcome, SyncPut, SyncStep};
+
+const PHOTO: &[u8] = b"PHOTO-BYTES";
+const EARLIER: &str = "2026-12-01T08:00:00+01:00";
+
+/// A WebDAV server in memory: files by path, folders, and a count of the PUTs.
+#[derive(Default)]
+struct Memory {
+    files: RefCell<BTreeMap<String, Vec<u8>>>,
+    folders: RefCell<Vec<String>>,
+    puts: Cell<usize>,
+    down: Cell<bool>,
+}
+
+impl Memory {
+    fn failure(path: &str) -> RemoteError {
+        RemoteError::Status {
+            method: "TEST",
+            path: path.to_string(),
+            status: 500,
+        }
+    }
+}
+
+impl MediaRemote for Memory {
+    fn list(&self, folder: &str) -> Result<Option<Vec<Entry>>, RemoteError> {
+        if self.down.get() {
+            return Err(Self::failure(folder));
+        }
+        if !self.folders.borrow().contains(&folder.to_string()) {
+            return Ok(None);
+        }
+
+        let prefix = format!("{folder}/");
+        let files = self.files.borrow();
+        let entries = files
+            .keys()
+            .filter_map(|path| path.strip_prefix(&prefix))
+            .map(|name| Entry {
+                name: name.to_string(),
+                kind: EntryKind::File,
+            })
+            .collect();
+
+        Ok(Some(entries))
+    }
+
+    fn get(&self, path: &str) -> Result<Option<Vec<u8>>, RemoteError> {
+        if self.down.get() {
+            return Err(Self::failure(path));
+        }
+
+        Ok(self.files.borrow().get(path).cloned())
+    }
+
+    fn put(&self, path: &str, bytes: &[u8]) -> Result<(), RemoteError> {
+        if self.down.get() {
+            return Err(Self::failure(path));
+        }
+        self.puts.set(self.puts.get() + 1);
+        self.files
+            .borrow_mut()
+            .insert(path.to_string(), bytes.to_vec());
+
+        Ok(())
+    }
+
+    fn make_folder(&self, folder: &str) -> Result<(), RemoteError> {
+        self.folders.borrow_mut().push(folder.to_string());
+
+        Ok(())
+    }
+}
+
+/// Attaches a photo to a take of the session's project.
+fn photo(dir: &TempDir, session: &mut Session, take: Uuid, name: &str) -> Uuid {
+    std::fs::create_dir_all(dir.path().join("out")).unwrap();
+    std::fs::write(dir.path().join("out").join(name), PHOTO).unwrap();
+
+    session.attach_media(take, MediaKind::Photo, name).unwrap()
+}
+
+/// The session's own file, as another device would fetch it.
+fn device_fetched(session: &Session) -> Fetched {
+    Fetched {
+        path: device_file(session.device()),
+        bytes: device_yaml(session.stored()).unwrap().into_bytes(),
+    }
+}
+
+/// The sync of `session` up to the media step, with the device files of the others.
+fn put_of(session: &mut Session, others: Vec<Fetched>) -> SyncPut {
+    let job = job(session);
+    let taken = session.sync_take(fetched(session, &job, others));
+    let SyncStep::Upload(put) = taken.step else {
+        panic!("an upload was expected");
+    };
+
+    *put
+}
+
+fn report(outcome: &SyncOutcome) -> (usize, usize) {
+    let report = outcome.report.as_ref().unwrap();
+
+    (report.media_up, report.media_down)
+}
+
+/// A linked session with a take, and a medium of its own.
+fn own(dir: &TempDir) -> (Session, Uuid) {
+    let mut session = with_account(dir);
+    let day = session.add_day("DT01").unwrap().id();
+    let take = session.open_first(day, "12", "4", &json!({})).unwrap();
+    let medium = photo(dir, &mut session, take, "a.jpg");
+
+    (session, medium)
+}
+
+/// Another device that has a medium on a take; `(its session, its medium, its device file)`.
+fn other(dir: &TempDir) -> (Session, Uuid, Fetched) {
+    let mut other = open_bare(dir.path(), EARLIER);
+    other.add_project("Q").unwrap();
+    let day = other.add_day("DT02").unwrap().id();
+    let take = other.open_first(day, "1", "1", &json!({})).unwrap();
+    let medium = photo(dir, &mut other, take, "b.jpg");
+
+    let file = device_fetched(&other);
+    (other, medium, file)
+}
+
+#[test]
+fn own_file_the_server_lacks_goes_up_once() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, medium) = own(&dir);
+    let server = Memory::default();
+    let path = format!(
+        "Filme/Wartburg.klappe/unterwegs/vfx/medien/{}/{medium}.jpg",
+        session.device()
+    );
+
+    let first = put_of(&mut session, vec![]).finished(&server);
+
+    assert_eq!(server.files.borrow().get(&path), Some(&PHOTO.to_vec()));
+    assert_eq!(report(&first), (0, 0));
+    let second = put_of(&mut session, vec![]).finished(&server);
+    assert_eq!(server.puts.get(), 1, "the second sync uploads nothing");
+    assert_eq!(report(&second), (0, 0));
+}
+
+#[test]
+fn file_of_another_device_comes_down_once_it_is_there() {
+    let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let mut session = with_account(&dir);
+    let (other, medium, file) = other(&other_dir);
+    let server = Memory::default();
+    let name = format!("{medium}.jpg");
+    let path = format!(
+        "Filme/Wartburg.klappe/unterwegs/vfx/medien/{}/{name}",
+        other.device()
+    );
+
+    let early = put_of(&mut session, vec![file.clone()]).finished(&server);
+
+    assert_eq!(report(&early), (0, 1), "404 means later");
+    assert!(session.store().media_path(&name).unwrap().is_none());
+
+    server.files.borrow_mut().insert(path, PHOTO.to_vec());
+    let late = put_of(&mut session, vec![file]).finished(&server);
+
+    assert_eq!(report(&late), (0, 0));
+    let kept = session.store().read_media(&name).unwrap();
+    assert_eq!(kept, Some(PHOTO.to_vec()));
+}
+
+#[test]
+fn deleted_media_are_neither_uploaded_nor_downloaded() {
+    let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let (mut session, medium) = own(&dir);
+    let (mut other, other_medium, _) = other(&other_dir);
+    other.remove_media(other_medium).unwrap();
+    let file = device_fetched(&other);
+    session.remove_media(medium).unwrap();
+    let server = Memory::default();
+
+    let outcome = put_of(&mut session, vec![file]).finished(&server);
+
+    assert_eq!(report(&outcome), (0, 0));
+    assert_eq!(server.puts.get(), 0);
+    assert!(server.folders.borrow().is_empty());
+}
+
+#[test]
+fn failing_media_step_leaves_the_sync_done_and_the_files_waiting() {
+    let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let (mut session, _) = own(&dir);
+    let (_other, _, file) = other(&other_dir);
+    let server = Memory::default();
+    server.down.set(true);
+
+    let outcome = put_of(&mut session, vec![file]).finished(&server);
+
+    assert_eq!(outcome.key, "");
+    assert!(outcome.done.is_some());
+    assert_eq!(report(&outcome), (1, 1));
+}
+
+#[test]
+fn status_waits_until_the_own_media_are_up() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _) = own(&dir);
+    let server = Memory::default();
+
+    server.down.set(true);
+    let outcome = put_of(&mut session, vec![]).finished(&server);
+    session.sync_done(&outcome);
+    assert!(session.sync_status().unwrap().waiting);
+
+    server.down.set(false);
+    let outcome = put_of(&mut session, vec![]).finished(&server);
+    session.sync_done(&outcome);
+    assert!(!session.sync_status().unwrap().waiting);
+}

@@ -3,8 +3,8 @@
 
 use companion_remote::Fetched;
 use klappe_datenblatt::{
-    device_file, device_yaml, join_projects, merge_projects, read_device, DeviceId, Mark, Sheet,
-    DEVICE_FOLDER,
+    device_file, device_yaml, join_projects, merge_projects, read_device, DeviceId, Entity, Mark,
+    Sheet, DEVICE_FOLDER,
 };
 use uuid::Uuid;
 
@@ -14,6 +14,22 @@ use crate::session::shown_ids;
 use crate::session::{Session, Stale};
 
 const DEVICE_EXT: &str = ".yaml";
+/// Below `unterwegs/vfx/`: `medien/<device>/<id>.<ext>`.
+const MEDIA_FOLDER: &str = "medien";
+
+/// A living medium of another device: whose file it is, and its file name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct MediaRef {
+    pub(crate) device: DeviceId,
+    pub(crate) name: String,
+}
+
+/// The files of the living media of a project: this device's to upload, the others' to fetch.
+#[derive(Debug, Default)]
+pub(crate) struct MediaPlan {
+    pub(crate) mine: Vec<String>,
+    pub(crate) others: Vec<MediaRef>,
+}
 
 impl Session {
     /// Merges the sheets of the device files and joins each into the linked project.
@@ -53,6 +69,29 @@ impl Session {
         Ok(device_yaml(&group)?.into_bytes())
     }
 
+    /// The living media of the stored projects shown as one with `project`, by whose file
+    /// they are.
+    pub(crate) fn media_plan(&self, project: Uuid) -> MediaPlan {
+        let shown = shown_ids(self.stored());
+        let mut plan = MediaPlan::default();
+
+        let group = self
+            .stored()
+            .iter()
+            .filter(|s| shown(s.id) == shown(project));
+        for media in group.flat_map(|s| &s.media).filter(|m| !m.is_deleted()) {
+            let name = super::media::file_name(media);
+            let device = media.born.device();
+            if device == self.device() {
+                plan.mine.push(name);
+                continue;
+            }
+            plan.others.push(MediaRef { device, name });
+        }
+
+        plan
+    }
+
     /// The highest mark of the stored projects shown as one with `project`: what a file made
     /// now holds at most.
     pub(crate) fn group_high(&self, project: Uuid) -> Mark {
@@ -74,6 +113,11 @@ pub(crate) fn skipped(path: &str) -> bool {
 
 pub(crate) fn folder(link: &KlappeLink) -> String {
     format!("{}/{DEVICE_FOLDER}", link.folder)
+}
+
+/// The folder of the media files of `device`.
+pub(crate) fn media_folder(link: &KlappeLink, device: DeviceId) -> String {
+    format!("{}/{MEDIA_FOLDER}/{device}", folder(link))
 }
 
 /// The name of a device's file in the folder.
