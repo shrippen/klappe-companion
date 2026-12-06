@@ -138,6 +138,20 @@ TestCase {
         tryVerify(() => !bar.visible, 2000)
     }
 
+    // A real tap moves the focus from the field to the chip before the tap is reported; the
+    // chosen value must still be saved.
+    function test_a_real_tap_takes_it() {
+        const pane = makePane()
+        const bar = itemWith(pane, "suggestions")
+        const cell = itemWith(pane, "live")
+        itemWith(cell, "cursorPosition").forceActiveFocus()
+        tryVerify(() => chipNamed(bar, "Dunkel") !== null, 2000)
+
+        mouseClick(chipNamed(bar, "Dunkel"))
+
+        compare(Vfx.valueSet, ["take", "t1", "notiz", JSON.stringify("dunkel")])
+    }
+
     // The bar of a page typed into: the field is focused, the bar must show its presets and a
     // chosen one must be saved for `kind` and `id`.
     function checkBar(page, kind, id) {
