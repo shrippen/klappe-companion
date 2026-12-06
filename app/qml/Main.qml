@@ -279,6 +279,7 @@ Kirigami.ApplicationWindow {
 
     KanteToast {
         id: undoToast
+        objectName: "undoToast"
 
         parent: root.overlay
         anchors.horizontalCenter: parent.horizontalCenter
