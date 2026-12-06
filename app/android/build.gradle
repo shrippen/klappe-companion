@@ -1,7 +1,9 @@
 // Override for the file androiddeployqt would otherwise generate (this directory is
 // QT_ANDROID_PACKAGE_SOURCE_DIR, see app/CMakeLists.txt) — kept in sync with that template
 // (Qt 6.11: <Qt>/android_arm64_v8a/src/android/templates/build.gradle), plus a release
-// signingConfig so `assembleRelease` can produce a signed APK.
+// signingConfig so `assembleRelease` can produce a signed APK, and the `jniLibs.excludes`
+// with the `preBuild` hook that leave unused Qt styles and QtTest out of the APK; keep all
+// three when following a new template.
 //
 // Signing reads four Gradle properties (RELEASE_STORE_FILE, RELEASE_STORE_PASSWORD,
 // RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD), set in gradle.properties from the COMPANION_KEYSTORE_PATH,
