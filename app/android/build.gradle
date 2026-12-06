@@ -32,6 +32,25 @@ dependencies {
     implementation 'androidx.core:core:1.17.0'
 }
 
+// QtQuick.Controls lists every style as an optional import, and the QML scan finds app/tests,
+// so androiddeployqt deploys them. The app sets Material (main.cpp) with Basic as the base;
+// nothing imports the other styles or QtTest. Dropped from the package, and from the list of
+// libraries Qt's loader opens at start (res/values/libs.xml), which would fail on a missing one.
+def unusedStyles = ['Fusion', 'Imagine', 'Universal', 'FluentWinUI3']
+def unusedLibs = ['**/libqml_QtTest_*.so', '**/libQt6QuickTest_*.so', '**/libQt6Test_*.so']
+unusedStyles.each { style ->
+    unusedLibs += ["**/libqml_QtQuick_Controls_${style}*.so", "**/libQt6QuickControls2${style}*.so"]
+}
+
+tasks.matching { it.name == 'preBuild' }.configureEach {
+    doFirst {
+        def libsXml = file('res/values/libs.xml')
+        def names = unusedStyles.collect { "Qt6QuickControls2${it}" } + ['Qt6Test_', 'Qt6QuickTest_']
+        def kept = libsXml.readLines().findAll { line -> !names.any { line.contains(";${it}") } }
+        libsXml.text = kept.join('\n') + '\n'
+    }
+}
+
 def hasReleaseSigning = project.hasProperty('RELEASE_STORE_FILE')
 
 android {
@@ -78,6 +97,7 @@ android {
     packagingOptions {
         jniLibs {
             useLegacyPackaging = legacyPackaging.toBoolean()
+            excludes += unusedLibs
         }
     }
 
