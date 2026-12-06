@@ -142,6 +142,43 @@ fn upload_finished_after_a_relink_is_not_recorded() {
     assert_eq!(session.sync_status().unwrap().last, "");
 }
 
+#[test]
+fn upload_of_an_old_link_is_not_recorded_when_it_comes_back() {
+    // The old upload ends while another folder is linked; linking the first folder again must
+    // not show that upload as this link's.
+    let dir = TempDir::new().unwrap();
+    let mut session = with_account(&dir);
+    let folder = job(&session).link().folder.clone();
+    let job = job(&session);
+    let taken = session.sync_take(fetched(&session, &job, vec![]));
+    let SyncStep::Upload(put) = taken.step else {
+        panic!("an upload was expected");
+    };
+    session.link_klappe("Filme/Anderes.klappe").unwrap();
+    session.sync_done(&put.uploaded());
+
+    session.link_klappe(&folder).unwrap();
+
+    assert_eq!(session.sync_status().unwrap().last, "");
+}
+
+#[test]
+fn unreadable_status_counts_as_never_synced_and_is_written_anew() {
+    // An earlier form of the record (no folder) is only a hint lost, not a failure.
+    let dir = TempDir::new().unwrap();
+    let mut session = with_account(&dir);
+    let project = job(&session).link().project;
+    let old: serde_norway::Value = serde_norway::from_str(&format!(
+        "projects:\n  {project}:\n    at: x\n    high: 0\n"
+    ))
+    .unwrap();
+    session.store().save("abgleich", &old).unwrap();
+
+    assert_eq!(session.sync_status().unwrap().last, "");
+    synced(&mut session);
+    assert_eq!(session.sync_status().unwrap().last, "21:30");
+}
+
 /// The files of the data folder that stay on the device (ARCHITECTURE.md): none may go into
 /// Android's backup or device transfer.
 #[test]

@@ -82,7 +82,7 @@ impl Session {
         let Some(link) = self.klappe_link()? else {
             return Ok(SyncStatus::default());
         };
-        let record: Record = self.store().load(DOC)?.unwrap_or_default();
+        let record = self.sync_record();
         let last = record
             .projects
             .get(&link.project)
@@ -104,7 +104,7 @@ impl Session {
     }
 
     fn record(&self, done: &SyncDone) -> Result<(), ServiceError> {
-        let mut record: Record = self.store().load(DOC)?.unwrap_or_default();
+        let mut record = self.sync_record();
         let last = Last {
             folder: done.link.folder.clone(),
             at: self.now().to_string(),
@@ -114,6 +114,18 @@ impl Session {
         self.store().save(DOC, &record)?;
 
         Ok(())
+    }
+
+    /// The record as kept; one that cannot be read (an earlier form) counts as empty and is
+    /// written anew by the next upload: the status is only a hint.
+    fn sync_record(&self) -> Record {
+        self.store()
+            .load(DOC)
+            .unwrap_or_else(|e| {
+                eprintln!("sync status unreadable, starting over: {e}");
+                None
+            })
+            .unwrap_or_default()
     }
 
     /// A stamp as `14:20`; with the date before it when it is not today.
