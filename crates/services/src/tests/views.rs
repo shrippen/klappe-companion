@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use super::*;
-use crate::vfx::{FieldEdit, Kind};
+use crate::vfx::{FieldEdit, Group, Kind};
 
 /// A take with the 6.1 values; a second take of the same setup after it.
 fn filled(dir: &TempDir) -> (Session, Uuid, Uuid, Uuid) {
@@ -82,6 +82,48 @@ fn a_take_view_lists_the_visible_fields_with_texts_and_flags() {
     assert_eq!(lens.kind.lenses.len(), 1);
     assert_eq!(lens.kind.lenses[0].name, "SIRUI 75 mm 1,33x");
     assert!(!view.incomplete);
+}
+
+#[test]
+fn a_field_view_says_where_a_field_goes_and_what_it_takes() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, _, second) = filled(&dir);
+    session.add_field("take", "Ende", "time").unwrap();
+    session.add_field("take", "Regen", "yes_no").unwrap();
+    let view = session.take_view(second).unwrap();
+
+    // (field, group, whole row, takes suggestions)
+    let expected = [
+        ("tripod", Group::Checks, false, false),
+        ("lens", Group::Lens, true, false),
+        ("filter", Group::Lens, true, false),
+        ("ring", Group::Choices, true, false),
+        ("iso", Group::Numbers, false, true),
+        ("focus_start", Group::Numbers, false, false),
+        ("shutter", Group::Texts, false, true),
+    ];
+    for (id, group, whole_row, suggests) in expected {
+        let kind = &row(&view.fields, id).kind;
+        assert_eq!(kind.group, group, "{id}");
+        assert_eq!(kind.whole_row, whole_row, "{id}");
+        assert_eq!(kind.takes_suggestions, suggests, "{id}");
+    }
+
+    // The two added last: time, then yes/no.
+    let added = &view.fields[view.fields.len() - 2..];
+    let time = &added[0].kind;
+    assert_eq!(
+        (time.group, time.whole_row, time.takes_suggestions),
+        (Group::Texts, true, false)
+    );
+    let yes_no = &added[1].kind;
+    assert_eq!(
+        (yes_no.group, yes_no.whole_row, yes_no.takes_suggestions),
+        (Group::Checks, true, false)
+    );
+    assert!(row(&view.fields, "iso").kind.takes_unit);
+    assert!(row(&view.fields, "ring").kind.takes_choices);
+    assert!(!row(&view.fields, "ring").kind.takes_unit);
 }
 
 #[test]

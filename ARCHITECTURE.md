@@ -118,7 +118,7 @@ A change that needs more places than listed is a finding for the audit.
 |---|---|
 | New field asked on set | No code: the project adds it to its field template in the app. |
 | New field in the standard template | `klappe-datenblatt` (a PR in Klappe, then its revision here: the standard template, its tests and its names). |
-| New kind of field (how it is entered, stored and exported) | `klappe-datenblatt` (a PR in Klappe, then its revision here: the kind, its value, validation, export, tests and its name); `crates/services/src/vfx/` (its view); the input row in `app/qml/vfx/`. |
+| New kind of field (how it is entered, stored and exported) | `klappe-datenblatt` (a PR in Klappe, then its revision here: the kind, its value, validation, export, tests and its name); `crates/services/src/vfx/` (its view, and its answers in `kinds.rs`: group on the take page, whole row, suggestions, unit, values); the cell for it in the kind-to-cell list of `app/qml/vfx/FieldList.qml`. |
 | New rule (warning, carrying over, what counts as open) | `klappe-datenblatt` (a PR in Klappe, then its revision here) and its tests only. A page changes only if it shows something new. |
 | New export format or changed export file | `klappe-datenblatt` (a PR in Klappe, then its revision here) (the writer, returns bytes; its place in the ZIP); `crates/services/src/vfx/` and a call in `crates/bridge/src/vfx/` only if the page offers it separately. |
 | Change to the stored data (new document, renamed field) | `klappe-datenblatt` (a PR in Klappe, then its revision here) (data, schema number, reading the older schema once a release exists); `crates/store/` only if the way documents are kept changes. |
@@ -145,10 +145,12 @@ A change that needs more places than listed is a finding for the audit.
 - The password goes to the bridge for each account check, folder listing and sync (also the
   one at start), not once at start for the session to hold; the session keeps it for no longer than
   that call.
-- The sync is not one call of the session: the bridge runs its steps (`sync_job` and
-  `connect` on the Qt thread, `fetch_sync` on a thread, `take_sync` on the Qt thread, `put_sync`
-  on a thread), lets one sync run at a time and decides when the pages read again; the account
-  check and the folder listing likewise need `connect` and then `check` or `folders`.
+- The sync is one flow of the session (`sync_start`, `SyncRun::fetch`, `sync_take`,
+  `SyncPut::run`, with its failure keys and log lines), but not one call: the network steps must
+  run beside the pages, so the bridge puts `fetch` and `run` on a thread, calls `sync_take` on
+  the Qt thread, lets one sync run at a time and rereads the pages when the take says so. The
+  account check and the folder listing need `connect` and then `check_key` or `folders_key`.
+  The account page saves account and link in two commands before it starts the sync.
 - Settings, account, trash and safety copy (their pages) are in `app/qml/vfx/`, though they
   belong to the shell; whether project, link, sync, trash and safety copy are shell or VFX is
   not decided.

@@ -1,19 +1,18 @@
-//! The link of the project to a Klappe project, and the sync with it. Only the network steps
-//! run on a thread of their own; taking what came in runs on the Qt thread, on the session,
-//! between two edits, so no input is lost.
+//! The link of the project to a Klappe project, and the start of the sync with it. The steps
+//! are the session's (`vfx/sync.rs`); here only the network ones are put on a thread of their
+//! own, and taking what came in runs on the Qt thread, on the session, between two edits, so
+//! no input is lost.
 //!
 //! ```text
-//! syncKlappe ─Qt─▶ job, connection ─thread─▶ fetch_sync ─Qt─▶ take_sync ─thread─▶ put_sync
-//!                                                                     ─Qt─▶ klappeSynced(answer)
+//! syncKlappe ─Qt─▶ sync_start ─thread─▶ fetch ─Qt─▶ sync_take ─thread─▶ put
+//!                                                        ─Qt─▶ klappeSynced(answer)
 //! ```
 
 use core::pin::Pin;
 
-use companion_services::vfx::{SyncFetch, SyncReport, SyncUpload};
-use companion_services::{Connection, ServiceError};
+use companion_services::vfx::{SyncFetched, SyncOutcome, SyncStep};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
-use serde_json::json;
 
 use super::call::{uuid, Call, NOT_OPEN_KEY};
 use super::qobject::Vfx;
@@ -75,21 +74,15 @@ impl Vfx {
         if *self.syncing() {
             return;
         }
+        let pem = certificates.to_string();
         let started = match self.rust().session.as_ref() {
-            Some(session) => session.sync_job().and_then(|job| {
-                let job = job.ok_or(ServiceError::NoKlappe)?;
-                let pem = certificates.to_string();
-                Ok((job, session.connect(&password.to_string(), pem.as_bytes())?))
-            }),
-            None => {
-                self.as_mut().synced(NOT_OPEN_KEY, None);
-                return;
-            }
+            Some(session) => session.sync_start(&password.to_string(), pem.as_bytes()),
+            None => Err(not_open()),
         };
-        let (job, connection) = match started {
-            Ok(started) => started,
-            Err(e) => {
-                self.as_mut().synced(logged(&e), None);
+        let run = match started {
+            Ok(run) => run,
+            Err(outcome) => {
+                self.as_mut().synced(outcome);
                 return;
             }
         };
@@ -97,74 +90,54 @@ impl Vfx {
         self.as_mut().set_syncing(true);
         let qt = self.qt_thread();
         std::thread::spawn(move || {
-            let fetched = connection.fetch_sync(job);
+            let fetched = run.fetch();
             // Fails only when the object is gone, and then nobody waits for the answer.
-            let _ = qt.queue(move |vfx| vfx.take_fetch(connection, fetched));
+            let _ = qt.queue(move |vfx| vfx.take_fetch(fetched));
         });
     }
 
-    /// The second step, on the Qt thread: the session takes what came in; the data changed,
-    /// so the pages read again. This device's file goes up on a thread again.
-    fn take_fetch(
-        mut self: Pin<&mut Self>,
-        connection: Connection,
-        fetched: Result<SyncFetch, ServiceError>,
-    ) {
-        let fetched_ok = fetched.is_ok();
+    /// The second step, on the Qt thread: the session takes what came in; when the data
+    /// changed, the pages read again. This device's file goes up on a thread again.
+    fn take_fetch(mut self: Pin<&mut Self>, fetched: SyncFetched) {
         let taken = match self.as_mut().rust_mut().get_mut().session.as_mut() {
-            Some(session) => fetched.and_then(|f| session.take_sync(f)),
+            Some(session) => session.sync_take(fetched),
             None => {
-                self.as_mut().synced(NOT_OPEN_KEY, None);
+                self.as_mut().synced(not_open());
                 return;
             }
         };
-        // Also a failed take may have saved part of it (the copy, the merge): the pages read
-        // again. A failed fetch and a changed link stopped before anything was saved.
-        if fetched_ok && !matches!(taken, Err(ServiceError::LinkChanged)) {
+        if taken.changed {
             let next = self.revision().wrapping_add(1);
             self.as_mut().set_revision(next);
         }
-        let (report, upload) = match taken {
-            Ok(taken) => taken,
-            Err(e) => {
-                self.as_mut().synced(logged(&e), None);
+
+        let put = match taken.step {
+            SyncStep::Done(outcome) => {
+                self.as_mut().synced(outcome);
                 return;
             }
-        };
-
-        let Some(upload) = upload else {
-            self.as_mut().synced(report.key(), Some(report));
-            return;
+            SyncStep::Upload(put) => put,
         };
         let qt = self.qt_thread();
-        std::thread::spawn(move || put(&connection, &upload, report, qt));
+        std::thread::spawn(move || {
+            let outcome = put.run();
+            let _ = qt.queue(move |vfx| vfx.synced(outcome));
+        });
     }
 
     /// The end of every sync: `klappeSynced` with the key of a failure (empty for none) and
     /// what the sync found; the next one may start.
-    fn synced(mut self: Pin<&mut Self>, key: &str, report: Option<SyncReport>) {
+    fn synced(mut self: Pin<&mut Self>, outcome: SyncOutcome) {
         self.as_mut().set_syncing(false);
-        let answer = json!({ "key": key, "report": report });
-        self.klappe_synced(QString::from(answer.to_string().as_str()));
+        let answer = serde_json::to_string(&outcome).unwrap_or_default();
+        self.klappe_synced(QString::from(answer.as_str()));
     }
 }
 
-/// The last step, on its thread: writes this device's file and answers on the Qt thread.
-fn put(
-    connection: &Connection,
-    upload: &SyncUpload,
-    report: SyncReport,
-    qt: cxx_qt::CxxQtThread<Vfx>,
-) {
-    let key = match connection.put_sync(upload) {
-        Ok(()) => "",
-        Err(e) => logged(&e),
-    };
-    let _ = qt.queue(move |vfx| vfx.synced(key, Some(report)));
-}
-
-/// The key of the failure's text; its detail goes to the log.
-fn logged(e: &ServiceError) -> &'static str {
-    eprintln!("sync with Klappe failed: {e}");
-    e.key()
+/// The end of a sync whose session is gone.
+fn not_open() -> SyncOutcome {
+    SyncOutcome {
+        key: NOT_OPEN_KEY,
+        report: None,
+    }
 }

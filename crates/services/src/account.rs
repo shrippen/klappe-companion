@@ -177,10 +177,31 @@ impl Connection {
         }
     }
 
+    /// `check` as the page needs it: the key of the failure's text, empty for none. The
+    /// detail goes to the log.
+    pub fn check_key(&self) -> &'static str {
+        match self.check() {
+            Ok(()) => "",
+            Err(e) => {
+                eprintln!("account check failed: {e}");
+                e.key()
+            }
+        }
+    }
+
     /// The subfolders of `path` (relative to the account, empty for its root), by name.
     pub fn folders(&self, path: &str) -> Result<Vec<FolderEntry>, ServiceError> {
         let listed = self.client.list(path.trim_matches('/'))?;
         folders_of(path, listed)
+    }
+
+    /// `folders` as the page needs it: a failure as the key of its text; the detail goes to
+    /// the log.
+    pub fn folders_key(&self, path: &str) -> Result<Vec<FolderEntry>, &'static str> {
+        self.folders(path).map_err(|e| {
+            eprintln!("listing folders failed: {e}");
+            e.key()
+        })
     }
 }
 
