@@ -30,6 +30,13 @@ const PROJECT_PREFIX: &str = "project-";
 /// Name of the document that holds this device's id; it is not part of a backup.
 const DEVICE_DOC: &str = "device";
 
+/// The id a stored project or day is shown under: its own, or the older one it was joined
+/// into (`view_ids`). One answer for the session and the sync.
+pub(crate) fn shown_ids(sheets: &[Sheet]) -> impl Fn(Uuid) -> Uuid {
+    let ids = view_ids(sheets);
+    move |id| ids.get(&id).copied().unwrap_or(id)
+}
+
 /// Name of a project's document in the data folder.
 fn doc_name(id: Uuid) -> String {
     format!("{PROJECT_PREFIX}{id}")
@@ -279,9 +286,8 @@ impl Session {
     /// A project or day that was joined into an older one is shown under the older's id: the
     /// project in use and what was used last follow, so the app does not open another one.
     fn follow_roots(&mut self) {
-        let ids = view_ids(&self.sheets);
-        let to = |id: Uuid| ids.get(&id).copied().unwrap_or(id);
-        self.current = self.current.map(to);
+        let to = shown_ids(&self.sheets);
+        self.current = self.current.map(&to);
 
         let mut next = self.prefs.clone();
         next.recent.clear();
