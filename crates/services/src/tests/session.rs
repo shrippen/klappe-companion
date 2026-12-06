@@ -25,21 +25,9 @@ fn an_edit_survives_a_reopen() {
     let dir = TempDir::new().unwrap();
     let (mut session, day, take) = with_take(&dir);
     let lens = session.make_lens("Nikkor 35", &json!({})).unwrap();
-    set(&mut session, EntityKind::Take, take, "aperture", json!(2.8));
-    set(
-        &mut session,
-        EntityKind::Take,
-        take,
-        "lens",
-        json!(lens.to_string()),
-    );
-    set(
-        &mut session,
-        EntityKind::Day,
-        day,
-        "after_backup",
-        json!(true),
-    );
+    set(&mut session, "take", take, "aperture", json!(2.8));
+    set(&mut session, "take", take, "lens", json!(lens.to_string()));
+    set(&mut session, "day", day, "after_backup", json!(true));
     session.set_project("Mythos").unwrap();
     drop(session);
 
@@ -59,7 +47,7 @@ fn a_refused_edit_changes_neither_sheet_nor_file() {
     let before = session.sheet().clone();
     let file = std::fs::read(project_file(&dir)).unwrap();
 
-    let bad = session.set_value(EntityKind::Take, take, "iso", json!("fast"));
+    let bad = session.set_value("take", take, "iso", json!("fast"));
 
     assert!(matches!(bad, Err(ServiceError::Vfx(VfxError::BadValue(_)))));
     assert_eq!(session.sheet(), &before);
@@ -88,12 +76,12 @@ fn add_day_is_dated_by_the_clock_in_its_offset() {
 fn next_take_and_new_setup_are_saved() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, take) = with_take(&dir);
-    set(&mut session, EntityKind::Take, take, "iso", json!(800));
+    set(&mut session, "take", take, "iso", json!(800));
 
     let second = session.next_take(take).unwrap();
     let other = session.open_setup(second, "12", "5", &json!({})).unwrap();
     let setup = session.take_view(other).unwrap().setup_id.unwrap();
-    set(&mut session, EntityKind::Setup, setup, "hdri", json!(true));
+    set(&mut session, "setup", setup, "hdri", json!(true));
     drop(session);
 
     let again = open(&dir);
@@ -152,9 +140,7 @@ fn lens_template_and_day_edits_are_saved() {
     };
     session.edit_lens(lens, edit).unwrap();
     session.edit_day(day, "DT06", "2026-12-04").unwrap();
-    let field = session
-        .add_field(crate::vfx::Level::Take, "Filter", crate::vfx::Kind::Text)
-        .unwrap();
+    let field = session.add_field("take", "Filter", "text").unwrap();
     drop(session);
 
     let again = open(&dir);
@@ -177,7 +163,7 @@ fn delete_takes_the_children_along() {
     let (mut session, day, _) = with_take(&dir);
     session.add_splat(day).unwrap();
 
-    session.delete(EntityKind::Day, day).unwrap();
+    session.delete("day", day).unwrap();
 
     let sheet = session.sheet();
     assert!(session.day_list().is_empty());

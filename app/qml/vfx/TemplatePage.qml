@@ -14,16 +14,19 @@ VfxPage {
     // A level name of the template or "lenses".
     property string level: "take"
     property var view: null
-    readonly property var tabs: ["day", "take", "new_setup", "splat", "lenses"]
+    // The levels of the view (`levels`: value and text) and the lens list.
+    readonly property var tabs: (page.view ? page.view.levels : []).concat([{ value: "lenses", text: Texts.t("ui.lens.list") }])
 
     title: Texts.t("ui.template")
 
     onLevelChanged: page.refresh()
+    // The view also on the lens tab: its levels name the tabs, in the current language.
     onReload: {
+        const shown = page.level === "lenses" ? "take" : page.level
+        page.view = Data.parse(Vfx.templateView(shown))
         if (page.level === "lenses") {
             return
         }
-        page.view = Data.parse(Vfx.templateView(page.level))
         rows.update(page.view ? page.view.fields : [])
     }
 
@@ -62,20 +65,20 @@ VfxPage {
                     CutButton {
                         id: tab
 
-                        required property string modelData
-                        readonly property bool chosen: page.level === modelData
+                        required property var modelData
+                        readonly property bool chosen: page.level === modelData.value
 
                         implicitHeight: KanteStyle.unit(48)
                         implicitWidth: label.implicitWidth + KanteStyle.unit(28)
                         color: chosen ? KanteStyle.primaryColor : KanteStyle.cardColor
                         accessibleName: label.text
-                        onClicked: page.level = modelData
+                        onClicked: page.level = modelData.value
 
                         Text {
                             id: label
 
                             anchors.centerIn: parent
-                            text: tab.modelData === "lenses" ? Texts.t("ui.lens.list") : Texts.t("vfx.level." + tab.modelData)
+                            text: tab.modelData.text
                             color: tab.chosen ? KanteStyle.primaryTextColor : KanteStyle.textColor
                             font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 0.95)
                         }

@@ -4,8 +4,6 @@ use core::pin::Pin;
 
 use cxx_qt_lib::QString;
 
-use companion_services::vfx::import_mode;
-
 use super::call::{uuid, Call};
 use crate::vfx::qobject::Vfx;
 
@@ -31,10 +29,6 @@ impl Vfx {
         file_name: &QString,
         mode: &QString,
     ) -> QString {
-        self.answer(|s| {
-            let mode = import_mode(&mode.to_string())?;
-
-            Ok(s.import(&file_name.to_string(), mode)?)
-        })
+        self.answer(|s| Ok(s.import(&file_name.to_string(), &mode.to_string())?))
     }
 }

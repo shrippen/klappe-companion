@@ -16,7 +16,7 @@ VfxPage {
     // The shell: it shows the saved choices (theme, language) and saves them; the session switches
     // the language.
     required property var app
-    property var view: ({ project: "", scan_gap_h: 0, day_start: "", day_end: "", focus_unit: "m" })
+    property var view: ({ project: "", scan_gap_h: 0, day_start: "", day_end: "", focus_unit: "m", languages: [] })
     property string backupPath: ""
     property string note: ""
 
@@ -169,16 +169,16 @@ VfxPage {
                 spacing: KanteStyle.unit(8)
 
                 Repeater {
-                    model: ["de", "en"]
+                    model: page.view.languages
 
                     KanteButton {
-                        required property string modelData
-                        readonly property bool chosen: Texts.language === modelData
+                        required property var modelData
+                        readonly property bool chosen: Texts.language === modelData.value
 
                         size: KanteButton.Size.Large
-                        text: (chosen ? "✓ " : "") + Texts.t("ui.language." + modelData)
+                        text: (chosen ? "✓ " : "") + modelData.text
                         emphasis: chosen ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Normal
-                        onClicked: page.app.savePrefs(page.app.prefs.theme, modelData)
+                        onClicked: page.app.savePrefs(page.app.prefs.theme, modelData.value)
                     }
                 }
             }

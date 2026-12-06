@@ -1,7 +1,6 @@
 //! The automatic local safety copies in `<data>/auto/`.
 
 use super::*;
-use crate::vfx::ImportMode;
 
 fn copies(dir: &TempDir) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(dir.path().join("data/auto")) else {
@@ -68,7 +67,7 @@ fn a_replacing_import_keeps_the_data_it_replaces() {
     session.set_project("Neu").unwrap();
     let before = copies(&dir).len();
 
-    session.import(&name, ImportMode::Replace).unwrap();
+    session.import(&name, "replace").unwrap();
 
     let names = copies(&dir);
     assert_eq!(names.len(), before + 1);

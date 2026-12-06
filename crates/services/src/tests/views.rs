@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use super::*;
-use crate::vfx::{field_kind, FieldEdit, Group, ImportMode, Kind, Level, Step};
+use crate::vfx::{FieldEdit, Group, Kind};
 
 /// A take with the 6.1 values; a second take of the same setup after it.
 fn filled(dir: &TempDir) -> (Session, Uuid, Uuid, Uuid) {
@@ -18,7 +18,7 @@ fn filled(dir: &TempDir) -> (Session, Uuid, Uuid, Uuid) {
         ("aperture", json!(2.8)),
         ("ring", json!("band")),
     ] {
-        set(&mut session, EntityKind::Take, first, field, value);
+        set(&mut session, "take", first, field, value);
     }
     let second = session.next_take(first).unwrap();
 
@@ -33,7 +33,7 @@ fn row<'a>(rows: &'a [crate::vfx::FieldRow], id: &str) -> &'a crate::vfx::FieldR
 fn a_take_view_lists_the_visible_fields_with_texts_and_flags() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, first, second) = filled(&dir);
-    set(&mut session, EntityKind::Take, second, "aperture", json!(4));
+    set(&mut session, "take", second, "aperture", json!(4));
 
     let view = session.take_view(second).unwrap();
 
@@ -88,12 +88,8 @@ fn a_take_view_lists_the_visible_fields_with_texts_and_flags() {
 fn a_field_view_says_where_a_field_goes_and_what_it_takes() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, _, second) = filled(&dir);
-    session
-        .add_field(Level::Take, "Ende", field_kind("time").unwrap())
-        .unwrap();
-    session
-        .add_field(Level::Take, "Regen", field_kind("yes_no").unwrap())
-        .unwrap();
+    session.add_field("take", "Ende", "time").unwrap();
+    session.add_field("take", "Regen", "yes_no").unwrap();
     let view = session.take_view(second).unwrap();
 
     // (field, group, whole row, takes suggestions)
@@ -134,13 +130,7 @@ fn a_field_view_says_where_a_field_goes_and_what_it_takes() {
 fn a_take_view_shows_gaps_the_height_with_the_tripod_and_the_setup_answers() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, first, _) = filled(&dir);
-    set(
-        &mut session,
-        EntityKind::Take,
-        first,
-        "iso",
-        serde_json::Value::Null,
-    );
+    set(&mut session, "take", first, "iso", serde_json::Value::Null);
     assert!(session
         .take_view(first)
         .unwrap()
@@ -148,7 +138,7 @@ fn a_take_view_shows_gaps_the_height_with_the_tripod_and_the_setup_answers() {
         .iter()
         .all(|f| f.id != "height"));
 
-    set(&mut session, EntityKind::Take, first, "tripod", json!(true));
+    set(&mut session, "take", first, "tripod", json!(true));
 
     let view = session.take_view(first).unwrap();
     assert!(row(&view.fields, "iso").gap);
@@ -202,13 +192,7 @@ fn the_day_view_has_rows_and_counts() {
     let splat = session.add_splat(day).unwrap();
     session.set_splat_room(splat, "Salon").unwrap();
     // Take 2 lacks nothing; make it incomplete.
-    set(
-        &mut session,
-        EntityKind::Take,
-        second,
-        "fps",
-        serde_json::Value::Null,
-    );
+    set(&mut session, "take", second, "fps", serde_json::Value::Null);
 
     let view = session.day_view(day).unwrap();
 
@@ -227,13 +211,7 @@ fn the_day_view_has_rows_and_counts() {
 fn the_open_view_names_what_is_missing() {
     let dir = TempDir::new().unwrap();
     let (mut session, day, _, second) = filled(&dir);
-    set(
-        &mut session,
-        EntityKind::Take,
-        second,
-        "fps",
-        serde_json::Value::Null,
-    );
+    set(&mut session, "take", second, "fps", serde_json::Value::Null);
     session.add_splat(day).unwrap();
 
     let view = session.open_view(day).unwrap();
@@ -278,13 +256,7 @@ fn the_splat_view_shows_the_reminders() {
     let dir = TempDir::new().unwrap();
     let (mut session, day, _) = with_take(&dir);
     let splat = session.add_splat(day).unwrap();
-    set(
-        &mut session,
-        EntityKind::Splat,
-        splat,
-        "splat_osmo",
-        json!(true),
-    );
+    set(&mut session, "splat", splat, "splat_osmo", json!(true));
 
     let view = session.splat_view(splat).unwrap();
 
@@ -298,9 +270,7 @@ fn the_splat_view_shows_the_reminders() {
 fn the_template_and_field_views_name_everything() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, _) = with_take(&dir);
-    let field = session
-        .add_field(Level::Take, "Filter", Kind::Text)
-        .unwrap();
+    let field = session.add_field("take", "Filter", "text").unwrap();
     session
         .edit_field(
             "iso",
@@ -311,7 +281,7 @@ fn the_template_and_field_views_name_everything() {
         )
         .unwrap();
 
-    let view = session.template_view(Level::Take);
+    let view = session.template_view("take").unwrap();
 
     assert_eq!(view.title, "Take");
     assert_eq!(view.fields.len(), 14 + 18 + 1);
@@ -417,13 +387,7 @@ fn a_take_view_of_a_sheet_with_300_takes_is_cheap() {
 fn focus_is_one_row_and_numbers_come_with_chips_in_the_language() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, _, second) = filled(&dir);
-    set(
-        &mut session,
-        EntityKind::Take,
-        second,
-        "shutter",
-        json!("172,8"),
-    );
+    set(&mut session, "take", second, "shutter", json!("172,8"));
 
     let view = session.take_view(second).unwrap();
 
@@ -475,11 +439,11 @@ fn a_twin_splat_number_is_warned_on_the_splat() {
     let (mut a, mut b) = (open(&dir_a), open_bare(dir_b.path(), NOW));
     let day = a.add_day("DT05").unwrap().id();
     super::transfer::hand_over(&a, &dir_a, &dir_b, "first.json");
-    b.import("first.json", ImportMode::Merge).unwrap();
+    b.import("first.json", "merge").unwrap();
     let splat_a = a.add_splat(day).unwrap();
     let splat_b = b.add_splat(day).unwrap();
     super::transfer::hand_over(&b, &dir_b, &dir_a, "from-b.json");
-    a.import("from-b.json", ImportMode::Merge).unwrap();
+    a.import("from-b.json", "merge").unwrap();
 
     for splat in [splat_a, splat_b] {
         let view = a.splat_view(splat).unwrap();
@@ -494,7 +458,7 @@ fn a_field_moves_and_the_view_names_the_edges() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, _) = with_take(&dir);
     let take_ids = |s: &Session| -> Vec<String> {
-        let view = s.template_view(Level::Take);
+        let view = s.template_view("take").unwrap();
 
         view.fields.into_iter().map(|f| f.id).collect()
     };
@@ -504,12 +468,12 @@ fn a_field_moves_and_the_view_names_the_edges() {
     assert!(session.field_view(before.last().unwrap()).unwrap().last);
     assert!(!session.field_view(&before[1]).unwrap().first);
 
-    session.move_field(&before[1], Step::Up).unwrap();
+    session.move_field(&before[1], "up").unwrap();
     let after = take_ids(&session);
 
     assert_eq!(after[..2], [before[1].clone(), before[0].clone()]);
     assert!(session.field_view(&before[1]).unwrap().first);
-    assert!(session.move_field("nope", Step::Up).is_err());
+    assert!(session.move_field("nope", "up").is_err());
 }
 
 /// Numbers the pages show (input fields, the lens list) are written by the session (NF-07).
@@ -552,7 +516,7 @@ fn a_slate_is_written_in_the_form_of_the_language() {
             .map(|i| i.place.clone());
         assert_eq!(place, Some(shown.clone()));
 
-        session.delete(EntityKind::Take, take).unwrap();
+        session.delete("take", take).unwrap();
         assert_eq!(session.trash_view().items[0].label, shown);
     }
 }
@@ -599,7 +563,7 @@ fn a_template_row_names_the_check_it_waits_for() {
     let dir = TempDir::new().unwrap();
     let (session, _, _) = with_take(&dir);
 
-    let view = session.template_view(Level::Take);
+    let view = session.template_view("take").unwrap();
 
     let row = |id: &str| view.fields.iter().find(|f| f.id == id).unwrap();
     assert_eq!(row("height").shown_with, "nur mit Stativ");

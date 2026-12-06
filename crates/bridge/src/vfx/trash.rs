@@ -3,7 +3,7 @@
 
 use core::pin::Pin;
 
-use companion_services::vfx::{entity_kind, trash_kind, Removed};
+use companion_services::vfx::{trash_kind, Removed};
 use cxx_qt_lib::QString;
 
 use super::call::{uuid, Call};
@@ -25,10 +25,15 @@ impl Vfx {
         };
         if let Some(what) = removed {
             let (project, kind) = (what.project.to_string(), kind_name(&what));
+            let kind_text = self
+                .as_mut()
+                .attempt(Call::View, |s| Ok(s.trash_kind_text(what.kind)))
+                .unwrap_or_default();
             self.as_mut().removed(
                 QString::from(project.as_str()),
                 QString::from(kind.as_str()),
                 QString::from(what.key.as_str()),
+                QString::from(kind_text.as_str()),
             );
         }
 
@@ -38,7 +43,7 @@ impl Vfx {
     pub(super) fn remove(mut self: Pin<&mut Self>, kind: &QString, id: &QString) -> bool {
         let done = self
             .as_mut()
-            .change(|s| Ok(s.delete(entity_kind(&kind.to_string())?, uuid(id)?)?));
+            .change(|s| Ok(s.delete(&kind.to_string(), uuid(id)?)?));
 
         self.announce(done)
     }

@@ -6,7 +6,6 @@ use std::time::{Duration, Instant};
 use klappe_datenblatt::{Added, DeviceId, Mark, Now, Sheet, Slate};
 
 use super::*;
-use crate::vfx::ImportMode;
 use crate::ServiceError;
 
 /// The start page must come up inside this (NF-08: 1.5 s on a Pixel 4; the build here is a
@@ -327,7 +326,7 @@ fn a_merge_import_keeps_all_projects_of_both() {
     let (_dir_a, dir_b, a, mut b) = two_devices();
     hand_over(&a, &dir_b, "a.json");
 
-    b.import("a.json", ImportMode::Merge).unwrap();
+    b.import("a.json", "merge").unwrap();
 
     let mut got = names(&b);
     got.sort();
@@ -335,7 +334,7 @@ fn a_merge_import_keeps_all_projects_of_both() {
     assert_eq!(project_files(&dir_b).len(), 3);
     // Joined twice, nothing changes.
     let before = b.view().to_vec();
-    b.import("a.json", ImportMode::Merge).unwrap();
+    b.import("a.json", "merge").unwrap();
     assert_eq!(b.view(), before);
 }
 
@@ -344,7 +343,7 @@ fn a_replace_import_leaves_only_the_projects_of_the_backup() {
     let (_dir_a, dir_b, a, mut b) = two_devices();
     hand_over(&a, &dir_b, "a.json");
 
-    b.import("a.json", ImportMode::Replace).unwrap();
+    b.import("a.json", "replace").unwrap();
 
     let mut got = names(&b);
     got.sort();
@@ -364,7 +363,7 @@ fn a_merge_writes_only_the_projects_that_changed() {
     std::fs::write(&file, sentinel).unwrap();
     hand_over(&a, &dir_b, "a.json");
 
-    b.import("a.json", ImportMode::Merge).unwrap();
+    b.import("a.json", "merge").unwrap();
 
     assert_eq!(std::fs::read_to_string(file).unwrap(), sentinel);
 }
@@ -375,7 +374,7 @@ fn a_replace_that_drops_the_current_project_picks_another() {
     let own = b.sheet().id;
     hand_over(&a, &dir_b, "a.json");
 
-    b.import("a.json", ImportMode::Replace).unwrap();
+    b.import("a.json", "replace").unwrap();
 
     assert_ne!(b.sheet().id, own);
     assert!(b.day_list().is_empty());

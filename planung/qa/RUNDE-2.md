@@ -77,7 +77,7 @@ mit „−/+“ (wie in Runde 1) und Dialoge, die ihren Gegenstand nicht nennen.
 | Beleg | P1 shot-022, -024 |
 | Nachgeprüft | ja |
 | Einordnung | Der Knopf holte sich den Fokus nach dem Öffnen des Dialogs zurück; betrifft jeden Knopf, der einen Dialog öffnet. |
-| Status | Behebung bereit (#61), wartet auf die Wahl des Eigentümers |
+| Status | behoben (#61) |
 
 ### Q2-03 „Zurück“ aus den Einstellungen führt zur Projektliste
 | Feld | Inhalt |
@@ -88,7 +88,7 @@ mit „−/+“ (wie in Runde 1) und Dialoge, die ihren Gegenstand nicht nennen.
 | Getan / Gesehen / Erwartet | Aus dem Take über das Seitenmenü in die Einstellungen, „‹“: Projektliste mit „Weiter: …“. Erwartet: zurück zum Take. |
 | Nachgeprüft | ja |
 | Einordnung | Navigation der Hülle (Seitenmenü ersetzt den Stapel); gehört zum Umbau der Hülle für weitere Module. |
-| Status | offen |
+| Status | behoben (#70) |
 
 ### Q2-04 Löschfrage nennt den Take nicht
 | Feld | Inhalt |
@@ -99,7 +99,7 @@ mit „−/+“ (wie in Runde 1) und Dialoge, die ihren Gegenstand nicht nennen.
 | Getan / Gesehen / Erwartet | „⋯“ → „Take löschen“: „Den Take löschen?“. Erwartet: „Take 5/2 T3 löschen?“. |
 | Beleg | P2 shot-053 bis -056 |
 | Nachgeprüft | ja |
-| Status | offen |
+| Status | behoben (#71) |
 
 ### Q2-05 Vergleich und Auswahl beim Scan
 | Feld | Inhalt |
@@ -122,7 +122,7 @@ mit „−/+“ (wie in Runde 1) und Dialoge, die ihren Gegenstand nicht nennen.
 | Beleg | P2 shot-080, -083; P1 shot-180 |
 | Nachgeprüft | nein (Bilder geprüft) |
 | Einordnung | Vorschlag aus Runde 1 (Brennweite aus dem Namen) ebenfalls offen. |
-| Status | offen |
+| Status | behoben (#74) |
 
 ### Q2-07 Doppelte Projekte: Umbenennen und Zusammenlegen
 | Feld | Inhalt |
@@ -133,7 +133,7 @@ mit „−/+“ (wie in Runde 1) und Dialoge, die ihren Gegenstand nicht nennen.
 | Getan / Gesehen / Erwartet | Umbenennen von „Nachtfalter 2“ in „Nachtfalter“ ohne Rückfrage (Anlegen fragt). Beim Zusammenlegen zwei gleiche Zeilen ohne Zahl der Tage oder Takes; danach zwei DT01, die einzeln zusammengelegt werden. Erwartet: Warnung beim Umbenennen, unterscheidbare Einträge, Hinweis auf den zweiten Schritt. |
 | Beleg | P3 shot-095 bis -110 |
 | Nachgeprüft | nein (Bilder geprüft) |
-| Status | offen |
+| Status | behoben (#77) |
 
 ## Nicht bestätigt
 

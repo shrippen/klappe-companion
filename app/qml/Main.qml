@@ -183,9 +183,9 @@ Kirigami.ApplicationWindow {
             root.errorSeen = false
         }
         // LF-63: a delete offers "Rückgängig" for a few seconds.
-        function onRemoved(projectId, kind, key) {
+        function onRemoved(projectId, kind, key, kindText) {
             root.undo = { project: projectId, kind: kind, key: key }
-            undoToast.text = Data.fill(Texts.t("ui.trash.deleted"), [Texts.t("ui.trash.kind." + kind)])
+            undoToast.text = Data.fill(Texts.t("ui.trash.deleted"), [kindText])
             undoToast.show()
         }
         // The English detail is for the log only.
