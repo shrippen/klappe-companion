@@ -24,16 +24,28 @@ struct Memory {
     down: Cell<bool>,
     /// Paths with this in them are refused by PUT and GET (a full quota, a broken file).
     refuse: RefCell<String>,
+    /// Refused requests end as a lost connection (the login error ends a phase like it).
+    lost: Cell<bool>,
+    /// Requests PUT and GET refused.
+    tried: Cell<usize>,
 }
 
 impl Memory {
     fn refused(&self, path: &str) -> bool {
         let part = self.refuse.borrow();
+        let refused = !part.is_empty() && path.contains(part.as_str());
+        if refused {
+            self.tried.set(self.tried.get() + 1);
+        }
 
-        !part.is_empty() && path.contains(part.as_str())
+        refused
     }
 
-    fn failure(path: &str) -> RemoteError {
+    fn failure(&self, path: &str) -> RemoteError {
+        if self.lost.get() {
+            return RemoteError::Login;
+        }
+
         RemoteError::Status {
             method: "TEST",
             path: path.to_string(),
@@ -45,7 +57,7 @@ impl Memory {
 impl MediaRemote for Memory {
     fn list(&self, folder: &str) -> Result<Option<Vec<Entry>>, RemoteError> {
         if self.down.get() {
-            return Err(Self::failure(folder));
+            return Err(self.failure(folder));
         }
         if !self.folders.borrow().contains(&folder.to_string()) {
             return Ok(None);
@@ -67,7 +79,7 @@ impl MediaRemote for Memory {
 
     fn get(&self, path: &str) -> Result<Option<Vec<u8>>, RemoteError> {
         if self.down.get() || self.refused(path) {
-            return Err(Self::failure(path));
+            return Err(self.failure(path));
         }
 
         Ok(self.files.borrow().get(path).cloned())
@@ -75,7 +87,7 @@ impl MediaRemote for Memory {
 
     fn put(&self, path: &str, bytes: &[u8]) -> Result<(), RemoteError> {
         if self.down.get() || self.refused(path) {
-            return Err(Self::failure(path));
+            return Err(self.failure(path));
         }
         self.puts.set(self.puts.get() + 1);
         self.files
@@ -309,4 +321,34 @@ fn one_refused_download_does_not_stop_the_other_files() {
         .media_path(&format!("{late}.jpg"))
         .unwrap()
         .is_some());
+}
+
+#[test]
+fn lost_connection_ends_the_phase_and_counts_the_rest_as_waiting() {
+    let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let (mut session, _) = own(&dir);
+    let take = session.stored()[0].takes[0].id;
+    photo(&dir, &mut session, take, "c.jpg");
+    let (mut other, _, _) = other(&other_dir);
+    let take = other.stored()[0].takes[0].id;
+    photo(&other_dir, &mut other, take, "d.jpg");
+    let server = Memory::default();
+    *server.refuse.borrow_mut() = ".jpg".to_string();
+    server.lost.set(true);
+    for id in other.stored()[0].media.iter().map(|m| m.id) {
+        let path = format!(
+            "Filme/Wartburg.klappe/unterwegs/vfx/medien/{}/{id}.jpg",
+            other.device()
+        );
+        server.files.borrow_mut().insert(path, PHOTO.to_vec());
+    }
+
+    let outcome = put_of(&mut session, vec![device_fetched(&other)]).finished(&server);
+
+    assert_eq!(report(&outcome), (2, 2));
+    assert_eq!(
+        server.tried.get(),
+        2,
+        "one request per phase, then it stops"
+    );
 }

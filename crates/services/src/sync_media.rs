@@ -1,6 +1,7 @@
 //! The media step of the sync (LF-79): after this device's file went up, the files of its
 //! media go up and those of the other devices come down. A failure ends only this step; a
-//! file that fails neither stops the others nor the other phase.
+//! file the server refuses neither stops the others nor the other phase; a lost connection
+//! ends the phase.
 //!
 //! ```text
 //! unterwegs/vfx/medien/<device>/<id>.<ext>      written once by its device, never changed
@@ -60,6 +61,12 @@ pub(crate) struct MediaStep {
     pub(crate) link: KlappeLink,
     pub(crate) device: DeviceId,
     pub(crate) plan: MediaPlan,
+}
+
+/// Whether the connection or the login failed: the next file would wait out the same timeout,
+/// so the phase ends. A refusal of one file (404, 507) leaves the others their turn.
+fn lost(e: &RemoteError) -> bool {
+    matches!(e, RemoteError::Network(_) | RemoteError::Login)
 }
 
 impl MediaStep {
@@ -148,6 +155,9 @@ impl MediaStep {
             // One file the server refuses leaves the others their turn.
             if let Err(e) = remote.put(&format!("{folder}/{name}"), &bytes) {
                 eprintln!("medium {name} not uploaded: {e}");
+                if lost(&e) {
+                    break;
+                }
                 continue;
             }
             waiting.up -= 1;
@@ -169,6 +179,9 @@ impl MediaStep {
                 Ok(None) => continue,
                 Err(e) => {
                     eprintln!("medium {} not downloaded: {e}", other.name);
+                    if lost(&e) {
+                        break;
+                    }
                     continue;
                 }
             };
