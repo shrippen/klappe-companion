@@ -85,6 +85,7 @@ qt_add_qml_module(companion
         qml/vfx/ImportDialog.qml
         qml/vfx/JoinOffers.qml
         qml/vfx/LensCell.qml
+        qml/vfx/LensDialog.qml
         qml/vfx/LensList.qml
         qml/vfx/LensListPage.qml
         qml/vfx/LensPage.qml

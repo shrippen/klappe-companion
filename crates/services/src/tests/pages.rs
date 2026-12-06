@@ -60,7 +60,7 @@ fn an_unknown_name_is_an_error_not_a_default() {
 fn a_lens_patch_changes_the_named_parts_only() {
     let dir = TempDir::new().unwrap();
     let mut session = open(&dir);
-    let lens = session.add_lens("Sirui").unwrap();
+    let lens = session.make_lens("Sirui", &json!({})).unwrap();
 
     session
         .patch_lens(lens, &json!({"focal_mm": 75, "optics": "anamorphic133"}))
@@ -76,7 +76,7 @@ fn a_lens_patch_changes_the_named_parts_only() {
 fn a_lens_patch_with_a_wrong_part_changes_nothing() {
     let dir = TempDir::new().unwrap();
     let mut session = open(&dir);
-    let lens = session.add_lens("Sirui").unwrap();
+    let lens = session.make_lens("Sirui", &json!({})).unwrap();
 
     assert!(session.patch_lens(lens, &json!({"colour": "red"})).is_err());
     assert!(session
@@ -86,6 +86,25 @@ fn a_lens_patch_with_a_wrong_part_changes_nothing() {
         .patch_lens(lens, &json!({"focal_mm": "long"}))
         .is_err());
     assert_eq!(session.lens_list()[0].focal_mm, None);
+}
+
+#[test]
+fn a_lens_is_made_with_its_details_or_not_at_all() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+
+    let lens = session
+        .make_lens("Sirui", &json!({"focal_mm": 50, "optics": "anamorphic2"}))
+        .unwrap();
+    assert!(session
+        .make_lens("Laowa", &json!({"focal_mm": "long"}))
+        .is_err());
+
+    let list = session.lens_list();
+    assert_eq!(list.len(), 1, "a wrong detail makes no lens");
+    assert_eq!(list[0].id, lens);
+    assert_eq!(list[0].focal_mm, Some(50.0));
+    assert_eq!(list[0].optics, "anamorphic2");
 }
 
 #[test]
@@ -246,7 +265,7 @@ fn a_splat_time_can_be_cleared() {
 fn a_new_setup_and_its_answers_are_made_and_saved_in_one_call() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, take) = with_take(&dir);
-    let lens = session.add_lens("Sirui").unwrap();
+    let lens = session.make_lens("Sirui", &json!({})).unwrap();
     let answers = json!({"hdri": true, "lens": lens.to_string()});
 
     let made = session.open_setup(take, "12", "2", &answers).unwrap();
