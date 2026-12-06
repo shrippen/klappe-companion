@@ -3,7 +3,7 @@
 
 use super::transfer::hand_over;
 use super::*;
-use crate::vfx::OfferKind;
+use crate::OfferKind;
 
 /// Device A with project "Mythos" and a day DT05 with a take; device B has the same
 /// project from A's backup and made its own DT05 with a take; A has merged B's backup.

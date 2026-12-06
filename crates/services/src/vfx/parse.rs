@@ -1,7 +1,7 @@
 //! What a page sends, turned into the module's types: names of kinds and levels, and the
 //! JSON of a lens or field edit.
 
-use super::transfer::ImportMode;
+use crate::copy::ImportMode;
 use klappe_datenblatt::{
     ChoiceOption, EntityKind, Field, FieldEdit, FieldId, FilterEdit, Kind, Label, LensEdit, Level,
     Optics, Step, TrashKind, Unit,
