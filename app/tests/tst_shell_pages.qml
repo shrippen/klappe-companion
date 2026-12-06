@@ -79,6 +79,39 @@ TestCase {
         verify(isPage("TemplatePage"))
     }
 
+    // The languages to choose are the shell's, by their own names; the current one is marked.
+    function test_the_settings_list_the_shells_languages() {
+        win.showPage("shell/SettingsPage", { app: win })
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        const page = win.pageStack.currentItem
+
+        tryVerify(() => findButton(page, "✓ Deutsch") !== null, 2000)
+        verify(findButton(page, "English"), "the other language")
+    }
+
+    // An offer joins the older and the younger day, in this order, of the offer's project.
+    function test_a_day_offer_joins_through_the_modules_entry() {
+        Shell.homeProjects = [{ id: "p1", name: "Sturmnacht", days: [{ id: "d1", name: "DT01", date: "" }, { id: "d2", name: "DT01", date: "" }], takes: 0 }]
+        Shell.joinOffersJson = JSON.stringify([{
+            kind: "day", name: "DT01", project: "p1", older: "d1", younger: "d2",
+            older_size: { days: 0, takes: 1 }, younger_size: { days: 0, takes: 2 }
+        }])
+        Vfx.joined = []
+        win.pageStack.get(0).openProject("p1")
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        const page = win.pageStack.currentItem
+        const button = findButton(page, "ui.join.offer")
+        verify(button, "the offer")
+
+        button.clicked()
+        const list = button.parent
+        list.run()
+
+        compare(Vfx.joined, ["p1", "d1", "d2"])
+        compare(list.note, "ui.join.done")
+        Shell.joinOffersJson = "[]"
+    }
+
     function test_the_module_joins_its_own_entries() {
         const comp = Qt.createComponent("../qml/shell/JoinOffers.qml")
         compare(comp.status, Component.Ready, comp.errorString())

@@ -121,7 +121,7 @@ VfxPage {
         JoinOffers {
             Layout.fillWidth: true
             kind: "day"
-            join: pair => Vfx.joinDays(pair.project, pair.first, pair.second) ? Texts.t("ui.join.done") : Texts.t("ui.join.failed")
+            join: pair => page.Window.window.modules.find(m => m.id === "vfx").joinDays(pair)
             project: page.projectId
             offers: page.offers
             candidates: page.project ? page.project.days.map(d => ({ id: d.id, label: d.name + " · " + d.date })) : []

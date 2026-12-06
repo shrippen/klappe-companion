@@ -13,6 +13,13 @@ QtObject {
     signal changed()
     signal removed(string projectId, string kind, string key, string kindText)
 
+    // The last join of days: [project, first, second]; the double joins.
+    property var joined: []
+    function joinDays(project, first, second) {
+        vfx.joined = [project, first, second]
+        return true
+    }
+
     // A day without takes: the take view of StartPage has its head, empty state and tabs.
     property string dayListJson: "[]"
     property string dayViewJson: "null"
