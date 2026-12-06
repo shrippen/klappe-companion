@@ -10,6 +10,7 @@ mod kinds;
 mod klappe;
 mod names;
 mod parse;
+mod sheets;
 mod show;
 mod sync;
 mod trash;
@@ -30,6 +31,7 @@ pub(crate) use parse::import_mode;
 pub use parse::trash_kind;
 #[cfg(test)]
 pub(crate) use parse::{entity_kind, field_kind, level};
+pub(crate) use sheets::Sheets;
 #[cfg(test)]
 pub(crate) use show::{NO_SPLAT_KEY, ONLY_WITH_KEY, SHOT_LABEL_KEY, SLATE_KEY, SPLAT_LABEL_KEY};
 #[cfg(test)]

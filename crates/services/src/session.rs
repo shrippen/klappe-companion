@@ -5,28 +5,24 @@
 //! page -> bridge -> Session -> Store  (<data>/project-<id>.yaml each, prefs.yaml, <outbox>/...)
 //!                      └────> klappe_datenblatt::Sheet (rules), one per project
 //! ```
-//! Projects that were joined (LF-05) are stored apart and read as one: `sheets` is what is
-//! stored, `view` what every page and export sees; an edit of the view is written back to
+//! Projects that were joined (LF-05) are stored apart and read as one: `Sheets` holds what is
+//! stored and what every page and export sees; an edit of the view is written back to
 //! the stored projects (`write_back`).
 //! Every call of the module works on the current project; opening another one switches it.
 
 use std::path::Path;
 
 use companion_store::Store;
-use klappe_datenblatt::{
-    check_schema, read_as_one, view_ids, write_back, DeviceId, Mark, Now, Sheet, Stamp,
-};
-use serde_norway::Value;
+use klappe_datenblatt::{view_ids, write_back, DeviceId, Mark, Now, Sheet, Stamp};
 use uuid::Uuid;
 
 use crate::clock::Clock;
 use crate::error::ServiceError;
 use crate::i18n::{Catalogue, Language};
 use crate::prefs::{self, Prefs};
+use crate::vfx::Sheets;
 use crate::AutoCopy;
 
-/// Documents of the projects: `project-<id>`.
-const PROJECT_PREFIX: &str = "project-";
 /// Name of the document that holds this device's id; it is not part of a backup.
 const DEVICE_DOC: &str = "device";
 
@@ -37,24 +33,13 @@ pub(crate) fn shown_ids(sheets: &[Sheet]) -> impl Fn(Uuid) -> Uuid {
     move |id| ids.get(&id).copied().unwrap_or(id)
 }
 
-/// Name of a project's document in the data folder.
-fn doc_name(id: Uuid) -> String {
-    format!("{PROJECT_PREFIX}{id}")
-}
-
 /// The one door for every page.
 #[derive(Debug)]
 pub struct Session {
     store: Store,
-    /// Every project of the device as stored, deleted ones too (they are hidden, not
-    /// removed), joined ones apart.
-    sheets: Vec<Sheet>,
-    /// The projects as shown: each project with those joined into it (`read_as_one`).
-    view: Vec<Sheet>,
+    sheets: Sheets,
     /// The project the calls work on; `None` on a device without a project.
     current: Option<Uuid>,
-    /// What `sheet()` shows while there is no project: empty, never saved.
-    blank: Sheet,
     device: DeviceId,
     /// The highest mark of all sheets: the next edit's mark goes above it.
     high: Mark,
@@ -65,9 +50,6 @@ pub struct Session {
     /// (`Language::pick`). The only catalogue of the app.
     catalogue: Catalogue,
     pub(crate) prefs: Prefs,
-    /// Names of the project documents that could not be read; kept on disk, copied aside
-    /// before a write replaces one.
-    unreadable: Vec<String>,
 }
 
 impl Session {
@@ -80,17 +62,10 @@ impl Session {
         device_lang: Language,
     ) -> Result<Self, ServiceError> {
         let store = Store::open(data, outbox)?;
-        let (sheets, unreadable) = load_all(&store)?;
-        let blank = Sheet::new(
-            "",
-            Now {
-                stamp: clock.now(),
-                mark: Mark::ZERO,
-            },
-        );
+        let sheets = Sheets::load(&store, clock.now())?;
 
         let device = device_id(&store)?;
-        let high = sheets.iter().map(Sheet::high).max().unwrap_or(Mark::ZERO);
+        let high = sheets.high();
         // The person's choices are not worth a failed start: unreadable ones give the defaults.
         let prefs: Prefs = store
             .load(prefs::DOC)
@@ -103,17 +78,14 @@ impl Session {
 
         let mut session = Self {
             store,
-            view: read_as_one(&sheets),
             sheets,
             current: None,
-            blank,
             device,
             high,
             clock,
             device_lang,
             catalogue,
             prefs,
-            unreadable,
         };
         session.current = session.ordered().first().map(|s| s.id);
         // A failed safety copy is no reason to refuse the data.
@@ -145,21 +117,21 @@ impl Session {
     pub(crate) fn sheet(&self) -> &Sheet {
         self.current
             .and_then(|id| self.sheet_of(id))
-            .unwrap_or(&self.blank)
+            .unwrap_or(self.sheets.blank())
     }
 
     pub(crate) fn sheet_of(&self, id: Uuid) -> Option<&Sheet> {
-        self.view.iter().find(|s| s.id == id)
+        self.sheets.of(id)
     }
 
     /// All projects as shown, deleted ones too.
     pub(crate) fn view(&self) -> &[Sheet] {
-        &self.view
+        self.sheets.view()
     }
 
     /// All projects as stored: what a backup holds and a merge joins.
     pub(crate) fn stored(&self) -> &[Sheet] {
-        &self.sheets
+        self.sheets.stored()
     }
 
     pub(crate) fn device(&self) -> DeviceId {
@@ -175,7 +147,7 @@ impl Session {
     }
 
     pub(crate) fn unreadable(&self) -> &[String] {
-        &self.unreadable
+        self.sheets.unreadable()
     }
 
     pub(crate) fn store(&self) -> &Store {
@@ -214,7 +186,7 @@ impl Session {
 
     /// Adds a project made here and saves it.
     pub(crate) fn push_sheet(&mut self, sheet: Sheet, now: Now) -> Result<(), ServiceError> {
-        let mut next = self.sheets.clone();
+        let mut next = self.sheets.stored().to_vec();
         next.push(sheet);
 
         self.save_and_take(next, now.mark, Stale::Keep)
@@ -262,7 +234,7 @@ impl Session {
         let mut after = before.clone();
         let out = change(&mut after, now)?;
 
-        let mut next = self.sheets.clone();
+        let mut next = self.sheets.stored().to_vec();
         write_back(&mut next, &before, &after);
         self.save_and_take(next, now.mark, Stale::Keep)?;
 
@@ -275,7 +247,7 @@ impl Session {
         change: impl FnOnce(&mut Vec<Sheet>, Now) -> Result<T, ServiceError>,
     ) -> Result<T, ServiceError> {
         let now = self.next_now();
-        let mut next = self.sheets.clone();
+        let mut next = self.sheets.stored().to_vec();
         let out = change(&mut next, now)?;
         self.save_and_take(next, now.mark, Stale::Keep)?;
         self.follow_roots();
@@ -286,7 +258,7 @@ impl Session {
     /// A project or day that was joined into an older one is shown under the older's id: the
     /// project in use and what was used last follow, so the app does not open another one.
     fn follow_roots(&mut self) {
-        let to = shown_ids(&self.sheets);
+        let to = shown_ids(self.sheets.stored());
         self.current = self.current.map(&to);
 
         let mut next = self.prefs.clone();
@@ -311,35 +283,8 @@ impl Session {
         }
     }
 
-    /// Before a write of the documents of `ids`: one that was skipped as unreadable is
-    /// copied unchanged into `auto/` first, then it counts as replaced. A failed copy
-    /// refuses the write.
-    fn keep_unreadable(&mut self, ids: impl Iterator<Item = Uuid>) -> Result<(), ServiceError> {
-        let at = self.clock.now().local();
-        for id in ids {
-            let name = doc_name(id);
-            if !self.unreadable.contains(&name) {
-                continue;
-            }
-
-            let file = format!(
-                "unreadable-{name}-{}-{:02}{:02}{:02}.yaml",
-                at.date(),
-                at.hour(),
-                at.minute(),
-                at.second()
-            );
-            self.store.copy_to_auto(&name, &file)?;
-            self.unreadable.retain(|n| *n != name);
-        }
-
-        Ok(())
-    }
-
     /// The one step every write of projects goes through (an edit, an import, a new
-    /// project): copies an unreadable document aside before it is replaced, saves the
-    /// stored projects that differ from `next`, with `Stale::Remove` removes the files of
-    /// those not in `next`, then takes `next` over and keeps the marks of later edits above
+    /// project): saves `next` (see `Sheets::save`), then keeps the marks of later edits above
     /// `high`. A write that fails leaves the memory as it was.
     fn save_and_take(
         &mut self,
@@ -347,25 +292,9 @@ impl Session {
         high: Mark,
         stale: Stale,
     ) -> Result<(), ServiceError> {
-        self.keep_unreadable(next.iter().map(|s| s.id))?;
-        for sheet in &next {
-            if self.sheets.iter().find(|s| s.id == sheet.id) != Some(sheet) {
-                self.store.save(&doc_name(sheet.id), sheet)?;
-            }
-        }
-        if stale == Stale::Remove {
-            for old in self
-                .sheets
-                .iter()
-                .filter(|o| !next.iter().any(|s| s.id == o.id))
-            {
-                self.store.remove(&doc_name(old.id))?;
-            }
-        }
-
+        self.sheets
+            .save(&self.store, self.clock.now(), next, stale)?;
         self.high = self.high.max(high);
-        self.view = read_as_one(&next);
-        self.sheets = next;
 
         Ok(())
     }
@@ -388,37 +317,4 @@ fn device_id(store: &Store) -> Result<DeviceId, ServiceError> {
     store.save(DEVICE_DOC, &device)?;
 
     Ok(device)
-}
-
-/// Reads the saved projects. A document that cannot be read (damaged, another schema than
-/// this app knows) is skipped and left on disk as it is; its name is returned beside the
-/// projects, so one bad file does not lock the rest.
-fn load_all(store: &Store) -> Result<(Vec<Sheet>, Vec<String>), ServiceError> {
-    let mut sheets = Vec::new();
-    let mut unreadable = Vec::new();
-    for name in store.names(PROJECT_PREFIX)? {
-        match read_project(store, &name) {
-            Ok(Some(sheet)) => sheets.push(sheet),
-            Ok(None) => {}
-            Err(e) => {
-                eprintln!("{name} unreadable, skipped and kept: {e}");
-                unreadable.push(name);
-            }
-        }
-    }
-
-    Ok((sheets, unreadable))
-}
-
-/// One project document; another schema than this app knows is refused before parsing.
-fn read_project(store: &Store, name: &str) -> Result<Option<Sheet>, ServiceError> {
-    let Some(doc) = store.load::<Value>(name)? else {
-        return Ok(None);
-    };
-    check_schema(doc.get("schema").and_then(Value::as_u64))?;
-
-    let sheet: Sheet = serde_norway::from_value(doc)?;
-    // Read is read up: an older schema is written as the current one (LF-18: focus text to
-    // a distance where it reads as one).
-    Ok(Some(sheet.read_up()?))
 }
