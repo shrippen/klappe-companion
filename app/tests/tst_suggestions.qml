@@ -130,12 +130,43 @@ TestCase {
         tryVerify(() => bar.visible, 2000)
 
         tryVerify(() => chipNamed(bar, "Dunkel") !== null, 2000)
-        const chip = chipNamed(bar, "Dunkel")
-        // The chip's tap as the bar sees it (a real tap also moves the focus to the chip).
-        chip.clicked()
+        mouseClick(chipNamed(bar, "Dunkel"))
 
         compare(Vfx.valueSet, ["take", "t1", "notiz", JSON.stringify("dunkel")])
         tryVerify(() => !bar.visible, 2000)
+    }
+
+    // A real tap moves the focus from the field to the chip before the tap is reported; the
+    // chosen value must still be saved.
+    function test_a_real_tap_takes_it() {
+        const pane = makePane()
+        const bar = itemWith(pane, "suggestions")
+        const cell = itemWith(pane, "live")
+        itemWith(cell, "cursorPosition").forceActiveFocus()
+        tryVerify(() => chipNamed(bar, "Dunkel") !== null, 2000)
+
+        mouseClick(chipNamed(bar, "Dunkel"))
+
+        compare(Vfx.valueSet, ["take", "t1", "notiz", JSON.stringify("dunkel")])
+    }
+
+    // The answers of the take's setup offer their presets too.
+    function test_the_setup_fields_show_them() {
+        const json = JSON.parse(Vfx.takeViewJson)
+        json.fields = []
+        json.setup_fields = [Object.assign({}, row, { id: "hdri" })]
+        Vfx.takeViewJson = JSON.stringify(json)
+        const pane = makePane()
+        const bar = itemWith(pane, "suggestions")
+
+        const cell = cellOf(pane, "hdri")
+        verify(cell, "the setup's cell")
+        itemWith(cell, "cursorPosition").forceActiveFocus()
+        tryVerify(() => bar.visible, 2000)
+        tryVerify(() => chipNamed(bar, "Dunkel") !== null, 2000)
+        mouseClick(chipNamed(bar, "Dunkel"))
+
+        compare(Vfx.valueSet, ["setup", "s1", "hdri", JSON.stringify("dunkel")])
     }
 
     // The bar of a page typed into: the field is focused, the bar must show its presets and a
@@ -151,7 +182,7 @@ TestCase {
         tryVerify(() => bar.visible, 2000)
 
         tryVerify(() => chipNamed(bar, "Dunkel") !== null, 2000)
-        chipNamed(bar, "Dunkel").clicked()
+        mouseClick(chipNamed(bar, "Dunkel"))
 
         compare(Vfx.valueSet, [kind, id, "notiz", JSON.stringify("dunkel")])
     }
