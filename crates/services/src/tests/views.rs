@@ -587,3 +587,19 @@ fn the_changes_of_a_take_row_follow_the_language() {
 
     assert_eq!(rows[1].changes, "Shutter 90° · Aperture f/2.5");
 }
+
+/// Review of #86: a field the take page hides is not named in the list either.
+#[test]
+fn a_take_row_leaves_out_what_the_take_page_hides() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, first, second) = filled(&dir);
+    set(&mut session, "take", first, "tripod", json!(true));
+    set(&mut session, "take", first, "height", json!(200));
+    set(&mut session, "take", second, "tripod", json!(true));
+    set(&mut session, "take", second, "height", json!(150));
+    set(&mut session, "take", second, "tripod", json!(false));
+
+    let rows = session.day_view(day).unwrap().takes;
+
+    assert_eq!(rows[1].changes, "Stativ Nein");
+}
