@@ -36,7 +36,7 @@ pub struct SyncOutcome {
     /// Set when this device's file went up: the page hands the outcome back to
     /// `Session::sync_done`.
     #[serde(skip)]
-    pub done: Option<SyncDone>,
+    pub done: Option<Box<SyncDone>>,
 }
 
 impl SyncOutcome {
@@ -273,10 +273,10 @@ impl SyncPut {
         SyncOutcome {
             key: "",
             report: Some(self.report),
-            done: Some(SyncDone {
+            done: Some(Box::new(SyncDone {
                 link: self.upload.job.link.clone(),
                 high: self.upload.high,
-            }),
+            })),
         }
     }
 }
@@ -346,10 +346,10 @@ impl SyncPut {
         SyncOutcome {
             key: "",
             report: Some(self.report),
-            done: Some(SyncDone {
+            done: Some(Box::new(SyncDone {
                 link: self.upload.job.link.clone(),
                 high: self.upload.high,
-            }),
+            })),
         }
     }
 }
