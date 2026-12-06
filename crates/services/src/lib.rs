@@ -21,7 +21,7 @@ pub(crate) use copy::AutoCopy;
 pub use copy::{ImportMode, Imported, Merged, SafetyCopy};
 pub use error::ServiceError;
 pub use i18n::{Catalogue, Language};
-pub use klappe::{KlappeFiles, KlappeLink};
+pub use klappe::{KlappeFiles, KlappeLink, KlappeView};
 pub use klappe_datenblatt::Stamp;
 pub use prefs::{Prefs, Theme};
 pub use project::{HomeView, JoinNotes, Offer, OfferKind, ProjectItem, Resume};
