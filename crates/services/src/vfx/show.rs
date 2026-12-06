@@ -323,6 +323,10 @@ impl Session {
         let changed = sheet.changed_fields(id)?;
         let gaps = sheet.gaps(Target::Take(id))?;
         let warnings = self.warning_texts(Target::Take(id))?;
+        let order: Vec<Uuid> = sheet.takes_of(take.day_id).map(|t| t.id).collect();
+        let at = order.iter().position(|t| *t == id);
+        let next = at.and_then(|i| order.get(i + 1)).copied();
+        let last = order.last().copied().filter(|l| *l != id);
 
         Ok(TakeView {
             id,
@@ -330,6 +334,8 @@ impl Session {
             slate: self.slate_view(&take.slate.v),
             time: take.time.v.to_string(),
             previous: sheet.previous_take(id)?.map(|t| t.id),
+            next,
+            last,
             setup_id: answers.map(|s| s.id),
             fields: self.rows(Level::Take, &take.values, (&changed, &gaps), take_date),
             setup_fields: self.rows(Level::NewSetup, setup_values, (&[], &gaps), day_date),

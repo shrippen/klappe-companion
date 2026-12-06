@@ -512,6 +512,43 @@ fn a_slate_is_written_in_the_form_of_the_language() {
 }
 
 #[test]
+fn a_take_view_names_the_next_and_the_last_take_of_the_day() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, first, second) = filled(&dir);
+    let third = session.next_take(second).unwrap();
+
+    let view = session.take_view(first).unwrap();
+    assert_eq!(
+        (view.previous, view.next, view.last),
+        (None, Some(second), Some(third))
+    );
+
+    let view = session.take_view(second).unwrap();
+    assert_eq!(
+        (view.previous, view.next, view.last),
+        (Some(first), Some(third), Some(third))
+    );
+
+    let view = session.take_view(third).unwrap();
+    assert_eq!(
+        (view.previous, view.next, view.last),
+        (Some(second), None, None)
+    );
+}
+
+#[test]
+fn browsing_crosses_from_one_setup_to_the_next() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, _, second) = filled(&dir);
+    let other = session.open_setup(second, "12", "5", &json!({})).unwrap();
+
+    let view = session.take_view(other).unwrap();
+
+    assert_eq!((view.previous, view.next), (Some(second), None));
+    assert_eq!(session.take_view(second).unwrap().next, Some(other));
+}
+
+#[test]
 fn a_template_row_names_the_check_it_waits_for() {
     let dir = TempDir::new().unwrap();
     let (session, _, _) = with_take(&dir);
