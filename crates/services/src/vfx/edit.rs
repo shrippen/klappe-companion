@@ -63,7 +63,7 @@ fn clock(text: &str) -> Result<Time, ServiceError> {
 }
 
 /// A page's value for a field; a time field also takes a time with its date and `now` (see `stamp`).
-fn time_value(
+pub(super) fn time_value(
     sheet: &Sheet,
     kind: EntityKind,
     id: Uuid,

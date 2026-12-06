@@ -220,3 +220,18 @@ fn a_filter_of_the_take_page_carries_its_text() {
     assert_eq!(value[0]["text"], json!("ND 0.9"));
     assert_eq!(value[1]["text"], json!("Pol"));
 }
+
+#[test]
+fn a_setup_row_with_a_filter_value_names_the_filter() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, _) = with_take(&dir);
+    let field = session.add_field("new_setup", "Vorsatz", "filter").unwrap();
+    let value = json!([use_of(&session, "ND", Some("0.6"))]);
+
+    let row = session.setup_row(day, &field, &value).unwrap();
+
+    let first = &row.value.unwrap()[0];
+    assert_eq!(first["name"], json!("ND"));
+    assert_eq!(first["strength"], json!("0.6"));
+    assert_eq!(first["text"], json!("ND 0.6"));
+}

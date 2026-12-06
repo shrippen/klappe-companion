@@ -37,12 +37,31 @@ Item {
         sheet.fill()
     }
 
-    // A row as the sheet shows it: what was chosen here replaces the view's value.
+    // The row of an answer not yet saved as the session builds it (clock of a time, text of a
+    // filter); null when the session gives none.
+    function answerRow(field, value) {
+        return Data.parse(Vfx.setupRow(sheet.start.shownDay, field, JSON.stringify(value)))
+    }
+
+    // A row as the sheet shows it: what was chosen here, as the session shows it, replaces the
+    // view's row.
     function shown(row) {
         if (!(row.id in sheet.pending)) {
             return row
         }
+        const given = sheet.answerRow(row.id, sheet.pending[row.id])
+        if (given) {
+            return Object.assign({}, row, { value: given.value, shown: given.shown })
+        }
         return Object.assign({}, row, { value: sheet.pending[row.id] })
+    }
+
+    // An answer is kept as sent; "jetzt" becomes the moment the person saw (the session's), so the
+    // take gets that time and not the one of "Zum Take".
+    function answer(field, value) {
+        const given = value === Data.NOW ? sheet.answerRow(field, value) : null
+        sheet.pending[field] = given ? given.value : value
+        sheet.fill()
     }
 
     function fill() {
@@ -307,19 +326,13 @@ Item {
                     Layout.fillWidth: true
                     fields: answers
                     big: true
-                    onEdited: (field, value) => {
-                        sheet.pending[field] = value
-                        sheet.fill()
-                    }
+                    onEdited: (field, value) => sheet.answer(field, value)
                     onSuggesting: (row, cell, focused) => chips.follow(row, cell, focused)
                 }
                 FieldList {
                     Layout.fillWidth: true
                     fields: lensRow
-                    onEdited: (field, value) => {
-                        sheet.pending[field] = value
-                        sheet.fill()
-                    }
+                    onEdited: (field, value) => sheet.answer(field, value)
                 }
                 Text {
                     visible: sheet.takeId !== ""

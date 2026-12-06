@@ -698,3 +698,15 @@ fn a_time_field_of_the_take_page_carries_its_clock() {
     );
     assert_eq!(shown(&session), Some("21:30".to_string()));
 }
+
+#[test]
+fn a_setup_row_with_now_holds_the_stamp_and_shows_its_clock() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, _) = with_take(&dir);
+    let field = session.add_field("new_setup", "Zeit", "time").unwrap();
+
+    let row = session.setup_row(day, &field, &json!("now")).unwrap();
+
+    assert_eq!(row.value, Some(json!("2026-12-03T21:30:00+01:00")));
+    assert_eq!(row.shown.as_deref(), Some("21:30"));
+}
