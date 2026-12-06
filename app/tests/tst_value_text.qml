@@ -71,4 +71,16 @@ TestCase {
 
         compare(cell.value, "")
     }
+
+    // A take's or splat's own time and a value typed in the new-setup sheet come as a stamp
+    // without `shown`: the cell still shows its clock, and a day step keeps it.
+    function test_a_stamp_without_shown_keeps_its_clock() {
+        const cell = make("TimeCell.qml", row("time", "2026-12-03T21:30:00+01:00", null))
+        let sent = null
+        cell.commit.connect((value, owner) => { sent = value })
+
+        compare(cell.value, "21:30")
+        cell.step(1)
+        compare(sent, "2026-12-04 21:30")
+    }
 }
