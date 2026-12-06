@@ -341,6 +341,24 @@ fn a_take_view_of_a_sheet_with_300_takes_is_cheap() {
     assert!(ms < DEBUG_BOUND_MS, "take_view took {ms} ms");
 }
 
+/// Q1-05: the list of a day shows each take's changes; a day of 300 takes stays quick.
+#[test]
+fn a_day_of_300_takes_lists_quickly() {
+    const DEBUG_BOUND_MS: u128 = 300;
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, mut take) = with_take(&dir);
+    while session.sheet().takes.len() < 300 {
+        take = session.next_take(take).unwrap();
+    }
+
+    let start = Instant::now();
+    let view = session.day_view(day).unwrap();
+    let ms = start.elapsed().as_millis();
+
+    assert_eq!(view.takes.len(), 300);
+    assert!(ms < DEBUG_BOUND_MS, "day_view took {ms} ms");
+}
+
 #[test]
 fn focus_is_one_row_and_numbers_come_with_chips_in_the_language() {
     let dir = TempDir::new().unwrap();
