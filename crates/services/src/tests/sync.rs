@@ -6,8 +6,8 @@ use klappe_datenblatt::{device_file, device_yaml, read_device};
 
 use super::klappe::{example, linked};
 use super::*;
-use crate::vfx::{SyncFetch, SyncFetched, SyncJob, SyncStep};
 use crate::{KlappeFiles, ServiceError};
+use crate::{SyncFetch, SyncFetched, SyncJob, SyncStep};
 
 /// Earlier than `NOW`: the other device's project is the older one.
 const EARLIER: &str = "2026-12-01T08:00:00+01:00";

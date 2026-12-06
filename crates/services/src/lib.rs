@@ -11,6 +11,7 @@ mod klappe;
 mod prefs;
 mod project;
 mod session;
+mod sync;
 mod trash;
 pub mod vfx;
 
@@ -25,6 +26,9 @@ pub use klappe_datenblatt::Stamp;
 pub use prefs::{Prefs, Theme};
 pub use project::{HomeView, JoinNotes, Offer, OfferKind, ProjectItem, Resume};
 pub use session::Session;
+#[cfg(test)]
+pub(crate) use sync::{SyncFetch, SyncJob};
+pub use sync::{SyncFetched, SyncOutcome, SyncPut, SyncReport, SyncRun, SyncStep, SyncTaken};
 pub use trash::{Removed, TrashItem, TrashView};
 
 #[cfg(test)]

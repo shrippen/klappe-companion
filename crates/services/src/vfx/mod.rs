@@ -13,7 +13,7 @@ mod names;
 mod parse;
 mod sheets;
 mod show;
-mod sync;
+pub(crate) mod sync;
 mod trash;
 mod views;
 
@@ -35,9 +35,6 @@ pub(crate) use parse::{entity_kind, field_kind, level};
 pub(crate) use sheets::Sheets;
 #[cfg(test)]
 pub(crate) use show::{NO_SPLAT_KEY, ONLY_WITH_KEY, SHOT_LABEL_KEY, SLATE_KEY, SPLAT_LABEL_KEY};
-#[cfg(test)]
-pub(crate) use sync::{SyncFetch, SyncJob};
-pub use sync::{SyncFetched, SyncOutcome, SyncPut, SyncReport, SyncRun, SyncStep, SyncTaken};
 pub use views::{
     DayItem, DayView, FieldDetail, FieldRow, FilterItem, KindView, LensItem, LensRow, NewSetupView,
     OpenItem, OpenView, OptionView, SettingsView, SlateView, SplatRow, SplatView, TakeRow,
