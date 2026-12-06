@@ -14,6 +14,7 @@ use crate::session::Session;
 const TIME_FORMAT: &str = "%H:%M";
 
 impl Session {
+    /// Every kind a field of one's own may have, as a choice: `check` with "Haken", ...
     fn kind_choices(&self) -> Vec<OptionView> {
         Kind::ALL
             .iter()
