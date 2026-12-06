@@ -6,7 +6,8 @@
      is never in a backup (ARCHITECTURE.md), and so are the links to Klappe projects on it
      (klappe.yaml) and their copies (klappe/), fetched again from the server. The sync record
      (abgleich.yaml) stays too: it says what this phone uploaded; and the day close
-     (tagesabschluss.yaml): it says what this phone closed. -->
+     (tagesabschluss.yaml): it says what this phone closed. So do this phone's name
+     (geraet.yaml) and the names of the other devices (geraete.yaml). -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="data/device.yaml" />
@@ -15,6 +16,8 @@
         <exclude domain="file" path="data/klappe.yaml" />
         <exclude domain="file" path="data/klappe/" />
         <exclude domain="file" path="data/abgleich.yaml" />
+        <exclude domain="file" path="data/geraet.yaml" />
+        <exclude domain="file" path="data/geraete.yaml" />
         <exclude domain="file" path="data/tagesabschluss.yaml" />
     </cloud-backup>
     <device-transfer>
@@ -24,6 +27,8 @@
         <exclude domain="file" path="data/klappe.yaml" />
         <exclude domain="file" path="data/klappe/" />
         <exclude domain="file" path="data/abgleich.yaml" />
+        <exclude domain="file" path="data/geraet.yaml" />
+        <exclude domain="file" path="data/geraete.yaml" />
         <exclude domain="file" path="data/tagesabschluss.yaml" />
     </device-transfer>
 </data-extraction-rules>

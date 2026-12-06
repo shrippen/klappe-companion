@@ -8,6 +8,7 @@ mod shots;
 #[cfg(test)]
 pub(super) use shots::SHOTS_KEYS;
 mod template;
+mod who;
 
 /// A unit ending like this stands before the number.
 const UNIT_FIRST_END: char = '/';

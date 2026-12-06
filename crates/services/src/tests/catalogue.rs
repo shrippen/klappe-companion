@@ -30,6 +30,8 @@ fn both_catalogues_have_the_same_keys() {
 const PAGE_PREFIX: &str = "ui.";
 const ERROR_PREFIX: &str = "ui.error.";
 const SHORT_SUFFIX: &str = ".short";
+/// "Zuletzt: %1 · %2" and the names of the devices are worded by the session.
+const WHO_PREFIX: &str = "ui.who.";
 /// The names of the standard VFX checklist points, looked up by the session (LF-77).
 const POINT_PREFIX: &str = "ui.shots.point.";
 
@@ -100,7 +102,7 @@ fn the_catalogue_holds_no_page_key_the_pages_do_not_use() {
 
     // The `ui.error.*` texts are named by `ServiceError::key`; the slate's form, the shot
     // and splat rows' texts and "nur mit %1" by the session, not by a
-    // page; so are the names of kinds and units (`named_keys`) and of the languages
+    // page (the lines of "who changed it", `ui.who.*`); so are the names of kinds and units (`named_keys`) and of the languages
     // (`language_keys`).
     let mut named = named_keys();
     named.extend(language_keys());
@@ -108,6 +110,7 @@ fn the_catalogue_holds_no_page_key_the_pages_do_not_use() {
         k.starts_with(PAGE_PREFIX)
             && !named.contains(k)
             && !k.starts_with(ERROR_PREFIX)
+            && !k.starts_with(WHO_PREFIX)
             && !k.starts_with(POINT_PREFIX)
             && *k != SLATE_KEY
             && *k != SHOT_LABEL_KEY

@@ -25,7 +25,13 @@ ShellPage {
 
     title: Texts.t("ui.settings")
 
-    onReload: page.languages = Data.parse(Shell.languagesView()) ?? []
+    onReload: {
+        page.languages = Data.parse(Shell.languagesView()) ?? []
+        page.deviceName = Data.parse(Shell.deviceName()) ?? ""
+    }
+
+    // The name of this device (LF-78): the sync takes it to the others.
+    property string deviceName: ""
 
     // What the last import offers to join (LF-05).
     property var joinable: []
@@ -83,6 +89,44 @@ ShellPage {
                 size: KanteButton.Size.Large
                 text: Texts.t("ui.account")
                 onClicked: page.push("AccountPage", {})
+            }
+        }
+
+        SectionCard {
+            title: Texts.t("ui.device.name")
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: Texts.t("ui.device.hint")
+                color: KanteStyle.mutedTextColor
+                wrapMode: Text.Wrap
+            }
+            KanteTextField {
+                id: nameField
+
+                objectName: "deviceName"
+
+                Layout.fillWidth: true
+                placeholderText: Texts.t("ui.device.example")
+                inputMethodHints: Qt.ImhNoPredictiveText
+                // The saved name, until the person types: a reread must not undo typed text.
+                Binding on text {
+                    when: !nameField.activeFocus
+                    value: page.deviceName
+                    restoreMode: Binding.RestoreNone
+                }
+                onTextEdited: nameTimer.restart()
+                onEditingFinished: {
+                    nameTimer.stop()
+                    Shell.setDeviceName(text)
+                }
+                // NF-02: saved 0.5 s after the last key, like the cells of the module.
+                Timer {
+                    id: nameTimer
+
+                    interval: Data.SAVE_DELAY_MS
+                    onTriggered: Shell.setDeviceName(nameField.text)
+                }
             }
         }
 

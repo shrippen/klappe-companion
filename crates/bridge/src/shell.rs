@@ -110,6 +110,14 @@ pub(crate) mod qobject {
         #[cxx_name = "setPrefs"]
         fn set_prefs(self: Pin<&mut Shell>, theme: &QString, language: &QString) -> bool;
 
+        /// The name of this device as JSON text (LF-78); the sync takes it to the others.
+        #[qinvokable]
+        #[cxx_name = "deviceName"]
+        fn device_name(self: Pin<&mut Shell>) -> QString;
+        #[qinvokable]
+        #[cxx_name = "setDeviceName"]
+        fn set_device_name(self: Pin<&mut Shell>, name: &QString) -> bool;
+
         // The WebDAV account (LF-70). The password and the certificates (PEM) come from the
         // platform through the page; neither is kept.
         #[qinvokable]

@@ -165,6 +165,8 @@ pub struct TakeView {
     /// How many fields (a pair once) and whether the scan changed against the previous
     /// take (LF-12); 0 for the first take of a day.
     pub changed_count: usize,
+    /// Who changed the take last and when, as a line; empty for a take never edited (LF-78).
+    pub changed_by: String,
     /// Light warning (LF-32) and slate warning (LF-16), as texts.
     pub warnings: Vec<String>,
 }
@@ -195,6 +197,8 @@ pub struct SplatView {
     pub default_date: String,
     pub fields: Vec<FieldRow>,
     pub incomplete: bool,
+    /// Who changed the splat last and when, as a line; empty for one never edited (LF-78).
+    pub changed_by: String,
     /// Slate warning (LF-30), as texts.
     pub warnings: Vec<String>,
 }

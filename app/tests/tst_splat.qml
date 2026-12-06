@@ -94,6 +94,28 @@ TestCase {
         compare(Vfx.splatSet, "")
     }
 
+    // LF-78: the line of who changed the take last is the session's text; not there for none.
+    function test_the_line_of_who_changed_the_take_is_shown() {
+        const view = JSON.parse(Vfx.takeViewJson)
+        view.changed_by = "Zuletzt: VFX-Assistenz · 11:42"
+        Vfx.takeViewJson = JSON.stringify(view)
+        const pane = makePane()
+
+        const line = itemsWith(pane, "objectName", []).find(i => i.objectName === "whoLine")
+        verify(line, "the line")
+        compare(line.line, "Zuletzt: VFX-Assistenz · 11:42")
+        compare(line.text, "Zuletzt: VFX-Assistenz · 11:42")
+    }
+
+    function test_a_take_never_edited_has_no_line() {
+        const pane = makePane()
+
+        const line = itemsWith(pane, "objectName", []).find(i => i.objectName === "whoLine")
+        verify(line, "the line")
+        compare(line.line, "")
+        compare(line.visible, false)
+    }
+
     // QA Q2-05: the count the session gives, a new scan included, is shown.
     function test_the_count_of_the_session_is_shown() {
         const view = JSON.parse(Vfx.takeViewJson)
