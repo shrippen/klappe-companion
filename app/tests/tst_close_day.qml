@@ -209,7 +209,7 @@ TestCase {
         const page = openPage()
 
         compare(page.stateText("done"), "✓ ui.close.state.done")
-        compare(page.stateText("failed"), "✗ ui.close.state.failed")
+        compare(page.stateText("failed"), "✕ ui.close.state.failed")
         compare(page.stateText("skipped"), "– ui.close.state.skipped")
     }
 

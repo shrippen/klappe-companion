@@ -21,7 +21,7 @@ VfxPage {
     readonly property var order: ["open", "sync", "zip", "backup", "share", "mark"]
     readonly property string pendingState: "pending"
     readonly property string signDone: "✓ "
-    readonly property string signFailed: "✗ "
+    readonly property string signFailed: "✕ "
     readonly property string signSkipped: "– "
 
     // The state of each step ("pending", "running", "done", "skipped", "failed") and its note.
