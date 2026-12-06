@@ -98,7 +98,8 @@ fn the_catalogue_holds_no_page_key_the_pages_do_not_use() {
 
     // The `ui.error.*` texts are named by `ServiceError::key`; the slate's form, the shot
     // and splat rows' texts and "nur mit %1" by the session, not by a
-    // page; so are the names of kinds, units and languages (`named_keys`).
+    // page; so are the names of kinds and units (`named_keys`) and of the languages
+    // (`language_keys`).
     let mut named = named_keys();
     named.extend(language_keys());
     let pages = de.keys().into_iter().filter(|k| {
