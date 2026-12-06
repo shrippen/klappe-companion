@@ -4,14 +4,29 @@ import Kante
 import "../shell"
 
 // The preset values of the field being typed in (LF-46), as chips in one scrolling row above the
-// keyboard. A tap sets the value; the shown field is typed in as before.
+// keyboard. A tap sets the value; the shown field is typed in as before. A page wires it once:
+// `onSuggesting: (row, cell, focused) => bar.follow(row, cell, focused)` on each FieldList.
 Item {
     id: bar
 
+    // The field being typed in, when it has presets: its row and its cell.
+    property var row: null
+    property var cell: null
     // The suggestions of the field: [{ value, text }].
-    property var suggestions: []
+    property var suggestions: row ? row.suggestions : []
 
-    signal picked(var value)
+    // The input of a field gained or lost the focus: show its presets, or hide them.
+    function follow(row, cell, focused) {
+        if (focused) {
+            bar.row = row
+            bar.cell = cell
+            return
+        }
+        if (bar.row && bar.row.id === row.id) {
+            bar.row = null
+            bar.cell = null
+        }
+    }
 
     implicitHeight: KanteStyle.unit(56)
     visible: suggestions.length > 0
@@ -38,7 +53,7 @@ Item {
             implicitWidth: Math.max(KanteStyle.unit(64), label.implicitWidth + KanteStyle.unit(28))
             color: KanteStyle.cardColor
             accessibleName: modelData.text
-            onClicked: bar.picked(modelData.value)
+            onClicked: bar.cell.take(modelData.value)
 
             Text {
                 id: label

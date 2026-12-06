@@ -28,9 +28,6 @@ Item {
     property var shotRow: null
     property bool shotTyped: false
     property string shotText: ""
-    // The field being typed in, when it has presets: its row and its cell.
-    property var chipRow: null
-    property var chipCell: null
 
     signal closed()
 
@@ -38,18 +35,6 @@ Item {
     function readShot() {
         sheet.shotRow = Data.parse(Vfx.shotRow(picture.text.trim(), setup.text.trim(), ""))
         sheet.fill()
-    }
-
-    function suggest(row, cell, focused) {
-        if (focused) {
-            sheet.chipRow = row
-            sheet.chipCell = cell
-            return
-        }
-        if (sheet.chipRow && sheet.chipRow.id === row.id) {
-            sheet.chipRow = null
-            sheet.chipCell = null
-        }
     }
 
     // A row as the sheet shows it: what was chosen here replaces the view's value.
@@ -316,7 +301,7 @@ Item {
                         sheet.shotText = value
                         sheet.shotTyped = true
                     }
-                    onSuggesting: (row, cell, focused) => sheet.suggest(row, cell, focused)
+                    onSuggesting: (row, cell, focused) => chips.follow(row, cell, focused)
                 }
                 FieldList {
                     Layout.fillWidth: true
@@ -359,11 +344,10 @@ Item {
 
     // The shots of the scene sit right above the keyboard while the shot is typed in.
     SuggestionBar {
+        id: chips
+
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: card.top
-        visible: sheet.chipRow !== null && sheet.chipRow.suggestions.length > 0
-        suggestions: sheet.chipRow ? sheet.chipRow.suggestions : []
-        onPicked: value => sheet.chipCell.take(value)
     }
 }

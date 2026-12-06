@@ -21,9 +21,6 @@ Item {
     property var view: null
     readonly property string takeId: start.shownTake
     readonly property int changedCount: countChanged()
-    // The field being typed in, when it has presets (LF-46): its row and its cell.
-    property var chipRow: null
-    property var chipCell: null
 
     // The session names each field's group (`kind.group`); the order inside a group is the
     // template's.
@@ -77,19 +74,6 @@ Item {
         const fields = pane.view.fields.filter(f => f.changed || (f.pair && f.pair.changed)).length
         // A scan new since the take before counts too (QA Q2-05).
         return fields + (pane.view.splat && pane.view.splat.changed ? 1 : 0)
-    }
-
-    // The fields with presets show them while they are typed in.
-    function suggest(row, cell, focused) {
-        if (focused) {
-            pane.chipRow = row
-            pane.chipCell = cell
-            return
-        }
-        if (pane.chipRow && pane.chipRow.id === row.id) {
-            pane.chipRow = null
-            pane.chipCell = null
-        }
     }
 
     // The take number of the take before, for "Wie Take 2".
@@ -469,7 +453,7 @@ Item {
                     onSaved: (field, target) => pane.offerFill(field, target)
                     entityId: pane.takeId
                     columns: 3
-                    onSuggesting: (row, cell, focused) => pane.suggest(row, cell, focused)
+                    onSuggesting: (row, cell, focused) => chips.follow(row, cell, focused)
                 }
                 FieldList {
                     Layout.fillWidth: true
@@ -478,7 +462,7 @@ Item {
                     onSaved: (field, target) => pane.offerFill(field, target)
                     entityId: pane.takeId
                     columns: 2
-                    onSuggesting: (row, cell, focused) => pane.suggest(row, cell, focused)
+                    onSuggesting: (row, cell, focused) => chips.follow(row, cell, focused)
                 }
                 // The answers of the take's setup (HDRI), editable here too.
                 FieldList {
@@ -493,7 +477,7 @@ Item {
                     fields: shotField
                     owner: pane.takeId
                     onEdited: (field, value, owner) => Vfx.setShot(owner, value)
-                    onSuggesting: (row, cell, focused) => pane.suggest(row, cell, focused)
+                    onSuggesting: (row, cell, focused) => chips.follow(row, cell, focused)
                 }
             }
         }
@@ -503,9 +487,6 @@ Item {
             id: chips
 
             Layout.fillWidth: true
-            visible: pane.chipRow !== null && pane.chipRow.suggestions.length > 0
-            suggestions: pane.chipRow ? pane.chipRow.suggestions : []
-            onPicked: value => pane.chipCell.take(value)
         }
 
         // The main actions at the bottom, within reach of one thumb (NF-04, NF-05).
