@@ -1,5 +1,7 @@
 //! Views: the sheet turned into data ready to show, texts resolved.
 
+mod changes;
+
 use klappe_datenblatt::Value as CoreValue;
 use klappe_datenblatt::{
     default_date, Date, EntityKind, Field, FieldId, Gap, GapKind, Kind, Label, Level, Slate, Splat,
@@ -291,6 +293,7 @@ impl Session {
                 slate: self.slate_view(&take.slate.v),
                 time: take.time.v.to_string(),
                 incomplete: incomplete(Target::Take(take.id))?,
+                changes: self.changes_text(take.id)?,
             });
         }
         let mut splats = Vec::new();

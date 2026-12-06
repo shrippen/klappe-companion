@@ -383,6 +383,24 @@ fn a_take_view_of_a_sheet_with_300_takes_is_cheap() {
     assert!(ms < DEBUG_BOUND_MS, "take_view took {ms} ms");
 }
 
+/// Q1-05: the list of a day shows each take's changes; a day of 300 takes stays quick.
+#[test]
+fn a_day_of_300_takes_lists_quickly() {
+    const DEBUG_BOUND_MS: u128 = 300;
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, mut take) = with_take(&dir);
+    while session.sheet().takes.len() < 300 {
+        take = session.next_take(take).unwrap();
+    }
+
+    let start = Instant::now();
+    let view = session.day_view(day).unwrap();
+    let ms = start.elapsed().as_millis();
+
+    assert_eq!(view.takes.len(), 300);
+    assert!(ms < DEBUG_BOUND_MS, "day_view took {ms} ms");
+}
+
 #[test]
 fn focus_is_one_row_and_numbers_come_with_chips_in_the_language() {
     let dir = TempDir::new().unwrap();
@@ -568,4 +586,62 @@ fn a_template_row_names_the_check_it_waits_for() {
     let row = |id: &str| view.fields.iter().find(|f| f.id == id).unwrap();
     assert_eq!(row("height").shown_with, "nur mit Stativ");
     assert_eq!(row("tripod").shown_with, "");
+}
+
+#[test]
+fn a_take_row_names_what_changed_against_the_previous_take() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, first, second) = filled(&dir);
+    set(&mut session, "take", second, "aperture", json!(4));
+    set(&mut session, "take", second, "focus_start", json!(3));
+    set(&mut session, "take", second, "iso", serde_json::Value::Null);
+
+    let rows = session.day_view(day).unwrap().takes;
+
+    assert_eq!(rows[0].id, first);
+    assert_eq!(rows[0].changes, "", "the first take has nothing before it");
+    assert_eq!(rows[1].changes, "ISO – · Blende f/4 · Fokus von 3 m");
+}
+
+#[test]
+fn a_take_row_without_a_change_has_no_text() {
+    let dir = TempDir::new().unwrap();
+    let (session, day, _, _) = filled(&dir);
+
+    let rows = session.day_view(day).unwrap().takes;
+
+    assert_eq!(rows[1].changes, "");
+}
+
+#[test]
+fn the_changes_of_a_take_row_follow_the_language() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, _, second) = filled(&dir);
+    set(&mut session, "take", second, "aperture", json!(2.5));
+    set(&mut session, "take", second, "shutter", json!("90°"));
+
+    assert!(session.day_view(day).unwrap().takes[1]
+        .changes
+        .contains("2,5"));
+    session.set_prefs("dark", "en").unwrap();
+
+    let rows = session.day_view(day).unwrap().takes;
+
+    assert_eq!(rows[1].changes, "Shutter 90° · Aperture f/2.5");
+}
+
+/// Review of #86: a field the take page hides is not named in the list either.
+#[test]
+fn a_take_row_leaves_out_what_the_take_page_hides() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, first, second) = filled(&dir);
+    set(&mut session, "take", first, "tripod", json!(true));
+    set(&mut session, "take", first, "height", json!(200));
+    set(&mut session, "take", second, "tripod", json!(true));
+    set(&mut session, "take", second, "height", json!(150));
+    set(&mut session, "take", second, "tripod", json!(false));
+
+    let rows = session.day_view(day).unwrap().takes;
+
+    assert_eq!(rows[1].changes, "Stativ Nein");
 }

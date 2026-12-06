@@ -178,3 +178,26 @@ fn a_user_field_can_be_of_the_kind_filter() {
 
     assert_eq!(session.field_view(&id).unwrap().kind.name, "filter");
 }
+
+/// Review of #86: the list of takes names a filter's strength and "no filters", as the take
+/// page does.
+#[test]
+fn a_take_row_shows_the_filters_with_strengths() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, first) = with_take(&dir);
+    let value = json!([use_of(&session, "ND", Some("0.6"))]);
+    set(&mut session, "take", first, "filter", value);
+    let second = session.next_take(first).unwrap();
+    let value = json!([
+        use_of(&session, "ND", Some("0.9")),
+        use_of(&session, "Pol", None)
+    ]);
+    set(&mut session, "take", second, "filter", value);
+    let third = session.next_take(second).unwrap();
+    set(&mut session, "take", third, "filter", json!([]));
+
+    let rows = session.day_view(day).unwrap().takes;
+
+    assert_eq!(rows[1].changes, "Filter ND 0.9, Pol");
+    assert_eq!(rows[2].changes, "Filter Keine Filter");
+}

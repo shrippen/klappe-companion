@@ -89,7 +89,7 @@ das erste Objektiv, das sie mitten im Take anlegen musste. Am meisten verunsiche
 | Beleg | shot-087, shot-098 |
 | Nachgeprüft | ja (Bilder; LF-02: der Reiter öffnet den letzten Take) |
 | Einordnung | Reiter wie gefordert; die Liste könnte je Take zeigen, was sich geändert hat. |
-| Status | offen (Vorschlag) |
+| Status | behoben (#86): „Alle Takes“ zeigt je Take die Änderungen zum vorigen |
 
 ### Q1-06 Gewähltes „Nein“ kaum zu erkennen
 | Feld | Inhalt |
