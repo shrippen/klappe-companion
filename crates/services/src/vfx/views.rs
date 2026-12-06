@@ -286,6 +286,4 @@ pub struct SettingsView {
     /// The name of the first shooting day, and the names offered for it.
     pub first_day: String,
     pub day_presets: Vec<String>,
-    /// The languages to choose from.
-    pub languages: Vec<OptionView>,
 }

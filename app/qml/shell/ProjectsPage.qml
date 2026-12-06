@@ -4,11 +4,11 @@ import org.kde.kirigami as Kirigami
 import Kante
 import Companion.Bridge
 import "data.js" as Data
-import "../shell"
 
-// LF-04: the start page of the module. Large on top "Weiter: <Projekt> · <Drehtag>" (one tap opens
+// LF-04: the start page of the app. Large on top "Weiter: <Projekt> · <Drehtag>" (one tap opens
 // that day's takes), below the projects (last used first) and "Neues Projekt". A project opens its
-// own page with its days. A device without a project shows only "Neues Projekt".
+// module's page of it, the resume its module's page of the day. A device without a project shows
+// only "Neues Projekt". It has its own head with the menu, so it does not inherit ShellPage.
 Kirigami.Page {
     id: home
 
@@ -17,6 +17,10 @@ Kirigami.Page {
     // The projects of one name that can be joined (LF-05).
     property var offers: []
     readonly property bool empty: home.view.projects.length === 0
+    // The module that opens a project and a day: its entry in the window's module list (one so
+    // far; its `projectPage` and `dayPage` are pages under app/qml).
+    // Empty until the page has a window.
+    readonly property var module: home.Window.window ? home.Window.window.modules[0] : ({ title: "", projectPage: "", dayPage: "" })
 
     function refresh() {
         home.view = Data.parse(Shell.homeView()) ?? { resume: null, projects: [], unreadable: [] }
@@ -26,17 +30,17 @@ Kirigami.Page {
     // The days of a project open on the take screen, which belongs to the current project.
     function openDay(projectId, dayId) {
         if (Shell.openDay(projectId, dayId)) {
-            home.Window.window.pages.open(home, "vfx/StartPage", { dayId: dayId, projectId: projectId })
+            home.Window.window.pages.open(home, home.module.dayPage, { dayId: dayId, projectId: projectId })
         }
     }
 
     function openProject(projectId) {
         if (Shell.openProject(projectId)) {
-            home.Kirigami.PageStack.push(Qt.resolvedUrl("ProjectPage.qml"), { projectId: projectId })
+            home.Window.window.pages.open(home, home.module.projectPage, { projectId: projectId })
         }
     }
 
-    title: Texts.t("ui.vfx.title")
+    title: Texts.t(home.module.title)
     padding: 0
     globalToolBarStyle: Kirigami.ApplicationHeaderStyle.None
     background: Rectangle { color: KanteStyle.backgroundColor }
@@ -96,7 +100,7 @@ Kirigami.Page {
                     Layout.fillWidth: true
                     Layout.leftMargin: KanteStyle.unit(10)
                     elide: Text.ElideRight
-                    text: Texts.t("ui.vfx.title")
+                    text: Texts.t(home.module.title)
                     color: KanteStyle.strongTextColor
                     font: KanteStyle.labelFont()
                 }

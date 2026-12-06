@@ -8,10 +8,6 @@ use super::qobject::Vfx;
 use crate::call::{uuid, Call, Reports};
 
 impl Vfx {
-    pub(super) fn klappe_view(self: Pin<&mut Self>) -> QString {
-        self.show(Call::View, |s| Ok(s.klappe_view()?))
-    }
-
     pub(super) fn shot_row(
         self: Pin<&mut Self>,
         picture: &QString,

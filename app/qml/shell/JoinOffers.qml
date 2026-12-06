@@ -4,7 +4,6 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 import "data.js" as Data
-import "../shell"
 
 // LF-05: two projects, or two days of a project, of one name are offered for joining; joining by
 // hand is possible any time. Joining asks first and cannot be undone. The rules are the bridge's:
@@ -22,6 +21,9 @@ ColumnLayout {
     property var candidates: []
     // The offers only, no button for joining by hand.
     property bool offersOnly: false
+    // Joins two entries of a kind the shell does not own (days): `pair` to the note shown after,
+    // set by the module's page. Projects are joined here.
+    property var join: null
     // What the last join left apart, shown below.
     property string note: ""
     // The pair that waits for the answer to the question.
@@ -46,7 +48,7 @@ ColumnLayout {
             const result = Data.parse(Shell.joinProjects(pair.first, pair.second))
             root.note = result ? root.notes(result) : Texts.t("ui.join.failed")
         } else {
-            root.note = Vfx.joinDays(pair.project, pair.first, pair.second) ? Texts.t("ui.join.done") : Texts.t("ui.join.failed")
+            root.note = root.join(pair)
         }
         root.joined()
     }

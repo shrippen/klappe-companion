@@ -4,8 +4,9 @@ import org.kde.kirigami as Kirigami
 import Kante
 import Companion.Bridge
 
-// The ground of every pushed page of every module: Kante colours, the head with its back button
-// and the way to other pages. A module's own page base inherits it.
+// The ground of every pushed page, the shell's and every module's: Kante colours, the head with
+// its back button, the way to other pages, and a re-read when the data or the language changed.
+// A module's own page base inherits it.
 Kirigami.ScrollablePage {
     id: page
 
@@ -49,11 +50,50 @@ Kirigami.ScrollablePage {
     property Item kanteScope: KanteScope { target: page; shallow: true }
     background: Rectangle { color: KanteStyle.backgroundColor }
 
-    // The folder under app/qml of the module's pages: push() names a page relative to it.
-    property string folder: ""
+    // The folder under app/qml of the pages: push() names a page relative to it, or from app/qml
+    // when the name has a folder ("shell/TrashPage").
+    property string folder: "shell/"
+
+    // A page reads its view again here: when Shell.revision or Texts.language changes, and at start.
+    signal reload()
+
+    // The page has been left (its entity deleted): no more reading.
+    property bool gone: false
 
     // Another page above this one: a kept one if there is (PageCache), else made from its file.
     function push(name, props) {
-        page.Window.window.pages.open(page, page.folder + name, props)
+        const path = name.includes("/") ? name : page.folder + name
+        page.Window.window.pages.open(page, path, props)
+    }
+
+    // A kept page is shown again: its data is read again, from the top. A subclass resets its
+    // own state.
+    function reuse() {
+        page.gone = false
+        reread.dirty = false
+        page.reload()
+        if (page.flickable) {
+            page.flickable.contentY = -page.flickable.topMargin
+        }
+    }
+
+    // Closes the page first, so that nothing reads an entity that is about to go.
+    function leave() {
+        page.gone = true
+        page.Kirigami.PageStack.pop()
+    }
+
+    function refresh() {
+        reread.request()
+    }
+
+    Reread {
+        id: reread
+
+        page: page
+        source: Shell
+        ready: Shell.ready
+        gone: page.gone
+        onReread: page.reload()
     }
 }

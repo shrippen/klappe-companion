@@ -1,12 +1,12 @@
 import QtQuick
+import QtQml
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import Kante
 import Companion.Bridge
 import Companion.Platform
 import "shell"
-import "vfx"
-import "vfx/data.js" as Data
+import "shell/data.js" as Data
 
 // The shell: Kante colours (dark by default for night sets, "Leinen" light on request), the drawer
 // with the list of modules, the settings and the about page, and the start-up wiring: the folders
@@ -15,11 +15,19 @@ import "vfx/data.js" as Data
 Kirigami.ApplicationWindow {
     id: root
 
-    // The modules: one entry each; its start page is shown when it is chosen.
+    // The modules: one entry each, the one place that names a module. `id` marks what the
+    // module reports; `object` is its bridge object (`changed`, `failed`, `error`, `detail`,
+    // `removed`); `projectPage` and `dayPage` open a project and a day (pages under app/qml),
+    // `settingsSection` the module's section of the settings (a card), `joinDays` joins two days.
     readonly property var modules: [
         {
+            id: "vfx",
             title: "ui.vfx.title",
-            page: "vfx/HomePage.qml",
+            object: Vfx,
+            projectPage: "vfx/ProjectPage",
+            dayPage: "vfx/StartPage",
+            settingsSection: "vfx/ProjectSettings",
+            joinDays: pair => Vfx.joinDays(pair.project, pair.first, pair.second) ? Texts.t("ui.join.done") : Texts.t("ui.join.failed"),
             // The heavy pages kept by PageCache; `warm` ones are drawn once out of sight.
             preload: [
                 { name: "vfx/TemplatePage", props: {}, warm: true },
@@ -33,17 +41,41 @@ Kirigami.ApplicationWindow {
     property bool errorSeen: false
     // The key of the last failure of either object, empty when it was cleared.
     property string failKey: ""
-    // The object that set it ("shell" or "vfx"); only it clears the bar.
+    // The object that set it ("shell" or a module's id); only it clears the bar.
     property string failFrom: ""
 
-    // The `error` of an object changed: a failure takes the bar, a success clears it only when
-    // that object's failure is what it shows.
+    // What each object's `error` holds now (by "shell" or a module's id), for the bar to fall back on.
+    property var errors: ({})
+
+    // A command failed, also the same one again: the bar shows its message once more.
+    function raise(from, key) {
+        root.errors[from] = key
+        root.failKey = key
+        root.failFrom = from
+        root.errorSeen = false
+    }
+
+    // The `error` of an object changed: a failure takes the bar; a success clears it only when
+    // that object's failure is what it shows, and then another object's failure still held shows.
     function failed(from, key) {
+        root.errors[from] = key
         if (key !== "") {
             root.failKey = key
             root.failFrom = from
-        } else if (root.failFrom === from) {
-            root.failKey = ""
+            return
+        }
+        if (root.failFrom !== from) {
+            return
+        }
+        root.failKey = ""
+        root.failFrom = ""
+        for (const other in root.errors) {
+            if (root.errors[other] === "") {
+                continue
+            }
+            root.failKey = root.errors[other]
+            root.failFrom = other
+            return
         }
     }
     // What the last delete took (project, kind, key): what "Rückgängig" restores.
@@ -71,7 +103,9 @@ Kirigami.ApplicationWindow {
         root.pages.preload(specs)
     }
 
-    function showModule(file) {
+    // The modules share the project list as their start page, which shows the project in the
+    // module that opens it.
+    function showModule(entry) {
         drawer.close()
         root.pageStack.pop(root.pageStack.get(0))
     }
@@ -93,9 +127,8 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // The first module's start page (the projects), made in place (a page pushed by url is made
-    // without a parent).
-    pageStack.initialPage: HomePage { id: homePage }
+    // The projects, made in place (a page pushed by url is made without a parent).
+    pageStack.initialPage: ProjectsPage { id: homePage }
     pageStack.onPageRemoved: page => root.pages.release(page)
     // The heavy pages, made once in the idle time after the start (NF-08).
     readonly property PageCache pages: PageCache { pool: pool }
@@ -202,9 +235,7 @@ Kirigami.ApplicationWindow {
         }
         // Every failed command, also the same one again: the message shows once more.
         function onFailed(key) {
-            root.failKey = key
-            root.failFrom = "shell"
-            root.errorSeen = false
+            root.raise("shell", key)
         }
         function onErrorChanged() {
             root.failed("shell", Shell.error)
@@ -218,26 +249,32 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    Connections {
-        target: Vfx
-        // A command of a module saved: every page reads again (one `revision`, the shell's).
-        function onChanged() {
-            Shell.bump()
-        }
-        function onFailed(key) {
-            root.failKey = key
-            root.failFrom = "vfx"
-            root.errorSeen = false
-        }
-        function onErrorChanged() {
-            root.failed("vfx", Vfx.error)
-        }
-        function onRemoved(projectId, kind, key, kindText) {
-            root.offerUndo(projectId, kind, key, kindText)
-        }
-        // The English detail is for the log only.
-        function onDetailChanged() {
-            console.warn("Vfx:", Vfx.detail)
+    // Each module's reports: a change of its data counts the one `revision`, the shell's.
+    Instantiator {
+        model: root.modules
+
+        delegate: Connections {
+            id: report
+
+            required property var modelData
+
+            target: report.modelData.object
+            function onChanged() {
+                Shell.bump()
+            }
+            function onFailed(key) {
+                root.raise(report.modelData.id, key)
+            }
+            function onErrorChanged() {
+                root.failed(report.modelData.id, report.modelData.object.error)
+            }
+            function onRemoved(projectId, kind, key, kindText) {
+                root.offerUndo(projectId, kind, key, kindText)
+            }
+            // The English detail is for the log only.
+            function onDetailChanged() {
+                console.warn(report.modelData.id + ":", report.modelData.object.detail)
+            }
         }
     }
 
@@ -290,14 +327,14 @@ Kirigami.ApplicationWindow {
                     Layout.fillWidth: true
                     density: KanteListRow.Density.Comfortable
                     text: Texts.t(modelData.title)
-                    onClicked: root.showModule(modelData.page)
+                    onClicked: root.showModule(modelData)
                 }
             }
             KanteListRow {
                 Layout.fillWidth: true
                 density: KanteListRow.Density.Comfortable
                 text: Texts.t("ui.settings")
-                onClicked: root.showPage("vfx/SettingsPage", { app: root })
+                onClicked: root.showPage("shell/SettingsPage", { app: root })
             }
             KanteListRow {
                 Layout.fillWidth: true

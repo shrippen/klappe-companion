@@ -19,7 +19,7 @@ TestCase {
     }
 
     function test_the_next_name_is_offered_in_the_field() {
-        const comp = Qt.createComponent("../qml/vfx/AddDialog.qml")
+        const comp = Qt.createComponent("../qml/shell/AddDialog.qml")
         compare(comp.status, Component.Ready, comp.errorString())
         const add = createTemporaryObject(comp, stage.contentItem, {
             label: Texts.t("ui.day.name"),

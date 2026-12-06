@@ -13,7 +13,7 @@ TestCase {
         Vfx.firstDayTaken = true
         Vfx.settingsViewJson = JSON.stringify({
             project: "Mythos", scan_gap_h: 2, day_start: "07:00", day_end: "19:00", focus_unit: "m",
-            first_day: "DT01", day_presets: ["DT01", "Tag 01", "Day 01"], languages: []
+            first_day: "DT01", day_presets: ["DT01", "Tag 01", "Day 01"]
         })
     }
 
@@ -43,12 +43,15 @@ TestCase {
         const win = createTemporaryObject(comp, null)
         win.show()
         tryVerify(() => win.visible, 2000)
-        win.showPage("vfx/SettingsPage", { app: win })
+        win.showPage("shell/SettingsPage", { app: win })
         tryCompare(win.pageStack, "depth", 2, 2000)
         const page = win.pageStack.currentItem
-        tryVerify(() => page.view.first_day === "DT01", 2000)
+        // The module's section, loaded by the settings page.
+        tryVerify(() => find(page, "dayNote", "") !== null, 2000)
+        const section = find(page, "dayNote", "")
+        tryVerify(() => section.view.first_day === "DT01", 2000)
 
-        return page
+        return section
     }
 
     function test_a_preset_is_saved() {

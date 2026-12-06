@@ -3,7 +3,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import Kante
 import Companion.Bridge
-import "data.js" as Data
+import "../shell/data.js" as Data
 import "../shell"
 
 // A distance (focus, LF-14): a number with its unit beside it, or ∞ by its button. The unit is

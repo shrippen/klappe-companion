@@ -15,12 +15,16 @@ use cxx_qt::Threading;
 use cxx_qt_lib::QString;
 
 use super::qobject::Shell;
-use crate::call::{Reports, NOT_OPEN_KEY};
+use crate::call::{Call, Reports, NOT_OPEN_KEY};
 use crate::session;
 
 impl Shell {
     pub(super) fn link_klappe(self: Pin<&mut Self>, folder: &QString) -> bool {
         self.alter(|s| Ok(s.link_klappe(&folder.to_string())?))
+    }
+
+    pub(super) fn klappe_view(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.klappe_view()?))
     }
 
     /// Syncs the project shown with its Klappe project; `klappeSynced` brings the answer.

@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import Kante
 import Companion.Bridge
-import "data.js" as Data
+import "../shell/data.js" as Data
 import "../shell"
 
 // LF-48: the project's filters; a tap edits one, the button adds one.

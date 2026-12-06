@@ -6,8 +6,7 @@ use companion_remote::Fetched;
 use klappe_datenblatt::ShotRef;
 
 use super::*;
-use crate::vfx::KlappeView;
-use crate::{KlappeFiles, ServiceError};
+use crate::{KlappeFiles, KlappeView, ServiceError};
 
 const EXAMPLE: &str = "testdata/beispiel.klappe";
 

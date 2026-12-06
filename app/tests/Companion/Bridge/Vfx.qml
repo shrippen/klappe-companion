@@ -13,6 +13,13 @@ QtObject {
     signal changed()
     signal removed(string projectId, string kind, string key, string kindText)
 
+    // The last join of days: [project, first, second]; the double joins.
+    property var joined: []
+    function joinDays(project, first, second) {
+        vfx.joined = [project, first, second]
+        return true
+    }
+
     // A day without takes: the take view of StartPage has its head, empty state and tabs.
     property string dayListJson: "[]"
     property string dayViewJson: "null"
@@ -58,9 +65,6 @@ QtObject {
     property string templateViewJson: "null"
     function templateView(level) { return vfx.templateViewJson }
     function fieldView(id) { return fieldViewJson }
-    function klappeView() {
-        return JSON.stringify({ folder: Shell.klappeFolder, shots: Shell.klappeFolder === "" ? 0 : 5 })
-    }
     // The shot row of a setup (LF-73): the row given, `null` for none (no Klappe link); the
     // shot the page set last, with the take it was for.
     property string shotRowJson: "null"

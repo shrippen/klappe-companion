@@ -3,7 +3,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import Kante
 import Companion.Bridge
-import "data.js" as Data
+import "../shell/data.js" as Data
 import "../shell"
 
 // The project's field template (Entwurf F2, LF-40): the fields of one level in order, each with

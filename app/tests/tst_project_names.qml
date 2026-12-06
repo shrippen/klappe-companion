@@ -58,7 +58,7 @@ TestCase {
     }
 
     function test_a_rename_onto_a_taken_name_asks() {
-        const add = make("../qml/vfx/AddDialog.qml", {
+        const add = make("../qml/shell/AddDialog.qml", {
             label: "Projekt",
             add: name => Shell.renameProject("p2", name)
         })
@@ -79,7 +79,7 @@ TestCase {
             kind: "project", project: "a", older: "a", younger: "b", name: "Nachtfalter",
             older_size: { days: 2, takes: 14 }, younger_size: { days: 1, takes: 3 }
         }]
-        const list = make("../qml/vfx/JoinOffers.qml", { kind: "project", offers: offers })
+        const list = make("../qml/shell/JoinOffers.qml", { kind: "project", offers: offers })
 
         const text = list.children.map(c => c.text).find(t => t && t.indexOf("zweimal") >= 0)
 
@@ -87,7 +87,7 @@ TestCase {
     }
 
     function test_joining_projects_hints_at_days_of_one_name() {
-        const list = make("../qml/vfx/JoinOffers.qml", { kind: "project" })
+        const list = make("../qml/shell/JoinOffers.qml", { kind: "project" })
         list.pending = { first: "a", second: "b", project: "a" }
         Shell.joinOffersJson = JSON.stringify([{ kind: "day", name: "DT01" }])
 
@@ -97,7 +97,7 @@ TestCase {
     }
 
     function test_joining_projects_without_days_to_join_has_no_hint() {
-        const list = make("../qml/vfx/JoinOffers.qml", { kind: "project" })
+        const list = make("../qml/shell/JoinOffers.qml", { kind: "project" })
         list.pending = { first: "a", second: "b", project: "a" }
 
         list.run()

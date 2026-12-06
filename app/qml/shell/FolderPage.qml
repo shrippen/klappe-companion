@@ -5,7 +5,6 @@ import Kante
 import Companion.Bridge
 import Companion.Platform
 import "data.js" as Data
-import "../shell"
 
 // Picks the folder of the Klappe project on the server: the subfolders of the current folder,
 // "up", and a tap on a project (`<name>.klappe`, as the session says) hands its path back. The
@@ -13,7 +12,7 @@ import "../shell"
 //
 //   open(path) ─► Platform.readSecret ─► Shell.listFolders(secret, certificates, path)
 //   ◄─ Shell.foldersListed({key, path, folders})      project tapped ─► choose(path), back
-VfxPage {
+ShellPage {
     id: page
 
     // The keystore entry of the account's password (`Shell.accountView().secret_key`).

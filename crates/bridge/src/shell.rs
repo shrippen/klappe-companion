@@ -102,6 +102,10 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "prefsView"]
         fn prefs_view(self: Pin<&mut Shell>) -> QString;
+        /// The languages to choose from as JSON `[{value, text}]`, each by its own name.
+        #[qinvokable]
+        #[cxx_name = "languagesView"]
+        fn languages_view(self: Pin<&mut Shell>) -> QString;
         #[qinvokable]
         #[cxx_name = "setPrefs"]
         fn set_prefs(self: Pin<&mut Shell>, theme: &QString, language: &QString) -> bool;
@@ -154,6 +158,10 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "linkKlappe"]
         fn link_klappe(self: Pin<&mut Shell>, folder: &QString) -> bool;
+        /// `{folder, shots}` of the project shown; `folder` empty without a link.
+        #[qinvokable]
+        #[cxx_name = "klappeView"]
+        fn klappe_view(self: Pin<&mut Shell>) -> QString;
         /// Syncs beside the pages; `klappeSynced` brings the answer.
         #[qinvokable]
         #[cxx_name = "syncKlappe"]

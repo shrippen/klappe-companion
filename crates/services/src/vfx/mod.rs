@@ -22,7 +22,7 @@ pub use days::Size;
 pub(crate) use days::{days_newest_first, size_of};
 pub use export::Export;
 pub use kinds::Group;
-pub use klappe::{KlappeView, ShotChoice};
+pub use klappe::ShotChoice;
 pub use klappe_datenblatt::{
     Added, EntityKind, FieldEdit, FilterEdit, Kind, LensEdit, Level, Optics, Step, TrashKind,
 };

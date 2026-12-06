@@ -84,6 +84,35 @@ TestCase {
         verify(!win.footer.visible)
     }
 
+    function test_a_success_of_the_module_clears_its_failure() {
+        fail(Vfx, "ui.error.gone")
+
+        Vfx.error = ""
+
+        verify(!win.footer.visible)
+    }
+
+    // The bar swiped away shows again on the next failure, also the same one.
+    function test_a_failure_shows_again_after_the_bar_was_dismissed() {
+        fail(Vfx, "ui.error.gone")
+        win.errorSeen = true
+        verify(!win.footer.visible)
+
+        fail(Vfx, "ui.error.gone")
+
+        verify(shown("ui.error.gone"))
+    }
+
+    // The failure the module covered is still there when the module succeeds again.
+    function test_the_module_succeeding_shows_the_shells_failure_again() {
+        fail(Shell, "ui.error.network")
+        fail(Vfx, "ui.error.gone")
+
+        Vfx.error = ""
+
+        verify(shown("ui.error.network"))
+    }
+
     // LF-63: a removed project (Shell) and a removed entry (Vfx) both offer the undo, and
     // its action restores through Shell with the delete's project, kind and key.
     function test_a_delete_of_either_object_offers_the_undo() {

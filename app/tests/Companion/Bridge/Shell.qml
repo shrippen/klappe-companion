@@ -24,6 +24,8 @@ QtObject {
     // The projects of the home view; empty unless a test sets them.
     property var homeProjects: []
     function homeView() { return JSON.stringify({ resume: null, projects: shell.homeProjects, unreadable: [] }) }
+    function openProject(id) { return true }
+    function openDay(projectId, dayId) { return true }
     // The join offers and the answer to a rename (`{id, existing}`), set by a test.
     property string joinOffersJson: "[]"
     property string renameAnswer: ""
@@ -51,6 +53,9 @@ QtObject {
     property bool debugBuild: false
     property string checkedPassword: ""
     property string checkedCertificates: ""
+    function klappeView() {
+        return JSON.stringify({ folder: shell.klappeFolder, shots: shell.klappeFolder === "" ? 0 : 5 })
+    }
     // The sync: the link, the password it got, and the answer it gives.
     property string klappeFolder: ""
     // Linking fails, as without an open project.
@@ -82,6 +87,9 @@ QtObject {
     function numberText(number) {
         const text = String(number)
         return JSON.stringify(shell.current.code === "de" ? text.replace(".", ",") : text)
+    }
+    function languagesView() {
+        return JSON.stringify([{ value: "de", text: "Deutsch" }, { value: "en", text: "English" }])
     }
     function prefsView() { return "{}" }
     function setPrefs(theme, language) { return false }
