@@ -103,6 +103,16 @@ TestCase {
         verify(shown("ui.error.gone"))
     }
 
+    // The failure the module covered is still there when the module succeeds again.
+    function test_the_module_succeeding_shows_the_shells_failure_again() {
+        fail(Shell, "ui.error.network")
+        fail(Vfx, "ui.error.gone")
+
+        Vfx.error = ""
+
+        verify(shown("ui.error.network"))
+    }
+
     // LF-63: a removed project (Shell) and a removed entry (Vfx) both offer the undo.
     function test_a_delete_of_either_object_offers_the_undo() {
         Shell.removed("p1", "project", "p1", "Projekt")

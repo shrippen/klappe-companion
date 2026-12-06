@@ -36,14 +36,38 @@ Kirigami.ApplicationWindow {
     // The object that set it ("shell" or "vfx"); only it clears the bar.
     property string failFrom: ""
 
-    // The `error` of an object changed: a failure takes the bar, a success clears it only when
-    // that object's failure is what it shows.
+    // What each object's `error` holds now ("shell", "vfx": key), for the bar to fall back on.
+    property var errors: ({})
+
+    // A command failed, also the same one again: the bar shows its message once more.
+    function raise(from, key) {
+        root.errors[from] = key
+        root.failKey = key
+        root.failFrom = from
+        root.errorSeen = false
+    }
+
+    // The `error` of an object changed: a failure takes the bar; a success clears it only when
+    // that object's failure is what it shows, and then another object's failure still held shows.
     function failed(from, key) {
+        root.errors[from] = key
         if (key !== "") {
             root.failKey = key
             root.failFrom = from
-        } else if (root.failFrom === from) {
-            root.failKey = ""
+            return
+        }
+        if (root.failFrom !== from) {
+            return
+        }
+        root.failKey = ""
+        root.failFrom = ""
+        for (const other in root.errors) {
+            if (root.errors[other] === "") {
+                continue
+            }
+            root.failKey = root.errors[other]
+            root.failFrom = other
+            return
         }
     }
     // What the last delete took (project, kind, key): what "Rückgängig" restores.
@@ -202,9 +226,7 @@ Kirigami.ApplicationWindow {
         }
         // Every failed command, also the same one again: the message shows once more.
         function onFailed(key) {
-            root.failKey = key
-            root.failFrom = "shell"
-            root.errorSeen = false
+            root.raise("shell", key)
         }
         function onErrorChanged() {
             root.failed("shell", Shell.error)
@@ -225,9 +247,7 @@ Kirigami.ApplicationWindow {
             Shell.bump()
         }
         function onFailed(key) {
-            root.failKey = key
-            root.failFrom = "vfx"
-            root.errorSeen = false
+            root.raise("vfx", key)
         }
         function onErrorChanged() {
             root.failed("vfx", Vfx.error)
