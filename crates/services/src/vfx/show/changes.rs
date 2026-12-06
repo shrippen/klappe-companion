@@ -1,4 +1,5 @@
-//! What a take changed against the previous one, as one line for the list of takes (LF-12).
+//! What a take changed against the previous one: the count of the take page and one line for
+//! the list of takes (LF-12).
 
 use klappe_datenblatt::{Distance, Field, FieldId, FilterUse, Kind, Reach, Value as CoreValue};
 use uuid::Uuid;
