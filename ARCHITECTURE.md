@@ -63,10 +63,11 @@ decisions E-19 to E-23 in Klappe's `planung/KONZEPT.md`); Klappe sets the templa
 - QML never reads or writes a file, never calls Android, and holds no rule: what is open,
   complete, pre-filled or warned about is decided in the module crate and shown as given.
 - The bridge calls `services/` only: never a module crate, `store/` or the platform.
-- The shell owns project, account, Klappe link, sync, trash, safety copy and import. Only its part in
-  `services/` calls each module's part there, for the module's share; a module's part never
-  calls another module's. The bridge's `Shell` calls only the shell's part in `services/`, and
-  the shell's pages show what it gives. Every module works in the project the shell opened.
+- The shell owns project, account, Klappe link, sync, trash, safety copy and import. Only its
+  part in `services/` calls each module's part there, for the module's share; a module's part
+  never calls another module's. The bridge's `Shell` calls only the shell's part in
+  `services/`, and the shell's pages show what it gives. Every module works in the project the
+  shell opened.
 - `services/` calls the layer below it, side by side: the module crates, `store/`, `remote/`
   and Klappe's crates. Those never call each other; `services/` carries data between them.
 - Sync with Klappe (one call of the session, at start and by hand): `services/` has `remote/`
