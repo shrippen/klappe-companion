@@ -26,6 +26,9 @@ ColumnLayout {
     // The share button's text; "" is the catalogue's "Teilen".
     property string shareText: ""
 
+    // A file was handed to the share dialog or saved into a folder.
+    signal finished()
+
     function ready() {
         actions.target = actions.make ? actions.make() : actions.path
         return actions.target !== ""
@@ -39,7 +42,13 @@ ColumnLayout {
 
         fileMode: FileDialog.SaveFile
         currentFolder: StandardPaths.standardLocations(StandardPaths.DocumentsLocation)[0]
-        onAccepted: actions.note = Platform.copyOut(actions.target, dialog.selectedFile) ? Texts.t("ui.saved") : Texts.t("ui.save.failed")
+        onAccepted: {
+            const saved = Platform.copyOut(actions.target, dialog.selectedFile)
+            actions.note = saved ? Texts.t("ui.saved") : Texts.t("ui.save.failed")
+            if (saved) {
+                actions.finished()
+            }
+        }
     }
 
     KanteButton {
@@ -49,7 +58,13 @@ ColumnLayout {
         size: KanteButton.Size.Large
         emphasis: KanteButton.Emphasis.Primary
         text: actions.shareText !== "" ? actions.shareText : Texts.t("ui.share")
-        onClicked: actions.note = actions.ready() && Platform.share(actions.target, actions.mime) ? "" : Texts.t("ui.share.failed")
+        onClicked: {
+            const shared = actions.ready() && Platform.share(actions.target, actions.mime)
+            actions.note = shared ? "" : Texts.t("ui.share.failed")
+            if (shared) {
+                actions.finished()
+            }
+        }
     }
     KanteButton {
         enabled: actions.make !== null || actions.path !== ""

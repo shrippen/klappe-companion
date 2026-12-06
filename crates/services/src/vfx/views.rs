@@ -7,6 +7,7 @@ use serde::Serialize;
 use serde_json::Value;
 use uuid::Uuid;
 
+use super::close::DayClose;
 use super::kinds::Group;
 
 #[derive(Debug, Serialize)]
@@ -103,6 +104,7 @@ pub struct DayItem {
     pub id: Uuid,
     pub name: String,
     pub date: String,
+    pub close: DayClose,
 }
 
 #[derive(Debug, Serialize)]
@@ -137,6 +139,7 @@ pub struct DayView {
     pub take_count: usize,
     pub splat_count: usize,
     pub open_count: usize,
+    pub close: DayClose,
 }
 
 #[derive(Debug, Serialize)]

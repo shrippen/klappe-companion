@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
 import Kante
 import Companion.Bridge
 import "../shell/data.js" as Data
@@ -18,6 +19,8 @@ Item {
     property var gaps: []
     // The finished ZIP of the day, "" until one was made; a change of the data makes it stale.
     property string path: ""
+    // The day's close mark (LF-76) as the day's view gives it: `{state, text}`.
+    readonly property var close: pane.start.day ? pane.start.day.close : null
 
     function refreshIfStale() {
         if (!pane.stale || !pane.active) {
@@ -55,6 +58,14 @@ Item {
             width: parent.width - 2 * KanteStyle.unit(12)
             spacing: KanteStyle.unit(8)
 
+            KanteCallout {
+                objectName: "closeMark"
+                visible: pane.close !== null && pane.close.state !== "never"
+                Layout.fillWidth: true
+                kind: pane.close !== null && pane.close.state === "changed" ? KanteCallout.Kind.Warn : KanteCallout.Kind.Ok
+                autoHide: false
+                text: pane.close ? pane.close.text : ""
+            }
             KanteCallout {
                 visible: pane.gaps.length > 0
                 Layout.fillWidth: true
@@ -122,6 +133,14 @@ Item {
                 mime: "application/zip"
                 make: pane.make
                 shareText: Texts.t("ui.export.share")
+            }
+            KanteButton {
+                objectName: "closeStart"
+                Layout.fillWidth: true
+                Layout.topMargin: KanteStyle.unit(8)
+                size: KanteButton.Size.Large
+                text: Texts.t("ui.close.start")
+                onClicked: pane.Kirigami.PageStack.push(Qt.resolvedUrl("ClosePage.qml"), { start: pane.start })
             }
         }
     }

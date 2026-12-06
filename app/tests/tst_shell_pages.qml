@@ -119,7 +119,7 @@ TestCase {
 
     // An offer joins the older and the younger day, in this order, of the offer's project.
     function test_a_day_offer_joins_through_the_modules_entry() {
-        Shell.homeProjects = [{ id: "p1", name: "Sturmnacht", days: [{ id: "d1", name: "DT01", date: "" }, { id: "d2", name: "DT01", date: "" }], takes: 0 }]
+        Shell.homeProjects = [{ id: "p1", name: "Sturmnacht", days: [{ id: "d1", name: "DT01", date: "", close: { state: "never", text: "" } }, { id: "d2", name: "DT01", date: "", close: { state: "never", text: "" } }], takes: 0 }]
         Shell.joinOffersJson = JSON.stringify([{
             kind: "day", name: "DT01", project: "p1", older: "d1", younger: "d2",
             older_size: { days: 0, takes: 1 }, younger_size: { days: 0, takes: 2 }

@@ -1,0 +1,171 @@
+//! The day close (LF-76): this device's note that it closed a shooting day, and when. The
+//! record lives in `tagesabschluss.yaml` of the data folder, never in a backup or export (a
+//! backup holds the projects only).
+//!
+//! ```text
+//! Session::close_day ─▶ tagesabschluss.yaml {day: at, print}
+//! day_close: closed while the print of the day's data is still `print`, else changed since
+//! ```
+
+use std::collections::BTreeMap;
+
+use klappe_datenblatt::{Sheet, Stamp};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+use crate::error::ServiceError;
+use crate::i18n::fill;
+use crate::session::Session;
+
+/// Name of the record's document in the data folder.
+const DOC: &str = "tagesabschluss";
+const DATE_KEY: &str = "ui.date.day_month";
+pub(super) const CLOSED_KEY: &str = "ui.close.marked";
+pub(super) const CHANGED_KEY: &str = "ui.close.changed";
+
+/// The close of each day, by day id.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct CloseRecord {
+    days: BTreeMap<Uuid, Closed>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct Closed {
+    /// When it was closed, as a stamp (instant and offset).
+    at: String,
+    /// A print of the day's data then (`day_print`).
+    print: String,
+}
+
+/// Whether and how the day was closed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CloseState {
+    #[default]
+    Never,
+    Closed,
+    /// Closed, then edited (or changed by a sync).
+    Changed,
+}
+
+/// The close of a day as a page shows it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct DayClose {
+    pub state: CloseState,
+    /// Ready to show ("Tag abgeschlossen 21:40"); empty for a day never closed.
+    pub text: String,
+}
+
+const FNV_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
+const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
+
+/// FNV-1a: stable across builds, unlike `DefaultHasher`, as the print is kept on disk.
+fn fnv(hash: u64, bytes: &[u8]) -> u64 {
+    bytes
+        .iter()
+        .fold(hash, |h, b| (h ^ u64::from(*b)).wrapping_mul(FNV_PRIME))
+}
+
+/// A print of everything the day holds (its entries, deleted ones too, with their marks and
+/// values), so that an entry that arrives or changes, whatever its mark, changes the print.
+/// Entries are taken by id: the order a merge leaves them in does not matter.
+fn day_print(sheet: &Sheet, day: Uuid) -> String {
+    let mut parts: Vec<(Uuid, String)> = Vec::new();
+    let mut add = |id: Uuid, json: serde_json::Result<String>| {
+        parts.push((id, json.unwrap_or_default()));
+    };
+    for d in sheet.days.iter().filter(|d| d.id == day) {
+        add(d.id, serde_json::to_string(d));
+    }
+    for t in sheet.takes.iter().filter(|t| t.day_id == day) {
+        add(t.id, serde_json::to_string(t));
+    }
+    for sp in sheet.splats.iter().filter(|sp| sp.day_id == day) {
+        add(sp.id, serde_json::to_string(sp));
+    }
+    for st in sheet.setups.iter().filter(|st| st.day_id == day) {
+        add(st.id, serde_json::to_string(st));
+    }
+    parts.sort();
+
+    let hash = parts.iter().fold(FNV_BASIS, |h, (id, json)| {
+        fnv(fnv(h, id.as_bytes()), json.as_bytes())
+    });
+
+    format!("{hash:016x}")
+}
+
+impl Session {
+    /// Marks the day closed now. Closing again replaces the mark.
+    pub fn close_day(&self, day: Uuid) -> Result<DayClose, ServiceError> {
+        let sheet = self.sheet();
+        sheet.day(day)?;
+
+        let mut record = self.close_record();
+        let closed = Closed {
+            at: self.now().to_string(),
+            print: day_print(sheet, day),
+        };
+        record.days.insert(day, closed);
+        self.store().save(DOC, &record)?;
+
+        self.day_close(day)
+    }
+
+    /// The close of a day of the project shown.
+    pub(crate) fn day_close(&self, day: Uuid) -> Result<DayClose, ServiceError> {
+        let sheet = self.sheet();
+        sheet.day(day)?;
+
+        Ok(self.close_of(&self.close_record(), sheet, day))
+    }
+
+    /// The close of a day by an already read record: for lists of days.
+    pub(crate) fn close_of(&self, record: &CloseRecord, sheet: &Sheet, day: Uuid) -> DayClose {
+        let Some(closed) = record.days.get(&day) else {
+            return DayClose::default();
+        };
+        let time = self.close_time(&closed.at);
+        let changed = day_print(sheet, day) != closed.print;
+        if changed {
+            return DayClose {
+                state: CloseState::Changed,
+                text: fill(self.text(CHANGED_KEY), &[&time]),
+            };
+        }
+
+        DayClose {
+            state: CloseState::Closed,
+            text: fill(self.text(CLOSED_KEY), &[&time]),
+        }
+    }
+
+    /// The record as kept; one that cannot be read counts as empty: it is only a note.
+    pub(crate) fn close_record(&self) -> CloseRecord {
+        self.store()
+            .load(DOC)
+            .unwrap_or_else(|e| {
+                eprintln!("day close record unreadable, starting over: {e}");
+                None
+            })
+            .unwrap_or_default()
+    }
+
+    /// A stamp as `21:40`; with the date before it when it is not today.
+    fn close_time(&self, at: &str) -> String {
+        let Ok(stamp) = at.parse::<Stamp>() else {
+            return String::new();
+        };
+        let local = stamp.local();
+        let time = format!("{:02}:{:02}", local.hour(), local.minute());
+        if local.date() == self.now().local().date() {
+            return time;
+        }
+        let day = local.day().to_string();
+        let month = local.month().to_string();
+        let date = fill(self.text(DATE_KEY), &[&day, &month]);
+
+        format!("{date} {time}")
+    }
+}

@@ -9,4 +9,5 @@
     <exclude domain="file" path="data/abgleich.yaml" />
     <exclude domain="file" path="data/geraet.yaml" />
     <exclude domain="file" path="data/geraete.yaml" />
+    <exclude domain="file" path="data/tagesabschluss.yaml" />
 </full-backup-content>

@@ -27,6 +27,8 @@ const SPLAT_FIELD: &str = "splat";
 
 impl Session {
     pub fn day_list(&self) -> Vec<DayItem> {
+        let record = self.close_record();
+
         self.sheet()
             .live_days()
             .into_iter()
@@ -34,6 +36,7 @@ impl Session {
                 id: d.id,
                 name: d.name.v.clone(),
                 date: d.date.v.to_string(),
+                close: self.close_of(&record, self.sheet(), d.id),
             })
             .collect()
     }
@@ -79,6 +82,7 @@ impl Session {
             takes,
             splats,
             open_count,
+            close: self.day_close(day)?,
         })
     }
 

@@ -75,6 +75,7 @@ qt_add_qml_module(companion
         qml/shell/TrashPage.qml
         qml/vfx/CheckCell.qml
         qml/vfx/ChoiceCell.qml
+        qml/vfx/ClosePage.qml
         qml/vfx/DayPage.qml
         qml/vfx/DayShotCard.qml
         qml/vfx/DistanceCell.qml

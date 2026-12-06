@@ -52,7 +52,30 @@ QtObject {
     function splatView(id) { return splatViewJson }
     property string dayFieldsJson: "[]"
     function dayFields(id) { return dayFieldsJson }
-    function openView(day) { return "null" }
+    property string openViewJson: "null"
+    function openView(day) { return vfx.openViewJson }
+    // The day's export and close (LF-76): the answers, "" for a failure, and what was asked.
+    property string exportJson: JSON.stringify({ path: "/out/P_DT01.zip", gaps: [] })
+    property int exported: 0
+    function exportDay(day) {
+        vfx.exported++
+        return vfx.exportJson
+    }
+    property string closeJson: JSON.stringify({ state: "closed", text: "Tag abgeschlossen 21:40" })
+    property var closedDays: []
+    // As the real bridge: the day shows the mark afterwards, and the pages reread (`changed`).
+    function closeDay(day) {
+        vfx.closedDays = vfx.closedDays.concat([day])
+        const view = JSON.parse(vfx.dayViewJson)
+        if (view !== null && vfx.closeJson !== "") {
+            view.close = JSON.parse(vfx.closeJson)
+            vfx.dayViewJson = JSON.stringify(view)
+        }
+        if (vfx.closeJson !== "") {
+            vfx.changed()
+        }
+        return vfx.closeJson
+    }
     // The VFX shots of the day (LF-77): `{ note, shots }`.
     property string dayShotsJson: "{\"note\":null,\"shots\":[]}"
     function dayShots(day) { return dayShotsJson }
