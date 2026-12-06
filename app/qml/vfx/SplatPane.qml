@@ -187,8 +187,16 @@ Item {
                     entityKind: "splat"
                     entityId: pane.splatId
                     big: true
+                    onSuggesting: (row, cell, focused) => presets.follow(row, cell, focused)
                 }
             }
+        }
+
+        // The presets of the field being typed in sit right above the keyboard (LF-46).
+        SuggestionBar {
+            id: presets
+
+            Layout.fillWidth: true
         }
 
         BottomBar {

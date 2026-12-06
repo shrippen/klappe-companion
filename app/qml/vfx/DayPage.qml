@@ -16,6 +16,9 @@ VfxPage {
 
     title: day ? day.name : ""
 
+    // The presets of the field being typed in sit right above the keyboard (LF-46).
+    footer: SuggestionBar { id: chips }
+
     onReload: {
         const rows = page.start.shownDay !== "" ? Data.parse(Vfx.dayFields(page.start.shownDay)) : null
         dayFields.update(rows ?? [])
@@ -82,6 +85,7 @@ VfxPage {
             fields: dayFields
             entityKind: "day"
             entityId: page.start.shownDay
+            onSuggesting: (row, cell, focused) => chips.follow(row, cell, focused)
         }
 
         KanteSectionLabel {
