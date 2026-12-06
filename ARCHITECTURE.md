@@ -66,7 +66,7 @@ template there too.
   shell opened.
 - `services/` calls the blocks below side by side (module crates, `store/`, `remote/`, Klappe's
   crates) and carries data between them; they never call each other. Module crates depend
-  neither on each other nor on Klappe's crates: what a module reads from a Klappe project (the
+  neither on each other nor on `klappe-model` and `klappe-store`: what a module reads from a Klappe project (the
   shots and scenes a setup can belong to) is in `services/<module>/klappe.rs`; its own data reaches
   Klappe only as its device file in `unterwegs/`.
 - Files: only `store/` touches the app's files, inside the two folders given at start; module
@@ -140,7 +140,7 @@ below means a PR in Klappe, then its revision here.
 - A replacing import keeps this device's deleted projects, but inside a project in the backup
   the deletion marks come from the backup.
 - A project keeps the standard template it was made with: fields, units, suggestions or filters
-  added later (distometer, filter) reach only new projects; no migration before the first release.
+  added to the standard later (distometer, filter) reach only new projects; no migration before the first release.
 - The names of the standard fields, choices and kinds are still in `services/src/i18n`.
 - The password goes to the bridge with each account check, folder listing and sync (the one at
   start too), not once at start; the session keeps it no longer than that call.
