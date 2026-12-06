@@ -91,6 +91,9 @@ fn a_field_view_says_where_a_field_goes_and_what_it_takes() {
     session
         .add_field(Level::Take, "Ende", field_kind("time").unwrap())
         .unwrap();
+    session
+        .add_field(Level::Take, "Regen", field_kind("yes_no").unwrap())
+        .unwrap();
     let view = session.take_view(second).unwrap();
 
     // (field, group, whole row, takes suggestions)
@@ -110,8 +113,18 @@ fn a_field_view_says_where_a_field_goes_and_what_it_takes() {
         assert_eq!(kind.takes_suggestions, suggests, "{id}");
     }
 
-    let time = view.fields.last().unwrap();
-    assert_eq!((time.kind.group, time.kind.whole_row), (Group::Texts, true));
+    // The two added last: time, then yes/no.
+    let added = &view.fields[view.fields.len() - 2..];
+    let time = &added[0].kind;
+    assert_eq!(
+        (time.group, time.whole_row, time.takes_suggestions),
+        (Group::Texts, true, false)
+    );
+    let yes_no = &added[1].kind;
+    assert_eq!(
+        (yes_no.group, yes_no.whole_row, yes_no.takes_suggestions),
+        (Group::Checks, true, false)
+    );
     assert!(row(&view.fields, "iso").kind.takes_unit);
     assert!(row(&view.fields, "ring").kind.takes_choices);
     assert!(!row(&view.fields, "ring").kind.takes_unit);
