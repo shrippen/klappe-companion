@@ -84,6 +84,25 @@ TestCase {
         verify(!win.footer.visible)
     }
 
+    function test_a_success_of_the_module_clears_its_failure() {
+        fail(Vfx, "ui.error.gone")
+
+        Vfx.error = ""
+
+        verify(!win.footer.visible)
+    }
+
+    // The bar swiped away shows again on the next failure, also the same one.
+    function test_a_failure_shows_again_after_the_bar_was_dismissed() {
+        fail(Vfx, "ui.error.gone")
+        win.errorSeen = true
+        verify(!win.footer.visible)
+
+        fail(Vfx, "ui.error.gone")
+
+        verify(shown("ui.error.gone"))
+    }
+
     // LF-63: a removed project (Shell) and a removed entry (Vfx) both offer the undo.
     function test_a_delete_of_either_object_offers_the_undo() {
         Shell.removed("p1", "project", "p1", "Projekt")
