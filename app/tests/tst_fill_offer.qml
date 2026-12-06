@@ -53,14 +53,14 @@ TestCase {
 
     function test_two_takes_behind_the_gap_are_offered_and_filled() {
         Vfx.followers = 2
-        Vfx.templates = { "ui.take.fill_offer": "Auch in %1 folgende Takes eintragen?" }
+        Vfx.templates = { "ui.take.fill_offer": "Auch in die folgenden Takes eintragen? (%1)" }
         const pane = makePane()
 
         pane.offerFill("fps", "t1")
 
         const offer = toast(pane)
         verify(offer.shown)
-        compare(offer.text, "Auch in 2 folgende Takes eintragen?")
+        compare(offer.text, "Auch in die folgenden Takes eintragen? (2)")
         offer.actionTriggered()
         compare(Vfx.filled, ["t1", "fps"])
     }

@@ -660,3 +660,14 @@ fn a_value_filled_in_later_goes_into_the_takes_that_copied_the_gap() {
     assert_eq!(fps(third), Some(json!(25.0)));
     assert!(session.gap_followers(first, "fps").unwrap().is_empty());
 }
+
+/// Review of #78: a field cleared again offers nothing to the takes after.
+#[test]
+fn a_cleared_value_offers_nothing_to_the_takes_after() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, first) = with_take(&dir);
+    set(&mut session, EntityKind::Take, first, "fps", Json::Null);
+    session.next_take(first).unwrap();
+
+    assert!(session.gap_followers(first, "fps").unwrap().is_empty());
+}
