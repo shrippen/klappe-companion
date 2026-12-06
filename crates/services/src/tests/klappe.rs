@@ -522,3 +522,57 @@ fn splat_room_has_no_suggestions_for_a_copy_without_locations() {
         .room_suggestions
         .is_empty());
 }
+
+/// A session whose copy has the example plus these location files (`drehorte/<id>.toml`).
+fn with_locations(dir: &TempDir, locations: &[(&str, &str)]) -> (Session, Uuid) {
+    let mut session = open(dir);
+    session.link_klappe("/Filme/Wartburg.klappe/").unwrap();
+    let link = session.klappe_link().unwrap().unwrap();
+    let mut files = example();
+    for (id, name) in locations {
+        files.push(Fetched {
+            path: format!("drehorte/{id}.toml"),
+            bytes: format!("id = \"{id}\"\nname = \"{name}\"\n").into_bytes(),
+        });
+    }
+    session.keep_klappe(KlappeFiles::new(&link, files)).unwrap();
+    let day = session.add_day("DT05").unwrap().id();
+    let splat = session.add_splat(day).unwrap();
+
+    (session, splat)
+}
+
+#[test]
+// Klappe lists locations by id, so "saengersaal" comes last.
+fn room_suggestions_are_trimmed_unique_and_not_empty() {
+    let dir = TempDir::new().unwrap();
+    let locations = [
+        ("a-hof", "  Burghof "),
+        ("b-leer", "   "),
+        ("c-hof", "Burghof"),
+        ("d-turm", "Bergfried"),
+    ];
+    let (session, splat) = with_locations(&dir, &locations);
+
+    let view = session.splat_view(splat).unwrap();
+
+    assert_eq!(
+        view.room_suggestions,
+        vec!["Burghof", "Bergfried", "Sängersaal"]
+    );
+}
+
+#[test]
+fn room_suggestions_are_empty_for_an_unreadable_copy() {
+    let dir = TempDir::new().unwrap();
+    let mut session = linked(&dir);
+    let day = session.add_day("DT05").unwrap().id();
+    let splat = session.add_splat(day).unwrap();
+    let project = session.klappe_link().unwrap().unwrap().project;
+    let copy = dir.path().join("data/klappe").join(project.to_string());
+    std::fs::write(copy.join("projekt.toml"), "[[kaputt\n").unwrap();
+
+    let view = session.splat_view(splat).unwrap();
+
+    assert!(view.room_suggestions.is_empty());
+}

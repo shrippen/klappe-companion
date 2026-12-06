@@ -190,7 +190,7 @@ TestCase {
     function test_the_splat_page_shows_and_takes_them() {
         Vfx.splatViewJson = JSON.stringify({
             id: "sp-1", label: "S1", time: null, default_date: "", room: "", light: "",
-            warnings: [], fields: [row]
+            room_suggestions: [], warnings: [], fields: [row]
         })
         const start = createTemporaryObject(starter, this, {
             shownSplat: "sp-1", day: { splats: [] }
