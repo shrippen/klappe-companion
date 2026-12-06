@@ -167,6 +167,8 @@ VfxPage {
             TextCell {
                 Layout.fillWidth: true
                 row: ({ label: Texts.t("ui.project.first_day_own"), value: page.view.first_day })
+                // Saved when the field is left: a name half typed has no number at the end yet.
+                live: false
                 onCommit: value => page.saveFirstDay(value ?? "")
             }
             Text {

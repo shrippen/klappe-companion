@@ -211,7 +211,7 @@ impl Session {
     }
 
     /// The name to offer for a new day of the project shown (QA Q1-03): the newest day's name
-    /// counted on (`DT05` gives `DT06`), the catalogue's first name while there is none.
+    /// counted on (`DT05` gives `DT06`), the project's first day name while there is none.
     pub fn day_proposal(&self) -> String {
         self.sheet().propose_day()
     }
