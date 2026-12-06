@@ -20,7 +20,7 @@ fn kind_name(removed: &Removed) -> String {
 
 impl Vfx {
     /// Sends `removed` for a delete that went to the trash; true when it was saved.
-    fn announce(mut self: Pin<&mut Self>, done: Option<Option<Removed>>) -> bool {
+    fn announce_removed(mut self: Pin<&mut Self>, done: Option<Option<Removed>>) -> bool {
         let Some(removed) = done else {
             return false;
         };
@@ -46,7 +46,7 @@ impl Vfx {
             .as_mut()
             .change(|s| Ok(s.delete(&kind.to_string(), uuid(id)?)?));
 
-        self.announce(done)
+        self.announce_removed(done)
     }
 
     pub(super) fn remove_project(mut self: Pin<&mut Self>, id: &QString) -> bool {
@@ -54,7 +54,7 @@ impl Vfx {
             .as_mut()
             .change(|s| Ok(Some(s.remove_project(uuid(id)?)?)));
 
-        self.announce(done)
+        self.announce_removed(done)
     }
 
     pub(super) fn remove_field(mut self: Pin<&mut Self>, field_id: &QString) -> bool {
@@ -62,7 +62,7 @@ impl Vfx {
             .as_mut()
             .change(|s| Ok(Some(s.remove_field(&field_id.to_string())?)));
 
-        self.announce(done)
+        self.announce_removed(done)
     }
 
     /// Takes a deleted entry back.
