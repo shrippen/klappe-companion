@@ -229,3 +229,51 @@ fn klappe_fetch_failing_to_write_is_not_left_behind() {
     assert!(matches!(staged, Err(StoreError::Io { .. })));
     assert!(!dir.path().join("data/klappe/p1.neu").exists());
 }
+
+#[test]
+fn media_file_moves_from_outbox_into_data() {
+    let (dir, store) = store();
+    let from = store.put_outbox_new("pick.jpg", b"JPG").unwrap();
+
+    store.take_media("pick.jpg", "abc.jpg").unwrap();
+
+    assert!(!from.exists());
+    assert_eq!(store.read_media("abc.jpg").unwrap(), Some(b"JPG".to_vec()));
+    let path = store.media_path("abc.jpg").unwrap().unwrap();
+    assert!(path.ends_with("data/medien/abc.jpg"));
+    assert!(!dir.path().join("data/medien/abc.jpg.tmp").exists());
+}
+
+#[test]
+fn missing_media_is_none_and_missing_outbox_file_fails() {
+    let (_dir, store) = store();
+
+    assert_eq!(store.read_media("no.jpg").unwrap(), None);
+    assert_eq!(store.media_path("no.jpg").unwrap(), None);
+    assert!(matches!(
+        store.take_media("none.jpg", "x.jpg"),
+        Err(StoreError::Io { .. })
+    ));
+    assert!(store.read_media("none.jpg").unwrap().is_none());
+}
+
+#[test]
+fn media_names_cannot_leave_the_folder() {
+    let (_dir, store) = store();
+
+    assert!(matches!(
+        store.take_media("a.jpg", "../x.jpg"),
+        Err(StoreError::Name(_))
+    ));
+    assert!(matches!(store.read_media("../x"), Err(StoreError::Name(_))));
+}
+
+#[test]
+fn media_never_counts_as_document_or_safety_copy() {
+    let (_dir, store) = store();
+    store.put_outbox_new("pick.jpg", b"JPG").unwrap();
+    store.take_media("pick.jpg", "abc.jpg").unwrap();
+
+    assert!(store.names("").unwrap().is_empty());
+    assert!(store.auto_names().unwrap().is_empty());
+}

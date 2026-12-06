@@ -3,6 +3,7 @@
 //! ```text
 //! <data>/<name>.yaml      documents, written atomically: <name>.yaml.tmp, fsync, rename
 //! <data>/auto/<file>      the app's own safety copies, a flat folder, never shared
+//! <data>/medien/<id>.<ext> photos and voice notes, never in a backup or safety copy
 //! <outbox>/<file>         finished exports and files picked for import
 //! <data>/klappe/<id>/     the copy of a linked Klappe project as last fetched (klappe.rs)
 //! ```
@@ -21,6 +22,8 @@ mod klappe;
 const DOC_EXT: &str = "yaml";
 const TMP_EXT: &str = "yaml.tmp";
 const AUTO_DIR: &str = "auto";
+const MEDIA_DIR: &str = "medien";
+const MEDIA_TMP_EXT: &str = "tmp";
 
 /// What can go wrong reading or writing the app's files.
 #[derive(Debug, thiserror::Error)]
@@ -207,6 +210,56 @@ impl Store {
         check_name(file)?;
         let path = self.outbox.join(file);
         fs::read(&path).map_err(|source| io(&path, source))
+    }
+
+    /// Takes the file `outbox_file` into `<data>/medien/<name>`: copied and synced first, then
+    /// the outbox file is removed, so a crash leaves the file in one place at least.
+    pub fn take_media(&self, outbox_file: &str, name: &str) -> Result<(), StoreError> {
+        check_name(outbox_file)?;
+        check_name(name)?;
+        let from = self.outbox.join(outbox_file);
+        let bytes = fs::read(&from).map_err(|source| io(&from, source))?;
+
+        let dir = self.data.join(MEDIA_DIR);
+        fs::create_dir_all(&dir).map_err(|source| io(&dir, source))?;
+        let tmp = dir.join(format!("{name}.{MEDIA_TMP_EXT}"));
+        write_synced(&tmp, &bytes)?;
+        let to = dir.join(name);
+        fs::rename(&tmp, &to).map_err(|source| io(&to, source))?;
+        File::open(&dir)
+            .and_then(|d| d.sync_all())
+            .map_err(|source| io(&dir, source))?;
+
+        fs::remove_file(&from).map_err(|source| io(&from, source))
+    }
+
+    /// The size of a file in the outbox.
+    pub fn outbox_len(&self, file: &str) -> Result<u64, StoreError> {
+        check_name(file)?;
+        let path = self.outbox.join(file);
+
+        fs::metadata(&path)
+            .map(|m| m.len())
+            .map_err(|source| io(&path, source))
+    }
+
+    /// The bytes of media file `name`; `None` if the device has no such file.
+    pub fn read_media(&self, name: &str) -> Result<Option<Vec<u8>>, StoreError> {
+        check_name(name)?;
+        let path = self.data.join(MEDIA_DIR).join(name);
+        match fs::read(&path) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(source) => Err(io(&path, source)),
+        }
+    }
+
+    /// The path of media file `name` if it exists, for the platform to open.
+    pub fn media_path(&self, name: &str) -> Result<Option<PathBuf>, StoreError> {
+        check_name(name)?;
+        let path = self.data.join(MEDIA_DIR).join(name);
+
+        Ok(path.is_file().then_some(path))
     }
 
     fn doc_path(&self, name: &str) -> Result<PathBuf, StoreError> {
