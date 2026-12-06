@@ -23,6 +23,7 @@ use crate::devices;
 use crate::error::ServiceError;
 use crate::klappe::{KlappeFiles, KlappeLink};
 use crate::session::Session;
+use crate::sync_media::{MediaRemote, MediaStep};
 use crate::sync_status::SyncDone;
 use crate::vfx;
 
@@ -88,7 +89,7 @@ pub struct SyncTaken {
 #[derive(Debug)]
 pub enum SyncStep {
     Done(SyncOutcome),
-    Upload(SyncPut),
+    Upload(Box<SyncPut>),
 }
 
 /// What a sync fetches: the link and the name of this device's file.
@@ -117,6 +118,8 @@ pub struct SyncUpload {
     name: Vec<u8>,
     /// The project's highest mark in `bytes`.
     high: Mark,
+    /// The media files to move once the file is up.
+    media: MediaStep,
 }
 
 /// What a sync found, for the page.
@@ -136,6 +139,10 @@ pub struct SyncReport {
     copy: bool,
     /// The data went up, but a line warns: the copy was not renewed or a file was left out.
     partly: bool,
+    /// Media files of this device not on the server yet (LF-79).
+    pub media_up: usize,
+    /// Media files of other devices not on this device yet.
+    pub media_down: usize,
 }
 
 impl SyncReport {
@@ -182,11 +189,11 @@ impl Session {
                 report: Some(report),
                 done: None,
             }),
-            Ok((report, Some(upload))) => SyncStep::Upload(SyncPut {
+            Ok((report, Some(upload))) => SyncStep::Upload(Box::new(SyncPut {
                 connection,
                 upload,
                 report,
-            }),
+            })),
         };
 
         SyncTaken { changed, step }
@@ -252,6 +259,12 @@ impl Session {
         let bytes = self.own_bytes(job.link.project)?;
         let name = self.name_bytes()?;
         let high = self.group_high(job.link.project);
+        let media = MediaStep {
+            store: self.store().clone(),
+            link: job.link.clone(),
+            device: self.device(),
+            plan: self.media_plan(job.link.project),
+        };
 
         Ok((
             report,
@@ -260,6 +273,7 @@ impl Session {
                 bytes,
                 name,
                 high,
+                media,
             }),
         ))
     }
@@ -278,23 +292,39 @@ impl SyncRun {
 }
 
 impl SyncPut {
-    /// Writes this device's file; runs without the session, on a thread of its own.
+    /// Writes this device's file, then moves the media files; runs without the session, on a
+    /// thread of its own. A failure of the media step leaves the sync done: the files wait.
     pub fn run(self) -> SyncOutcome {
-        if let Err(e) = self.connection.put_sync(&self.upload) {
+        let Self {
+            connection,
+            upload,
+            report,
+        } = self;
+        if let Err(e) = connection.put_sync(&upload) {
             return SyncOutcome {
-                report: Some(self.report),
+                report: Some(report),
                 ..SyncOutcome::failed(&e)
             };
         }
 
-        SyncOutcome {
-            key: "",
-            report: Some(self.report),
-            done: Some(Box::new(SyncDone {
-                link: self.upload.job.link.clone(),
-                high: self.upload.high,
-            })),
-        }
+        finish(upload, report, connection.client())
+    }
+}
+
+/// The end of a sync whose file is up: the media step, then the outcome.
+fn finish(upload: SyncUpload, mut report: SyncReport, remote: &impl MediaRemote) -> SyncOutcome {
+    let waiting = upload.media.run(remote);
+    report.media_up = waiting.up;
+    report.media_down = waiting.down;
+
+    SyncOutcome {
+        key: "",
+        report: Some(report),
+        done: Some(Box::new(SyncDone {
+            link: upload.job.link,
+            high: upload.high,
+            media_waiting: waiting.up,
+        })),
     }
 }
 
@@ -395,6 +425,11 @@ impl SyncJob {
 
 #[cfg(test)]
 impl SyncPut {
+    /// What `run` hands back once the file is up, with `remote` as the server of the media.
+    pub(crate) fn finished(self, remote: &impl MediaRemote) -> SyncOutcome {
+        finish(self.upload, self.report, remote)
+    }
+
     /// What `run` hands back when the upload worked, without the network.
     pub(crate) fn uploaded(self) -> SyncOutcome {
         SyncOutcome {
@@ -403,6 +438,7 @@ impl SyncPut {
             done: Some(Box::new(SyncDone {
                 link: self.upload.job.link.clone(),
                 high: self.upload.high,
+                media_waiting: 0,
             })),
         }
     }
