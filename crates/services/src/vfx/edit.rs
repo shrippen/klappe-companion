@@ -333,10 +333,6 @@ impl Session {
         })
     }
 
-    pub fn add_lens(&mut self, name: &str) -> Result<Uuid, ServiceError> {
-        self.edit(|sheet, now| Ok(sheet.add_lens(name, now)))
-    }
-
     /// A lens with its details, saved in one step (QA Q2-06): `details` as for `patch_lens`
     /// (`focal_mm`, `optics`, `squeeze`), read before anything is made.
     pub fn make_lens(&mut self, name: &str, details: &Value) -> Result<Uuid, ServiceError> {

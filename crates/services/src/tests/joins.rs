@@ -204,9 +204,9 @@ fn what_joining_projects_leaves_apart_is_reported() {
     };
     let text = keyed(&mut a, Kind::Text);
     let number = keyed(&mut b, Kind::Number { unit: None });
-    let lens = a.add_lens("Nikkor").unwrap();
+    let lens = a.make_lens("Nikkor", &json!({})).unwrap();
     a.patch_lens(lens, &json!({"focal_mm": 35})).unwrap();
-    let lens = b.add_lens("Nikkor").unwrap();
+    let lens = b.make_lens("Nikkor", &json!({})).unwrap();
     b.patch_lens(lens, &json!({"focal_mm": 50})).unwrap();
     hand_over(&b, &dir_b, &dir_a, "from-b.json");
     a.import("from-b.json", ImportMode::Merge).unwrap();
@@ -256,9 +256,9 @@ fn joining_reports_only_what_the_join_left_apart() {
     };
     keyed(&mut a, Kind::Text);
     keyed(&mut b, Kind::Number { unit: None });
-    let lens = a.add_lens("Nikkor").unwrap();
+    let lens = a.make_lens("Nikkor", &json!({})).unwrap();
     a.patch_lens(lens, &json!({"focal_mm": 35})).unwrap();
-    let lens = b.add_lens("Nikkor").unwrap();
+    let lens = b.make_lens("Nikkor", &json!({})).unwrap();
     b.patch_lens(lens, &json!({"focal_mm": 50})).unwrap();
     hand_over(&b, &dir_b, &dir_a, "from-b.json");
     a.import("from-b.json", ImportMode::Merge).unwrap();
