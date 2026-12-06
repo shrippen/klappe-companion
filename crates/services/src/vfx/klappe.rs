@@ -97,7 +97,14 @@ impl Session {
             return self.shot_named(picture, text);
         }
 
+        self.planned_shot(picture, setup)
+    }
+
+    /// The shot proposed for a setup, as stored names: `<picture>.<setup>` if the plan has it
+    /// (LF-73). One rule for what the sheet shows and what a new setup saves.
+    pub(super) fn planned_shot(&self, picture: &str, setup: &str) -> Option<ShotRef> {
         let proposed = format!("{picture}.{setup}");
+
         self.scene_shots(picture)
             .into_iter()
             .find(|s| s.number == proposed)
