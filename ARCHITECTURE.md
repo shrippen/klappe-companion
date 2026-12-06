@@ -19,7 +19,7 @@ decisions E-19 to E-23 in Klappe's `planung/KONZEPT.md`); Klappe sets the templa
 |---|---|
 | `app/main.cpp` | Starts the QML shell. No logic. |
 | `app/qml/Main.qml` | The shell: the list of modules, navigation between them, and the start-up wiring (hands the folders and the device language from the platform to the bridge, and for the sync at start the password and the certificates). |
-| `app/qml/shell/` | What every module's pages share: `ShellPage` (the base of every pushed page: Kante head with back button, colours, `push`), the page cache (`PageCache`), dialogs, buttons, cards, bars, the share actions and the about page. Names no module; a module's page base inherits `ShellPage`. |
+| `app/qml/shell/` | What every module's pages share: `ShellPage` (the base of every pushed page: Kante head with back button, colours, `push`), the page cache (`PageCache`), the reread of a page when the data or the language changes (`Reread`), dialogs, buttons, cards, bars, the share actions and the about page. Names no module; a module's page base inherits `ShellPage`. |
 | `app/qml/<module>/` | The pages of one module (`vfx/` first). Display and input only. |
 | `app/qml/Kante` | Copy of the Kante design system (`scripts/sync-kante.sh`); never edited here. |
 | `app/platform/` | What only the operating system can do: the app's data and outbox folders, the share dialog, "save to folder", picking a file to import, the trusted certificates as bytes (the system's; on Android the system entries of `AndroidCAStore`), keeping secrets (the WebDAV password) in the system's keystore (QtKeychain: Android Keystore, Secret Service or KWallet, Windows, macOS; on Android QtKeychain keeps them encrypted in `files/keystore.ini`, its key in the Android Keystore, and the system's backup leaves the file out); later the camera. One C++ class, offered to QML as `Companion.Platform`; what differs on Android sits in `#ifdef Q_OS_ANDROID` blocks of the same file and calls Android through JNI (`QJniObject`). Works on files and paths, knows no module. |
@@ -134,6 +134,7 @@ A change that needs more places than listed is a finding for the audit.
 
 ## Known deviations
 
+- `app/qml/vfx/StartPage.qml` does not inherit `ShellPage`: its tabs do not fit the scrolling frame, and its head (back button, day, menu, more) differs from the shell's head, so it keeps its own.
 - Deleted entries are kept on the device for good; LF-63's purge after 14 days is not built (a
   review found it could lose data of living takes and joined projects).
 - A replacing import keeps this device's deleted projects, but inside a project that is in the

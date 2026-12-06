@@ -20,7 +20,7 @@ ShellPage {
     // own state.
     function reuse() {
         page.gone = false
-        page.dirty = false
+        reread.dirty = false
         page.reload()
         if (page.flickable) {
             page.flickable.contentY = -page.flickable.topMargin
@@ -33,40 +33,17 @@ ShellPage {
         page.Kirigami.PageStack.pop()
     }
 
-    // A change came while the page was hidden: it is read again when shown.
-    property bool dirty: false
-    onVisibleChanged: {
-        if (page.visible && page.dirty) {
-            page.dirty = false
-            page.refresh()
-        }
-    }
-
     function refresh() {
-        if (!Vfx.ready || page.gone) {
-            return
-        }
-        if (!page.visible) {
-            page.dirty = true
-            return
-        }
-        page.reload()
+        reread.request()
     }
 
-    Connections {
-        target: Vfx
-        function onRevisionChanged() {
-            page.refresh()
-        }
-        function onReadyChanged() {
-            page.refresh()
-        }
+    Reread {
+        id: reread
+
+        page: page
+        source: Vfx
+        ready: Vfx.ready
+        gone: page.gone
+        onReread: page.reload()
     }
-    Connections {
-        target: Texts
-        function onLanguageChanged() {
-            page.refresh()
-        }
-    }
-    Component.onCompleted: page.refresh()
 }
