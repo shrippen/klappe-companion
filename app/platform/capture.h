@@ -5,6 +5,7 @@
 #include <QPointer>
 #include <QString>
 #include <QTimer>
+#include <QVideoSink>
 #include <QtQml/qqmlregistration.h>
 #include <memory>
 
@@ -12,7 +13,6 @@ class QCamera;
 class QImageCapture;
 class QMediaCaptureSession;
 class QMediaRecorder;
-class QVideoSink;
 class QAudioInput;
 
 // The camera, the microphone and the position, for the photo and voice note of a take or splat.
