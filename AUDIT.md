@@ -1,73 +1,111 @@
-# Code-Audit Klappe Companion, 05.12.2026, Stand 967d94c
+# Code-Audit Klappe Companion, 06.12.2026, Stand 62aa2ef
 
 ## Urteil
-Das Repo ist wartbar und besser als beim ersten Audit. Alle zehn Funde vom 01.12. wurden in eigenen PRs angegangen. Das VFX-Modul liegt jetzt als `klappe-datenblatt` in Klappe, die Sitzung entscheidet allein über die Sprache, und die Brücke reicht Antworten nur noch durch. Seitdem sind der Abgleich mit Klappe, das WebDAV-Konto und der Fokus als Entfernung hinzugekommen. Dabei sind wieder Regeln in die Sitzung und auf die Seiten gerutscht. Der Abgleich ist über Seite, Brücke und Sitzung verteilt (in `ARCHITECTURE.md` als Abweichung vermerkt). Die größte neue Schwäche liegt in der Oberfläche: Was beim Tippen gespeichert wird und welche Feldarten es gibt, steht dort mehrfach.
+Das Repo ist wartbar und besser als beim letzten Audit. Alle acht Funde vom 05.12. sind behoben, bei zweien bleibt ein kleiner Rest. Die Regeln für Fokus und Vorschläge stehen jetzt im Modul in Klappe. Die Seiten setzen keine Textschlüssel mehr zusammen, und das Speichern beim Tippen gibt es nur noch einmal. Die neuen Schwächen liegen fast alle in der Oberfläche: Mehrere Seiten tragen eigene Kopien desselben Ablaufs, also Passwort holen, Vorschläge zeigen und neu lesen. Bei einer Regel ist das schon schiefgegangen: Was als Änderung eines Takes zählt, steht an zwei Stellen, und beide zählen schon verschieden. Außerdem steht die Datei mit allen Ansichten kurz vor der Größengrenze.
 
 ## Kennzahlen
 | | letztes Audit | jetzt |
 |---|---|---|
-| Quelldateien | 150 | 131 (weniger, weil das VFX-Modul nach Klappe umgezogen ist) |
+| Quelldateien | 131 | 157 |
 | Einträge in der Bestandsliste | 0 | 0 |
-| größte Datei (Zeilen) | 781 (`crates/vfx/src/tests/export.rs`) | 657 (`crates/services/src/vfx/show.rs`) |
-| längste Funktion (Zeilen) | 62 (`unite` in `crates/vfx/src/joined/fold.rs`) | 62 (Test `a_typed_number_is_a_distance_in_the_project_unit` in `crates/services/src/tests/focus.rs`); außerhalb der Tests 57 (`shot_row` in `crates/services/src/vfx/show.rs`) |
+| größte Datei (Zeilen) | 657 (`crates/services/src/vfx/show.rs`) | 786 (`crates/services/src/vfx/show.rs`; die Grenze liegt bei 800) |
+| längste Funktion (Zeilen) | 62 (ein Test); außerhalb der Tests 57 (`shot_row`) | 54 (`kind_view` in `crates/services/src/vfx/show.rs`); der längste Test hat 53 |
 
 ## Funde
 
-### 1. Vier Eingabefelder tragen je eine Kopie des Speicherns beim Tippen
-Text, Zahl, Entfernung und Uhrzeit speichern ein halbe Sekunde nach dem letzten Tastendruck und beim Verlassen des Felds. Außerdem merken sie sich, für welchen Take oder Splat getippt wurde, damit ein Tipp auf einen anderen Take den Text nicht dorthin verschiebt. Diese Mechanik steht in allen vier Feldern fast gleich ausgeschrieben: eine Zeitschaltung, das Merken des Besitzers, das Speichern beim Verlassen. Ein Fehler darin kann am Set Eingaben verlieren oder dem falschen Take zuschreiben. Er muss viermal gleich behoben werden, und ein neues Eingabefeld für eine neue Feldart kopiert ihn ein fünftes Mal. Kein Seitentest prüft, dass Getipptes beim Wechsel des Takes beim richtigen Take landet. Vorschlag: Die Mechanik einmal als gemeinsames Eingabefeld bauen, das die vier Felder benutzen. Jedes Feld behält nur das Lesen seines Werts. Aufwand: klein. Risiko: Es fehlen Tests, ein Seitentest für den Wechsel des Takes während des Tippens gehört zuerst dazu.
-Beleg: `app/qml/vfx/TextCell.qml:31`, `app/qml/vfx/TextCell.qml:81`, `app/qml/vfx/TextCell.qml:96`, `app/qml/vfx/NumberCell.qml:30`, `app/qml/vfx/NumberCell.qml:105`, `app/qml/vfx/NumberCell.qml:125`, `app/qml/vfx/DistanceCell.qml:37`, `app/qml/vfx/DistanceCell.qml:125`, `app/qml/vfx/DistanceCell.qml:152`, `app/qml/vfx/TimeCell.qml:31`, `app/qml/vfx/TimeCell.qml:138`, `app/qml/vfx/TimeCell.qml:155`.
+### 1. Was als Änderung eines Takes zählt, steht an zwei Stellen, und beide zählen schon verschieden
+Die Take-Seite zählt selbst, wie viele Felder sich gegenüber dem vorigen Take geändert haben. Seit QA Q2-05 zählt sie einen neuen Scan mit. Die Zeile in „Alle Takes“ baut dagegen die Sitzung, und die kennt nur geänderte Felder. Ein Beispiel: Zwischen Take 1 und Take 2 kommt ein neuer Splat dazu, sonst ändert sich nichts. Dann zeigt die Take-Seite bei Take 2 „1 geändert“, in „Alle Takes“ steht bei Take 2 aber nichts.
 
-### 2. Die Oberfläche zählt die Feldarten an fünf Stellen auf
-Im Modul gibt es die Liste der Feldarten seit dem letzten Audit nur einmal. Die Seiten zählen sie aber selbst auf:
-- die Gruppe auf der Take-Seite;
-- welche Arten eine ganze Zeile brauchen;
-- welches Eingabefeld zu welcher Art gehört;
-- welche Hälfte ein Feldpaar zeigt;
-- welche Arten auf der Feldseite Einheit, Vorschläge oder Auswahlwerte haben.
+**Was es kostet:** Jede Änderung an dieser Regel muss in der Oberfläche und in der Sitzung gleich gemacht werden. Kein Test vergleicht die beiden Stellen. Laut `ARCHITECTURE.md` gehört eine solche Regel ohnehin nicht in die Oberfläche.
 
-`ARCHITECTURE.md` sieht für eine neue Feldart nur „die Eingabezeile“ in der Oberfläche vor. Vergisst man die Gruppe auf der Take-Seite, erscheint ein Feld der neuen Art dort gar nicht, ohne Fehlermeldung. Die Entfernung musste beim letzten PR an mehreren dieser Stellen ergänzt werden. Vorschlag: Die Sitzung liefert je Feld mit, in welche Gruppe es gehört, ob es eine ganze Zeile braucht und ob es Vorschläge annimmt. Auf den Seiten bleibt nur die Zuordnung von Art zu Eingabefeld. Aufwand: klein. Risiko: Die Sitzung hat Tests für ihre Ansichten, die Seiten dafür keine.
-Beleg: `app/qml/vfx/TakePane.qml:28`, `app/qml/vfx/TakePane.qml:49`, `app/qml/vfx/FieldList.qml:28`, `app/qml/vfx/FieldList.qml:29`, `app/qml/vfx/PairCell.qml:17`, `app/qml/vfx/FieldPage.qml:17`, `app/qml/vfx/FieldPage.qml:18`, `app/qml/vfx/FieldPage.qml:19`.
+**Vorschlag:** Die Sitzung liefert für einen Take beides aus einer Stelle, die Zahl und den Text. Die Seite zeigt beides nur noch an.
 
-### 3. Neue Regeln stehen wieder außerhalb des Moduls, zwei davon doppelt
-Laut `ARCHITECTURE.md` gehört jede Regel in `klappe-datenblatt`. Seit dem letzten Audit sind drei hinzugekommen, die anderswo stehen:
-- **Einheit des Fokus.** Ein getippter Fokus wird in der Einheit des Projekts gespeichert. Diese Regel teilen sich die Sitzung und das Entfernungsfeld: Die Sitzung macht aus der Zahl eine Entfernung in der Projekteinheit. Das Feld entscheidet selbst, ob dieselbe Zahl neben einer anderen Einheit als neue Eingabe gilt.
-- **Wer Vorschläge annimmt.** „Nur Zahl- und Textfelder bieten Vorschläge an“ steht in der Sitzung und noch einmal auf der Feldseite.
-- **Vorgeschlagener Shot.** „Der Shot einer neuen Einstellung ist ‚Bild.Einstellung‘, wenn der Plan ihn hat“ steht zweimal in der Sitzung: einmal für die Anzeige, einmal für das Speichern.
+**Aufwand:** klein. **Risiko:** Beide Hälften sind getestet, die Sitzung in `tests/views.rs` und `tests/splat_take.rs`, die Seite in `tst_splat.qml`. Ein Test für den Fall „nur der Scan ist neu“ in der Zeile von „Alle Takes“ gehört zuerst dazu.
 
-Ändert jemand eine dieser Regeln an einer Stelle, zeigt die Seite das eine und speichert das andere. Die Tests des Moduls decken die Regeln nicht. Vorschlag: Alle drei als Funktionen des Moduls (per PR in Klappe), die Sitzung ruft sie auf, die Seite zeigt das Ergebnis. Den Shot-Vorschlag kann man vorher schon in der Sitzung auf eine Stelle bringen. Aufwand: mittel, je Regel ein PR. Risiko: Die Sitzung hat Tests für Fokus und Shot (`tests/focus.rs`, `tests/klappe.rs`), das Entfernungsfeld hat einen Seitentest.
-Beleg: `crates/services/src/vfx/edit.rs:90`, `app/qml/vfx/DistanceCell.qml:51`, `crates/services/src/vfx/show.rs:154`, `app/qml/vfx/FieldPage.qml:18`, `crates/services/src/vfx/show.rs:382`, `crates/services/src/vfx/klappe.rs:100`.
+**Beleg:** `app/qml/vfx/TakePane.qml:73`, `app/qml/vfx/TakePane.qml:79`, `app/qml/vfx/TakePane.qml:391`, `crates/services/src/vfx/show/changes.rs:28`, `crates/services/src/vfx/show/changes.rs:31`, `crates/services/src/vfx/show.rs:497`.
 
-### 4. Die Seiten setzen Textschlüssel selbst zusammen
-Für die Art eines gelöschten Eintrags, die Art eines offenen Punkts, die Ebene einer Vorlage, die Einheit des Fokus und die Sprache hängen die Seiten einen Namen aus der Sitzung an einen Schlüssel an, etwa „ui.unit.“ plus „ft“. Andere Ansichten liefern den fertigen Text mit, zum Beispiel die Feldart. Der Test des Katalogs prüft bei solchen Schlüsseln nur den Anfang. Bringt Klappe eine neue Einheit oder eine neue Art gelöschter Dinge, zeigt die Seite den rohen Schlüssel, und kein Test bemerkt es. Die Art eines gelöschten Eintrags wird dabei an zwei Stellen zusammengesetzt. Vorschlag: Die Sitzung liefert neben dem Namen den Text, wie sie es bei der Feldart schon tut. Aufwand: klein. Risiko: Die Sitzung ist getestet, die Seiten zeigen nur an.
-Beleg: `app/qml/Main.qml:116`, `app/qml/vfx/TrashPage.qml:27`, `app/qml/vfx/OpenPane.qml:74`, `app/qml/vfx/TemplatePage.qml:77`, `app/qml/vfx/DistanceCell.qml:140`, `app/qml/vfx/SettingsPage.qml:171`, `crates/services/src/tests/catalogue.rs:104`, Gegenbeispiel `crates/services/src/vfx/show.rs:552`.
+### 2. Die Datei mit allen Ansichten steht kurz vor der Größengrenze und wird in fast jedem PR geändert
+In einer Datei liegen drei Dinge: die Zeilen der Felder, die Ansichten des Drehtags (Tag, Take, Splat, offene Punkte) und die Ansichten der Vorlage (Vorlage, Feld, Objektive, Filter, Einstellungen). Sie hat 786 Zeilen, die Prüfung erlaubt 800. Seit dem letzten Audit wurde sie in 13 von 59 Commits geändert, öfter als jede andere Code-Datei.
 
-### 5. „Unter welchem Projekt erscheint ein zusammengeführtes Projekt“ steht viermal
-Zusammengeführte Projekte und Tage werden getrennt gespeichert und unter der Kennung des älteren gezeigt. Vier Stellen in der Sitzung rechnen jeweils selbst die gespeicherte Kennung in die gezeigte um: das Nachführen des offenen Projekts, die Verknüpfung mit Klappe und zweimal der Abgleich. Ändert sich, wie zusammengeführte Einträge aufeinander zeigen (etwa über mehrere Stufen), müssen alle vier gleich mitgehen. Sonst lädt der Abgleich eine andere Gruppe hoch, als die Seite zeigt. Vorschlag: Eine Funktion „gezeigte Kennung“ in der Sitzung oder im Modul, die alle vier aufrufen. Aufwand: klein. Risiko: Tests für Zusammenführen und Abgleich vorhanden.
-Beleg: `crates/services/src/session.rs:282`, `crates/services/src/klappe.rs:93`, `crates/services/src/vfx/sync.rs:159`, `crates/services/src/vfx/sync.rs:171`.
+**Was es kostet:** Die nächste neue Ansicht bricht die Grenze. Dann muss im selben PR umgebaut werden, oder die Datei kommt auf die Bestandsliste. Wer etwas an der Feldseite ändert, liest dabei auch den Drehtag mit.
 
-### 6. Der Abgleich mit Klappe ist über Seite, Brücke und Sitzung verteilt
-Laut `ARCHITECTURE.md` ist der Abgleich ein Aufruf der Sitzung. Tatsächlich führt die Brücke fünf Schritte nacheinander aus, abwechselnd im Hintergrund und im Vordergrund. Sie entscheidet selbst, wann die Seiten neu lesen und dass nur ein Abgleich zugleich läuft. Die Kontoprüfung wiederholt denselben Aufbau. Fehler dieser Wege gehen über einen eigenen Weg ins Protokoll, alle anderen über die Fehlermeldung der Brücke. Die Seite speichert vorher Konto und Verknüpfung in zwei eigenen Befehlen. `ARCHITECTURE.md` führt das unter „Known deviations“. Wer den Abgleich ändern will, etwa damit er beim Start läuft, muss Seite, Brücke und Sitzung zugleich anfassen statt nur die Sitzung. Die Schritte in der Brücke haben keinen Test. Vorschlag: Die Schrittfolge samt Fehlertexten als ein Ablauf in die Sitzung. Die Brücke startet ihn nur im Hintergrund und meldet das Ende. Aufwand: mittel. Risiko: Die Sitzung ist für den Abgleich getestet (`tests/sync.rs`), die Brücke nicht.
-Beleg: `crates/bridge/src/vfx/klappe.rs:54`, `crates/bridge/src/vfx/klappe.rs:92`, `crates/bridge/src/vfx/klappe.rs:109`, `crates/bridge/src/vfx/klappe.rs:151`, `crates/bridge/src/vfx/account.rs:22`, `crates/bridge/src/vfx/account.rs:46`, `crates/bridge/src/vfx/call.rs:99`, `app/qml/vfx/AccountPage.qml:74`, `app/qml/vfx/AccountPage.qml:85`, `ARCHITECTURE.md:151`.
+**Vorschlag:** Die Datei an diesen drei Nähten auf drei Dateien verteilen. Nur verschieben, nichts umschreiben; mit `show/changes.rs` hat das schon begonnen.
 
-### 7. Werte der Seiten werden an zwei Orten und auf mehrere Arten gelesen
-Für Feldart, Ebene, Schritt, Importart und Art eines Eintrags lässt die Brücke den Text der Seite zuerst durch eine Lesefunktion der Sitzung laufen. Die Sitzung hat also zwei Aufrufe statt einem. Thema, Sprache und Fokuseinheit liest die Sitzung dagegen selbst, die Fokuseinheit mit einer eigenen Kopie der vorhandenen Lesefunktion. „Eine Liste von Texten“ (Filterstärken, Auswahlwerte, Vorschläge) wird dreimal fast gleich gelesen. Wer einen neuen Befehl mit einer Auswahl baut, findet zwei Vorbilder. Eine Änderung am Lesen (etwa leere Einträge auslassen) trifft drei Stellen. Vorschlag: Die Sitzung nimmt Texte entgegen und liest sie selbst über die vorhandene Lesefunktion. Die Liste von Texten wird einmal gelesen. Aufwand: klein. Risiko: Tests für die Bearbeitung von Feldern, Objektiven und Filtern vorhanden.
-Beleg: `crates/bridge/src/vfx/commands.rs:93`, `crates/bridge/src/vfx/commands.rs:183`, `crates/bridge/src/vfx/transfer.rs:27`, `crates/services/src/vfx/parse.rs:14`, `crates/services/src/vfx/edit.rs:420`, `crates/services/src/prefs.rs:61`, `crates/services/src/vfx/parse.rs:134`, `crates/services/src/vfx/parse.rs:205`, `crates/services/src/vfx/parse.rs:245`.
+**Aufwand:** klein. **Risiko:** gering, die Ansichten sind breit getestet (`tests/views.rs`, `tests/pages.rs`).
 
-### 8. Eine Abhängigkeit, die niemand benutzt
-Die Sitzung bindet Klappes Datenmodell (`klappe-model`) direkt ein, benutzt es aber nirgends. Sie liest Klappe-Projekte nur über `klappe-store`. Laut Schichtenbild liegt das Datenmodell unter `klappe-store`. Ein direkter Aufruf würde also eine Schicht überspringen, und die Abhängigkeit lädt dazu ein. Vorschlag: Die Abhängigkeit aus der Sitzung und aus der Liste des Workspace streichen, sofern der Build ohne sie geht. Aufwand: klein. Risiko: keines, der Build zeigt es.
-Beleg: `crates/services/Cargo.toml:14`, `Cargo.toml:19`, `ARCHITECTURE.md:47`.
+**Beleg:** `crates/services/src/vfx/show.rs:89` bis `:268` (Feldzeilen), `:271` bis `:620` (Drehtag), `:622` bis `:770` (Vorlage, Feld, Objektive, Filter, Einstellungen).
+
+### 3. Drei Seiten holen das Passwort je auf eigene Art aus dem Schlüsselspeicher
+Drei Stellen tun dasselbe: der Abgleich beim Start, die Kontoseite und die Ordnerauswahl. Jede fordert das Passwort beim System an und merkt sich, dass sie auf die Antwort wartet. Jede prüft, ob die Antwort ihr gilt, und übersetzt die Antwort des Schlüsselspeichers selbst in eine Meldung. Erst danach ruft sie den Server. Die drei Fassungen weichen schon voneinander ab: Der Start unterscheidet „kein Passwort gespeichert“ nicht von anderen Fehlern, die beiden Seiten tun es.
+
+**Was es kostet:** Kommt eine neue Antwort des Schlüsselspeichers hinzu, etwa „gesperrt“, müssen drei Stellen gleich mitgehen. Eine vierte Seite, die den Server braucht, kopiert den Ablauf ein viertes Mal.
+
+**Vorschlag:** Ein gemeinsames Stück in `app/qml/shell/` holt das Passwort und meldet entweder das Passwort oder den Schlüssel der Fehlermeldung. Die drei Stellen benutzen es. Die Ursache steht als bekannte Abweichung in `ARCHITECTURE.md`: Das Passwort geht bei jedem Aufruf über die Seite. Wird diese Abweichung aufgelöst, fallen die Kopien ganz weg.
+
+**Aufwand:** klein. **Risiko:** Seitentests für alle drei sind vorhanden (`tst_start_sync.qml`, `tst_account.qml`, `tst_folder.qml`).
+
+**Beleg:** `app/qml/Main.qml:132`, `app/qml/Main.qml:147`, `app/qml/vfx/AccountPage.qml:110`, `app/qml/vfx/AccountPage.qml:194`, `app/qml/vfx/FolderPage.qml:44`, `app/qml/vfx/FolderPage.qml:66`, `ARCHITECTURE.md:145`.
+
+### 4. Die Leiste mit den Vorschlägen ist auf zwei Seiten von Hand angeschlossen, auf zwei anderen gar nicht
+Die Take-Seite und das Blatt „Neue Einstellung“ halten je eine eigene Kopie der Mechanik. Sie merkt sich, in welchem Feld getippt wird, und zeigt dessen Vorschläge an. Die Tagesseite und die Splat-Seite zeigen dieselben Eingabefelder, schließen die Leiste aber nicht an. Ein Feld dort mit Vorschlägen in der Vorlage zeigt also keine, obwohl die Sitzung sie mitliefert.
+
+**Was es kostet:** Jede Seite mit Eingabefeldern muss die Mechanik kopieren. Wer es vergisst, bemerkt es nicht, weil kein Fehler erscheint.
+
+**Vorschlag:** Die Mechanik einmal bauen, zum Beispiel in der Vorschlagsleiste selbst, und auf allen vier Seiten benutzen. Ob Tag und Splat Vorschläge zeigen sollen, entscheidet der Eigentümer; heute fehlt es dort ohne Absicht.
+
+**Aufwand:** klein. **Risiko:** Es gibt keinen Seitentest für die Vorschläge; einer gehört zuerst dazu.
+
+**Beleg:** `app/qml/vfx/TakePane.qml:83`, `app/qml/vfx/TakePane.qml:502`, `app/qml/vfx/NewSetupSheet.qml:43`, `app/qml/vfx/NewSetupSheet.qml:361`, `app/qml/vfx/DayPage.qml:80`, `app/qml/vfx/SplatPane.qml:184`, `crates/services/src/vfx/show.rs:223`.
+
+### 5. „Neu lesen, wenn sich die Daten oder die Sprache ändern“ steht dreimal
+Die gemeinsame Seitenbasis des Moduls liest eine Seite neu, wenn sich Daten oder Sprache ändern. Ist die Seite gerade verdeckt, wartet sie damit, bis sie wieder sichtbar ist. Die Startseite des Drehtags und die Projektliste erben diese Basis nicht und tragen je eine eigene Kopie davon. Die Startseite des Drehtags wird wie jede andere Seite aufgerufen. Laut `ARCHITECTURE.md` müsste sie deshalb auf der gemeinsamen Basis `ShellPage` stehen, hat aber einen eigenen Kopf mit Zurück-Knopf.
+
+**Was es kostet:** Ändert sich, wann Seiten neu lesen, etwa nach einem Abgleich nur einen Teil, muss das an drei Stellen gleich geschehen. Eine Änderung am Kopf aller Seiten erreicht die Startseite nicht.
+
+**Vorschlag:** Das Neu-Lesen als kleines gemeinsames Stück herausziehen, das alle drei benutzen. Für die Startseite entscheiden: Entweder erbt sie die Basis (deren blätterbarer Rahmen passt nicht zu ihren Reitern), oder `ARCHITECTURE.md` nennt sie als Ausnahme.
+
+**Aufwand:** klein. **Risiko:** Seitentests zum Neu-Lesen sind vorhanden (`tst_push.qml`, `tst_language.qml`).
+
+**Beleg:** `app/qml/vfx/VfxPage.qml:37`, `app/qml/vfx/VfxPage.qml:46`, `app/qml/vfx/StartPage.qml:13`, `app/qml/vfx/StartPage.qml:64`, `app/qml/vfx/StartPage.qml:72`, `app/qml/vfx/StartPage.qml:160`, `app/qml/vfx/HomePage.qml:21`, `app/qml/vfx/HomePage.qml:47`, `ARCHITECTURE.md:22`.
+
+### 6. Die Liste der Antworten je Feldart verspricht mehr, als sie hält
+Die Datei, die für jede Feldart beantwortet, wohin sie gehört und was ihre Feldseite anbietet, verspricht im Kopf: Eine neue Feldart lässt sich erst übersetzen, wenn jede Frage beantwortet ist. Für Gruppe und ganze Zeile stimmt das. Die Fragen „hat eine Einheit“ und „hat Auswahlwerte“ beantworten neue Arten aber stillschweigend mit „nein“.
+
+**Was es kostet:** Wer eine Feldart mit Einheit hinzufügt und sich auf das Versprechen verlässt, bekommt keine Fehlermeldung. Auf der Feldseite fehlt dann die Einheit.
+
+**Vorschlag:** Beide Fragen wie die anderen als vollständige Aufzählung aller Arten schreiben.
+
+**Aufwand:** klein (wenige Zeilen). **Risiko:** keines.
+
+**Beleg:** `crates/services/src/vfx/kinds.rs:1`, `crates/services/src/vfx/kinds.rs:38`, `crates/services/src/vfx/kinds.rs:43`, `ARCHITECTURE.md:121`.
+
+### 7. Wie ein Wert als Text aussieht, steht in der Sitzung und auf den Seiten
+Für „Alle Takes“ schreibt die Sitzung Werte als kurzen Text: Filter als „ND 0.9, Pol“, Uhrzeit als „21:30“, unendlich als „∞“. Laut ihrem eigenen Kommentar soll das so aussehen wie auf der Take-Seite. Die Take-Seite baut dieselben Texte aber selbst, mit eigenen Kopien der Zeichen und der Stellen, an denen die Uhrzeit aus dem Zeitstempel geschnitten wird.
+
+**Was es kostet:** Ändert sich, wie ein Filter oder eine Uhrzeit gezeigt wird, laufen Liste und Take-Seite auseinander, wenn nur eine Stelle mitgeht.
+
+**Vorschlag:** Die Sitzung liefert den Text eines Werts auch für die Take-Seite mit, wie sie es bei der Verschlusszeit schon tut. Die Eingabefelder behalten nur das Lesen der Eingabe.
+
+**Aufwand:** klein bis mittel. **Risiko:** Der Text der Liste ist getestet (`tests/views.rs`, `tests/filters.rs`), die Anzeige auf der Take-Seite nur zum Teil.
+
+**Beleg:** `crates/services/src/vfx/show/changes.rs:15`, `crates/services/src/vfx/show/changes.rs:18`, `crates/services/src/vfx/show/changes.rs:91`, `app/qml/vfx/data.js:9`, `app/qml/vfx/data.js:13`, `app/qml/vfx/FilterCell.qml:72`, `app/qml/vfx/DistanceCell.qml:63`.
 
 ## Seit dem letzten Audit
 - **Behoben:**
-  - 2 (Übersetzungshilfe je Seite): gemeinsames `Texts.t`.
-  - 3 (Sprache an drei Stellen entschieden): die Sitzung entscheidet.
-  - 4 (Schreibweise der Klappe): eine Stelle.
-  - 5 (Dezimalzeichen zweimal): Zahlen schreibt die Sitzung.
-  - 6 (Speichern dreimal): ein gemeinsamer Schritt.
-  - 7 (Türen nur für Tests): entfernt, die Tests gehen die Wege der App.
-  - 8 (Brücke setzt Antworten zusammen): die Sitzung liefert sie fertig.
-  - 10 (`ARCHITECTURE.md` beschreibt die Plattform falsch): angepasst.
+  - **1 (Speichern beim Tippen viermal):** Es gibt ein gemeinsames Stück, das die vier Eingabefelder benutzen, mit Seitentest (`tst_typing.qml`).
+  - **2 (Feldarten an fünf Stellen in der Oberfläche):** Die Sitzung liefert je Feld Gruppe, ganze Zeile, Vorschläge, Einheit und Auswahlwerte. In der Oberfläche bleibt nur die Zuordnung von Art zu Eingabefeld.
+  - **3 (Regeln außerhalb des Moduls):**
+    - Einheit des Fokus und „wer nimmt Vorschläge an“ kommen jetzt aus Klappes Modul.
+    - Der vorgeschlagene Shot steht an einer Stelle der Sitzung. Für das Lesen aus Klappe ist das laut `ARCHITECTURE.md` der richtige Ort.
+  - **4 (Seiten setzen Textschlüssel zusammen):** Die Sitzung liefert fertige Texte oder ganze Schlüssel.
+  - **5 (gezeigte Kennung viermal):** Alle Stellen benutzen eine gemeinsame Funktion.
+  - **8 (unbenutzte Abhängigkeit `klappe-model`):** gestrichen.
 - **Behoben bis auf einen Rest:**
-  - 1 (Namen der Feldarten an sieben Stellen): Rust-seitig gibt es eine Liste, die wählbaren Arten kommen mit Text von der Sitzung. In der Oberfläche stehen die Arten aber noch an fünf Stellen, siehe Fund 2.
-  - 9 (Regeln in der Sitzung): Die sechs genannten Regeln sind ins Modul gewandert. Seitdem sind neue hinzugekommen, siehe Fund 3.
+  - **6 (Abgleich über Seite, Brücke und Sitzung verteilt):**
+    - Die Schritte samt Fehlertexten und Protokoll liegen jetzt in der Sitzung, mit Tests. Die Brücke legt nur noch die Netzschritte in den Hintergrund.
+    - Der Rest steht ehrlich als bekannte Abweichung in `ARCHITECTURE.md`: Die Brücke lässt nur einen Abgleich zugleich laufen und entscheidet, wann die Seiten neu lesen. Die Kontoseite speichert vorher selbst Konto und Verknüpfung.
+    - Kontoprüfung und Ordnerliste wiederholen in der Brücke denselben Aufbau (`crates/bridge/src/vfx/account.rs:40`, `:71`).
+  - **7 (Seitenwerte an zwei Orten gelesen):**
+    - Fast alle Auswahlwerte liest jetzt die Sitzung über eine gemeinsame Lesefunktion, und die Liste von Texten wird einmal gelesen.
+    - Rest: Die Art eines gelöschten Eintrags liest weiter die Brücke (`crates/bridge/src/vfx/trash.rs:75`). Das Thema hat noch eine eigene Lesefunktion neben der gemeinsamen (`crates/services/src/prefs.rs:28`, `:61`).
 - **Abgelehnt:** Kein Fund wurde abgelehnt.
