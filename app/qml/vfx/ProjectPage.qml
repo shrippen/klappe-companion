@@ -41,11 +41,18 @@ VfxPage {
         add: name => Vfx.addDay(name)
         onDone: id => page.openDay(id)
     }
-    NameDialog {
+    // A name that another project has is not taken: that one is offered, as on creating.
+    AddDialog {
         id: renaming
 
         label: Texts.t("ui.project.name")
-        onChosen: name => Vfx.renameProject(page.projectId, name)
+        propose: () => JSON.stringify(page.project ? page.project.name : "")
+        add: name => Vfx.renameProject(page.projectId, name)
+        onDone: id => {
+            if (id !== page.projectId && Vfx.openProject(id)) {
+                page.push("ProjectPage", { projectId: id })
+            }
+        }
     }
     ConfirmDialog {
         id: removal
@@ -131,10 +138,7 @@ VfxPage {
             size: KanteButton.Size.Large
             emphasis: KanteButton.Emphasis.Quiet
             text: Texts.t("ui.project.rename")
-            onClicked: {
-                renaming.name = page.project ? page.project.name : ""
-                renaming.open()
-            }
+            onClicked: renaming.ask()
         }
         KanteButton {
             Layout.fillWidth: true

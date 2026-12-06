@@ -198,10 +198,12 @@ pub(crate) mod qobject {
             kind: &QString,
         ) -> QString;
 
-        // Commands that change something: true when it was saved.
+        // `{id, existing}` as `addProject`: `existing` when the name is taken, nothing renamed.
         #[qinvokable]
         #[cxx_name = "renameProject"]
-        fn rename_project(self: Pin<&mut Vfx>, project_id: &QString, name: &QString) -> bool;
+        fn rename_project(self: Pin<&mut Vfx>, project_id: &QString, name: &QString) -> QString;
+
+        // Commands that change something: true when it was saved.
         #[qinvokable]
         #[cxx_name = "removeProject"]
         fn remove_project(self: Pin<&mut Vfx>, project_id: &QString) -> bool;

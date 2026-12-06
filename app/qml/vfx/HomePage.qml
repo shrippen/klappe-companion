@@ -237,7 +237,7 @@ Kirigami.Page {
                     Layout.fillWidth: true
                     kind: "project"
                     offers: home.offers
-                    candidates: home.view.projects.map(p => ({ id: p.id, label: p.name }))
+                    candidates: home.view.projects.map(p => ({ id: p.id, label: p.name + " · " + Data.fill(Texts.t("ui.join.size"), [p.days.length, p.takes]) }))
                 }
             }
         }

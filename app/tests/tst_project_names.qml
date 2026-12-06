@@ -1,0 +1,107 @@
+import QtQuick
+import QtTest
+import Companion.Bridge
+
+// QA Q2-07: a rename onto a taken name is offered, not done; two projects of one name show
+// their days and takes; after joining projects a hint names the second step.
+TestCase {
+    name: "ProjectNames"
+    width: 420
+    height: 800
+    when: windowShown
+
+    Window {
+        id: stage
+
+        width: 420
+        height: 800
+        visible: true
+    }
+
+    function init() {
+        Vfx.templates = {
+            "ui.name.taken": "„%1“ gibt es schon.",
+            "ui.join.size": "Tage %1, Takes %2",
+            "ui.join.offer": "„%1“ zweimal (%2 und %3)",
+            "ui.join.done": "Zusammengelegt.",
+            "ui.join.hint": "Drehtage gleichen Namens im Projekt."
+        }
+    }
+
+    function cleanup() {
+        Vfx.templates = ({})
+        Vfx.joinOffersJson = "[]"
+        Vfx.renameAnswer = ""
+        Vfx.renamed = ""
+    }
+
+    function make(url, properties) {
+        const comp = Qt.createComponent(url)
+        compare(comp.status, Component.Ready, comp.errorString())
+
+        return createTemporaryObject(comp, stage.contentItem, properties)
+    }
+
+    // The first object below `item` that has the property `name`; dialogs sit in the data.
+    function withProperty(item, name) {
+        for (let i = 0; i < item.data.length; i++) {
+            const child = item.data[i]
+            if (child[name] !== undefined) {
+                return child
+            }
+            const found = child.data ? withProperty(child, name) : null
+            if (found) {
+                return found
+            }
+        }
+        return null
+    }
+
+    function test_a_rename_onto_a_taken_name_asks() {
+        const add = make("../qml/vfx/AddDialog.qml", {
+            label: "Projekt",
+            add: name => Vfx.renameProject("p2", name)
+        })
+        Vfx.renameAnswer = JSON.stringify({ id: "p1", existing: true })
+        let done = ""
+        add.done.connect(id => { done = id })
+
+        add.make("Nachtfalter")
+
+        compare(Vfx.renamed, "Nachtfalter")
+        compare(add.offered, "p1")
+        compare(add.offeredName, "Nachtfalter")
+        compare(done, "")
+    }
+
+    function test_two_offers_of_one_name_show_their_size() {
+        const offers = [{
+            kind: "project", project: "a", older: "a", younger: "b", name: "Nachtfalter",
+            older_size: { days: 2, takes: 14 }, younger_size: { days: 1, takes: 3 }
+        }]
+        const list = make("../qml/vfx/JoinOffers.qml", { kind: "project", offers: offers })
+
+        const text = list.children.map(c => c.text).find(t => t && t.indexOf("zweimal") >= 0)
+
+        compare(text, "„Nachtfalter“ zweimal (Tage 2, Takes 14 und Tage 1, Takes 3)")
+    }
+
+    function test_joining_projects_hints_at_days_of_one_name() {
+        const list = make("../qml/vfx/JoinOffers.qml", { kind: "project" })
+        list.pending = { first: "a", second: "b", project: "a" }
+        Vfx.joinOffersJson = JSON.stringify([{ kind: "day", name: "DT01" }])
+
+        list.run()
+
+        verify(list.note.indexOf("Drehtage gleichen Namens") >= 0, list.note)
+    }
+
+    function test_joining_projects_without_days_to_join_has_no_hint() {
+        const list = make("../qml/vfx/JoinOffers.qml", { kind: "project" })
+        list.pending = { first: "a", second: "b", project: "a" }
+
+        list.run()
+
+        compare(list.note, "Zusammengelegt.")
+    }
+}
