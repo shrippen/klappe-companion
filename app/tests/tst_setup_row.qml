@@ -79,7 +79,7 @@ TestCase {
         let found = []
         for (let i = 0; i < item.children.length; i++) {
             const child = item.children[i]
-            if (child.visible && typeof child.text === "string") {
+            if (typeof child.text === "string") {
                 found.push(child.text)
             }
             found = found.concat(texts(child))

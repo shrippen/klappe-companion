@@ -38,6 +38,19 @@ impl Vfx {
         self.show(Call::View, |s| Ok(s.first_setup_view(uuid(day_id)?)?))
     }
 
+    pub(super) fn setup_row(
+        self: Pin<&mut Self>,
+        day_id: &QString,
+        field: &QString,
+        value_json: &QString,
+    ) -> QString {
+        self.show(Call::View, |s| {
+            let value = serde_json::from_str(&value_json.to_string())?;
+
+            Ok(s.setup_row(uuid(day_id)?, &field.to_string(), &value)?)
+        })
+    }
+
     pub(super) fn day_proposal(self: Pin<&mut Self>) -> QString {
         self.show(Call::View, |s| Ok(s.day_proposal()))
     }

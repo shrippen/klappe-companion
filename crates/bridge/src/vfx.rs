@@ -114,6 +114,16 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "firstSetupView"]
         fn first_setup_view(self: Pin<&mut Vfx>, day_id: &QString) -> QString;
+        /// The row of a field of the new-setup sheet with a value not yet saved (JSON): what
+        /// the sheet shows. Empty on failure.
+        #[qinvokable]
+        #[cxx_name = "setupRow"]
+        fn setup_row(
+            self: Pin<&mut Vfx>,
+            day_id: &QString,
+            field: &QString,
+            value_json: &QString,
+        ) -> QString;
         #[qinvokable]
         #[cxx_name = "dayProposal"]
         fn day_proposal(self: Pin<&mut Vfx>) -> QString;

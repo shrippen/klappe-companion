@@ -1,11 +1,13 @@
 //! The views of a shooting day: takes, splats and the open points.
 
 use klappe_datenblatt::{
-    default_date, Date, EntityKind, Gap, GapKind, Kind, Level, Splat, Stamp, Target, Values,
+    default_date, Date, EntityKind, FieldId, Gap, GapKind, Kind, Level, Splat, Stamp, Target,
+    Values, VfxError,
 };
 use serde_json::Value;
 use uuid::Uuid;
 
+use super::super::edit::time_value;
 use super::super::klappe::{as_stored, planned_in, SHOT_FIELD};
 use super::super::names::{OPEN_DAY_KEY, OPEN_SPLAT_KEY, OPEN_TAKE_KEY};
 use super::super::views::{
@@ -154,23 +156,28 @@ impl Session {
         })
     }
 
-    /// The row of a new-setup field as the sheet shows it with a value not yet saved.
+    /// The row of a field of the new-setup sheet as the sheet shows it with `value`, which is
+    /// not saved: read as `set_value` reads it (`now` is the moment of the call), so the row
+    /// carries what the session adds to a value (the clock of a time, the names of filters).
+    /// `day` is the shooting day the sheet is for; its first take sets the offset of a time.
     pub fn setup_row(
         &self,
         day: Uuid,
         field: &str,
         value: &Value,
     ) -> Result<FieldRow, ServiceError> {
-        self.sheet().day(day)?;
-        let _ = value;
-        let id = klappe_datenblatt::FieldId::new(field);
-        let def = self
-            .sheet()
+        let sheet = self.sheet();
+        let id = FieldId::new(field);
+        let def = sheet
             .template
             .field(&id)
-            .ok_or_else(|| klappe_datenblatt::VfxError::UnknownField(field.to_string()))?;
+            .ok_or_else(|| VfxError::UnknownField(field.to_string()))?;
+        let now = self.next_now();
+        let value = time_value(sheet, EntityKind::Day, day, &id, value, now)?;
+        let mut values = Values::new();
+        values.set(id, def.parse(&value)?, now.mark);
 
-        Ok(self.row(def, &Values::new(), (&[], &[]), self.today()))
+        Ok(self.row(def, &values, (&[], &[]), self.today()))
     }
 
     /// The row that asks the shot of a setup (LF-73): the shots of the scene `picture`
