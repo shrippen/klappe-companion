@@ -11,12 +11,12 @@ import "../shell"
 // "up", and a tap on a project (`<name>.klappe`, as the session says) hands its path back. The
 // password comes from the keystore for each listing and is never kept.
 //
-//   open(path) ─► Platform.readSecret ─► Vfx.listFolders(secret, certificates, path)
-//   ◄─ Vfx.foldersListed({key, path, folders})      project tapped ─► choose(path), back
+//   open(path) ─► Platform.readSecret ─► Shell.listFolders(secret, certificates, path)
+//   ◄─ Shell.foldersListed({key, path, folders})      project tapped ─► choose(path), back
 VfxPage {
     id: page
 
-    // The keystore entry of the account's password (`Vfx.accountView().secret_key`).
+    // The keystore entry of the account's password (`Shell.accountView().secret_key`).
     property string secretKey: ""
     // Called with the path of the project that was picked.
     property var choose: null
@@ -76,12 +76,12 @@ VfxPage {
                 page.state_ = "ui.account.keystore"
                 return
             }
-            Vfx.listFolders(secret, Platform.certificates(), page.path)
+            Shell.listFolders(secret, Platform.certificates(), page.path)
         }
     }
 
     Connections {
-        target: Vfx
+        target: Shell
 
         function onFoldersListed(answer) {
             const parsed = Data.parse(answer)

@@ -145,9 +145,9 @@ Kirigami.Page {
         id: reread
 
         page: start
-        source: Vfx
+        source: Shell
         // Calls inside `change` read once, when the last one is done.
-        ready: Vfx.ready && start.batch === 0
+        ready: Shell.ready && start.batch === 0
         onReread: start.load()
     }
 

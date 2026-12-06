@@ -14,7 +14,7 @@ ColumnLayout {
     property var lenses: []
 
     function load() {
-        if (Vfx.ready) {
+        if (Shell.ready) {
             list.lenses = Data.parse(Vfx.lensList()) ?? []
         }
     }
@@ -23,7 +23,7 @@ ColumnLayout {
     Component.onCompleted: load()
 
     Connections {
-        target: Vfx
+        target: Shell
         function onRevisionChanged() {
             list.load()
         }

@@ -142,7 +142,7 @@ Item {
     onOpenChanged: if (open) { sheet.begin() }
 
     Connections {
-        target: Vfx
+        target: Shell
         function onRevisionChanged() {
             if (sheet.open && sheet.start.batch === 0) {
                 sheet.reread()
