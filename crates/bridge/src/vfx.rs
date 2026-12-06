@@ -257,10 +257,6 @@ pub(crate) mod qobject {
         fn export_day(self: Pin<&mut Vfx>, day_id: &QString) -> QString;
 
         // The shots of the linked Klappe project (E-19 to E-23).
-        /// `{folder, shots}` of the project shown; `folder` empty without a link.
-        #[qinvokable]
-        #[cxx_name = "klappeView"]
-        fn klappe_view(self: Pin<&mut Vfx>) -> QString;
         /// The row that asks the setup's shot (LF-73) as JSON, `null` without a link; `takeId`
         /// empty for a setup not yet made.
         #[qinvokable]

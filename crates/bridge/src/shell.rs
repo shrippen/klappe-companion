@@ -154,6 +154,10 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "linkKlappe"]
         fn link_klappe(self: Pin<&mut Shell>, folder: &QString) -> bool;
+        /// `{folder, shots}` of the project shown; `folder` empty without a link.
+        #[qinvokable]
+        #[cxx_name = "klappeView"]
+        fn klappe_view(self: Pin<&mut Shell>) -> QString;
         /// Syncs beside the pages; `klappeSynced` brings the answer.
         #[qinvokable]
         #[cxx_name = "syncKlappe"]
