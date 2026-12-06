@@ -155,6 +155,7 @@ below means a PR in Klappe, then its revision here.
   account, folder, trash, safety copy, import and the project list (`app/qml/vfx/`); the
   bridge has one object, `Vfx`, for everything.
   `Main.qml` still knows VFX: the undo toast, `vfx/data.js`, `vfx/HomePage` as the initial page
-  and the sync at start; `showModule` does not switch modules yet. Moved in steps: services, then the bridge (`Shell`), then the pages.
+  and the sync at start; `showModule` does not switch modules yet. Moved in steps: services,
+  then the bridge (`Shell`), then the pages.
 - The project's head (id, name, deleted, joined) is inside `klappe-datenblatt`'s data sheet:
   the VFX data stand for the project the shell owns.
