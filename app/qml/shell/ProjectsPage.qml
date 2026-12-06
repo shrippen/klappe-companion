@@ -107,6 +107,11 @@ Kirigami.Page {
             }
         }
 
+        SyncStatus {
+            Layout.fillWidth: true
+            page: home
+        }
+
         // Project documents that could not be read; they stay on the device untouched.
         Rectangle {
             visible: home.view.unreadable.length > 0

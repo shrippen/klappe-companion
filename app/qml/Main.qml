@@ -177,18 +177,20 @@ Kirigami.ApplicationWindow {
     // Pages carry their own scopes: the window does not watch every item of a new page (NF-08).
     KanteWindowScope { window: root; shallow: true }
 
-    // The sync at start: the password's keystore name while the read is out; empty otherwise.
-    // Once per start of the app. The page's own sync answers on its own account page.
+    // The sync of the shell: the password's keystore name while the read is out; empty otherwise.
+    // The one at start runs once per start of the app. The page's own sync answers on its own
+    // account page.
     property string startKey: ""
     property bool startSynced: false
-    // The sync at start runs: only its failure is told here, the account page tells its own.
+    // The sync of the shell runs: only its failure is told here, the account page tells its own.
     property bool startSyncing: false
 
-    function syncAtStart() {
-        if (root.startSynced || !Shell.ready || Shell.syncing) {
+    // Syncs with the password from the keystore: at start, by a tap on the status (LF-75) and
+    // when the network returns. The read is one at a time; a running sync is not doubled.
+    function syncNow() {
+        if (!Shell.ready || Shell.syncing || root.startKey !== "") {
             return
         }
-        root.startSynced = true
         const key = Shell.startSyncKey()
         if (key === "") {
             return
@@ -197,8 +199,29 @@ Kirigami.ApplicationWindow {
         Platform.readSecret(key)
     }
 
+    function syncAtStart() {
+        if (root.startSynced || !Shell.ready || Shell.syncing) {
+            return
+        }
+        root.startSynced = true
+        root.syncNow()
+    }
+
+    // The network is back: what waited for it goes up (LF-75).
+    function syncIfWaiting() {
+        const status = Data.parse(Shell.syncStatus())
+        if (status?.linked && status.waiting) {
+            root.syncNow()
+        }
+    }
+
     Connections {
         target: Platform
+        function onOnlineChanged() {
+            if (Platform.online) {
+                root.syncIfWaiting()
+            }
+        }
         function onSecretRead(key, status, secret) {
             if (root.startKey === "" || key !== root.startKey) {
                 return

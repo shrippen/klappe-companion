@@ -71,6 +71,7 @@ qt_add_qml_module(companion
         qml/shell/SettingsPage.qml
         qml/shell/ShareActions.qml
         qml/shell/ShellPage.qml
+        qml/shell/SyncStatus.qml
         qml/shell/TrashPage.qml
         qml/vfx/CheckCell.qml
         qml/vfx/ChoiceCell.qml
