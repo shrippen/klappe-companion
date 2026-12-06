@@ -5,7 +5,7 @@ Eigentümer zu bestätigen. Fassung 1 (Durchlauf, Clipnamen am Set) steht in der
 Neu in 2.1 (Rückmeldung nach dem ersten Anschauen): Startseite mit Projekten, Zusammenlegen, Uhrzeit mit Datum, Bild mit Buchstaben,
 Vorschläge für Zahlenfelder, Fokus als Bereich, ZIP direkt teilen, Papierkorb und Rückgängig,
 flüssige Übergänge. Neu in 2.2: Filter je Take aus einer Filterliste des Projekts (LF-48). Neu in 2.3:
-Abgleich mit Klappe über WebDAV (LF-70 bis LF-74; Klappe E-19 bis E-23); für Klecks: Scan je Take
+Abgleich mit Klappe über WebDAV (LF-70 bis LF-75; Klappe E-19 bis E-23); für Klecks: Scan je Take
 (LF-17), Fokus als Zahl (LF-14, LF-18), Uhrzeit auf die Sekunde (LF-13), vom Eigentümer am 04.12.2026
 entschieden.
 
@@ -297,6 +297,13 @@ jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie z
   übernimmt die App beim Abgleich wie eine Änderung eines anderen Geräts; Änderungen am Set fließen
   ebenso zurück. Shots, Szenen und die VFX-Checkliste schreibt nur Klappe; „erledigt“ übernimmt
   Klappe selbst aus den Set-Daten.
+- **LF-75 Muss** Abgleichstand: Auf den Seiten eines verknüpften Projekts (Startseite, Projekte)
+  zeigt ein kleiner Status, wann dieses Gerät zuletzt erfolgreich mit dem Klappe-Projekt
+  abgeglichen hat und ob Änderungen dieses Geräts auf den Upload warten („Abgeglichen 14:20“,
+  „Änderungen warten“, „Noch nie abgeglichen“, beim Abgleich „Gleiche ab …“). Ein Tipp darauf
+  gleicht ab (LF-72). Kommt das Netz zurück, während Änderungen warten, gleicht die App von selbst
+  ab. Ohne Verknüpfung zeigt die App nichts. Der Stand liegt nur auf dem Gerät, in keiner
+  Sicherung und keinem Export.
 
 ## 5. Nichtfunktionale Anforderungen
 

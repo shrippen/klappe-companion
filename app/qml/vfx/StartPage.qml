@@ -305,6 +305,11 @@ Kirigami.Page {
             }
         }
 
+        SyncStatus {
+            Layout.fillWidth: true
+            page: start
+        }
+
         KanteEmptyState {
             visible: start.day === null
             Layout.fillWidth: true

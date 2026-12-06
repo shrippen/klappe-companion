@@ -17,6 +17,7 @@ class Platform : public QObject
     Q_PROPERTY(QString outboxDir READ outboxDir CONSTANT)
     Q_PROPERTY(bool canShare READ canShare CONSTANT)
     Q_PROPERTY(QString language READ language CONSTANT)
+    Q_PROPERTY(bool online READ online NOTIFY onlineChanged)
 
 public:
     // How a keystore call ended: `Missing` when nothing is kept under the key.
@@ -31,6 +32,10 @@ public:
 
     // The device language, two letters: "de", "en".
     QString language() const;
+
+    // The device has a network connection. True while Qt knows no better (no backend loaded),
+    // so nothing waits for a signal that never comes.
+    bool online() const;
 
     // Share dialog with one file from outboxDir(). False if none could be started.
     Q_INVOKABLE bool share(const QString &path, const QString &mimeType);
@@ -52,6 +57,7 @@ public:
     Q_INVOKABLE void writeSecret(const QString &key, const QString &secret);
 
 Q_SIGNALS:
+    void onlineChanged();
     void secretRead(const QString &key, Platform::SecretStatus status, const QString &secret);
     void secretWritten(const QString &key, Platform::SecretStatus status);
 
@@ -59,4 +65,5 @@ private:
     QString keystoreFile() const;
 
     int m_importCount = 0;
+    bool m_online = true;
 };

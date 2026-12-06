@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFile>
 #include <QLocale>
+#include <QNetworkInformation>
 #include <QSaveFile>
 #include <QSettings>
 #include <QStandardPaths>
@@ -209,6 +210,27 @@ QString fileName(const QUrl &url)
 Platform::Platform(QObject *parent)
     : QObject(parent)
 {
+    // Qt's reachability backend (NetworkManager, Windows, Android …). Anything but
+    // "disconnected" counts as online: a server in the local network is reachable too.
+    if (!QNetworkInformation::loadDefaultBackend()) {
+        return;
+    }
+    QNetworkInformation *info = QNetworkInformation::instance();
+    const auto update = [this, info]() {
+        const bool online = info->reachability() != QNetworkInformation::Reachability::Disconnected;
+        if (online == m_online) {
+            return;
+        }
+        m_online = online;
+        Q_EMIT onlineChanged();
+    };
+    update();
+    connect(info, &QNetworkInformation::reachabilityChanged, this, update);
+}
+
+bool Platform::online() const
+{
+    return m_online;
 }
 
 QString Platform::dataDir() const

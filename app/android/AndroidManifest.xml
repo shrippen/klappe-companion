@@ -13,6 +13,8 @@
 
     <!-- The network, for the sync with Klappe only (LF-70); without it the app works on (NF-01). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Whether the network is there, to sync by itself when it comes back (LF-75). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
         android:hardwareAccelerated="true"

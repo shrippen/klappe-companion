@@ -12,6 +12,8 @@ QtObject {
     readonly property string outboxDir: ""
     readonly property bool canShare: false
     readonly property string language: "de"
+    // The tests switch it to play a lost and a returning network.
+    property bool online: true
     property var secrets: ({})
     // Holds the keystore's answers until `answer()`, as a slow keystore on a phone does.
     property bool slow: false

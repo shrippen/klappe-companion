@@ -15,12 +15,14 @@
 //! it is this device's own, this device does not write it either.
 
 use companion_remote::Fetched;
+use klappe_datenblatt::Mark;
 use serde::Serialize;
 
 use crate::account::Connection;
 use crate::error::ServiceError;
 use crate::klappe::{KlappeFiles, KlappeLink};
 use crate::session::Session;
+use crate::sync_status::SyncDone;
 use crate::vfx;
 
 const NOT_UPLOADED_KEY: &str = "ui.error.klappe_not_uploaded";
@@ -31,6 +33,10 @@ const NO_COPY_KEY: &str = "ui.error.klappe_no_copy";
 pub struct SyncOutcome {
     pub key: &'static str,
     pub report: Option<SyncReport>,
+    /// Set when this device's file went up: the page hands the outcome back to
+    /// `Session::sync_done`.
+    #[serde(skip)]
+    pub done: Option<Box<SyncDone>>,
 }
 
 impl SyncOutcome {
@@ -41,6 +47,7 @@ impl SyncOutcome {
         Self {
             key: e.key(),
             report: None,
+            done: None,
         }
     }
 }
@@ -103,6 +110,8 @@ pub struct SyncFetch {
 pub struct SyncUpload {
     job: SyncJob,
     bytes: Vec<u8>,
+    /// The project's highest mark in `bytes`.
+    high: Mark,
 }
 
 /// What a sync found, for the page.
@@ -166,6 +175,7 @@ impl Session {
             Ok((report, None)) => SyncStep::Done(SyncOutcome {
                 key: report.key(),
                 report: Some(report),
+                done: None,
             }),
             Ok((report, Some(upload))) => SyncStep::Upload(SyncPut {
                 connection,
@@ -232,8 +242,9 @@ impl Session {
         }
         report.partly = !report.klappe.is_empty() || !report.refused.is_empty();
         let bytes = self.own_bytes(job.link.project)?;
+        let high = self.group_high(job.link.project);
 
-        Ok((report, Some(SyncUpload { job, bytes })))
+        Ok((report, Some(SyncUpload { job, bytes, high })))
     }
 }
 
@@ -252,14 +263,20 @@ impl SyncRun {
 impl SyncPut {
     /// Writes this device's file; runs without the session, on a thread of its own.
     pub fn run(self) -> SyncOutcome {
-        let key = match self.connection.put_sync(&self.upload) {
-            Ok(()) => "",
-            Err(e) => SyncOutcome::failed(&e).key,
-        };
+        if let Err(e) = self.connection.put_sync(&self.upload) {
+            return SyncOutcome {
+                report: Some(self.report),
+                ..SyncOutcome::failed(&e)
+            };
+        }
 
         SyncOutcome {
-            key,
+            key: "",
             report: Some(self.report),
+            done: Some(Box::new(SyncDone {
+                link: self.upload.job.link.clone(),
+                high: self.upload.high,
+            })),
         }
     }
 }
@@ -319,6 +336,21 @@ impl SyncJob {
 
     pub(crate) fn link(&self) -> &KlappeLink {
         &self.link
+    }
+}
+
+#[cfg(test)]
+impl SyncPut {
+    /// What `run` hands back when the upload worked, without the network.
+    pub(crate) fn uploaded(self) -> SyncOutcome {
+        SyncOutcome {
+            key: "",
+            report: Some(self.report),
+            done: Some(Box::new(SyncDone {
+                link: self.upload.job.link.clone(),
+                high: self.upload.high,
+            })),
+        }
     }
 }
 

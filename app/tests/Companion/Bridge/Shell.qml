@@ -56,6 +56,9 @@ QtObject {
     function klappeView() {
         return JSON.stringify({ folder: shell.klappeFolder, shots: shell.klappeFolder === "" ? 0 : 5 })
     }
+    // The sync status of the project shown (LF-75): `{linked, last, waiting}`.
+    property var syncStatusView: ({ linked: false, last: "", waiting: false })
+    function syncStatus() { return JSON.stringify(shell.syncStatusView) }
     // The sync: the link, the password it got, and the answer it gives.
     property string klappeFolder: ""
     // Linking fails, as without an open project.

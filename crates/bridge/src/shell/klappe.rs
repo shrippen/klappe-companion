@@ -27,6 +27,10 @@ impl Shell {
         self.show(Call::View, |s| Ok(s.klappe_view()?))
     }
 
+    pub(super) fn sync_status(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.sync_status()?))
+    }
+
     /// Syncs the project shown with its Klappe project; `klappeSynced` brings the answer.
     /// One at a time, whichever page started it: two could write this device's file in the
     /// wrong order. A second start while one runs is ignored; `syncing` shows it.
@@ -91,6 +95,11 @@ impl Shell {
     /// The end of every sync: `klappeSynced` with the key of a failure (empty for none) and
     /// what the sync found; the next one may start.
     fn synced(mut self: Pin<&mut Self>, outcome: SyncOutcome) {
+        session::with(|session| {
+            if let Some(session) = session {
+                session.sync_done(&outcome);
+            }
+        });
         self.as_mut().set_syncing(false);
         let answer = serde_json::to_string(&outcome).unwrap_or_default();
         self.klappe_synced(QString::from(answer.as_str()));
@@ -102,5 +111,6 @@ fn not_open() -> SyncOutcome {
     SyncOutcome {
         key: NOT_OPEN_KEY,
         report: None,
+        done: None,
     }
 }

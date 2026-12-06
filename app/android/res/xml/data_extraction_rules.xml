@@ -4,7 +4,8 @@
      keystore file (QtKeychain's encrypted secrets) stays too: its key lives in this phone's
      Android Keystore, so no other phone can read it. The account (konto.yaml) goes with it: it
      is never in a backup (ARCHITECTURE.md), and so are the links to Klappe projects on it
-     (klappe.yaml) and their copies (klappe/), fetched again from the server. -->
+     (klappe.yaml) and their copies (klappe/), fetched again from the server. The sync record
+     (abgleich.yaml) stays too: it says what this phone uploaded. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="data/device.yaml" />
@@ -12,6 +13,7 @@
         <exclude domain="file" path="data/konto.yaml" />
         <exclude domain="file" path="data/klappe.yaml" />
         <exclude domain="file" path="data/klappe/" />
+        <exclude domain="file" path="data/abgleich.yaml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="data/device.yaml" />
@@ -19,5 +21,6 @@
         <exclude domain="file" path="data/konto.yaml" />
         <exclude domain="file" path="data/klappe.yaml" />
         <exclude domain="file" path="data/klappe/" />
+        <exclude domain="file" path="data/abgleich.yaml" />
     </device-transfer>
 </data-extraction-rules>

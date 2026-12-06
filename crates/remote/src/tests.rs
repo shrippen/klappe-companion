@@ -435,3 +435,13 @@ fn android_package_may_use_the_network() {
 
     assert!(manifest.contains(r#"<uses-permission android:name="android.permission.INTERNET" />"#));
 }
+
+#[test]
+fn android_package_may_see_the_network_state() {
+    // `Platform.online` asks Qt's network information, which needs this on Android; without it
+    // the app never learns that the network came back and does not sync by itself (LF-75).
+    let manifest = include_str!("../../../app/android/AndroidManifest.xml");
+
+    assert!(manifest
+        .contains(r#"<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />"#));
+}

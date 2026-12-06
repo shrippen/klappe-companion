@@ -25,7 +25,7 @@ fn other_device(dir: &TempDir) -> (Session, Fetched) {
     (other, file)
 }
 
-fn job(session: &Session) -> SyncJob {
+pub(super) fn job(session: &Session) -> SyncJob {
     session.sync_job().unwrap().unwrap()
 }
 
@@ -264,7 +264,7 @@ fn a_third_device_after_the_first_join_is_joined_too() {
 }
 
 /// A session whose project is linked and which has an account; its server is never asked.
-fn with_account(dir: &TempDir) -> Session {
+pub(super) fn with_account(dir: &TempDir) -> Session {
     let mut session = linked(dir);
     session
         .set_account("https://cloud.example/dav/", "anna")
@@ -274,7 +274,7 @@ fn with_account(dir: &TempDir) -> Session {
     session
 }
 
-fn fetched(session: &Session, job: &SyncJob, files: Vec<Fetched>) -> SyncFetched {
+pub(super) fn fetched(session: &Session, job: &SyncJob, files: Vec<Fetched>) -> SyncFetched {
     let connection = session.connect("secret", b"").unwrap();
 
     SyncFetched::new(connection, Ok(fetch(job, example(), files)))
