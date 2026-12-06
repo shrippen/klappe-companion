@@ -633,7 +633,7 @@ dependencies = [
 [[package]]
 name = "klappe-datenblatt"
 version = "0.0.1"
-source = "git+https://github.com/shrippen/klappe.git?rev=f4fc3c940125f4bcab1f3a540439160541ec2e92#f4fc3c940125f4bcab1f3a540439160541ec2e92"
+source = "git+https://github.com/shrippen/klappe.git?rev=98080a85281b34731e1a88481e3ddc8f9fe493ba#98080a85281b34731e1a88481e3ddc8f9fe493ba"
 dependencies = [
  "jiff 0.2.46",
  "klappe-zip",
@@ -647,12 +647,12 @@ dependencies = [
 [[package]]
 name = "klappe-imagehead"
 version = "0.0.1"
-source = "git+https://github.com/shrippen/klappe.git?rev=f4fc3c940125f4bcab1f3a540439160541ec2e92#f4fc3c940125f4bcab1f3a540439160541ec2e92"
+source = "git+https://github.com/shrippen/klappe.git?rev=98080a85281b34731e1a88481e3ddc8f9fe493ba#98080a85281b34731e1a88481e3ddc8f9fe493ba"
 
 [[package]]
 name = "klappe-model"
 version = "0.0.1"
-source = "git+https://github.com/shrippen/klappe.git?rev=f4fc3c940125f4bcab1f3a540439160541ec2e92#f4fc3c940125f4bcab1f3a540439160541ec2e92"
+source = "git+https://github.com/shrippen/klappe.git?rev=98080a85281b34731e1a88481e3ddc8f9fe493ba#98080a85281b34731e1a88481e3ddc8f9fe493ba"
 dependencies = [
  "serde",
 ]
@@ -660,7 +660,7 @@ dependencies = [
 [[package]]
 name = "klappe-store"
 version = "0.0.1"
-source = "git+https://github.com/shrippen/klappe.git?rev=f4fc3c940125f4bcab1f3a540439160541ec2e92#f4fc3c940125f4bcab1f3a540439160541ec2e92"
+source = "git+https://github.com/shrippen/klappe.git?rev=98080a85281b34731e1a88481e3ddc8f9fe493ba#98080a85281b34731e1a88481e3ddc8f9fe493ba"
 dependencies = [
  "jiff 0.2.46",
  "klappe-imagehead",
@@ -671,12 +671,13 @@ dependencies = [
  "thiserror 2.0.21",
  "toml",
  "trash",
+ "twox-hash",
 ]
 
 [[package]]
 name = "klappe-zip"
 version = "0.0.1"
-source = "git+https://github.com/shrippen/klappe.git?rev=f4fc3c940125f4bcab1f3a540439160541ec2e92#f4fc3c940125f4bcab1f3a540439160541ec2e92"
+source = "git+https://github.com/shrippen/klappe.git?rev=98080a85281b34731e1a88481e3ddc8f9fe493ba#98080a85281b34731e1a88481e3ddc8f9fe493ba"
 
 [[package]]
 name = "lazy_static"
@@ -1295,6 +1296,12 @@ dependencies = [
  "windows",
  "windows-core",
 ]
+
+[[package]]
+name = "twox-hash"
+version = "2.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "86a801b3cea342a06d468c8710662aa29e5e05e4f5c0d62f00bbb7f2ad7941c2"
 
 [[package]]
 name = "unicode-ident"

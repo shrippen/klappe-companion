@@ -20,6 +20,7 @@ mod filters;
 mod focus;
 mod joins;
 mod klappe;
+mod media;
 mod names;
 mod pages;
 mod projects;
