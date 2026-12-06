@@ -106,6 +106,20 @@ TestCase {
         compare(Shell.deviceNameValue, "VFX-Assistenz")
     }
 
+    // NF-02: the name is saved while typing, not only when the field is left.
+    function test_the_name_of_this_device_is_saved_while_typing() {
+        Shell.deviceNameValue = ""
+        win.showPage("shell/SettingsPage", { app: win })
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        const field = findByName(win.pageStack.currentItem, "deviceName")
+        verify(field, "the name field")
+
+        field.text = "Ton"
+        field.textEdited()
+
+        tryCompare(Shell, "deviceNameValue", "Ton", 3000)
+    }
+
     function findByName(item, name) {
         for (let i = 0; i < item.children.length; i++) {
             const child = item.children[i]

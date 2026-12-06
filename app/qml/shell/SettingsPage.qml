@@ -102,13 +102,31 @@ ShellPage {
                 wrapMode: Text.Wrap
             }
             KanteTextField {
+                id: nameField
+
                 objectName: "deviceName"
 
                 Layout.fillWidth: true
-                text: page.deviceName
                 placeholderText: Texts.t("ui.device.example")
                 inputMethodHints: Qt.ImhNoPredictiveText
-                onEditingFinished: Shell.setDeviceName(text)
+                // The saved name, until the person types: a reread must not undo typed text.
+                Binding on text {
+                    when: !nameField.activeFocus
+                    value: page.deviceName
+                    restoreMode: Binding.RestoreNone
+                }
+                onTextEdited: nameTimer.restart()
+                onEditingFinished: {
+                    nameTimer.stop()
+                    Shell.setDeviceName(text)
+                }
+                // NF-02: saved 0.5 s after the last key, like the cells of the module.
+                Timer {
+                    id: nameTimer
+
+                    interval: Data.SAVE_DELAY_MS
+                    onTriggered: Shell.setDeviceName(nameField.text)
+                }
             }
         }
 
