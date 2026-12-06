@@ -15,7 +15,6 @@ mod views;
 #[cfg(test)]
 mod exposed;
 
-use companion_services::{Catalogue, Session};
 use cxx_qt_lib::QString;
 
 /// Backing data of `Vfx`.
@@ -27,9 +26,6 @@ pub struct VfxRust {
     revision: i32,
     syncing: bool,
     language: QString,
-    pub(crate) session: Option<Session>,
-    /// The texts when the session failed to open: the device's language, no choice to read.
-    fallback: Option<Catalogue>,
 }
 
 #[cxx_qt::bridge]

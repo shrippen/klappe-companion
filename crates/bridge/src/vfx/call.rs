@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 use super::qobject::Vfx;
 use crate::qt_clock::QtClock;
+use crate::session;
 
 /// What a call can fail with; its text goes to `Vfx.error`.
 pub(super) type Outcome<T> = Result<T, Box<dyn Error>>;
@@ -83,11 +84,10 @@ impl Vfx {
         call: Call,
         work: impl FnOnce(&mut Session) -> Outcome<T>,
     ) -> Option<T> {
-        let rust = self.as_mut().rust_mut().get_mut();
-        let result = match rust.session.as_mut() {
+        let result = session::with(|session| match session {
             Some(session) => work(session),
             None => Err(NotOpen.into()),
-        };
+        });
         let (out, failed) = match result {
             Ok(out) => (Some(out), None),
             Err(e) => (None, Some((fail_key(e.as_ref()), e.to_string()))),
@@ -189,14 +189,13 @@ impl Vfx {
             device,
         );
 
-        let rust = self.as_mut().rust_mut().get_mut();
         let failure = match opened {
             Ok(session) => {
-                rust.session = Some(session);
+                session::set(session);
                 None
             }
             Err(e) => {
-                rust.fallback = Catalogue::new(device).ok();
+                session::set_fallback(Catalogue::new(device).ok());
                 Some(e)
             }
         };
@@ -219,26 +218,15 @@ impl Vfx {
 
     /// The text for `key` in `language`, or the key itself.
     pub(super) fn text(&self, key: &QString) -> QString {
-        let key = key.to_string();
-        let rust = self.rust();
-        let text = match (&rust.session, &rust.fallback) {
-            (Some(session), _) => session.text(&key),
-            (None, Some(catalogue)) => catalogue.text(&key),
-            (None, None) => key.as_str(),
-        };
-
-        QString::from(text)
+        QString::from(session::text(&key.to_string()).as_str())
     }
 
     /// Sets `language` to the language of the texts (the session's, else the fallback's).
     fn follow_language(mut self: Pin<&mut Self>) {
-        let rust = self.rust();
-        let lang = match (&rust.session, &rust.fallback) {
-            (Some(session), _) => session.language(),
-            (None, Some(catalogue)) => catalogue.language(),
-            (None, None) => return,
+        let Some(code) = session::language() else {
+            return;
         };
-        let code = QString::from(lang.code());
+        let code = QString::from(code);
         if *self.language() == code {
             return;
         }

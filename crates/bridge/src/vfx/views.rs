@@ -3,10 +3,10 @@
 use core::pin::Pin;
 
 use companion_services::Prefs;
-use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
 
 use super::call::{uuid, Call};
+use crate::session;
 use crate::vfx::qobject::Vfx;
 
 impl Vfx {
@@ -96,7 +96,7 @@ impl Vfx {
     /// Without a session (the data failed to open) the default choices: the shell still has
     /// a theme.
     pub(super) fn prefs_view(self: Pin<&mut Self>) -> QString {
-        if self.rust().session.is_none() {
+        if session::with(|s| s.is_none()) {
             let json = serde_json::to_string(&Prefs::default()).unwrap_or_default();
             return QString::from(json.as_str());
         }

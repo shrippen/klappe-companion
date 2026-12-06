@@ -11,11 +11,12 @@
 use core::pin::Pin;
 
 use companion_services::{SyncFetched, SyncOutcome, SyncStep};
-use cxx_qt::{CxxQtType, Threading};
+use cxx_qt::Threading;
 use cxx_qt_lib::QString;
 
 use super::call::{uuid, Call, NOT_OPEN_KEY};
 use super::qobject::Vfx;
+use crate::session;
 
 impl Vfx {
     pub(super) fn klappe_view(self: Pin<&mut Self>) -> QString {
@@ -75,10 +76,10 @@ impl Vfx {
             return;
         }
         let pem = certificates.to_string();
-        let started = match self.rust().session.as_ref() {
+        let started = session::with(|session| match session {
             Some(session) => session.sync_start(&password.to_string(), pem.as_bytes()),
             None => Err(not_open()),
-        };
+        });
         let run = match started {
             Ok(run) => run,
             Err(outcome) => {
@@ -99,8 +100,8 @@ impl Vfx {
     /// The second step, on the Qt thread: the session takes what came in; when the data
     /// changed, the pages read again. This device's file goes up on a thread again.
     fn take_fetch(mut self: Pin<&mut Self>, fetched: SyncFetched) {
-        let taken = match self.as_mut().rust_mut().get_mut().session.as_mut() {
-            Some(session) => session.sync_take(fetched),
+        let taken = match session::with(|session| session.map(|s| s.sync_take(fetched))) {
+            Some(taken) => taken,
             None => {
                 self.as_mut().synced(not_open());
                 return;

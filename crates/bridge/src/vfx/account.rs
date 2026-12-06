@@ -2,7 +2,7 @@
 
 use core::pin::Pin;
 
-use cxx_qt::{CxxQtType, Threading};
+use cxx_qt::Threading;
 use cxx_qt_lib::QString;
 use serde_json::json;
 
@@ -10,6 +10,7 @@ use companion_services::FolderEntry;
 
 use super::call::{Call, NOT_OPEN_KEY};
 use super::qobject::Vfx;
+use crate::session;
 
 impl Vfx {
     /// The keystore name of the password when a sync is due at start; empty for none.
@@ -38,12 +39,12 @@ impl Vfx {
         password: &QString,
         certificates: &QString,
     ) {
-        let connected = match self.rust().session.as_ref() {
+        let connected = session::with(|session| match session {
             Some(session) => session
                 .connect(&password.to_string(), certificates.to_string().as_bytes())
                 .map_err(|e| e.key()),
             None => Err(NOT_OPEN_KEY),
-        };
+        });
         let connection = match connected {
             Ok(connection) => connection,
             Err(key) => {
@@ -70,12 +71,12 @@ impl Vfx {
         path: &QString,
     ) {
         let path = path.to_string();
-        let connected = match self.rust().session.as_ref() {
+        let connected = session::with(|session| match session {
             Some(session) => session
                 .connect(&password.to_string(), certificates.to_string().as_bytes())
                 .map_err(|e| e.key()),
             None => Err(NOT_OPEN_KEY),
-        };
+        });
         let connection = match connected {
             Ok(connection) => connection,
             Err(key) => {

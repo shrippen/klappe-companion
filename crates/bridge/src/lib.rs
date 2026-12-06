@@ -2,4 +2,5 @@
 
 mod app_info;
 mod qt_clock;
+mod session;
 mod vfx;
