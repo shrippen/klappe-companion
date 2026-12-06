@@ -14,4 +14,9 @@ TestCase {
     function test_only_the_kind_when_nothing_applies() {
         compare(Data.kindLine({ required: false, carry: false, kind_text: "Text" }, "Pflicht", "Übernahme"), "Text")
     }
+
+    function test_the_check_it_waits_for_comes_last() {
+        const field = { required: true, carry: false, kind_text: "Zahl", shown_with: "nur mit Stativ" }
+        compare(Data.kindLine(field, "Pflicht", "Übernahme"), "Pflicht · Zahl · nur mit Stativ")
+    }
 }

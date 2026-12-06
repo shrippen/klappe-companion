@@ -12,7 +12,8 @@ var CLOCK_FROM = 11
 var CLOCK_TO = 16
 var CLOCK_PATTERN = /^([01]?\d|2[0-3]):[0-5]\d$/
 
-// The kind line of a template row: "Required · Carry-over · Number", only what applies.
+// The kind line of a template row: "Required · Carry-over · Number · only with Tripod", only
+// what applies.
 function kindLine(field, requiredText, carryText) {
     const parts = []
     if (field.required) {
@@ -22,6 +23,9 @@ function kindLine(field, requiredText, carryText) {
         parts.push(carryText)
     }
     parts.push(field.kind_text)
+    if (field.shown_with) {
+        parts.push(field.shown_with)
+    }
     return parts.join(" · ")
 }
 

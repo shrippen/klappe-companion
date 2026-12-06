@@ -3,7 +3,9 @@
 use std::collections::BTreeSet;
 
 use crate::i18n::{Catalogue, Language};
-use crate::vfx::{FIRST_DAY_KEY, NO_SPLAT_KEY, SHOT_LABEL_KEY, SLATE_KEY, SPLAT_LABEL_KEY};
+use crate::vfx::{
+    FIRST_DAY_KEY, NO_SPLAT_KEY, ONLY_WITH_KEY, SHOT_LABEL_KEY, SLATE_KEY, SPLAT_LABEL_KEY,
+};
 
 #[test]
 fn every_key_of_vfx_is_in_both_catalogues() {
@@ -93,8 +95,9 @@ fn the_catalogue_holds_no_page_key_the_pages_do_not_use() {
     let used = page_keys();
     let de = Catalogue::new(Language::German).unwrap();
 
-    // The `ui.error.*` texts are named by `ServiceError::key`, the slate's form and the
-    // shot and splat rows' texts and the first day's name by the session, not by a page.
+    // The `ui.error.*` texts are named by `ServiceError::key`; the slate's form, the shot
+    // and splat rows' texts, the first day's name and "nur mit %1" by the session, not by a
+    // page.
     let pages = de.keys().into_iter().filter(|k| {
         k.starts_with(PAGE_PREFIX)
             && !k.starts_with(ERROR_PREFIX)
@@ -103,6 +106,7 @@ fn the_catalogue_holds_no_page_key_the_pages_do_not_use() {
             && *k != FIRST_DAY_KEY
             && *k != SPLAT_LABEL_KEY
             && *k != NO_SPLAT_KEY
+            && *k != ONLY_WITH_KEY
     });
     for key in pages {
         let built = used
