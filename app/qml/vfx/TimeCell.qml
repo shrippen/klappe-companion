@@ -145,7 +145,7 @@ CutButton {
                 size: KanteButton.Size.Large
                 emphasis: KanteButton.Emphasis.Quiet
                 text: Texts.t("ui.now")
-                onClicked: cell.commit("now", cell.owner)
+                onClicked: cell.commit(Data.NOW, cell.owner)
             }
         }
     }

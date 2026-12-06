@@ -59,7 +59,7 @@ Item {
     // An answer is kept as sent; "jetzt" becomes the moment the person saw (the session's), so the
     // take gets that time and not the one of "Zum Take".
     function answer(field, value) {
-        const given = value === "now" ? sheet.answerRow(field, value) : null
+        const given = value === Data.NOW ? sheet.answerRow(field, value) : null
         sheet.pending[field] = given ? given.value : value
         sheet.fill()
     }
