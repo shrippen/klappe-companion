@@ -1,10 +1,11 @@
 import QtQuick
+import org.kde.kirigami as Kirigami
 import Kante
 import Companion.Bridge
 import "data.js" as Data
 
 // LF-75: a slim line under a page's head with the state of the sync of the project shown: when
-// it last ran, that changes wait, or that it never ran. A tap syncs. Not there without a Klappe
+// it last ran, that changes wait, or that it never ran. A tap syncs, or opens the account settings without an account. Not there without a Klappe
 // link. The words say it; the colour only adds to it.
 Item {
     id: status
@@ -41,7 +42,12 @@ Item {
     Accessible.name: status.line()
     Accessible.onPressAction: status.sync()
 
+    // Without an account there is nothing to sync: the tap opens the account settings.
     function sync() {
+        if (Shell.startSyncKey() === "") {
+            status.page.Kirigami.PageStack.push(Qt.resolvedUrl("AccountPage.qml"), {})
+            return
+        }
         status.Window.window.syncNow()
     }
 
