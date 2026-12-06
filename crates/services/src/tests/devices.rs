@@ -294,3 +294,18 @@ fn the_time_of_a_change_is_read_in_the_offset_of_that_moment() {
         "Zuletzt: dieses Gerät · 24.10. 11:42"
     );
 }
+
+#[test]
+fn the_own_name_file_is_not_taken_as_a_name() {
+    let dir = TempDir::new().unwrap();
+    let mut session = linked(&dir);
+    let own = session.device();
+
+    sync_with(
+        &mut session,
+        vec![],
+        vec![name_file(own, "schema: 1\nname: Alt\n")],
+    );
+
+    assert_eq!(session.name_of(own), "");
+}

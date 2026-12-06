@@ -10,7 +10,7 @@
 use std::collections::BTreeMap;
 
 use companion_remote::Fetched;
-use klappe_datenblatt::DeviceId;
+use klappe_datenblatt::{device_file, DeviceId};
 use serde::{Deserialize, Serialize};
 
 use crate::error::ServiceError;
@@ -94,7 +94,12 @@ impl Session {
         let mut known = self.known_names();
         let before = known.names.clone();
 
+        let own = device_file(self.device());
         for file in files {
+            // This device's own file is no news; it is not logged as left alone.
+            if file.path == own {
+                continue;
+            }
             let Some((id, name)) = self.read_name(&file) else {
                 eprintln!("device name file {} left alone", file.path);
                 continue;
@@ -110,13 +115,10 @@ impl Session {
         }
     }
 
-    /// The device id and name in a file; `None` when it is none of another device's.
+    /// The device id and name in a file; `None` when it is bad or of a newer schema.
     fn read_name(&self, file: &Fetched) -> Option<(String, String)> {
         let stem = file.path.strip_suffix(FILE_EXT)?;
         let id: DeviceId = stem.parse().ok()?;
-        if id == self.device() {
-            return None;
-        }
 
         let text = std::str::from_utf8(&file.bytes).ok()?;
         let parsed: NameFile = serde_norway::from_str(text).ok()?;
