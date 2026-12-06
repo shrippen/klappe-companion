@@ -14,8 +14,8 @@
 //! into it. A file with Git conflict markers or a newer schema is named and left alone; when
 //! it is this device's own, this device does not write it either.
 
-use companion_remote::Fetched;
 use klappe_datenblatt::Mark;
+use klappe_remote::{Condition, Fetched};
 use serde::Serialize;
 
 use crate::account::Connection;
@@ -338,8 +338,12 @@ impl Connection {
     pub(crate) fn put_sync(&self, upload: &SyncUpload) -> Result<(), ServiceError> {
         let folder = vfx::sync::folder(&upload.job.link);
         self.client().make_folder(&folder)?;
-        self.client()
-            .put(&format!("{folder}/{}", upload.job.own), &upload.bytes)?;
+        // The device's own file: nobody else writes it, so no condition.
+        self.client().put(
+            &format!("{folder}/{}", upload.job.own),
+            &upload.bytes,
+            Condition::Any,
+        )?;
         self.put_name(upload);
 
         Ok(())
@@ -350,7 +354,12 @@ impl Connection {
         let folder = devices::folder(&upload.job.link);
         let put = self.client().make_folder(&folder).and_then(|()| {
             self.client()
-                .put(&format!("{folder}/{}", upload.job.own), &upload.name)
+                .put(
+                    &format!("{folder}/{}", upload.job.own),
+                    &upload.name,
+                    Condition::Any,
+                )
+                .map(|_| ())
         });
 
         if let Err(e) = put {

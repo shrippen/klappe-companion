@@ -1,11 +1,11 @@
 //! The VFX module's share of the sync: where its device files are, reading one, joining what
 //! came in, and this device's file.
 
-use companion_remote::Fetched;
 use klappe_datenblatt::{
     device_file, device_yaml, join_projects, merge_projects, read_device, DeviceId, Mark, Sheet,
     DEVICE_FOLDER,
 };
+use klappe_remote::Fetched;
 use uuid::Uuid;
 
 use crate::error::ServiceError;

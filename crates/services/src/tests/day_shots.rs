@@ -1,6 +1,6 @@
 //! LF-77: the VFX shots of the scenes with takes on a day.
 
-use companion_remote::Fetched;
+use klappe_remote::Fetched;
 
 use super::klappe::{example, linked};
 use super::*;

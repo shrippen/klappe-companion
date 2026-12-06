@@ -10,7 +10,7 @@
 
 use std::collections::BTreeMap;
 
-use companion_remote::Fetched;
+use klappe_remote::Fetched;
 use klappe_store::Loaded;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;

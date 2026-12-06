@@ -1,8 +1,8 @@
 //! The one error type of the crate.
 
-use companion_remote::RemoteError;
 use companion_store::StoreError;
 use klappe_datenblatt::VfxError;
+use klappe_remote::RemoteError;
 
 /// What can go wrong in a session call.
 #[derive(Debug, thiserror::Error)]

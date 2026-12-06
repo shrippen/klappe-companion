@@ -9,8 +9,8 @@
 
 use std::collections::BTreeMap;
 
-use companion_remote::Fetched;
 use klappe_datenblatt::{device_file, DeviceId};
+use klappe_remote::Fetched;
 use serde::{Deserialize, Serialize};
 
 use crate::error::ServiceError;

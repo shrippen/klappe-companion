@@ -1,7 +1,7 @@
 //! The names of the devices and who changed a take last (LF-78).
 
-use companion_remote::Fetched;
 use klappe_datenblatt::{device_file, device_yaml, DeviceId};
+use klappe_remote::Fetched;
 
 use super::klappe::{example, linked};
 use super::sync::{fetch, job};
