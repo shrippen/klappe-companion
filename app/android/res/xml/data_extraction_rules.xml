@@ -7,7 +7,8 @@
      (klappe.yaml) and their copies (klappe/), fetched again from the server. The sync record
      (abgleich.yaml) stays too: it says what this phone uploaded; and the day close
      (tagesabschluss.yaml): it says what this phone closed. So do this phone's name
-     (geraet.yaml) and the names of the other devices (geraete.yaml). -->
+     (geraet.yaml) and the names of the other devices (geraete.yaml). The photos and voice
+     notes (medien/) stay: a backup holds their entries, not the files. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="data/device.yaml" />
@@ -15,6 +16,7 @@
         <exclude domain="file" path="data/konto.yaml" />
         <exclude domain="file" path="data/klappe.yaml" />
         <exclude domain="file" path="data/klappe/" />
+        <exclude domain="file" path="data/medien/" />
         <exclude domain="file" path="data/abgleich.yaml" />
         <exclude domain="file" path="data/geraet.yaml" />
         <exclude domain="file" path="data/geraete.yaml" />
@@ -26,6 +28,7 @@
         <exclude domain="file" path="data/konto.yaml" />
         <exclude domain="file" path="data/klappe.yaml" />
         <exclude domain="file" path="data/klappe/" />
+        <exclude domain="file" path="data/medien/" />
         <exclude domain="file" path="data/abgleich.yaml" />
         <exclude domain="file" path="data/geraet.yaml" />
         <exclude domain="file" path="data/geraete.yaml" />
