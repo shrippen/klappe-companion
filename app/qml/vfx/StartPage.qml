@@ -60,27 +60,11 @@ Kirigami.Page {
         start.refresh()
     }
 
-    // A change came while the page was hidden (another page lies above it): read when shown.
-    property bool dirty: false
-    onVisibleChanged: {
-        if (start.visible && start.dirty) {
-            start.dirty = false
-            start.refresh()
-        }
-    }
-
     function refresh() {
-        if (!start.visible) {
-            start.dirty = true
-            return
-        }
-        start.load()
+        reread.request()
     }
 
     function load() {
-        if (!Vfx.ready || start.batch > 0) {
-            return
-        }
         start.refreshing = true
         const list = Data.parse(Vfx.dayList()) ?? []
         const id = start.pick(start.dayId, list)
@@ -157,22 +141,15 @@ Kirigami.Page {
     // Shallow: a page sliding in is not swept (NF-08, 2.2 s -> 0.62 s on the Pixel 4).
     property Item kanteScope: KanteScope { target: start; shallow: true }
 
-    Connections {
-        target: Vfx
-        function onRevisionChanged() {
-            start.refresh()
-        }
-        function onReadyChanged() {
-            start.refresh()
-        }
+    Reread {
+        id: reread
+
+        page: start
+        source: Vfx
+        // Calls inside `change` read once, when the last one is done.
+        ready: Vfx.ready && start.batch === 0
+        onReread: start.load()
     }
-    Connections {
-        target: Texts
-        function onLanguageChanged() {
-            start.refresh()
-        }
-    }
-    Component.onCompleted: start.refresh()
 
     AddDialog {
         id: dayDialog
