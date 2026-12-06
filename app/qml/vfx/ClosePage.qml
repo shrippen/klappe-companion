@@ -34,6 +34,11 @@ VfxPage {
     property int openCount: 0
     property string zipPath: ""
     property string backupPath: ""
+    // The person shared or saved the file.
+    property bool zipShared: false
+    property bool backupShared: false
+    // A sync was already running: its end is awaited, then an own one starts.
+    property bool syncQueued: false
     // The day's mark as the session gave it, null until the flow marked the day.
     property var closeMark: null
 
@@ -71,6 +76,9 @@ VfxPage {
         page.notes = {}
         page.zipPath = ""
         page.backupPath = ""
+        page.zipShared = false
+        page.backupShared = false
+        page.syncQueued = false
         page.closeMark = null
         page.openPoints()
     }
@@ -94,8 +102,12 @@ VfxPage {
             return
         }
         page.mark("sync", "running", Texts.t("ui.klappe.syncing"))
+        // A running sync may not hold the last inputs: it ends first, then an own one goes.
+        page.syncQueued = Shell.syncing
         page.syncWaiting = true
-        page.Window.window.syncNow()
+        if (!page.syncQueued) {
+            page.Window.window.syncNow()
+        }
     }
 
     function syncEnded(state, note) {
@@ -126,7 +138,7 @@ VfxPage {
     // 4. The files wait to be shared (below); 5. the day is marked only with both of them.
     function shareAndMark() {
         const any = page.zipPath !== "" || page.backupPath !== ""
-        page.mark("share", any ? "done" : "skipped", any ? Texts.t("ui.close.share_hint") : "")
+        page.mark("share", any ? "ready" : "skipped", any ? Texts.t("ui.close.share_hint") : "")
         if (page.zipPath === "" || page.backupPath === "") {
             page.mark("mark", "failed", Texts.t("ui.close.not_marked"))
             page.running = false
@@ -140,6 +152,14 @@ VfxPage {
             page.mark("mark", "failed", page.failText())
         }
         page.running = false
+    }
+
+    // The share step is done once every file there is was shared or saved.
+    function sharedOne() {
+        const waiting = (page.zipPath !== "" && !page.zipShared) || (page.backupPath !== "" && !page.backupShared)
+        if (!waiting && page.states.share === "ready") {
+            page.mark("share", "done", "")
+        }
     }
 
     function stateText(state) {
@@ -164,6 +184,11 @@ VfxPage {
 
         function onKlappeSynced(answer) {
             if (!page.syncWaiting) {
+                return
+            }
+            if (page.syncQueued) {
+                page.syncQueued = false
+                page.Window.window.syncNow()
                 return
             }
             const result = Data.parse(answer)
@@ -252,7 +277,8 @@ VfxPage {
                     font: KanteStyle.smallFont
                 }
                 KanteButton {
-                    visible: row.modelData === "open" && row.state === "done" && page.openCount > 0
+                    objectName: "showOpen"
+                    visible: row.modelData === "open" && row.state === "done" && page.openCount > 0 && !page.running
                     Layout.topMargin: KanteStyle.unit(4)
                     text: Texts.t("ui.close.open_show")
                     onClicked: page.showOpen()
@@ -267,7 +293,12 @@ VfxPage {
             rule: true
         }
         ShareActions {
+            objectName: "zipShare"
             visible: page.zipPath !== ""
+            onFinished: {
+                page.zipShared = true
+                page.sharedOne()
+            }
             path: page.zipPath
             fileName: page.zipPath !== "" ? Data.baseName(page.zipPath) : ""
             mime: "application/zip"
@@ -281,7 +312,12 @@ VfxPage {
             rule: true
         }
         ShareActions {
+            objectName: "backupShare"
             visible: page.backupPath !== ""
+            onFinished: {
+                page.backupShared = true
+                page.sharedOne()
+            }
             path: page.backupPath
             fileName: page.backupPath !== "" ? Data.baseName(page.backupPath) : ""
             mime: "application/json"

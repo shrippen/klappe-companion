@@ -63,8 +63,17 @@ QtObject {
     }
     property string closeJson: JSON.stringify({ state: "closed", text: "Tag abgeschlossen 21:40" })
     property var closedDays: []
+    // As the real bridge: the day shows the mark afterwards, and the pages reread (`changed`).
     function closeDay(day) {
         vfx.closedDays = vfx.closedDays.concat([day])
+        const view = JSON.parse(vfx.dayViewJson)
+        if (view !== null && vfx.closeJson !== "") {
+            view.close = JSON.parse(vfx.closeJson)
+            vfx.dayViewJson = JSON.stringify(view)
+        }
+        if (vfx.closeJson !== "") {
+            vfx.changed()
+        }
         return vfx.closeJson
     }
     // The VFX shots of the day (LF-77): `{ note, shots }`.

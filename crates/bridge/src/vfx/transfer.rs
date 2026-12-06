@@ -16,6 +16,6 @@ impl Vfx {
 
     /// `{"state": ..., "text": ...}`; empty on failure.
     pub(super) fn close_day(self: Pin<&mut Self>, day_id: &QString) -> QString {
-        self.show(Call::Command, |s| Ok(s.close_day(uuid(day_id)?)?))
+        self.answer(|s| Ok(s.close_day(uuid(day_id)?)?))
     }
 }

@@ -45,7 +45,7 @@ TestCase {
         Vfx.closedDays = []
         Vfx.error = ""
         Vfx.exportJson = JSON.stringify({ path: "/out/P_DT01.zip", gaps: [] })
-        Vfx.openViewJson = JSON.stringify({ items: [{ kind: "take", id: "t1", place: "12/4 T1" }] })
+        Vfx.openViewJson = JSON.stringify({ items: [{ kind: "take", id: "t1", place: "12/4 T1", missing: [], warnings: [] }] })
         const comp = Qt.createComponent("../qml/Main.qml")
         compare(comp.status, Component.Ready, comp.errorString())
         win = createTemporaryObject(comp, null)
@@ -103,7 +103,7 @@ TestCase {
         Shell.klappeSynced(JSON.stringify({ key: "", report: { devices: 2, refused: [], klappe: "", upload: true } }))
 
         for (const step of page.order) {
-            compare(page.states[step], "done", step)
+            compare(page.states[step], step === "share" ? "ready" : "done", step)
         }
         compare(Vfx.exported, 1)
         compare(Shell.backups, 1)
@@ -173,7 +173,7 @@ TestCase {
         compare(page.states.zip, "failed")
         compare(page.notes.zip, "ui.error.gone")
         compare(page.states.backup, "done")
-        compare(page.states.share, "done")
+        compare(page.states.share, "ready")
         compare(page.states.mark, "failed")
         compare(page.notes.mark, "ui.close.not_marked")
         compare(Vfx.closedDays, [])
@@ -222,6 +222,80 @@ TestCase {
         compare(page.states.mark, "done")
         page.showOpen()
         compare(page.start.openedTab, 2)
+    }
+
+    function test_share_is_ready_until_every_file_was_shared_or_saved() {
+        const page = openPage()
+        page.run()
+        compare(page.states.share, "ready")
+
+        findNamed(page, "zipShare").finished()
+        compare(page.states.share, "ready", "the backup is still not shared")
+
+        findNamed(page, "backupShare").finished()
+        compare(page.states.share, "done")
+    }
+
+    function test_the_open_button_is_hidden_while_the_flow_runs() {
+        link()
+        Shell.syncAnswer = ""
+        const page = openPage()
+
+        page.run()
+
+        compare(page.running, true)
+        compare(findNamed(page, "showOpen").visible, false)
+        Shell.klappeSynced(JSON.stringify({ key: "", report: { devices: 1 } }))
+        compare(page.running, false)
+        compare(findNamed(page, "showOpen").visible, true)
+    }
+
+    function test_a_running_sync_is_waited_for_and_an_own_one_follows() {
+        link()
+        Shell.syncing = true
+        Shell.syncAnswer = ""
+        const page = openPage()
+
+        page.run()
+
+        compare(page.states.sync, "running")
+        compare(Shell.syncedPassword, "", "no second sync while one runs")
+        Shell.syncing = false
+        Shell.klappeSynced(JSON.stringify({ key: "", report: { devices: 1 } }))
+        compare(Shell.syncedPassword, "geheim", "an own sync starts after it")
+        compare(page.states.sync, "running", "the earlier sync does not count")
+        compare(Vfx.exported, 0)
+
+        Shell.klappeSynced(JSON.stringify({ key: "", report: { devices: 3 } }))
+
+        compare(page.states.sync, "done")
+        compare(Vfx.exported, 1)
+        compare(page.states.mark, "done")
+    }
+
+    // The mark reaches the export tab by the reread after the close, not by a hand-set view.
+    function test_the_mark_reaches_the_export_tab_after_the_flow() {
+        const never = { state: "never", text: "" }
+        Vfx.dayListJson = JSON.stringify([{ id: "day-1", name: "DT01", date: "2026-12-01", close: never }])
+        Vfx.dayViewJson = JSON.stringify({ id: "day-1", name: "DT01", date: "2026-12-01", take_count: 0,
+            splat_count: 0, open_count: 0, incomplete: false, takes: [], splats: [], close: never })
+        win.pageStack.push(Qt.resolvedUrl("../qml/vfx/StartPage.qml"), { projectId: "p", dayId: "day-1" })
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        const startPage = win.pageStack.currentItem
+        startPage.openTab(3)
+        tryVerify(() => startPage.day !== null, 2000)
+        compare(findNamed(startPage, "closeMark").visible, false)
+
+        win.pageStack.push(Qt.resolvedUrl("../qml/vfx/ClosePage.qml"), { start: startPage })
+        tryCompare(win.pageStack, "depth", 3, 2000)
+        win.pageStack.currentItem.run()
+        win.pageStack.pop()
+        tryCompare(win.pageStack, "depth", 2, 2000)
+
+        tryCompare(findNamed(startPage, "closeMark"), "visible", true, 2000)
+        compare(findNamed(startPage, "closeMark").text, "Tag abgeschlossen 21:40")
+        Vfx.dayListJson = "[]"
+        Vfx.dayViewJson = "null"
     }
 
     function test_the_export_tab_shows_the_mark() {
