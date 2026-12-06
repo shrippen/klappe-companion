@@ -267,6 +267,14 @@ pub(crate) mod qobject {
             field: &QString,
             value_json: &QString,
         ) -> bool;
+        /// How many later takes still lack `field` (QA Q3-05); 0 on failure.
+        #[qinvokable]
+        #[cxx_name = "gapFollowers"]
+        fn gap_followers(self: Pin<&mut Vfx>, take_id: &QString, field: &QString) -> i32;
+        /// Copies the take's value of `field` into those takes.
+        #[qinvokable]
+        #[cxx_name = "fillFollowers"]
+        fn fill_followers(self: Pin<&mut Vfx>, take_id: &QString, field: &QString) -> bool;
         #[qinvokable]
         #[cxx_name = "editLens"]
         fn edit_lens(self: Pin<&mut Vfx>, lens_id: &QString, edit_json: &QString) -> bool;

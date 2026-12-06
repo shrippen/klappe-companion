@@ -110,7 +110,7 @@ mit „−/+“ (wie in Runde 1) und Dialoge, die ihren Gegenstand nicht nennen.
 | Getan / Gesehen / Erwartet | Nach dem Scan „Nächster Take“: „Wie Take 1 · unverändert“, S1 gewählt, Take 1 hatte keinen Scan. Die Wahl zeigt nur „S1“, nicht „Kitchen“. Erwartet: Hinweis, dass der Scan neu ist; Raumname. |
 | Beleg | P2 shot-038, -041, -159 |
 | Nachgeprüft | nein (Bilder geprüft) |
-| Status | offen |
+| Status | behoben (#78): der Scan gilt als Änderung, die Auswahl nennt den Raum |
 
 ### Q2-06 Neues Objektiv: Optik und Brennweite nicht aus dem Namen
 | Feld | Inhalt |
