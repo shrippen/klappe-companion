@@ -20,12 +20,13 @@ ShellPage {
     property string owner: ""
     // The shutter was pressed and the photo is being made ready; no second one meanwhile.
     property bool busy: false
-    property string note: ""
+    readonly property string note: Capture.error !== "" ? Texts.t(Capture.error) : ""
     readonly property string kindPhoto: "photo"
     // The page repaints "busy" before the photo (a few hundred ms of work) blocks the thread.
     readonly property int paintDelay: 60
 
     folder: "vfx/"
+    padding: 0
     title: Texts.t("ui.capture.title")
 
     // The photo as the platform wrote it, with what it knows (device, position).
@@ -50,7 +51,6 @@ ShellPage {
         }
     }
 
-    Component.onCompleted: Capture.openCamera()
     // Left (back button, or the photo kept): the camera is let go at once, not when the page dies.
     Connections {
         target: page.Kirigami.PageStack.pageStack
@@ -67,10 +67,7 @@ ShellPage {
         target: Capture
 
         function onPhotoTaken(file, meta) { page.keep(file, meta) }
-        function onFailed(key) {
-            page.busy = false
-            page.note = Texts.t(key)
-        }
+        function onFailed(key) { page.busy = false }
     }
 
     Item {
@@ -82,12 +79,13 @@ ShellPage {
             anchors.fill: parent
             color: "black"
         }
-        // Made once the camera runs: Qt Multimedia's VideoOutput hangs in the offscreen tests.
+        // The camera starts only once it has a sink to show on. Qt Multimedia's VideoOutput hangs in the
+        // offscreen tests, so the test double has no preview.
         Loader {
             id: preview
 
             anchors.fill: parent
-            active: Capture.cameraReady
+            active: Capture.hasPreview
             onLoaded: Capture.videoSink = item.videoSink
 
             sourceComponent: VideoOutput {

@@ -29,6 +29,7 @@ TestCase {
     function init() {
         Capture.canCapture = true
         Capture.recording = false
+        Capture.error = ""
         Capture.calls = []
         Platform.opened = []
         Platform.openable = true
@@ -175,7 +176,7 @@ TestCase {
         one(strip, "photoButton").clicked()
         tryCompare(win.pageStack, "depth", depth + 1, 2000)
         compare(win.pageStack.currentItem.objectName, "cameraPage")
-        tryVerify(() => Capture.calls.indexOf("openCamera") >= 0, 2000)
+        compare(Capture.calls.indexOf("openCamera") >= 0, true)
 
         Capture.photoTaken("photo-1.jpg", "{\"make\":\"Google\"}")
 
@@ -197,7 +198,6 @@ TestCase {
         Vfx.photoOk = false
 
         one(strip, "photoButton").clicked()
-        tryVerify(() => Capture.calls.indexOf("openCamera") >= 0, 2000)
         Capture.photoTaken("photo-1.jpg", "{}")
 
         tryCompare(Vfx, "photoPrepared", ["photo-1.jpg", "{}"], 2000)
@@ -269,5 +269,21 @@ TestCase {
         compare(named(splat, "mediaChip", []).length, 1)
         compare(one(splat, "voiceButton").visible, false)
         Vfx.splatViewJson = "null"
+    }
+
+    function test_a_refused_camera_is_said_on_the_camera_page() {
+        const comp = Qt.createComponent("../qml/Main.qml")
+        const win = createTemporaryObject(comp, null)
+        win.show()
+        tryVerify(() => win.visible, 2000)
+        const host = win.pageStack.currentItem
+        const strip = createTemporaryObject(Qt.createComponent("../qml/vfx/MediaStrip.qml"), host, { owner: "t1", width: 420 })
+        Capture.error = "ui.error.camera_denied"
+
+        one(strip, "photoButton").clicked()
+        tryCompare(win.pageStack, "depth", 2, 2000)
+
+        compare(one(win.pageStack.currentItem, "cameraNote").text, "ui.error.camera_denied")
+        tryVerify(() => win.pages.items["vfx/FieldPage"] !== undefined && !win.pages.cool.running, 15000)
     }
 }

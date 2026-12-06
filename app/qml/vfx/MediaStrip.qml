@@ -58,6 +58,9 @@ ColumnLayout {
             picker.open()
             return
         }
+        // Asked here, not in the page: Qt refuses a permission request made while a page is made
+        // if an accessibility service is on.
+        Capture.openCamera()
         strip.Kirigami.PageStack.push(Qt.resolvedUrl("CameraPage.qml"), { owner: strip.owner })
     }
 
@@ -151,9 +154,11 @@ ColumnLayout {
             objectName: "recordingTime"
             visible: strip.recordingHere
             Layout.fillWidth: true
-            text: Texts.t("ui.media.recording") + " " + strip.clock(Capture.seconds) + " / " + strip.clock(strip.voiceMax)
+            // "● 0:06 / 2:00" would not fit next to the stop button with its label.
+            text: strip.clock(Capture.seconds) + " / " + strip.clock(strip.voiceMax)
             color: KanteStyle.negativeTextColor
             font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
+            Accessible.name: Texts.t("ui.media.recording")
         }
         KanteButton {
             objectName: "stopButton"
@@ -239,7 +244,9 @@ ColumnLayout {
 
         property string media: ""
 
-        parent: QQC2.Overlay.overlay
+        // The window's overlay: `QQC2.Overlay.overlay` of the toast itself is null on the phone, where
+        // the toast is made before the page is in a window.
+        parent: strip.Window.window ? strip.Window.window.overlay : null
         anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
         anchors.bottom: parent ? parent.bottom : undefined
         anchors.bottomMargin: KanteStyle.unit(16)

@@ -9,7 +9,6 @@
 use std::io::Cursor;
 
 use image::codecs::jpeg::{JpegDecoder, JpegEncoder};
-use image::imageops::FilterType;
 use image::{DynamicImage, ImageDecoder, ImageEncoder};
 use serde::Deserialize;
 
@@ -51,17 +50,21 @@ pub(crate) fn prepare(bytes: &[u8], exif: &Exif) -> Result<Vec<u8>, ServiceError
     picture.apply_orientation(orientation);
 
     if picture.width().max(picture.height()) > PHOTO_LONG_SIDE {
-        picture = picture.resize(PHOTO_LONG_SIDE, PHOTO_LONG_SIDE, FilterType::Lanczos3);
+        // A box filter: Lanczos needs an f32 copy of the 12 MP picture, which a phone without
+        // spare memory does not survive (the Pixel 4 was killed by the system).
+        picture = picture.thumbnail(PHOTO_LONG_SIDE, PHOTO_LONG_SIDE);
     }
 
+    let (width, height) = (picture.width(), picture.height());
+    let pixels = picture.into_rgb8();
     let mut out = Vec::new();
     let mut encoder = JpegEncoder::new_with_quality(&mut out, JPEG_QUALITY);
     encoder.set_exif_metadata(exif::build(exif)).map_err(bad)?;
     encoder
         .write_image(
-            picture.to_rgb8().as_raw(),
-            picture.width(),
-            picture.height(),
+            pixels.as_raw(),
+            width,
+            height,
             image::ExtendedColorType::Rgb8,
         )
         .map_err(bad)?;

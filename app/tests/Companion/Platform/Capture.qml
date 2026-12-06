@@ -9,10 +9,12 @@ QtObject {
     property bool canCapture: true
     property bool recording: false
     property int seconds: 0
-    // The camera page makes its VideoOutput once this is true; that hangs offscreen, so it stays
-    // false here.
+    // The camera page makes its VideoOutput if this is true; that hangs offscreen, so it is false.
+    readonly property bool hasPreview: false
     property bool cameraReady: false
     property var videoSink: null
+    // The key of why the camera fails; empty while it works.
+    property string error: ""
 
     // What the pages asked for, in order.
     property var calls: []

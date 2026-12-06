@@ -30,10 +30,12 @@ class Capture : public QObject
     QML_ELEMENT
     QML_SINGLETON
     Q_PROPERTY(bool canCapture READ canCapture CONSTANT)
+    Q_PROPERTY(bool hasPreview READ canCapture CONSTANT)
     Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged)
     Q_PROPERTY(int seconds READ seconds NOTIFY secondsChanged)
     Q_PROPERTY(bool cameraReady READ cameraReady NOTIFY cameraReadyChanged)
     Q_PROPERTY(QVideoSink *videoSink READ videoSink WRITE setVideoSink)
+    Q_PROPERTY(QString error READ error NOTIFY errorChanged)
 
 public:
     explicit Capture(QObject *parent = nullptr);
@@ -41,16 +43,23 @@ public:
 
     // A camera and microphone to use: on a phone. The desktop picks a file instead.
     bool canCapture() const;
+    // `hasPreview`: the page may make its VideoOutput; the camera starts only with a sink.
     bool recording() const;
     // How long the voice note runs, in seconds.
     int seconds() const;
     // The preview shows frames; the shutter works.
     bool cameraReady() const;
 
+    // The catalogue key of why the camera does not work, empty while it does. A page opened
+    // after the failure still reads it.
+    QString error() const;
+
     QVideoSink *videoSink() const;
     void setVideoSink(QVideoSink *sink);
 
-    // Asks for the camera (and the position, for the EXIF), then starts the preview.
+    // Asks for the camera (and the position, for the EXIF), then starts the preview. Called by
+    // the tap that opens the camera page, not by the page: a request made while the page is made
+    // is refused when an accessibility service is on (Qt's deadlock guard).
     Q_INVOKABLE void openCamera();
     Q_INVOKABLE void closeCamera();
 
@@ -71,9 +80,11 @@ Q_SIGNALS:
     void recordingChanged();
     void secondsChanged();
     void cameraReadyChanged();
+    void errorChanged();
 
 private:
     void ensureSession();
+    void cameraFailed(const char *key);
     void startCamera();
     void beginVoice();
     void endVoice();
@@ -87,7 +98,7 @@ private:
     QPointer<QVideoSink> m_sink;
     QTimer m_clock;
     QString m_voiceFile;
-    QString m_photoFile;
+    QString m_error;
     QJsonObject m_meta;
     int m_seconds = 0;
     int m_count = 0;
