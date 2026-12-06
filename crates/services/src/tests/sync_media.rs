@@ -22,9 +22,17 @@ struct Memory {
     folders: RefCell<Vec<String>>,
     puts: Cell<usize>,
     down: Cell<bool>,
+    /// Paths with this in them are refused by PUT and GET (a full quota, a broken file).
+    refuse: RefCell<String>,
 }
 
 impl Memory {
+    fn refused(&self, path: &str) -> bool {
+        let part = self.refuse.borrow();
+
+        !part.is_empty() && path.contains(part.as_str())
+    }
+
     fn failure(path: &str) -> RemoteError {
         RemoteError::Status {
             method: "TEST",
@@ -58,7 +66,7 @@ impl MediaRemote for Memory {
     }
 
     fn get(&self, path: &str) -> Result<Option<Vec<u8>>, RemoteError> {
-        if self.down.get() {
+        if self.down.get() || self.refused(path) {
             return Err(Self::failure(path));
         }
 
@@ -66,7 +74,7 @@ impl MediaRemote for Memory {
     }
 
     fn put(&self, path: &str, bytes: &[u8]) -> Result<(), RemoteError> {
-        if self.down.get() {
+        if self.down.get() || self.refused(path) {
             return Err(Self::failure(path));
         }
         self.puts.set(self.puts.get() + 1);
@@ -230,4 +238,75 @@ fn status_waits_until_the_own_media_are_up() {
     let outcome = put_of(&mut session, vec![]).finished(&server);
     session.sync_done(&outcome);
     assert!(!session.sync_status().unwrap().waiting);
+}
+
+#[test]
+fn refused_upload_does_not_skip_the_downloads() {
+    let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let (mut session, medium) = own(&dir);
+    let (other, other_medium, file) = other(&other_dir);
+    let server = Memory::default();
+    server.files.borrow_mut().insert(
+        format!(
+            "Filme/Wartburg.klappe/unterwegs/vfx/medien/{}/{other_medium}.jpg",
+            other.device()
+        ),
+        PHOTO.to_vec(),
+    );
+    *server.refuse.borrow_mut() = format!("{medium}.jpg");
+
+    let outcome = put_of(&mut session, vec![file]).finished(&server);
+
+    assert_eq!(report(&outcome), (1, 0));
+    let name = format!("{other_medium}.jpg");
+    assert!(session.store().media_path(&name).unwrap().is_some());
+}
+
+#[test]
+fn one_refused_upload_does_not_stop_the_other_files() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, first) = own(&dir);
+    let take = session.stored()[0].takes[0].id;
+    let second = photo(&dir, &mut session, take, "c.jpg");
+    let server = Memory::default();
+    *server.refuse.borrow_mut() = format!("{first}.jpg");
+
+    let outcome = put_of(&mut session, vec![]).finished(&server);
+
+    assert_eq!(report(&outcome), (1, 0));
+    assert_eq!(server.puts.get(), 1);
+    let up = server
+        .files
+        .borrow()
+        .keys()
+        .any(|k| k.contains(&second.to_string()));
+    assert!(up);
+}
+
+#[test]
+fn one_refused_download_does_not_stop_the_other_files() {
+    let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let mut session = with_account(&dir);
+    let (mut other, early, _) = other(&other_dir);
+    let take = other.stored()[0].takes[0].id;
+    let late = photo(&other_dir, &mut other, take, "d.jpg");
+    let server = Memory::default();
+    let theirs = format!(
+        "Filme/Wartburg.klappe/unterwegs/vfx/medien/{}",
+        other.device()
+    );
+    for id in [early, late] {
+        let path = format!("{theirs}/{id}.jpg");
+        server.files.borrow_mut().insert(path, PHOTO.to_vec());
+    }
+    *server.refuse.borrow_mut() = format!("{early}.jpg");
+
+    let outcome = put_of(&mut session, vec![device_fetched(&other)]).finished(&server);
+
+    assert_eq!(report(&outcome), (0, 1));
+    assert!(session
+        .store()
+        .media_path(&format!("{late}.jpg"))
+        .unwrap()
+        .is_some());
 }

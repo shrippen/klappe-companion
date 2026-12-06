@@ -1,5 +1,6 @@
 //! The media step of the sync (LF-79): after this device's file went up, the files of its
-//! media go up and those of the other devices come down. A failure ends only this step.
+//! media go up and those of the other devices come down. A failure ends only this step; a
+//! file that fails neither stops the others nor the other phase.
 //!
 //! ```text
 //! unterwegs/vfx/medien/<device>/<id>.<ext>      written once by its device, never changed
@@ -81,7 +82,11 @@ impl MediaStep {
         waiting.up = own.len();
         waiting.down = self.missing_here()?.len();
 
-        self.upload(remote, &own, waiting)?;
+        // A failed upload must not keep the downloads from running.
+        if let Err(e) = self.upload(remote, &own, waiting) {
+            eprintln!("media not uploaded: {e}");
+        }
+
         self.download(remote, waiting)
     }
 
@@ -140,7 +145,11 @@ impl MediaStep {
             let Some(bytes) = self.store.read_media(name)? else {
                 continue;
             };
-            remote.put(&format!("{folder}/{name}"), &bytes)?;
+            // One file the server refuses leaves the others their turn.
+            if let Err(e) = remote.put(&format!("{folder}/{name}"), &bytes) {
+                eprintln!("medium {name} not uploaded: {e}");
+                continue;
+            }
             waiting.up -= 1;
         }
 
@@ -155,15 +164,23 @@ impl MediaStep {
     ) -> Result<(), ServiceError> {
         for other in self.missing_here()? {
             let path = format!("{}/{}", media_folder(&self.link, other.device), other.name);
-            let Some(bytes) = remote.get(&path)? else {
-                continue;
+            let bytes = match remote.get(&path) {
+                Ok(Some(bytes)) => bytes,
+                Ok(None) => continue,
+                Err(e) => {
+                    eprintln!("medium {} not downloaded: {e}", other.name);
+                    continue;
+                }
             };
             if bytes.len() as u64 > MEDIA_MAX_BYTES {
                 eprintln!("medium {} too big, left out", other.name);
                 continue;
             }
 
-            self.store.put_media(&other.name, &bytes)?;
+            if let Err(e) = self.store.put_media(&other.name, &bytes) {
+                eprintln!("medium {} not kept: {e}", other.name);
+                continue;
+            }
             waiting.down -= 1;
         }
 
