@@ -9,10 +9,9 @@ find_package(Qt6 6.10 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Quic
 find_package(KF6Kirigami REQUIRED)
 # The WebDAV password in the system's keystore (app/platform).
 find_package(Qt6Keychain REQUIRED)
-# The system's certificates through Qt Network on the desktop; Android asks AndroidCAStore.
-if(NOT ANDROID)
-    find_package(Qt6 6.10 REQUIRED COMPONENTS Network)
-endif()
+# Qt Network: whether the device is online (QNetworkInformation) and, on the desktop, the
+# system's certificates; Android asks AndroidCAStore for those.
+find_package(Qt6 6.10 REQUIRED COMPONENTS Network)
 qt_standard_project_setup(REQUIRES 6.10)
 
 # Rust bridge as a static library with its QML module Companion.Bridge.
@@ -44,10 +43,7 @@ qt_add_qml_module(companion_platform
     STATIC
     SOURCES platform/platform.h platform/platform.cpp)
 target_include_directories(companion_platform PRIVATE platform)   # the generated registration includes <platform.h>
-target_link_libraries(companion_platform PRIVATE Qt6::Core Qt6::Qml Qt6Keychain::Qt6Keychain)
-if(NOT ANDROID)
-    target_link_libraries(companion_platform PRIVATE Qt6::Network)
-endif()
+target_link_libraries(companion_platform PRIVATE Qt6::Core Qt6::Qml Qt6Keychain::Qt6Keychain Qt6::Network)
 
 qt_add_executable(companion main.cpp)
 qt_add_qml_module(companion
