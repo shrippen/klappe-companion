@@ -470,7 +470,7 @@ fn android_package_may_use_camera_microphone_and_position() {
 #[test]
 fn android_package_leaves_out_the_ffmpeg_backend() {
     // The Android backend of Qt Multimedia is the only one: the FFmpeg plugin and libraries would
-    // add about 25 MB, and the plugin's name in libs.xml would stop Qt's loader at start.
+    // be dead weight, and the plugin's name in libs.xml would stop Qt's loader at start.
     let gradle = include_str!("../../../app/android/build.gradle");
     let main = include_str!("../../../app/main.cpp");
 
