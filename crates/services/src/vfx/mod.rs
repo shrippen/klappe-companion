@@ -1,4 +1,5 @@
-//! The VFX operations of the session: edits, views, export and import.
+//! The VFX module's part of the session: edits, views, the day's export, and its share of
+//! projects, trash, backup and sync.
 
 mod backup;
 mod days;
