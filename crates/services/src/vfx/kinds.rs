@@ -36,10 +36,30 @@ pub(super) fn whole_row(kind: &Kind) -> bool {
 
 /// The field page lets a field of the project set a unit.
 pub(super) fn takes_unit(kind: &Kind) -> bool {
-    matches!(kind, Kind::Number { .. })
+    match kind {
+        Kind::Number { .. } => true,
+        Kind::Check
+        | Kind::YesNo
+        | Kind::Choice { .. }
+        | Kind::Lens
+        | Kind::Filter
+        | Kind::Distance
+        | Kind::Text
+        | Kind::Time => false,
+    }
 }
 
 /// The field page lets a field of the project list its values.
 pub(super) fn takes_choices(kind: &Kind) -> bool {
-    matches!(kind, Kind::Choice { .. })
+    match kind {
+        Kind::Choice { .. } => true,
+        Kind::Check
+        | Kind::YesNo
+        | Kind::Lens
+        | Kind::Filter
+        | Kind::Number { .. }
+        | Kind::Distance
+        | Kind::Text
+        | Kind::Time => false,
+    }
 }
