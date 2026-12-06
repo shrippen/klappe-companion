@@ -177,7 +177,7 @@ pub(super) fn planned_in(shots: &[ShotChoice], picture: &str, setup: &str) -> Op
         })
 }
 
-/// A shot of the Klappe plan that asks for VFX (LF-76).
+/// A shot of the Klappe plan that asks for VFX (LF-77).
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct VfxShot {
     pub id: String,
@@ -205,7 +205,7 @@ const POINT_KEY: &str = "ui.shots.point.";
 
 impl Session {
     /// The shots of the linked Klappe project that ask for VFX. Reads the copy only; nothing
-    /// here waits for Klappe or fails a page (LF-76).
+    /// here waits for Klappe or fails a page (LF-77).
     pub(super) fn vfx_shots(&self) -> PlanVfx {
         let loaded = match self.klappe_link() {
             Ok(Some(link)) => self.klappe(link.project),

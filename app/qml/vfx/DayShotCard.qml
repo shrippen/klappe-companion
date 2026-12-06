@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 
-// LF-76: one VFX shot of the day's scenes: number and effect, what it needs, the takes, its
+// LF-77: one VFX shot of the day's scenes: number and effect, what it needs, the takes, its
 // state. Display only; Klappe owns the shot.
 Item {
     id: card

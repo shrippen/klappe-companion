@@ -30,7 +30,7 @@ fn both_catalogues_have_the_same_keys() {
 const PAGE_PREFIX: &str = "ui.";
 const ERROR_PREFIX: &str = "ui.error.";
 const SHORT_SUFFIX: &str = ".short";
-/// The names of the standard VFX checklist points, looked up by the session (LF-76).
+/// The names of the standard VFX checklist points, looked up by the session (LF-77).
 const POINT_PREFIX: &str = "ui.shots.point.";
 
 #[test]

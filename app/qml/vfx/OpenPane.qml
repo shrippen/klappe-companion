@@ -7,7 +7,7 @@ import "../shell/data.js" as Data
 import "../shell"
 
 // LF-51: what is open on the day: the day itself, incomplete takes and splats with what is
-// missing. A tap goes to the take, splat or day. Above them LF-76: the VFX shots of the
+// missing. A tap goes to the take, splat or day. Above them LF-77: the VFX shots of the
 // day's scenes with their state; display only.
 Item {
     id: pane
@@ -16,7 +16,7 @@ Item {
     property bool active: false
     property bool stale: true
     property var items: []
-    // The day's VFX shots (LF-76): `{ note, shots }`.
+    // The day's VFX shots (LF-77): `{ note, shots }`.
     property var shotsView: ({ note: null, shots: [] })
 
     function refreshIfStale() {

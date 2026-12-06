@@ -215,7 +215,7 @@ pub struct OpenView {
     pub items: Vec<OpenItem>,
 }
 
-/// Whether a VFX shot of the day's scenes has a take (LF-76).
+/// Whether a VFX shot of the day's scenes has a take (LF-77).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ShotState {
@@ -223,7 +223,7 @@ pub enum ShotState {
     Shot,
 }
 
-/// A VFX shot of the Klappe plan in a scene of the day, as texts (LF-76).
+/// A VFX shot of the Klappe plan in a scene of the day, as texts (LF-77).
 #[derive(Debug, Serialize)]
 pub struct DayShot {
     pub id: String,
@@ -244,7 +244,7 @@ pub struct DayShot {
     pub hdri: bool,
 }
 
-/// The VFX shots of the scenes with takes on the day (LF-76). `note` explains an empty list:
+/// The VFX shots of the scenes with takes on the day (LF-77). `note` explains an empty list:
 /// no link, no copy yet, an unreadable copy, no VFX shot.
 #[derive(Debug, Serialize)]
 pub struct DayShotsView {

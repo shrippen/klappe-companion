@@ -304,7 +304,7 @@ jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie z
   gleicht ab (LF-72). Kommt das Netz zurück, während Änderungen warten, gleicht die App von selbst
   ab. Ohne Verknüpfung zeigt die App nichts. Der Stand liegt nur auf dem Gerät, in keiner
   Sicherung und keinem Export.
-- **LF-76 Muss** Shots des Drehtags: Der Tab „Offen“ (LF-51) zeigt über den offenen Punkten die
+- **LF-77 Muss** Shots des Drehtags: Der Tab „Offen“ (LF-51) zeigt über den offenen Punkten die
   VFX-Shots der Szenen, die an diesem Drehtag mindestens einen Take haben (Klappe kennt noch
   keinen Drehplan); sie wächst mit jedem neuen Bild. VFX-Shot ist ein Shot des verknüpften
   Klappe-Projekts, der nach Klappes Regel VFX verlangt (ein Effekt oder ein Bedarf an einem Punkt

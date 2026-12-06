@@ -1,4 +1,4 @@
-//! LF-76: the VFX shots of the scenes with takes on a day.
+//! LF-77: the VFX shots of the scenes with takes on a day.
 
 use companion_remote::Fetched;
 

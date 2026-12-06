@@ -3,7 +3,7 @@ import QtQuick.Window
 import QtTest
 import Companion.Bridge
 
-// LF-76: the Offen tab shows the VFX shots of the day above the open points: number, effect,
+// LF-77: the Offen tab shows the VFX shots of the day above the open points: number, effect,
 // needs, takes, state, HDRI; or the note that says why there are none.
 TestCase {
     name: "DayShots"
