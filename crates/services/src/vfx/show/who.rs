@@ -59,7 +59,7 @@ impl Session {
         }
 
         let who = self.who(mark);
-        let offset = self.now().offset().seconds();
+        let offset = self.offset_at(mark.secs());
         let when = self.when_stamp(stamp_at(mark.secs(), offset));
 
         fill(self.text(LAST_KEY), &[&who, &when])

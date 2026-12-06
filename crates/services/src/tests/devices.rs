@@ -247,3 +247,50 @@ fn a_later_change_of_a_splat_value_alone_is_the_latest() {
 
     assert_eq!(splat, LATER_LINE);
 }
+
+/// Switch from summer to winter time in 2026: 25.10. 01:00 UTC.
+const WINTER_FROM: i64 = 1_792_890_000;
+const SUMMER_SECS: i32 = 7200;
+const WINTER_SECS: i32 = 3600;
+
+/// A clock in a zone with summer and winter time.
+#[derive(Debug)]
+struct Zone(Stamp);
+
+impl Clock for Zone {
+    fn now(&self) -> Stamp {
+        self.0
+    }
+
+    fn offset_at(&self, unix_secs: i64) -> i32 {
+        if unix_secs < WINTER_FROM {
+            return SUMMER_SECS;
+        }
+
+        WINTER_SECS
+    }
+}
+
+fn open_zone(dir: &TempDir, now: &str) -> Session {
+    let (data, out) = (dir.path().join("data"), dir.path().join("out"));
+
+    Session::open(&data, &out, Box::new(Zone(at(now))), Language::German).unwrap()
+}
+
+/// A change made in summer time shows its own clock time after the clocks went back.
+#[test]
+fn the_time_of_a_change_is_read_in_the_offset_of_that_moment() {
+    let dir = TempDir::new().unwrap();
+    let mut summer = open_zone(&dir, "2026-10-24T11:42:00+02:00");
+    summer.add_project("P").unwrap();
+    let day = summer.add_day("DT05").unwrap().id();
+    let take = summer.open_first(day, "12", "4", &json!({})).unwrap();
+    drop(summer);
+
+    let winter = open_zone(&dir, "2026-10-26T09:00:00+01:00");
+
+    assert_eq!(
+        winter.take_view(take).unwrap().changed_by,
+        "Zuletzt: dieses Gerät · 24.10. 11:42"
+    );
+}

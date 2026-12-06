@@ -158,6 +158,11 @@ impl Session {
         self.clock.now()
     }
 
+    /// The device's UTC offset in seconds at the instant `unix_secs`.
+    pub(crate) fn offset_at(&self, unix_secs: i64) -> i32 {
+        self.clock.offset_at(unix_secs)
+    }
+
     /// The moment of the next edit, its mark above every mark the device holds.
     pub(crate) fn next_now(&self) -> Now {
         let stamp = self.clock.now();
