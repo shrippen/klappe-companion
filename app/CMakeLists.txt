@@ -62,6 +62,7 @@ qt_add_qml_module(companion
         qml/shell/KeyboardSpace.qml
         qml/shell/NameDialog.qml
         qml/shell/PageCache.qml
+        qml/shell/Reread.qml
         qml/shell/SectionCard.qml
         qml/shell/SectionHead.qml
         qml/shell/ShareActions.qml

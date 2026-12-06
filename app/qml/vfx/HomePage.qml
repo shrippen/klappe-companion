@@ -19,10 +19,8 @@ Kirigami.Page {
     readonly property bool empty: home.view.projects.length === 0
 
     function refresh() {
-        if (Vfx.ready) {
-            home.view = Data.parse(Vfx.homeView()) ?? { resume: null, projects: [], unreadable: [] }
-            home.offers = Data.parse(Vfx.joinOffers()) ?? []
-        }
+        home.view = Data.parse(Vfx.homeView()) ?? { resume: null, projects: [], unreadable: [] }
+        home.offers = Data.parse(Vfx.joinOffers()) ?? []
     }
 
     // The days of a project open on the take screen, which belongs to the current project.
@@ -45,22 +43,12 @@ Kirigami.Page {
     // Shallow: a page sliding in is not swept (NF-08, 2.2 s -> 0.62 s on the Pixel 4).
     property Item kanteScope: KanteScope { target: home; shallow: true }
 
-    Connections {
-        target: Vfx
-        function onRevisionChanged() {
-            home.refresh()
-        }
-        function onReadyChanged() {
-            home.refresh()
-        }
+    Reread {
+        page: home
+        source: Vfx
+        ready: Vfx.ready
+        onReread: home.refresh()
     }
-    Connections {
-        target: Texts
-        function onLanguageChanged() {
-            home.refresh()
-        }
-    }
-    Component.onCompleted: home.refresh()
 
     AddDialog {
         id: projectAdd
