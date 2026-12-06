@@ -10,7 +10,7 @@ TestCase {
 
     function test_menu_page_returns_to_origin_data() {
         return [
-            { tag: "Settings", page: "vfx/SettingsPage", withApp: true },
+            { tag: "Settings", page: "shell/SettingsPage", withApp: true },
             { tag: "About", page: "shell/AboutPage", withApp: false }
         ]
     }

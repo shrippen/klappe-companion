@@ -1,5 +1,5 @@
 import QtQuick
-import "data.js" as Data
+import "../shell/data.js" as Data
 
 // The part of an input cell that saves while typing: `typed()` on every key starts a timer,
 // `due` fires 0.5 s after the last key, and `settle()` returns who the text was typed for.

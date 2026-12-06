@@ -43,7 +43,7 @@ TestCase {
         const win = createTemporaryObject(comp, null)
         win.show()
         tryVerify(() => win.visible, 2000)
-        win.showPage("vfx/SettingsPage", { app: win })
+        win.showPage("vfx/ProjectSettingsPage", {})
         tryCompare(win.pageStack, "depth", 2, 2000)
         const page = win.pageStack.currentItem
         tryVerify(() => page.view.first_day === "DT01", 2000)

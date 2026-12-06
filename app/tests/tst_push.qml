@@ -5,7 +5,7 @@ import org.kde.kirigami as Kirigami
 // NF-08 regression: a page pushed on the stack is not swept by Kante's scopes. Kirigami disables
 // a page while it slides in; a non-shallow scope then watched and dressed every item of the take
 // view, twice (window scope and page scope): 2.2 s on the Pixel 4.
-// Runs the app's own Main.qml and, one after the other, StartPage, HomePage and VfxPage against the test double of the bridge
+// Runs the app's own Main.qml and, one after the other, StartPage, ProjectsPage and VfxPage against the test double of the bridge
 // (app/tests/Companion).
 TestCase {
     id: tc
@@ -29,7 +29,7 @@ TestCase {
     function test_push_sweeps_nothing_data() {
         return [
             { tag: "StartPage", page: "vfx/StartPage.qml", props: { projectId: "p" } },
-            { tag: "HomePage", page: "vfx/HomePage.qml", props: {} },
+            { tag: "ProjectsPage", page: "shell/ProjectsPage.qml", props: {} },
             { tag: "VfxPage", page: "vfx/VfxPage.qml", props: {} },
             { tag: "AboutPage", page: "shell/AboutPage.qml", props: {} }
         ]

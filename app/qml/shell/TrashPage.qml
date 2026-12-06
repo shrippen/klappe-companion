@@ -6,7 +6,7 @@ import "data.js" as Data
 
 // LF-63: everything that was deleted, the newest first; "Wiederherstellen" takes an
 // entry back (a take or splat out of a deleted day brings the day back too).
-VfxPage {
+ShellPage {
     id: page
 
     property var items: []

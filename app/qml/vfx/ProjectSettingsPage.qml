@@ -1,28 +1,21 @@
 import QtQuick
-import QtQuick.Controls as QQC2
-import QtQuick.Dialogs
 import QtQuick.Layouts
 import Kante
 import Companion.Bridge
-import Companion.Platform
-import "data.js" as Data
+import "../shell/data.js" as Data
 import "../shell"
 
-// Settings: the project (its name, the span and the day window of the light warning, LF-32), the
-// field template, the account for the sync with Klappe, language, theme, backup and import (LF-61).
+// The project's settings of the module: its name, the span and the day window of the light
+// warning (LF-32), the unit of focus input, the first day's name and the buttons to the field
+// template, the lenses and the filters.
 VfxPage {
     id: page
 
-    // The shell: it shows the saved choices (theme, language) and saves them; the session switches
-    // the language.
-    required property var app
-    property var view: ({ project: "", scan_gap_h: 0, day_start: "", day_end: "", focus_unit: "m", first_day: "", day_presets: [], languages: [] })
-    property string backupPath: ""
-    property string note: ""
+    property var view: ({ project: "", scan_gap_h: 0, day_start: "", day_end: "", focus_unit: "m", first_day: "", day_presets: [] })
     // Told under the first day's name when the session refused one.
     property string dayNote: ""
 
-    title: Texts.t("ui.settings")
+    title: Texts.t("ui.project")
 
     onReload: page.view = Data.parse(Vfx.settingsView()) ?? page.view
 
@@ -46,44 +39,6 @@ VfxPage {
     // end) is told, the stored one stays.
     function saveFirstDay(name) {
         page.dayNote = Vfx.setFirstDay(name) ? "" : Texts.t("ui.project.first_day_bad")
-    }
-
-    // What the last import offers to join (LF-05).
-    property var joinable: []
-
-    // The note after an import: done, and which fields a key clash switched off.
-    function importNote(result) {
-        if (result === null) {
-            return Texts.t("ui.import.failed")
-        }
-        const done = Texts.t("ui.import.done")
-        return result.off.length === 0 ? done : done + " " + Texts.t("ui.import.off") + " " + result.off.join(", ")
-    }
-
-    FileDialog {
-        id: picker
-
-        fileMode: FileDialog.OpenFile
-        nameFilters: ["JSON (*.json)"]
-        onAccepted: {
-            const name = Platform.copyIn(picker.selectedFile)
-            if (name === "") {
-                page.note = Texts.t("ui.import.failed")
-                return
-            }
-            importing.file = name
-            importing.open()
-        }
-    }
-    ImportDialog {
-        id: importing
-
-        // The ids of the pages open now may not exist after: back to the start page first.
-        onAboutToRun: page.app.resetData()
-        onDone: result => {
-            page.note = page.importNote(result)
-            page.joinable = result ? result.offers : []
-        }
     }
 
     ColumnLayout {
@@ -195,123 +150,6 @@ VfxPage {
                 size: KanteButton.Size.Large
                 text: Texts.t("ui.filter.list")
                 onClicked: page.push("FilterListPage", {})
-            }
-        }
-
-        SectionCard {
-            title: Texts.t("ui.sync")
-
-            KanteButton {
-                Layout.fillWidth: true
-                size: KanteButton.Size.Large
-                text: Texts.t("ui.account")
-                onClicked: page.push("AccountPage", {})
-            }
-        }
-
-        SectionCard {
-            title: Texts.t("ui.language")
-
-            Flow {
-                Layout.fillWidth: true
-                spacing: KanteStyle.unit(8)
-
-                Repeater {
-                    model: page.view.languages
-
-                    KanteButton {
-                        required property var modelData
-                        readonly property bool chosen: Texts.language === modelData.value
-
-                        size: KanteButton.Size.Large
-                        text: (chosen ? "✓ " : "") + modelData.text
-                        emphasis: chosen ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Normal
-                        onClicked: page.app.savePrefs(page.app.prefs.theme, modelData.value)
-                    }
-                }
-            }
-        }
-
-        SectionCard {
-            title: Texts.t("ui.theme")
-
-            Flow {
-                Layout.fillWidth: true
-                spacing: KanteStyle.unit(8)
-
-                Repeater {
-                    model: [{ code: "dark", key: "ui.theme.dark" }, { code: "light", key: "ui.theme.light" }]
-
-                    KanteButton {
-                        required property var modelData
-                        readonly property bool chosen: page.app.prefs.theme === modelData.code
-
-                        size: KanteButton.Size.Large
-                        text: (chosen ? "✓ " : "") + Texts.t(modelData.key)
-                        emphasis: chosen ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Normal
-                        onClicked: page.app.savePrefs(modelData.code, page.app.prefs.language)
-                    }
-                }
-            }
-        }
-
-        SectionCard {
-            title: Texts.t("ui.trash")
-
-            KanteButton {
-                Layout.fillWidth: true
-                size: KanteButton.Size.Large
-                text: Texts.t("ui.trash")
-                onClicked: page.push("TrashPage", {})
-            }
-        }
-
-        SectionCard {
-            title: Texts.t("ui.backup")
-
-            KanteButton {
-                Layout.fillWidth: true
-                size: KanteButton.Size.Large
-                text: Texts.t("ui.backup.make")
-                onClicked: {
-                    page.backupPath = Shell.backup()
-                    page.note = ""
-                }
-            }
-            ShareActions {
-                visible: page.backupPath !== ""
-                path: page.backupPath
-                fileName: Data.baseName(page.backupPath)
-                mime: "application/json"
-            }
-            KanteButton {
-                Layout.fillWidth: true
-                size: KanteButton.Size.Large
-                text: Texts.t("ui.import")
-                onClicked: picker.open()
-            }
-            QQC2.Label {
-                visible: page.note !== ""
-                Layout.fillWidth: true
-                text: page.note
-                color: KanteStyle.mutedTextColor
-                wrapMode: Text.Wrap
-            }
-            // Projects and days of one name that the import made: offered here, and on their pages.
-            JoinOffers {
-                Layout.fillWidth: true
-                offers: page.joinable
-                offersOnly: true
-                kind: "project"
-                onJoined: page.joinable = Data.parse(Shell.joinOffers()) ?? []
-            }
-            JoinOffers {
-                Layout.fillWidth: true
-                offers: page.joinable
-                offersOnly: true
-                kind: "day"
-                project: ""
-                onJoined: page.joinable = Data.parse(Shell.joinOffers()) ?? []
             }
         }
     }

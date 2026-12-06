@@ -3,7 +3,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import Kante
 import Companion.Bridge
-import "data.js" as Data
+import "../shell/data.js" as Data
 import "../shell"
 
 // A number with its unit fixed beside it, the digit keyboard, a comma on screen in German and

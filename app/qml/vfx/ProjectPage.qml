@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Kante
 import Companion.Bridge
-import "data.js" as Data
+import "../shell/data.js" as Data
 import "../shell"
 
 // LF-04: one project. Its days (newest first) and "Neuer Drehtag"; rename and delete the project.
@@ -121,6 +121,7 @@ VfxPage {
         JoinOffers {
             Layout.fillWidth: true
             kind: "day"
+            join: pair => Vfx.joinDays(pair.project, pair.first, pair.second) ? Texts.t("ui.join.done") : Texts.t("ui.join.failed")
             project: page.projectId
             offers: page.offers
             candidates: page.project ? page.project.days.map(d => ({ id: d.id, label: d.name + " · " + d.date })) : []

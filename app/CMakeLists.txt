@@ -56,19 +56,26 @@ qt_add_qml_module(companion
     QML_FILES
         qml/Main.qml
         qml/shell/AboutPage.qml
+        qml/shell/AccountPage.qml
+        qml/shell/AddDialog.qml
         qml/shell/BottomBar.qml
         qml/shell/ConfirmDialog.qml
         qml/shell/CutButton.qml
+        qml/shell/data.js
+        qml/shell/FolderPage.qml
+        qml/shell/ImportDialog.qml
+        qml/shell/JoinOffers.qml
         qml/shell/KeyboardSpace.qml
         qml/shell/NameDialog.qml
         qml/shell/PageCache.qml
+        qml/shell/ProjectsPage.qml
         qml/shell/Reread.qml
         qml/shell/SectionCard.qml
         qml/shell/SectionHead.qml
+        qml/shell/SettingsPage.qml
         qml/shell/ShareActions.qml
         qml/shell/ShellPage.qml
-        qml/vfx/AccountPage.qml
-        qml/vfx/AddDialog.qml
+        qml/shell/TrashPage.qml
         qml/vfx/CheckCell.qml
         qml/vfx/ChoiceCell.qml
         qml/vfx/DayPage.qml
@@ -76,40 +83,34 @@ qt_add_qml_module(companion
         qml/vfx/ExportPane.qml
         qml/vfx/FieldList.qml
         qml/vfx/FieldPage.qml
-        qml/vfx/FilterCell.qml
-        qml/vfx/FilterList.qml
-        qml/vfx/FilterListPage.qml
-        qml/vfx/FilterPage.qml
         qml/vfx/FieldsModel.qml
-        qml/vfx/FolderPage.qml
-        qml/vfx/HomePage.qml
-        qml/vfx/ImportDialog.qml
-        qml/vfx/JoinOffers.qml
+        qml/vfx/FilterCell.qml
+        qml/vfx/FilterListPage.qml
+        qml/vfx/FilterList.qml
+        qml/vfx/FilterPage.qml
         qml/vfx/LensCell.qml
         qml/vfx/LensDialog.qml
-        qml/vfx/LensList.qml
         qml/vfx/LensListPage.qml
+        qml/vfx/LensList.qml
         qml/vfx/LensPage.qml
         qml/vfx/NewSetupSheet.qml
         qml/vfx/NumberCell.qml
         qml/vfx/OpenPane.qml
         qml/vfx/PairCell.qml
         qml/vfx/ProjectPage.qml
+        qml/vfx/ProjectSettingsPage.qml
         qml/vfx/SaveWhileTyping.qml
-        qml/vfx/SettingsPage.qml
         qml/vfx/SplatPane.qml
-        qml/vfx/SuggestionBar.qml
         qml/vfx/StartPage.qml
+        qml/vfx/SuggestionBar.qml
         qml/vfx/TakeListPage.qml
         qml/vfx/TakePane.qml
         qml/vfx/TemplatePage.qml
         qml/vfx/TextCell.qml
         qml/vfx/TimeCell.qml
         qml/vfx/TimeDialog.qml
-        qml/vfx/TrashPage.qml
         qml/vfx/VfxPage.qml
-        qml/vfx/YesNoCell.qml
-        qml/vfx/data.js)
+        qml/vfx/YesNoCell.qml)
 
 # QtKeychain is linked statically on Android; its licence asks that the binary carries it.
 qt_add_resources(companion "licences"

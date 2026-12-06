@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import "../qml/vfx/data.js" as Data
+import "../qml/shell/data.js" as Data
 
 // QA Q3-06: the kind of a template row reads as words, no "=".
 TestCase {

@@ -5,7 +5,6 @@ import Kante
 import Companion.Bridge
 import Companion.Platform
 import "data.js" as Data
-import "../shell"
 
 // The WebDAV account and the sync with Klappe (LF-70, E-19 to E-23). Address and user go to the
 // session; the password goes only to the system's keystore and, for the check or the sync, from
@@ -15,7 +14,7 @@ import "../shell"
 //   (sync: also Shell.linkKlappe)                      └─no──► Platform.readSecret ─┤
 //   Shell.checkAccount / Shell.syncKlappe(password, Platform.certificates()) ◄────────┘
 //   ◄─ Shell.accountChecked(key) / Shell.klappeSynced({key, report})
-VfxPage {
+ShellPage {
     id: page
 
     property var view: ({ url: "", user: "", secret_key: "", certificates: "roots", debug: false })
@@ -49,7 +48,7 @@ VfxPage {
         password.text = ""
         // A typed folder stays until the link changes: saving the account reloads the page.
         const before = page.klappe.folder
-        page.klappe = Data.parse(Vfx.klappeView()) ?? page.klappe
+        page.klappe = Data.parse(Shell.klappeView()) ?? page.klappe
         if (page.klappe.folder !== before || folder.text === "") {
             folder.text = page.klappe.folder
         }
@@ -219,7 +218,7 @@ VfxPage {
             const parsed = Data.parse(answer) ?? { key: "ui.error.server", report: null }
             page.report = parsed.report
             page.synced = parsed.key === "" ? "ok" : parsed.key
-            page.klappe = Data.parse(Vfx.klappeView()) ?? page.klappe
+            page.klappe = Data.parse(Shell.klappeView()) ?? page.klappe
         }
     }
 

@@ -58,9 +58,6 @@ QtObject {
     property string templateViewJson: "null"
     function templateView(level) { return vfx.templateViewJson }
     function fieldView(id) { return fieldViewJson }
-    function klappeView() {
-        return JSON.stringify({ folder: Shell.klappeFolder, shots: Shell.klappeFolder === "" ? 0 : 5 })
-    }
     // The shot row of a setup (LF-73): the row given, `null` for none (no Klappe link); the
     // shot the page set last, with the take it was for.
     property string shotRowJson: "null"

@@ -40,7 +40,7 @@ TestCase {
     }
 
     function openPage() {
-        win.pageStack.push(Qt.resolvedUrl("../qml/vfx/AccountPage.qml"), {})
+        win.pageStack.push(Qt.resolvedUrl("../qml/shell/AccountPage.qml"), {})
         tryCompare(win.pageStack, "depth", 2, 2000)
         const page = win.pageStack.currentItem
         page.reload()

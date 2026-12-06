@@ -8,10 +8,10 @@ import org.kde.kirigami as Kirigami
 // The take view is not kept: on the Pixel 4 pushing a kept one took 1.1 s, making it 0.5 s.
 // The settings are not kept either: they hold the last backup and import, and are made fast.
 //
-//   start  ──► [vfx/TemplatePage] ─► [vfx/FieldPage]   (one each, in pool)
+//   start  ──► [mod/TemplatePage] ─► [mod/FieldPage]   (one each, in pool)
 //   open(from, name, props): props set on the page, page.reuse() reads its data, push the item
 //
-// A page is named by its path under app/qml ("vfx/TemplatePage"). Each module's entry in
+// A page is named by its path under app/qml ("mod/TemplatePage"). Each module's entry in
 // Main.qml lists the pages to keep (`preload`: name, props, and `warm` for the first draw).
 QtObject {
     id: cache
