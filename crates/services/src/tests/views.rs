@@ -527,3 +527,45 @@ fn a_template_row_names_the_check_it_waits_for() {
     assert_eq!(row("height").shown_with, "nur mit Stativ");
     assert_eq!(row("tripod").shown_with, "");
 }
+
+#[test]
+fn a_take_row_names_what_changed_against_the_previous_take() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, first, second) = filled(&dir);
+    set(&mut session, "take", second, "aperture", json!(4));
+    set(&mut session, "take", second, "focus_start", json!(3));
+    set(&mut session, "take", second, "iso", serde_json::Value::Null);
+
+    let rows = session.day_view(day).unwrap().takes;
+
+    assert_eq!(rows[0].id, first);
+    assert_eq!(rows[0].changes, "", "the first take has nothing before it");
+    assert_eq!(rows[1].changes, "ISO – · Blende f/4 · Fokus von 3 m");
+}
+
+#[test]
+fn a_take_row_without_a_change_has_no_text() {
+    let dir = TempDir::new().unwrap();
+    let (session, day, _, _) = filled(&dir);
+
+    let rows = session.day_view(day).unwrap().takes;
+
+    assert_eq!(rows[1].changes, "");
+}
+
+#[test]
+fn the_changes_of_a_take_row_follow_the_language() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, _, second) = filled(&dir);
+    set(&mut session, "take", second, "aperture", json!(2.5));
+    set(&mut session, "take", second, "shutter", json!("90°"));
+
+    assert!(session.day_view(day).unwrap().takes[1]
+        .changes
+        .contains("2,5"));
+    session.set_prefs("dark", "en").unwrap();
+
+    let rows = session.day_view(day).unwrap().takes;
+
+    assert_eq!(rows[1].changes, "Shutter 90° · Aperture f/2.5");
+}
