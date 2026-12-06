@@ -14,8 +14,7 @@
 
 use companion_remote::Fetched;
 use klappe_datenblatt::{
-    device_file, device_yaml, join_projects, merge_projects, read_device, view_ids, Sheet,
-    DEVICE_FOLDER,
+    device_file, device_yaml, join_projects, merge_projects, read_device, Sheet, DEVICE_FOLDER,
 };
 use serde::Serialize;
 use uuid::Uuid;
@@ -23,6 +22,7 @@ use uuid::Uuid;
 use crate::account::Connection;
 use crate::error::ServiceError;
 use crate::klappe::{KlappeFiles, KlappeLink};
+use crate::session::shown_ids;
 use crate::session::{Session, Stale};
 
 const DEVICE_EXT: &str = ".yaml";
@@ -156,8 +156,7 @@ impl Session {
 
         self.change_stored(|sheets, now| {
             for sheet in &incoming {
-                let ids = view_ids(sheets);
-                let shown = |id: Uuid| ids.get(&id).copied().unwrap_or(id);
+                let shown = shown_ids(sheets);
                 if shown(sheet.id) != shown(project) {
                     join_projects(sheets, project, sheet.id, now)?;
                 }
@@ -168,8 +167,7 @@ impl Session {
 
     /// The stored projects shown as one with `project`: what this device's file holds.
     fn group(&self, project: Uuid) -> Vec<Sheet> {
-        let ids = view_ids(self.stored());
-        let shown = |id: Uuid| ids.get(&id).copied().unwrap_or(id);
+        let shown = shown_ids(self.stored());
 
         self.stored()
             .iter()
