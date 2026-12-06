@@ -3,7 +3,6 @@
 use std::io::Read;
 
 use super::*;
-use crate::vfx::ImportMode;
 
 #[test]
 fn export_writes_a_zip_named_after_the_day_and_names_the_gaps() {
@@ -32,14 +31,14 @@ fn export_writes_a_zip_named_after_the_day_and_names_the_gaps() {
 fn backup_and_import_bring_everything_back() {
     let dir = TempDir::new().unwrap();
     let (mut session, day, take) = with_take(&dir);
-    set(&mut session, EntityKind::Take, take, "iso", json!(800));
+    set(&mut session, "take", take, "iso", json!(800));
     let path = session.backup().unwrap();
     let name = path.file_name().unwrap().to_str().unwrap().to_string();
     assert_eq!(name, "klappe-companion-backup-2026-12-03-2130.json");
     let saved = session.sheet().clone();
 
-    session.delete(EntityKind::Day, day).unwrap();
-    session.import(&name, ImportMode::Replace).unwrap();
+    session.delete("day", day).unwrap();
+    session.import(&name, "replace").unwrap();
 
     assert_eq!(session.sheet(), &saved);
     assert_eq!(open(&dir).sheet(), &saved);
@@ -57,7 +56,7 @@ fn an_import_of_another_schema_changes_nothing() {
             format!(r#"{{"schema": {schema}}}"#),
         )
         .unwrap();
-        assert!(session.import(file, ImportMode::Merge).is_err());
+        assert!(session.import(file, "merge").is_err());
     }
 
     assert_eq!(session.sheet(), &before);
@@ -69,9 +68,9 @@ fn an_import_of_garbage_or_a_missing_file_is_an_error() {
     let mut session = open(&dir);
     std::fs::write(dir.path().join("out/bad.json"), [0xff, 0xfe]).unwrap();
 
-    assert!(session.import("bad.json", ImportMode::Replace).is_err());
-    assert!(session.import("missing.json", ImportMode::Replace).is_err());
-    assert!(session.import("../x", ImportMode::Replace).is_err());
+    assert!(session.import("bad.json", "replace").is_err());
+    assert!(session.import("missing.json", "replace").is_err());
+    assert!(session.import("../x", "replace").is_err());
 }
 
 /// The device id stored beside the sheet.
@@ -119,7 +118,7 @@ fn replacing_keeps_the_device_id() {
     hand_over(&elsewhere, &other, &dir, "theirs.json");
     elsewhere.set_project("Anderswo").unwrap();
 
-    session.import("theirs.json", ImportMode::Replace).unwrap();
+    session.import("theirs.json", "replace").unwrap();
 
     assert_eq!(device_of(&dir), id);
     assert_ne!(device_of(&other), id);
@@ -135,20 +134,20 @@ fn two_devices_merge_each_into_the_other_and_hold_the_same_data() {
     // One day, made on A and handed to B; then takes and values apart, a splat each.
     let day_a = a.add_day("DT05").unwrap().id();
     hand_over(&a, &dir_a, &dir_b, "first.json");
-    b.import("first.json", ImportMode::Merge).unwrap();
+    b.import("first.json", "merge").unwrap();
     let day_b = day_a;
     let take_a = a.open_first(day_a, "12", "4", &json!({})).unwrap();
     let take_b = b.open_first(day_b, "12", "5", &json!({})).unwrap();
-    set(&mut a, EntityKind::Take, take_a, "iso", json!(800));
-    set(&mut b, EntityKind::Take, take_b, "fps", json!(25));
+    set(&mut a, "take", take_a, "iso", json!(800));
+    set(&mut b, "take", take_b, "fps", json!(25));
     let splat_a = a.add_splat(day_a).unwrap();
     let splat_b = b.add_splat(day_b).unwrap();
     a.set_project("Mythos").unwrap();
     hand_over(&a, &dir_a, &dir_b, "from-a.json");
     hand_over(&b, &dir_b, &dir_a, "from-b.json");
 
-    a.import("from-b.json", ImportMode::Merge).unwrap();
-    b.import("from-a.json", ImportMode::Merge).unwrap();
+    a.import("from-b.json", "merge").unwrap();
+    b.import("from-a.json", "merge").unwrap();
 
     assert_eq!(a.sheet(), b.sheet());
     assert_eq!(stored(&dir_a), stored(&dir_b));
@@ -167,11 +166,7 @@ fn two_devices_merge_each_into_the_other_and_hold_the_same_data() {
         .any(|i| i.id == splat_a && !i.missing.is_empty()));
     // And it is the same after a restart and a second merge.
     let before = stored(&dir_a);
-    assert!(a
-        .import("from-b.json", ImportMode::Merge)
-        .unwrap()
-        .off
-        .is_empty());
+    assert!(a.import("from-b.json", "merge").unwrap().off.is_empty());
     assert_eq!(stored(&dir_a), before);
     assert_eq!(open(&dir_a).sheet(), a.sheet());
 }
@@ -182,14 +177,14 @@ fn after_a_merge_the_next_edit_wins_over_what_was_merged() {
     let (mut a, mut b) = (open(&dir_a), open_bare(dir_b.path(), NOW));
     let day = a.add_day("DT05").unwrap().id();
     let take = a.open_first(day, "1", "1", &json!({})).unwrap();
-    set(&mut a, EntityKind::Take, take, "iso", json!(400));
+    set(&mut a, "take", take, "iso", json!(400));
     hand_over(&a, &dir_a, &dir_b, "from-a.json");
-    b.import("from-a.json", ImportMode::Merge).unwrap();
+    b.import("from-a.json", "merge").unwrap();
 
     // The clock of B does not matter: its edit goes above all it merged.
-    set(&mut b, EntityKind::Take, take, "iso", Json::Null);
+    set(&mut b, "take", take, "iso", Json::Null);
     hand_over(&b, &dir_b, &dir_a, "from-b.json");
-    a.import("from-b.json", ImportMode::Merge).unwrap();
+    a.import("from-b.json", "merge").unwrap();
 
     assert_eq!(a.take_view(take).unwrap().fields[0].value, None);
 }
@@ -201,11 +196,11 @@ fn a_merge_keeps_deleted_things_deleted_and_a_replace_does_not() {
     let backup = session.backup().unwrap();
     let name = backup.file_name().unwrap().to_str().unwrap().to_string();
 
-    session.delete(EntityKind::Day, day).unwrap();
-    session.import(&name, ImportMode::Merge).unwrap();
+    session.delete("day", day).unwrap();
+    session.import(&name, "merge").unwrap();
     assert!(session.day_list().is_empty());
 
-    session.import(&name, ImportMode::Replace).unwrap();
+    session.import(&name, "replace").unwrap();
     assert_eq!(session.day_list().len(), 1);
 }
 
@@ -215,9 +210,9 @@ fn an_import_names_the_fields_switched_off_by_a_key_clash() {
     // B gets A's project first: the key clash is within one project.
     let (mut a, mut b) = (open(&dir_a), open_bare(dir_b.path(), NOW));
     hand_over(&a, &dir_a, &dir_b, "base.json");
-    b.import("base.json", ImportMode::Merge).unwrap();
+    b.import("base.json", "merge").unwrap();
     let keyed = |session: &mut Session, label: &str| {
-        let field = session.add_field(Level::Take, label, Kind::Text).unwrap();
+        let field = session.add_field("take", label, "text").unwrap();
         session
             .patch_field(&field, &json!({"export_key": "notiz"}))
             .unwrap();
@@ -228,10 +223,10 @@ fn an_import_names_the_fields_switched_off_by_a_key_clash() {
     hand_over(&b, &dir_b, &dir_a, "from-b.json");
     hand_over(&a, &dir_a, &dir_b, "from-a.json");
 
-    let imported = a.import("from-b.json", ImportMode::Merge).unwrap();
-    let off_b = b.import("from-a.json", ImportMode::Merge).unwrap().off;
+    let imported = a.import("from-b.json", "merge").unwrap();
+    let off_b = b.import("from-a.json", "merge").unwrap().off;
 
-    let view = a.template_view(Level::Take);
+    let view = a.template_view("take").unwrap();
     let marked: Vec<_> = view.fields.iter().filter(|f| f.key_clash).collect();
     assert_eq!(marked.len(), 1);
     let off = marked[0].id.clone();
@@ -259,7 +254,7 @@ fn an_import_names_the_fields_switched_off_by_a_key_clash() {
 
 /// The label of the field of the clash that is not in `off`.
 fn labels_other(session: &Session, off: &[String]) -> String {
-    let view = session.template_view(Level::Take);
+    let view = session.template_view("take").unwrap();
     let other = view.fields.iter().find(|f| f.user && !off.contains(&f.id));
 
     other.map(|f| f.label.clone()).unwrap_or_default()
@@ -318,7 +313,7 @@ fn with_broken_twin() -> (TempDir, Session, &'static str, String) {
 
 #[test]
 fn an_import_keeps_the_unreadable_document_it_overwrites() {
-    for mode in [ImportMode::Merge, ImportMode::Replace] {
+    for mode in ["merge", "replace"] {
         let (dir, mut session, broken, doc) = with_broken_twin();
 
         session.import("in.json", mode).unwrap();

@@ -2,7 +2,6 @@
 
 use core::pin::Pin;
 
-use companion_services::vfx::{entity_kind, field_kind, level, step as step_of};
 use cxx_qt_lib::QString;
 
 use super::call::{uuid, Outcome};
@@ -90,9 +89,10 @@ impl Vfx {
         kind: &QString,
     ) -> QString {
         let id = self.change(|s| {
-            let kind = field_kind(&kind.to_string())?;
+            let (level, label, kind) =
+                (level_name.to_string(), label.to_string(), kind.to_string());
 
-            Ok(s.add_field(level(&level_name.to_string())?, &label.to_string(), kind)?)
+            Ok(s.add_field(&level, &label, &kind)?)
         });
 
         QString::from(id.unwrap_or_default().as_str())
@@ -153,9 +153,12 @@ impl Vfx {
         value_json: &QString,
     ) -> bool {
         self.alter(|s| {
-            let kind = entity_kind(&kind.to_string())?;
-
-            Ok(s.set_value(kind, uuid(id)?, &field.to_string(), json(value_json)?)?)
+            Ok(s.set_value(
+                &kind.to_string(),
+                uuid(id)?,
+                &field.to_string(),
+                json(value_json)?,
+            )?)
         })
     }
 
@@ -180,7 +183,7 @@ impl Vfx {
     }
 
     pub(super) fn move_field(self: Pin<&mut Self>, field_id: &QString, step: &QString) -> bool {
-        self.alter(|s| Ok(s.move_field(&field_id.to_string(), step_of(&step.to_string())?)?))
+        self.alter(|s| Ok(s.move_field(&field_id.to_string(), &step.to_string())?))
     }
 
     pub(super) fn set_project(self: Pin<&mut Self>, name: &QString) -> bool {

@@ -2,13 +2,14 @@
 
 use jiff::tz::Offset;
 use klappe_datenblatt::{
-    Added, Date, EntityKind, FieldEdit, FieldId, FilterEdit, Kind, LensEdit, Level, Now, Reg,
-    Settings, Sheet, ShotRef, Slate, SplatEdit, Stamp, Step, Time, TrashKind, Unit, VfxError,
+    Added, Date, EntityKind, FieldEdit, FieldId, FilterEdit, Kind, LensEdit, Now, Reg, Settings,
+    Sheet, ShotRef, Slate, SplatEdit, Stamp, Time, TrashKind, VfxError,
 };
 use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::klappe::SHOT_FIELD;
+use super::parse;
 use super::trash::{trashed, Removed};
 use crate::error::ServiceError;
 use crate::session::Session;
@@ -307,7 +308,8 @@ impl Session {
 
     /// Deletes the entity; a day takes its takes and splats along. What went to the trash,
     /// for "Rückgängig"; nothing for the answers of a setup, which are only emptied.
-    pub fn delete(&mut self, kind: EntityKind, id: Uuid) -> Result<Option<Removed>, ServiceError> {
+    pub fn delete(&mut self, kind: &str, id: Uuid) -> Result<Option<Removed>, ServiceError> {
+        let kind = parse::entity_kind(kind)?;
         self.edit(|sheet, now| Ok(sheet.remove(kind, id, now)?))?;
 
         Ok(trashed(kind).map(|kind| self.removed(kind, id.to_string())))
@@ -318,11 +320,12 @@ impl Session {
     /// also takes a time with its date and `now` (see `stamp`).
     pub fn set_value(
         &mut self,
-        kind: EntityKind,
+        kind: &str,
         id: Uuid,
         field: &str,
         value: Value,
     ) -> Result<(), ServiceError> {
+        let kind = parse::entity_kind(kind)?;
         let field = FieldId::new(field);
 
         self.edit(|sheet, now| {
@@ -336,7 +339,7 @@ impl Session {
     /// A lens with its details, saved in one step (QA Q2-06): `details` as for `patch_lens`
     /// (`focal_mm`, `optics`, `squeeze`), read before anything is made.
     pub fn make_lens(&mut self, name: &str, details: &Value) -> Result<Uuid, ServiceError> {
-        let edit = super::parse::lens_edit(details)?;
+        let edit = parse::lens_edit(details)?;
 
         self.edit(|sheet, now| {
             let id = sheet.add_lens(name, now);
@@ -351,7 +354,7 @@ impl Session {
 
     /// A lens edit as JSON: `name`, `focal_mm`, `optics`, `squeeze`; see `parse`.
     pub fn patch_lens(&mut self, lens: Uuid, edit: &Value) -> Result<(), ServiceError> {
-        self.edit_lens(lens, super::parse::lens_edit(edit)?)
+        self.edit_lens(lens, parse::lens_edit(edit)?)
     }
 
     pub fn add_filter(&mut self, name: &str) -> Result<Uuid, ServiceError> {
@@ -364,7 +367,7 @@ impl Session {
 
     /// A filter edit as JSON: `name`, `strengths` (a list of texts); see `parse`.
     pub fn patch_filter(&mut self, filter: Uuid, edit: &Value) -> Result<(), ServiceError> {
-        self.edit_filter(filter, super::parse::filter_edit(edit)?)
+        self.edit_filter(filter, parse::filter_edit(edit)?)
     }
 
     /// A field edit as JSON: `label`, `kind`, `unit`, `choices`, `enabled`, `required`,
@@ -376,17 +379,19 @@ impl Session {
             .template
             .field(&id)
             .ok_or_else(|| VfxError::UnknownField(field.to_string()))?;
-        let edit = super::parse::field_edit(edit, current)?;
+        let edit = parse::field_edit(edit, current)?;
 
         self.edit_field(field, edit)
     }
 
+    /// `level` and `kind` by name, see `parse::level` and `parse::field_kind`.
     pub fn add_field(
         &mut self,
-        level: Level,
+        level: &str,
         label: &str,
-        kind: Kind,
+        kind: &str,
     ) -> Result<String, ServiceError> {
+        let (level, kind) = (parse::level(level)?, parse::field_kind(kind)?);
         let id = self.edit(|sheet, now| Ok(sheet.add_field(level, label, kind, now)?))?;
 
         Ok(id.0)
@@ -399,8 +404,8 @@ impl Session {
     }
 
     /// Moves a field one place up or down among the fields of its level.
-    pub fn move_field(&mut self, field: &str, step: Step) -> Result<(), ServiceError> {
-        let field = FieldId::new(field);
+    pub fn move_field(&mut self, field: &str, step: &str) -> Result<(), ServiceError> {
+        let (field, step) = (FieldId::new(field), parse::step(step)?);
 
         self.edit(|sheet, now| Ok(sheet.move_field(&field, step, now)?))
     }
@@ -430,12 +435,7 @@ impl Session {
             scan_gap_h,
             day_start: clock(day_start)?,
             day_end: clock(day_end)?,
-            focus_unit: serde_json::from_value::<Unit>(json!(focus_unit)).map_err(|_| {
-                ServiceError::Unknown {
-                    what: "unit",
-                    name: focus_unit.to_string(),
-                }
-            })?,
+            focus_unit: parse::unit(focus_unit)?,
         };
         settings.validate()?;
 

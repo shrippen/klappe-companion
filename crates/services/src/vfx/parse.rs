@@ -4,7 +4,7 @@
 use super::transfer::ImportMode;
 use klappe_datenblatt::{
     ChoiceOption, EntityKind, Field, FieldEdit, FieldId, FilterEdit, Kind, Label, LensEdit, Level,
-    Optics, Step, TrashKind,
+    Optics, Step, TrashKind, Unit,
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
@@ -43,6 +43,11 @@ pub fn step(name: &str) -> Result<Step, ServiceError> {
             name: other.to_string(),
         }),
     }
+}
+
+/// `m`, `ft`.
+pub fn unit(name: &str) -> Result<Unit, ServiceError> {
+    named("unit", name)
 }
 
 /// `replace`, `merge`.
@@ -95,6 +100,19 @@ fn flag(map: &Map<String, Value>, key: &str) -> Result<Option<bool>, ServiceErro
     value.as_bool().map(Some).ok_or_else(|| bad(key))
 }
 
+/// A list of texts (strengths, choices, suggestions); `None` when the part is not sent.
+fn texts(map: &Map<String, Value>, key: &str) -> Result<Option<Vec<String>>, ServiceError> {
+    let Some(list) = map.get(key) else {
+        return Ok(None);
+    };
+
+    let list = list.as_array().ok_or_else(|| bad(key))?;
+    list.iter()
+        .map(|s| s.as_str().map(str::to_string).ok_or_else(|| bad(key)))
+        .collect::<Result<_, _>>()
+        .map(Some)
+}
+
 /// A number, or null for "none"; `None` when the part is not sent.
 fn number(map: &Map<String, Value>, key: &str) -> Result<Option<Option<f64>>, ServiceError> {
     let Some(value) = map.get(key) else {
@@ -131,24 +149,10 @@ pub(super) fn lens_edit(json: &Value) -> Result<LensEdit, ServiceError> {
 /// A filter edit: `name`, `strengths` (a list of texts). Parts not sent stay.
 pub(super) fn filter_edit(json: &Value) -> Result<FilterEdit, ServiceError> {
     let map = edit_object(json, &["name", "strengths"])?;
-    let strengths = match map.get("strengths") {
-        None => None,
-        Some(list) => Some(
-            list.as_array()
-                .ok_or_else(|| bad("strengths"))?
-                .iter()
-                .map(|s| {
-                    s.as_str()
-                        .map(str::to_string)
-                        .ok_or_else(|| bad("strengths"))
-                })
-                .collect::<Result<_, _>>()?,
-        ),
-    };
 
     Ok(FilterEdit {
         name: text(&map, "name")?,
-        strengths,
+        strengths: texts(&map, "strengths")?,
     })
 }
 
@@ -201,13 +205,8 @@ fn kind_of(map: &Map<String, Value>, current: &Field) -> Result<Option<Kind>, Se
         (None, Kind::Number { unit }) => unit.clone(),
         _ => None,
     };
-    let choices = match (map.get("choices"), &current.kind) {
-        (Some(list), _) => list
-            .as_array()
-            .ok_or_else(|| bad("choices"))?
-            .iter()
-            .map(|c| c.as_str().map(str::to_string).ok_or_else(|| bad("choices")))
-            .collect::<Result<_, _>>()?,
+    let choices = match (texts(map, "choices")?, &current.kind) {
+        (Some(list), _) => list,
         (None, Kind::Choice { options }) => options.iter().map(|o| o.value.clone()).collect(),
         _ => Vec::new(),
     };
@@ -236,23 +235,6 @@ fn order(map: &Map<String, Value>) -> Result<Option<u32>, ServiceError> {
     }
 }
 
-/// The preset values as a list of texts; `None` when the part is not sent.
-fn suggestions(map: &Map<String, Value>) -> Result<Option<Vec<String>>, ServiceError> {
-    let Some(list) = map.get("suggestions") else {
-        return Ok(None);
-    };
-
-    let list = list.as_array().ok_or_else(|| bad("suggestions"))?;
-    list.iter()
-        .map(|s| {
-            s.as_str()
-                .map(str::to_string)
-                .ok_or_else(|| bad("suggestions"))
-        })
-        .collect::<Result<_, _>>()
-        .map(Some)
-}
-
 /// A field edit: `label`, `kind`, `unit`, `choices`, `enabled`, `required`, `carry`,
 /// `condition` (a field id or null), `export_key`, `order`, `suggestions` (a list of texts). Parts not sent stay.
 pub(super) fn field_edit(json: &Value, current: &Field) -> Result<FieldEdit, ServiceError> {
@@ -279,6 +261,6 @@ pub(super) fn field_edit(json: &Value, current: &Field) -> Result<FieldEdit, Ser
         condition: condition(&map)?,
         export_key: text(&map, "export_key")?,
         order: order(&map)?,
-        suggestions: suggestions(&map)?,
+        suggestions: texts(&map, "suggestions")?,
     })
 }
