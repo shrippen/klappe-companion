@@ -28,7 +28,7 @@ TestCase {
         Vfx.takeViewJson = JSON.stringify({
             id: "t1", day_id: "day-1", slate: { picture: "12", setup: "3", take: 1, label: "12/3 T1" },
             time: "2026-12-03T10:00:00+01:00", previous: null, next: "t2", last: "t3", setup_id: "s1",
-            fields: [], setup_fields: [], shot: null, splat: null, incomplete: false, warnings: []
+            fields: [], setup_fields: [], shot: null, splat: null, incomplete: false, changed_count: 0, warnings: []
         })
     }
 

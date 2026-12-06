@@ -103,7 +103,15 @@ QtObject {
     property string dayFieldsJson: "[]"
     function dayFields(id) { return dayFieldsJson }
     function openView(day) { return "null" }
-    function settingsView() { return "null" }
+    // The settings of SettingsPage; the first day's names set, and whether the session takes them.
+    property string settingsViewJson: "null"
+    function settingsView() { return settingsViewJson }
+    property var firstDaySet: []
+    property bool firstDayTaken: true
+    function setFirstDay(name) {
+        firstDaySet = firstDaySet.concat([name])
+        return firstDayTaken
+    }
     function numberText(number) {
         const text = String(number)
         return JSON.stringify(vfx.current.code === "de" ? text.replace(".", ",") : text)
@@ -180,8 +188,15 @@ QtObject {
     property string shotSetFor: ""
     // The answers the last new take was made with, as the page sent them.
     property var madeWith: null
+    // The rows of the first-take sheet, and for each field id the row the session gives with a
+    // value not yet saved (`setupRow`); "null" for none.
+    property var setupFields: []
+    property var setupRows: ({})
     function firstSetupView(day) {
-        return JSON.stringify({ take_id: null, picture: "", proposed: "1", fields: [], lens: null })
+        return JSON.stringify({ take_id: null, picture: "", proposed: "1", fields: vfx.setupFields, lens: null })
+    }
+    function setupRow(day, field, json) {
+        return field in vfx.setupRows ? JSON.stringify(vfx.setupRows[field]) : "null"
     }
     function setupProposal(day, picture) { return JSON.stringify("1") }
     function dayProposal() { return JSON.stringify("DT06") }

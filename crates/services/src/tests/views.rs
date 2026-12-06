@@ -664,3 +664,49 @@ fn an_unset_check_box_reads_no_in_the_list() {
 
     assert_eq!(rows[1].changes, "Stativ Nein");
 }
+
+#[test]
+fn the_take_view_counts_a_changed_pair_once() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, _, second) = filled(&dir);
+    set(&mut session, "take", second, "aperture", json!(4));
+    set(&mut session, "take", second, "focus_start", json!(3));
+    set(&mut session, "take", second, "focus_end", json!(5));
+
+    assert_eq!(session.take_view(second).unwrap().changed_count, 2);
+}
+
+/// AUDIT.md 7: the take page shows a time as the session writes it, "21:30", empty without one.
+#[test]
+fn a_time_field_of_the_take_page_carries_its_clock() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, _, second) = filled(&dir);
+    let id = session.add_field("take", "Ende", "time").unwrap();
+    let shown = |s: &Session| {
+        let view = s.take_view(second).unwrap();
+
+        row(&view.fields, &id).shown.clone()
+    };
+
+    assert_eq!(shown(&session), None);
+    set(
+        &mut session,
+        "take",
+        second,
+        &id,
+        json!("2026-12-03T21:30:00+01:00"),
+    );
+    assert_eq!(shown(&session), Some("21:30".to_string()));
+}
+
+#[test]
+fn a_setup_row_with_now_holds_the_stamp_and_shows_its_clock() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, _) = with_take(&dir);
+    let field = session.add_field("new_setup", "Zeit", "time").unwrap();
+
+    let row = session.setup_row(day, &field, &json!("now")).unwrap();
+
+    assert_eq!(row.value, Some(json!("2026-12-03T21:30:00+01:00")));
+    assert_eq!(row.shown.as_deref(), Some("21:30"));
+}

@@ -126,8 +126,9 @@ impl Session {
                 .sheet()
                 .filter_any(used.filter)
                 .map(|f| f.spec.v.name.as_str());
+            let text = self.filter_text(used);
 
-            json!({"filter": used.filter, "strength": used.strength, "name": name})
+            json!({"filter": used.filter, "strength": used.strength, "name": name, "text": text})
         };
 
         list.iter().map(named).collect()
@@ -194,14 +195,16 @@ impl Session {
         }
     }
 
-    /// The text of a shutter as written in the language; `None` for any other field.
+    /// The text of a shutter or a time as written in the language; `None` for any other field
+    /// and for a time not set.
     fn shown_text(&self, field: &Field, values: &Values) -> Option<String> {
-        if field.kind != Kind::Text || !field.has_decimals() {
-            return None;
-        }
+        let value = self.sheet().read(field, values)?;
 
-        match self.sheet().read(field, values) {
-            Some(CoreValue::Text(t)) => Some(self.decimal(field, t)),
+        match (&field.kind, value) {
+            (Kind::Time, _) => Some(self.value_text(field, Some(value))),
+            (Kind::Text, CoreValue::Text(t)) if field.has_decimals() => {
+                Some(self.decimal(field, t))
+            }
             _ => None,
         }
     }

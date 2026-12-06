@@ -129,3 +129,57 @@ fn a_splat_new_since_the_take_before_is_marked_changed() {
     assert!(row.changed);
     assert!(!before.changed);
 }
+
+/// AUDIT.md 1: "Alle Takes" names a scan new since the take before, as the take page counts it.
+#[test]
+fn a_take_row_names_a_scan_new_since_the_take_before() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let day = session.add_day("DT05").unwrap().id();
+    let first = session.open_first(day, "12", "4", &json!({})).unwrap();
+    session.add_splat(day).unwrap();
+    let second = session.next_take(first).unwrap();
+    session.set_take_splat(second, None).unwrap();
+    let third = session.next_take(second).unwrap();
+    let splat = session.add_splat(day).unwrap();
+    session.set_take_splat(third, Some(splat)).unwrap();
+
+    let rows = session.day_view(day).unwrap().takes;
+
+    assert_eq!(rows[1].changes, "");
+    assert_eq!(rows[2].changes, "Scan S2");
+}
+
+#[test]
+fn a_deleted_scan_is_no_change() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let day = session.add_day("DT05").unwrap().id();
+    let first = session.open_first(day, "12", "4", &json!({})).unwrap();
+    let second = session.next_take(first).unwrap();
+    let splat = session.add_splat(day).unwrap();
+    session.set_take_splat(second, Some(splat)).unwrap();
+
+    session.delete("splat", splat).unwrap();
+
+    assert_eq!(session.take_view(second).unwrap().changed_count, 0);
+    assert_eq!(session.day_view(day).unwrap().takes[1].changes, "");
+}
+
+#[test]
+fn the_take_view_counts_a_new_scan_as_one_change() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let day = session.add_day("DT05").unwrap().id();
+    let first = session.open_first(day, "12", "4", &json!({})).unwrap();
+    session.add_splat(day).unwrap();
+    let second = session.next_take(first).unwrap();
+    session.set_take_splat(second, None).unwrap();
+    let third = session.next_take(second).unwrap();
+    let splat = session.add_splat(day).unwrap();
+    session.set_take_splat(third, Some(splat)).unwrap();
+
+    assert_eq!(session.take_view(first).unwrap().changed_count, 0);
+    assert_eq!(session.take_view(second).unwrap().changed_count, 0);
+    assert_eq!(session.take_view(third).unwrap().changed_count, 1);
+}

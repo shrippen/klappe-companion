@@ -633,7 +633,7 @@ dependencies = [
 [[package]]
 name = "klappe-datenblatt"
 version = "0.0.1"
-source = "git+https://github.com/shrippen/klappe.git?rev=32aaea89398e9bed6d0400b6d7dc930c5c8e9e64#32aaea89398e9bed6d0400b6d7dc930c5c8e9e64"
+source = "git+https://github.com/shrippen/klappe.git?rev=2c2f52bd5916ba27319f7a81f8aaa03406d9274a#2c2f52bd5916ba27319f7a81f8aaa03406d9274a"
 dependencies = [
  "jiff 0.2.46",
  "klappe-zip",
@@ -647,12 +647,12 @@ dependencies = [
 [[package]]
 name = "klappe-imagehead"
 version = "0.0.1"
-source = "git+https://github.com/shrippen/klappe.git?rev=32aaea89398e9bed6d0400b6d7dc930c5c8e9e64#32aaea89398e9bed6d0400b6d7dc930c5c8e9e64"
+source = "git+https://github.com/shrippen/klappe.git?rev=2c2f52bd5916ba27319f7a81f8aaa03406d9274a#2c2f52bd5916ba27319f7a81f8aaa03406d9274a"
 
 [[package]]
 name = "klappe-model"
 version = "0.0.1"
-source = "git+https://github.com/shrippen/klappe.git?rev=32aaea89398e9bed6d0400b6d7dc930c5c8e9e64#32aaea89398e9bed6d0400b6d7dc930c5c8e9e64"
+source = "git+https://github.com/shrippen/klappe.git?rev=2c2f52bd5916ba27319f7a81f8aaa03406d9274a#2c2f52bd5916ba27319f7a81f8aaa03406d9274a"
 dependencies = [
  "serde",
 ]
@@ -660,12 +660,14 @@ dependencies = [
 [[package]]
 name = "klappe-store"
 version = "0.0.1"
-source = "git+https://github.com/shrippen/klappe.git?rev=32aaea89398e9bed6d0400b6d7dc930c5c8e9e64#32aaea89398e9bed6d0400b6d7dc930c5c8e9e64"
+source = "git+https://github.com/shrippen/klappe.git?rev=2c2f52bd5916ba27319f7a81f8aaa03406d9274a#2c2f52bd5916ba27319f7a81f8aaa03406d9274a"
 dependencies = [
+ "jiff 0.2.46",
  "klappe-imagehead",
  "klappe-model",
  "serde",
  "serde_json",
+ "serde_norway",
  "thiserror 2.0.21",
  "toml",
  "trash",
@@ -674,7 +676,7 @@ dependencies = [
 [[package]]
 name = "klappe-zip"
 version = "0.0.1"
-source = "git+https://github.com/shrippen/klappe.git?rev=32aaea89398e9bed6d0400b6d7dc930c5c8e9e64#32aaea89398e9bed6d0400b6d7dc930c5c8e9e64"
+source = "git+https://github.com/shrippen/klappe.git?rev=2c2f52bd5916ba27319f7a81f8aaa03406d9274a#2c2f52bd5916ba27319f7a81f8aaa03406d9274a"
 
 [[package]]
 name = "lazy_static"

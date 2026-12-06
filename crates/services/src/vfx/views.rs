@@ -1,6 +1,6 @@
 //! What the pages get: plain data with the texts resolved, serialized to JSON by the
 //! bridge. Values are plain JSON: bool, text, number, choice value, lens id, filters as a list of
-//! `{filter, strength, name}`, ISO time.
+//! `{filter, strength, name, text}`, ISO time.
 
 use klappe_datenblatt::{EntityKind, Level};
 use serde::Serialize;
@@ -91,7 +91,8 @@ pub struct FieldRow {
     pub required: bool,
     /// Preset values, shown as chips above the keyboard while the field is typed in (LF-46).
     pub suggestions: Vec<SuggestionView>,
-    /// The value as written in the language (decimal sign), for a text with numbers (shutter).
+    /// The value as written for the page: in the language for a text with numbers (shutter,
+    /// decimal sign), the clock for a time (`21:30`).
     pub shown: Option<String>,
     /// The field shown in the same row (focus from, to; LF-14); it has no row of its own.
     pub pair: Option<Box<FieldRow>>,
@@ -158,6 +159,9 @@ pub struct TakeView {
     /// The scan (splat) the take belongs to (LF-17), a choice; none when the day has no splat.
     pub splat: Option<FieldRow>,
     pub incomplete: bool,
+    /// How many fields (a pair once) and whether the scan changed against the previous
+    /// take (LF-12); 0 for the first take of a day.
+    pub changed_count: usize,
     /// Light warning (LF-32) and slate warning (LF-16), as texts.
     pub warnings: Vec<String>,
 }
@@ -279,6 +283,9 @@ pub struct SettingsView {
     pub day_end: String,
     /// `m` or `ft`, the unit of new focus input.
     pub focus_unit: String,
+    /// The name of the first shooting day, and the names offered for it.
+    pub first_day: String,
+    pub day_presets: Vec<String>,
     /// The languages to choose from.
     pub languages: Vec<OptionView>,
 }

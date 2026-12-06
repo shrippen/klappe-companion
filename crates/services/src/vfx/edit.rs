@@ -63,7 +63,7 @@ fn clock(text: &str) -> Result<Time, ServiceError> {
 }
 
 /// A page's value for a field; a time field also takes a time with its date and `now` (see `stamp`).
-fn time_value(
+pub(super) fn time_value(
     sheet: &Sheet,
     kind: EntityKind,
     id: Uuid,
@@ -500,6 +500,25 @@ impl Session {
         self.edit(|sheet, now| Ok(sheet.rename(name, now)?))
     }
 
+    /// The name of the project's first shooting day (`DT01`, `Tag 01`, …); it must end in a
+    /// number, so the next days count on. A project setting: every device offers the same name,
+    /// and days of one name are joined.
+    pub fn set_first_day(&mut self, name: &str) -> Result<(), ServiceError> {
+        let settings = Settings {
+            first_day: name.trim().to_string(),
+            ..self.sheet().settings.v.clone()
+        };
+        settings.validate()?;
+
+        self.edit(|sheet, now| {
+            if sheet.settings.v != settings {
+                sheet.settings = Reg::new(settings, now.mark);
+            }
+
+            Ok(())
+        })
+    }
+
     /// LF-32: the span in hours and the daylight window as `HH:MM`; LF-14: the unit of new
     /// focus input, `m` or `ft`.
     pub fn set_settings(
@@ -514,6 +533,7 @@ impl Session {
             day_start: clock(day_start)?,
             day_end: clock(day_end)?,
             focus_unit: parse::unit(focus_unit)?,
+            first_day: self.sheet().settings.v.first_day.clone(),
         };
         settings.validate()?;
 

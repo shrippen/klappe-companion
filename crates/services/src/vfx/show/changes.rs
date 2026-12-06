@@ -1,9 +1,11 @@
-//! What a take changed against the previous one, as one line for the list of takes (LF-12).
+//! What a take changed against the previous one: the count of the take page and one line for
+//! the list of takes (LF-12).
 
-use klappe_datenblatt::{Distance, Field, FilterUse, Kind, Reach, Value as CoreValue};
+use klappe_datenblatt::{Distance, Field, FieldId, FilterUse, Kind, Reach, Value as CoreValue};
 use uuid::Uuid;
 
-use super::UNIT_FIRST_END;
+use super::day::splat_name;
+use super::{NO_SPLAT_KEY, SPLAT_LABEL_KEY, UNIT_FIRST_END};
 use crate::error::ServiceError;
 use crate::session::Session;
 
@@ -22,13 +24,23 @@ const NO_KEY: &str = "ui.no";
 const NO_FILTERS_KEY: &str = "ui.filter.no_filters";
 const LIST_SEPARATOR: &str = ", ";
 
+/// What a take changed against the one before: the count the take page shows and the text
+/// of the list of takes, from one pass.
+pub(super) struct TakeChanges {
+    pub(super) count: usize,
+    pub(super) text: String,
+}
+
 impl Session {
     /// The changed fields of a take the take page shows, with their new values, in template
-    /// order; empty for the first take of a day or when nothing changed.
-    pub(super) fn changes_text(&self, take: Uuid) -> Result<String, ServiceError> {
+    /// order, then a new scan; empty for the first take of a day or when nothing changed. A
+    /// pair (focus from, to) counts once.
+    pub(super) fn take_changes(&self, take: Uuid) -> Result<TakeChanges, ServiceError> {
         let sheet = self.sheet();
-        let values = &sheet.take(take)?.values;
+        let record = sheet.take(take)?;
+        let values = &record.values;
         let mut parts = Vec::new();
+        let mut groups: Vec<FieldId> = Vec::new();
 
         for id in sheet.changed_fields(take)? {
             let Some(field) = sheet.template.field(&id) else {
@@ -42,9 +54,38 @@ impl Session {
             let value = self.value_text(field, sheet.read(field, values));
 
             parts.push(format!("{name}{NAME_SEPARATOR}{value}"));
+            let group = self.pair_start(field).unwrap_or(id);
+            if !groups.contains(&group) {
+                groups.push(group);
+            }
         }
 
-        Ok(parts.join(FIELD_SEPARATOR))
+        let mut count = groups.len();
+        if sheet.splat_changed(take)? {
+            let held = sheet
+                .take_splat(record)
+                .map_or_else(|| self.text(NO_SPLAT_KEY).to_string(), splat_name);
+            let name = self.text(SPLAT_LABEL_KEY);
+
+            parts.push(format!("{name}{NAME_SEPARATOR}{held}"));
+            count += 1;
+        }
+
+        Ok(TakeChanges {
+            count,
+            text: parts.join(FIELD_SEPARATOR),
+        })
+    }
+
+    /// The first half of the pair a field is the second half of.
+    fn pair_start(&self, end: &Field) -> Option<FieldId> {
+        let template = &self.sheet().template;
+
+        template
+            .active(end.level)
+            .into_iter()
+            .find(|f| template.pair_of(f).is_some_and(|e| e.id == end.id))
+            .map(|f| f.id.clone())
     }
 
     fn short_or_label(&self, field: &Field) -> String {
@@ -53,7 +94,7 @@ impl Session {
     }
 
     /// A value as a short text in the language: `4`, `f/4`, `3 m`, `Ja`, `21:30`, `ND 0.9`.
-    fn value_text(&self, field: &Field, value: Option<&CoreValue>) -> String {
+    pub(super) fn value_text(&self, field: &Field, value: Option<&CoreValue>) -> String {
         // An unset check box shows as not ticked on the take page (○), so "Nein" here too.
         let Some(value) = value else {
             if field.kind == Kind::Check {
@@ -92,21 +133,23 @@ impl Session {
         if list.is_empty() {
             return self.text(NO_FILTERS_KEY).to_string();
         }
-        let named = |used: &FilterUse| {
-            let name = self
-                .sheet()
-                .filter_any(used.filter)
-                .map_or(EMPTY_SIGN, |f| f.spec.v.name.as_str());
-            match &used.strength {
-                Some(strength) => format!("{name} {strength}"),
-                None => name.to_string(),
-            }
-        };
-
         list.iter()
-            .map(named)
+            .map(|used| self.filter_text(used))
             .collect::<Vec<_>>()
             .join(LIST_SEPARATOR)
+    }
+
+    /// One filter with its strength: "ND 0.9", "Pol".
+    pub(super) fn filter_text(&self, used: &FilterUse) -> String {
+        let name = self
+            .sheet()
+            .filter_any(used.filter)
+            .map_or(EMPTY_SIGN, |f| f.spec.v.name.as_str());
+
+        match &used.strength {
+            Some(strength) => format!("{name} {strength}"),
+            None => name.to_string(),
+        }
     }
 
     /// `3 m`, `2,4 ft` or `∞`, the unit as the take page names it.

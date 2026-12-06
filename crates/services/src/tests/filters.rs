@@ -201,3 +201,37 @@ fn a_take_row_shows_the_filters_with_strengths() {
     assert_eq!(rows[1].changes, "Filter ND 0.9, Pol");
     assert_eq!(rows[2].changes, "Filter Keine Filter");
 }
+
+/// AUDIT.md 7: the take page shows each filter as the session names it, as the list does.
+#[test]
+fn a_filter_of_the_take_page_carries_its_text() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+    let value = json!([
+        use_of(&session, "ND", Some("0.9")),
+        use_of(&session, "Pol", None)
+    ]);
+    set(&mut session, "take", take, "filter", value);
+
+    let view = session.take_view(take).unwrap();
+    let row = view.fields.iter().find(|f| f.id == "filter").unwrap();
+    let value = row.value.as_ref().unwrap();
+
+    assert_eq!(value[0]["text"], json!("ND 0.9"));
+    assert_eq!(value[1]["text"], json!("Pol"));
+}
+
+#[test]
+fn a_setup_row_with_a_filter_value_names_the_filter() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, _) = with_take(&dir);
+    let field = session.add_field("new_setup", "Vorsatz", "filter").unwrap();
+    let value = json!([use_of(&session, "ND", Some("0.6"))]);
+
+    let row = session.setup_row(day, &field, &value).unwrap();
+
+    let first = &row.value.unwrap()[0];
+    assert_eq!(first["name"], json!("ND"));
+    assert_eq!(first["strength"], json!("0.6"));
+    assert_eq!(first["text"], json!("ND 0.6"));
+}

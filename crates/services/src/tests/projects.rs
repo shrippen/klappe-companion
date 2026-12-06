@@ -469,11 +469,48 @@ fn a_failing_prefs_write_does_not_stop_opening_a_project_or_day() {
 fn a_new_day_is_offered_the_next_name() {
     let dir = TempDir::new().unwrap();
     let mut session = open(&dir);
-    assert_eq!(session.day_proposal(), "DT01", "the catalogue's first name");
+    assert_eq!(session.day_proposal(), "DT01", "the default first name");
 
     session.add_day("DT05").unwrap();
 
     assert_eq!(session.day_proposal(), "DT06");
+}
+
+#[test]
+fn the_project_names_its_first_day() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let view = session.settings_view();
+    assert_eq!(view.first_day, "DT01");
+    assert!(view.day_presets.contains(&"Tag 01".to_string()));
+
+    session.set_first_day(" Tag 01 ").unwrap();
+    assert_eq!(session.settings_view().first_day, "Tag 01");
+    assert_eq!(session.day_proposal(), "Tag 01");
+
+    session.add_day("Tag 01").unwrap();
+    assert_eq!(session.day_proposal(), "Tag 02");
+}
+
+#[test]
+fn a_first_day_without_a_number_is_refused() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+
+    assert!(session.set_first_day("Tag").is_err());
+    assert!(session.set_first_day("").is_err());
+    assert_eq!(session.settings_view().first_day, "DT01");
+}
+
+#[test]
+fn other_settings_keep_the_first_day() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    session.set_first_day("SD01").unwrap();
+
+    session.set_settings(2.0, "07:00", "19:00", "m").unwrap();
+
+    assert_eq!(session.settings_view().first_day, "SD01");
 }
 
 #[test]
