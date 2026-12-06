@@ -135,7 +135,14 @@ QtObject {
     property var mediaCalled: []
     function attachMedia(ownerId, kind, file) {
         vfx.mediaCalled = ["attach", ownerId, kind, file]
-        return ""
+        return "media-1"
+    }
+    // The last photo made ready, [file, meta]; false makes it fail.
+    property var photoPrepared: []
+    property bool photoOk: true
+    function preparePhoto(file, meta) {
+        vfx.photoPrepared = [file, meta]
+        return vfx.photoOk
     }
     function removeMedia(id) {
         vfx.mediaCalled = ["remove", id]

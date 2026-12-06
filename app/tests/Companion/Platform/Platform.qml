@@ -22,6 +22,16 @@ QtObject {
     signal secretRead(string key, int status, string secret)
     signal secretWritten(string key, int status)
 
+    // The last file opened, [path, mime], and whether an app was found for it.
+    property var opened: []
+    property bool openable: true
+    function open(path, mime) {
+        platform.opened = [path, mime]
+        return platform.openable
+    }
+    // The last file copied in (the desktop's photo picker).
+    function copyIn(url) { return "import-1.json" }
+
     function certificates() { return "PEM" }
 
     function readSecret(key) {
