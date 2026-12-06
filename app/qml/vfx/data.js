@@ -8,6 +8,8 @@ var SAVE_DELAY_MS = 500
 // ∞ of a distance: as the bridge takes it, and as shown and typed.
 var INFINITE = "inf"
 var INFINITE_SIGN = "∞"
+// Before a warning that is no gap: "! Die Klappe kommt im Drehtag doppelt vor".
+var WARN_SIGN = "! "
 var CLOCK_FROM = 11
 var CLOCK_TO = 16
 var CLOCK_PATTERN = /^([01]?\d|2[0-3]):[0-5]\d$/

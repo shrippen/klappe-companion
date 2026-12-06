@@ -50,7 +50,7 @@ VfxPage {
     ConfirmDialog {
         id: removal
 
-        question: Texts.t("ui.project.delete_ask")
+        question: Data.fill(Texts.t("ui.project.delete_ask"), [page.project ? page.project.name : ""])
         onAccepted: Vfx.removeProject(page.projectId)
     }
 

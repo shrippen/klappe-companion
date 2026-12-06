@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import Kante
-import "data.js" as Data
 import "../shell"
 
 // A text: label above, the field in a tile. Saved while typing (at most 0.5 s after the last
@@ -18,10 +17,8 @@ CutButton {
     readonly property string shown: row.shown ?? value
     readonly property bool focused: field.activeFocus
 
-    // Who the value is for, as the field's list names it, and who it was when the person
-    // began to type: a tap on another splat or take must not move typed text.
+    // Who the value is for, as the field's list names it.
     property string owner: ""
-    property string editOwner: ""
 
     signal commit(var value, string owner)
 
@@ -29,9 +26,7 @@ CutButton {
     property bool live: true
 
     function save() {
-        saveTimer.stop()
-        const owner = cell.editOwner !== "" ? cell.editOwner : cell.owner
-        cell.editOwner = ""
+        const owner = typing.settle()
         if (field.text !== cell.shown) {
             cell.commit(field.text, owner)
         }
@@ -80,12 +75,7 @@ CutButton {
                 restoreMode: Binding.RestoreNone
             }
             onTextEdited: {
-                if (cell.editOwner === "") {
-                    cell.editOwner = cell.owner
-                }
-                if (cell.live) {
-                    saveTimer.restart()
-                }
+                typing.typed()
             }
             onEditingFinished: cell.save()
             onAccepted: {
@@ -94,10 +84,11 @@ CutButton {
             }
         }
     }
-    Timer {
-        id: saveTimer
+    SaveWhileTyping {
+        id: typing
 
-        interval: Data.SAVE_DELAY_MS
-        onTriggered: cell.save()
+        owner: cell.owner
+        live: cell.live
+        onDue: cell.save()
     }
 }

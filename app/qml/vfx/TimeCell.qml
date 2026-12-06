@@ -18,9 +18,8 @@ CutButton {
     property bool big: false
     // "2026-12-03": the date shown while there is no time, from the services.
     readonly property string defaultDate: row.default_date ?? ""
-    // Who the value is for, and who it was when the person began to type.
+    // Who the value is for.
     property string owner: ""
-    property string editOwner: ""
     // The date the person stepped to while there is no time to carry it.
     property string picked: ""
     readonly property string value: Data.clock(row.value)
@@ -29,9 +28,7 @@ CutButton {
     signal commit(var value, string owner)
 
     function save() {
-        saveTimer.stop()
-        const owner = cell.editOwner !== "" ? cell.editOwner : cell.owner
-        cell.editOwner = ""
+        const owner = typing.settle()
         const text = Data.padClock(field.text.trim())
         field.invalid = text !== "" && !Data.validClock(text)
         if (field.invalid || text === cell.value) {
@@ -137,10 +134,7 @@ CutButton {
                     restoreMode: Binding.RestoreNone
                 }
                 onTextEdited: {
-                    if (cell.editOwner === "") {
-                        cell.editOwner = cell.owner
-                    }
-                    saveTimer.restart()
+                    typing.typed()
                 }
                 onEditingFinished: cell.save()
             }
@@ -153,10 +147,10 @@ CutButton {
             }
         }
     }
-    Timer {
-        id: saveTimer
+    SaveWhileTyping {
+        id: typing
 
-        interval: Data.SAVE_DELAY_MS
-        onTriggered: cell.save()
+        owner: cell.owner
+        onDue: cell.save()
     }
 }

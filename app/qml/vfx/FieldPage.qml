@@ -32,7 +32,7 @@ VfxPage {
     ConfirmDialog {
         id: removal
 
-        question: Texts.t("ui.field.delete_ask")
+        question: Data.fill(Texts.t("ui.field.delete_ask"), [page.view ? page.view.label : ""])
         onAccepted: {
             page.leave()
             Vfx.removeField(page.fieldId)
