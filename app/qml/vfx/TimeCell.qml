@@ -22,7 +22,7 @@ CutButton {
     property string owner: ""
     // The date the person stepped to while there is no time to carry it.
     property string picked: ""
-    readonly property string value: Data.clock(row.value)
+    readonly property string value: row.shown ?? ""
     readonly property string date: row.value ? Data.dateOf(row.value) : (picked !== "" ? picked : defaultDate)
 
     signal commit(var value, string owner)

@@ -69,7 +69,7 @@ ColumnLayout {
 
                 required property var modelData
                 required property int index
-                readonly property string shown: modelData.name + (modelData.strength !== null ? " " + modelData.strength : "")
+                readonly property string shown: modelData.text
 
                 implicitHeight: KanteStyle.unit(48)
                 implicitWidth: usedLabel.implicitWidth + KanteStyle.unit(28)
