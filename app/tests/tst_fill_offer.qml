@@ -34,7 +34,7 @@ TestCase {
 
     function cleanup() {
         Vfx.takeViewJson = "null"
-        Vfx.templates = {}
+        Shell.templates = {}
     }
 
     function makePane() {
@@ -53,7 +53,7 @@ TestCase {
 
     function test_two_takes_behind_the_gap_are_offered_and_filled() {
         Vfx.followers = 2
-        Vfx.templates = { "ui.take.fill_offer": "Auch in die folgenden Takes eintragen? (%1)" }
+        Shell.templates = { "ui.take.fill_offer": "Auch in die folgenden Takes eintragen? (%1)" }
         const pane = makePane()
 
         pane.offerFill("fps", "t1")

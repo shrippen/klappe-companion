@@ -19,7 +19,7 @@ TestCase {
     }
 
     function init() {
-        Vfx.templates = {
+        Shell.templates = {
             "ui.name.taken": "„%1“ gibt es schon.",
             "ui.join.size": "Tage %1, Takes %2",
             "ui.join.offer": "„%1“ zweimal (%2 und %3)",
@@ -29,7 +29,7 @@ TestCase {
     }
 
     function cleanup() {
-        Vfx.templates = ({})
+        Shell.templates = ({})
         Vfx.joinOffersJson = "[]"
         Vfx.renameAnswer = ""
         Vfx.renamed = ""
