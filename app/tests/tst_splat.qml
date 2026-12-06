@@ -35,7 +35,7 @@ TestCase {
         Vfx.takeViewJson = JSON.stringify({
             id: "t1", day_id: "day-1", slate: { picture: "12", setup: "3", take: 1, label: "12/3 T1" },
             time: "2026-12-03T10:00:00+01:00", previous: null, setup_id: "s1", fields: [],
-            setup_fields: [], shot: null, splat: row, incomplete: false, warnings: []
+            setup_fields: [], shot: null, splat: row, incomplete: false, changed_count: 0, warnings: []
         })
     }
 
@@ -94,10 +94,10 @@ TestCase {
         compare(Vfx.splatSet, "")
     }
 
-    // QA Q2-05: a scan new since the take before is no longer "unchanged".
-    function test_a_new_scan_counts_as_a_change() {
+    // QA Q2-05: the count the session gives, a new scan included, is shown.
+    function test_the_count_of_the_session_is_shown() {
         const view = JSON.parse(Vfx.takeViewJson)
-        view.splat = Object.assign({}, row, { changed: true })
+        view.changed_count = 1
         Vfx.takeViewJson = JSON.stringify(view)
         const pane = makePane()
 

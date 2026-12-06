@@ -49,7 +49,7 @@ TestCase {
             id: "t1", day_id: "day-1", slate: { picture: "12", setup: "3", take: 1, label: "12/3 T1" },
             time: "2026-12-03T10:00:00+01:00", previous: null, next: null, last: null,
             setup_id: "s1", fields: kinds.map(k => row("f_" + k, k)), setup_fields: [], shot: null,
-            splat: null, incomplete: false, warnings: []
+            splat: null, incomplete: false, changed_count: 0, warnings: []
         })
     }
 

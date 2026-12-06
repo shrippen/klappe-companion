@@ -20,7 +20,7 @@ Item {
     // The shown take's view, null when the day has none.
     property var view: null
     readonly property string takeId: start.shownTake
-    readonly property int changedCount: countChanged()
+    readonly property int changedCount: view ? view.changed_count : 0
 
     // The session names each field's group (`kind.group`); the order inside a group is the
     // template's.
@@ -65,15 +65,6 @@ Item {
         fillToast.target = target
         fillToast.text = Data.fill(Texts.t("ui.take.fill_offer"), [count])
         fillToast.show()
-    }
-
-    function countChanged() {
-        if (!pane.view) {
-            return 0
-        }
-        const fields = pane.view.fields.filter(f => f.changed || (f.pair && f.pair.changed)).length
-        // A scan new since the take before counts too (QA Q2-05).
-        return fields + (pane.view.splat && pane.view.splat.changed ? 1 : 0)
     }
 
     // The take number of the take before, for "Wie Take 2".

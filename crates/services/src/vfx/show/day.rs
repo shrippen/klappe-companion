@@ -49,7 +49,7 @@ impl Session {
                 slate: self.slate_view(&take.slate.v),
                 time: take.time.v.to_string(),
                 incomplete: incomplete(Target::Take(take.id))?,
-                changes: self.changes_text(take.id)?,
+                changes: self.take_changes(take.id)?.text,
             });
         }
         let mut splats = Vec::new();
@@ -122,6 +122,7 @@ impl Session {
             shot: self.shot_row(&take.slate.v.picture, &take.slate.v.setup, Some(id))?,
             splat: self.splat_row(id)?,
             incomplete: !gaps.is_empty(),
+            changed_count: self.take_changes(id)?.count,
             warnings,
         })
     }
@@ -376,7 +377,7 @@ impl Session {
 }
 
 /// A splat as the take's choice names it: "S1 · Küche", or "S1" without a room (QA Q2-05).
-fn splat_name(splat: &Splat) -> String {
+pub(super) fn splat_name(splat: &Splat) -> String {
     let room = splat.room.v.trim();
     if room.is_empty() {
         return splat.label();

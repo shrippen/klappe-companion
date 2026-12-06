@@ -149,3 +149,21 @@ fn a_take_row_names_a_scan_new_since_the_take_before() {
     assert_eq!(rows[1].changes, "");
     assert_eq!(rows[2].changes, "Scan S2");
 }
+
+#[test]
+fn the_take_view_counts_a_new_scan_as_one_change() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let day = session.add_day("DT05").unwrap().id();
+    let first = session.open_first(day, "12", "4", &json!({})).unwrap();
+    session.add_splat(day).unwrap();
+    let second = session.next_take(first).unwrap();
+    session.set_take_splat(second, None).unwrap();
+    let third = session.next_take(second).unwrap();
+    let splat = session.add_splat(day).unwrap();
+    session.set_take_splat(third, Some(splat)).unwrap();
+
+    assert_eq!(session.take_view(first).unwrap().changed_count, 0);
+    assert_eq!(session.take_view(second).unwrap().changed_count, 0);
+    assert_eq!(session.take_view(third).unwrap().changed_count, 1);
+}
