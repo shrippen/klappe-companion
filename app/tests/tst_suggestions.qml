@@ -130,9 +130,7 @@ TestCase {
         tryVerify(() => bar.visible, 2000)
 
         tryVerify(() => chipNamed(bar, "Dunkel") !== null, 2000)
-        const chip = chipNamed(bar, "Dunkel")
-        // The chip's tap as the bar sees it (a real tap also moves the focus to the chip).
-        chip.clicked()
+        mouseClick(chipNamed(bar, "Dunkel"))
 
         compare(Vfx.valueSet, ["take", "t1", "notiz", JSON.stringify("dunkel")])
         tryVerify(() => !bar.visible, 2000)
@@ -165,7 +163,7 @@ TestCase {
         tryVerify(() => bar.visible, 2000)
 
         tryVerify(() => chipNamed(bar, "Dunkel") !== null, 2000)
-        chipNamed(bar, "Dunkel").clicked()
+        mouseClick(chipNamed(bar, "Dunkel"))
 
         compare(Vfx.valueSet, [kind, id, "notiz", JSON.stringify("dunkel")])
     }
