@@ -150,6 +150,25 @@ TestCase {
         compare(Vfx.valueSet, ["take", "t1", "notiz", JSON.stringify("dunkel")])
     }
 
+    // The answers of the take's setup offer their presets too.
+    function test_the_setup_fields_show_them() {
+        const json = JSON.parse(Vfx.takeViewJson)
+        json.fields = []
+        json.setup_fields = [Object.assign({}, row, { id: "hdri" })]
+        Vfx.takeViewJson = JSON.stringify(json)
+        const pane = makePane()
+        const bar = itemWith(pane, "suggestions")
+
+        const cell = cellOf(pane, "hdri")
+        verify(cell, "the setup's cell")
+        itemWith(cell, "cursorPosition").forceActiveFocus()
+        tryVerify(() => bar.visible, 2000)
+        tryVerify(() => chipNamed(bar, "Dunkel") !== null, 2000)
+        mouseClick(chipNamed(bar, "Dunkel"))
+
+        compare(Vfx.valueSet, ["setup", "s1", "hdri", JSON.stringify("dunkel")])
+    }
+
     // The bar of a page typed into: the field is focused, the bar must show its presets and a
     // chosen one must be saved for `kind` and `id`.
     function checkBar(page, kind, id) {
