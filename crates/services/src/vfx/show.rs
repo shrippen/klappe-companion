@@ -8,6 +8,7 @@ use klappe_datenblatt::{
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use super::kinds;
 use super::klappe::{as_stored, SHOT_FIELD};
 use super::views::{
     DayItem, DayView, FieldDetail, FieldRow, FilterItem, KindView, LensItem, LensRow, NewSetupView,
@@ -85,6 +86,11 @@ impl Session {
             text: self.text(kind.key()).to_string(),
             unit: None,
             unit_first: false,
+            group: kinds::group(kind),
+            whole_row: kinds::whole_row(kind),
+            takes_suggestions: kinds::takes_suggestions(kind),
+            takes_unit: kinds::takes_unit(kind),
+            takes_choices: kinds::takes_choices(kind),
             options: Vec::new(),
             lenses: Vec::new(),
             filters: Vec::new(),

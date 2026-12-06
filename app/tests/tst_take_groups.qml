@@ -32,9 +32,16 @@ TestCase {
         }
     }
 
+    // What the session says about each kind (`kind.group`).
+    readonly property var groupOf: ({
+        "check": "checks", "yes_no": "checks", "lens": "lens", "filter": "lens", "choice": "choices",
+        "number": "numbers", "distance": "numbers", "text": "texts", "time": "texts"
+    })
+
     function row(id, kind) {
-        return { id: id, label: id, kind: { name: kind, options: [], lenses: [], filters: [] }, value: null, changed: false, gap: false,
-            required: false, suggestions: [] }
+        return { id: id, label: id, kind: { name: kind, group: groupOf[kind], whole_row: false, options: [],
+            lenses: [], filters: [] }, value: null, changed: false, gap: false, required: false,
+            suggestions: [] }
     }
 
     function view(kinds) {
@@ -70,13 +77,16 @@ TestCase {
         pane.active = true
         tryVerify(() => pane.view !== null, 2000)
 
-        const groups = pane.groups.map(g => idsOf(g.model))
-        compare(groups, [
-            ["f_check", "f_yes_no"],
-            ["f_lens", "f_filter"],
-            ["f_choice"],
-            ["f_number", "f_distance"],
-            ["f_text", "f_time"]
-        ])
+        const groups = {}
+        for (const name of Object.keys(pane.groups)) {
+            groups[name] = idsOf(pane.groups[name].model)
+        }
+        compare(groups, {
+            "checks": ["f_check", "f_yes_no"],
+            "lens": ["f_lens", "f_filter"],
+            "choices": ["f_choice"],
+            "numbers": ["f_number", "f_distance"],
+            "texts": ["f_text", "f_time"]
+        })
     }
 }

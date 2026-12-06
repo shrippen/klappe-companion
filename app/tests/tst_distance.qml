@@ -43,7 +43,7 @@ TestCase {
     function make(row) {
         const comp = Qt.createComponent("../qml/vfx/PairCell.qml")
         compare(comp.status, Component.Ready, comp.errorString())
-        const cell = createTemporaryObject(comp, stage.contentItem, { row: row, width: 400 })
+        const cell = createTemporaryObject(comp, stage.contentItem, { row: row, half: Qt.resolvedUrl("../qml/vfx/DistanceCell.qml"), width: 400 })
         verify(cell)
         tryVerify(() => cell.children[0].children.length > 0 && cell.implicitHeight > 0)
         return cell
@@ -124,6 +124,8 @@ TestCase {
         textRow.value = "Wand"
         textRow.pair.kind.name = "text"
 
+        // The list picks the cell of the kind and hands it to the pair.
+        cell.half = Qt.resolvedUrl("../qml/vfx/TextCell.qml")
         cell.row = textRow
         const halves = cell.children[0].children.filter(c => c.item !== undefined)
 

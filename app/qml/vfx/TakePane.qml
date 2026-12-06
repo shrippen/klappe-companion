@@ -25,11 +25,11 @@ Item {
     property var chipRow: null
     property var chipCell: null
 
-    // How a field is entered decides its group; the order inside a group is the template's.
-    readonly property var groupOf: ({
-        "check": 0, "yes_no": 0, "lens": 1, "filter": 1, "choice": 2, "number": 3, "distance": 3, "text": 4, "time": 4
+    // The session names each field's group (`kind.group`); the order inside a group is the
+    // template's.
+    readonly property var groups: ({
+        "checks": checks, "lens": lens, "choices": choices, "numbers": numbers, "texts": texts
     })
-    readonly property var groups: [checks, lens, choices, numbers, texts]
 
     function refreshIfStale() {
         if (!pane.stale || !pane.active) {
@@ -46,8 +46,8 @@ Item {
         const next = id !== "" ? Data.parse(Vfx.takeView(id)) : null
         pane.view = next
         const rows = next ? next.fields : []
-        for (let g = 0; g < pane.groups.length; ++g) {
-            pane.groups[g].update(rows.filter(r => pane.groupOf[r.kind.name] === g))
+        for (const name of Object.keys(pane.groups)) {
+            pane.groups[name].update(rows.filter(r => r.kind.group === name))
         }
         setupFields.update(next ? next.setup_fields : [])
         shotField.update(next && next.shot ? [next.shot] : [])

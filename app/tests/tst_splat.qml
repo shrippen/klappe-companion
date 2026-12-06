@@ -12,7 +12,7 @@ TestCase {
     readonly property var row: ({
         id: "splat", label: "Scan", short: null, value: "sp-1", default_date: null,
         changed: false, gap: false, required: false, shown: null, pair: null, suggestions: [],
-        kind: { name: "choice", text: "Choice", unit: null, unit_first: false, lenses: [], filters: [],
+        kind: { name: "choice", text: "Choice", unit: null, unit_first: false, group: "choices", whole_row: true, lenses: [], filters: [],
             options: [{ value: "", text: "kein Scan" }, { value: "sp-1", text: "S1" }, { value: "sp-2", text: "S2" }] }
     })
 

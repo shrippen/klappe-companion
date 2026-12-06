@@ -3,7 +3,7 @@
 use std::time::Instant;
 
 use super::*;
-use crate::vfx::{FieldEdit, ImportMode, Kind, Level, Step};
+use crate::vfx::{field_kind, FieldEdit, Group, ImportMode, Kind, Level, Step};
 
 /// A take with the 6.1 values; a second take of the same setup after it.
 fn filled(dir: &TempDir) -> (Session, Uuid, Uuid, Uuid) {
@@ -82,6 +82,39 @@ fn a_take_view_lists_the_visible_fields_with_texts_and_flags() {
     assert_eq!(lens.kind.lenses.len(), 1);
     assert_eq!(lens.kind.lenses[0].name, "SIRUI 75 mm 1,33x");
     assert!(!view.incomplete);
+}
+
+#[test]
+fn a_field_view_says_where_a_field_goes_and_what_it_takes() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, _, second) = filled(&dir);
+    session
+        .add_field(Level::Take, "Ende", field_kind("time").unwrap())
+        .unwrap();
+    let view = session.take_view(second).unwrap();
+
+    // (field, group, whole row, takes suggestions)
+    let expected = [
+        ("tripod", Group::Checks, false, false),
+        ("lens", Group::Lens, true, false),
+        ("filter", Group::Lens, true, false),
+        ("ring", Group::Choices, true, false),
+        ("iso", Group::Numbers, false, true),
+        ("focus_start", Group::Numbers, false, false),
+        ("shutter", Group::Texts, false, true),
+    ];
+    for (id, group, whole_row, suggests) in expected {
+        let kind = &row(&view.fields, id).kind;
+        assert_eq!(kind.group, group, "{id}");
+        assert_eq!(kind.whole_row, whole_row, "{id}");
+        assert_eq!(kind.takes_suggestions, suggests, "{id}");
+    }
+
+    let time = view.fields.last().unwrap();
+    assert_eq!((time.kind.group, time.kind.whole_row), (Group::Texts, true));
+    assert!(row(&view.fields, "iso").kind.takes_unit);
+    assert!(row(&view.fields, "ring").kind.takes_choices);
+    assert!(!row(&view.fields, "ring").kind.takes_unit);
 }
 
 #[test]

@@ -13,8 +13,8 @@ Item {
 
     signal commitField(string field, var value, string owner)
 
-    // The cell of both halves, by the kind of the first.
-    readonly property url half: cell.row.kind && cell.row.kind.name === "distance" ? "DistanceCell.qml" : "TextCell.qml"
+    // The cell of both halves, which the list picks by the kind of the first.
+    property url half
 
     implicitHeight: from.implicitHeight
 
