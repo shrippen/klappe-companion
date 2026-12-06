@@ -198,6 +198,8 @@ pub struct TemplateRow {
     pub user: bool,
     /// Counts as switched off: its export key clashes with an earlier field's (LF-61).
     pub key_clash: bool,
+    /// The check box it waits for, as text: "nur mit Stativ"; empty when always shown.
+    pub shown_with: String,
 }
 
 /// All fields of a level in order, switched off ones included (LF-40).
