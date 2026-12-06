@@ -137,7 +137,9 @@ if(ANDROID)
         QT_ANDROID_MIN_SDK_VERSION "29"
         QT_ANDROID_TARGET_SDK_VERSION "35"
         QT_ANDROID_COMPILE_SDK_VERSION "36"
-        QT_ANDROID_SDK_BUILD_TOOLS_REVISION "36.0.0")
+        QT_ANDROID_SDK_BUILD_TOOLS_REVISION "36.0.0"
+        # Libraries compressed in the APK and extracted at install: a smaller download.
+        QT_ANDROID_LEGACY_PACKAGING TRUE)
 
     # Kirigami's QML plugin needs libomp.so from the NDK.
     file(GLOB LIBOMP "${ANDROID_NDK}/toolchains/llvm/prebuilt/linux-x86_64/lib/clang/*/lib/linux/aarch64/libomp.so")
