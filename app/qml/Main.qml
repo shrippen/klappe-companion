@@ -33,6 +33,19 @@ Kirigami.ApplicationWindow {
     property bool errorSeen: false
     // The key of the last failure of either object, empty when it was cleared.
     property string failKey: ""
+    // The object that set it ("shell" or "vfx"); only it clears the bar.
+    property string failFrom: ""
+
+    // The `error` of an object changed: a failure takes the bar, a success clears it only when
+    // that object's failure is what it shows.
+    function failed(from, key) {
+        if (key !== "") {
+            root.failKey = key
+            root.failFrom = from
+        } else if (root.failFrom === from) {
+            root.failKey = ""
+        }
+    }
     // What the last delete took (project, kind, key): what "Rückgängig" restores.
     property var undo: null
 
@@ -183,10 +196,11 @@ Kirigami.ApplicationWindow {
         // Every failed command, also the same one again: the message shows once more.
         function onFailed(key) {
             root.failKey = key
+            root.failFrom = "shell"
             root.errorSeen = false
         }
         function onErrorChanged() {
-            root.failKey = Shell.error
+            root.failed("shell", Shell.error)
         }
         // The English detail is for the log only.
         function onDetailChanged() {
@@ -202,10 +216,11 @@ Kirigami.ApplicationWindow {
         }
         function onFailed(key) {
             root.failKey = key
+            root.failFrom = "vfx"
             root.errorSeen = false
         }
         function onErrorChanged() {
-            root.failKey = Vfx.error
+            root.failed("vfx", Vfx.error)
         }
         // LF-63: a delete offers "Rückgängig" for a few seconds.
         function onRemoved(projectId, kind, key, kindText) {

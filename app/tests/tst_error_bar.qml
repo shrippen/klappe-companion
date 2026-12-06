@@ -66,6 +66,16 @@ TestCase {
         verify(shown("ui.error.network"))
     }
 
+    // The bar belongs to the object whose failure it shows: the other one succeeding leaves it.
+    function test_a_success_of_the_other_object_keeps_the_failure() {
+        fail(Vfx, "ui.error.gone")
+        fail(Shell, "ui.error.network")
+
+        Vfx.error = ""
+
+        verify(shown("ui.error.network"))
+    }
+
     function test_a_success_of_the_failing_object_clears_it() {
         fail(Shell, "ui.error.network")
 
