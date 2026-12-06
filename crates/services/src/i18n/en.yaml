@@ -332,4 +332,4 @@ ui.error.klappe_not_uploaded: "This device's data was not uploaded: its file in 
 ui.error.klappe_no_copy: "This device's data was not uploaded: the folder holds no readable Klappe project. It stays on the device."
 ui.time.day_before: "One day back"
 ui.time.day_after: "One day on"
-ui.date.day_month: "%2/%1"
+ui.date.day_month: "%2-%1"
