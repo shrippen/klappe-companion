@@ -323,6 +323,7 @@ impl Session {
             day_id: splat.day_id,
             label: splat.label(),
             room: splat.room.v.clone(),
+            room_suggestions: self.location_names(),
             light: splat.light.v.clone(),
             time: splat.time.v.map(|t| t.to_string()),
             default_date: date.to_string(),

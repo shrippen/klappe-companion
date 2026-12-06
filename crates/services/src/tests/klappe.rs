@@ -460,3 +460,65 @@ fn proposal_reads_the_slate_as_it_is_stored() {
     assert_eq!(row.value, Some(json!("12.4")));
     assert_eq!(row.suggestions.len(), 5);
 }
+
+#[test]
+fn splat_room_suggests_the_locations_of_the_copy() {
+    let dir = TempDir::new().unwrap();
+    let mut session = linked(&dir);
+    let day = session.add_day("DT05").unwrap().id();
+    let splat = session.add_splat(day).unwrap();
+
+    let view = session.splat_view(splat).unwrap();
+
+    assert_eq!(view.room_suggestions, vec!["Sängersaal"]);
+}
+
+#[test]
+fn splat_room_has_no_suggestions_without_a_link() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let day = session.add_day("DT05").unwrap().id();
+    let splat = session.add_splat(day).unwrap();
+
+    assert!(session
+        .splat_view(splat)
+        .unwrap()
+        .room_suggestions
+        .is_empty());
+}
+
+#[test]
+fn splat_room_has_no_suggestions_before_the_first_fetch() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    session.link_klappe("/Filme/Wartburg.klappe/").unwrap();
+    let day = session.add_day("DT05").unwrap().id();
+    let splat = session.add_splat(day).unwrap();
+
+    assert!(session
+        .splat_view(splat)
+        .unwrap()
+        .room_suggestions
+        .is_empty());
+}
+
+#[test]
+fn splat_room_has_no_suggestions_for_a_copy_without_locations() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    session.link_klappe("/Filme/Wartburg.klappe/").unwrap();
+    let link = session.klappe_link().unwrap().unwrap();
+    let files = example()
+        .into_iter()
+        .filter(|f| !f.path.starts_with("drehorte/"))
+        .collect();
+    session.keep_klappe(KlappeFiles::new(&link, files)).unwrap();
+    let day = session.add_day("DT05").unwrap().id();
+    let splat = session.add_splat(day).unwrap();
+
+    assert!(session
+        .splat_view(splat)
+        .unwrap()
+        .room_suggestions
+        .is_empty());
+}

@@ -184,6 +184,8 @@ pub struct SplatView {
     pub day_id: Uuid,
     pub label: String,
     pub room: String,
+    /// The locations of the linked Klappe project, offered for the room; none without a copy.
+    pub room_suggestions: Vec<String>,
     pub light: String,
     pub time: Option<String>,
     /// The date the splat's time starts with while it has none (`YYYY-MM-DD`).
