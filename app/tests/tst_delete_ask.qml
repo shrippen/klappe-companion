@@ -27,14 +27,14 @@ TestCase {
             "ui.take.delete_ask": "Take %1 löschen? Er kommt in den Papierkorb.",
             "ui.project.delete_ask": "„%1“ löschen? Es kommt in den Papierkorb."
         }
-        Vfx.homeProjects = [{ id: "p1", name: "Sturmnacht", days: [] }]
+        Shell.homeProjects = [{ id: "p1", name: "Sturmnacht", days: [] }]
     }
 
     function cleanup() {
         Vfx.dayListJson = "[]"
         Vfx.dayViewJson = "null"
         Shell.templates = ({})
-        Vfx.homeProjects = []
+        Shell.homeProjects = []
     }
 
     // The first object below `item` that has the property `name`; dialogs sit in the data.

@@ -22,22 +22,6 @@ impl Vfx {
         self.name(|s| Ok(s.add_day(&name.to_string())?))
     }
 
-    pub(super) fn add_project(self: Pin<&mut Self>, name: &QString) -> QString {
-        self.name(|s| Ok(s.add_project(&name.to_string())?))
-    }
-
-    pub(super) fn rename_project(self: Pin<&mut Self>, id: &QString, name: &QString) -> QString {
-        self.name(|s| Ok(s.rename_project(uuid(id)?, &name.to_string())?))
-    }
-
-    pub(super) fn open_project(self: Pin<&mut Self>, id: &QString) -> bool {
-        self.alter(|s| Ok(s.open_project(uuid(id)?)?))
-    }
-
-    pub(super) fn open_day(self: Pin<&mut Self>, project_id: &QString, day_id: &QString) -> bool {
-        self.alter(|s| Ok(s.open_day(uuid(project_id)?, uuid(day_id)?)?))
-    }
-
     pub(super) fn first_take(
         self: Pin<&mut Self>,
         day_id: &QString,

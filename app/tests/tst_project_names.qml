@@ -30,9 +30,9 @@ TestCase {
 
     function cleanup() {
         Shell.templates = ({})
-        Vfx.joinOffersJson = "[]"
-        Vfx.renameAnswer = ""
-        Vfx.renamed = ""
+        Shell.joinOffersJson = "[]"
+        Shell.renameAnswer = ""
+        Shell.renamed = ""
     }
 
     function make(url, properties) {
@@ -60,15 +60,15 @@ TestCase {
     function test_a_rename_onto_a_taken_name_asks() {
         const add = make("../qml/vfx/AddDialog.qml", {
             label: "Projekt",
-            add: name => Vfx.renameProject("p2", name)
+            add: name => Shell.renameProject("p2", name)
         })
-        Vfx.renameAnswer = JSON.stringify({ id: "p1", existing: true })
+        Shell.renameAnswer = JSON.stringify({ id: "p1", existing: true })
         let done = ""
         add.done.connect(id => { done = id })
 
         add.make("Nachtfalter")
 
-        compare(Vfx.renamed, "Nachtfalter")
+        compare(Shell.renamed, "Nachtfalter")
         compare(add.offered, "p1")
         compare(add.offeredName, "Nachtfalter")
         compare(done, "")
@@ -89,7 +89,7 @@ TestCase {
     function test_joining_projects_hints_at_days_of_one_name() {
         const list = make("../qml/vfx/JoinOffers.qml", { kind: "project" })
         list.pending = { first: "a", second: "b", project: "a" }
-        Vfx.joinOffersJson = JSON.stringify([{ kind: "day", name: "DT01" }])
+        Shell.joinOffersJson = JSON.stringify([{ kind: "day", name: "DT01" }])
 
         list.run()
 

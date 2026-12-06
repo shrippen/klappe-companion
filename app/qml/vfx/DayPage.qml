@@ -32,7 +32,7 @@ VfxPage {
         label: Texts.t("ui.day.name")
         add: name => Vfx.addDay(name)
         onDone: id => {
-            Vfx.openDay(page.start.projectId, id)
+            Shell.openDay(page.start.projectId, id)
             page.leave()
             page.start.change(() => {
                 page.start.dayId = id
@@ -107,7 +107,7 @@ VfxPage {
                 color: current ? KanteStyle.tint2Color : KanteStyle.cardColor
                 accessibleName: modelData.name
                 onClicked: {
-                    Vfx.openDay(page.start.projectId, modelData.id)
+                    Shell.openDay(page.start.projectId, modelData.id)
                     page.start.change(() => {
                         page.start.dayId = modelData.id
                         page.start.takeId = ""

@@ -49,6 +49,13 @@ Kirigami.ApplicationWindow {
     // What the last delete took (project, kind, key): what "Rückgängig" restores.
     property var undo: null
 
+    // LF-63: a delete (of a module or a project) offers "Rückgängig" for a few seconds.
+    function offerUndo(projectId, kind, key, kindText) {
+        root.undo = { project: projectId, kind: kind, key: key }
+        undoToast.text = Data.fill(Texts.t("ui.trash.deleted"), [kindText])
+        undoToast.show()
+    }
+
     // On top of the current page, so back returns to where the person came from.
     function showPage(name, props) {
         drawer.close()
@@ -202,6 +209,9 @@ Kirigami.ApplicationWindow {
         function onErrorChanged() {
             root.failed("shell", Shell.error)
         }
+        function onRemoved(projectId, kind, key, kindText) {
+            root.offerUndo(projectId, kind, key, kindText)
+        }
         // The English detail is for the log only.
         function onDetailChanged() {
             console.warn("Shell:", Shell.detail)
@@ -222,11 +232,8 @@ Kirigami.ApplicationWindow {
         function onErrorChanged() {
             root.failed("vfx", Vfx.error)
         }
-        // LF-63: a delete offers "Rückgängig" for a few seconds.
         function onRemoved(projectId, kind, key, kindText) {
-            root.undo = { project: projectId, kind: kind, key: key }
-            undoToast.text = Data.fill(Texts.t("ui.trash.deleted"), [kindText])
-            undoToast.show()
+            root.offerUndo(projectId, kind, key, kindText)
         }
         // The English detail is for the log only.
         function onDetailChanged() {
@@ -236,6 +243,7 @@ Kirigami.ApplicationWindow {
 
     KanteToast {
         id: undoToast
+        objectName: "undoToast"
 
         parent: root.overlay
         anchors.horizontalCenter: parent.horizontalCenter
@@ -245,7 +253,7 @@ Kirigami.ApplicationWindow {
         // On set the hands are often busy (slate, camera): 6 s ran out before the tap.
         life: 10000
         actionText: Texts.t("ui.trash.undo")
-        onActionTriggered: Vfx.restore(root.undo.project, root.undo.kind, root.undo.key)
+        onActionTriggered: Shell.restore(root.undo.project, root.undo.kind, root.undo.key)
     }
 
     // Android's Back closes the window when nothing took the key; with the drawer open it only

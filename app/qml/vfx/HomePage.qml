@@ -19,19 +19,19 @@ Kirigami.Page {
     readonly property bool empty: home.view.projects.length === 0
 
     function refresh() {
-        home.view = Data.parse(Vfx.homeView()) ?? { resume: null, projects: [], unreadable: [] }
-        home.offers = Data.parse(Vfx.joinOffers()) ?? []
+        home.view = Data.parse(Shell.homeView()) ?? { resume: null, projects: [], unreadable: [] }
+        home.offers = Data.parse(Shell.joinOffers()) ?? []
     }
 
     // The days of a project open on the take screen, which belongs to the current project.
     function openDay(projectId, dayId) {
-        if (Vfx.openDay(projectId, dayId)) {
+        if (Shell.openDay(projectId, dayId)) {
             home.Window.window.pages.open(home, "vfx/StartPage", { dayId: dayId, projectId: projectId })
         }
     }
 
     function openProject(projectId) {
-        if (Vfx.openProject(projectId)) {
+        if (Shell.openProject(projectId)) {
             home.Kirigami.PageStack.push(Qt.resolvedUrl("ProjectPage.qml"), { projectId: projectId })
         }
     }
@@ -54,7 +54,7 @@ Kirigami.Page {
         id: projectAdd
 
         label: Texts.t("ui.project.name")
-        add: name => Vfx.addProject(name)
+        add: name => Shell.addProject(name)
         onDone: id => home.openProject(id)
     }
 

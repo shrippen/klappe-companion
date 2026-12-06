@@ -153,8 +153,7 @@ below means a PR in Klappe, then its revision here.
   account page saves account and link in two commands before it starts the sync.
 - The shell does not own its part yet (owner, 06.12.2026). Still in VFX: the pages of settings,
   account, folder, trash, safety copy, import and the project list (`app/qml/vfx/`); the
-  bridge has `Shell` for account, link, sync, language and preferences, while projects,
-  trash, safety copy and import are still on `Vfx`.
+  bridge's `Shell` has all the shell owns (projects, trash, safety copy and import too).
   `Main.qml` still knows VFX: the undo toast, `vfx/data.js`, `vfx/HomePage` as the initial page
   and the sync at start; `showModule` does not switch modules yet. Moved in steps: services,
   then the bridge (`Shell`), then the pages.

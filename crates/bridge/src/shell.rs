@@ -1,15 +1,19 @@
 //! The `Shell` QML object: declaration only. The calls are in `shell/`, one file per area.
 //! What belongs to the app and not to a module: opening the data, texts and language,
-//! preferences, the WebDAV account, the link to a Klappe project and the sync.
+//! preferences, the WebDAV account, the link to a Klappe project and the sync, the projects,
+//! the trash, the safety copy and the import.
 
 // cxx-qt generates the FFI; the bridge has no hand-written unsafe code.
 #![allow(unsafe_code)]
 
 mod account;
+mod copy;
 mod klappe;
 mod prefs;
+mod project;
 mod report;
 mod start;
+mod trash;
 
 use cxx_qt_lib::QString;
 
@@ -60,6 +64,17 @@ pub(crate) mod qobject {
         /// one twice in a row (the property `error` then does not change).
         #[qsignal]
         fn failed(self: Pin<&mut Shell>, key: QString);
+
+        /// A project was deleted and can be taken back: what `restore` takes. The page shows
+        /// "Rückgängig" for a few seconds.
+        #[qsignal]
+        fn removed(
+            self: Pin<&mut Shell>,
+            project_id: QString,
+            kind: QString,
+            key: QString,
+            kind_text: QString,
+        );
 
         /// `device_lang`: the device's language, two letters (`Platform.language`).
         #[qinvokable]
@@ -149,5 +164,56 @@ pub(crate) mod qobject {
         #[qsignal]
         #[cxx_name = "klappeSynced"]
         fn klappe_synced(self: Pin<&mut Shell>, answer: QString);
+
+        // The projects: views are JSON, empty on failure.
+        #[qinvokable]
+        #[cxx_name = "homeView"]
+        fn home_view(self: Pin<&mut Shell>) -> QString;
+        /// `{"id", "existing"}`: `existing` when the name is taken, nothing was made.
+        #[qinvokable]
+        #[cxx_name = "addProject"]
+        fn add_project(self: Pin<&mut Shell>, name: &QString) -> QString;
+        /// `{id, existing}` as `addProject`: nothing renamed when `existing`.
+        #[qinvokable]
+        #[cxx_name = "renameProject"]
+        fn rename_project(self: Pin<&mut Shell>, project_id: &QString, name: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "openProject"]
+        fn open_project(self: Pin<&mut Shell>, project_id: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "openDay"]
+        fn open_day(self: Pin<&mut Shell>, project_id: &QString, day_id: &QString) -> bool;
+        /// Joining (LF-05): the pairs of one name that can be joined, JSON.
+        #[qinvokable]
+        #[cxx_name = "joinOffers"]
+        fn join_offers(self: Pin<&mut Shell>) -> QString;
+        #[qinvokable]
+        #[cxx_name = "joinProjects"]
+        fn join_projects(self: Pin<&mut Shell>, older: &QString, younger: &QString) -> QString;
+
+        // The trash (LF-63).
+        #[qinvokable]
+        #[cxx_name = "removeProject"]
+        fn remove_project(self: Pin<&mut Shell>, project_id: &QString) -> bool;
+        #[qinvokable]
+        fn restore(
+            self: Pin<&mut Shell>,
+            project_id: &QString,
+            kind: &QString,
+            key: &QString,
+        ) -> bool;
+        #[qinvokable]
+        #[cxx_name = "trashView"]
+        fn trash_view(self: Pin<&mut Shell>) -> QString;
+
+        // The safety copy and the import: files lie in the outbox, the platform moves them.
+        #[qinvokable]
+        fn backup(self: Pin<&mut Shell>) -> QString;
+        #[qinvokable]
+        #[cxx_name = "importFile"]
+        fn import_file(self: Pin<&mut Shell>, file_name: &QString, mode: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "mergeCopy"]
+        fn merge_copy(self: Pin<&mut Shell>, name: &QString) -> QString;
     }
 }
