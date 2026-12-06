@@ -17,10 +17,10 @@ TestCase {
         Platform.secrets = { "webdav anna x": "geheim" }
         Platform.slow = false
         Platform.pending = []
-        Vfx.syncing = false
-        Vfx.syncedPassword = ""
-        Vfx.startKey = ""
-        Vfx.syncAnswer = JSON.stringify({
+        Shell.syncing = false
+        Shell.syncedPassword = ""
+        Shell.startKey = ""
+        Shell.syncAnswer = JSON.stringify({
             key: "", report: { devices: 1, refused: [], klappe: "", upload: true }
         })
     }
@@ -53,31 +53,31 @@ TestCase {
     }
 
     function test_key_reads_the_secret_and_syncs() {
-        Vfx.startKey = "webdav anna x"
+        Shell.startKey = "webdav anna x"
         start()
 
-        tryCompare(Vfx, "syncedPassword", "geheim")
+        tryCompare(Shell, "syncedPassword", "geheim")
     }
 
     function test_no_key_syncs_nothing() {
         start()
 
         wait(300)
-        compare(Vfx.syncedPassword, "")
+        compare(Shell.syncedPassword, "")
     }
 
     function test_missing_password_syncs_nothing() {
         Platform.secrets = {}
-        Vfx.startKey = "webdav anna x"
+        Shell.startKey = "webdav anna x"
         start()
 
         wait(300)
-        compare(Vfx.syncedPassword, "")
+        compare(Shell.syncedPassword, "")
     }
 
     function test_failure_is_told() {
-        Vfx.startKey = "webdav anna x"
-        Vfx.syncAnswer = JSON.stringify({ key: "ui.error.server", report: null })
+        Shell.startKey = "webdav anna x"
+        Shell.syncAnswer = JSON.stringify({ key: "ui.error.server", report: null })
         start()
 
         tryVerify(() => hasText(win.overlay.parent, "ui.error.server"), 2000)
@@ -86,14 +86,14 @@ TestCase {
     // PR-Agent (#65): a sync started by hand while the keystore answers is not doubled.
     function test_a_sync_started_meanwhile_is_not_doubled() {
         Platform.slow = true
-        Vfx.startKey = "webdav anna x"
+        Shell.startKey = "webdav anna x"
         start()
         tryVerify(() => Platform.pending.length === 1, 2000, "the shell asked the keystore")
 
-        Vfx.syncing = true
+        Shell.syncing = true
         Platform.answer()
 
-        compare(Vfx.syncedPassword, "", "no second sync")
-        Vfx.syncing = false
+        compare(Shell.syncedPassword, "", "no second sync")
+        Shell.syncing = false
     }
 }

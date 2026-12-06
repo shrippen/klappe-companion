@@ -14,7 +14,7 @@ ColumnLayout {
     property var filters: []
 
     function load() {
-        if (Vfx.ready) {
+        if (Shell.ready) {
             list.filters = Data.parse(Vfx.filterList()) ?? []
         }
     }
@@ -23,7 +23,7 @@ ColumnLayout {
     Component.onCompleted: load()
 
     Connections {
-        target: Vfx
+        target: Shell
         function onRevisionChanged() {
             list.load()
         }

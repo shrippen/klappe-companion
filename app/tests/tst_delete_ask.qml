@@ -23,7 +23,7 @@ TestCase {
     function init() {
         Vfx.dayListJson = JSON.stringify([{ id: "day-1", name: "DT05", date: "2026-12-03" }])
         Vfx.dayViewJson = JSON.stringify(day)
-        Vfx.templates = {
+        Shell.templates = {
             "ui.take.delete_ask": "Take %1 löschen? Er kommt in den Papierkorb.",
             "ui.project.delete_ask": "„%1“ löschen? Es kommt in den Papierkorb."
         }
@@ -33,7 +33,7 @@ TestCase {
     function cleanup() {
         Vfx.dayListJson = "[]"
         Vfx.dayViewJson = "null"
-        Vfx.templates = ({})
+        Shell.templates = ({})
         Vfx.homeProjects = []
     }
 

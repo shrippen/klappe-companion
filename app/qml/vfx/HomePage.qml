@@ -45,8 +45,8 @@ Kirigami.Page {
 
     Reread {
         page: home
-        source: Vfx
-        ready: Vfx.ready
+        source: Shell
+        ready: Shell.ready
         onReread: home.refresh()
     }
 

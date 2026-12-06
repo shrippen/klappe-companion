@@ -3,33 +3,21 @@
 // cxx-qt generates the FFI; the bridge has no hand-written unsafe code.
 #![allow(unsafe_code)]
 
-mod account;
-mod call;
 mod commands;
 mod join;
 mod klappe;
+mod report;
 mod transfer;
 mod trash;
 mod views;
 
-#[cfg(test)]
-mod exposed;
-
-use companion_services::{Catalogue, Session};
 use cxx_qt_lib::QString;
 
 /// Backing data of `Vfx`.
 #[derive(Debug, Default)]
 pub struct VfxRust {
-    ready: bool,
     error: QString,
     detail: QString,
-    revision: i32,
-    syncing: bool,
-    language: QString,
-    pub(crate) session: Option<Session>,
-    /// The texts when the session failed to open: the device's language, no choice to read.
-    fallback: Option<Catalogue>,
 }
 
 #[cxx_qt::bridge]
@@ -39,28 +27,21 @@ pub(crate) mod qobject {
         type QString = cxx_qt_lib::QString;
     }
 
-    // The account check and the sync answer from their own threads (`vfx/account.rs`,
-    // `vfx/klappe.rs`).
-    impl cxx_qt::Threading for Vfx {}
-
     extern "RustQt" {
         #[qobject]
         #[qml_element]
         #[qml_singleton]
-        /// The session is open.
-        #[qproperty(bool, ready)]
-        /// Catalogue key (`ui.error.*`) of the last failed command, empty after a command that worked.
+        /// Catalogue key (`ui.error.*`) of the last failed command of `Vfx`, empty after a
+        /// command that worked.
         #[qproperty(QString, error)]
         /// English detail of the last failure, for the log.
         #[qproperty(QString, detail)]
-        /// Counts every successful command or patch; pages read their view again.
-        #[qproperty(i32, revision)]
-        /// A sync with Klappe is running; another one waits until it ended (`vfx/klappe.rs`).
-        #[qproperty(bool, syncing)]
-        /// The language of the texts, `de` or `en`, as the session decided it; empty before
-        /// `open`. Pages read it through `Texts.language`.
-        #[qproperty(QString, language, READ, NOTIFY)]
         type Vfx = super::VfxRust;
+
+        /// A command changed the data; `Main.qml` forwards it to `Shell.bump`, which counts
+        /// `revision`.
+        #[qsignal]
+        fn changed(self: Pin<&mut Vfx>);
 
         /// A command failed; its `ui.error.*` key. Sent for every failure, also the same
         /// one twice in a row (the property `error` then does not change).
@@ -77,20 +58,6 @@ pub(crate) mod qobject {
             key: QString,
             kind_text: QString,
         );
-
-        /// `device_lang`: the device's language, two letters (`Platform.language`).
-        #[qinvokable]
-        fn open(
-            self: Pin<&mut Vfx>,
-            data_dir: &QString,
-            outbox_dir: &QString,
-            device_lang: &QString,
-        ) -> bool;
-
-        /// The text for `key` in `language`; an unknown key returns the key. Pages call
-        /// `Texts.t`, which makes a binding follow the language.
-        #[qinvokable]
-        fn text(self: &Vfx, key: &QString) -> QString;
 
         // Views: JSON of what a page shows, empty on failure.
         #[qinvokable]
@@ -152,18 +119,11 @@ pub(crate) mod qobject {
         #[cxx_name = "settingsView"]
         fn settings_view(self: Pin<&mut Vfx>) -> QString;
         #[qinvokable]
-        #[cxx_name = "prefsView"]
-        fn prefs_view(self: Pin<&mut Vfx>) -> QString;
-        #[qinvokable]
         #[cxx_name = "trashView"]
         fn trash_view(self: Pin<&mut Vfx>) -> QString;
         #[qinvokable]
         #[cxx_name = "joinOffers"]
         fn join_offers(self: Pin<&mut Vfx>) -> QString;
-        /// A number as the pages show it (decimal sign of the language), as JSON text.
-        #[qinvokable]
-        #[cxx_name = "numberText"]
-        fn number_text(self: Pin<&mut Vfx>, number: f64) -> QString;
 
         // Commands that make something named: `{"id", "existing"}` (the name was taken, nothing
         // was made), empty on failure.
@@ -316,9 +276,6 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "setFirstDay"]
         fn set_first_day(self: Pin<&mut Vfx>, name: &QString) -> bool;
-        #[qinvokable]
-        #[cxx_name = "setPrefs"]
-        fn set_prefs(self: Pin<&mut Vfx>, theme: &QString, language: &QString) -> bool;
 
         // Joining (LF-05): the notes as JSON, empty on failure; joining days: true when saved.
         #[qinvokable]
@@ -343,51 +300,7 @@ pub(crate) mod qobject {
         #[cxx_name = "importFile"]
         fn import_file(self: Pin<&mut Vfx>, file_name: &QString, mode: &QString) -> QString;
 
-        // The WebDAV account (LF-70). The password and the certificates (PEM) come from the
-        // platform through the page; neither is kept.
-        #[qinvokable]
-        #[cxx_name = "accountView"]
-        fn account_view(self: Pin<&mut Vfx>) -> QString;
-        /// The keystore name of the password when a sync is due at start; empty for none.
-        #[qinvokable]
-        #[cxx_name = "startSyncKey"]
-        fn start_sync_key(self: Pin<&mut Vfx>) -> QString;
-        #[qinvokable]
-        #[cxx_name = "setAccount"]
-        fn set_account(self: Pin<&mut Vfx>, url: &QString, user: &QString) -> bool;
-        /// `roots` checks the server's certificate, `off` (debug builds only) does not.
-        #[qinvokable]
-        #[cxx_name = "setCertificates"]
-        fn set_certificates(self: Pin<&mut Vfx>, check: &QString) -> bool;
-        /// Logs in beside the pages; `accountChecked` brings the answer.
-        #[qinvokable]
-        #[cxx_name = "checkAccount"]
-        fn check_account(self: Pin<&mut Vfx>, password: &QString, certificates: &QString);
-
-        /// The check of the account ended: the key of the failure's text, empty when the
-        /// server took the login.
-        #[qsignal]
-        #[cxx_name = "accountChecked"]
-        fn account_checked(self: Pin<&mut Vfx>, key: QString);
-
-        /// Lists the subfolders of `path` in the account beside the pages; `foldersListed`
-        /// brings the answer.
-        #[qinvokable]
-        #[cxx_name = "listFolders"]
-        fn list_folders(
-            self: Pin<&mut Vfx>,
-            password: &QString,
-            certificates: &QString,
-            path: &QString,
-        );
-
-        /// The listing ended: JSON `{key, path, folders: [{name, path, project}]}`; `key` is
-        /// empty when it worked, else the key of the failure's text.
-        #[qsignal]
-        #[cxx_name = "foldersListed"]
-        fn folders_listed(self: Pin<&mut Vfx>, answer: QString);
-
-        // The link to a Klappe project and the sync with it (E-19 to E-23).
+        // The shots of the linked Klappe project (E-19 to E-23).
         /// `{folder, shots}` of the project shown; `folder` empty without a link.
         #[qinvokable]
         #[cxx_name = "klappeView"]
@@ -411,18 +324,5 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "setTakeSplat"]
         fn set_take_splat(self: Pin<&mut Vfx>, take_id: &QString, splat_id: &QString) -> bool;
-        #[qinvokable]
-        #[cxx_name = "linkKlappe"]
-        fn link_klappe(self: Pin<&mut Vfx>, folder: &QString) -> bool;
-        /// Syncs beside the pages; `klappeSynced` brings the answer.
-        #[qinvokable]
-        #[cxx_name = "syncKlappe"]
-        fn sync_klappe(self: Pin<&mut Vfx>, password: &QString, certificates: &QString);
-
-        /// The sync ended: JSON `{key, report}`, `key` the failure's text (empty for none),
-        /// `report` what it found (`null` when it failed before taking anything).
-        #[qsignal]
-        #[cxx_name = "klappeSynced"]
-        fn klappe_synced(self: Pin<&mut Vfx>, answer: QString);
     }
 }

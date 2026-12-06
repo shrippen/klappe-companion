@@ -2,16 +2,17 @@
 
 use core::pin::Pin;
 
-use cxx_qt::{CxxQtType, Threading};
+use cxx_qt::Threading;
 use cxx_qt_lib::QString;
 use serde_json::json;
 
 use companion_services::FolderEntry;
 
-use super::call::{Call, NOT_OPEN_KEY};
-use super::qobject::Vfx;
+use super::qobject::Shell;
+use crate::call::{Call, Reports, NOT_OPEN_KEY};
+use crate::session;
 
-impl Vfx {
+impl Shell {
     /// The keystore name of the password when a sync is due at start; empty for none.
     pub(super) fn start_sync_key(self: Pin<&mut Self>) -> QString {
         let key = self.attempt(Call::View, |s| Ok(s.start_sync_key()?));
@@ -38,12 +39,12 @@ impl Vfx {
         password: &QString,
         certificates: &QString,
     ) {
-        let connected = match self.rust().session.as_ref() {
+        let connected = session::with(|session| match session {
             Some(session) => session
                 .connect(&password.to_string(), certificates.to_string().as_bytes())
                 .map_err(|e| e.key()),
             None => Err(NOT_OPEN_KEY),
-        };
+        });
         let connection = match connected {
             Ok(connection) => connection,
             Err(key) => {
@@ -56,12 +57,12 @@ impl Vfx {
         std::thread::spawn(move || {
             let key = connection.check_key();
             // Fails only when the object is gone, and then nobody waits for the answer.
-            let _ = qt.queue(move |vfx| vfx.account_checked(QString::from(key)));
+            let _ = qt.queue(move |shell| shell.account_checked(QString::from(key)));
         });
     }
 }
 
-impl Vfx {
+impl Shell {
     /// Like `check_account`, but lists the subfolders of `path`; answers with `foldersListed`.
     pub(super) fn list_folders(
         mut self: Pin<&mut Self>,
@@ -70,12 +71,12 @@ impl Vfx {
         path: &QString,
     ) {
         let path = path.to_string();
-        let connected = match self.rust().session.as_ref() {
+        let connected = session::with(|session| match session {
             Some(session) => session
                 .connect(&password.to_string(), certificates.to_string().as_bytes())
                 .map_err(|e| e.key()),
             None => Err(NOT_OPEN_KEY),
-        };
+        });
         let connection = match connected {
             Ok(connection) => connection,
             Err(key) => {
@@ -92,7 +93,7 @@ impl Vfx {
                 Err(key) => folders_answer(key, &path, &[]),
             };
             // Fails only when the object is gone, and then nobody waits for the answer.
-            let _ = qt.queue(move |vfx| vfx.folders_listed(answer));
+            let _ = qt.queue(move |shell| shell.folders_listed(answer));
         });
     }
 }

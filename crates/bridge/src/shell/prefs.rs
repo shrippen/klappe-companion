@@ -1,0 +1,27 @@
+//! The device's choices: theme and language.
+
+use core::pin::Pin;
+
+use companion_services::Prefs;
+use cxx_qt_lib::QString;
+
+use super::qobject::Shell;
+use crate::call::{Call, Reports};
+use crate::session;
+
+impl Shell {
+    /// Without a session (the data failed to open) the default choices: the shell still has
+    /// a theme.
+    pub(super) fn prefs_view(self: Pin<&mut Self>) -> QString {
+        if session::with(|s| s.is_none()) {
+            let json = serde_json::to_string(&Prefs::default()).unwrap_or_default();
+            return QString::from(json.as_str());
+        }
+
+        self.show(Call::View, |s| Ok(s.prefs().clone()))
+    }
+
+    pub(super) fn set_prefs(self: Pin<&mut Self>, theme: &QString, language: &QString) -> bool {
+        self.alter(|s| Ok(s.set_prefs(&theme.to_string(), &language.to_string())?))
+    }
+}

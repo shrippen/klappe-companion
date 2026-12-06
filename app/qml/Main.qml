@@ -28,9 +28,24 @@ Kirigami.ApplicationWindow {
         }
     ]
     // The device's choices as the session holds them (`theme`, `language`: "" for the device's);
-    // saved by Vfx.setPrefs.
+    // saved by Shell.setPrefs.
     property var prefs: ({})
     property bool errorSeen: false
+    // The key of the last failure of either object, empty when it was cleared.
+    property string failKey: ""
+    // The object that set it ("shell" or "vfx"); only it clears the bar.
+    property string failFrom: ""
+
+    // The `error` of an object changed: a failure takes the bar, a success clears it only when
+    // that object's failure is what it shows.
+    function failed(from, key) {
+        if (key !== "") {
+            root.failKey = key
+            root.failFrom = from
+        } else if (root.failFrom === from) {
+            root.failKey = ""
+        }
+    }
     // What the last delete took (project, kind, key): what "Rückgängig" restores.
     property var undo: null
 
@@ -62,11 +77,11 @@ Kirigami.ApplicationWindow {
     }
 
     function loadPrefs() {
-        root.prefs = JSON.parse(Vfx.prefsView() || "{}")
+        root.prefs = JSON.parse(Shell.prefsView() || "{}")
     }
 
     function savePrefs(theme, language) {
-        if (Vfx.setPrefs(theme, language)) {
+        if (Shell.setPrefs(theme, language)) {
             root.loadPrefs()
         }
     }
@@ -88,7 +103,7 @@ Kirigami.ApplicationWindow {
     }
     Timer {
         interval: 500
-        running: Vfx.ready
+        running: Shell.ready
         onTriggered: root.preloadPages()
     }
     // The start pages have no bar (their head is their own); the pages above them have theirs.
@@ -130,11 +145,11 @@ Kirigami.ApplicationWindow {
     property bool startSyncing: false
 
     function syncAtStart() {
-        if (root.startSynced || !Vfx.ready || Vfx.syncing) {
+        if (root.startSynced || !Shell.ready || Shell.syncing) {
             return
         }
         root.startSynced = true
-        const key = Vfx.startSyncKey()
+        const key = Shell.startSyncKey()
         if (key === "") {
             return
         }
@@ -154,16 +169,16 @@ Kirigami.ApplicationWindow {
                 return
             }
             // A sync started by hand while the keystore answered runs already.
-            if (Vfx.syncing) {
+            if (Shell.syncing) {
                 return
             }
             root.startSyncing = true
-            Vfx.syncKlappe(secret, Platform.certificates())
+            Shell.syncKlappe(secret, Platform.certificates())
         }
     }
 
     Connections {
-        target: Vfx
+        target: Shell
         function onReadyChanged() {
             root.syncAtStart()
         }
@@ -180,7 +195,32 @@ Kirigami.ApplicationWindow {
         }
         // Every failed command, also the same one again: the message shows once more.
         function onFailed(key) {
+            root.failKey = key
+            root.failFrom = "shell"
             root.errorSeen = false
+        }
+        function onErrorChanged() {
+            root.failed("shell", Shell.error)
+        }
+        // The English detail is for the log only.
+        function onDetailChanged() {
+            console.warn("Shell:", Shell.detail)
+        }
+    }
+
+    Connections {
+        target: Vfx
+        // A command of a module saved: every page reads again (one `revision`, the shell's).
+        function onChanged() {
+            Shell.bump()
+        }
+        function onFailed(key) {
+            root.failKey = key
+            root.failFrom = "vfx"
+            root.errorSeen = false
+        }
+        function onErrorChanged() {
+            root.failed("vfx", Vfx.error)
         }
         // LF-63: a delete offers "Rückgängig" for a few seconds.
         function onRemoved(projectId, kind, key, kindText) {
@@ -262,7 +302,7 @@ Kirigami.ApplicationWindow {
 
     // A failed command: the catalogue text of its kind; the English detail goes to the log.
     footer: Item {
-        visible: Vfx.error !== "" && !root.errorSeen
+        visible: root.failKey !== "" && !root.errorSeen
         implicitHeight: visible ? failure.implicitHeight : 0
 
         KanteCallout {
@@ -272,14 +312,14 @@ Kirigami.ApplicationWindow {
             kind: KanteCallout.Kind.Danger
             autoHide: false
             dismissible: true
-            title: Texts.t(Vfx.error)
+            title: Texts.t(root.failKey)
             onDismissed: root.errorSeen = true
         }
     }
 
     // Also when the data failed to open: the bridge then shows the default choices.
     Component.onCompleted: {
-        Vfx.open(Platform.dataDir, Platform.outboxDir, Platform.language)
+        Shell.open(Platform.dataDir, Platform.outboxDir, Platform.language)
         root.loadPrefs()
         root.syncAtStart()
     }

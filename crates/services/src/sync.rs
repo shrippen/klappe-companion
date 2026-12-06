@@ -1,14 +1,14 @@
-//! The sync of the data sheet with the linked Klappe project (ARCHITECTURE.md, "Sync with
-//! Klappe"; Klappe's FORMAT.md, "Daten vom Set"). The network steps run beside the pages;
+//! The sync with the linked Klappe project (ARCHITECTURE.md, "Sync with Klappe"; Klappe's
+//! FORMAT.md, "Daten vom Set"). The network steps run beside the pages;
 //! merging and saving run on the session like any edit. The caller (the bridge) only walks
 //! the four hand-overs and shows the end:
 //!
 //! ```text
 //! Session::sync_start ─▶ SyncRun::fetch ─▶ Session::sync_take ─▶ SyncPut::run ─▶ SyncOutcome
-//!  Qt: link, own file,    thread: the        Qt: copy kept; files   thread: own      key of a failure,
-//!  connection             Klappe project     merged, joined to      file into        what the sync
-//!                         and unterwegs/     the project; own       unterwegs/vfx/   found
-//!                         vfx/*.yaml         file made
+//!  Qt: link, own file,    thread: the        Qt: copy kept; files   thread: own     key of a
+//!  connection             Klappe project     merged, joined to      file into       failure, what
+//!                         and unterwegs/     the project; own       unterwegs/      the sync found
+//!                         <module>/*.yaml    file made              <module>/
 //! ```
 //! Every device file of the folder belongs to the linked project, so what it holds is joined
 //! into it. A file with Git conflict markers or a newer schema is named and left alone; when
@@ -265,7 +265,8 @@ impl SyncPut {
 }
 
 impl Connection {
-    /// Fetches the linked Klappe project and every device file of the module in its `unterwegs/<module>/`.
+    /// Fetches the linked Klappe project and every device file of the module in its
+    /// `unterwegs/<module>/`.
     pub(crate) fn fetch_sync(&self, job: SyncJob) -> Result<SyncFetch, ServiceError> {
         let klappe = self.fetch_klappe(&job.link)?;
         let folder = vfx::sync::folder(&job.link);

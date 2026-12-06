@@ -11,10 +11,10 @@ import "../shell"
 // session; the password goes only to the system's keystore and, for the check or the sync, from
 // there to the session, which holds it in memory only.
 //
-//   check / sync ─► Vfx.setAccount ─► typed password? ─yes─► Platform.writeSecret ─┐
-//   (sync: also Vfx.linkKlappe)                      └─no──► Platform.readSecret ─┤
-//   Vfx.checkAccount / Vfx.syncKlappe(password, Platform.certificates()) ◄────────┘
-//   ◄─ Vfx.accountChecked(key) / Vfx.klappeSynced({key, report})
+//   check / sync ─► Shell.setAccount ─► typed password? ─yes─► Platform.writeSecret ─┐
+//   (sync: also Shell.linkKlappe)                      └─no──► Platform.readSecret ─┤
+//   Shell.checkAccount / Shell.syncKlappe(password, Platform.certificates()) ◄────────┘
+//   ◄─ Shell.accountChecked(key) / Shell.klappeSynced({key, report})
 VfxPage {
     id: page
 
@@ -36,14 +36,14 @@ VfxPage {
     // What the last sync found: {devices, refused, klappe, upload}; null before.
     property var report: null
     // One at a time: a second start would answer the first one's password. A sync started on
-    // an earlier page still runs in the bridge (`Vfx.syncing`), which refuses a second one.
+    // an earlier page still runs in the bridge (`Shell.syncing`), which refuses a second one.
     readonly property bool busy: page.result === "checking" || page.synced === "syncing"
-        || Vfx.syncing || page.waiting
+        || Shell.syncing || page.waiting
 
     title: Texts.t("ui.account")
 
     onReload: {
-        page.view = Data.parse(Vfx.accountView()) ?? page.view
+        page.view = Data.parse(Shell.accountView()) ?? page.view
         address.text = page.view.url
         user.text = page.view.user
         password.text = ""
@@ -75,19 +75,19 @@ VfxPage {
         if (action === "sync") {
             page.report = null
         }
-        if (!Vfx.setAccount(address.text, user.text)) {
-            page[answer] = Vfx.error
+        if (!Shell.setAccount(address.text, user.text)) {
+            page[answer] = Shell.error
             return
         }
         // Read again here: the entry belongs to the address and user just saved. Another
         // account was never checked: the old answer goes, also if the link below fails.
-        const key = (Data.parse(Vfx.accountView()) ?? page.view).secret_key
+        const key = (Data.parse(Shell.accountView()) ?? page.view).secret_key
         if (key !== page.secretKey) {
             page.result = ""
         }
         page.secretKey = key
-        if (link !== "" && !Vfx.linkKlappe(link)) {
-            page[answer] = Vfx.error
+        if (link !== "" && !Shell.linkKlappe(link)) {
+            page[answer] = Shell.error
             return
         }
         page.action = action
@@ -128,10 +128,10 @@ VfxPage {
             return
         }
         if (page.action === "sync") {
-            Vfx.syncKlappe(secret, Platform.certificates())
+            Shell.syncKlappe(secret, Platform.certificates())
             return
         }
-        Vfx.checkAccount(secret, Platform.certificates())
+        Shell.checkAccount(secret, Platform.certificates())
     }
 
     // A keystore failure ends what waited for the password.
@@ -146,7 +146,7 @@ VfxPage {
     // How the result reads: running, good, up but with a warning (`partly`, as the session
     // decided), or failed.
     function syncTone() {
-        if (page.synced === "syncing" || Vfx.syncing) {
+        if (page.synced === "syncing" || Shell.syncing) {
             return "busy"
         }
         if (page.synced !== "ok") {
@@ -158,7 +158,7 @@ VfxPage {
     // The failure, if any, then what the sync read: "Abgeglichen. Daten anderer Geräte: 2."
     // and what was left alone. A failed upload still read and saved the others' data.
     function syncText() {
-        if (page.synced === "syncing" || Vfx.syncing) {
+        if (page.synced === "syncing" || Shell.syncing) {
             return Texts.t("ui.klappe.syncing")
         }
         let lines = page.synced === "ok" ? [] : [Texts.t(page.synced)]
@@ -209,7 +209,7 @@ VfxPage {
     }
 
     Connections {
-        target: Vfx
+        target: Shell
 
         function onAccountChecked(key) {
             page.result = key === "" ? "ok" : key
@@ -278,8 +278,8 @@ VfxPage {
                 text: Texts.t("ui.account.any_certificate")
                 checked: page.view.certificates === "off"
                 onToggled: {
-                    if (!Vfx.setCertificates(checked ? "off" : "roots")) {
-                        page.result = Vfx.error
+                    if (!Shell.setCertificates(checked ? "off" : "roots")) {
+                        page.result = Shell.error
                     }
                 }
             }
@@ -348,7 +348,7 @@ VfxPage {
                 onClicked: page.sync()
             }
             QQC2.Label {
-                visible: page.synced !== "" || Vfx.syncing
+                visible: page.synced !== "" || Shell.syncing
                 Layout.fillWidth: true
                 text: page.syncText()
                 color: ({

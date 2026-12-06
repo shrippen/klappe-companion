@@ -18,12 +18,12 @@ TestCase {
         Platform.secrets = {}
         Platform.slow = false
         Platform.pending = []
-        Vfx.account = { url: "", user: "" }
-        Vfx.klappeFolder = ""
-        Vfx.listedPaths = []
-        Vfx.listedPassword = ""
-        Vfx.folderError = ""
-        Vfx.tree = {
+        Shell.account = { url: "", user: "" }
+        Shell.klappeFolder = ""
+        Shell.listedPaths = []
+        Shell.listedPassword = ""
+        Shell.folderError = ""
+        Shell.tree = {
             "": [{ name: "Filme", path: "Filme", project: false }],
             "Filme": [
                 { name: "Wartburg.klappe", path: "Filme/Wartburg.klappe", project: true },
@@ -59,7 +59,7 @@ TestCase {
     function savedAccount() {
         Platform.secrets = {}
         Platform.secrets[key] = "alt"
-        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }
     }
 
     function test_lists_the_root_with_the_kept_password() {
@@ -67,8 +67,8 @@ TestCase {
         const folders = openFolders(openAccount())
 
         compare(folders.state_, "ok")
-        compare(Vfx.listedPaths, [""])
-        compare(Vfx.listedPassword, "alt")
+        compare(Shell.listedPaths, [""])
+        compare(Shell.listedPassword, "alt")
         compare(folders.folders.length, 1)
     }
 
@@ -78,7 +78,7 @@ TestCase {
 
         folders.tap(folders.folders[0])
 
-        compare(Vfx.listedPaths, ["", "Filme"])
+        compare(Shell.listedPaths, ["", "Filme"])
         compare(folders.path, "Filme")
         compare(folders.folders.length, 2)
     }
@@ -95,7 +95,7 @@ TestCase {
         compare(folders.path, "Filme")
         folders.open(folders.parentOf(folders.path))
         compare(folders.path, "")
-        compare(Vfx.listedPaths, ["", "Filme", "Filme/Archiv", "Filme", ""])
+        compare(Shell.listedPaths, ["", "Filme", "Filme/Archiv", "Filme", ""])
     }
 
     function test_a_project_is_picked_into_the_folder_field() {
@@ -114,7 +114,7 @@ TestCase {
 
     function test_a_failure_shows_its_key() {
         savedAccount()
-        Vfx.folderError = "ui.error.network"
+        Shell.folderError = "ui.error.network"
 
         const folders = openFolders(openAccount())
 
@@ -122,18 +122,18 @@ TestCase {
     }
 
     function test_without_kept_password_it_is_named() {
-        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }
         const account = openAccount()
 
         account.pick()
 
         tryCompare(win.pageStack, "depth", 3, 2000)
         compare(win.pageStack.currentItem.state_, "ui.account.no_password")
-        compare(Vfx.listedPaths, [])
+        compare(Shell.listedPaths, [])
     }
 
     function test_typed_password_is_kept_before_the_picker_opens() {
-        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }
         const account = openAccount()
         const fields = []
         collect(account, fields)
@@ -142,7 +142,7 @@ TestCase {
         const folders = openFolders(account)
 
         compare(Platform.secrets[key], "neu")
-        compare(Vfx.listedPassword, "neu")
+        compare(Shell.listedPassword, "neu")
         compare(folders.state_, "ok")
     }
 
@@ -152,14 +152,14 @@ TestCase {
 
         openFolders(account)
 
-        compare(Vfx.checkedPassword, "")
-        compare(Vfx.syncedPassword, "")
+        compare(Shell.checkedPassword, "")
+        compare(Shell.syncedPassword, "")
         compare(account.result, "")
     }
 
     // PR-Agent (#66): a second tap while the keystore still writes opens no second picker.
     function test_a_second_tap_while_saving_opens_one_picker() {
-        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }
         const account = openAccount()
         const fields = []
         collect(account, fields)

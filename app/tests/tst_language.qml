@@ -16,7 +16,7 @@ TestCase {
     when: windowShown
 
     function cleanup() {
-        Vfx.switchTo("de")
+        Shell.switchTo("de")
     }
 
     function window() {
@@ -44,7 +44,7 @@ TestCase {
         const page = win.pageStack.currentItem
         compare(page.title, data.key)
 
-        Vfx.switchTo("en")
+        Shell.switchTo("en")
 
         compare(Texts.language, "en")
         compare(page.title, "en:" + data.key)
@@ -58,7 +58,7 @@ TestCase {
         compare(dialog.rejectText, "ui.cancel")
         compare(dialog.title, "ui.delete")
 
-        Vfx.switchTo("en")
+        Shell.switchTo("en")
 
         compare(dialog.rejectText, "en:ui.cancel")
         compare(dialog.title, "en:ui.delete")
@@ -67,7 +67,7 @@ TestCase {
     function test_device_language_goes_to_the_session() {
         window()
 
-        compare(Vfx.deviceLang, Platform.language)
+        compare(Shell.deviceLang, Platform.language)
     }
 
     // The text field of a NumberCell: the item with an echo mode.
@@ -93,7 +93,7 @@ TestCase {
         verify(input, "text field")
         compare(input.text, "2,8")
 
-        Vfx.switchTo("en")
+        Shell.switchTo("en")
 
         compare(input.text, "2.8")
     }

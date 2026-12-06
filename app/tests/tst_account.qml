@@ -15,14 +15,14 @@ TestCase {
 
     function init() {
         Platform.secrets = {}
-        Vfx.account = { url: "", user: "", certificates: "roots" }
-        Vfx.debugBuild = false
-        Vfx.checkedPassword = ""
-        Vfx.klappeFolder = ""
-        Vfx.linkRefused = false
-        Vfx.syncing = false
-        Vfx.syncedPassword = ""
-        Vfx.syncAnswer = JSON.stringify({
+        Shell.account = { url: "", user: "", certificates: "roots" }
+        Shell.debugBuild = false
+        Shell.checkedPassword = ""
+        Shell.klappeFolder = ""
+        Shell.linkRefused = false
+        Shell.syncing = false
+        Shell.syncedPassword = ""
+        Shell.syncAnswer = JSON.stringify({
             key: "", report: { devices: 1, refused: [], klappe: "", upload: true }
         })
         const comp = Qt.createComponent("../qml/Main.qml")
@@ -69,7 +69,7 @@ TestCase {
     }
 
     function test_debug_build_turns_the_certificate_check_off() {
-        Vfx.debugBuild = true
+        Shell.debugBuild = true
         const page = openPage()
         const toggle = certificateSwitch(page)
         verify(toggle.visible)
@@ -77,13 +77,13 @@ TestCase {
         toggle.toggle()
         toggle.toggled()
 
-        compare(Vfx.account.certificates, "off")
+        compare(Shell.account.certificates, "off")
         tryVerify(() => certificateSwitch(page).checked, 2000)
     }
 
     function test_switch_shows_the_saved_check() {
-        Vfx.debugBuild = true
-        Vfx.account = { url: "", user: "", certificates: "off" }
+        Shell.debugBuild = true
+        Shell.account = { url: "", user: "", certificates: "off" }
         const page = openPage()
 
         verify(certificateSwitch(page).checked)
@@ -101,28 +101,28 @@ TestCase {
         page.check()
 
         compare(Platform.secrets["webdav anna https://cloud.example/dav/"], "geheim")
-        compare(Vfx.account.url, "https://cloud.example/dav/")
-        compare(Vfx.account.password, undefined)
-        compare(Vfx.checkedPassword, "geheim")
-        compare(Vfx.checkedCertificates, "PEM")
+        compare(Shell.account.url, "https://cloud.example/dav/")
+        compare(Shell.account.password, undefined)
+        compare(Shell.checkedPassword, "geheim")
+        compare(Shell.checkedCertificates, "PEM")
         compare(fields[2].text, "")
         compare(page.result, "ok")
     }
 
     function test_empty_field_uses_the_kept_password() {
         Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
-        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }
         const page = openPage()
 
         page.check()
 
-        compare(Vfx.checkedPassword, "alt")
+        compare(Shell.checkedPassword, "alt")
         compare(page.result, "ok")
     }
 
     function test_changed_address_needs_the_password_again() {
         Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
-        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }
         const page = openPage()
         const fields = []
         collect(page, fields)
@@ -130,13 +130,13 @@ TestCase {
 
         page.check()
 
-        compare(Vfx.checkedPassword, "")
+        compare(Shell.checkedPassword, "")
         compare(page.result, "ui.account.no_password")
     }
 
     function test_changed_user_needs_the_password_again() {
         Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
-        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }
         const page = openPage()
         const fields = []
         collect(page, fields)
@@ -144,7 +144,7 @@ TestCase {
 
         page.check()
 
-        compare(Vfx.checkedPassword, "")
+        compare(Shell.checkedPassword, "")
         compare(page.result, "ui.account.no_password")
     }
 
@@ -153,13 +153,13 @@ TestCase {
 
         page.check()
 
-        compare(Vfx.checkedPassword, "")
+        compare(Shell.checkedPassword, "")
         compare(page.result, "ui.account.no_password")
     }
 
     function test_sync_links_the_folder_and_takes_the_kept_password() {
         Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
-        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }
         const page = openPage()
         const fields = []
         collect(page, fields)
@@ -167,9 +167,9 @@ TestCase {
 
         page.sync()
 
-        compare(Vfx.klappeFolder, "Filme/Wartburg.klappe")
-        compare(Vfx.syncedPassword, "alt")
-        compare(Vfx.checkedPassword, "", "a sync is no check")
+        compare(Shell.klappeFolder, "Filme/Wartburg.klappe")
+        compare(Shell.syncedPassword, "alt")
+        compare(Shell.checkedPassword, "", "a sync is no check")
         compare(page.synced, "ok")
         compare(page.syncText(), "ui.klappe.synced")
         compare(fields[3].text, "Filme/Wartburg.klappe")
@@ -177,8 +177,8 @@ TestCase {
 
     function test_sync_names_refused_files_and_the_klappe_project() {
         Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
-        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
-        Vfx.syncAnswer = JSON.stringify({ key: "", report: {
+        Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Shell.syncAnswer = JSON.stringify({ key: "", report: {
             devices: 0, refused: ["0000beef.yaml"], klappe: "ui.error.klappe_newer", upload: true
         } })
         const page = openPage()
@@ -195,8 +195,8 @@ TestCase {
 
     function test_sync_that_went_up_with_a_warning_is_not_shown_as_good() {
         Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
-        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
-        Vfx.syncAnswer = JSON.stringify({ key: "", report: {
+        Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Shell.syncAnswer = JSON.stringify({ key: "", report: {
             devices: 0, refused: [], klappe: "ui.error.klappe_newer", upload: true, partly: true
         } })
         const page = openPage()
@@ -211,8 +211,8 @@ TestCase {
 
     function test_failed_sync_shows_its_text() {
         Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
-        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
-        Vfx.syncAnswer = JSON.stringify({ key: "ui.error.network", report: null })
+        Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Shell.syncAnswer = JSON.stringify({ key: "ui.error.network", report: null })
         const page = openPage()
         const fields = []
         collect(page, fields)
@@ -232,15 +232,15 @@ TestCase {
 
         page.sync()
 
-        compare(Vfx.syncedPassword, "")
+        compare(Shell.syncedPassword, "")
         compare(page.synced, "ui.account.no_password")
         compare(page.result, "", "the check's answer stays untouched")
     }
 
     function test_no_check_while_a_sync_runs() {
         Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
-        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
-        Vfx.syncAnswer = ""
+        Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Shell.syncAnswer = ""
         const page = openPage()
         const fields = []
         collect(page, fields)
@@ -251,14 +251,14 @@ TestCase {
         page.check()
         page.sync()
 
-        compare(Vfx.checkedPassword, "", "no check while the sync runs")
+        compare(Shell.checkedPassword, "", "no check while the sync runs")
         compare(page.synced, "syncing")
         compare(page.action, "sync")
     }
 
     function test_sync_leaves_the_checks_answer() {
         Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
-        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }
         const page = openPage()
         page.check()
         compare(page.result, "ok")
@@ -274,7 +274,7 @@ TestCase {
 
     function test_check_keeps_a_typed_folder() {
         Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
-        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }
         const page = openPage()
         const fields = []
         collect(page, fields)
@@ -287,8 +287,8 @@ TestCase {
 
     function test_sync_running_from_an_earlier_page_blocks_a_new_one() {
         Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
-        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
-        Vfx.syncing = true
+        Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Shell.syncing = true
         const page = openPage()
         const fields = []
         collect(page, fields)
@@ -296,14 +296,14 @@ TestCase {
 
         page.sync()
 
-        compare(Vfx.syncedPassword, "")
+        compare(Shell.syncedPassword, "")
         compare(page.syncText(), "ui.klappe.syncing")
     }
 
     function test_failed_upload_still_shows_what_was_read() {
         Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
-        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
-        Vfx.syncAnswer = JSON.stringify({ key: "ui.error.network", report: {
+        Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Shell.syncAnswer = JSON.stringify({ key: "ui.error.network", report: {
             devices: 2, refused: [], klappe: "", upload: true
         } })
         const page = openPage()
@@ -318,7 +318,7 @@ TestCase {
 
     function test_changed_account_drops_the_old_checks_answer() {
         Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
-        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }
         const page = openPage()
         page.check()
         compare(page.result, "ok")
@@ -334,7 +334,7 @@ TestCase {
 
     function test_changed_account_with_refused_link_drops_the_checks_answer() {
         Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
-        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }
         const page = openPage()
         page.check()
         compare(page.result, "ok")
@@ -342,7 +342,7 @@ TestCase {
         collect(page, fields)
         fields[0].text = "https://cloud.b.example/dav/"
         fields[3].text = "Filme/Wartburg.klappe"
-        Vfx.linkRefused = true
+        Shell.linkRefused = true
 
         page.sync()
 
@@ -351,8 +351,8 @@ TestCase {
 
     function test_own_file_left_alone_says_this_devices_data_did_not_go_up() {
         Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
-        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
-        Vfx.syncAnswer = JSON.stringify({ key: "ui.error.klappe_not_uploaded", report: {
+        Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Shell.syncAnswer = JSON.stringify({ key: "ui.error.klappe_not_uploaded", report: {
             devices: 1, refused: ["0000beef.yaml"], klappe: "", upload: false
         } })
         const page = openPage()
@@ -369,7 +369,7 @@ TestCase {
 
     function test_sync_failing_before_it_ran_drops_the_last_report() {
         Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
-        Vfx.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }
         const page = openPage()
         const fields = []
         collect(page, fields)

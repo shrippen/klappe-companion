@@ -6,6 +6,6 @@ fn main() {
     let texts = QmlFile::from("qml/Texts.qml").singleton(true);
 
     CxxQtBuilder::new_qml_module(QmlModule::new("Companion.Bridge").qml_file(texts))
-        .files(["src/app_info.rs", "src/vfx.rs"])
+        .files(["src/app_info.rs", "src/shell.rs", "src/vfx.rs"])
         .build();
 }

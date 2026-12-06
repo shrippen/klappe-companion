@@ -8,7 +8,7 @@ import "../shell"
 ShellPage {
     id: page
 
-    // A page reads its view again here: when Vfx.revision or Texts.language changes, and at start.
+    // A page reads its view again here: when Shell.revision or Texts.language changes, and at start.
     signal reload()
 
     // The page has been left (its entity deleted): no more reading.
@@ -41,8 +41,8 @@ ShellPage {
         id: reread
 
         page: page
-        source: Vfx
-        ready: Vfx.ready
+        source: Shell
+        ready: Shell.ready
         gone: page.gone
         onReread: page.reload()
     }

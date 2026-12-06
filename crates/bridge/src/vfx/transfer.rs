@@ -4,7 +4,7 @@ use core::pin::Pin;
 
 use cxx_qt_lib::QString;
 
-use super::call::{uuid, Call};
+use crate::call::{uuid, Call, Reports};
 use crate::vfx::qobject::Vfx;
 
 impl Vfx {
