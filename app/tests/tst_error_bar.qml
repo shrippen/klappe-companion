@@ -84,12 +84,22 @@ TestCase {
         verify(!win.footer.visible)
     }
 
-    // LF-63: a removed project (Shell) and a removed entry (Vfx) both offer the undo.
+    // LF-63: a removed project (Shell) and a removed entry (Vfx) both offer the undo, and
+    // its action restores through Shell with the delete's project, kind and key.
     function test_a_delete_of_either_object_offers_the_undo() {
+        const toast = findChild(win.overlay, "undoToast")
+        verify(toast !== null)
+
+        Shell.restored = []
         Shell.removed("p1", "project", "p1", "Projekt")
         compare(win.undo, { project: "p1", kind: "project", key: "p1" })
+        toast.actionTriggered()
+        compare(Shell.restored, ["p1", "project", "p1"])
 
-        Vfx.removed("p1", "take", "t1", "Take")
-        compare(win.undo, { project: "p1", kind: "take", key: "t1" })
+        Shell.restored = []
+        Vfx.removed("p2", "take", "t1", "Take")
+        compare(win.undo, { project: "p2", kind: "take", key: "t1" })
+        toast.actionTriggered()
+        compare(Shell.restored, ["p2", "take", "t1"])
     }
 }
