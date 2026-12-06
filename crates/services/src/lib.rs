@@ -12,6 +12,7 @@ mod prefs;
 mod project;
 mod session;
 mod sync;
+mod sync_status;
 mod trash;
 pub mod vfx;
 
@@ -29,6 +30,7 @@ pub use session::Session;
 #[cfg(test)]
 pub(crate) use sync::{SyncFetch, SyncJob};
 pub use sync::{SyncFetched, SyncOutcome, SyncPut, SyncReport, SyncRun, SyncStep, SyncTaken};
+pub use sync_status::{SyncDone, SyncStatus};
 pub use trash::{Removed, TrashItem, TrashView};
 
 #[cfg(test)]

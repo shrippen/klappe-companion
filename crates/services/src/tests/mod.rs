@@ -23,6 +23,7 @@ mod projects;
 mod session;
 mod splat_take;
 mod sync;
+mod sync_status;
 mod transfer;
 mod trash;
 mod views;

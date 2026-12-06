@@ -102,5 +102,6 @@ fn not_open() -> SyncOutcome {
     SyncOutcome {
         key: NOT_OPEN_KEY,
         report: None,
+        done: None,
     }
 }

@@ -3,7 +3,7 @@
 
 use companion_remote::Fetched;
 use klappe_datenblatt::{
-    device_file, device_yaml, join_projects, merge_projects, read_device, DeviceId, Sheet,
+    device_file, device_yaml, join_projects, merge_projects, read_device, DeviceId, Mark, Sheet,
     DEVICE_FOLDER,
 };
 use uuid::Uuid;
@@ -51,6 +51,19 @@ impl Session {
             .collect();
 
         Ok(device_yaml(&group)?.into_bytes())
+    }
+
+    /// The highest mark of the stored projects shown as one with `project`: what a file made
+    /// now holds at most.
+    pub(crate) fn group_high(&self, project: Uuid) -> Mark {
+        let shown = shown_ids(self.stored());
+
+        self.stored()
+            .iter()
+            .filter(|s| shown(s.id) == shown(project))
+            .map(Sheet::high)
+            .max()
+            .unwrap_or(Mark::ZERO)
     }
 }
 
