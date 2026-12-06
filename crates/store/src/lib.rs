@@ -212,9 +212,17 @@ impl Store {
         fs::read(&path).map_err(|source| io(&path, source))
     }
 
-    /// Takes the file `outbox_file` into `<data>/medien/<name>`: copied and synced first, then
-    /// the outbox file is removed, so a crash leaves the file in one place at least.
+    /// Takes the file `outbox_file` into `<data>/medien/<name>`: `keep_media`, then the outbox
+    /// file is removed.
     pub fn take_media(&self, outbox_file: &str, name: &str) -> Result<(), StoreError> {
+        self.keep_media(outbox_file, name)?;
+
+        self.drop_outbox(outbox_file)
+    }
+
+    /// Copies the outbox file into `<data>/medien/<name>` (synced, atomic) and leaves it in
+    /// the outbox, so a failure later on loses nothing.
+    pub fn keep_media(&self, outbox_file: &str, name: &str) -> Result<(), StoreError> {
         check_name(outbox_file)?;
         check_name(name)?;
         let from = self.outbox.join(outbox_file);
@@ -226,11 +234,30 @@ impl Store {
         write_synced(&tmp, &bytes)?;
         let to = dir.join(name);
         fs::rename(&tmp, &to).map_err(|source| io(&to, source))?;
+
         File::open(&dir)
             .and_then(|d| d.sync_all())
-            .map_err(|source| io(&dir, source))?;
+            .map_err(|source| io(&dir, source))
+    }
 
-        fs::remove_file(&from).map_err(|source| io(&from, source))
+    /// Removes a file from the outbox; one that is not there is no error.
+    pub fn drop_outbox(&self, file: &str) -> Result<(), StoreError> {
+        check_name(file)?;
+        let path = self.outbox.join(file);
+        match fs::remove_file(&path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io(&path, e)),
+            _ => Ok(()),
+        }
+    }
+
+    /// Removes media file `name`; one that is not there is no error.
+    pub fn forget_media(&self, name: &str) -> Result<(), StoreError> {
+        check_name(name)?;
+        let path = self.data.join(MEDIA_DIR).join(name);
+        match fs::remove_file(&path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io(&path, e)),
+            _ => Ok(()),
+        }
     }
 
     /// The size of a file in the outbox.

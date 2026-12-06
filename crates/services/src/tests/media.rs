@@ -143,6 +143,28 @@ fn the_export_holds_the_file_and_names_a_missing_one() {
 }
 
 #[test]
+fn two_missing_files_of_one_take_are_one_gap() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, take) = with_take(&dir);
+    pick(&dir, "a.jpg", PHOTO);
+    pick(&dir, "b.m4a", VOICE);
+    let photo = session
+        .attach_media(take, MediaKind::Photo, "a.jpg")
+        .unwrap();
+    let voice = session
+        .attach_media(take, MediaKind::Voice, "b.m4a")
+        .unwrap();
+    std::fs::remove_file(medien(&dir).join(format!("{photo}.jpg"))).unwrap();
+    std::fs::remove_file(medien(&dir).join(format!("{voice}.m4a"))).unwrap();
+
+    let export = session.export_day(day).unwrap();
+    let text = session.text("vfx.warn.media_missing").to_string();
+    let gaps = export.gaps.iter().filter(|g| g.missing.contains(&text));
+
+    assert_eq!(gaps.count(), 1);
+}
+
+#[test]
 fn backup_and_safety_copy_hold_entries_not_files() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, take) = with_take(&dir);
@@ -200,4 +222,23 @@ fn schema_7_loses_nothing_when_saved_as_8() {
     assert!(after.filters.iter().any(|f| f.id == filter));
     let saved = std::fs::read_to_string(&file).unwrap();
     assert!(saved.contains("schema: 8\n"), "{saved}");
+}
+
+#[test]
+fn a_failed_save_keeps_the_outbox_file_and_leaves_no_orphan() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+    pick(&dir, "a.jpg", PHOTO);
+    // The save writes `<project>.yaml.tmp` first: a folder there makes it fail.
+    let doc = project_file(&dir);
+    std::fs::create_dir(doc.with_extension("yaml.tmp")).unwrap();
+
+    assert!(session
+        .attach_media(take, MediaKind::Photo, "a.jpg")
+        .is_err());
+
+    assert!(dir.path().join("out/a.jpg").exists());
+    let kept = std::fs::read_dir(medien(&dir)).map_or(0, |d| d.count());
+    assert_eq!(kept, 0);
+    assert!(session.take_view(take).unwrap().media.is_empty());
 }
