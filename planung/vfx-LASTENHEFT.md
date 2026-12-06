@@ -119,7 +119,9 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   daraus seine Szenen). Beim Anlegen ist der letzte Splat des Drehtags vor der Uhrzeit des Takes
   vorbelegt, sonst keiner; änderbar, auch auf „kein Scan“. Wird der Splat erst nach den Takes gedreht,
   wählt man ihn an den Takes von Hand. Gespeichert wird die Kennung des Splats, exportiert sein Name; ein gelöschter Splat liest sich
-  wie „kein Scan“ (LF-63), auch wenn später ein anderer denselben Namen trägt.
+  wie „kein Scan“ (LF-63), auch wenn später ein anderer denselben Namen trägt. Das Feld „Raum“ des
+  Splats bietet die Motive des verknüpften Klappe-Projekts als Vorschläge an (wie LF-46); freier
+  Text bleibt möglich. Ohne Verknüpfung oder vor dem ersten Abgleich gibt es keine Vorschläge.
 - **LF-18 Muss** Vorhandene Fokuswerte (Text bis Fassung 2.2) werden einmal in Zahlen in m
   umgewandelt (`2,4 m` wird 2.4; `8 ft` oder `8'` wird 2.44, `240 cm` wird 2.4; eine Zahl ohne
   Einheit gilt in m; „∞“ oder „unendlich“ wird ∞); ein Text, der sich nicht als Zahl lesen lässt, bleibt im Fokusfeld, wird dort als Text
