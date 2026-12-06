@@ -98,6 +98,8 @@ QtObject {
     property string splatSet: ""
     property string splatSetFor: ""
     // The last value saved, as [kind, id, field, json].
+    property var roomSet: []
+    function setSplatRoom(splatId, room) { vfx.roomSet = [splatId, room] }
     property var valueSet: []
     function setValue(kind, id, field, json) {
         vfx.valueSet = [kind, id, field, json]

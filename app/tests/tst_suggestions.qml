@@ -206,6 +206,52 @@ TestCase {
         checkBar(pane, "splat", "sp-1")
     }
 
+    function makeSplatPane(suggestions) {
+        Vfx.splatViewJson = JSON.stringify({
+            id: "sp-1", label: "S1", time: null, default_date: "", room: "", light: "",
+            room_suggestions: suggestions, warnings: [], fields: []
+        })
+        const start = createTemporaryObject(starter, this, {
+            shownSplat: "sp-1", day: { splats: [] }
+        })
+        const comp = Qt.createComponent("../qml/vfx/SplatPane.qml")
+        compare(comp.status, Component.Ready, comp.errorString())
+        stage.requestActivate()
+        const pane = createTemporaryObject(comp, stage.contentItem, { start: start, width: 420, height: 800 })
+        verify(pane, "pane")
+        pane.active = true
+        tryVerify(() => pane.view !== null, 2000)
+
+        return pane
+    }
+
+    // The room of a splat offers the locations of the Klappe project; a tap sets the room.
+    function test_the_room_offers_the_locations() {
+        Vfx.roomSet = []
+        const pane = makeSplatPane(["Sängersaal", "Burghof"])
+        const bar = itemWith(pane, "suggestions")
+        verify(!bar.visible, "none before typing")
+
+        const cell = cellOf(pane, "room")
+        verify(cell, "the room cell")
+        itemWith(cell, "cursorPosition").forceActiveFocus()
+        tryVerify(() => bar.visible, 2000)
+        tryVerify(() => chipNamed(bar, "Burghof") !== null, 2000)
+        mouseClick(chipNamed(bar, "Burghof"))
+
+        compare(Vfx.roomSet, ["sp-1", "Burghof"])
+    }
+
+    function test_the_room_has_none_without_locations() {
+        const pane = makeSplatPane([])
+        const bar = itemWith(pane, "suggestions")
+
+        itemWith(cellOf(pane, "room"), "cursorPosition").forceActiveFocus()
+        wait(100)
+
+        verify(!bar.visible, "nothing to offer")
+    }
+
     function test_the_day_page_shows_and_takes_them() {
         Vfx.dayFieldsJson = JSON.stringify([row])
         const comp = Qt.createComponent("../qml/Main.qml")

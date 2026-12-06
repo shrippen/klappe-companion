@@ -165,8 +165,14 @@ Item {
                     TextCell {
                         Layout.fillWidth: true
                         owner: pane.splatId
-                        row: ({ label: Texts.t("ui.splat.room"), value: pane.view ? pane.view.room : "" })
+                        row: ({
+                            id: "room",
+                            label: Texts.t("ui.splat.room"),
+                            value: pane.view ? pane.view.room : "",
+                            suggestions: (pane.view ? pane.view.room_suggestions : []).map(n => ({ value: n, text: n }))
+                        })
                         onCommit: (value, owner) => Vfx.setSplatRoom(owner, value ?? "")
+                        onFocusedChanged: presets.follow(row, this, focused)
                     }
                     TextCell {
                         Layout.fillWidth: true
