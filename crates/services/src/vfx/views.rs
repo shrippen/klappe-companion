@@ -43,6 +43,8 @@ pub struct KindView {
     pub name: &'static str,
     pub text: String,
     pub unit: Option<String>,
+    /// A distance only: the project's unit as text.
+    pub unit_text: Option<String>,
     /// The unit stands before the number: it ends in `/` (`f/` for `f/2.8`).
     pub unit_first: bool,
     pub options: Vec<OptionView>,
@@ -183,6 +185,8 @@ pub struct OpenItem {
     pub id: Uuid,
     /// Where it is: the day name, `12/4 T3`, `S3`.
     pub place: String,
+    /// What it is: "Take".
+    pub kind_text: String,
     pub missing: Vec<String>,
     /// What is wrong beside the gaps: the slate twice in the day.
     pub warnings: Vec<String>,
@@ -214,6 +218,8 @@ pub struct TemplateRow {
 pub struct TemplateView {
     pub level: Level,
     pub title: String,
+    /// Every level of the template, for the tabs.
+    pub levels: Vec<OptionView>,
     pub fields: Vec<TemplateRow>,
 }
 
@@ -261,4 +267,6 @@ pub struct SettingsView {
     pub day_end: String,
     /// `m` or `ft`, the unit of new focus input.
     pub focus_unit: String,
+    /// The languages to choose from.
+    pub languages: Vec<OptionView>,
 }

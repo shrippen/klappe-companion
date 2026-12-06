@@ -72,7 +72,7 @@ Item {
                         spacing: KanteStyle.unit(2)
 
                         Text {
-                            text: Texts.t("ui.kind." + item.modelData.kind) + " · " + item.modelData.place
+                            text: item.modelData.kind_text + " · " + item.modelData.place
                             color: KanteStyle.strongTextColor
                             font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.1)
                         }
