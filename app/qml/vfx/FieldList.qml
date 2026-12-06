@@ -15,7 +15,7 @@ Flow {
     // Whom the inputs are for in a list without `entityId`: `edited` names the owner a value was
     // typed for, also when the list moved on to another one meanwhile.
     property string owner: ""
-    // Cells per row for the small kinds; yes/no, choice, lens and filter take a whole row.
+    // Cells per row for the small kinds; a kind with `whole_row` takes a whole row.
     property int columns: 1
     // Large tap targets (reminders, the questions of a new setup).
     property bool big: false
@@ -27,7 +27,6 @@ Flow {
     // chips (LF-46) and sets the value through `cell.take(value)`.
     signal suggesting(var row, var cell, bool focused)
 
-    readonly property var wide: ["yes_no", "choice", "lens", "filter", "time"]
     readonly property var cells: ({
         "check": "CheckCell.qml",
         "yes_no": "YesNoCell.qml",
@@ -42,8 +41,8 @@ Flow {
 
     spacing: KanteStyle.unit(6)
 
-    function cellWidth(kind, paired) {
-        const n = paired || list.wide.indexOf(kind) >= 0 ? 1 : list.columns
+    function cellWidth(row) {
+        const n = row.pair || row.kind.whole_row ? 1 : list.columns
         return Math.floor((list.width - (n - 1) * list.spacing) / n)
     }
 
@@ -58,7 +57,7 @@ Flow {
             readonly property var row: JSON.parse(json)
             readonly property string kind: row.kind.name
 
-            width: list.cellWidth(kind, row.pair ? true : false)
+            width: list.cellWidth(row)
             height: loader.item ? loader.item.implicitHeight : 0
 
             function send(field, value, owner) {
@@ -73,10 +72,17 @@ Flow {
             }
 
             function load() {
-                loader.setSource(cell.row.pair ? "PairCell.qml" : list.cells[cell.kind], {
+                const props = {
                     "row": Qt.binding(() => cell.row),
                     "big": list.big
-                })
+                }
+                if (!cell.row.pair) {
+                    loader.setSource(list.cells[cell.kind], props)
+                    return
+                }
+                // Both halves of a pair are of the first one's kind.
+                props.half = list.cells[cell.kind]
+                loader.setSource("PairCell.qml", props)
             }
 
             Loader {

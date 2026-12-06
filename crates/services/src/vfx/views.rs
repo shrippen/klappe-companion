@@ -7,6 +7,8 @@ use serde::Serialize;
 use serde_json::Value;
 use uuid::Uuid;
 
+use super::kinds::Group;
+
 #[derive(Debug, Serialize)]
 pub struct SlateView {
     pub picture: String,
@@ -47,6 +49,16 @@ pub struct KindView {
     pub unit_text: Option<String>,
     /// The unit stands before the number: it ends in `/` (`f/` for `f/2.8`).
     pub unit_first: bool,
+    /// Its block on the take page.
+    pub group: Group,
+    /// The input fills a row; the others share one.
+    pub whole_row: bool,
+    /// The field has preset values (LF-46).
+    pub takes_suggestions: bool,
+    /// The field page offers a unit.
+    pub takes_unit: bool,
+    /// The field page offers a list of values.
+    pub takes_choices: bool,
     pub options: Vec<OptionView>,
     pub lenses: Vec<LensItem>,
     pub filters: Vec<FilterItem>,

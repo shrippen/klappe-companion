@@ -15,9 +15,9 @@ VfxPage {
 
     required property string fieldId
     property var view: null
-    readonly property bool number: view !== null && view.kind.name === "number"
-    readonly property bool suggests: view !== null && (view.kind.name === "number" || view.kind.name === "text")
-    readonly property bool choice: view !== null && view.kind.name === "choice"
+    readonly property bool unit: view !== null && view.kind.takes_unit
+    readonly property bool suggests: view !== null && view.kind.takes_suggestions
+    readonly property bool choice: view !== null && view.kind.takes_choices
     readonly property var kinds: view ? view.kinds : []
     readonly property var conditions: view ? view.condition_choices : []
 
@@ -84,7 +84,7 @@ VfxPage {
             font: KanteStyle.labelFont()
         }
         TextCell {
-            visible: page.number && page.view.user
+            visible: page.unit && page.view.user
             Layout.fillWidth: true
             row: ({ label: Texts.t("ui.field.unit"), value: page.view && page.view.kind.unit ? page.view.kind.unit : "" })
             onCommit: value => page.edit({ unit: value ?? "" })

@@ -15,7 +15,7 @@ TestCase {
         id: "f", level: "take", label: "Notiz", user: true, order: 0, first: true, last: true,
         enabled: true, carry: false, required: false, condition: null, condition_choices: [],
         export_key: "notiz", suggestions: [],
-        kind: { name: "text", text: "Text", unit: null, unit_first: false, options: [], lenses: [], filters: [] },
+        kind: { name: "text", text: "Text", unit: null, unit_first: false, group: "texts", whole_row: false, takes_suggestions: true, takes_unit: false, takes_choices: false, options: [], lenses: [], filters: [] },
         kinds: [{ value: "check", text: "Haken" }, { value: "text", text: "Text" }]
     })
 
