@@ -304,6 +304,17 @@ jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie z
   gleicht ab (LF-72); ohne Konto öffnet er die Kontoeinstellungen. Kommt das Netz zurück, während Änderungen warten, gleicht die App von selbst
   ab. Ohne Verknüpfung zeigt die App nichts. Der Stand liegt nur auf dem Gerät, in keiner
   Sicherung und keinem Export.
+- **LF-76 Soll** Tagesabschluss: Im Export-Reiter des Drehtags führt ein Knopf „Tag abschließen“ in
+  einem Zug durch das Ende des Tages, Schritt für Schritt mit Stand in Worten (erledigt,
+  übersprungen, fehlgeschlagen): 1. die offenen Punkte des Tages (LF-51), mit Sprung dorthin; sie
+  halten nicht auf. 2. Abgleich mit Klappe (LF-72), wenn das Projekt verknüpft ist und ein Konto
+  besteht, sonst übersprungen mit Hinweis; ein fehlgeschlagener Abgleich hält nicht auf. 3. ZIP des
+  Drehtags (LF-60) und Sicherung (LF-61) schreiben. 4. ZIP und Sicherung teilen oder in einen
+  Ordner speichern. 5. den Tag mit der Uhrzeit als abgeschlossen markieren („Tag abgeschlossen
+  21:40“), nur wenn ZIP und Sicherung da sind. Die Marke steht im Export-Reiter und in der Tagesliste
+  des Projekts; wird der Tag danach geändert (auch durch einen Abgleich), steht dort „danach
+  geändert“. Der Ablauf lässt sich beliebig oft wiederholen. Die Marke liegt nur auf dem Gerät, in
+  keiner Sicherung und keinem Export, und geht an kein anderes Gerät.
 - **LF-77 Muss** Shots des Drehtags: Der Tab „Offen“ (LF-51) zeigt über den offenen Punkten die
   VFX-Shots der Szenen, die an diesem Drehtag mindestens einen Take haben (Klappe kennt noch
   keinen Drehplan); sie wächst mit jedem neuen Bild. VFX-Shot ist ein Shot des verknüpften

@@ -2,6 +2,7 @@
 //! projects, trash, backup and sync.
 
 mod backup;
+mod close;
 mod days;
 mod edit;
 mod export;
@@ -18,6 +19,7 @@ mod trash;
 mod views;
 
 pub(crate) use backup::{backup_text, joined, off_fields, read_backup, replaced};
+pub use close::{CloseState, DayClose};
 pub use days::Size;
 pub(crate) use days::{days_newest_first, size_of};
 pub use export::Export;

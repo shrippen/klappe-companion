@@ -12,7 +12,7 @@ TestCase {
 
     readonly property var day: ({
         id: "day-1", name: "DT05", date: "2026-12-03", take_count: 2, incomplete: false,
-        open_count: 0,
+        open_count: 0, close: { state: "never", text: "" },
         takes: [
             { id: "t1", slate: { picture: "5", setup: "2", take: 2, label: "5/2 T2" } },
             { id: "t2", slate: { picture: "5", setup: "2", take: 3, label: "5/2 T3" } }
@@ -21,7 +21,7 @@ TestCase {
     })
 
     function init() {
-        Vfx.dayListJson = JSON.stringify([{ id: "day-1", name: "DT05", date: "2026-12-03" }])
+        Vfx.dayListJson = JSON.stringify([{ id: "day-1", name: "DT05", date: "2026-12-03", close: { state: "never", text: "" } }])
         Vfx.dayViewJson = JSON.stringify(day)
         Shell.templates = {
             "ui.take.delete_ask": "Take %1 löschen? Er kommt in den Papierkorb.",

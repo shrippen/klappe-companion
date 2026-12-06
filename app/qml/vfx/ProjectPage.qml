@@ -103,6 +103,14 @@ VfxPage {
                         font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.1)
                     }
                     Text {
+                        objectName: "dayClose"
+                        visible: item.modelData.close.state !== "never"
+                        text: item.modelData.close.state === "changed" ? "!" : "✓"
+                        color: item.modelData.close.state === "changed" ? KanteStyle.warningColor : KanteStyle.positiveTextColor
+                        font: KanteStyle.labelFont()
+                        Accessible.name: item.modelData.close.text
+                    }
+                    Text {
                         text: item.modelData.date
                         color: KanteStyle.mutedTextColor
                         font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, false)
