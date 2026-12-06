@@ -96,7 +96,7 @@ fn the_catalogue_holds_no_page_key_the_pages_do_not_use() {
     let de = Catalogue::new(Language::German).unwrap();
 
     // The `ui.error.*` texts are named by `ServiceError::key`; the slate's form, the shot
-    // and splat rows' texts, the first day's name and "nur mit %1" by the session, not by a
+    // and splat rows' texts and "nur mit %1" by the session, not by a
     // page; so are the names of kinds, units and languages (`named_keys`).
     let named = named_keys();
     let pages = de.keys().into_iter().filter(|k| {
