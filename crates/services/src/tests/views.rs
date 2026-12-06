@@ -645,3 +645,22 @@ fn a_take_row_leaves_out_what_the_take_page_hides() {
 
     assert_eq!(rows[1].changes, "Stativ Nein");
 }
+
+/// Review of #86: an unset check box reads "Nein" in the list, as the take page shows it (○).
+#[test]
+fn an_unset_check_box_reads_no_in_the_list() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, first, second) = filled(&dir);
+    set(&mut session, "take", first, "tripod", json!(true));
+    set(
+        &mut session,
+        "take",
+        second,
+        "tripod",
+        serde_json::Value::Null,
+    );
+
+    let rows = session.day_view(day).unwrap().takes;
+
+    assert_eq!(rows[1].changes, "Stativ Nein");
+}

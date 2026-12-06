@@ -5,6 +5,7 @@ use klappe_datenblatt::{Distance, FieldId, Reach, Unit, Value};
 use serde_norway::Value as Yaml;
 
 use super::*;
+use crate::vfx::Saved;
 
 /// The focus fields of a project document as schema 6 wrote them: text, typed on a take.
 fn as_schema_6(dir: &TempDir, take: Uuid, start: &str, end: &str) {
@@ -153,4 +154,21 @@ fn infinity_typed_again_in_another_unit_stays() {
             unit: Unit::M,
         }))
     );
+}
+
+/// Review of #87: the same distance typed again tells the page nothing was saved, so it
+/// offers no fill to the takes after.
+#[test]
+fn the_same_distance_again_says_nothing_was_saved() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+
+    let first = session
+        .set_value("take", take, "focus_start", json!(2.4))
+        .unwrap();
+    let again = session
+        .set_value("take", take, "focus_start", json!(2.4))
+        .unwrap();
+
+    assert_eq!((first, again), (Saved::Written, Saved::Same));
 }
