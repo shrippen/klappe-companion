@@ -187,7 +187,6 @@ dependencies = [
  "companion-store",
  "jiff 0.2.46",
  "klappe-datenblatt",
- "klappe-model",
  "klappe-store",
  "serde",
  "serde_json",
