@@ -196,6 +196,21 @@ pub(crate) mod qobject {
         #[qinvokable]
         fn remove(self: Pin<&mut Vfx>, kind: &QString, id: &QString) -> bool;
         /// True when the value was written; false on failure or when it was there already.
+        /// Attaches the outbox file as a photo or voice note; the new id, empty on failure.
+        #[qinvokable]
+        #[cxx_name = "attachMedia"]
+        fn attach_media(
+            self: Pin<&mut Vfx>,
+            owner_id: &QString,
+            kind: &QString,
+            file: &QString,
+        ) -> QString;
+        #[qinvokable]
+        #[cxx_name = "removeMedia"]
+        fn remove_media(self: Pin<&mut Vfx>, id: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "restoreMedia"]
+        fn restore_media(self: Pin<&mut Vfx>, id: &QString) -> bool;
         #[qinvokable]
         #[cxx_name = "setValue"]
         fn set_value(

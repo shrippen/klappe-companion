@@ -2,7 +2,7 @@
 
 use core::pin::Pin;
 
-use companion_services::vfx::Saved;
+use companion_services::vfx::{media_kind, Saved};
 use cxx_qt_lib::QString;
 
 use crate::call::{uuid, Call, Outcome, Reports};
@@ -56,6 +56,28 @@ impl Vfx {
 
     pub(super) fn add_splat(self: Pin<&mut Self>, day_id: &QString) -> QString {
         self.make(|s| Ok(s.add_splat(uuid(day_id)?)?))
+    }
+
+    /// The new medium's id; `kind` is `photo` or `voice`, `file` a name in the outbox.
+    pub(super) fn attach_media(
+        self: Pin<&mut Self>,
+        owner_id: &QString,
+        kind: &QString,
+        file: &QString,
+    ) -> QString {
+        self.make(|s| {
+            let kind = media_kind(&kind.to_string())?;
+
+            Ok(s.attach_media(uuid(owner_id)?, kind, &file.to_string())?)
+        })
+    }
+
+    pub(super) fn remove_media(self: Pin<&mut Self>, id: &QString) -> bool {
+        self.alter(|s| Ok(s.remove_media(uuid(id)?)?))
+    }
+
+    pub(super) fn restore_media(self: Pin<&mut Self>, id: &QString) -> bool {
+        self.alter(|s| Ok(s.restore_media(uuid(id)?)?))
     }
 
     pub(super) fn add_lens(self: Pin<&mut Self>, name: &QString, details: &QString) -> QString {
