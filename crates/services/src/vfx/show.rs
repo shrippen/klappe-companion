@@ -3,7 +3,7 @@
 use klappe_datenblatt::Value as CoreValue;
 use klappe_datenblatt::{
     default_date, Date, EntityKind, Field, FieldId, Gap, GapKind, Kind, Label, Level, Slate, Stamp,
-    Target, Unit, Values,
+    Target, Values,
 };
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -121,7 +121,7 @@ impl Session {
             // The unit of new input; a value shows its own.
             Kind::Distance => {
                 let unit = self.sheet().settings.v.focus_unit;
-                view.unit = Some(unit_name(unit));
+                view.unit = Some(stored_name(unit));
                 view.unit_text = Some(self.unit_text(unit));
             }
             _ => {}
@@ -746,15 +746,15 @@ impl Session {
             scan_gap_h: sheet.settings.v.scan_gap_h,
             day_start: sheet.settings.v.day_start.strftime(TIME_FORMAT).to_string(),
             day_end: sheet.settings.v.day_end.strftime(TIME_FORMAT).to_string(),
-            focus_unit: unit_name(sheet.settings.v.focus_unit),
+            focus_unit: stored_name(sheet.settings.v.focus_unit),
             languages: self.language_options(),
         }
     }
 }
 
-/// `m`, `ft`: a unit as stored.
-fn unit_name(unit: Unit) -> String {
-    serde_json::to_value(unit)
+/// A plain enum's name as stored: `m`, `ft` of a unit, `new_setup` of a level.
+pub(super) fn stored_name(value: impl serde::Serialize) -> String {
+    serde_json::to_value(value)
         .ok()
         .and_then(|v| v.as_str().map(str::to_string))
         .unwrap_or_default()

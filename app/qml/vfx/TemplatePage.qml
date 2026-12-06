@@ -20,11 +20,13 @@ VfxPage {
     title: Texts.t("ui.template")
 
     onLevelChanged: page.refresh()
+    // The view also on the lens tab: its levels name the tabs, in the current language.
     onReload: {
+        const shown = page.level === "lenses" ? "take" : page.level
+        page.view = Data.parse(Vfx.templateView(shown))
         if (page.level === "lenses") {
             return
         }
-        page.view = Data.parse(Vfx.templateView(page.level))
         rows.update(page.view ? page.view.fields : [])
     }
 

@@ -104,7 +104,8 @@ QtObject {
         const text = String(number)
         return JSON.stringify(vfx.current.code === "de" ? text.replace(".", ",") : text)
     }
-    function templateView() { return "null" }
+    property string templateViewJson: "null"
+    function templateView(level) { return vfx.templateViewJson }
     function fieldView(id) { return fieldViewJson }
     function setPrefs(theme, language) { return false }
     function accountView() {

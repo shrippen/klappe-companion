@@ -4,6 +4,7 @@
 
 use klappe_datenblatt::{Level, TrashKind, Unit};
 
+use super::show::stored_name;
 use super::views::OptionView;
 use crate::i18n::Language;
 use crate::session::Session;
@@ -52,14 +53,6 @@ fn language_key(language: Language) -> &'static str {
     }
 }
 
-/// `day`, `new_setup`: a level as the pages and `level()` name it.
-fn level_name(level: Level) -> String {
-    let name = serde_json::to_value(level).ok();
-
-    name.and_then(|n| n.as_str().map(str::to_string))
-        .unwrap_or_default()
-}
-
 /// Every key this file names, for the catalogue tests: no page uses them.
 #[cfg(test)]
 pub(crate) fn named_keys() -> Vec<&'static str> {
@@ -86,7 +79,7 @@ impl Session {
         Level::ALL
             .into_iter()
             .map(|level| OptionView {
-                value: level_name(level),
+                value: stored_name(level),
                 text: self.text(level.key()).to_string(),
             })
             .collect()
