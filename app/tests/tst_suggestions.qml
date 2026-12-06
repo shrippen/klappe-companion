@@ -34,6 +34,8 @@ TestCase {
             property string shownDay: "day-1"
             property string takeId: "t1"
             property string shownTake: takeId
+            property string shownSplat: ""
+            property var day: null
             property int batch: 0
 
             function change(work) { work() }
@@ -42,6 +44,8 @@ TestCase {
 
     function init() {
         Vfx.valueSet = []
+        Vfx.splatViewJson = "null"
+        Vfx.dayFieldsJson = "[]"
         Vfx.takeViewJson = JSON.stringify({
             id: "t1", day_id: "day-1", slate: { picture: "12", setup: "3", take: 1, label: "12/3 T1" },
             time: "2026-12-03T10:00:00+01:00", previous: null, next: null, last: null,
@@ -62,6 +66,21 @@ TestCase {
                 return child
             }
             const found = itemWith(child, name)
+            if (found) {
+                return found
+            }
+        }
+        return null
+    }
+
+    // The text cell of the field `id` below `item`.
+    function cellOf(item, id) {
+        for (let i = 0; i < item.children.length; i++) {
+            const child = item.children[i]
+            if (child.live !== undefined && child.row && child.row.id === id) {
+                return child
+            }
+            const found = cellOf(child, id)
             if (found) {
                 return found
             }
@@ -117,5 +136,60 @@ TestCase {
 
         compare(Vfx.valueSet, ["take", "t1", "notiz", JSON.stringify("dunkel")])
         tryVerify(() => !bar.visible, 2000)
+    }
+
+    // The bar of a page typed into: the field is focused, the bar must show its presets and a
+    // chosen one must be saved for `kind` and `id`.
+    function checkBar(page, kind, id) {
+        const bar = itemWith(page, "suggestions")
+        verify(bar, "the bar")
+        verify(!bar.visible, "none before typing")
+
+        const cell = cellOf(page, "notiz")
+        verify(cell, "the cell")
+        itemWith(cell, "cursorPosition").forceActiveFocus()
+        tryVerify(() => bar.visible, 2000)
+
+        tryVerify(() => chipNamed(bar, "Dunkel") !== null, 2000)
+        chipNamed(bar, "Dunkel").clicked()
+
+        compare(Vfx.valueSet, [kind, id, "notiz", JSON.stringify("dunkel")])
+    }
+
+    function test_the_splat_page_shows_and_takes_them() {
+        Vfx.splatViewJson = JSON.stringify({
+            id: "sp-1", label: "S1", time: null, default_date: "", room: "", light: "",
+            warnings: [], fields: [row]
+        })
+        const start = createTemporaryObject(starter, this, {
+            shownSplat: "sp-1", day: { splats: [] }
+        })
+        const comp = Qt.createComponent("../qml/vfx/SplatPane.qml")
+        compare(comp.status, Component.Ready, comp.errorString())
+        stage.requestActivate()
+        const pane = createTemporaryObject(comp, stage.contentItem, { start: start, width: 420, height: 800 })
+        verify(pane, "pane")
+        pane.active = true
+        tryVerify(() => pane.view !== null, 2000)
+
+        checkBar(pane, "splat", "sp-1")
+    }
+
+    function test_the_day_page_shows_and_takes_them() {
+        Vfx.dayFieldsJson = JSON.stringify([row])
+        const comp = Qt.createComponent("../qml/Main.qml")
+        compare(comp.status, Component.Ready, comp.errorString())
+        const win = createTemporaryObject(comp, null)
+        win.show()
+        tryVerify(() => win.visible, 2000)
+        win.requestActivate()
+
+        const day = { name: "DT01", date: "2026-12-03", splats: [], takes: [] }
+        win.pageStack.push(Qt.resolvedUrl("../qml/vfx/DayPage.qml"), {
+            start: { shownDay: "day-1", day: day }
+        })
+        tryCompare(win.pageStack, "depth", 2, 2000)
+
+        checkBar(win.pageStack.currentItem, "day", "day-1")
     }
 }

@@ -97,7 +97,11 @@ QtObject {
     // The take view of TakePane; `takeViewJson` for any take.
     property string takeViewJson: "null"
     function takeView(id) { return takeViewJson }
-    function splatView(id) { return "null" }
+    // The splat view of SplatPane, and the field rows of DayPage.
+    property string splatViewJson: "null"
+    function splatView(id) { return splatViewJson }
+    property string dayFieldsJson: "[]"
+    function dayFields(id) { return dayFieldsJson }
     function openView(day) { return "null" }
     function settingsView() { return "null" }
     function numberText(number) {
