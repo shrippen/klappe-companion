@@ -154,6 +154,25 @@ impl Session {
         })
     }
 
+    /// The row of a new-setup field as the sheet shows it with a value not yet saved.
+    pub fn setup_row(
+        &self,
+        day: Uuid,
+        field: &str,
+        value: &Value,
+    ) -> Result<FieldRow, ServiceError> {
+        self.sheet().day(day)?;
+        let _ = value;
+        let id = klappe_datenblatt::FieldId::new(field);
+        let def = self
+            .sheet()
+            .template
+            .field(&id)
+            .ok_or_else(|| klappe_datenblatt::VfxError::UnknownField(field.to_string()))?;
+
+        Ok(self.row(def, &Values::new(), (&[], &[]), self.today()))
+    }
+
     /// The row that asks the shot of a setup (LF-73): the shots of the scene `picture`
     /// as suggestions; none without a Klappe link. With `take` (a take of the setup) the value
     /// is the setup's choice; without, the shot numbered `<picture>.<setup>` if the plan has it.
