@@ -40,3 +40,8 @@ expect_used = "deny"
 panic = "deny"
 dbg_macro = "deny"
 todo = "deny"
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1
