@@ -119,6 +119,20 @@ TestCase {
         tryCompare(Shell, "syncedPassword", "geheim")
     }
 
+    function test_tap_without_account_opens_the_account_page() {
+        set({ linked: true, last: "", waiting: false })
+        tryCompare(status(), "visible", true)
+        Shell.startKey = ""
+        const depth = win.pageStack.depth
+
+        tryVerify(() => status().width > 0, 3000)
+        mouseClick(status())
+
+        tryCompare(win.pageStack, "depth", depth + 1, 2000)
+        verify(String(win.pageStack.currentItem).indexOf("AccountPage") >= 0)
+        compare(Shell.syncedPassword, "")
+    }
+
     function test_network_back_with_waiting_changes_syncs() {
         set({ linked: true, last: "14:20", waiting: true })
         Shell.startKey = "webdav anna x"
