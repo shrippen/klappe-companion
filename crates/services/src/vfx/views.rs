@@ -158,6 +158,9 @@ pub struct TakeView {
     /// The scan (splat) the take belongs to (LF-17), a choice; none when the day has no splat.
     pub splat: Option<FieldRow>,
     pub incomplete: bool,
+    /// How many fields (a pair once) and whether the scan changed against the previous
+    /// take (LF-12); 0 for the first take of a day.
+    pub changed_count: usize,
     /// Light warning (LF-32) and slate warning (LF-16), as texts.
     pub warnings: Vec<String>,
 }

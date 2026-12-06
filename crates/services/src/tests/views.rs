@@ -664,3 +664,14 @@ fn an_unset_check_box_reads_no_in_the_list() {
 
     assert_eq!(rows[1].changes, "Stativ Nein");
 }
+
+#[test]
+fn the_take_view_counts_a_changed_pair_once() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, _, second) = filled(&dir);
+    set(&mut session, "take", second, "aperture", json!(4));
+    set(&mut session, "take", second, "focus_start", json!(3));
+    set(&mut session, "take", second, "focus_end", json!(5));
+
+    assert_eq!(session.take_view(second).unwrap().changed_count, 2);
+}

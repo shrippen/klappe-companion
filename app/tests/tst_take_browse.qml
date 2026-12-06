@@ -38,7 +38,7 @@ TestCase {
             id: id, day_id: "day-1", slate: { picture: "12", setup: "3", take: take, label: "12/3 T" + take },
             time: "2026-12-03T10:00:00+01:00", previous: previous, next: next, last: last,
             setup_id: "s1", fields: [], setup_fields: [], shot: null, splat: null,
-            incomplete: false, warnings: []
+            incomplete: false, changed_count: 0, warnings: []
         })
     }
 
