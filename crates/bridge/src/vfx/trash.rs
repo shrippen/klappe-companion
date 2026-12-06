@@ -3,7 +3,8 @@
 
 use core::pin::Pin;
 
-use companion_services::vfx::{trash_kind, Removed};
+use companion_services::vfx::trash_kind;
+use companion_services::Removed;
 use cxx_qt_lib::QString;
 
 use super::call::{uuid, Call};

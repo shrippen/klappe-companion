@@ -4,7 +4,7 @@
 use klappe_datenblatt::{Entity, TrashKind};
 
 use super::*;
-use crate::vfx::Removed;
+use crate::Removed;
 
 fn removed(session: &Session, kind: TrashKind, key: impl ToString) -> Removed {
     Removed {

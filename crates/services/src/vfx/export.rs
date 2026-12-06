@@ -1,0 +1,37 @@
+//! Export of a day: the VFX pipeline's ZIP.
+
+use std::path::PathBuf;
+
+use klappe_datenblatt::{day_zip, day_zip_stem};
+use serde::Serialize;
+use uuid::Uuid;
+
+use super::views::OpenItem;
+use crate::error::ServiceError;
+use crate::session::Session;
+
+const ZIP_EXT: &str = "zip";
+
+/// A finished export: the file in the outbox and what is still open (LF-60).
+#[derive(Debug, Serialize)]
+pub struct Export {
+    pub path: PathBuf,
+    pub gaps: Vec<OpenItem>,
+}
+
+impl Session {
+    /// Writes the day's ZIP (LF-60) into the outbox as `<Projekt>_<Drehtag>.zip`; a name in use gets `-2`, ...
+    pub fn export_day(&self, day: Uuid) -> Result<Export, ServiceError> {
+        let sheet = self.sheet();
+        let bytes = day_zip(sheet, day)?;
+        let name = day_zip_stem(&sheet.project.v, sheet.day(day)?);
+        let path = self
+            .store()
+            .put_outbox_new(&format!("{name}.{ZIP_EXT}"), &bytes)?;
+
+        Ok(Export {
+            path,
+            gaps: self.open_items(day)?,
+        })
+    }
+}

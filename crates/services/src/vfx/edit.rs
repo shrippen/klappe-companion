@@ -11,9 +11,10 @@ use uuid::Uuid;
 
 use super::klappe::SHOT_FIELD;
 use super::parse;
-use super::trash::{trashed, Removed};
+use super::trash::trashed;
 use crate::error::ServiceError;
 use crate::session::Session;
+use crate::trash::Removed;
 
 /// Text length of `HH:MM`.
 const CLOCK_LEN: usize = 5;

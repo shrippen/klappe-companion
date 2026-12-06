@@ -1,20 +1,24 @@
 //! The VFX operations of the session: edits, views, export and import.
 
+mod backup;
+mod days;
 mod edit;
+mod export;
 pub use edit::Saved;
 mod join;
 mod kinds;
 mod klappe;
 mod names;
 mod parse;
-mod projects;
 mod show;
 mod sync;
-mod transfer;
 mod trash;
 mod views;
 
-pub use join::{JoinNotes, Offer, OfferKind, Size};
+pub(crate) use backup::{backup_text, joined, off_fields, read_backup, replaced};
+pub use days::Size;
+pub(crate) use days::{days_newest_first, size_of};
+pub use export::Export;
 pub use kinds::Group;
 pub use klappe::{KlappeView, ShotChoice};
 pub use klappe_datenblatt::{
@@ -22,18 +26,15 @@ pub use klappe_datenblatt::{
 };
 #[cfg(test)]
 pub(crate) use names::named_keys;
+pub(crate) use parse::import_mode;
 pub use parse::trash_kind;
 #[cfg(test)]
 pub(crate) use parse::{entity_kind, field_kind, level};
-pub use projects::{HomeView, ProjectItem, Resume};
 #[cfg(test)]
 pub(crate) use show::{NO_SPLAT_KEY, ONLY_WITH_KEY, SHOT_LABEL_KEY, SLATE_KEY, SPLAT_LABEL_KEY};
 #[cfg(test)]
 pub(crate) use sync::{SyncFetch, SyncJob};
 pub use sync::{SyncFetched, SyncOutcome, SyncPut, SyncReport, SyncRun, SyncStep, SyncTaken};
-pub(crate) use transfer::AutoCopy;
-pub use transfer::{Export, ImportMode, Imported, Merged};
-pub use trash::{Removed, SafetyCopy, TrashItem, TrashView};
 pub use views::{
     DayItem, DayView, FieldDetail, FieldRow, FilterItem, KindView, LensItem, LensRow, NewSetupView,
     OpenItem, OpenView, OptionView, SettingsView, SlateView, SplatRow, SplatView, TakeRow,

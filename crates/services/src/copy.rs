@@ -1,22 +1,15 @@
-//! Export of a day, backup of the whole sheet, and import of a backup.
+//! Backup of all projects, the safety copies of the app's `auto/` folder, and import of a
+//! backup.
 
-use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use klappe_datenblatt::{
-    backup_json, day_zip, day_zip_stem, merge_projects, read_as_one, replace_projects, restore,
-};
 use serde::Serialize;
-use uuid::Uuid;
 
-use super::join::Offer;
-use super::parse;
-use super::trash::SafetyCopy;
-use super::views::OpenItem;
 use crate::error::ServiceError;
+use crate::project::Offer;
 use crate::session::{Session, Stale};
+use crate::vfx::{backup_text, import_mode, joined, off_fields, read_backup, replaced};
 
-const ZIP_EXT: &str = "zip";
 const BACKUP_PREFIX: &str = "klappe-companion-backup-";
 const BACKUP_EXT: &str = "json";
 const AUTO_PREFIX: &str = "auto-";
@@ -48,6 +41,14 @@ pub struct Merged {
     pub off: Vec<String>,
 }
 
+/// A safety copy of the device's data (the app's `auto/` folder).
+#[derive(Debug, Serialize)]
+pub struct SafetyCopy {
+    pub name: String,
+    /// When it was made: `2026-12-03 21:30:00`.
+    pub at: String,
+}
+
 /// When a safety copy is made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AutoCopy {
@@ -57,33 +58,11 @@ pub(crate) enum AutoCopy {
     BeforeReplace,
 }
 
-/// A finished export: the file in the outbox and what is still open (LF-60).
-#[derive(Debug, Serialize)]
-pub struct Export {
-    pub path: PathBuf,
-    pub gaps: Vec<OpenItem>,
-}
-
 impl Session {
-    /// Writes the day's ZIP (LF-60) into the outbox as `<Projekt>_<Drehtag>.zip`; a name in use gets `-2`, ...
-    pub fn export_day(&self, day: Uuid) -> Result<Export, ServiceError> {
-        let sheet = self.sheet();
-        let bytes = day_zip(sheet, day)?;
-        let name = day_zip_stem(&sheet.project.v, sheet.day(day)?);
-        let path = self
-            .store()
-            .put_outbox_new(&format!("{name}.{ZIP_EXT}"), &bytes)?;
-
-        Ok(Export {
-            path,
-            gaps: self.open_items(day)?,
-        })
-    }
-
     /// Writes all projects as one JSON file into the outbox (LF-61), named with date and
     /// time; a second one in the same minute does not replace the first.
     pub fn backup(&self) -> Result<PathBuf, ServiceError> {
-        let json = backup_json(self.stored())?;
+        let json = backup_text(self.stored())?;
         let at = self.now().local();
         let name = format!(
             "{BACKUP_PREFIX}{}-{:02}{:02}.{BACKUP_EXT}",
@@ -118,7 +97,7 @@ impl Session {
             at.second()
         );
         self.store()
-            .put_auto(&name, backup_json(self.stored())?.as_bytes())?;
+            .put_auto(&name, backup_text(self.stored())?.as_bytes())?;
         if !names.contains(&name) {
             names.push(name.clone());
         }
@@ -140,7 +119,7 @@ impl Session {
     pub fn import(&mut self, file: &str, mode: &str) -> Result<Imported, ServiceError> {
         let bytes = self.store().read_outbox(file)?;
         let text = String::from_utf8(bytes).map_err(|_| ServiceError::NotText)?;
-        let off = self.join_backup(&text, parse::import_mode(mode)?)?;
+        let off = self.join_backup(&text, import_mode(mode)?)?;
 
         Ok(Imported {
             off,
@@ -170,18 +149,15 @@ impl Session {
     /// now because their export key clashes with an earlier field's; named by the current
     /// project's template, so a field only another project has is not named.
     fn join_backup(&mut self, text: &str, mode: ImportMode) -> Result<Vec<String>, ServiceError> {
-        let backup = restore(text)?;
+        let backup = read_backup(text)?;
         if mode == ImportMode::Replace {
             self.auto_backup(AutoCopy::BeforeReplace)?;
         }
         let (next, stale) = match mode {
-            ImportMode::Replace => (replace_projects(self.stored(), backup), Stale::Remove),
-            ImportMode::Merge => (merge_projects(self.stored(), &backup), Stale::Keep),
+            ImportMode::Replace => (replaced(self.stored(), backup), Stale::Remove),
+            ImportMode::Merge => (joined(self.stored(), &backup), Stale::Keep),
         };
-        let off: BTreeSet<_> = read_as_one(&next)
-            .iter()
-            .flat_map(|s| s.template.effective_off())
-            .collect();
+        let off = off_fields(&next);
         self.replace_sheets(next, stale)?;
 
         let ids: Vec<String> = off.into_iter().map(|id| id.0).collect();

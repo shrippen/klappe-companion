@@ -23,7 +23,7 @@ use crate::clock::Clock;
 use crate::error::ServiceError;
 use crate::i18n::{Catalogue, Language};
 use crate::prefs::{self, Prefs};
-use crate::vfx::AutoCopy;
+use crate::AutoCopy;
 
 /// Documents of the projects: `project-<id>`.
 const PROJECT_PREFIX: &str = "project-";
