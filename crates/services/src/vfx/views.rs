@@ -1,6 +1,6 @@
 //! What the pages get: plain data with the texts resolved, serialized to JSON by the
 //! bridge. Values are plain JSON: bool, text, number, choice value, lens id, filters as a list of
-//! `{filter, strength, name}`, ISO time.
+//! `{filter, strength, name, text}`, ISO time.
 
 use klappe_datenblatt::{EntityKind, Level};
 use serde::Serialize;
@@ -91,7 +91,8 @@ pub struct FieldRow {
     pub required: bool,
     /// Preset values, shown as chips above the keyboard while the field is typed in (LF-46).
     pub suggestions: Vec<SuggestionView>,
-    /// The value as written in the language (decimal sign), for a text with numbers (shutter).
+    /// The value as written for the page: in the language for a text with numbers (shutter,
+    /// decimal sign), the clock for a time (`21:30`).
     pub shown: Option<String>,
     /// The field shown in the same row (focus from, to; LF-14); it has no row of its own.
     pub pair: Option<Box<FieldRow>>,

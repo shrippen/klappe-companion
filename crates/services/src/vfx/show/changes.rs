@@ -94,7 +94,7 @@ impl Session {
     }
 
     /// A value as a short text in the language: `4`, `f/4`, `3 m`, `Ja`, `21:30`, `ND 0.9`.
-    fn value_text(&self, field: &Field, value: Option<&CoreValue>) -> String {
+    pub(super) fn value_text(&self, field: &Field, value: Option<&CoreValue>) -> String {
         // An unset check box shows as not ticked on the take page (○), so "Nein" here too.
         let Some(value) = value else {
             if field.kind == Kind::Check {
@@ -133,21 +133,23 @@ impl Session {
         if list.is_empty() {
             return self.text(NO_FILTERS_KEY).to_string();
         }
-        let named = |used: &FilterUse| {
-            let name = self
-                .sheet()
-                .filter_any(used.filter)
-                .map_or(EMPTY_SIGN, |f| f.spec.v.name.as_str());
-            match &used.strength {
-                Some(strength) => format!("{name} {strength}"),
-                None => name.to_string(),
-            }
-        };
-
         list.iter()
-            .map(named)
+            .map(|used| self.filter_text(used))
             .collect::<Vec<_>>()
             .join(LIST_SEPARATOR)
+    }
+
+    /// One filter with its strength: "ND 0.9", "Pol".
+    pub(super) fn filter_text(&self, used: &FilterUse) -> String {
+        let name = self
+            .sheet()
+            .filter_any(used.filter)
+            .map_or(EMPTY_SIGN, |f| f.spec.v.name.as_str());
+
+        match &used.strength {
+            Some(strength) => format!("{name} {strength}"),
+            None => name.to_string(),
+        }
     }
 
     /// `3 m`, `2,4 ft` or `∞`, the unit as the take page names it.

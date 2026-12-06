@@ -22,7 +22,9 @@ CutButton {
     property string owner: ""
     // The date the person stepped to while there is no time to carry it.
     property string picked: ""
-    readonly property string value: Data.clock(row.value)
+    // The clock as the session writes it (`shown`); a stamp without it (the take's or splat's
+    // own time, a value typed in the new-setup sheet) shows its own clock.
+    readonly property string value: row.shown ?? (row.value ? Data.clock(row.value) : "")
     readonly property string date: row.value ? Data.dateOf(row.value) : (picked !== "" ? picked : defaultDate)
 
     signal commit(var value, string owner)
