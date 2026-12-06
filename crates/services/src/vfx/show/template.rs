@@ -1,6 +1,6 @@
 //! The views of the template: fields, lenses, filters and settings.
 
-use klappe_datenblatt::{Field, FieldId, Kind};
+use klappe_datenblatt::{Field, FieldId, Kind, DAY_PRESETS};
 
 use super::super::parse;
 use super::super::views::{
@@ -158,6 +158,8 @@ impl Session {
             day_start: sheet.settings.v.day_start.strftime(TIME_FORMAT).to_string(),
             day_end: sheet.settings.v.day_end.strftime(TIME_FORMAT).to_string(),
             focus_unit: stored_name(sheet.settings.v.focus_unit),
+            first_day: sheet.settings.v.first_day.clone(),
+            day_presets: DAY_PRESETS.iter().map(|p| p.to_string()).collect(),
             languages: self.language_options(),
         }
     }

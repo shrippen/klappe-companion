@@ -103,7 +103,15 @@ QtObject {
     property string dayFieldsJson: "[]"
     function dayFields(id) { return dayFieldsJson }
     function openView(day) { return "null" }
-    function settingsView() { return "null" }
+    // The settings of SettingsPage; the first day's names set, and whether the session takes them.
+    property string settingsViewJson: "null"
+    function settingsView() { return settingsViewJson }
+    property var firstDaySet: []
+    property bool firstDayTaken: true
+    function setFirstDay(name) {
+        firstDaySet = firstDaySet.concat([name])
+        return firstDayTaken
+    }
     function numberText(number) {
         const text = String(number)
         return JSON.stringify(vfx.current.code === "de" ? text.replace(".", ",") : text)

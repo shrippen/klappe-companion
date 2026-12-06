@@ -222,6 +222,10 @@ impl Vfx {
         })
     }
 
+    pub(super) fn set_first_day(self: Pin<&mut Self>, name: &QString) -> bool {
+        self.alter(|s| Ok(s.set_first_day(&name.to_string())?))
+    }
+
     pub(super) fn set_prefs(self: Pin<&mut Self>, theme: &QString, language: &QString) -> bool {
         self.alter(|s| Ok(s.set_prefs(&theme.to_string(), &language.to_string())?))
     }
