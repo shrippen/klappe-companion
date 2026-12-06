@@ -1,0 +1,76 @@
+import QtQuick
+import QtTest
+import Companion.Bridge
+import Companion.Platform
+
+// Main.qml joins the two bridge objects: a change of a module counts the one revision, and the
+// error bar shows the failure of whichever object failed last.
+TestCase {
+    name: "ErrorBar"
+    width: 420
+    height: 800
+    when: windowShown
+
+    property var win: null
+
+    function init() {
+        Platform.secrets = {}
+        Platform.slow = false
+        Platform.pending = []
+        Shell.startKey = ""
+        Shell.error = ""
+        Vfx.error = ""
+        start()
+    }
+
+    function start() {
+        const comp = Qt.createComponent("../qml/Main.qml")
+        compare(comp.status, Component.Ready, comp.errorString())
+        win = createTemporaryObject(comp, null)
+        win.show()
+        tryVerify(() => win.visible, 2000)
+    }
+
+    function cleanup() {
+        // PageCache has finished its async preload; torn down earlier it calls into a dead window.
+        tryVerify(() => win.pages.items["vfx/FieldPage"] !== undefined && !win.pages.cool.running, 15000)
+    }
+
+    // A failure as the bridge makes it: the property, and the signal for every failed command.
+    function fail(object, key) {
+        object.error = key
+        object.failed(key)
+    }
+
+    function shown(key) {
+        return win.footer.visible && win.failKey === key
+    }
+
+    function test_a_change_of_a_module_counts_the_revision() {
+        const before = Shell.revision
+
+        Vfx.changed()
+
+        compare(Shell.revision, before + 1)
+    }
+
+    function test_a_failure_of_the_module_shows() {
+        fail(Vfx, "ui.error.gone")
+
+        verify(shown("ui.error.gone"))
+    }
+
+    function test_a_failure_of_the_shell_shows() {
+        fail(Shell, "ui.error.network")
+
+        verify(shown("ui.error.network"))
+    }
+
+    function test_a_success_of_the_failing_object_clears_it() {
+        fail(Shell, "ui.error.network")
+
+        Shell.error = ""
+
+        verify(!win.footer.visible)
+    }
+}
