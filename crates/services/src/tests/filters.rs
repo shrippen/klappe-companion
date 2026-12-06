@@ -85,13 +85,13 @@ fn a_take_view_offers_the_filters_and_shows_the_chosen_ones_with_names() {
         use_of(&session, "ND", Some("0.6")),
         use_of(&session, "Pol", None)
     ]);
-    set(&mut session, EntityKind::Take, first, "filter", value);
+    set(&mut session, "take", first, "filter", value);
     let second = session.next_take(first).unwrap();
     let value = json!([
         use_of(&session, "ND", Some("0.9")),
         use_of(&session, "Pol", None)
     ]);
-    set(&mut session, EntityKind::Take, second, "filter", value);
+    set(&mut session, "take", second, "filter", value);
 
     let view = session.take_view(second).unwrap();
 
@@ -122,7 +122,7 @@ fn no_filters_shows_as_an_empty_list_and_not_recorded_as_none() {
     };
 
     assert_eq!(shown(&session), None);
-    set(&mut session, EntityKind::Take, take, "filter", json!([]));
+    set(&mut session, "take", take, "filter", json!([]));
     assert_eq!(shown(&session), Some(json!([])));
 }
 
@@ -131,10 +131,10 @@ fn a_deleted_filter_leaves_the_list_but_not_the_values() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, take) = with_take(&dir);
     let value = json!([use_of(&session, "ND", Some("0.6"))]);
-    set(&mut session, EntityKind::Take, take, "filter", value);
+    set(&mut session, "take", take, "filter", value);
     let nd = filter_of(&session, "ND");
 
-    session.delete(EntityKind::Filter, nd).unwrap();
+    session.delete("filter", nd).unwrap();
 
     assert!(session.filter_list().iter().all(|f| f.id != nd));
     let view = session.take_view(take).unwrap();
@@ -153,7 +153,7 @@ fn the_filter_list_and_values_are_saved_at_once() {
         .patch_filter(streak, &json!({"strengths": ["1"]}))
         .unwrap();
     let value = json!([use_of(&session, "Streak", Some("1"))]);
-    set(&mut session, EntityKind::Take, take, "filter", value);
+    set(&mut session, "take", take, "filter", value);
     drop(session);
 
     let again = open_at(dir.path(), NOW);
@@ -173,8 +173,8 @@ fn a_user_field_can_be_of_the_kind_filter() {
     let dir = TempDir::new().unwrap();
     let mut session = open(&dir);
 
-    let kind = crate::vfx::field_kind("filter").unwrap();
-    let id = session.add_field(Level::Take, "Vorsatz", kind).unwrap();
+    let kind = "filter";
+    let id = session.add_field("take", "Vorsatz", kind).unwrap();
 
     assert_eq!(session.field_view(&id).unwrap().kind.name, "filter");
 }

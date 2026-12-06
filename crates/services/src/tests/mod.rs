@@ -7,7 +7,7 @@ use serde_json::{json, Value as Json};
 use tempfile::TempDir;
 use uuid::Uuid;
 
-use crate::vfx::{EntityKind, Kind, Level};
+use crate::vfx::EntityKind;
 use crate::{Clock, Language, Session};
 
 mod account;
@@ -97,6 +97,6 @@ fn project_file(dir: &TempDir) -> std::path::PathBuf {
     files[0].clone()
 }
 
-fn set(session: &mut Session, kind: EntityKind, id: Uuid, field: &str, value: serde_json::Value) {
+fn set(session: &mut Session, kind: &str, id: Uuid, field: &str, value: serde_json::Value) {
     session.set_value(kind, id, field, value).unwrap();
 }

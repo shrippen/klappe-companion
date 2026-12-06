@@ -74,20 +74,8 @@ fn a_typed_number_is_a_distance_in_the_project_unit() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, take) = with_take(&dir);
 
-    set(
-        &mut session,
-        EntityKind::Take,
-        take,
-        "focus_start",
-        json!(2.4),
-    );
-    set(
-        &mut session,
-        EntityKind::Take,
-        take,
-        "focus_end",
-        json!("inf"),
-    );
+    set(&mut session, "take", take, "focus_start", json!(2.4));
+    set(&mut session, "take", take, "focus_end", json!("inf"));
     assert_eq!(held(&session, take, "focus_start"), Some(metres(2.4)));
     assert_eq!(
         held(&session, take, "focus_end"),
@@ -98,22 +86,10 @@ fn a_typed_number_is_a_distance_in_the_project_unit() {
     );
 
     session.set_settings(2.0, "06:00", "20:00", "ft").unwrap();
-    set(
-        &mut session,
-        EntityKind::Take,
-        take,
-        "focus_start",
-        json!(3),
-    );
+    set(&mut session, "take", take, "focus_start", json!(3));
     let day = session.add_day("DT06").unwrap().id();
     let other = session.open_first(day, "13", "1", &json!({})).unwrap();
-    set(
-        &mut session,
-        EntityKind::Take,
-        other,
-        "focus_start",
-        json!(8),
-    );
+    set(&mut session, "take", other, "focus_start", json!(8));
 
     // New input counts in the project's unit, also over a value in m (LF-14).
     assert_eq!(

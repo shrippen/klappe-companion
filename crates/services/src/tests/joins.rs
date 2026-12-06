@@ -3,7 +3,7 @@
 
 use super::transfer::hand_over;
 use super::*;
-use crate::vfx::{ImportMode, OfferKind};
+use crate::vfx::OfferKind;
 
 /// Device A with project "Mythos" and a day DT05 with a take; device B has the same
 /// project from A's backup and made its own DT05 with a take; A has merged B's backup.
@@ -13,14 +13,14 @@ fn two_days() -> (TempDir, TempDir, Session, Session) {
     a.add_project("Mythos").unwrap();
     let mut b = open_bare(dir_b.path(), NOW);
     hand_over(&a, &dir_a, &dir_b, "base.json");
-    b.import("base.json", ImportMode::Merge).unwrap();
+    b.import("base.json", "merge").unwrap();
 
     let day = a.add_day("DT05").unwrap().id();
     a.open_first(day, "12", "4", &json!({})).unwrap();
     let day = b.add_day("dt05").unwrap().id();
     b.open_first(day, "12", "5", &json!({})).unwrap();
     hand_over(&b, &dir_b, &dir_a, "from-b.json");
-    a.import("from-b.json", ImportMode::Merge).unwrap();
+    a.import("from-b.json", "merge").unwrap();
 
     (dir_a, dir_b, a, b)
 }
@@ -37,7 +37,7 @@ fn two_projects() -> (TempDir, TempDir, Session, Session) {
     let day = b.add_day("DT02").unwrap().id();
     b.open_first(day, "2", "1", &json!({})).unwrap();
     hand_over(&b, &dir_b, &dir_a, "from-b.json");
-    a.import("from-b.json", ImportMode::Merge).unwrap();
+    a.import("from-b.json", "merge").unwrap();
 
     (dir_a, dir_b, a, b)
 }
@@ -101,14 +101,14 @@ fn a_join_is_saved_and_nothing_is_copied() {
 fn joining_reaches_the_other_device_on_the_next_merge() {
     let (da, db, mut a, mut b) = two_days();
     hand_over(&a, &da, &db, "base2.json");
-    b.import("base2.json", ImportMode::Merge).unwrap();
+    b.import("base2.json", "merge").unwrap();
     assert_eq!(b.join_offers().len(), 1);
     let offer = a.join_offers().remove(0);
 
     a.join_days(offer.project, offer.younger, offer.older)
         .unwrap();
     hand_over(&a, &da, &db, "joined.json");
-    b.import("joined.json", ImportMode::Merge).unwrap();
+    b.import("joined.json", "merge").unwrap();
 
     assert!(b.join_offers().is_empty());
     assert_eq!(b.day_list().len(), 1);
@@ -195,27 +195,27 @@ fn what_joining_projects_leaves_apart_is_reported() {
     let (mut a, mut b) = (open_bare(dir_a.path(), NOW), open_bare(dir_b.path(), NOW));
     a.add_project("Mythos").unwrap();
     b.add_project("Mythos").unwrap();
-    let keyed = |s: &mut Session, kind: Kind| {
-        let field = s.add_field(Level::Take, "Wert", kind).unwrap();
+    let keyed = |s: &mut Session, kind: &str| {
+        let field = s.add_field("take", "Wert", kind).unwrap();
         s.patch_field(&field, &json!({"export_key": "wert"}))
             .unwrap();
 
         field
     };
-    let text = keyed(&mut a, Kind::Text);
-    let number = keyed(&mut b, Kind::Number { unit: None });
+    let text = keyed(&mut a, "text");
+    let number = keyed(&mut b, "number");
     let lens = a.make_lens("Nikkor", &json!({})).unwrap();
     a.patch_lens(lens, &json!({"focal_mm": 35})).unwrap();
     let lens = b.make_lens("Nikkor", &json!({})).unwrap();
     b.patch_lens(lens, &json!({"focal_mm": 50})).unwrap();
     hand_over(&b, &dir_b, &dir_a, "from-b.json");
-    a.import("from-b.json", ImportMode::Merge).unwrap();
+    a.import("from-b.json", "merge").unwrap();
     let offer = a.join_offers().remove(0);
 
     let notes = a.join_projects(offer.older, offer.younger).unwrap();
 
     // The later made of the two is off; the clock was the same, so which one is not fixed.
-    let view = a.template_view(Level::Take);
+    let view = a.template_view("take").unwrap();
     let marked: Vec<_> = view.fields.iter().filter(|f| f.key_clash).collect();
     assert_eq!(marked.len(), 1);
     assert!(marked[0].id == text || marked[0].id == number);
@@ -234,7 +234,7 @@ fn an_import_answers_with_what_can_be_joined() {
     b.add_project("mythos").unwrap();
     hand_over(&b, &dir_b, &dir_a, "from-b.json");
 
-    let imported = a.import("from-b.json", ImportMode::Merge).unwrap();
+    let imported = a.import("from-b.json", "merge").unwrap();
 
     assert!(imported.off.is_empty());
     assert_eq!(imported.offers.len(), 1);
@@ -248,26 +248,26 @@ fn joining_reports_only_what_the_join_left_apart() {
     let (mut a, mut b) = (open_bare(dir_a.path(), NOW), open_bare(dir_b.path(), NOW));
     a.add_project("Mythos").unwrap();
     hand_over(&a, &dir_a, &dir_b, "base.json");
-    b.import("base.json", ImportMode::Merge).unwrap();
-    let keyed = |s: &mut Session, kind: Kind| {
-        let field = s.add_field(Level::Take, "Wert", kind).unwrap();
+    b.import("base.json", "merge").unwrap();
+    let keyed = |s: &mut Session, kind: &str| {
+        let field = s.add_field("take", "Wert", kind).unwrap();
         s.patch_field(&field, &json!({"export_key": "wert"}))
             .unwrap();
     };
-    keyed(&mut a, Kind::Text);
-    keyed(&mut b, Kind::Number { unit: None });
+    keyed(&mut a, "text");
+    keyed(&mut b, "number");
     let lens = a.make_lens("Nikkor", &json!({})).unwrap();
     a.patch_lens(lens, &json!({"focal_mm": 35})).unwrap();
     let lens = b.make_lens("Nikkor", &json!({})).unwrap();
     b.patch_lens(lens, &json!({"focal_mm": 50})).unwrap();
     hand_over(&b, &dir_b, &dir_a, "from-b.json");
-    a.import("from-b.json", ImportMode::Merge).unwrap();
+    a.import("from-b.json", "merge").unwrap();
     // The clash and the two lenses are in one project already; now a second one of the name.
     let dir_c = TempDir::new().unwrap();
     let mut c = open_bare(dir_c.path(), NOW);
     c.add_project("mythos").unwrap();
     hand_over(&c, &dir_c, &dir_a, "from-c.json");
-    a.import("from-c.json", ImportMode::Merge).unwrap();
+    a.import("from-c.json", "merge").unwrap();
     let offer = a.join_offers().remove(0);
 
     let notes = a.join_projects(offer.older, offer.younger).unwrap();
@@ -294,12 +294,12 @@ fn a_project_that_gains_an_older_member_stays_the_current_one() {
     let mut d = open_bare(dir_d.path(), &at(22));
     hand_over(&c, &dir_c, &dir_d, "c.json");
     hand_over(&a, &dir_a, &dir_d, "a.json");
-    d.import("c.json", ImportMode::Merge).unwrap();
-    d.import("a.json", ImportMode::Merge).unwrap();
+    d.import("c.json", "merge").unwrap();
+    d.import("a.json", "merge").unwrap();
     d.join_projects(p0, p1).unwrap();
     hand_over(&d, &dir_d, &dir_a, "d.json");
 
-    a.import("d.json", ImportMode::Merge).unwrap();
+    a.import("d.json", "merge").unwrap();
 
     assert_eq!(a.sheet().id, p0);
     assert_eq!(a.sheet().project.v, "Mythos");
@@ -339,7 +339,7 @@ fn days_of_one_name_are_offered_after_the_projects_are_joined() {
     b.add_project("mythos").unwrap();
     b.add_day("DT01").unwrap();
     hand_over(&b, &dir_b, &dir_a, "from-b.json");
-    a.import("from-b.json", ImportMode::Merge).unwrap();
+    a.import("from-b.json", "merge").unwrap();
     let offer = a.join_offers().remove(0);
 
     a.join_projects(offer.older, offer.younger).unwrap();

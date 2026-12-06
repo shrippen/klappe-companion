@@ -16,7 +16,9 @@ pub use klappe::{KlappeView, ShotChoice};
 pub use klappe_datenblatt::{
     Added, EntityKind, FieldEdit, FilterEdit, Kind, LensEdit, Level, Optics, Step, TrashKind,
 };
-pub use parse::{entity_kind, field_kind, import_mode, level, step, trash_kind};
+pub use parse::trash_kind;
+#[cfg(test)]
+pub(crate) use parse::{entity_kind, field_kind, level};
 pub use projects::{HomeView, ProjectItem, Resume};
 #[cfg(test)]
 pub(crate) use show::{

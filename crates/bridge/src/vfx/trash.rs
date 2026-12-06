@@ -3,7 +3,7 @@
 
 use core::pin::Pin;
 
-use companion_services::vfx::{entity_kind, trash_kind, Removed};
+use companion_services::vfx::{trash_kind, Removed};
 use cxx_qt_lib::QString;
 
 use super::call::{uuid, Call};
@@ -38,7 +38,7 @@ impl Vfx {
     pub(super) fn remove(mut self: Pin<&mut Self>, kind: &QString, id: &QString) -> bool {
         let done = self
             .as_mut()
-            .change(|s| Ok(s.delete(entity_kind(&kind.to_string())?, uuid(id)?)?));
+            .change(|s| Ok(s.delete(&kind.to_string(), uuid(id)?)?));
 
         self.announce(done)
     }

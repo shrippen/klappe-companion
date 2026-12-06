@@ -2,7 +2,6 @@
 
 use core::pin::Pin;
 
-use companion_services::vfx::level;
 use companion_services::Prefs;
 use cxx_qt::CxxQtType;
 use cxx_qt_lib::QString;
@@ -62,9 +61,7 @@ impl Vfx {
     }
 
     pub(super) fn template_view(self: Pin<&mut Self>, name: &QString) -> QString {
-        self.show(Call::View, |s| {
-            Ok(s.template_view(level(&name.to_string())?))
-        })
+        self.show(Call::View, |s| Ok(s.template_view(&name.to_string())?))
     }
 
     pub(super) fn field_view(self: Pin<&mut Self>, field_id: &QString) -> QString {
