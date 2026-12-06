@@ -4,7 +4,7 @@ use core::pin::Pin;
 
 use cxx_qt_lib::QString;
 
-use super::call::{uuid, Outcome};
+use super::call::{uuid, Call, Outcome};
 use crate::vfx::qobject::Vfx;
 
 fn json(text: &QString) -> Outcome<serde_json::Value> {
@@ -159,6 +159,21 @@ impl Vfx {
                 &field.to_string(),
                 json(value_json)?,
             )?)
+        })
+    }
+
+    pub(super) fn gap_followers(self: Pin<&mut Self>, take_id: &QString, field: &QString) -> i32 {
+        let found = self.attempt(Call::View, |s| {
+            Ok(s.gap_followers(uuid(take_id)?, &field.to_string())?.len())
+        });
+
+        found.map_or(0, |n| i32::try_from(n).unwrap_or(i32::MAX))
+    }
+
+    pub(super) fn fill_followers(self: Pin<&mut Self>, take_id: &QString, field: &QString) -> bool {
+        self.alter(|s| {
+            s.fill_followers(uuid(take_id)?, &field.to_string())?;
+            Ok(())
         })
     }
 

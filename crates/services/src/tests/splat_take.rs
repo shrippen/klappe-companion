@@ -97,3 +97,35 @@ fn a_day_without_splats_has_no_row() {
 
     assert!(session.take_view(take).unwrap().splat.is_none());
 }
+
+/// QA Q2-05: the choice names the room beside the number.
+#[test]
+fn the_choice_names_the_room() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let day = session.add_day("DT05").unwrap().id();
+    let splat = session.add_splat(day).unwrap();
+    session.set_splat_room(splat, "Küche").unwrap();
+    let take = session.open_first(day, "12", "4", &json!({})).unwrap();
+
+    let row = session.take_view(take).unwrap().splat.unwrap();
+
+    assert_eq!(row.kind.options[1].text, "S1 · Küche");
+}
+
+/// QA Q2-05: a take after a scan is not "unchanged" when the take before had no scan.
+#[test]
+fn a_splat_new_since_the_take_before_is_marked_changed() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let day = session.add_day("DT05").unwrap().id();
+    let first = session.open_first(day, "12", "4", &json!({})).unwrap();
+    session.add_splat(day).unwrap();
+    let second = session.next_take(first).unwrap();
+
+    let row = session.take_view(second).unwrap().splat.unwrap();
+    let before = session.take_view(first).unwrap().splat.unwrap();
+
+    assert!(row.changed);
+    assert!(!before.changed);
+}

@@ -336,6 +336,44 @@ impl Session {
         })
     }
 
+    /// The takes after `take` that still lack `field`: where a value filled in later could go
+    /// too (QA Q3-05). Empty for a field that is not carried over.
+    /// Nothing while `take` itself has no value: a field cleared again or a box unticked
+    /// again offers nothing.
+    pub fn gap_followers(&self, take: Uuid, field: &str) -> Result<Vec<Uuid>, ServiceError> {
+        let sheet = self.sheet();
+        let field = FieldId::new(field);
+        let check = sheet
+            .template
+            .field(&field)
+            .is_some_and(|f| f.kind == Kind::Check);
+        match take_value(sheet, take, &field)? {
+            None => return Ok(Vec::new()),
+            Some(Value::Bool(false)) if check => return Ok(Vec::new()),
+            Some(_) => {}
+        }
+
+        Ok(sheet.gap_followers(take, &field)?)
+    }
+
+    /// Copies the value of `field` on `take` into the takes `gap_followers` names, in one
+    /// step; how many it filled.
+    pub fn fill_followers(&mut self, take: Uuid, field: &str) -> Result<usize, ServiceError> {
+        let field = FieldId::new(field);
+
+        self.edit(|sheet, now| {
+            let followers = sheet.gap_followers(take, &field)?;
+            let Some(value) = take_value(sheet, take, &field)? else {
+                return Ok(0);
+            };
+            for id in &followers {
+                sheet.set_value(EntityKind::Take, *id, &field, &value, now)?;
+            }
+
+            Ok(followers.len())
+        })
+    }
+
     /// A lens with its details, saved in one step (QA Q2-06): `details` as for `patch_lens`
     /// (`focal_mm`, `optics`, `squeeze`), read before anything is made.
     pub fn make_lens(&mut self, name: &str, details: &Value) -> Result<Uuid, ServiceError> {
@@ -447,4 +485,15 @@ impl Session {
             Ok(())
         })
     }
+}
+
+/// The value of `field` on `take` as a page gives it; `None` while it has none.
+fn take_value(sheet: &Sheet, take: Uuid, field: &FieldId) -> Result<Option<Value>, ServiceError> {
+    let Some(def) = sheet.template.field(field) else {
+        return Ok(None);
+    };
+
+    Ok(sheet
+        .read(def, &sheet.take(take)?.values)
+        .map(|v| v.to_json()))
 }

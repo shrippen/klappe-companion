@@ -58,7 +58,7 @@ Einstellungen zu finden ist.
 | Getan / Gesehen / Erwartet | Take 2 „wie Take 1 · unverändert“, „Stativ“ angetippt und wieder abgetippt: „1 geändert“, Δ und Randstreifen bleiben. Erwartet: wieder „unverändert“. |
 | Nachgeprüft | ja |
 | Einordnung | Ein nie gesetzter Haken und ein abgewählter gelten als verschieden. Die Regel „was sich geändert hat“ liegt in Klappes Datenblatt (PR in Klappe). |
-| Status | offen |
+| Status | behoben (Klappe #530, hier mit #78) |
 
 ### Q3-02 Gelöschter Take nur über die Einstellungen zu finden
 | Feld | Inhalt |
@@ -101,7 +101,7 @@ Einstellungen zu finden ist.
 | Getan / Gesehen / Erwartet | Bei T1 FPS 25 nachgetragen; T2 und T3 („wie Take 1/2“) fehlen weiter FPS. Erwartet: Angebot, den Wert in die unveränderten Folgetakes zu übernehmen. |
 | Nachgeprüft | nein (Bilder geprüft) |
 | Einordnung | Neue Regel (Lastenheft); wäre eine Änderung in Klappes Datenblatt. |
-| Status | offen (Vorschlag) |
+| Status | behoben (#78): Angebot „Auch in die folgenden Takes eintragen?“ |
 
 ### Q3-06 Fachwörter und Zeichen ohne Erklärung
 | Feld | Inhalt |
