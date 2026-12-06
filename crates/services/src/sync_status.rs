@@ -4,7 +4,8 @@
 //!
 //! ```text
 //! SyncPut::run ─ok─▶ SyncDone{link, high} ─▶ Session::sync_done ─▶ abgleich.yaml
-//! Session::sync_status: edits wait while the project's highest mark is above `high`
+//! Session::sync_status: edits wait while the project's highest mark is above `high`, or own
+//! media files were left on the device
 //! ```
 
 use std::collections::BTreeMap;
@@ -28,6 +29,8 @@ const DATE_KEY: &str = "ui.date.day_month";
 pub struct SyncDone {
     pub(crate) link: KlappeLink,
     pub(crate) high: Mark,
+    /// Own media files not on the server after the sync.
+    pub(crate) media_waiting: usize,
 }
 
 /// The last upload of each linked project, by project id.
@@ -45,6 +48,9 @@ struct Last {
     at: String,
     /// The highest mark of the project in the file that went up.
     high: Mark,
+    /// Own media files that were not on the server then; records of before have none.
+    #[serde(default)]
+    media: usize,
 }
 
 /// The sync status of the project shown, as the page shows it.
@@ -55,7 +61,8 @@ pub struct SyncStatus {
     /// When the last sync ended, ready to show (`14:20`, or `5.12. 14:20` on another day);
     /// empty before the first one.
     pub last: String,
-    /// An edit was made after the last upload.
+    /// An edit was made after the last upload, or a media file of this device is not on the
+    /// server yet.
     pub waiting: bool,
 }
 
@@ -99,7 +106,7 @@ impl Session {
         Ok(SyncStatus {
             linked: true,
             last: self.when(&last.at),
-            waiting: self.group_high(link.project) > last.high,
+            waiting: self.group_high(link.project) > last.high || last.media > 0,
         })
     }
 
@@ -109,6 +116,7 @@ impl Session {
             folder: done.link.folder.clone(),
             at: self.now().to_string(),
             high: done.high,
+            media: done.media_waiting,
         };
         record.projects.insert(done.link.project, last);
         self.store().save(DOC, &record)?;

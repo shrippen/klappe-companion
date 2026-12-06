@@ -13,6 +13,7 @@ mod prefs;
 mod project;
 mod session;
 mod sync;
+mod sync_media;
 mod sync_status;
 mod trash;
 pub mod vfx;

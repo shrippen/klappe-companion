@@ -248,6 +248,20 @@ fn media_file_moves_from_outbox_into_data() {
 }
 
 #[test]
+fn downloaded_media_is_written_whole_and_named_safely() {
+    let (dir, store) = store();
+
+    store.put_media("abc.jpg", b"JPG").unwrap();
+
+    assert_eq!(store.read_media("abc.jpg").unwrap(), Some(b"JPG".to_vec()));
+    assert!(!dir.path().join("data/medien/abc.jpg.tmp").exists());
+    assert!(matches!(
+        store.put_media("../x.jpg", b"x"),
+        Err(StoreError::Name(_))
+    ));
+}
+
+#[test]
 fn missing_media_is_none_and_missing_outbox_file_fails() {
     let (_dir, store) = store();
 
