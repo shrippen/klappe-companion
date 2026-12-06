@@ -3,6 +3,7 @@
 mod edit;
 mod join;
 mod klappe;
+mod names;
 mod parse;
 mod projects;
 mod show;
@@ -16,6 +17,8 @@ pub use klappe::{KlappeView, ShotChoice};
 pub use klappe_datenblatt::{
     Added, EntityKind, FieldEdit, FilterEdit, Kind, LensEdit, Level, Optics, Step, TrashKind,
 };
+#[cfg(test)]
+pub(crate) use names::named_keys;
 pub use parse::{entity_kind, field_kind, import_mode, level, step, trash_kind};
 pub use projects::{HomeView, ProjectItem, Resume};
 #[cfg(test)]

@@ -16,7 +16,7 @@ QtObject {
     // the language from a plain object, not from a property.
     readonly property var current: ({ code: "de" })
     signal failed(string key)
-    signal removed(string projectId, string kind, string key)
+    signal removed(string projectId, string kind, string key, string kindText)
     signal accountChecked(string key)
     signal klappeSynced(string answer)
     signal foldersListed(string answer)

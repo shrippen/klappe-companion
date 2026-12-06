@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::klappe::{as_stored, SHOT_FIELD};
+use super::names::{OPEN_DAY_KEY, OPEN_SPLAT_KEY, OPEN_TAKE_KEY};
 use super::views::{
     DayItem, DayView, FieldDetail, FieldRow, FilterItem, KindView, LensItem, LensRow, NewSetupView,
     OpenItem, OpenView, OptionView, SettingsView, SlateView, SplatRow, SplatView, SuggestionView,
@@ -84,6 +85,7 @@ impl Session {
             name: kind.name(),
             text: self.text(kind.key()).to_string(),
             unit: None,
+            unit_text: None,
             unit_first: false,
             options: Vec::new(),
             lenses: Vec::new(),
@@ -117,7 +119,11 @@ impl Session {
             }
             Kind::Filter => view.filters = self.filter_list(),
             // The unit of new input; a value shows its own.
-            Kind::Distance => view.unit = Some(unit_name(self.sheet().settings.v.focus_unit)),
+            Kind::Distance => {
+                let unit = self.sheet().settings.v.focus_unit;
+                view.unit = Some(unit_name(unit));
+                view.unit_text = Some(self.unit_text(unit));
+            }
             _ => {}
         }
 
@@ -127,6 +133,12 @@ impl Session {
     /// A value for a page; filters also carry their names, which the page only shows: a
     /// filter deleted since is still named (LF-63).
     fn value_json(&self, value: &CoreValue) -> Value {
+        if let CoreValue::Distance(distance) = value {
+            let mut json = value.to_json();
+            json["unit_text"] = json!(self.unit_text(distance.unit));
+
+            return json;
+        }
         let CoreValue::Filters(list) = value else {
             return value.to_json();
         };
@@ -543,14 +555,25 @@ impl Session {
         let mut items = Vec::new();
 
         for open in sheet.open(day)? {
-            let (kind, id, place) = match open.target {
-                Target::Day(id) => (EntityKind::Day, id, sheet.day(id)?.name.v.clone()),
+            let (kind, id, place, kind_key) = match open.target {
+                Target::Day(id) => (
+                    EntityKind::Day,
+                    id,
+                    sheet.day(id)?.name.v.clone(),
+                    OPEN_DAY_KEY,
+                ),
                 Target::Take(id) => (
                     EntityKind::Take,
                     id,
                     self.slate_text(&sheet.take(id)?.slate.v),
+                    OPEN_TAKE_KEY,
                 ),
-                Target::Splat(id) => (EntityKind::Splat, id, sheet.splat(id)?.label()),
+                Target::Splat(id) => (
+                    EntityKind::Splat,
+                    id,
+                    sheet.splat(id)?.label(),
+                    OPEN_SPLAT_KEY,
+                ),
             };
             // The slate twice in the day is a warning, not a value that is missing (Q3-03).
             let (warned, gaps): (Vec<&Gap>, Vec<&Gap>) = open
@@ -561,6 +584,7 @@ impl Session {
                 kind,
                 id,
                 place,
+                kind_text: self.text(kind_key).to_string(),
                 missing: gaps.into_iter().map(|g| self.gap_text(g)).collect(),
                 warnings: warned.into_iter().map(|g| self.gap_text(g)).collect(),
             });
@@ -626,6 +650,7 @@ impl Session {
         TemplateView {
             level,
             title: self.text(level.key()).to_string(),
+            levels: self.level_options(),
             fields,
         }
     }
@@ -722,6 +747,7 @@ impl Session {
             day_start: sheet.settings.v.day_start.strftime(TIME_FORMAT).to_string(),
             day_end: sheet.settings.v.day_end.strftime(TIME_FORMAT).to_string(),
             focus_unit: unit_name(sheet.settings.v.focus_unit),
+            languages: self.language_options(),
         }
     }
 }

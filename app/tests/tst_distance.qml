@@ -13,10 +13,13 @@ TestCase {
     when: windowShown
 
     function distance(id, value) {
+        // What the session adds beside the unit's name: its text.
+        const withText = value !== null && typeof value === "object"
+            ? Object.assign({ unit_text: Texts.t("ui.unit." + value.unit) }, value) : value
         return {
-            id: id, label: id, short: null, value: value, default_date: null,
+            id: id, label: id, short: null, value: withText, default_date: null,
             changed: false, gap: false, required: false, shown: null,
-            kind: { name: "distance", text: "Entfernung", unit: "m", unit_first: false, options: [], lenses: [], filters: [] },
+            kind: { name: "distance", text: "Entfernung", unit: "m", unit_text: Texts.t("ui.unit.m"), unit_first: false, options: [], lenses: [], filters: [] },
             suggestions: []
         }
     }
