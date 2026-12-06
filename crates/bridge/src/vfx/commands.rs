@@ -5,7 +5,7 @@ use core::pin::Pin;
 use companion_services::vfx::Saved;
 use cxx_qt_lib::QString;
 
-use super::call::{uuid, Call, Outcome};
+use crate::call::{uuid, Call, Outcome, Reports};
 use crate::vfx::qobject::Vfx;
 
 fn json(text: &QString) -> Outcome<serde_json::Value> {
@@ -224,9 +224,5 @@ impl Vfx {
 
     pub(super) fn set_first_day(self: Pin<&mut Self>, name: &QString) -> bool {
         self.alter(|s| Ok(s.set_first_day(&name.to_string())?))
-    }
-
-    pub(super) fn set_prefs(self: Pin<&mut Self>, theme: &QString, language: &QString) -> bool {
-        self.alter(|s| Ok(s.set_prefs(&theme.to_string(), &language.to_string())?))
     }
 }

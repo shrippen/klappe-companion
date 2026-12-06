@@ -1,0 +1,153 @@
+//! The `Shell` QML object: declaration only. The calls are in `shell/`, one file per area.
+//! What belongs to the app and not to a module: opening the data, texts and language,
+//! preferences, the WebDAV account, the link to a Klappe project and the sync.
+
+// cxx-qt generates the FFI; the bridge has no hand-written unsafe code.
+#![allow(unsafe_code)]
+
+mod account;
+mod klappe;
+mod prefs;
+mod report;
+mod start;
+
+use cxx_qt_lib::QString;
+
+/// Backing data of `Shell`.
+#[derive(Debug, Default)]
+pub struct ShellRust {
+    ready: bool,
+    error: QString,
+    detail: QString,
+    revision: i32,
+    syncing: bool,
+    language: QString,
+}
+
+#[cxx_qt::bridge]
+pub(crate) mod qobject {
+    unsafe extern "C++" {
+        include!("cxx-qt-lib/qstring.h");
+        type QString = cxx_qt_lib::QString;
+    }
+
+    // The account check and the sync answer from their own threads (`shell/account.rs`,
+    // `shell/klappe.rs`).
+    impl cxx_qt::Threading for Shell {}
+
+    extern "RustQt" {
+        #[qobject]
+        #[qml_element]
+        #[qml_singleton]
+        /// The session is open.
+        #[qproperty(bool, ready)]
+        /// Catalogue key (`ui.error.*`) of the last failed command of `Shell`, empty after a
+        /// command that worked.
+        #[qproperty(QString, error)]
+        /// English detail of the last failure, for the log.
+        #[qproperty(QString, detail)]
+        /// Counts every successful command or patch, of `Shell` and (`Vfx.changed`) of the
+        /// modules; pages read their view again.
+        #[qproperty(i32, revision)]
+        /// A sync with Klappe is running; another one waits until it ended (`shell/klappe.rs`).
+        #[qproperty(bool, syncing)]
+        /// The language of the texts, `de` or `en`, as the session decided it; empty before
+        /// `open`. Pages read it through `Texts.language`.
+        #[qproperty(QString, language, READ, NOTIFY)]
+        type Shell = super::ShellRust;
+
+        /// A command failed; its `ui.error.*` key. Sent for every failure, also the same
+        /// one twice in a row (the property `error` then does not change).
+        #[qsignal]
+        fn failed(self: Pin<&mut Shell>, key: QString);
+
+        /// `device_lang`: the device's language, two letters (`Platform.language`).
+        #[qinvokable]
+        fn open(
+            self: Pin<&mut Shell>,
+            data_dir: &QString,
+            outbox_dir: &QString,
+            device_lang: &QString,
+        ) -> bool;
+
+        /// A module changed the data (`Vfx.changed`): counts `revision`, follows the language.
+        #[qinvokable]
+        fn bump(self: Pin<&mut Shell>);
+
+        /// The text for `key` in `language`; an unknown key returns the key. Pages call
+        /// `Texts.t`, which makes a binding follow the language.
+        #[qinvokable]
+        fn text(self: &Shell, key: &QString) -> QString;
+
+        /// A number as the pages show it (decimal sign of the language), as JSON text.
+        #[qinvokable]
+        #[cxx_name = "numberText"]
+        fn number_text(self: Pin<&mut Shell>, number: f64) -> QString;
+
+        #[qinvokable]
+        #[cxx_name = "prefsView"]
+        fn prefs_view(self: Pin<&mut Shell>) -> QString;
+        #[qinvokable]
+        #[cxx_name = "setPrefs"]
+        fn set_prefs(self: Pin<&mut Shell>, theme: &QString, language: &QString) -> bool;
+
+        // The WebDAV account (LF-70). The password and the certificates (PEM) come from the
+        // platform through the page; neither is kept.
+        #[qinvokable]
+        #[cxx_name = "accountView"]
+        fn account_view(self: Pin<&mut Shell>) -> QString;
+        /// The keystore name of the password when a sync is due at start; empty for none.
+        #[qinvokable]
+        #[cxx_name = "startSyncKey"]
+        fn start_sync_key(self: Pin<&mut Shell>) -> QString;
+        #[qinvokable]
+        #[cxx_name = "setAccount"]
+        fn set_account(self: Pin<&mut Shell>, url: &QString, user: &QString) -> bool;
+        /// `roots` checks the server's certificate, `off` (debug builds only) does not.
+        #[qinvokable]
+        #[cxx_name = "setCertificates"]
+        fn set_certificates(self: Pin<&mut Shell>, check: &QString) -> bool;
+        /// Logs in beside the pages; `accountChecked` brings the answer.
+        #[qinvokable]
+        #[cxx_name = "checkAccount"]
+        fn check_account(self: Pin<&mut Shell>, password: &QString, certificates: &QString);
+
+        /// The check of the account ended: the key of the failure's text, empty when the
+        /// server took the login.
+        #[qsignal]
+        #[cxx_name = "accountChecked"]
+        fn account_checked(self: Pin<&mut Shell>, key: QString);
+
+        /// Lists the subfolders of `path` in the account beside the pages; `foldersListed`
+        /// brings the answer.
+        #[qinvokable]
+        #[cxx_name = "listFolders"]
+        fn list_folders(
+            self: Pin<&mut Shell>,
+            password: &QString,
+            certificates: &QString,
+            path: &QString,
+        );
+
+        /// The listing ended: JSON `{key, path, folders: [{name, path, project}]}`; `key` is
+        /// empty when it worked, else the key of the failure's text.
+        #[qsignal]
+        #[cxx_name = "foldersListed"]
+        fn folders_listed(self: Pin<&mut Shell>, answer: QString);
+
+        // The link to a Klappe project and the sync with it (E-19 to E-23).
+        #[qinvokable]
+        #[cxx_name = "linkKlappe"]
+        fn link_klappe(self: Pin<&mut Shell>, folder: &QString) -> bool;
+        /// Syncs beside the pages; `klappeSynced` brings the answer.
+        #[qinvokable]
+        #[cxx_name = "syncKlappe"]
+        fn sync_klappe(self: Pin<&mut Shell>, password: &QString, certificates: &QString);
+
+        /// The sync ended: JSON `{key, report}`, `key` the failure's text (empty for none),
+        /// `report` what it found (`null` when it failed before taking anything).
+        #[qsignal]
+        #[cxx_name = "klappeSynced"]
+        fn klappe_synced(self: Pin<&mut Shell>, answer: QString);
+    }
+}

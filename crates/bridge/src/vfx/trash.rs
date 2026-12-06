@@ -7,7 +7,7 @@ use companion_services::vfx::trash_kind;
 use companion_services::Removed;
 use cxx_qt_lib::QString;
 
-use super::call::{uuid, Call};
+use crate::call::{uuid, Call, Reports};
 use crate::vfx::qobject::Vfx;
 
 /// The name of a trash kind as QML knows it (`take`, `field`, ...).
