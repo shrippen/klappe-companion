@@ -544,12 +544,17 @@ impl Session {
                 ),
                 Target::Splat(id) => (EntityKind::Splat, id, sheet.splat(id)?.label()),
             };
-            let missing = open.gaps.iter().map(|g| self.gap_text(g)).collect();
+            // The slate twice in the day is a warning, not a value that is missing (Q3-03).
+            let (warned, gaps): (Vec<&Gap>, Vec<&Gap>) = open
+                .gaps
+                .iter()
+                .partition(|g| g.kind == GapKind::DuplicateSlate);
             items.push(OpenItem {
                 kind,
                 id,
                 place,
-                missing,
+                missing: gaps.into_iter().map(|g| self.gap_text(g)).collect(),
+                warnings: warned.into_iter().map(|g| self.gap_text(g)).collect(),
             });
         }
 

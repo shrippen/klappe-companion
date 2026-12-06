@@ -34,7 +34,7 @@ VfxPage {
     ConfirmDialog {
         id: removal
 
-        question: Texts.t("ui.lens.delete_ask")
+        question: Data.fill(Texts.t("ui.lens.delete_ask"), [page.lens ? page.lens.name : ""])
         onAccepted: {
             page.leave()
             Vfx.remove("lens", page.lensId)

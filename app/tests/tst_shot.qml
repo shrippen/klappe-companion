@@ -107,7 +107,7 @@ TestCase {
         pane.active = true
         tryVerify(() => pane.view !== null, 2000)
 
-        const cell = itemWith(pane, "editOwner")
+        const cell = itemWith(pane, "live")
         verify(cell, "shot cell")
         const field = itemWith(cell, "cursorPosition")
         verify(field, "shot field")

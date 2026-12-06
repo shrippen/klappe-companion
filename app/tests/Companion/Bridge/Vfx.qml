@@ -22,7 +22,9 @@ QtObject {
     signal foldersListed(string answer)
 
     // The account page: what it saved and what it handed to the check.
-    property var account: ({ url: "", user: "" })
+    property var account: ({ url: "", user: "", certificates: "roots" })
+    // As a debug build: the page offers to turn the certificate check off.
+    property bool debugBuild: false
     property string checkedPassword: ""
     property string checkedCertificates: ""
     // The sync: the link, the password it got, and the answer it gives.
@@ -49,9 +51,18 @@ QtObject {
         vfx.deviceLang = deviceLang
         return true
     }
-    function text(key) { return vfx.current.code === "de" ? key : vfx.current.code + ":" + key }
+    // Texts a test wants in full, by key (with their %1); every other text is its key.
+    property var templates: ({})
+    function text(key) {
+        if (vfx.templates[key] !== undefined) {
+            return vfx.templates[key]
+        }
+        return vfx.current.code === "de" ? key : vfx.current.code + ":" + key
+    }
 
-    function homeView() { return JSON.stringify({ resume: null, projects: [], unreadable: [] }) }
+    // The projects of the home view; empty unless a test sets them.
+    property var homeProjects: []
+    function homeView() { return JSON.stringify({ resume: null, projects: vfx.homeProjects, unreadable: [] }) }
     function joinOffers() { return "[]" }
     function dayList() { return dayListJson }
     function dayView(id) { return dayViewJson }
@@ -85,7 +96,8 @@ QtObject {
     function setPrefs(theme, language) { return false }
     function accountView() {
         const a = vfx.account
-        return JSON.stringify({ url: a.url, user: a.user, secret_key: "webdav " + a.user + " " + a.url })
+        return JSON.stringify({ url: a.url, user: a.user, secret_key: "webdav " + a.user + " " + a.url,
+            certificates: a.certificates ?? "roots", debug: vfx.debugBuild })
     }
     // The key of the password a sync at start needs; empty: none is due.
     property string startKey: ""
@@ -96,8 +108,13 @@ QtObject {
             vfx.error = "ui.error.account_address"
             return false
         }
-        vfx.account = { url: url, user: user }
+        vfx.account = { url: url, user: user, certificates: vfx.account.certificates }
         // Like every saved change of the real bridge: the pages read their views again.
+        vfx.revision++
+        return true
+    }
+    function setCertificates(check) {
+        vfx.account = { url: vfx.account.url, user: vfx.account.user, certificates: check }
         vfx.revision++
         return true
     }
