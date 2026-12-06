@@ -110,20 +110,19 @@ impl Session {
                 .is_some_and(|s| s.id.as_deref() == Some(id))
         };
 
+        // Only a setup with a living take on a living day counts, for its HDRI too.
         let mut seen = Seen::default();
-        for setup in sheet.setups.iter().filter(|s| named(s)) {
-            if setup.values.get(&hdri) == Some(&Value::Bool(true)) {
-                seen.hdri = true;
-            }
-        }
         for each in sheet.live_days() {
             for take in sheet.takes_of(each.id) {
-                if !sheet.answers_of(take).is_some_and(named) {
+                let Some(setup) = sheet.answers_of(take).filter(|s| named(s)) else {
                     continue;
-                }
+                };
                 seen.total += 1;
                 if each.id == day {
                     seen.today += 1;
+                }
+                if setup.values.get(&hdri) == Some(&Value::Bool(true)) {
+                    seen.hdri = true;
                 }
             }
         }

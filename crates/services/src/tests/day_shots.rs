@@ -247,3 +247,40 @@ fn a_day_without_vfx_shots_says_so() {
         Some(session.text("ui.shots.note.none"))
     );
 }
+
+#[test]
+fn hdri_of_a_deleted_take_does_not_count() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day) = vfx_day(&dir);
+    let take = session.open_first(day, "12", "1", &json!({})).unwrap();
+    let setup = session.take_view(take).unwrap().setup_id.unwrap();
+    set(&mut session, "setup", setup, "hdri", json!(true));
+    session.delete("take", take).unwrap();
+    session.open_first(day, "12", "2", &json!({})).unwrap();
+
+    let first = &session.day_shots(day).shots[0];
+
+    assert_eq!(first.state, ShotState::Open);
+    assert!(
+        !first.hdri,
+        "state {:?} with hdri {}",
+        first.state, first.hdri
+    );
+}
+
+#[test]
+fn hdri_of_a_deleted_day_does_not_count() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day) = vfx_day(&dir);
+    let old = session.add_day("DT04").unwrap().id();
+    let take = session.open_first(old, "12", "1", &json!({})).unwrap();
+    let setup = session.take_view(take).unwrap().setup_id.unwrap();
+    set(&mut session, "setup", setup, "hdri", json!(true));
+    session.delete("day", old).unwrap();
+    session.open_first(day, "12", "2", &json!({})).unwrap();
+
+    let first = &session.day_shots(day).shots[0];
+
+    assert_eq!(first.takes_total, 0);
+    assert!(!first.hdri);
+}
