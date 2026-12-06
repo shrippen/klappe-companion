@@ -25,17 +25,18 @@ Item {
         if (Shell.syncing) {
             return Texts.t("ui.klappe.syncing")
         }
-        if (status.view.waiting) {
-            return Texts.t("ui.sync.waiting")
-        }
         if (status.view.last === "") {
             return Texts.t("ui.sync.never")
+        }
+        if (status.view.waiting) {
+            return Texts.t("ui.sync.waiting")
         }
         return Data.fill(Texts.t("ui.sync.last"), [status.view.last])
     }
 
     visible: status.view.linked
-    implicitHeight: status.visible ? KanteStyle.unit(28) : 0
+    // The whole line is the tap target.
+    implicitHeight: status.visible ? KanteStyle.heightLarge : 0
     Accessible.role: Accessible.Button
     Accessible.name: status.line()
     Accessible.onPressAction: status.sync()
@@ -69,8 +70,8 @@ Item {
     }
     Text {
         anchors.verticalCenter: parent.verticalCenter
-        x: KanteStyle.unit(14)
-        width: parent.width - KanteStyle.unit(28)
+        x: KanteStyle.heightSmall / 2
+        width: parent.width - KanteStyle.heightSmall
         elide: Text.ElideRight
         text: status.line()
         color: status.waiting ? KanteStyle.strongTextColor : KanteStyle.mutedTextColor

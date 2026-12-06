@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import Kante
 import Companion.Bridge
 import Companion.Platform
 
@@ -71,7 +72,7 @@ TestCase {
     }
 
     function test_never_synced() {
-        set({ linked: true, last: "", waiting: false })
+        set({ linked: true, last: "", waiting: true })
 
         tryCompare(status(), "visible", true)
         compare(shown(), "ui.sync.never")
@@ -89,6 +90,13 @@ TestCase {
 
         tryCompare(status(), "visible", true)
         compare(shown(), "ui.sync.waiting")
+    }
+
+    function test_the_line_is_a_full_size_tap_target() {
+        set({ linked: true, last: "14:20", waiting: false })
+
+        tryCompare(status(), "visible", true)
+        verify(status().height >= KanteStyle.heightLarge)
     }
 
     function test_syncing_shows_it() {
@@ -132,6 +140,17 @@ TestCase {
 
         wait(300)
         compare(Shell.syncedPassword, "")
+    }
+
+    // A linked project never uploaded (the start sync failed offline) waits as a whole.
+    function test_network_back_before_the_first_sync_syncs() {
+        set({ linked: true, last: "", waiting: true })
+        Shell.startKey = "webdav anna x"
+        Platform.online = false
+
+        Platform.online = true
+
+        tryCompare(Shell, "syncedPassword", "geheim")
     }
 
     function test_network_back_without_link_syncs_nothing() {

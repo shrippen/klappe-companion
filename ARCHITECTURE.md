@@ -84,7 +84,8 @@ template there too.
   outbox, the bridge returns the path, the page gives it to the platform to share or save.
   Import: the platform copies the chosen file into the outbox, the page gives its path to the
   bridge.
-- Sync (one session call, at start and by hand): `services/` has `remote/` fetch the Klappe
+- Sync (one session call, at start, by hand and when the network returns): `services/` has
+  `remote/` fetch the Klappe
   project and every other device's file in `unterwegs/<module>/`, has `store/` keep the project
   copy, merges the other files into its own data with the module crate, saves, and has
   `remote/` put its own file. Only the network calls run beside the pages; merging and saving
@@ -148,8 +149,9 @@ below means a PR in Klappe, then its revision here.
 - The names of the standard fields, choices and kinds are still in `services/src/i18n`.
 - The password goes to the bridge with each account check, folder listing and sync (the one at
   start too), not once at start; the session keeps it no longer than that call.
-- The sync is one flow (`sync_start`, `SyncRun::fetch`, `sync_take`, `SyncPut::run`, with its
-  failure keys and log lines), not one call: the bridge runs `fetch` and `run` on a thread, one
+- The sync is one flow (`sync_start`, `SyncRun::fetch`, `sync_take`, `SyncPut::run`, then
+  `sync_done` once the outcome is back on the Qt thread, with its failure keys and log lines),
+  not one call: the bridge runs `fetch` and `run` on a thread, one
   sync at a time, `sync_take` on the Qt thread, and rereads the pages when the take says so.
   Account check and folder listing need `connect`, then `check_key` or `folders_key`; the
   account page saves account and link in two commands before it starts the sync.
