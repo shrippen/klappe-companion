@@ -4,8 +4,7 @@ use std::collections::BTreeSet;
 
 use crate::i18n::{Catalogue, Language};
 use crate::vfx::{
-    named_keys, FIRST_DAY_KEY, NO_SPLAT_KEY, ONLY_WITH_KEY, SHOT_LABEL_KEY, SLATE_KEY,
-    SPLAT_LABEL_KEY,
+    named_keys, NO_SPLAT_KEY, ONLY_WITH_KEY, SHOT_LABEL_KEY, SLATE_KEY, SPLAT_LABEL_KEY,
 };
 
 #[test]
@@ -106,7 +105,6 @@ fn the_catalogue_holds_no_page_key_the_pages_do_not_use() {
             && !k.starts_with(ERROR_PREFIX)
             && *k != SLATE_KEY
             && *k != SHOT_LABEL_KEY
-            && *k != FIRST_DAY_KEY
             && *k != SPLAT_LABEL_KEY
             && *k != NO_SPLAT_KEY
             && *k != ONLY_WITH_KEY
