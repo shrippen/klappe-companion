@@ -214,10 +214,17 @@ impl Store {
         let from = self.outbox.join(outbox_file);
         let bytes = fs::read(&from).map_err(|source| io(&from, source))?;
 
+        self.put_media(name, &bytes)
+    }
+
+    /// Writes media file `name` from bytes (a download), synced and atomic: a crash leaves no
+    /// half file.
+    pub fn put_media(&self, name: &str, bytes: &[u8]) -> Result<(), StoreError> {
+        check_name(name)?;
         let dir = self.data.join(MEDIA_DIR);
         fs::create_dir_all(&dir).map_err(|source| io(&dir, source))?;
         let tmp = dir.join(format!("{name}.{MEDIA_TMP_EXT}"));
-        write_synced(&tmp, &bytes)?;
+        write_synced(&tmp, bytes)?;
         let to = dir.join(name);
         fs::rename(&tmp, &to).map_err(|source| io(&to, source))?;
 
