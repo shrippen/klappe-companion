@@ -100,18 +100,9 @@ impl Session {
         self.planned_shot(picture, setup)
     }
 
-    /// The shot proposed for a setup, as stored names: `<picture>.<setup>` if the plan has it
-    /// (LF-73). One rule for what the sheet shows and what a new setup saves.
+    /// The shot proposed for a setup, as stored names (`planned_in`).
     pub(super) fn planned_shot(&self, picture: &str, setup: &str) -> Option<ShotRef> {
-        let proposed = format!("{picture}.{setup}");
-
-        self.scene_shots(picture)
-            .into_iter()
-            .find(|s| s.number == proposed)
-            .map(|s| ShotRef {
-                id: Some(s.id),
-                number: s.number,
-            })
+        planned_in(&self.scene_shots(picture), picture, setup)
     }
 
     /// The shot `text` names in scene `picture`: `12.2` of the plan keeps its id, other text
@@ -154,4 +145,18 @@ impl Session {
             shots: self.shot_choices()?.len(),
         })
     }
+}
+
+/// The shot proposed for a setup among the scene's `shots`: `<picture>.<setup>` if the plan has
+/// it (LF-73). One rule for what the sheet shows and what a new setup saves.
+pub(super) fn planned_in(shots: &[ShotChoice], picture: &str, setup: &str) -> Option<ShotRef> {
+    let proposed = format!("{picture}.{setup}");
+
+    shots
+        .iter()
+        .find(|s| s.number == proposed)
+        .map(|s| ShotRef {
+            id: Some(s.id.clone()),
+            number: s.number.clone(),
+        })
 }

@@ -1,6 +1,7 @@
 //! The VFX operations of the session: edits, views, export and import.
 
 mod edit;
+pub use edit::Saved;
 mod join;
 mod kinds;
 mod klappe;

@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use super::kinds;
-use super::klappe::{as_stored, SHOT_FIELD};
+use super::klappe::{as_stored, planned_in, SHOT_FIELD};
 use super::names::{OPEN_DAY_KEY, OPEN_SPLAT_KEY, OPEN_TAKE_KEY};
 use super::parse;
 use super::views::{
@@ -426,7 +426,7 @@ impl Session {
                     .and_then(|a| a.shot.v.as_ref())
                     .map(|s| s.number.clone())
             }
-            None => self.planned_shot(&picture, &setup).map(|s| s.number),
+            None => planned_in(&shots, &picture, &setup).map(|s| s.number),
         };
 
         Ok(Some(FieldRow {

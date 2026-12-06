@@ -182,6 +182,13 @@ fn put_shot(
     Ok(())
 }
 
+/// Whether an input was written: the same distance typed again is not (LF-14).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Saved {
+    Written,
+    Same,
+}
+
 impl Session {
     /// A new shooting day dated today, now the day used last; or the day that already has
     /// the name (LF-04), which is not opened.
@@ -351,20 +358,22 @@ impl Session {
         id: Uuid,
         field: &str,
         value: Value,
-    ) -> Result<(), ServiceError> {
+    ) -> Result<Saved, ServiceError> {
         let kind = parse::entity_kind(kind)?;
         let field = FieldId::new(field);
 
         // The same distance again writes nothing, not even the file.
         let Some(value) = distance_value(self.sheet(), kind, id, &field, value)? else {
-            return Ok(());
+            return Ok(Saved::Same);
         };
 
         self.edit(|sheet, now| {
             let value = time_value(sheet, kind, id, &field, &value, now)?;
 
             Ok(sheet.set_value(kind, id, &field, &value, now)?)
-        })
+        })?;
+
+        Ok(Saved::Written)
     }
 
     /// The takes after `take` that still lack `field`: where a value filled in later could go

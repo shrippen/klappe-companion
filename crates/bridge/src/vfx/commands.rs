@@ -2,6 +2,7 @@
 
 use core::pin::Pin;
 
+use companion_services::vfx::Saved;
 use cxx_qt_lib::QString;
 
 use super::call::{uuid, Call, Outcome};
@@ -152,14 +153,16 @@ impl Vfx {
         field: &QString,
         value_json: &QString,
     ) -> bool {
-        self.alter(|s| {
+        let saved = self.change(|s| {
             Ok(s.set_value(
                 &kind.to_string(),
                 uuid(id)?,
                 &field.to_string(),
                 json(value_json)?,
             )?)
-        })
+        });
+
+        saved == Some(Saved::Written)
     }
 
     pub(super) fn gap_followers(self: Pin<&mut Self>, take_id: &QString, field: &QString) -> i32 {
