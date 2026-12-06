@@ -107,7 +107,7 @@ VfxPage {
                     readonly property var field: JSON.parse(json)
 
                     Layout.fillWidth: true
-                    implicitHeight: KanteStyle.unit(52)
+                    implicitHeight: Math.max(KanteStyle.unit(52), facts.implicitHeight + KanteStyle.unit(16))
                     color: field.enabled ? KanteStyle.cardColor : KanteStyle.sunkenColor
                     accessibleName: field.label
                     onClicked: page.push("FieldPage", { fieldId: field.id })
@@ -118,24 +118,37 @@ VfxPage {
                         anchors.rightMargin: KanteStyle.unit(8)
                         spacing: KanteStyle.unit(8)
 
-                        Text {
+                        // The name above what kind of field it is: at phone width both did not
+                        // fit in one row, and the name was cut to nothing.
+                        ColumnLayout {
+                            id: facts
+
                             Layout.fillWidth: true
-                            elide: Text.ElideRight
-                            text: item.field.label
-                            color: item.field.enabled ? KanteStyle.textColor : KanteStyle.disabledTextColor
-                            font.strikeout: !item.field.enabled
-                            font.pointSize: KanteStyle.defaultFont.pointSize
-                        }
-                        Text {
-                            visible: item.field.key_clash
-                            text: Texts.t("ui.template.key_clash")
-                            color: KanteStyle.warningColor
-                            font: KanteStyle.labelFont()
-                        }
-                        Text {
-                            text: Data.kindLine(item.field, Texts.t("ui.field.required_mark"), Texts.t("ui.field.carry_mark"))
-                            color: item.field.required ? KanteStyle.warningColor : KanteStyle.focusColor
-                            font: KanteStyle.labelFont()
+                            spacing: KanteStyle.unit(2)
+
+                            Text {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                text: item.field.label
+                                color: item.field.enabled ? KanteStyle.textColor : KanteStyle.disabledTextColor
+                                font.strikeout: !item.field.enabled
+                                font.pointSize: KanteStyle.defaultFont.pointSize
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                visible: item.field.key_clash
+                                wrapMode: Text.Wrap
+                                text: Texts.t("ui.template.key_clash")
+                                color: KanteStyle.warningColor
+                                font: KanteStyle.labelFont()
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                text: Data.kindLine(item.field, Texts.t("ui.field.required_mark"), Texts.t("ui.field.carry_mark"))
+                                color: item.field.required ? KanteStyle.warningColor : KanteStyle.focusColor
+                                font: KanteStyle.labelFont()
+                            }
                         }
                         KanteSwitch {
                             checked: item.field.enabled
