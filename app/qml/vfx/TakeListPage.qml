@@ -41,11 +41,26 @@ VfxPage {
                     anchors.leftMargin: KanteStyle.unit(14)
                     anchors.rightMargin: KanteStyle.unit(14)
 
-                    Text {
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        text: item.modelData.slate.label
-                        color: KanteStyle.strongTextColor
-                        font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.1)
+                        spacing: 0
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: item.modelData.slate.label
+                            color: KanteStyle.strongTextColor
+                            font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.1)
+                        }
+                        // What changed against the previous take, as the session worded it.
+                        Text {
+                            objectName: "changes"
+                            Layout.fillWidth: true
+                            visible: text !== ""
+                            text: item.modelData.changes
+                            elide: Text.ElideRight
+                            color: KanteStyle.mutedTextColor
+                            font: KanteStyle.smallFont
+                        }
                     }
                     Text {
                         visible: item.modelData.incomplete

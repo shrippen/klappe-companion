@@ -110,6 +110,9 @@ pub struct TakeRow {
     pub slate: SlateView,
     pub time: String,
     pub incomplete: bool,
+    /// What changed against the previous take, "Blende 4 · Fokus von 3 m" (LF-12); empty
+    /// for the first take of a day or when nothing changed.
+    pub changes: String,
 }
 
 #[derive(Debug, Serialize)]
