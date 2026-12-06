@@ -10,7 +10,7 @@
 
 use core::pin::Pin;
 
-use companion_services::vfx::{SyncFetched, SyncOutcome, SyncStep};
+use companion_services::{SyncFetched, SyncOutcome, SyncStep};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 
