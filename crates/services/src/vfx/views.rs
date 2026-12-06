@@ -219,6 +219,43 @@ pub struct OpenView {
     pub items: Vec<OpenItem>,
 }
 
+/// Whether a VFX shot of the day's scenes has a take (LF-77).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ShotState {
+    Open,
+    Shot,
+}
+
+/// A VFX shot of the Klappe plan in a scene of the day, as texts (LF-77).
+#[derive(Debug, Serialize)]
+pub struct DayShot {
+    pub id: String,
+    /// As on the slate: `12.3`.
+    pub number: String,
+    /// The short name beside the number; empty for none.
+    pub name: String,
+    pub effect: String,
+    /// The needed checklist points by name.
+    pub points: Vec<String>,
+    pub takes_today: usize,
+    pub takes_total: usize,
+    /// "2 heute · 5 gesamt".
+    pub takes_text: String,
+    pub state: ShotState,
+    pub state_text: String,
+    /// A new setup of the shot has `hdri` answered yes.
+    pub hdri: bool,
+}
+
+/// The VFX shots of the scenes with takes on the day (LF-77). `note` explains an empty list:
+/// no link, no copy yet, an unreadable copy, no VFX shot.
+#[derive(Debug, Serialize)]
+pub struct DayShotsView {
+    pub note: Option<String>,
+    pub shots: Vec<DayShot>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct TemplateRow {
     pub id: String,

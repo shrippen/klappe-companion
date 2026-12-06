@@ -101,6 +101,9 @@ pub(crate) mod qobject {
         #[cxx_name = "openView"]
         fn open_view(self: Pin<&mut Vfx>, day_id: &QString) -> QString;
         #[qinvokable]
+        #[cxx_name = "dayShots"]
+        fn day_shots(self: Pin<&mut Vfx>, day_id: &QString) -> QString;
+        #[qinvokable]
         #[cxx_name = "templateView"]
         fn template_view(self: Pin<&mut Vfx>, level: &QString) -> QString;
         #[qinvokable]

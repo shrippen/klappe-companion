@@ -36,7 +36,7 @@ pub(crate) use sheets::Sheets;
 #[cfg(test)]
 pub(crate) use show::{NO_SPLAT_KEY, ONLY_WITH_KEY, SHOT_LABEL_KEY, SLATE_KEY, SPLAT_LABEL_KEY};
 pub use views::{
-    DayItem, DayView, FieldDetail, FieldRow, FilterItem, KindView, LensItem, LensRow, NewSetupView,
-    OpenItem, OpenView, OptionView, SettingsView, SlateView, SplatRow, SplatView, TakeRow,
-    TakeView, TemplateRow, TemplateView,
+    DayItem, DayShot, DayShotsView, DayView, FieldDetail, FieldRow, FilterItem, KindView, LensItem,
+    LensRow, NewSetupView, OpenItem, OpenView, OptionView, SettingsView, ShotState, SlateView,
+    SplatRow, SplatView, TakeRow, TakeView, TemplateRow, TemplateView,
 };
