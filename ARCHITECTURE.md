@@ -18,14 +18,14 @@ decisions E-19 to E-23 in Klappe's `planung/KONZEPT.md`); Klappe sets the templa
 | Path | Its one task |
 |---|---|
 | `app/main.cpp` | Starts the QML shell. No logic. |
-| `app/qml/Main.qml` | The shell: the list of modules (the one place that names a module), navigation between them, and the start-up wiring (hands the folders and the device language from the platform to the bridge, and for the sync at start the password and the certificates). |
+| `app/qml/Main.qml` | The shell: the list of modules (the one place outside a module's folders that names it), navigation between them, and the start-up wiring (hands the folders and the device language from the platform to the bridge, and for the sync at start the password and the certificates). |
 | `app/qml/shell/` | What every module's pages share: `ShellPage` (the base of every pushed page: Kante head with back button, colours, `push`), the page cache (`PageCache`), the reread of a page when the data or the language changes (`Reread`), dialogs, buttons, cards, bars, the share actions and the about page. And the shell's own pages: the list of projects (films), account, Klappe folder, trash, safety copy and import, the app's settings (language, theme). Names no module; a module's page base inherits `ShellPage`. |
 | `app/qml/<module>/` | The pages of one module (`vfx/` first). Display and input only. |
 | `app/qml/Kante` | Copy of the Kante design system (`scripts/sync-kante.sh`); never edited here. |
 | `app/platform/` | What only the operating system can do: the app's data and outbox folders, the share dialog, "save to folder", picking a file to import, the trusted certificates as bytes (the system's; on Android the system entries of `AndroidCAStore`), keeping secrets (the WebDAV password) in the system's keystore (QtKeychain: Android Keystore, Secret Service or KWallet, Windows, macOS; on Android QtKeychain keeps them encrypted in `files/keystore.ini`, its key in the Android Keystore, and the system's backup leaves the file out); later the camera. One C++ class, offered to QML as `Companion.Platform`; what differs on Android sits in `#ifdef Q_OS_ANDROID` blocks of the same file and calls Android through JNI (`QJniObject`). Works on files and paths, knows no module. |
 | `app/android/` | The Android package: manifest, Gradle file and resources (the FileProvider's `share_paths.xml`). No Java code. |
-| `crates/bridge/` | The objects QML talks to (`Companion.Bridge`): `Shell` for what the shell owns (project, account, link, sync, trash, safety copy, language, and the revision every page rereads on) and one object per module (`Vfx`), a folder each (`src/shell/`, `src/vfx/`). Thin: turns a call from QML into one call of `services/` and its answer into properties and lists. No rules, no files. Pages read texts and numbers with `Texts.t(key)` and `Texts.number(n)` (`qml/Texts.qml`), which follow the language the session decided. |
-| `crates/services/` | The session, the one door for every page: opens the app's data and a Klappe project, hands out data ready to show, takes each edit, saves it at once, exports, imports, syncs with the linked Klappe project (fetches it and the other devices' files, uploads its own). Decides the language (the person's choice, else the device's, else German) and holds all texts (`src/i18n/`, German and English), the one catalogue. At its top level what the shell owns: the project (a film: name, link, deleted, joined), account, link, the flow of the sync, trash and safety copy; a folder per module (`src/vfx/`) with the module's data and its share of these (its device file, its deleted entries, its part of a backup). |
+| `crates/bridge/` | The objects QML talks to (`Companion.Bridge`): `Shell` for what the shell owns (project, account, link, sync, trash, safety copy and import, language, and the revision every page rereads on) and one object per module (`Vfx`), a folder each (`src/shell/`, `src/vfx/`). Thin: turns a call from QML into one call of `services/` and its answer into properties and lists. No rules, no files. Pages read texts and numbers with `Texts.t(key)` and `Texts.number(n)` (`qml/Texts.qml`), which follow the language the session decided. |
+| `crates/services/` | The session, the one door for every page: opens the app's data and a Klappe project, hands out data ready to show, takes each edit, saves it at once, exports, imports, syncs with the linked Klappe project (fetches it and the other devices' files, uploads its own). Decides the language (the person's choice, else the device's, else German) and holds all texts (`src/i18n/`, German and English), the one catalogue. At its top level what the shell owns: the project (a film: name, link, deleted, joined), account, link, the flow of the sync, trash, safety copy and import; a folder per module (`src/vfx/`) with the module's data and its share of these (its device file, its deleted entries, its part of a backup). |
 | Klappe's `klappe-datenblatt` | The VFX data sheet, kept in the Klappe repository (`crates/datenblatt/`, Git dependency) so Klappe reads the same data with the same rules: without window, files or system: its data, the project's field template, its rules (next take and new setup carrying values over, what changed, completeness, the list of open points, warnings), the export formats as bytes (`take.yaml`, `splat.yaml`, `datenblatt.json`, `takes.csv`, the ZIP, later the PDF), backup and merge, joining entries of the same name (`joined/`: stored apart, read as one, edits written back), and reading older schema versions. |
 | `crates/store/` | The only block that reads or writes the app's own files: named YAML documents in the data folder, written atomically, the app's own safety copies (backup files in `<data>/auto/`, flat, never shared), finished files in the outbox folder, the copy of each linked Klappe project as last fetched (`<data>/klappe/<id>/`, a new fetch replaces it only once it reads), the links of projects to Klappe projects (`<data>/klappe.yaml`) and the WebDAV address, user and certificate check (`<data>/konto.yaml`); links, copies and account stay on the device, never in a backup or export. Never a secret. Knows no module. |
 | `crates/remote/` | The only block that talks to a server: WebDAV (list a folder, fetch a file, put a file, make a folder) with the account it is given, over HTTPS with the trusted certificates the platform hands over as bytes (the system's only; certificates a person or a device manager installed are not trusted, as on Android since version 7; a debug build can turn the check off for a test server, a release build cannot). Returns bytes; knows no module and touches no file. |
@@ -63,9 +63,10 @@ decisions E-19 to E-23 in Klappe's `planung/KONZEPT.md`); Klappe sets the templa
 - QML never reads or writes a file, never calls Android, and holds no rule: what is open,
   complete, pre-filled or warned about is decided in the module crate and shown as given.
 - The bridge calls `services/` only: never a module crate, `store/` or the platform.
-- In QML, the bridge and `services/` the shell's part owns project, account, Klappe link, sync,
-  trash and safety copy, and calls each module's part for its share; a module's part never
-  calls another module's. Every module works in the project the shell opened.
+- The shell owns project, account, Klappe link, sync, trash and safety copy. Only its part in
+  `services/` calls each module's part there, for the module's share; a module's part never
+  calls another module's. The bridge's `Shell` calls only the shell's part in `services/`, and
+  the shell's pages show what it gives. Every module works in the project the shell opened.
 - `services/` calls the layer below it, side by side: the module crates, `store/`, `remote/`
   and Klappe's crates. Those never call each other; `services/` carries data between them.
 - Sync with Klappe (one call of the session, at start and by hand): `services/` has `remote/`
@@ -157,11 +158,10 @@ A change that needs more places than listed is a finding for the audit.
   The account page saves account and link in two commands before it starts the sync.
 - The shell does not own its part yet (owner, 06.12.2026: account, Klappe link, sync, trash and
   safety copy belong to the shell, for every module). Still in VFX: the pages of settings,
-  account, folder, trash, safety copy and the project list (`app/qml/vfx/`); projects, trash,
-  safety copy and the flow of the sync (`crates/services/src/vfx/`); the bridge has one object,
+  account, folder, trash, safety copy, import and the project list (`app/qml/vfx/`); projects,
+  trash, safety copy, import and the flow of the sync (`crates/services/src/vfx/`); the bridge has one object,
   `Vfx`, for everything. `Main.qml` still knows VFX: the undo toast, `vfx/data.js`,
   `vfx/HomePage` as the initial page and the sync at start; `showModule` does not switch
   modules yet. Moved in steps: services, then the bridge (`Shell`), then the pages.
-- The project's head (id, name, deleted, joined) is inside `klappe-datenblatt`'s data sheet, so
-  the VFX data stand for the project. It moves into a crate of Klappe that every module shares
-  (its own device file, schema 8) when the second module starts or before the first release.
+- The project's head (id, name, deleted, joined) is inside `klappe-datenblatt`'s data sheet:
+  the VFX data stand for the project the shell owns.
