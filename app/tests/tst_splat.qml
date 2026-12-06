@@ -93,4 +93,14 @@ TestCase {
         compare(Vfx.splatSetFor, "t1")
         compare(Vfx.splatSet, "")
     }
+
+    // QA Q2-05: a scan new since the take before is no longer "unchanged".
+    function test_a_new_scan_counts_as_a_change() {
+        const view = JSON.parse(Vfx.takeViewJson)
+        view.splat = Object.assign({}, row, { changed: true })
+        Vfx.takeViewJson = JSON.stringify(view)
+        const pane = makePane()
+
+        compare(pane.changedCount, 1)
+    }
 }

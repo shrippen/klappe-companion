@@ -193,6 +193,20 @@ QtObject {
     // The scan the page set last, with the take it was for (LF-17).
     property string splatSet: ""
     property string splatSetFor: ""
+    // The last value saved, as [kind, id, field, json].
+    property var valueSet: []
+    function setValue(kind, id, field, json) {
+        vfx.valueSet = [kind, id, field, json]
+        return true
+    }
+    // How many later takes lack the field (QA Q3-05), and the last fill asked for [take, field].
+    property int followers: 0
+    property var filled: []
+    function gapFollowers(takeId, field) { return vfx.followers }
+    function fillFollowers(takeId, field) {
+        vfx.filled = [takeId, field]
+        return true
+    }
     function setTakeSplat(takeId, splatId) {
         vfx.splatSetFor = takeId
         vfx.splatSet = splatId

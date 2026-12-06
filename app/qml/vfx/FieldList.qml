@@ -21,6 +21,8 @@ Flow {
     property bool big: false
 
     signal edited(string field, var value, string owner)
+    // A value was saved on `target` (an entity of `entityKind`).
+    signal saved(string field, string target)
     // The input of a field with presets gained (focused) or lost the focus: the page shows the
     // chips (LF-46) and sets the value through `cell.take(value)`.
     signal suggesting(var row, var cell, bool focused)
@@ -64,7 +66,9 @@ Flow {
                     return
                 }
                 const target = owner ? owner : list.entityId
-                Vfx.setValue(list.entityKind, target, field, JSON.stringify(value))
+                if (Vfx.setValue(list.entityKind, target, field, JSON.stringify(value))) {
+                    list.saved(field, target)
+                }
             }
 
             function load() {
