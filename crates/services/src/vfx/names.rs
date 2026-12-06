@@ -4,6 +4,8 @@
 use klappe_datenblatt::{Level, TrashKind, Unit};
 
 use super::show::stored_name;
+#[cfg(test)]
+use super::show::SHOTS_KEYS;
 use super::views::OptionView;
 use crate::session::Session;
 
@@ -53,6 +55,7 @@ pub(crate) fn named_keys() -> Vec<&'static str> {
         super::close::CLOSED_KEY,
         super::close::CHANGED_KEY,
     ];
+    keys.extend(SHOTS_KEYS);
     keys.extend(TRASH_KINDS.map(trash_kind_key));
     keys.extend(UNITS.map(unit_key));
 

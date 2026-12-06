@@ -77,6 +77,7 @@ qt_add_qml_module(companion
         qml/vfx/ChoiceCell.qml
         qml/vfx/ClosePage.qml
         qml/vfx/DayPage.qml
+        qml/vfx/DayShotCard.qml
         qml/vfx/DistanceCell.qml
         qml/vfx/ExportPane.qml
         qml/vfx/FieldList.qml

@@ -3,6 +3,10 @@
 mod changes;
 mod day;
 mod rows;
+mod shots;
+
+#[cfg(test)]
+pub(super) use shots::SHOTS_KEYS;
 mod template;
 
 /// A unit ending like this stands before the number.

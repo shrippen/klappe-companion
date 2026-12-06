@@ -67,6 +67,10 @@ impl Vfx {
         self.show(Call::View, |s| Ok(s.open_view(uuid(day_id)?)?))
     }
 
+    pub(super) fn day_shots(self: Pin<&mut Self>, day_id: &QString) -> QString {
+        self.show(Call::View, |s| Ok(s.day_shots(uuid(day_id)?)))
+    }
+
     pub(super) fn template_view(self: Pin<&mut Self>, name: &QString) -> QString {
         self.show(Call::View, |s| Ok(s.template_view(&name.to_string())?))
     }

@@ -30,7 +30,7 @@ template there too.
 | Klappe's `klappe-datenblatt` | The VFX data sheet (Klappe's `crates/datenblatt/`, Git dependency), so Klappe reads the same data with the same rules; no window, files or system: data, the project's field template, rules (carrying over to the next take and setup, what changed, completeness, open points, warnings), exports as bytes (`take.yaml`, `splat.yaml`, `datenblatt.json`, `takes.csv`, ZIP, later PDF), backup and merge, joining entries of the same name (`joined/`: stored apart, read as one, edits written back), reading older schema versions. |
 | `crates/store/` | The app's files: named YAML documents in the data folder, written atomically; safety copies (`<data>/auto/`, flat, never shared); the outbox; each linked Klappe project as last fetched (`<data>/klappe/<id>/`, replaced only by a fetch that reads); links (`<data>/klappe.yaml`), when each linked project last synced and its highest mark then (`<data>/abgleich.yaml`), when each day was closed and its highest mark then (`<data>/tagesabschluss.yaml`) and account (`<data>/konto.yaml`: address, user, certificate check). Links, copies, sync record, day closes and account never go into a backup or export. Knows no module. |
 | `crates/remote/` | WebDAV (list a folder, fetch, put, make a folder) with the account it is given, over HTTPS with the platform's certificates only (none a person or device manager installed, as on Android since 7; only a debug build can turn the check off, for a test server). Returns bytes; knows no module, touches no file. |
-| Klappe's `klappe-model`, `klappe-store` | Klappe's project data and the only door to a Klappe project folder (Git dependency, never copied). Read only (shots, scenes, locations), from the copy in `<data>/klappe/`; Klappe's own files are never written (E-20). |
+| Klappe's `klappe-model`, `klappe-store` | Klappe's project data and the only door to a Klappe project folder (Git dependency, never copied). Read only (shots, scenes, locations, the VFX checklist), from the copy in `<data>/klappe/`; Klappe's own files are never written (E-20). |
 | `app/tests/` | QML tests (Qt Quick Test, `scripts/qml-tests.sh`, offscreen) against a double of `Companion.Bridge` and `Companion.Platform` (QML singletons with neutral values in `app/tests/Companion/`, no logic); only its `Texts.qml` is a link to the bridge's own file, so texts are tested to follow the language. |
 | `scripts/` | Build and sync scripts; QA sessions in their own X server and sandbox (`qa-session.sh`, `qactl.py`; skill `qa-personas`). |
 
@@ -67,8 +67,8 @@ template there too.
 - `services/` calls the blocks below side by side (module crates, `store/`, `remote/`, Klappe's
   crates) and carries data between them; they never call each other. Module crates depend
   neither on each other nor on `klappe-model` and `klappe-store`: what a module reads from a
-  Klappe project (the shots and scenes a setup can belong to, the locations a splat's room
-  can name) is in `services/<module>/klappe.rs`; its own data reaches Klappe only as its
+  Klappe project (the shots and scenes a setup can belong to, the VFX checklist of a shot, the
+  locations a splat's room can name) is in `services/<module>/klappe.rs`; its own data reaches Klappe only as its
   device file in `unterwegs/`.
 - Files: only `store/` touches the app's files, inside the two folders given at start; module
   crates touch none. Exception: `klappe-store` reads (never writes) the project copy in
@@ -125,7 +125,7 @@ below means a PR in Klappe, then its revision here.
 | Change to the stored data (new document, renamed field) | `klappe-datenblatt` (data, schema number, reading the older schema once a release exists); `crates/store/` only if the way documents are kept changes. |
 | New page or dialog of a module | `app/qml/<module>/`; its texts in `i18n/`; a call in `crates/services/src/<module>/` and `crates/bridge/src/<module>/` if it needs new data. |
 | New text in a surface | The same key in `crates/services/src/i18n/de.yaml` and `en.yaml`; QML looks it up with `Texts.t(key)`. |
-| Change to what is read from a Klappe project (shots, scenes, locations) | `crates/services/src/<module>/klappe.rs`; Klappe's crates only by a PR in Klappe. |
+| Change to what is read from a Klappe project (shots, scenes, locations, the VFX checklist) | `crates/services/src/<module>/klappe.rs`; Klappe's crates only by a PR in Klappe. |
 | Change to the sync (when it runs, what it fetches) | `crates/services/src/sync.rs` (the flow); a module's `sync.rs` only if what it reads or writes changes; `crates/remote/` only for a new kind of request. |
 | New thing the device must do (permission, sensor, system dialog) | `app/platform/` (the method, its Android part through JNI); `app/android/` (manifest, resources; a Java helper only if JNI alone cannot do it); the call in the page. |
 | New module | A crate in Klappe's `crates/` (data and rules, so Klappe reads them too) and its folder in Klappe's `unterwegs/` (`FORMAT.md`); a folder each in `crates/services/src/`, `crates/bridge/src/` and `app/qml/`, with its share of sync, trash and safety copy that the shell's part calls; its texts in `i18n/`; one entry in the module list of `Main.qml`, with `id`, `title`, `object` (its bridge object), `projectPage`, `dayPage`, `settingsSection` (a card of the settings page), `joinDays` and the pages it keeps ready in `preload` (`[]` for none); a page base inheriting `app/qml/shell/ShellPage.qml` (it sets `folder`, e.g. `"vfx/"`, so `push("TemplatePage", …)` finds the page); what several modules use goes in `app/qml/shell/`; a row in this file. |
@@ -147,6 +147,7 @@ below means a PR in Klappe, then its revision here.
   added to the standard later (distometer, filter) reach only new projects; no migration before
   the first release.
 - The names of the standard fields, choices and kinds are still in `services/src/i18n`.
+- The names of the standard VFX checklist points (`ui.shots.point.<id>`) are copied into `services/src/i18n` from Klappe's catalogue; a project's own points carry their own names.
 - The password goes to the bridge with each account check, folder listing and sync (the one at
   start too), not once at start; the session keeps it no longer than that call.
 - The sync is one flow (`sync_start`, `SyncRun::fetch`, `sync_take`, `SyncPut::run`, then
