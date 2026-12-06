@@ -470,6 +470,7 @@ Item {
                     fields: setupFields
                     entityKind: "setup"
                     entityId: pane.view && pane.view.setup_id ? pane.view.setup_id : ""
+                    onSuggesting: (row, cell, focused) => chips.follow(row, cell, focused)
                 }
                 // The shot of the setup (LF-73), the same for every take of it.
                 FieldList {
