@@ -4,7 +4,7 @@
 use klappe_datenblatt::{Entity, TrashKind};
 
 use super::*;
-use crate::vfx::{ImportMode, Removed};
+use crate::vfx::Removed;
 
 fn removed(session: &Session, kind: TrashKind, key: impl ToString) -> Removed {
     Removed {
@@ -23,7 +23,7 @@ fn a_delete_says_what_it_took_and_the_page_lists_it_until_restored() {
     let dir = TempDir::new().unwrap();
     let (mut session, day, take) = with_take(&dir);
 
-    let what = session.delete(EntityKind::Take, take).unwrap().unwrap();
+    let what = session.delete("take", take).unwrap().unwrap();
 
     assert_eq!(what, removed(&session, TrashKind::Take, take));
     let view = session.trash_view();
@@ -52,15 +52,15 @@ fn every_kind_of_delete_can_be_undone() {
     let splat = session.add_splat(day).unwrap();
     let lens = session.make_lens("Nikkor", &json!({})).unwrap();
     let filter = session.add_filter("Mist").unwrap();
-    let field = session.add_field(Level::Take, "Notiz", Kind::Text).unwrap();
+    let field = session.add_field("take", "Notiz", "text").unwrap();
     let before = session.sheet().clone();
 
     let gone = [
-        session.delete(EntityKind::Splat, splat).unwrap().unwrap(),
-        session.delete(EntityKind::Lens, lens).unwrap().unwrap(),
-        session.delete(EntityKind::Filter, filter).unwrap().unwrap(),
+        session.delete("splat", splat).unwrap().unwrap(),
+        session.delete("lens", lens).unwrap().unwrap(),
+        session.delete("filter", filter).unwrap().unwrap(),
         session.remove_field(&field).unwrap(),
-        session.delete(EntityKind::Day, day).unwrap().unwrap(),
+        session.delete("day", day).unwrap().unwrap(),
     ];
     assert_ne!(
         session
@@ -114,8 +114,8 @@ fn a_deleted_project_is_listed_and_comes_back_with_its_days_and_becomes_current(
 fn restoring_a_field_brings_its_values_back_in_all_takes() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, take) = with_take(&dir);
-    let field = session.add_field(Level::Take, "Notiz", Kind::Text).unwrap();
-    set(&mut session, EntityKind::Take, take, &field, json!("alt"));
+    let field = session.add_field("take", "Notiz", "text").unwrap();
+    set(&mut session, "take", take, &field, json!("alt"));
 
     let what = session.remove_field(&field).unwrap();
     assert!(session
@@ -137,8 +137,8 @@ fn the_page_lists_the_newest_deletion_first() {
     let (mut session, _, first) = with_take(&dir);
     let second = session.next_take(first).unwrap();
 
-    session.delete(EntityKind::Take, second).unwrap();
-    session.delete(EntityKind::Take, first).unwrap();
+    session.delete("take", second).unwrap();
+    session.delete("take", first).unwrap();
 
     let keys: Vec<_> = session
         .trash_view()
@@ -162,7 +162,7 @@ fn replaced() -> (TempDir, Session) {
     b.add_project("Nur B").unwrap();
     let gone = b.add_project("Weg").unwrap().id();
     b.remove_project(gone).unwrap();
-    b.import("a.json", ImportMode::Replace).unwrap();
+    b.import("a.json", "replace").unwrap();
 
     (dir_b, b)
 }

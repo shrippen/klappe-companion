@@ -10,6 +10,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use super::join::Offer;
+use super::parse;
 use super::trash::SafetyCopy;
 use super::views::OpenItem;
 use crate::error::ServiceError;
@@ -136,10 +137,10 @@ impl Session {
 
     /// Reads a backup the platform copied into the outbox: it replaces all projects, or is
     /// merged into them (LF-61).
-    pub fn import(&mut self, file: &str, mode: ImportMode) -> Result<Imported, ServiceError> {
+    pub fn import(&mut self, file: &str, mode: &str) -> Result<Imported, ServiceError> {
         let bytes = self.store().read_outbox(file)?;
         let text = String::from_utf8(bytes).map_err(|_| ServiceError::NotText)?;
-        let off = self.join_backup(&text, mode)?;
+        let off = self.join_backup(&text, parse::import_mode(mode)?)?;
 
         Ok(Imported {
             off,

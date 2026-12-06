@@ -66,7 +66,7 @@ fn a_deleted_splat_reads_as_none() {
     let take = session.open_first(day, "12", "4", &json!({})).unwrap();
     session.set_take_splat(take, Some(splat)).unwrap();
 
-    session.delete(EntityKind::Splat, splat).unwrap();
+    session.delete("splat", splat).unwrap();
 
     assert_eq!(shown(&session, take), json!(""));
     assert_eq!(

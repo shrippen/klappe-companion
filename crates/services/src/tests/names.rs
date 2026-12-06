@@ -9,7 +9,7 @@ fn a_trash_entry_carries_the_text_of_its_kind() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, take) = with_take(&dir);
 
-    session.delete(EntityKind::Take, take).unwrap();
+    session.delete("take", take).unwrap();
 
     assert_eq!(session.trash_view().items[0].kind_text, "Take");
     assert_eq!(session.trash_kind_text(TrashKind::Lens), "Objektiv");
@@ -32,7 +32,7 @@ fn the_template_lists_its_levels_with_their_texts() {
     let dir = TempDir::new().unwrap();
     let session = open(&dir);
 
-    let levels = session.template_view(Level::Take).levels;
+    let levels = session.template_view("take").unwrap().levels;
 
     let seen: Vec<_> = levels
         .iter()
@@ -74,13 +74,7 @@ fn the_settings_list_the_languages_by_their_own_names() {
 fn a_distance_and_its_kind_carry_the_text_of_the_unit() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, take) = with_take(&dir);
-    set(
-        &mut session,
-        EntityKind::Take,
-        take,
-        "focus_start",
-        json!(2.4),
-    );
+    set(&mut session, "take", take, "focus_start", json!(2.4));
 
     let view = session.take_view(take).unwrap();
     let start = view.fields.iter().find(|f| f.id == "focus_start").unwrap();

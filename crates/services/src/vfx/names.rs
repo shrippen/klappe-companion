@@ -53,7 +53,7 @@ fn language_key(language: Language) -> &'static str {
     }
 }
 
-/// Every key this file names, for the catalogue tests: no page uses them.
+/// Every key this file names, for the catalogue tests (a page may use some of them too).
 #[cfg(test)]
 pub(crate) fn named_keys() -> Vec<&'static str> {
     let mut keys = vec![OPEN_DAY_KEY, OPEN_TAKE_KEY, OPEN_SPLAT_KEY];

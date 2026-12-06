@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use super::klappe::{as_stored, SHOT_FIELD};
 use super::names::{OPEN_DAY_KEY, OPEN_SPLAT_KEY, OPEN_TAKE_KEY};
+use super::parse;
 use super::views::{
     DayItem, DayView, FieldDetail, FieldRow, FilterItem, KindView, LensItem, LensRow, NewSetupView,
     OpenItem, OpenView, OptionView, SettingsView, SlateView, SplatRow, SplatView, SuggestionView,
@@ -634,7 +635,9 @@ impl Session {
             .collect()
     }
 
-    pub fn template_view(&self, level: Level) -> TemplateView {
+    /// `level` by name, see `parse::level`.
+    pub fn template_view(&self, level: &str) -> Result<TemplateView, ServiceError> {
+        let level = parse::level(level)?;
         let template = &self.sheet().template;
         let clashing = template.effective_off();
         let fields = template
@@ -654,12 +657,12 @@ impl Session {
             })
             .collect();
 
-        TemplateView {
+        Ok(TemplateView {
             level,
             title: self.text(level.key()).to_string(),
             levels: self.level_options(),
             fields,
-        }
+        })
     }
 
     /// "nur mit Stativ" for a field shown only while that check box is set (QA Q3-06).

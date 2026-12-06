@@ -57,6 +57,18 @@ fn an_unknown_name_is_an_error_not_a_default() {
 }
 
 #[test]
+fn the_session_reads_the_names_of_an_edit_itself() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+
+    assert!(session.add_field("splats", "X", "text").is_err());
+    assert!(session.add_field("take", "X", "clipname").is_err());
+    assert!(session.move_field("nope", "sideways").is_err());
+    assert!(session.import("x.json", "append").is_err());
+    assert!(session.set_settings(1.0, "06:00", "20:00", "yd").is_err());
+}
+
+#[test]
 fn a_lens_patch_changes_the_named_parts_only() {
     let dir = TempDir::new().unwrap();
     let mut session = open(&dir);
@@ -111,7 +123,7 @@ fn a_lens_is_made_with_its_details_or_not_at_all() {
 fn a_field_patch_switches_a_standard_field_off_and_keeps_its_value() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, take) = with_take(&dir);
-    set(&mut session, EntityKind::Take, take, "iso", json!(800));
+    set(&mut session, "take", take, "iso", json!(800));
 
     session
         .patch_field("iso", &json!({"enabled": false}))
@@ -134,12 +146,8 @@ fn row<'a>(rows: &'a [crate::vfx::FieldRow], id: &str) -> &'a crate::vfx::FieldR
 fn a_field_patch_sets_the_unit_of_a_user_number_and_the_values_of_a_choice() {
     let dir = TempDir::new().unwrap();
     let mut session = open(&dir);
-    let number = session
-        .add_field(Level::Take, "Gewicht", field_kind("number").unwrap())
-        .unwrap();
-    let choice = session
-        .add_field(Level::Take, "Wetter", field_kind("choice").unwrap())
-        .unwrap();
+    let number = session.add_field("take", "Gewicht", "number").unwrap();
+    let choice = session.add_field("take", "Wetter", "choice").unwrap();
 
     session
         .patch_field(&number, &json!({"unit": "kg"}))
@@ -148,7 +156,7 @@ fn a_field_patch_sets_the_unit_of_a_user_number_and_the_values_of_a_choice() {
         .patch_field(&choice, &json!({"choices": ["Regen", "Sonne"]}))
         .unwrap();
 
-    let template = session.template_view(Level::Take);
+    let template = session.template_view("take").unwrap();
     assert_eq!(template.fields.last().unwrap().kind, "choice");
     let detail = session.field_view(&number).unwrap();
     assert_eq!(detail.kind.unit.as_deref(), Some("kg"));
@@ -393,9 +401,7 @@ fn a_time_is_typed_with_its_date_in_either_full_form() {
 fn a_time_without_its_date_is_an_input_error() {
     let dir = TempDir::new().unwrap();
     let (mut session, day, take) = with_take(&dir);
-    let field = session
-        .add_field(Level::Take, "Ende", field_kind("time").unwrap())
-        .unwrap();
+    let field = session.add_field("take", "Ende", "time").unwrap();
     let splat = session.add_splat(day).unwrap();
     let before = session.sheet().clone();
 
@@ -410,7 +416,7 @@ fn a_time_without_its_date_is_an_input_error() {
         assert!(session.set_time(take, bare).is_err(), "{bare}");
         assert!(session.set_splat_time(splat, bare).is_err(), "{bare}");
         assert!(session
-            .set_value(EntityKind::Take, take, &field, json!(bare))
+            .set_value("take", take, &field, json!(bare))
             .is_err());
     }
     let made = session.open_setup(take, "12", "2", &json!({ field.clone(): "21:45" }));
@@ -436,17 +442,13 @@ fn a_correction_of_more_than_half_a_day_stays_on_the_date_typed() {
 fn the_night_after_a_shooting_day_keeps_its_own_date_in_every_place() {
     let dir = TempDir::new().unwrap();
     let (mut session, day, take) = with_take(&dir);
-    let take_field = session
-        .add_field(Level::Take, "Ende", field_kind("time").unwrap())
-        .unwrap();
-    let setup_field = session
-        .add_field(Level::NewSetup, "Zeit", field_kind("time").unwrap())
-        .unwrap();
+    let take_field = session.add_field("take", "Ende", "time").unwrap();
+    let setup_field = session.add_field("new_setup", "Zeit", "time").unwrap();
     let splat = session.add_splat(day).unwrap();
 
     set(
         &mut session,
-        EntityKind::Take,
+        "take",
         take,
         &take_field,
         json!("04.12.2026 01:10"),
@@ -481,20 +483,12 @@ fn the_night_after_a_shooting_day_keeps_its_own_date_in_every_place() {
 fn a_time_is_read_in_the_offset_of_the_days_first_take() {
     let dir = TempDir::new().unwrap();
     let (mut session, day, _) = with_take(&dir);
-    let field = session
-        .add_field(Level::Day, "Ende", field_kind("time").unwrap())
-        .unwrap();
+    let field = session.add_field("day", "Ende", "time").unwrap();
     drop(session);
 
     // The clock now reads another offset (daylight saving, a trip); the day's takes were +01:00.
     let mut later = open_at(dir.path(), "2026-12-03T22:00:00+02:00");
-    set(
-        &mut later,
-        EntityKind::Day,
-        day,
-        &field,
-        json!("2026-12-03 21:00"),
-    );
+    set(&mut later, "day", day, &field, json!("2026-12-03 21:00"));
 
     let fields = later.day_fields(day).unwrap();
     assert_eq!(
@@ -540,9 +534,7 @@ fn a_time_on_the_new_setup_sheet_starts_with_the_date_of_now() {
     let (session, day, take) = with_take(&dir);
     drop(session);
     let mut night = open_at(dir.path(), "2026-12-04T00:35:00+01:00");
-    let field = night
-        .add_field(Level::NewSetup, "Zeit", field_kind("time").unwrap())
-        .unwrap();
+    let field = night.add_field("new_setup", "Zeit", "time").unwrap();
 
     let view = night.new_setup_view(take).unwrap();
     assert_eq!(default_of(&view.fields, &field), Some("2026-12-04"));
@@ -555,12 +547,8 @@ fn a_time_on_the_new_setup_sheet_starts_with_the_date_of_now() {
 fn a_time_field_of_a_take_starts_with_the_takes_date_and_its_answers_with_the_nights() {
     let dir = TempDir::new().unwrap();
     let (mut night, _, take) = night_after(&dir);
-    let take_field = night
-        .add_field(Level::Take, "Ende", field_kind("time").unwrap())
-        .unwrap();
-    let setup_field = night
-        .add_field(Level::NewSetup, "Zeit", field_kind("time").unwrap())
-        .unwrap();
+    let take_field = night.add_field("take", "Ende", "time").unwrap();
+    let setup_field = night.add_field("new_setup", "Zeit", "time").unwrap();
 
     let view = night.take_view(take).unwrap();
 
@@ -576,9 +564,7 @@ fn a_time_field_of_a_take_starts_with_the_takes_date_and_its_answers_with_the_ni
 fn a_time_field_of_a_day_and_the_time_of_a_splat_follow_the_rule() {
     let dir = TempDir::new().unwrap();
     let (mut night, day, _) = night_after(&dir);
-    let field = night
-        .add_field(Level::Day, "Ende", field_kind("time").unwrap())
-        .unwrap();
+    let field = night.add_field("day", "Ende", "time").unwrap();
     let splat = night.add_splat(day).unwrap();
     night.set_splat_time(splat, "").unwrap();
 
@@ -641,10 +627,10 @@ fn the_setup_proposal_follows_the_typed_picture() {
 fn a_value_filled_in_later_goes_into_the_takes_that_copied_the_gap() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, first) = with_take(&dir);
-    set(&mut session, EntityKind::Take, first, "fps", Json::Null);
+    set(&mut session, "take", first, "fps", Json::Null);
     let second = session.next_take(first).unwrap();
     let third = session.next_take(second).unwrap();
-    set(&mut session, EntityKind::Take, first, "fps", json!(25));
+    set(&mut session, "take", first, "fps", json!(25));
 
     assert_eq!(
         session.gap_followers(first, "fps").unwrap(),
@@ -666,7 +652,7 @@ fn a_value_filled_in_later_goes_into_the_takes_that_copied_the_gap() {
 fn a_cleared_value_offers_nothing_to_the_takes_after() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, first) = with_take(&dir);
-    set(&mut session, EntityKind::Take, first, "fps", Json::Null);
+    set(&mut session, "take", first, "fps", Json::Null);
     session.next_take(first).unwrap();
 
     assert!(session.gap_followers(first, "fps").unwrap().is_empty());
@@ -679,14 +665,8 @@ fn an_unticked_box_offers_nothing_to_the_takes_after() {
     let (mut session, _, first) = with_take(&dir);
     session.next_take(first).unwrap();
 
-    set(&mut session, EntityKind::Take, first, "tripod", json!(true));
-    set(
-        &mut session,
-        EntityKind::Take,
-        first,
-        "tripod",
-        json!(false),
-    );
+    set(&mut session, "take", first, "tripod", json!(true));
+    set(&mut session, "take", first, "tripod", json!(false));
 
     assert!(session.gap_followers(first, "tripod").unwrap().is_empty());
 }
