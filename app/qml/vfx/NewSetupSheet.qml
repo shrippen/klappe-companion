@@ -311,6 +311,7 @@ Item {
                         sheet.pending[field] = value
                         sheet.fill()
                     }
+                    onSuggesting: (row, cell, focused) => chips.follow(row, cell, focused)
                 }
                 FieldList {
                     Layout.fillWidth: true

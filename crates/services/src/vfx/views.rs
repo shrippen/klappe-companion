@@ -282,6 +282,9 @@ pub struct SettingsView {
     pub day_end: String,
     /// `m` or `ft`, the unit of new focus input.
     pub focus_unit: String,
+    /// The name of the first shooting day, and the names offered for it.
+    pub first_day: String,
+    pub day_presets: Vec<String>,
     /// The languages to choose from.
     pub languages: Vec<OptionView>,
 }

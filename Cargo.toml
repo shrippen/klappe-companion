@@ -14,9 +14,9 @@ companion-remote = { path = "crates/remote" }
 companion-services = { path = "crates/services" }
 companion-store = { path = "crates/store" }
 # The data sheet lives in Klappe (E-22); the GitHub mirror is public, Gitea is not.
-klappe-datenblatt = { git = "https://github.com/shrippen/klappe.git", rev = "32aaea89398e9bed6d0400b6d7dc930c5c8e9e64" }
+klappe-datenblatt = { git = "https://github.com/shrippen/klappe.git", rev = "2c2f52bd5916ba27319f7a81f8aaa03406d9274a" }
 # Reading a Klappe project (shots, scenes) from its copy on the device, never writing it (E-22).
-klappe-store = { git = "https://github.com/shrippen/klappe.git", rev = "32aaea89398e9bed6d0400b6d7dc930c5c8e9e64" }
+klappe-store = { git = "https://github.com/shrippen/klappe.git", rev = "2c2f52bd5916ba27319f7a81f8aaa03406d9274a" }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 # YAML for the app's own files (serde_yaml is unmaintained; this is its maintained fork).

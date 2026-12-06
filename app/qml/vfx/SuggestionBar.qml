@@ -15,17 +15,27 @@ Item {
     // The suggestions of the field: [{ value, text }].
     property var suggestions: row ? row.suggestions : []
 
-    // The input of a field gained or lost the focus: show its presets, or hide them.
+    // Counts the fields that gained the focus, so a late "lost" does not hide a newer field.
+    property int turn: 0
+
+    // The input of a field gained or lost the focus: show its presets, or hide them. Hidden only
+    // after the event: a tap on a chip takes the focus from the field before the tap is
+    // reported, and the chip must still be there to set the value.
     function follow(row, cell, focused) {
         if (focused) {
+            bar.turn++
             bar.row = row
             bar.cell = cell
             return
         }
-        if (bar.row && bar.row.id === row.id) {
+        const turn = bar.turn
+        Qt.callLater(() => {
+            if (bar.turn !== turn || !bar.row || bar.row.id !== row.id) {
+                return
+            }
             bar.row = null
             bar.cell = null
-        }
+        })
     }
 
     implicitHeight: KanteStyle.unit(56)
