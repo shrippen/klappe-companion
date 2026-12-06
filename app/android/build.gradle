@@ -2,8 +2,8 @@
 // QT_ANDROID_PACKAGE_SOURCE_DIR, see app/CMakeLists.txt) — kept in sync with that template
 // (Qt 6.11: <Qt>/android_arm64_v8a/src/android/templates/build.gradle), plus a release
 // signingConfig so `assembleRelease` can produce a signed APK, and the `jniLibs.excludes`
-// with the `preBuild` hook that leave unused Qt styles and QtTest out of the APK; keep all
-// three when following a new template.
+// with the `preBuild` hook that leave unused Qt styles, QtTest and Qt Multimedia's FFmpeg
+// backend out of the APK; keep all three when following a new template.
 //
 // Signing reads four Gradle properties (RELEASE_STORE_FILE, RELEASE_STORE_PASSWORD,
 // RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD), set in gradle.properties from the COMPANION_KEYSTORE_PATH,
@@ -40,6 +40,16 @@ dependencies {
 // libraries Qt's loader opens at start (res/values/libs.xml), which would fail on a missing one.
 def unusedStyles = ['Fusion', 'Imagine', 'Universal', 'FluentWinUI3']
 def unusedLibs = ['**/libqml_QtTest_*.so', '**/libQt6QuickTest_*.so', '**/libQt6Test_*.so']
+
+// Qt Multimedia ships two backends. The app runs the Android one (QT_MEDIA_BACKEND in main.cpp):
+// the FFmpeg one showed a black preview on the Pixel 4. Its plugin and FFmpeg's libraries are
+// dead weight (about 25 MB). The plugin also sits in the colon list of plugins in libs.xml.
+def ffmpegPlugin = 'libplugins_multimedia_ffmpegmediaplugin_arm64-v8a.so'
+def ffmpegLibs = ['avcodec', 'avformat', 'avutil', 'swresample', 'swscale', 'Qt6FFmpegStub-']
+unusedLibs += ["**/${ffmpegPlugin}"]
+ffmpegLibs.each { lib ->
+    unusedLibs += ["**/lib${lib}*.so"]
+}
 unusedStyles.each { style ->
     unusedLibs += ["**/libqml_QtQuick_Controls_${style}*.so", "**/libQt6QuickControls2${style}*.so"]
 }
@@ -47,9 +57,9 @@ unusedStyles.each { style ->
 tasks.matching { it.name == 'preBuild' }.configureEach {
     doFirst {
         def libsXml = file('res/values/libs.xml')
-        def names = unusedStyles.collect { "Qt6QuickControls2${it}" } + ['Qt6Test_', 'Qt6QuickTest_']
+        def names = unusedStyles.collect { "Qt6QuickControls2${it}" } + ['Qt6Test_', 'Qt6QuickTest_'] + ffmpegLibs
         def kept = libsXml.readLines().findAll { line -> !names.any { line.contains(";${it}") } }
-        libsXml.text = kept.join('\n') + '\n'
+        libsXml.text = kept.collect { it.replace(":${ffmpegPlugin}", '') }.join('\n') + '\n'
     }
 }
 

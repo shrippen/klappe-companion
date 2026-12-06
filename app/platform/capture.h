@@ -1,0 +1,95 @@
+#pragma once
+
+#include <QJsonObject>
+#include <QObject>
+#include <QPointer>
+#include <QString>
+#include <QTimer>
+#include <QtQml/qqmlregistration.h>
+#include <memory>
+
+class QCamera;
+class QImageCapture;
+class QMediaCaptureSession;
+class QMediaRecorder;
+class QVideoSink;
+class QAudioInput;
+
+// The camera, the microphone and the position, for the photo and voice note of a take or splat.
+// It writes each capture as a file into the outbox and tells the page its name; the page hands
+// the name to the bridge (resize, EXIF and keeping are the session's). Knows no module.
+//
+//   page: VideoOutput.videoSink ──► videoSink        photoTaken(file, meta) ──► page
+//         openCamera() / takePhoto()                 voiceTaken(file)       ──► page
+//         startVoice() / stopVoice()                 failed(key)            ──► page
+//
+// Qt Multimedia's Android backend does the work (QT_MEDIA_BACKEND=android, main.cpp).
+class Capture : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    Q_PROPERTY(bool canCapture READ canCapture CONSTANT)
+    Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged)
+    Q_PROPERTY(int seconds READ seconds NOTIFY secondsChanged)
+    Q_PROPERTY(bool cameraReady READ cameraReady NOTIFY cameraReadyChanged)
+    Q_PROPERTY(QVideoSink *videoSink READ videoSink WRITE setVideoSink)
+
+public:
+    explicit Capture(QObject *parent = nullptr);
+    ~Capture() override;
+
+    // A camera and microphone to use: on a phone. The desktop picks a file instead.
+    bool canCapture() const;
+    bool recording() const;
+    // How long the voice note runs, in seconds.
+    int seconds() const;
+    // The preview shows frames; the shutter works.
+    bool cameraReady() const;
+
+    QVideoSink *videoSink() const;
+    void setVideoSink(QVideoSink *sink);
+
+    // Asks for the camera (and the position, for the EXIF), then starts the preview.
+    Q_INVOKABLE void openCamera();
+    Q_INVOKABLE void closeCamera();
+
+    // Takes the photo into the outbox; answers with photoTaken.
+    Q_INVOKABLE void takePhoto();
+
+    // Records a voice note into the outbox until stopVoice() or two minutes; answers with
+    // voiceTaken.
+    Q_INVOKABLE void startVoice();
+    Q_INVOKABLE void stopVoice();
+
+Q_SIGNALS:
+    // `meta` is JSON for the bridge: make, model and, with a fix, lat and lon.
+    void photoTaken(const QString &file, const QString &meta);
+    void voiceTaken(const QString &file);
+    // A catalogue key of the text to show.
+    void failed(const QString &key);
+    void recordingChanged();
+    void secondsChanged();
+    void cameraReadyChanged();
+
+private:
+    void ensureSession();
+    void startCamera();
+    void beginVoice();
+    void endVoice();
+    QString newFile(const char *stem, const char *ext);
+
+    std::unique_ptr<QMediaCaptureSession> m_session;
+    std::unique_ptr<QCamera> m_camera;
+    std::unique_ptr<QImageCapture> m_image;
+    std::unique_ptr<QMediaRecorder> m_recorder;
+    std::unique_ptr<QAudioInput> m_audio;
+    QPointer<QVideoSink> m_sink;
+    QTimer m_clock;
+    QString m_voiceFile;
+    QString m_photoFile;
+    QJsonObject m_meta;
+    int m_seconds = 0;
+    int m_count = 0;
+    bool m_ready = false;
+};

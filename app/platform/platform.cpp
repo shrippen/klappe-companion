@@ -1,5 +1,8 @@
 #include "platform.h"
 
+#include "paths.h"
+
+#include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QLocale>
@@ -43,6 +46,32 @@ QJniObject jstr(const QString &text)
     return QJniObject::fromString(text);
 }
 
+// A content:// URI of `path` through the FileProvider; invalid for a path it does not serve.
+QJniObject providerUri(const QJniObject &context, const QString &path)
+{
+    QJniEnvironment env;
+    const QString package = context.callObjectMethod("getPackageName", "()Ljava/lang/String;").toString();
+    const QJniObject file("java/io/File", "(Ljava/lang/String;)V", jstr(path).object<jstring>());
+    const QJniObject uri = QJniObject::callStaticObjectMethod(
+        "androidx/core/content/FileProvider", "getUriForFile",
+        "(Landroid/content/Context;Ljava/lang/String;Ljava/io/File;)Landroid/net/Uri;",
+        context.object(), jstr(package + QLatin1String(kAuthority)).object<jstring>(), file.object());
+    if (env.checkAndClearExceptions()) {
+        return QJniObject();
+    }
+    return uri;
+}
+
+// Through JNI: QJniObject::callMethod clears the exception itself, this check would never see it.
+bool startActivity(const QJniObject &context, const QJniObject &intent)
+{
+    QJniEnvironment env;
+    const jmethodID start = env.findMethod(env->GetObjectClass(context.object()), "startActivity",
+                                           "(Landroid/content/Intent;)V");
+    env->CallVoidMethod(context.object(), start, intent.object());
+    return !env.checkAndClearExceptions();
+}
+
 // file ──FileProvider──► content:// ──ACTION_SEND──► chooser ──► the app the user picks.
 bool shareOnAndroid(const QString &path, const QString &mimeType)
 {
@@ -51,14 +80,8 @@ bool shareOnAndroid(const QString &path, const QString &mimeType)
         return false;
     }
 
-    QJniEnvironment env;
-    const QString package = context.callObjectMethod("getPackageName", "()Ljava/lang/String;").toString();
-    const QJniObject file("java/io/File", "(Ljava/lang/String;)V", jstr(path).object<jstring>());
-    const QJniObject uri = QJniObject::callStaticObjectMethod(
-        "androidx/core/content/FileProvider", "getUriForFile",
-        "(Landroid/content/Context;Ljava/lang/String;Ljava/io/File;)Landroid/net/Uri;",
-        context.object(), jstr(package + QLatin1String(kAuthority)).object<jstring>(), file.object());
-    if (env.checkAndClearExceptions() || !uri.isValid()) {
+    const QJniObject uri = providerUri(context, path);
+    if (!uri.isValid()) {
         return false;       // a path the provider does not serve
     }
 
@@ -77,11 +100,29 @@ bool shareOnAndroid(const QString &path, const QString &mimeType)
         intent.object(), static_cast<jobject>(nullptr));
     chooser.callObjectMethod("addFlags", "(I)Landroid/content/Intent;", kNewTask);
 
-    // Through JNI: QJniObject::callMethod clears the exception itself, this check would never see it.
-    const jmethodID start = env.findMethod(env->GetObjectClass(context.object()), "startActivity",
-                                           "(Landroid/content/Intent;)V");
-    env->CallVoidMethod(context.object(), start, chooser.object());
-    return !env.checkAndClearExceptions();
+    return startActivity(context, chooser);
+}
+
+// file ──FileProvider──► content:// ──ACTION_VIEW──► the app that shows the type (gallery, player).
+bool openOnAndroid(const QString &path, const QString &mimeType)
+{
+    const QJniObject context = QNativeInterface::QAndroidApplication::context();
+    if (!context.isValid()) {
+        return false;
+    }
+
+    const QJniObject uri = providerUri(context, path);
+    if (!uri.isValid()) {
+        return false;
+    }
+
+    QJniObject intent("android/content/Intent", "(Ljava/lang/String;)V",
+                      jstr(QStringLiteral("android.intent.action.VIEW")).object<jstring>());
+    intent.callObjectMethod("setDataAndType", "(Landroid/net/Uri;Ljava/lang/String;)Landroid/content/Intent;",
+                            uri.object(), jstr(mimeType).object<jstring>());
+    intent.callObjectMethod("addFlags", "(I)Landroid/content/Intent;", kGrantRead | kNewTask);
+
+    return startActivity(context, intent);
 }
 
 // DER bytes as one PEM block: base64 in lines of 64 between the two markers.
@@ -238,7 +279,7 @@ QString Platform::dataDir() const
     return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QLatin1String(kDataSub);
 }
 
-QString Platform::outboxDir() const
+QString outboxFolder()
 {
 #ifdef Q_OS_ANDROID
     // The provider's <cache-path> is context.getCacheDir(), so from there and not from Qt's mapping.
@@ -249,6 +290,11 @@ QString Platform::outboxDir() const
 #else
     return QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QLatin1String(kOutboxSub);
 #endif
+}
+
+QString Platform::outboxDir() const
+{
+    return outboxFolder();
 }
 
 QString Platform::language() const
@@ -273,6 +319,15 @@ bool Platform::share(const QString &path, const QString &mimeType)
     Q_UNUSED(path)
     Q_UNUSED(mimeType)
     return false;
+#endif
+}
+
+bool Platform::open(const QString &path, const QString &mimeType)
+{
+#ifdef Q_OS_ANDROID
+    return openOnAndroid(path, mimeType);
+#else
+    return QDesktopServices::openUrl(QUrl::fromLocalFile(path));
 #endif
 }
 

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What the FileProvider may hand out: the outbox of platform/platform.cpp, nothing else. -->
+<!-- What the FileProvider may hand out: the outbox and the kept photos and voice notes (data/medien) of platform/platform.cpp, nothing else. -->
 <paths>
     <cache-path name="outbox" path="outbox/" />
+    <files-path name="medien" path="data/medien/" />
 </paths>
