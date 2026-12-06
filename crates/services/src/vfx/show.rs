@@ -27,6 +27,8 @@ const POINT: char = '.';
 const UNIT_FIRST_END: char = '/';
 /// The setup number offered for the first take of a day.
 const FIRST_SETUP: &str = "1";
+/// "nur mit %1" of a field shown only while a check box is set.
+pub(crate) const ONLY_WITH_KEY: &str = "ui.field.only_with";
 /// The catalogue's form of a slate: `%1/%2 T%3` (picture, setup, take).
 pub(crate) const SLATE_KEY: &str = "ui.slate";
 /// The name offered for the first day of a project.
@@ -617,6 +619,7 @@ impl Session {
                 carry: f.carry,
                 user: f.id.is_user(),
                 key_clash: clashing.contains(&f.id),
+                shown_with: self.shown_with(f),
             })
             .collect();
 
@@ -624,6 +627,19 @@ impl Session {
             level,
             title: self.text(level.key()).to_string(),
             fields,
+        }
+    }
+
+    /// "nur mit Stativ" for a field shown only while that check box is set (QA Q3-06).
+    fn shown_with(&self, field: &Field) -> String {
+        let check = field
+            .condition
+            .as_ref()
+            .and_then(|id| self.sheet().template.field(id));
+
+        match check {
+            Some(c) => fill(self.text(ONLY_WITH_KEY), &[&self.label_text(&c.label)]),
+            None => String::new(),
         }
     }
 

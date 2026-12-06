@@ -547,3 +547,15 @@ fn browsing_crosses_from_one_setup_to_the_next() {
     assert_eq!((view.previous, view.next), (Some(second), None));
     assert_eq!(session.take_view(second).unwrap().next, Some(other));
 }
+
+#[test]
+fn a_template_row_names_the_check_it_waits_for() {
+    let dir = TempDir::new().unwrap();
+    let (session, _, _) = with_take(&dir);
+
+    let view = session.template_view(Level::Take);
+
+    let row = |id: &str| view.fields.iter().find(|f| f.id == id).unwrap();
+    assert_eq!(row("height").shown_with, "nur mit Stativ");
+    assert_eq!(row("tripod").shown_with, "");
+}
