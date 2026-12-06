@@ -47,7 +47,7 @@ Einstellungen zu finden ist.
 | Getan / Gesehen / Erwartet | Beide tippten „−“, um den vorigen Take anzusehen; der offene Take wurde Take 1, mit „Die Klappe kommt im Drehtag doppelt vor“. Erwartet: blättern. |
 | Nachgeprüft | ja (Runde 1) |
 | Einordnung | so im Lastenheft (LF-10). Drei Personas in drei Runden verstanden es als Blättern. |
-| Status | offen (Entscheidung) |
+| Status | behoben (#75) |
 
 ### Q3-01 Haken gesetzt und wieder entfernt bleibt „geändert“
 | Feld | Inhalt |
@@ -69,7 +69,7 @@ Einstellungen zu finden ist.
 | Getan / Gesehen / Erwartet | Take gelöscht, „Take gelöscht · Rückgängig“ verschwand. Gesucht in „⋯“, „Alle Takes“, „Drehtag“; gefunden unter ☰ → Einstellungen → Papierkorb. Erwartet: dort, wo die Takes sind. |
 | Nachgeprüft | nein (Bilder geprüft) |
 | Einordnung | Der Papierkorb ist eine Seite der Einstellungen (LF-63); ein Weg aus „Alle Takes“ fehlt. Gehört zur offenen Frage, ob Papierkorb Hülle oder Modul ist. |
-| Status | offen |
+| Status | behoben (#70) |
 
 ### Q3-03 Doppelte Klappe unter „Fehlt:“
 | Feld | Inhalt |
@@ -79,7 +79,7 @@ Einstellungen zu finden ist.
 | Wo | P2 (shot-039) |
 | Getan / Gesehen / Erwartet | „Missing: Colour temperature, …, The slate appears twice in the shooting day“. Erwartet: die Warnung getrennt von den fehlenden Werten. |
 | Nachgeprüft | ja (Bild) |
-| Status | offen |
+| Status | behoben (#69): doppelte Klappe als Warnung |
 
 ### Q3-04 Gleich nummerierte Takes nicht unterscheidbar
 | Feld | Inhalt |
@@ -90,7 +90,7 @@ Einstellungen zu finden ist.
 | Getan / Gesehen / Erwartet | Nach „−“ (Q1-01) zweimal „4/1 T1 · offen 21:02“ bzw. „2/1 T1“. Erwartet: erkennen, welcher der falsch nummerierte ist. |
 | Nachgeprüft | ja (Bild) |
 | Einordnung | Folge von Q1-01; entfällt, wenn „−/+“ nicht mehr umnummeriert. |
-| Status | offen |
+| Status | behoben (#75) |
 
 ### Q3-05 Nachgetragener Wert nur im einen Take
 | Feld | Inhalt |
@@ -112,7 +112,7 @@ Einstellungen zu finden ist.
 | Getan / Gesehen / Erwartet | Δ, orange Ränder, „= Zahl“ in „Was abgefragt wird“, „Splat-Spanne bis zur Licht-Warnung“, dass „Kamerahöhe“ erst mit „Stativ“ erscheint. Erwartet: kurze Erklärung wie beim leeren Splat-Reiter. |
 | Nachgeprüft | nein (Bilder geprüft) |
 | Einordnung | Ayla ist Neuling (P2); Lena verstand die Zeichen. |
-| Status | offen |
+| Status | behoben (#76) |
 
 ### Q3-07 Datum und Drehtagname im Englischen
 | Feld | Inhalt |
@@ -122,7 +122,7 @@ Einstellungen zu finden ist.
 | Wo | P2 (shot-008, -016, -032) |
 | Getan / Gesehen / Erwartet | Take „12/05 21:02“, Kopf „2026-12-05“; Vorschlag „DT01“. Erwartet: ein Datumsformat; ein englischer Name für den Drehtag. |
 | Nachgeprüft | nein (Bilder geprüft) |
-| Status | offen |
+| Status | behoben (#73): Datum englisch; „DT01“ bleibt, weil gleichnamige Drehtage zweier Geräte zusammengeführt werden (Entscheidung des Eigentümers) |
 
 ## Wieder gefunden aus Runde 2
 
