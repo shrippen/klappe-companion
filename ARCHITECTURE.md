@@ -74,8 +74,8 @@ template there too.
   `<data>/klappe/<id>/`, the only block that understands it. The app's own data is YAML; JSON
   and CSV are only export and backup formats for other programs.
 - Network: only `remote/`, only to the account the person entered. On the server it writes only
-  this device's file, `unterwegs/<module>/<device>.yaml` of the linked Klappe project, and the folders
-  above it; Klappe's own files it only reads.
+  this device's file, `unterwegs/<module>/<device>.yaml` of the linked Klappe project, and the
+  folders above it; Klappe's own files it only reads.
 - Secrets live only in the system's keystore, on every system: the platform keeps them, the
   page hands the password to the bridge at start, the session holds it in memory only. No file
   of the app, backup, export or log holds a secret.
@@ -101,11 +101,11 @@ template there too.
   restore never takes over another device's id, so each phone writes its own file.
 - JNI, intents and the Storage Access Framework exist only in `app/platform/` and
   `app/android/`. Rust has no JNI and no hand-written unsafe code.
-- Texts shown to the user come only from the catalogue in `services/src/i18n` (German, English), never from code
-  or QML. Standard fields, choices and kinds are named once, by key, in the module crate; pages,
-  PDF and the list of gaps look the key up. Their names are a data file of `klappe-datenblatt`
-  (so Klappe shows the same), which the catalogue reads. A field the project adds carries the
-  name the user gave it.
+- Texts shown to the user come only from the catalogue in `services/src/i18n` (German, English),
+  never from code or QML. Standard fields, choices and kinds are named once, by key, in the
+  module crate; pages, PDF and the list of gaps look the key up. Their names are a data file of
+  `klappe-datenblatt` (so Klappe shows the same), which the catalogue reads. A field the project
+  adds carries the name the user gave it.
 - Colours, fonts and components come from Kante; a missing one is added in Kante.
 
 ## Where new things go
