@@ -25,7 +25,7 @@ fn project_without_link_shows_nothing() {
 }
 
 #[test]
-fn linked_project_never_synced_has_no_time_and_nothing_waits() {
+fn linked_project_never_synced_has_no_time_and_all_of_it_waits() {
     let dir = TempDir::new().unwrap();
     let session = linked(&dir);
 
@@ -36,7 +36,7 @@ fn linked_project_never_synced_has_no_time_and_nothing_waits() {
         SyncStatus {
             linked: true,
             last: String::new(),
-            waiting: false
+            waiting: true
         }
     );
 }
@@ -111,4 +111,49 @@ fn status_is_kept_out_of_the_backup() {
     let recorded = std::fs::read_to_string(record).unwrap();
     assert!(recorded.contains(NOW));
     assert!(!backup.contains(NOW));
+}
+
+#[test]
+fn relinking_to_another_folder_starts_the_status_over() {
+    let dir = TempDir::new().unwrap();
+    let mut session = with_account(&dir);
+    synced(&mut session);
+
+    session.link_klappe("Filme/Anderes.klappe").unwrap();
+
+    let status = session.sync_status().unwrap();
+    assert_eq!(status.last, "");
+    assert!(status.waiting);
+}
+
+#[test]
+fn upload_finished_after_a_relink_is_not_recorded() {
+    let dir = TempDir::new().unwrap();
+    let mut session = with_account(&dir);
+    let job = job(&session);
+    let taken = session.sync_take(fetched(&session, &job, vec![]));
+    let SyncStep::Upload(put) = taken.step else {
+        panic!("an upload was expected");
+    };
+    session.link_klappe("Filme/Anderes.klappe").unwrap();
+
+    session.sync_done(&put.uploaded());
+
+    assert_eq!(session.sync_status().unwrap().last, "");
+}
+
+/// The files of the data folder that stay on the device (ARCHITECTURE.md): none may go into
+/// Android's backup or device transfer.
+#[test]
+fn android_rules_keep_the_device_files_out() {
+    let xml = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/android/res/xml");
+    for file in ["data_extraction_rules.xml", "backup_rules.xml"] {
+        let text = std::fs::read_to_string(xml.join(file)).unwrap();
+        for kept in ["device", "konto", "klappe", "abgleich"] {
+            let path = format!("data/{kept}.yaml");
+            let excluded = text.matches(&format!("path=\"{path}\"")).count();
+            let wanted = if file == "backup_rules.xml" { 1 } else { 2 };
+            assert_eq!(excluded, wanted, "{file}: {path}");
+        }
+    }
 }

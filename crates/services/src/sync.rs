@@ -274,7 +274,7 @@ impl SyncPut {
             key: "",
             report: Some(self.report),
             done: Some(SyncDone {
-                project: self.upload.job.link.project,
+                link: self.upload.job.link.clone(),
                 high: self.upload.high,
             }),
         }
@@ -347,7 +347,7 @@ impl SyncPut {
             key: "",
             report: Some(self.report),
             done: Some(SyncDone {
-                project: self.upload.job.link.project,
+                link: self.upload.job.link.clone(),
                 high: self.upload.high,
             }),
         }

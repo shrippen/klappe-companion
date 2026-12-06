@@ -6,4 +6,5 @@
     <exclude domain="file" path="data/konto.yaml" />
     <exclude domain="file" path="data/klappe.yaml" />
     <exclude domain="file" path="data/klappe/" />
+    <exclude domain="file" path="data/abgleich.yaml" />
 </full-backup-content>

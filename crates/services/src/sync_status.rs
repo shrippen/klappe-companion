@@ -3,7 +3,7 @@
 //! folder, never in a backup or export (a backup holds the projects only).
 //!
 //! ```text
-//! SyncPut::run ─ok─▶ SyncDone{project, high} ─▶ Session::sync_done ─▶ abgleich.yaml
+//! SyncPut::run ─ok─▶ SyncDone{link, high} ─▶ Session::sync_done ─▶ abgleich.yaml
 //! Session::sync_status: edits wait while the project's highest mark is above `high`
 //! ```
 
@@ -15,6 +15,7 @@ use uuid::Uuid;
 
 use crate::error::ServiceError;
 use crate::i18n::fill;
+use crate::klappe::KlappeLink;
 use crate::session::Session;
 use crate::sync::SyncOutcome;
 
@@ -22,10 +23,10 @@ use crate::sync::SyncOutcome;
 const DOC: &str = "abgleich";
 const DATE_KEY: &str = "ui.date.day_month";
 
-/// A sync that put this device's file: of which project, and its highest mark then.
+/// A sync that put this device's file: through which link, and the project's highest mark then.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SyncDone {
-    pub(crate) project: Uuid,
+    pub(crate) link: KlappeLink,
     pub(crate) high: Mark,
 }
 
@@ -38,6 +39,8 @@ struct Record {
 
 #[derive(Debug, Serialize, Deserialize)]
 struct Last {
+    /// The Klappe folder it went to: another link starts over.
+    folder: String,
     /// When it ended, as a stamp (instant and offset).
     at: String,
     /// The highest mark of the project in the file that went up.
@@ -57,13 +60,16 @@ pub struct SyncStatus {
 }
 
 impl Session {
-    /// Records a sync that went up; any other outcome changes nothing. A failure to write is
-    /// logged: the status is only a hint.
+    /// Records a sync that went up; any other outcome changes nothing, nor does one whose link
+    /// changed meanwhile. A failure to write is logged: the status is only a hint.
     pub fn sync_done(&self, outcome: &SyncOutcome) {
         let Some(done) = &outcome.done else {
             return;
         };
         if !outcome.key.is_empty() {
+            return;
+        }
+        if !matches!(self.link_holds(&done.link), Ok(true)) {
             return;
         }
         if let Err(e) = self.record(done) {
@@ -77,10 +83,16 @@ impl Session {
             return Ok(SyncStatus::default());
         };
         let record: Record = self.store().load(DOC)?.unwrap_or_default();
-        let Some(last) = record.projects.get(&link.project) else {
+        let last = record
+            .projects
+            .get(&link.project)
+            .filter(|last| last.folder == link.folder);
+        // Never uploaded to this folder: all of the project's data waits.
+        let Some(last) = last else {
             return Ok(SyncStatus {
                 linked: true,
-                ..SyncStatus::default()
+                last: String::new(),
+                waiting: true,
             });
         };
 
@@ -94,10 +106,11 @@ impl Session {
     fn record(&self, done: &SyncDone) -> Result<(), ServiceError> {
         let mut record: Record = self.store().load(DOC)?.unwrap_or_default();
         let last = Last {
+            folder: done.link.folder.clone(),
             at: self.now().to_string(),
             high: done.high,
         };
-        record.projects.insert(done.project, last);
+        record.projects.insert(done.link.project, last);
         self.store().save(DOC, &record)?;
 
         Ok(())
