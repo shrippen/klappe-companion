@@ -96,10 +96,7 @@ impl Store {
     /// Removes document `name`; one that is not there is no error.
     pub fn remove(&self, name: &str) -> Result<(), StoreError> {
         let path = self.doc_path(name)?;
-        match fs::remove_file(&path) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io(&path, e)),
-            _ => Ok(()),
-        }
+        remove_if_there(&path)
     }
 
     /// The names of the documents whose name starts with `prefix`, sorted; a half-written
@@ -199,10 +196,7 @@ impl Store {
     pub fn remove_auto(&self, file: &str) -> Result<(), StoreError> {
         check_name(file)?;
         let path = self.data.join(AUTO_DIR).join(file);
-        match fs::remove_file(&path) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io(&path, e)),
-            _ => Ok(()),
-        }
+        remove_if_there(&path)
     }
 
     /// Reads a file the platform copied into the outbox (an import).
@@ -210,14 +204,6 @@ impl Store {
         check_name(file)?;
         let path = self.outbox.join(file);
         fs::read(&path).map_err(|source| io(&path, source))
-    }
-
-    /// Takes the file `outbox_file` into `<data>/medien/<name>`: `keep_media`, then the outbox
-    /// file is removed.
-    pub fn take_media(&self, outbox_file: &str, name: &str) -> Result<(), StoreError> {
-        self.keep_media(outbox_file, name)?;
-
-        self.drop_outbox(outbox_file)
     }
 
     /// Copies the outbox file into `<data>/medien/<name>` (synced, atomic) and leaves it in
@@ -244,20 +230,14 @@ impl Store {
     pub fn drop_outbox(&self, file: &str) -> Result<(), StoreError> {
         check_name(file)?;
         let path = self.outbox.join(file);
-        match fs::remove_file(&path) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io(&path, e)),
-            _ => Ok(()),
-        }
+        remove_if_there(&path)
     }
 
     /// Removes media file `name`; one that is not there is no error.
     pub fn forget_media(&self, name: &str) -> Result<(), StoreError> {
         check_name(name)?;
         let path = self.data.join(MEDIA_DIR).join(name);
-        match fs::remove_file(&path) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io(&path, e)),
-            _ => Ok(()),
-        }
+        remove_if_there(&path)
     }
 
     /// The size of a file in the outbox.
@@ -301,6 +281,14 @@ fn check_name(name: &str) -> Result<(), StoreError> {
         return Err(StoreError::Name(name.to_owned()));
     }
     Ok(())
+}
+
+/// Removes the file at `path`; one that is not there is no error.
+fn remove_if_there(path: &Path) -> Result<(), StoreError> {
+    match fs::remove_file(path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io(path, e)),
+        _ => Ok(()),
+    }
 }
 
 fn write_synced(path: &Path, bytes: &[u8]) -> Result<(), StoreError> {
