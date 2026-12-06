@@ -147,6 +147,7 @@ below means a PR in Klappe, then its revision here.
   added to the standard later (distometer, filter) reach only new projects; no migration before
   the first release.
 - The names of the standard fields, choices and kinds are still in `services/src/i18n`.
+- The names of the standard VFX checklist points (`ui.shots.point.<id>`) are copied into `services/src/i18n` from Klappe's catalogue; a project's own points carry their own names.
 - The password goes to the bridge with each account check, folder listing and sync (the one at
   start too), not once at start; the session keeps it no longer than that call.
 - The sync is one flow (`sync_start`, `SyncRun::fetch`, `sync_take`, `SyncPut::run`, then

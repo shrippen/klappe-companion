@@ -2,6 +2,7 @@
 //! to (E-23) and its locations, from the copy on the device.
 
 use klappe_datenblatt::{ShotRef, Slate};
+use klappe_store::builtin_vfx;
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -174,4 +175,101 @@ pub(super) fn planned_in(shots: &[ShotChoice], picture: &str, setup: &str) -> Op
             id: Some(s.id.clone()),
             number: s.number.clone(),
         })
+}
+
+/// A shot of the Klappe plan that asks for VFX (LF-76).
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct VfxShot {
+    pub id: String,
+    pub number: String,
+    pub name: String,
+    /// The scene's number: `12`.
+    pub scene: String,
+    pub effect: String,
+    /// The names of the checklist points the shot needs, in the checklist's order.
+    pub points: Vec<String>,
+}
+
+/// What the copy of the Klappe project gives for the day's shots.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum PlanVfx {
+    NoLink,
+    NoCopy,
+    Unreadable,
+    /// The shots that ask for VFX, scene by scene in cut order.
+    Shots(Vec<VfxShot>),
+}
+
+/// The key of a standard checklist point's name; the id follows.
+const POINT_KEY: &str = "ui.shots.point.";
+
+impl Session {
+    /// The shots of the linked Klappe project that ask for VFX. Reads the copy only; nothing
+    /// here waits for Klappe or fails a page (LF-76).
+    pub(super) fn vfx_shots(&self) -> PlanVfx {
+        let loaded = match self.klappe_link() {
+            Ok(Some(link)) => self.klappe(link.project),
+            Ok(None) => return PlanVfx::NoLink,
+            Err(e) => Err(e),
+        };
+        let loaded = match loaded {
+            Ok(Some(loaded)) => loaded,
+            Ok(None) => return PlanVfx::NoCopy,
+            Err(e) => {
+                eprintln!("VFX shots of the Klappe copy unreadable: {e}");
+                return PlanVfx::Unreadable;
+            }
+        };
+
+        // The project's own checklist, else the standard one.
+        let points: Vec<(String, Option<String>)> = match &loaded.project.vfx {
+            Some(own) => own.iter().map(|p| (p.id.clone(), p.name.clone())).collect(),
+            None => builtin_vfx()
+                .iter()
+                .map(|p| (p.id.clone(), p.name.clone()))
+                .collect(),
+        };
+        let list: Vec<(String, String)> = points
+            .into_iter()
+            .map(|(id, name)| {
+                let shown = self.point_name(&id, name.as_deref());
+                (id, shown)
+            })
+            .collect();
+        let ids: Vec<String> = list.iter().map(|(id, _)| id.clone()).collect();
+
+        let mut shots = Vec::new();
+        for scene in &loaded.project.scenes {
+            for shot in scene.plans.iter().flat_map(|plan| &plan.shots) {
+                if !shot.vfx.needs_vfx(&ids) {
+                    continue;
+                }
+                let needed = shot.vfx.needed_points(&ids);
+                shots.push(VfxShot {
+                    id: shot.id.clone(),
+                    number: shot.number.clone(),
+                    name: shot.short_name.clone(),
+                    scene: scene.number.clone(),
+                    effect: shot.vfx.effect.clone(),
+                    points: list
+                        .iter()
+                        .filter(|(id, _)| needed.contains(id))
+                        .map(|(_, name)| name.clone())
+                        .collect(),
+                });
+            }
+        }
+
+        PlanVfx::Shots(shots)
+    }
+
+    /// A checklist point's name: the project's own, else the catalogue's, else its id.
+    fn point_name(&self, id: &str, own: Option<&str>) -> String {
+        if let Some(name) = own {
+            return name.to_string();
+        }
+        let key = format!("{POINT_KEY}{id}");
+
+        self.find_text(&key).unwrap_or(id).to_string()
+    }
 }

@@ -30,6 +30,8 @@ fn both_catalogues_have_the_same_keys() {
 const PAGE_PREFIX: &str = "ui.";
 const ERROR_PREFIX: &str = "ui.error.";
 const SHORT_SUFFIX: &str = ".short";
+/// The names of the standard VFX checklist points, looked up by the session (LF-76).
+const POINT_PREFIX: &str = "ui.shots.point.";
 
 #[test]
 fn the_catalogue_holds_no_key_vfx_does_not_use() {
@@ -106,6 +108,7 @@ fn the_catalogue_holds_no_page_key_the_pages_do_not_use() {
         k.starts_with(PAGE_PREFIX)
             && !named.contains(k)
             && !k.starts_with(ERROR_PREFIX)
+            && !k.starts_with(POINT_PREFIX)
             && *k != SLATE_KEY
             && *k != SHOT_LABEL_KEY
             && *k != SPLAT_LABEL_KEY
@@ -145,4 +148,15 @@ fn the_catalogue_is_usable_without_a_session() {
     let en = crate::Catalogue::new(crate::Language::English).unwrap();
 
     assert_ne!(en.text("vfx.field.useful"), "vfx.field.useful");
+}
+
+#[test]
+fn every_standard_vfx_point_has_a_name_in_both_languages() {
+    for lang in [Language::German, Language::English] {
+        let catalogue = Catalogue::new(lang).unwrap();
+        for point in klappe_store::builtin_vfx() {
+            let key = format!("{POINT_PREFIX}{}", point.id);
+            assert!(catalogue.has(&key), "{lang:?} lacks {key}");
+        }
+    }
 }
