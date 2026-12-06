@@ -17,6 +17,8 @@ ShellPage {
     required property var app
     property string backupPath: ""
     property string note: ""
+    // The module of the project: its entry in the window's module list (one so far).
+    readonly property var module: page.Window.window ? page.Window.window.modules[0] : null
 
     title: Texts.t("ui.settings")
 
@@ -61,16 +63,11 @@ ShellPage {
     ColumnLayout {
         spacing: KanteStyle.unit(12)
 
-        // The module's settings of the project: its page, by the entry in the module list.
-        SectionCard {
-            title: Texts.t("ui.project")
-
-            KanteButton {
-                Layout.fillWidth: true
-                size: KanteButton.Size.Large
-                text: Texts.t("ui.project")
-                onClicked: page.push(page.Window.window.modules[0].settingsPage, {})
-            }
+        // The module's section of the project's settings, by its entry in the module list.
+        Loader {
+            Layout.fillWidth: true
+            source: page.module ? Qt.resolvedUrl("../" + page.module.settingsSection + ".qml") : ""
+            onLoaded: item.owner = page
         }
 
         SectionCard {
@@ -172,13 +169,21 @@ ShellPage {
                 color: KanteStyle.mutedTextColor
                 wrapMode: Text.Wrap
             }
-            // Projects of one name that the import made: offered here; the module offers its own
-            // (days) on its pages.
+            // Projects and days of one name that the import made: offered here, and on their pages.
             JoinOffers {
                 Layout.fillWidth: true
                 offers: page.joinable
                 offersOnly: true
                 kind: "project"
+                onJoined: page.joinable = Data.parse(Shell.joinOffers()) ?? []
+            }
+            JoinOffers {
+                Layout.fillWidth: true
+                offers: page.joinable
+                offersOnly: true
+                kind: "day"
+                project: ""
+                join: pair => page.module.joinDays(pair)
                 onJoined: page.joinable = Data.parse(Shell.joinOffers()) ?? []
             }
         }

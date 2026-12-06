@@ -3,7 +3,7 @@ import QtTest
 import Companion.Bridge
 
 // The shell's pages reach a module only through its entry in Main.qml's module list: a project,
-// a day and the module's settings open the pages the entry names, and a module joins its own
+// a day open the pages the entry names, and a module joins its own
 // kind of entries by the hook it gives the shell's offers.
 // Runs the app's own Main.qml against the test double of the bridge (app/tests/Companion).
 TestCase {
@@ -65,16 +65,18 @@ TestCase {
         compare(win.pageStack.currentItem.projectId, "p1")
     }
 
-    function test_the_settings_open_the_modules_project_settings() {
+    // The settings page shows the module's section in place, and pages opened from it go on top.
+    function test_the_settings_show_the_modules_section() {
         win.showPage("shell/SettingsPage", { app: win })
         tryCompare(win.pageStack, "depth", 2, 2000)
-        const button = findButton(win.pageStack.currentItem, "ui.project")
-        verify(button, "the button")
+        const page = win.pageStack.currentItem
+        const button = findButton(page, "ui.template")
+        verify(button, "the template button")
 
         button.clicked()
 
         tryCompare(win.pageStack, "depth", 3, 2000)
-        verify(isPage("ProjectSettingsPage"))
+        verify(isPage("TemplatePage"))
     }
 
     function test_the_module_joins_its_own_entries() {

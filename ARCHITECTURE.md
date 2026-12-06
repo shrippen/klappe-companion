@@ -19,7 +19,7 @@ template there too.
 | Path | Its one task |
 |---|---|
 | `app/main.cpp` | Starts the QML shell. No logic. |
-| `app/qml/Main.qml` | The shell: the module list (the one place outside a module's folders that names it: its id, title, bridge object, the pages that open a project, a day and the module's settings, and the pages to keep ready), what the modules report (`changed`, `failed`, `error`, `removed`) joined to the shell's, navigation, and the start-up wiring (folders and device language from the platform to the bridge; password and certificates for the sync at start). |
+| `app/qml/Main.qml` | The shell: the module list (the one place outside a module's folders that names it: its id, title, bridge object, the pages that open a project and a day, its settings section and day join, and the pages to keep ready), what the modules report (`changed`, `failed`, `error`, `removed`) joined to the shell's, navigation, and the start-up wiring (folders and device language from the platform to the bridge; password and certificates for the sync at start). |
 | `app/qml/shell/` | What every module's pages share: `ShellPage` (base of every pushed page: Kante head, back button, colours, `push`), `PageCache`, `Reread` (reread on a change of data or language), dialogs, buttons, cards, bars, share actions, the about page. And the shell's own pages: projects (films), account, Klappe folder, trash, safety copy, import, settings (language, theme); `data.js` holds the helpers of every page. Reaches a module only through its entry in the module list of `Main.qml`. Names no module. |
 | `app/qml/<module>/` | The pages of one module (`vfx/` first). Display and input only. |
 | `app/qml/Kante` | Copy of the Kante design system (`scripts/sync-kante.sh`); never edited here. |
@@ -127,7 +127,7 @@ below means a PR in Klappe, then its revision here.
 | Change to what is read from a Klappe project (shots, scenes) | `crates/services/src/<module>/klappe.rs`; Klappe's crates only by a PR in Klappe. |
 | Change to the sync (when it runs, what it fetches) | `crates/services/src/sync.rs` (the flow); a module's `sync.rs` only if what it reads or writes changes; `crates/remote/` only for a new kind of request. |
 | New thing the device must do (permission, sensor, system dialog) | `app/platform/` (the method, its Android part through JNI); `app/android/` (manifest, resources; a Java helper only if JNI alone cannot do it); the call in the page. |
-| New module | A crate in Klappe's `crates/` (data and rules, so Klappe reads them too) and its folder in Klappe's `unterwegs/` (`FORMAT.md`); a folder each in `crates/services/src/`, `crates/bridge/src/` and `app/qml/`, with its share of sync, trash and safety copy that the shell's part calls; its texts in `i18n/`; one entry in the module list of `Main.qml`, with `id`, `title`, `object` (its bridge object), `projectPage`, `dayPage`, `settingsPage` and the pages it keeps ready in `preload` (`[]` for none); a page base inheriting `app/qml/shell/ShellPage.qml` (it sets `folder`, e.g. `"vfx/"`, so `push("TemplatePage", …)` finds the page); what several modules use goes in `app/qml/shell/`; a row in this file. |
+| New module | A crate in Klappe's `crates/` (data and rules, so Klappe reads them too) and its folder in Klappe's `unterwegs/` (`FORMAT.md`); a folder each in `crates/services/src/`, `crates/bridge/src/` and `app/qml/`, with its share of sync, trash and safety copy that the shell's part calls; its texts in `i18n/`; one entry in the module list of `Main.qml`, with `id`, `title`, `object` (its bridge object), `projectPage`, `dayPage`, `settingsSection` (a card of the settings page), `joinDays` and the pages it keeps ready in `preload` (`[]` for none); a page base inheriting `app/qml/shell/ShellPage.qml` (it sets `folder`, e.g. `"vfx/"`, so `push("TemplatePage", …)` finds the page); what several modules use goes in `app/qml/shell/`; a row in this file. |
 | New component or colour | Kante first (its own repository), then `scripts/sync-kante.sh`; never in `app/qml/Kante`. |
 | Fix or rule that only shows in the running pages (speed of a push, scopes) | A test in `app/tests/`; a call the double lacks goes into `app/tests/Companion/`. |
 | New fact about the app itself (version, licences) | `crates/bridge/src/app_info.rs` and the shell. |
@@ -136,8 +136,8 @@ below means a PR in Klappe, then its revision here.
 
 - `app/qml/vfx/StartPage.qml` does not inherit `ShellPage`: its tabs do not fit the scrolling
   frame and its head (back button, day, menu, more) differs from the shell's.
-- `app/qml/shell/ProjectsPage.qml` does not inherit `ShellPage` either: it is a start page with
-  its own head (menu, title) and no scrolling frame.
+- `app/qml/shell/ProjectsPage.qml` does not inherit `ShellPage` either: it is a start page whose
+  head holds the menu, not a back button, and whose list scrolls on its own.
 - Deleted entries stay on the device for good; LF-63's purge after 14 days is not built (a
   review found it could lose data of living takes and joined projects).
 - A replacing import keeps this device's deleted projects, but inside a project in the backup
@@ -154,9 +154,7 @@ below means a PR in Klappe, then its revision here.
   Account check and folder listing need `connect`, then `check_key` or `folders_key`; the
   account page saves account and link in two commands before it starts the sync.
 - The shell's pages open the first entry of the module list (`modules[0]`: `ProjectsPage`,
-  `SettingsPage`); with a second module a project must say which module opens it, and
-  `showModule` only returns to the project list.
-- After an import `SettingsPage` offers only the projects to join; the days of one name are
-  offered on the project page.
+  `SettingsPage`); with a second module a project must say which module opens it and the
+  settings show one section per module; `showModule` only returns to the project list.
 - The project's head (id, name, deleted, joined) is inside `klappe-datenblatt`'s data sheet:
   the VFX data stand for the project the shell owns.

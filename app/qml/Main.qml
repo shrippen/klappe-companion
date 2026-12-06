@@ -18,7 +18,7 @@ Kirigami.ApplicationWindow {
     // The modules: one entry each, the one place that names a module. `id` marks what the
     // module reports; `object` is its bridge object (`changed`, `failed`, `error`, `detail`,
     // `removed`); `projectPage` and `dayPage` open a project and a day (pages under app/qml),
-    // `settingsPage` the module's settings of the project.
+    // `settingsSection` the module's section of the settings (a card), `joinDays` joins two days.
     readonly property var modules: [
         {
             id: "vfx",
@@ -26,7 +26,8 @@ Kirigami.ApplicationWindow {
             object: Vfx,
             projectPage: "vfx/ProjectPage",
             dayPage: "vfx/StartPage",
-            settingsPage: "vfx/ProjectSettingsPage",
+            settingsSection: "vfx/ProjectSettings",
+            joinDays: pair => Vfx.joinDays(pair.project, pair.first, pair.second) ? Texts.t("ui.join.done") : Texts.t("ui.join.failed"),
             // The heavy pages kept by PageCache; `warm` ones are drawn once out of sight.
             preload: [
                 { name: "vfx/TemplatePage", props: {}, warm: true },
