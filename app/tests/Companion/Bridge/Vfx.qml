@@ -184,6 +184,12 @@ QtObject {
         vfx.madeWith = JSON.parse(answers)
         return "take-1"
     }
+    // The slate the page set last: the take, its picture and setup, and its number.
+    property var slateSet: null
+    function setSlate(takeId, picture, setup, take) {
+        vfx.slateSet = { id: takeId, picture: picture, setup: setup, take: take }
+        return true
+    }
     // The scan the page set last, with the take it was for (LF-17).
     property string splatSet: ""
     property string splatSetFor: ""

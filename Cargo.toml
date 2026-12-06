@@ -16,7 +16,6 @@ companion-store = { path = "crates/store" }
 # The data sheet lives in Klappe (E-22); the GitHub mirror is public, Gitea is not.
 klappe-datenblatt = { git = "https://github.com/shrippen/klappe.git", rev = "1b5b8e2e930df90691d453865fca1696527a6185" }
 # Reading a Klappe project (shots, scenes) from its copy on the device, never writing it (E-22).
-klappe-model = { git = "https://github.com/shrippen/klappe.git", rev = "1b5b8e2e930df90691d453865fca1696527a6185" }
 klappe-store = { git = "https://github.com/shrippen/klappe.git", rev = "1b5b8e2e930df90691d453865fca1696527a6185" }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }

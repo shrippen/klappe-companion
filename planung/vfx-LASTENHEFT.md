@@ -85,13 +85,15 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 
 ### Take (Entwurf A2)
 
-- **LF-10 Muss** Oben die Klappe: Bild, Einstellung, Take, groß. Take mit −/+ änderbar, Bild und
+- **LF-10 Muss** Oben die Klappe: Bild, Einstellung, Take, groß. Take mit ‹/› blättern, die Nummer per Tipp ändern (QA Q1-01, Eigentümer 06.12.2026), Bild und
   Einstellung antippbar. Bild nimmt Ziffern und Buchstaben (`12`, `12A`, Tastatur mit Buchstaben) und
   speichert Buchstaben groß (`12a` wird `12A`, damit zwei Ordner im ZIP sich nicht nur in der Schreibung
   unterscheiden);
   Einstellung und Take nur Ziffern (Zifferntastatur), ohne führende Null gespeichert (`04` wird `4`).
 - **LF-11 Muss** „Nächster Take“ mit einem Tipp: Take + 1, gleiche Bild- und Einstellungsnummer; jedes
-  Feld mit „übernehmen“ bekommt den Wert des vorigen Takes, die anderen bleiben leer.
+  Feld mit „übernehmen“ bekommt den Wert des vorigen Takes, die anderen bleiben leer. Wird ein
+  solcher Wert später in einem früheren Take nachgetragen, bietet die App an, ihn auch in die
+  folgenden Takes einzutragen, die die Lücke übernommen haben (QA Q3-05, Eigentümer 06.12.2026).
 - **LF-12 Muss** Gegenüber dem vorigen Take geänderte Werte sind markiert (nicht nur durch Farbe).
 - **LF-13 Muss** Uhrzeit des Takes automatisch beim Anlegen (Tipp auf „Nächster Take“ oder „Neue
   Einstellung“, nicht beim Klatsch), auf die Sekunde, mit der Zeitzone des Geräts, änderbar. Sie dient

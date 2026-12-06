@@ -671,3 +671,22 @@ fn a_cleared_value_offers_nothing_to_the_takes_after() {
 
     assert!(session.gap_followers(first, "fps").unwrap().is_empty());
 }
+
+/// Review of #78: a tick set and taken back on take 1 offers nothing to the takes after.
+#[test]
+fn an_unticked_box_offers_nothing_to_the_takes_after() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, first) = with_take(&dir);
+    session.next_take(first).unwrap();
+
+    set(&mut session, EntityKind::Take, first, "tripod", json!(true));
+    set(
+        &mut session,
+        EntityKind::Take,
+        first,
+        "tripod",
+        json!(false),
+    );
+
+    assert!(session.gap_followers(first, "tripod").unwrap().is_empty());
+}

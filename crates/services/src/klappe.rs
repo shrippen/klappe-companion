@@ -11,14 +11,13 @@
 use std::collections::BTreeMap;
 
 use companion_remote::Fetched;
-use klappe_datenblatt::view_ids;
 use klappe_store::Loaded;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::account::Connection;
 use crate::error::ServiceError;
-use crate::session::Session;
+use crate::session::{shown_ids, Session};
 
 /// Name of the links' document in the data folder.
 const DOC: &str = "klappe";
@@ -90,8 +89,8 @@ impl Session {
     /// The link whose project is shown as `project`: its own first, else that of the oldest
     /// project joined into it, so linked projects joined always keep the same one.
     fn link_of(&self, links: &Links, project: Uuid) -> Option<KlappeLink> {
-        let ids = view_ids(self.stored());
-        let shown = |id: &Uuid| ids.get(id).copied().unwrap_or(*id);
+        let shown_id = shown_ids(self.stored());
+        let shown = |id: &Uuid| shown_id(*id);
         let born = |id: &Uuid| self.stored().iter().find(|s| s.id == *id).map(|s| s.born);
         let own = links.projects.get_key_value(&project);
         let joined = || {

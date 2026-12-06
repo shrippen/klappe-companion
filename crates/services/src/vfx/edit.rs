@@ -335,12 +335,19 @@ impl Session {
 
     /// The takes after `take` that still lack `field`: where a value filled in later could go
     /// too (QA Q3-05). Empty for a field that is not carried over.
-    /// Nothing while `take` itself has no value: a field cleared again offers nothing.
+    /// Nothing while `take` itself has no value: a field cleared again or a box unticked
+    /// again offers nothing.
     pub fn gap_followers(&self, take: Uuid, field: &str) -> Result<Vec<Uuid>, ServiceError> {
         let sheet = self.sheet();
         let field = FieldId::new(field);
-        if take_value(sheet, take, &field)?.is_none() {
-            return Ok(Vec::new());
+        let check = sheet
+            .template
+            .field(&field)
+            .is_some_and(|f| f.kind == Kind::Check);
+        match take_value(sheet, take, &field)? {
+            None => return Ok(Vec::new()),
+            Some(Value::Bool(false)) if check => return Ok(Vec::new()),
+            Some(_) => {}
         }
 
         Ok(sheet.gap_followers(take, &field)?)
