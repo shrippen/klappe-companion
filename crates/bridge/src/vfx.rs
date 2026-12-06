@@ -185,7 +185,7 @@ pub(crate) mod qobject {
         fn add_splat(self: Pin<&mut Vfx>, day_id: &QString) -> QString;
         #[qinvokable]
         #[cxx_name = "addLens"]
-        fn add_lens(self: Pin<&mut Vfx>, name: &QString) -> QString;
+        fn add_lens(self: Pin<&mut Vfx>, name: &QString, details: &QString) -> QString;
         #[qinvokable]
         #[cxx_name = "addFilter"]
         fn add_filter(self: Pin<&mut Vfx>, name: &QString) -> QString;

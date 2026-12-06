@@ -49,7 +49,9 @@ KanteDialog {
     standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
     acceptText: Texts.t("ui.ok")
     rejectText: Texts.t("ui.cancel")
-    acceptEnabled: nameField.text.trim() !== "" && focal !== undefined && squeeze !== undefined
+    // A squeeze counts only while its field shows.
+    acceptEnabled: nameField.text.trim() !== "" && focal !== undefined
+        && (optics !== customSqueeze || squeeze !== undefined)
     onAboutToShow: {
         nameField.text = ""
         focalField.text = ""
@@ -57,14 +59,11 @@ KanteDialog {
         dialog.optics = null
         nameField.forceActiveFocus()
     }
+    // Name and details in one call: the session saves them in one step.
     onAccepted: {
-        const id = Vfx.addLens(nameField.text.trim())
+        const id = Vfx.addLens(nameField.text.trim(), JSON.stringify(dialog.details()))
         if (id === "") {
             return
-        }
-        const part = dialog.details()
-        if (Object.keys(part).length > 0) {
-            Vfx.editLens(id, JSON.stringify(part))
         }
         dialog.made(id)
     }
@@ -78,7 +77,12 @@ KanteDialog {
 
             Layout.fillWidth: true
             Accessible.name: Texts.t("ui.lens.name")
-            onAccepted: dialog.accept()
+            // Enter takes the same check as OK.
+            onAccepted: {
+                if (dialog.acceptEnabled) {
+                    dialog.accept()
+                }
+            }
         }
         Text {
             text: Texts.t("ui.lens.focal") + " (" + Texts.t("ui.unit.mm") + ")"

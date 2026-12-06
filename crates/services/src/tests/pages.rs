@@ -89,6 +89,25 @@ fn a_lens_patch_with_a_wrong_part_changes_nothing() {
 }
 
 #[test]
+fn a_lens_is_made_with_its_details_or_not_at_all() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+
+    let lens = session
+        .make_lens("Sirui", &json!({"focal_mm": 50, "optics": "anamorphic2"}))
+        .unwrap();
+    assert!(session
+        .make_lens("Laowa", &json!({"focal_mm": "long"}))
+        .is_err());
+
+    let list = session.lens_list();
+    assert_eq!(list.len(), 1, "a wrong detail makes no lens");
+    assert_eq!(list[0].id, lens);
+    assert_eq!(list[0].focal_mm, Some(50.0));
+    assert_eq!(list[0].optics, "anamorphic2");
+}
+
+#[test]
 fn a_field_patch_switches_a_standard_field_off_and_keeps_its_value() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, take) = with_take(&dir);

@@ -68,10 +68,12 @@ QtObject {
     function dayView(id) { return dayViewJson }
     function prefsView() { return "{}" }
     function lensList() { return "[]" }
-    // The name of the last lens made, and the id the double gives it.
+    // The name and details (JSON) of the last lens made, and the id the double gives it.
     property string lensMade: ""
-    function addLens(name) {
+    property string lensDetails: ""
+    function addLens(name, details) {
         vfx.lensMade = name
+        vfx.lensDetails = details
         return "lens-new"
     }
     // The edits made to a lens, as [id, json] pairs.

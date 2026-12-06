@@ -74,8 +74,8 @@ impl Vfx {
         self.make(|s| Ok(s.add_splat(uuid(day_id)?)?))
     }
 
-    pub(super) fn add_lens(self: Pin<&mut Self>, name: &QString) -> QString {
-        self.make(|s| Ok(s.add_lens(&name.to_string())?))
+    pub(super) fn add_lens(self: Pin<&mut Self>, name: &QString, details: &QString) -> QString {
+        self.make(|s| Ok(s.make_lens(&name.to_string(), &json(details)?)?))
     }
 
     pub(super) fn add_filter(self: Pin<&mut Self>, name: &QString) -> QString {

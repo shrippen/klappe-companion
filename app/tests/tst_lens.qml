@@ -124,9 +124,41 @@ TestCase {
         dialog.accept()
 
         compare(Vfx.lensMade, "Anamorphic")
-        compare(Vfx.lensEdits.length, 1)
-        compare(Vfx.lensEdits[0][0], "lens-new")
-        compare(JSON.parse(Vfx.lensEdits[0][1]), { focal_mm: 50, optics: "custom_squeeze", squeeze: 1.5 })
+        compare(JSON.parse(Vfx.lensDetails), { focal_mm: 50, optics: "custom_squeeze", squeeze: 1.5 })
+        compare(Vfx.lensEdits.length, 0, "made in one step, no later edit")
+    }
+
+    // Enter in the name field takes the same check as OK: no lens with a focal length lost.
+    function test_enter_with_a_bad_focal_length_makes_nothing() {
+        const comp = Qt.createComponent("../qml/vfx/LensCell.qml")
+        const cell = createTemporaryObject(comp, stage.contentItem, {
+            width: 400, row: { label: "Objektiv", value: null, kind: { lenses: [] } }
+        })
+        Vfx.lensMade = ""
+        const dialog = opened(cell)
+
+        dialog.name = "Anamorphic"
+        fields(dialog.contentItem, [])[1].text = "50mm"
+        fields(dialog.contentItem, [])[0].accepted()
+
+        compare(Vfx.lensMade, "")
+        verify(dialog.opened)
+    }
+
+    // A bad squeeze typed, then another optics chosen: the hidden field blocks nothing.
+    function test_a_hidden_squeeze_does_not_block() {
+        const comp = Qt.createComponent("../qml/vfx/LensCell.qml")
+        const cell = createTemporaryObject(comp, stage.contentItem, {
+            width: 400, row: { label: "Objektiv", value: null, kind: { lenses: [] } }
+        })
+        const dialog = opened(cell)
+
+        dialog.name = "Anamorphic"
+        named(dialog.contentItem, Texts.t("vfx.optics.custom_squeeze")).clicked()
+        fields(dialog.contentItem, [])[2].text = "x"
+        named(dialog.contentItem, Texts.t("vfx.optics.anamorphic_2")).clicked()
+
+        verify(dialog.acceptEnabled)
     }
 
     // Name only: no edit, as before.
@@ -141,7 +173,8 @@ TestCase {
         dialog.name = "32 mm"
         dialog.accept()
 
-        compare(Vfx.lensEdits.length, 0)
+        compare(Vfx.lensMade, "32 mm")
+        compare(JSON.parse(Vfx.lensDetails), {})
     }
 
     // QA Q2: the name can be typed at once, without a tap into the field.
