@@ -535,3 +535,15 @@ fn a_take_view_names_the_next_and_the_last_take_of_the_day() {
         (Some(second), None, None)
     );
 }
+
+#[test]
+fn browsing_crosses_from_one_setup_to_the_next() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, _, second) = filled(&dir);
+    let other = session.open_setup(second, "12", "5", &json!({})).unwrap();
+
+    let view = session.take_view(other).unwrap();
+
+    assert_eq!((view.previous, view.next), (Some(second), None));
+    assert_eq!(session.take_view(second).unwrap().next, Some(other));
+}

@@ -100,6 +100,16 @@ TestCase {
         verify(!findChild(pane, "takeNext").tappable)
     }
 
+    // The number is the button that renumbers: 48 dp each way, like the arrows (NF-04).
+    function test_the_number_is_big_enough_to_tap() {
+        const pane = makePane(view("t2", 2, "t1", "t3", "t3"), "t2")
+        const number = findChild(pane, "takeNumber")
+        const arrow = findChild(pane, "takeNext")
+
+        verify(number.width >= arrow.width, number.width + " < " + arrow.width)
+        verify(number.height >= arrow.height, number.height + " < " + arrow.height)
+    }
+
     function test_a_tap_on_the_number_asks_and_renumbers() {
         const pane = makePane(view("t2", 2, "t1", "t3", "t3"), "t2")
         const dialog = findChild(pane, "numberDialog")

@@ -270,7 +270,10 @@ Item {
                             }
                             Text {
                                 objectName: "takeNumber"
-                                Layout.minimumWidth: KanteStyle.unit(28)
+                                // A tap renumbers: 48 dp like the arrows (NF-04).
+                                Layout.minimumWidth: KanteStyle.unit(48)
+                                Layout.minimumHeight: KanteStyle.unit(48)
+                                verticalAlignment: Text.AlignVCenter
                                 horizontalAlignment: Text.AlignHCenter
                                 text: pane.view ? pane.view.slate.take : ""
                                 color: KanteStyle.warningColor
