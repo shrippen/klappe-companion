@@ -28,7 +28,7 @@ template there too.
 | `crates/bridge/` | The QML objects (`Companion.Bridge`): `Shell` (what the shell owns, language, the revision pages reread on) and one per module (`Vfx`), a folder each (`src/shell/`, `src/vfx/`). Turns a QML call into one `services/` call and its answer into properties and lists. No rules, no files. Pages read texts and numbers with `Texts.t(key)` and `Texts.number(n)` (`qml/Texts.qml`), which follow the session's language. |
 | `crates/services/` | The session, the one door for every page: opens the data and a Klappe project, hands out data ready to show, saves each edit at once, exports, imports, syncs. Decides the language (the person's choice, else the device's, else German) and holds the one catalogue (`src/i18n/`, German and English). At its top what the shell owns: the project (a film: name, link, deleted, joined), account, link, sync flow, trash, safety copy, import; a folder per module (`src/vfx/`) with its data and its share of these (device file, deleted entries, part of a backup). |
 | Klappe's `klappe-datenblatt` | The VFX data sheet (Klappe's `crates/datenblatt/`, Git dependency), so Klappe reads the same data with the same rules; no window, files or system: data, the project's field template, rules (carrying over to the next take and setup, what changed, completeness, open points, warnings), exports as bytes (`take.yaml`, `splat.yaml`, `datenblatt.json`, `takes.csv`, ZIP, later PDF), backup and merge, joining entries of the same name (`joined/`: stored apart, read as one, edits written back), reading older schema versions. |
-| `crates/store/` | The app's files: named YAML documents in the data folder, written atomically; safety copies (`<data>/auto/`, flat, never shared); the outbox; each linked Klappe project as last fetched (`<data>/klappe/<id>/`, replaced only by a fetch that reads); links (`<data>/klappe.yaml`), when each linked project last synced and its highest mark then (`<data>/abgleich.yaml`) and account (`<data>/konto.yaml`: address, user, certificate check). Links, copies, sync record and account never go into a backup or export. Knows no module. |
+| `crates/store/` | The app's files: named YAML documents in the data folder, written atomically; safety copies (`<data>/auto/`, flat, never shared); the outbox; each linked Klappe project as last fetched (`<data>/klappe/<id>/`, replaced only by a fetch that reads); links (`<data>/klappe.yaml`), when each linked project last synced and its highest mark then (`<data>/abgleich.yaml`) and account (`<data>/konto.yaml`: address, user, certificate check), this device's name (`<data>/geraet.yaml`) and the names of the other devices as the sync read them (`<data>/geraete.yaml`, by device id). Links, copies, sync record, account and device names never go into a backup or export. Knows no module. |
 | `crates/remote/` | WebDAV (list a folder, fetch, put, make a folder) with the account it is given, over HTTPS with the platform's certificates only (none a person or device manager installed, as on Android since 7; only a debug build can turn the check off, for a test server). Returns bytes; knows no module, touches no file. |
 | Klappe's `klappe-model`, `klappe-store` | Klappe's project data and the only door to a Klappe project folder (Git dependency, never copied). Read only (shots, scenes, locations), from the copy in `<data>/klappe/`; Klappe's own files are never written (E-20). |
 | `app/tests/` | QML tests (Qt Quick Test, `scripts/qml-tests.sh`, offscreen) against a double of `Companion.Bridge` and `Companion.Platform` (QML singletons with neutral values in `app/tests/Companion/`, no logic); only its `Texts.qml` is a link to the bridge's own file, so texts are tested to follow the language. |
@@ -75,8 +75,9 @@ template there too.
   `<data>/klappe/<id>/`, the only block that understands it. The app's own data is YAML; JSON
   and CSV are only export and backup formats for other programs.
 - Network: only `remote/`, only to the account the person entered. On the server it writes only
-  this device's file, `unterwegs/<module>/<device>.yaml` of the linked Klappe project, and the
-  folders above it; Klappe's own files it only reads.
+  this device's files, `unterwegs/<module>/<device>.yaml` and `unterwegs/geraete/<device>.yaml`
+  (the device's name, `schema` 1 and `name`, for every module) of the linked Klappe project, and
+  the folders above them; Klappe's own files it only reads.
 - Secrets live only in the system's keystore, on every system: the platform keeps them, the
   page hands the password to the bridge at start, the session holds it in memory only. No file
   of the app, backup, export or log holds a secret.
@@ -88,7 +89,11 @@ template there too.
   `remote/` fetch the Klappe
   project and every other device's file in `unterwegs/<module>/`, has `store/` keep the project
   copy, merges the other files into its own data with the module crate, saves, and has
-  `remote/` put its own file. Only the network calls run beside the pages; merging and saving
+  `remote/` put its own file. The shell's part of the sync also fetches `unterwegs/geraete/` (a
+  missing folder, a failure, a bad or newer file of another device are skipped, never fail the
+  sync), keeps the names read in `geraete.yaml` and puts this device's name file beside its own
+  file. A module shows who changed something through the session's lookup of these names; it
+  never reads the folder. Only the network calls run beside the pages; merging and saving
   run on the session's state one after the other with every edit, so no input is lost.
   Recording never waits: offline the app works on and syncs later; an unreadable or newer
   Klappe project is named, the last copy stays in use.
