@@ -4,6 +4,7 @@ mod changes;
 mod day;
 mod rows;
 mod template;
+mod who;
 
 /// A unit ending like this stands before the number.
 const UNIT_FIRST_END: char = '/';

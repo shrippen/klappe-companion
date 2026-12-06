@@ -125,6 +125,7 @@ impl Session {
             splat: self.splat_row(id)?,
             incomplete: !gaps.is_empty(),
             changed_count: self.take_changes(id)?.count,
+            changed_by: self.take_who(take),
             warnings,
         })
     }
@@ -329,6 +330,7 @@ impl Session {
             default_date: date.to_string(),
             fields: self.rows(Level::Splat, &splat.values, (&[], &gaps), date),
             incomplete: !gaps.is_empty(),
+            changed_by: self.splat_who(splat),
             warnings,
         })
     }

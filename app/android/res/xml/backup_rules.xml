@@ -7,4 +7,6 @@
     <exclude domain="file" path="data/klappe.yaml" />
     <exclude domain="file" path="data/klappe/" />
     <exclude domain="file" path="data/abgleich.yaml" />
+    <exclude domain="file" path="data/geraet.yaml" />
+    <exclude domain="file" path="data/geraete.yaml" />
 </full-backup-content>

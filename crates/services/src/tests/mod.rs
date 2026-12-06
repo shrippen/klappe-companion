@@ -13,6 +13,7 @@ use crate::{Clock, Language, Session};
 mod account;
 mod auto;
 mod catalogue;
+mod devices;
 mod filters;
 mod focus;
 mod joins;

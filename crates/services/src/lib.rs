@@ -5,6 +5,7 @@
 mod account;
 mod clock;
 mod copy;
+mod devices;
 mod error;
 mod i18n;
 mod klappe;

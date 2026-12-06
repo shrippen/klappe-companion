@@ -47,6 +47,14 @@ QtObject {
         return true
     }
 
+    // The device's name (LF-78): what the settings page shows and the last name it saved.
+    property string deviceNameValue: ""
+    function deviceName() { return JSON.stringify(shell.deviceNameValue) }
+    function setDeviceName(name) {
+        shell.deviceNameValue = name
+        return true
+    }
+
     // The account page: what it saved and what it handed to the check.
     property var account: ({ url: "", user: "", certificates: "roots" })
     // As a debug build: the page offers to turn the certificate check off.

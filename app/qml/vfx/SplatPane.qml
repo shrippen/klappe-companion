@@ -148,6 +148,10 @@ Item {
                         }
                     }
                 }
+                WhoLine {
+                    Layout.fillWidth: true
+                    line: pane.view ? pane.view.changed_by ?? "" : ""
+                }
                 TimeCell {
                     Layout.fillWidth: true
                     owner: pane.splatId

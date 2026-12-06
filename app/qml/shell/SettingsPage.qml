@@ -25,7 +25,13 @@ ShellPage {
 
     title: Texts.t("ui.settings")
 
-    onReload: page.languages = Data.parse(Shell.languagesView()) ?? []
+    onReload: {
+        page.languages = Data.parse(Shell.languagesView()) ?? []
+        page.deviceName = Data.parse(Shell.deviceName()) ?? ""
+    }
+
+    // The name of this device (LF-78): the sync takes it to the others.
+    property string deviceName: ""
 
     // What the last import offers to join (LF-05).
     property var joinable: []
@@ -83,6 +89,26 @@ ShellPage {
                 size: KanteButton.Size.Large
                 text: Texts.t("ui.account")
                 onClicked: page.push("AccountPage", {})
+            }
+        }
+
+        SectionCard {
+            title: Texts.t("ui.device.name")
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: Texts.t("ui.device.hint")
+                color: KanteStyle.mutedTextColor
+                wrapMode: Text.Wrap
+            }
+            KanteTextField {
+                objectName: "deviceName"
+
+                Layout.fillWidth: true
+                text: page.deviceName
+                placeholderText: Texts.t("ui.device.example")
+                inputMethodHints: Qt.ImhNoPredictiveText
+                onEditingFinished: Shell.setDeviceName(text)
             }
         }
 

@@ -104,6 +104,7 @@ qt_add_qml_module(companion
         qml/vfx/TakePane.qml
         qml/vfx/TemplatePage.qml
         qml/vfx/TextCell.qml
+        qml/vfx/WhoLine.qml
         qml/vfx/TimeCell.qml
         qml/vfx/TimeDialog.qml
         qml/vfx/VfxPage.qml
