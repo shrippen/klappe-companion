@@ -301,7 +301,7 @@ jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie z
   zeigt ein kleiner Status, wann dieses Gerät zuletzt erfolgreich mit dem Klappe-Projekt
   abgeglichen hat und ob Änderungen dieses Geräts auf den Upload warten („Abgeglichen 14:20“,
   „Änderungen warten“, „Noch nie abgeglichen“, beim Abgleich „Gleiche ab …“). Ein Tipp darauf
-  gleicht ab (LF-72). Kommt das Netz zurück, während Änderungen warten, gleicht die App von selbst
+  gleicht ab (LF-72); ohne Konto öffnet er die Kontoeinstellungen. Kommt das Netz zurück, während Änderungen warten, gleicht die App von selbst
   ab. Ohne Verknüpfung zeigt die App nichts. Der Stand liegt nur auf dem Gerät, in keiner
   Sicherung und keinem Export.
 - **LF-77 Muss** Shots des Drehtags: Der Tab „Offen“ (LF-51) zeigt über den offenen Punkten die
