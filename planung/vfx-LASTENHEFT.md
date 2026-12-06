@@ -326,6 +326,15 @@ jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie z
   (E-20) und hakt nichts ab. Ohne Verknüpfung oder vor dem ersten Abgleich erklärt die Liste, dass
   sie die Klappe-Verknüpfung braucht; ein unlesbarer Stand der Kopie ergibt eine leere Liste mit
   Hinweis, nie einen Fehler. Die Eingabe am Set bleibt unberührt.
+- **LF-78 Soll** Wer zuletzt geändert hat: Die Take-Seite und die Scan-Seite zeigen unter dem Kopf eine
+  schlanke Zeile „Zuletzt: VFX-Assistenz · 11:42“ (Gerät und Zeit der jüngsten Änderung am Take samt
+  Antworten seiner Einstellung, bzw. am Scan; an einem anderen Tag mit Datum davor). Dieses Gerät heißt
+  „dieses Gerät“, ein anderes ohne Namen „anderes Gerät“; ein nie bearbeiteter Eintrag zeigt nichts.
+  Jedes Gerät bekommt in den Einstellungen einen Namen (anfangs leer); der Abgleich schreibt ihn als
+  `unterwegs/geraete/<gerät>.yaml` (`schema` 1, `name`) in das Klappe-Projekt und liest die Namen der
+  anderen von dort. Eine unlesbare oder neuere Namensdatei eines anderen Geräts wird übergangen und
+  stört den Abgleich nicht. Der Name dieses Geräts und die gelesenen Namen liegen nur auf dem Gerät, in
+  keiner Sicherung und keinem Export, und bleiben bei Geräteübertragung zurück wie die Geräte-Id.
 
 ## 5. Nichtfunktionale Anforderungen
 

@@ -15,6 +15,7 @@ mod auto;
 mod catalogue;
 mod close;
 mod day_shots;
+mod devices;
 mod filters;
 mod focus;
 mod joins;

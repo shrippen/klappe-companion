@@ -10,6 +10,13 @@ use klappe_datenblatt::Stamp;
 /// "Now", with the offset of the device's time zone.
 pub trait Clock: Debug {
     fn now(&self) -> Stamp;
+
+    /// The device's UTC offset in seconds at the instant `unix_secs`, which differs from
+    /// now's across a change between summer and winter time. Now's offset unless the platform
+    /// knows the time zone.
+    fn offset_at(&self, _unix_secs: i64) -> i32 {
+        self.now().offset().seconds()
+    }
 }
 
 /// The stamp for `unix_secs` read in an offset of `offset_secs` east of UTC; for the

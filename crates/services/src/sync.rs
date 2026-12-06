@@ -19,6 +19,7 @@ use klappe_datenblatt::Mark;
 use serde::Serialize;
 
 use crate::account::Connection;
+use crate::devices;
 use crate::error::ServiceError;
 use crate::klappe::{KlappeFiles, KlappeLink};
 use crate::session::Session;
@@ -103,6 +104,8 @@ pub struct SyncFetch {
     job: SyncJob,
     klappe: KlappeFiles,
     devices: Vec<Fetched>,
+    /// The files of `unterwegs/geraete/`: the names of the devices (`devices.rs`).
+    names: Vec<Fetched>,
 }
 
 /// This device's file, to be written.
@@ -110,6 +113,8 @@ pub struct SyncFetch {
 pub struct SyncUpload {
     job: SyncJob,
     bytes: Vec<u8>,
+    /// This device's file for `unterwegs/geraete/`.
+    name: Vec<u8>,
     /// The project's highest mark in `bytes`.
     high: Mark,
 }
@@ -204,6 +209,7 @@ impl Session {
             job,
             klappe,
             devices,
+            names,
         } = fetch;
         if !self.link_holds(&job.link)? {
             return Err(ServiceError::LinkChanged);
@@ -214,6 +220,8 @@ impl Session {
             eprintln!("Klappe project not kept: {e}");
             report.klappe = e.key().to_string();
         }
+
+        self.take_names(names);
 
         let mut incoming = Vec::new();
         let mut own_ok = true;
@@ -242,9 +250,18 @@ impl Session {
         }
         report.partly = !report.klappe.is_empty() || !report.refused.is_empty();
         let bytes = self.own_bytes(job.link.project)?;
+        let name = self.name_bytes()?;
         let high = self.group_high(job.link.project);
 
-        Ok((report, Some(SyncUpload { job, bytes, high })))
+        Ok((
+            report,
+            Some(SyncUpload {
+                job,
+                bytes,
+                name,
+                high,
+            }),
+        ))
     }
 }
 
@@ -293,11 +310,28 @@ impl Connection {
             .fetch_tree(&folder, vfx::sync::skipped)?
             .unwrap_or_default();
 
+        let names = self.fetch_names(&job.link);
+
         Ok(SyncFetch {
             job,
             klappe,
             devices,
+            names,
         })
+    }
+
+    /// The device name files; a missing folder or a failure gives none: the names are no
+    /// reason to fail a sync.
+    fn fetch_names(&self, link: &KlappeLink) -> Vec<Fetched> {
+        let folder = devices::folder(link);
+        let names = self.client().fetch_tree(&folder, devices::skipped);
+
+        names
+            .unwrap_or_else(|e| {
+                eprintln!("device names not fetched: {e}");
+                None
+            })
+            .unwrap_or_default()
     }
 
     /// Writes this device's file, and the folders above it where missing.
@@ -306,7 +340,22 @@ impl Connection {
         self.client().make_folder(&folder)?;
         self.client()
             .put(&format!("{folder}/{}", upload.job.own), &upload.bytes)?;
+        self.put_name(upload);
+
         Ok(())
+    }
+
+    /// This device's name file; a failure is logged only, as with the fetch.
+    fn put_name(&self, upload: &SyncUpload) {
+        let folder = devices::folder(&upload.job.link);
+        let put = self.client().make_folder(&folder).and_then(|()| {
+            self.client()
+                .put(&format!("{folder}/{}", upload.job.own), &upload.name)
+        });
+
+        if let Err(e) = put {
+            eprintln!("device name not written: {e}");
+        }
     }
 }
 
@@ -324,7 +373,12 @@ impl SyncFetch {
             job,
             klappe,
             devices,
+            names: Vec::new(),
         }
+    }
+
+    pub(crate) fn with_names(self, names: Vec<Fetched>) -> Self {
+        Self { names, ..self }
     }
 }
 
@@ -358,5 +412,9 @@ impl SyncPut {
 impl SyncUpload {
     pub(crate) fn bytes(&self) -> &[u8] {
         &self.bytes
+    }
+
+    pub(crate) fn name(&self) -> &[u8] {
+        &self.name
     }
 }

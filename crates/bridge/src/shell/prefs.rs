@@ -1,4 +1,4 @@
-//! The device's choices: theme and language.
+//! The device's choices: theme, language and name.
 
 use core::pin::Pin;
 
@@ -23,6 +23,14 @@ impl Shell {
 
     pub(super) fn languages_view(self: Pin<&mut Self>) -> QString {
         self.show(Call::View, |s| Ok(s.language_options()))
+    }
+
+    pub(super) fn device_name(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.device_name()))
+    }
+
+    pub(super) fn set_device_name(self: Pin<&mut Self>, name: &QString) -> bool {
+        self.alter(|s| Ok(s.set_device_name(&name.to_string())?))
     }
 
     pub(super) fn set_prefs(self: Pin<&mut Self>, theme: &QString, language: &QString) -> bool {

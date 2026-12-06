@@ -29,7 +29,7 @@ pub(super) fn job(session: &Session) -> SyncJob {
     session.sync_job().unwrap().unwrap()
 }
 
-fn fetch(job: &SyncJob, klappe: Vec<Fetched>, devices: Vec<Fetched>) -> SyncFetch {
+pub(super) fn fetch(job: &SyncJob, klappe: Vec<Fetched>, devices: Vec<Fetched>) -> SyncFetch {
     SyncFetch::new(job.clone(), KlappeFiles::new(job.link(), klappe), devices)
 }
 

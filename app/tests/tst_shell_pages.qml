@@ -89,6 +89,48 @@ TestCase {
         verify(findButton(page, "English"), "the other language")
     }
 
+    // LF-78: the settings hold the name of this device in the shell's part; it is saved when the
+    // field is left.
+    function test_the_settings_save_the_name_of_this_device() {
+        Shell.deviceNameValue = "Kamera A"
+        win.showPage("shell/SettingsPage", { app: win })
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        const page = win.pageStack.currentItem
+        const field = findByName(page, "deviceName")
+        verify(field, "the name field")
+        tryCompare(field, "text", "Kamera A")
+
+        field.text = "VFX-Assistenz"
+        field.editingFinished()
+
+        compare(Shell.deviceNameValue, "VFX-Assistenz")
+    }
+
+    // NF-02: the name is saved while typing, not only when the field is left.
+    function test_the_name_of_this_device_is_saved_while_typing() {
+        Shell.deviceNameValue = ""
+        win.showPage("shell/SettingsPage", { app: win })
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        const field = findByName(win.pageStack.currentItem, "deviceName")
+        verify(field, "the name field")
+
+        field.text = "Ton"
+        field.textEdited()
+
+        tryCompare(Shell, "deviceNameValue", "Ton", 3000)
+    }
+
+    function findByName(item, name) {
+        for (let i = 0; i < item.children.length; i++) {
+            const child = item.children[i]
+            const found = child.objectName === name ? child : findByName(child, name)
+            if (found) {
+                return found
+            }
+        }
+        return null
+    }
+
     // An offer joins the older and the younger day, in this order, of the offer's project.
     function test_a_day_offer_joins_through_the_modules_entry() {
         Shell.homeProjects = [{ id: "p1", name: "Sturmnacht", days: [{ id: "d1", name: "DT01", date: "", close: { state: "never", text: "" } }, { id: "d2", name: "DT01", date: "", close: { state: "never", text: "" } }], takes: 0 }]

@@ -370,6 +370,12 @@ Item {
                 font: KanteStyle.labelFont()
             }
         }
+        WhoLine {
+            Layout.fillWidth: true
+            Layout.leftMargin: KanteStyle.unit(12)
+            Layout.rightMargin: KanteStyle.unit(12)
+            line: pane.view ? pane.view.changed_by ?? "" : ""
+        }
 
         // The fields: a take fits one screen with the standard template (LF-15); more scrolls.
         Flickable {

@@ -133,6 +133,12 @@ impl Session {
         let Ok(stamp) = at.parse::<Stamp>() else {
             return String::new();
         };
+
+        self.when_stamp(stamp)
+    }
+
+    /// A stamp as `14:20`; with the date before it when it is not today.
+    pub(crate) fn when_stamp(&self, stamp: Stamp) -> String {
         let local = stamp.local();
         let time = format!("{:02}:{:02}", local.hour(), local.minute());
         if local.date() == self.now().local().date() {

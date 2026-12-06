@@ -186,7 +186,15 @@ fn android_rules_keep_the_device_files_out() {
     let xml = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/android/res/xml");
     for file in ["data_extraction_rules.xml", "backup_rules.xml"] {
         let text = std::fs::read_to_string(xml.join(file)).unwrap();
-        for kept in ["device", "konto", "klappe", "abgleich", "tagesabschluss"] {
+        for kept in [
+            "device",
+            "konto",
+            "klappe",
+            "abgleich",
+            "tagesabschluss",
+            "geraet",
+            "geraete",
+        ] {
             let path = format!("data/{kept}.yaml");
             let excluded = text.matches(&format!("path=\"{path}\"")).count();
             let wanted = if file == "backup_rules.xml" { 1 } else { 2 };
