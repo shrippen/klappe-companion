@@ -130,20 +130,8 @@ VfxPage {
                             font: KanteStyle.labelFont()
                         }
                         Text {
-                            visible: item.field.required
-                            text: Texts.t("ui.field.required_mark")
-                            color: KanteStyle.warningColor
-                            font: KanteStyle.labelFont()
-                        }
-                        Text {
-                            visible: item.field.carry
-                            text: Texts.t("ui.field.carry_mark")
-                            color: KanteStyle.focusColor
-                            font: KanteStyle.labelFont()
-                        }
-                        Text {
-                            text: item.field.kind_text
-                            color: KanteStyle.focusColor
+                            text: Data.kindLine(item.field, Texts.t("ui.field.required_mark"), Texts.t("ui.field.carry_mark"))
+                            color: item.field.required ? KanteStyle.warningColor : KanteStyle.focusColor
                             font: KanteStyle.labelFont()
                         }
                         KanteSwitch {

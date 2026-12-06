@@ -354,6 +354,13 @@ Item {
                         text: modelData
                     }
                 }
+                Text {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: Texts.t("ui.take.legend")
+                    color: KanteStyle.mutedTextColor
+                    font: KanteStyle.labelFont()
+                }
                 FieldList {
                     Layout.fillWidth: true
                     fields: checks

@@ -510,3 +510,15 @@ fn a_slate_is_written_in_the_form_of_the_language() {
         assert_eq!(session.trash_view().items[0].label, shown);
     }
 }
+
+#[test]
+fn a_template_row_names_the_check_it_waits_for() {
+    let dir = TempDir::new().unwrap();
+    let (session, _, _) = with_take(&dir);
+
+    let view = session.template_view(Level::Take);
+
+    let row = |id: &str| view.fields.iter().find(|f| f.id == id).unwrap();
+    assert_eq!(row("height").shown_with, "nur mit Stativ");
+    assert_eq!(row("tripod").shown_with, "");
+}
