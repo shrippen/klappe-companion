@@ -134,3 +134,23 @@ fn a_focus_answered_with_a_new_setup_is_a_distance() {
 
     assert_eq!(held(&session, take, "focus_start"), Some(metres(2.4)));
 }
+
+/// Audit finding 3: the session asks Klappe's `typed_distance`; ∞ typed over ∞ in another
+/// unit is the same distance and writes nothing.
+#[test]
+fn infinity_typed_again_in_another_unit_stays() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+    set(&mut session, "take", take, "focus_end", json!("inf"));
+    session.set_settings(2.0, "06:00", "20:00", "ft").unwrap();
+
+    set(&mut session, "take", take, "focus_end", json!("inf"));
+
+    assert_eq!(
+        held(&session, take, "focus_end"),
+        Some(Value::Distance(Distance {
+            reach: Reach::Infinite,
+            unit: Unit::M,
+        }))
+    );
+}

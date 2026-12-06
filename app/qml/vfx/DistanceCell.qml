@@ -46,11 +46,10 @@ CutButton {
         }
         const reach = field.text.trim() === Data.INFINITE_SIGN ? Data.INFINITE : Data.toNumber(field.text)
         field.invalid = reach === undefined
-        // The same number typed beside the project's unit is new input when the value had
-        // another unit (a carried 8 ft, "8" typed beside "m"): saved in the project's unit.
-        const sameUnit = cell.value === null || cell.value.unit === cell.projectUnit
-        const unchanged = reach === cell.reach && cell.oldText === "" && (sameUnit || !typed)
-        if (reach === undefined || unchanged) {
+        // Focus in and out without typing is no input. What typed input saves (a carried
+        // 8 ft with "8" typed is 8 m; the same distance again is nothing) the session decides.
+        const untouched = !typed && reach === cell.reach && cell.oldText === ""
+        if (reach === undefined || untouched) {
             return
         }
         cell.commit(reach, owner)

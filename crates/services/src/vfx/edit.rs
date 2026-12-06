@@ -2,8 +2,9 @@
 
 use jiff::tz::Offset;
 use klappe_datenblatt::{
-    Added, Date, EntityKind, FieldEdit, FieldId, FilterEdit, Kind, LensEdit, Now, Reg, Settings,
-    Sheet, ShotRef, Slate, SplatEdit, Stamp, Time, TrashKind, VfxError,
+    Added, Date, EntityKind, FieldEdit, FieldId, FilterEdit, Kind, LensEdit, Now, Reach, Reg,
+    Settings, Sheet, ShotRef, Slate, SplatEdit, Stamp, Time, TrashKind, Value as CoreValue, Values,
+    VfxError,
 };
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -85,20 +86,44 @@ fn time_value(
     }
 }
 
-/// A page's value for a distance field: a number or `inf` becomes a distance in the project's
-/// focus unit, the unit of all new input (LF-14): `2.4` -> `{reach: 2.4, unit: m}`. A value
-/// carried from the take before keeps its own unit until a number is typed over it.
-fn distance_value(sheet: &Sheet, field: &FieldId, value: Value) -> Value {
-    let is_distance = sheet
-        .template
-        .field(field)
-        .is_some_and(|f| f.kind == Kind::Distance);
-    let reach_given = value.is_number() || value.as_str() == Some(INFINITE);
-    if !is_distance || !reach_given {
-        return value;
-    }
+/// A page's value for a distance field: a number or `inf` the person entered becomes the
+/// distance Klappe's rule makes of it, in the project's focus unit (LF-14, `typed_distance`):
+/// `2.4` -> `{reach: 2.4, unit: m}`; `None` when the field holds that distance already, so
+/// nothing is written. Any other value passes as it is.
+fn distance_value(
+    sheet: &Sheet,
+    kind: EntityKind,
+    id: Uuid,
+    field: &FieldId,
+    value: Value,
+) -> Result<Option<Value>, ServiceError> {
+    let Some(def) = sheet.template.field(field) else {
+        return Ok(Some(value));
+    };
+    let reach = match (&value, def.kind == Kind::Distance) {
+        (Value::Number(n), true) => Reach::Finite(n.as_f64().unwrap_or_default()),
+        (Value::String(s), true) if s == INFINITE => Reach::Infinite,
+        _ => return Ok(Some(value)),
+    };
+    let held = match sheet.read(def, values_of(sheet, kind, id)?) {
+        Some(CoreValue::Distance(d)) => Some(*d),
+        _ => None,
+    };
 
-    json!({"reach": value, "unit": sheet.settings.v.focus_unit})
+    Ok(sheet
+        .typed_distance(reach, held.as_ref())
+        .map(|d| json!({"reach": value, "unit": d.unit})))
+}
+
+/// The values of a day, take, setup or splat.
+fn values_of(sheet: &Sheet, kind: EntityKind, id: Uuid) -> Result<&Values, ServiceError> {
+    Ok(match kind {
+        EntityKind::Day => &sheet.day(id)?.values,
+        EntityKind::Take => &sheet.take(id)?.values,
+        EntityKind::Setup => &sheet.setup(id)?.values,
+        EntityKind::Splat => &sheet.splat(id)?.values,
+        EntityKind::Lens | EntityKind::Filter => return Err(VfxError::NoValues.into()),
+    })
 }
 
 /// Writes the answers of a new setup into the take just made, each where `vfx` puts it.
@@ -116,7 +141,9 @@ fn put_answers(
         let field = FieldId::new(name);
         let (kind, owner) = sheet.answer_owner(take, &field)?;
         let value = time_value(sheet, kind, owner, &field, value, now)?;
-        let value = distance_value(sheet, &field, value);
+        let Some(value) = distance_value(sheet, kind, owner, &field, value)? else {
+            continue;
+        };
         sheet.set_value(kind, owner, &field, &value, now)?;
     }
 
@@ -328,9 +355,13 @@ impl Session {
         let kind = parse::entity_kind(kind)?;
         let field = FieldId::new(field);
 
+        // The same distance again writes nothing, not even the file.
+        let Some(value) = distance_value(self.sheet(), kind, id, &field, value)? else {
+            return Ok(());
+        };
+
         self.edit(|sheet, now| {
             let value = time_value(sheet, kind, id, &field, &value, now)?;
-            let value = distance_value(sheet, &field, value);
 
             Ok(sheet.set_value(kind, id, &field, &value, now)?)
         })

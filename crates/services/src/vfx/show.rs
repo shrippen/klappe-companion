@@ -95,7 +95,7 @@ impl Session {
             unit_first: false,
             group: kinds::group(kind),
             whole_row: kinds::whole_row(kind),
-            takes_suggestions: kinds::takes_suggestions(kind),
+            takes_suggestions: kind.takes_suggestions(),
             takes_unit: kinds::takes_unit(kind),
             takes_choices: kinds::takes_choices(kind),
             options: Vec::new(),
@@ -182,7 +182,7 @@ impl Session {
 
     /// The presets of a field as chips; only a number or text field offers them.
     fn suggestion_views(&self, field: &Field) -> Vec<SuggestionView> {
-        if !matches!(field.kind, Kind::Number { .. } | Kind::Text) {
+        if !field.kind.takes_suggestions() {
             return Vec::new();
         }
 
@@ -418,7 +418,6 @@ impl Session {
 
         let (picture, setup) = as_stored(picture, setup);
         let shots = self.scene_shots(&picture);
-        let proposed = format!("{picture}.{setup}");
         // A take shows what is stored; only a setup not yet made shows the proposal.
         let value = match take {
             Some(take) => {
@@ -427,10 +426,7 @@ impl Session {
                     .and_then(|a| a.shot.v.as_ref())
                     .map(|s| s.number.clone())
             }
-            None => shots
-                .iter()
-                .find(|s| s.number == proposed)
-                .map(|s| s.number.clone()),
+            None => self.planned_shot(&picture, &setup).map(|s| s.number),
         };
 
         Ok(Some(FieldRow {

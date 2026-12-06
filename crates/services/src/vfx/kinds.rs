@@ -34,22 +34,6 @@ pub(super) fn whole_row(kind: &Kind) -> bool {
     }
 }
 
-/// The field takes preset values (LF-46).
-// Klappe's `Kind::takes_suggestions()` (Klappe PR #533) is the rule; use it instead of this
-// function once the Companion takes that revision.
-pub(super) fn takes_suggestions(kind: &Kind) -> bool {
-    match kind {
-        Kind::Text | Kind::Number { .. } => true,
-        Kind::Check
-        | Kind::YesNo
-        | Kind::Choice { .. }
-        | Kind::Lens
-        | Kind::Filter
-        | Kind::Time
-        | Kind::Distance => false,
-    }
-}
-
 /// The field page lets a field of the project set a unit.
 pub(super) fn takes_unit(kind: &Kind) -> bool {
     matches!(kind, Kind::Number { .. })
