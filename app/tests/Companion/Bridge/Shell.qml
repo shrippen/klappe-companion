@@ -70,6 +70,14 @@ QtObject {
         key: "", report: { devices: 1, refused: [], klappe: "", upload: true }
     })
 
+    // The backup (LF-61): the path it gives, "" for a failure, and how often it was made.
+    property string backupPath: "/out/backup.json"
+    property int backups: 0
+    function backup() {
+        shell.backups++
+        return shell.backupPath
+    }
+
     // The device language the shell handed over at the start.
     property string deviceLang: ""
 

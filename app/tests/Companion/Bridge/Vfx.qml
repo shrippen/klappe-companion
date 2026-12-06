@@ -52,7 +52,21 @@ QtObject {
     function splatView(id) { return splatViewJson }
     property string dayFieldsJson: "[]"
     function dayFields(id) { return dayFieldsJson }
-    function openView(day) { return "null" }
+    property string openViewJson: "null"
+    function openView(day) { return vfx.openViewJson }
+    // The day's export and close (LF-76): the answers, "" for a failure, and what was asked.
+    property string exportJson: JSON.stringify({ path: "/out/P_DT01.zip", gaps: [] })
+    property int exported: 0
+    function exportDay(day) {
+        vfx.exported++
+        return vfx.exportJson
+    }
+    property string closeJson: JSON.stringify({ state: "closed", text: "Tag abgeschlossen 21:40" })
+    property var closedDays: []
+    function closeDay(day) {
+        vfx.closedDays = vfx.closedDays.concat([day])
+        return vfx.closeJson
+    }
     // The settings of SettingsPage; the first day's names set, and whether the session takes them.
     property string settingsViewJson: "null"
     function settingsView() { return settingsViewJson }
