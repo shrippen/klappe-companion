@@ -151,6 +151,22 @@ fn a_take_row_names_a_scan_new_since_the_take_before() {
 }
 
 #[test]
+fn a_deleted_scan_is_no_change() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let day = session.add_day("DT05").unwrap().id();
+    let first = session.open_first(day, "12", "4", &json!({})).unwrap();
+    let second = session.next_take(first).unwrap();
+    let splat = session.add_splat(day).unwrap();
+    session.set_take_splat(second, Some(splat)).unwrap();
+
+    session.delete("splat", splat).unwrap();
+
+    assert_eq!(session.take_view(second).unwrap().changed_count, 0);
+    assert_eq!(session.day_view(day).unwrap().takes[1].changes, "");
+}
+
+#[test]
 fn the_take_view_counts_a_new_scan_as_one_change() {
     let dir = TempDir::new().unwrap();
     let mut session = open(&dir);
