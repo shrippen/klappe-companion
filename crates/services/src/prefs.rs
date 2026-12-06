@@ -47,7 +47,41 @@ pub struct Prefs {
     pub days: BTreeMap<Uuid, Uuid>,
 }
 
+/// The languages to choose from.
+const LANGUAGES: [Language; 2] = [Language::German, Language::English];
+
+fn language_key(language: Language) -> &'static str {
+    match language {
+        Language::German => "ui.language.de",
+        Language::English => "ui.language.en",
+    }
+}
+
+/// The catalogue keys of the language names, for the catalogue tests.
+#[cfg(test)]
+pub(crate) fn language_keys() -> Vec<&'static str> {
+    LANGUAGES.map(language_key).to_vec()
+}
+
+/// A language to choose, by its code and its own name.
+#[derive(Debug, Serialize)]
+pub struct LanguageOption {
+    pub value: String,
+    pub text: String,
+}
+
 impl Session {
+    /// The languages to choose from, each by its code and its own name.
+    pub fn language_options(&self) -> Vec<LanguageOption> {
+        LANGUAGES
+            .into_iter()
+            .map(|language| LanguageOption {
+                value: language.code().to_string(),
+                text: self.text(language_key(language)).to_string(),
+            })
+            .collect()
+    }
+
     pub fn prefs(&self) -> &Prefs {
         &self.prefs
     }

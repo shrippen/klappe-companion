@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use crate::i18n::{Catalogue, Language};
+use crate::prefs::language_keys;
 use crate::vfx::{
     named_keys, NO_SPLAT_KEY, ONLY_WITH_KEY, SHOT_LABEL_KEY, SLATE_KEY, SPLAT_LABEL_KEY,
 };
@@ -98,7 +99,8 @@ fn the_catalogue_holds_no_page_key_the_pages_do_not_use() {
     // The `ui.error.*` texts are named by `ServiceError::key`; the slate's form, the shot
     // and splat rows' texts and "nur mit %1" by the session, not by a
     // page; so are the names of kinds, units and languages (`named_keys`).
-    let named = named_keys();
+    let mut named = named_keys();
+    named.extend(language_keys());
     let pages = de.keys().into_iter().filter(|k| {
         k.starts_with(PAGE_PREFIX)
             && !named.contains(k)
@@ -121,7 +123,7 @@ fn the_catalogue_holds_no_page_key_the_pages_do_not_use() {
 fn every_key_the_session_names_is_in_both_catalogues() {
     for lang in [Language::German, Language::English] {
         let catalogue = Catalogue::new(lang).unwrap();
-        for key in named_keys() {
+        for key in named_keys().into_iter().chain(language_keys()) {
             assert!(catalogue.has(key), "{lang:?} lacks {key}");
         }
     }

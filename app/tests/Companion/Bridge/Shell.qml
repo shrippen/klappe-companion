@@ -88,6 +88,9 @@ QtObject {
         const text = String(number)
         return JSON.stringify(shell.current.code === "de" ? text.replace(".", ",") : text)
     }
+    function languagesView() {
+        return JSON.stringify([{ value: "de", text: "Deutsch" }, { value: "en", text: "English" }])
+    }
     function prefsView() { return "{}" }
     function setPrefs(theme, language) { return false }
     function accountView() {

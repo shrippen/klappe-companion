@@ -102,6 +102,10 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "prefsView"]
         fn prefs_view(self: Pin<&mut Shell>) -> QString;
+        /// The languages to choose from as JSON `[{value, text}]`, each by its own name.
+        #[qinvokable]
+        #[cxx_name = "languagesView"]
+        fn languages_view(self: Pin<&mut Shell>) -> QString;
         #[qinvokable]
         #[cxx_name = "setPrefs"]
         fn set_prefs(self: Pin<&mut Shell>, theme: &QString, language: &QString) -> bool;

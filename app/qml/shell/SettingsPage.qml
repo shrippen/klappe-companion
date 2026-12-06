@@ -20,7 +20,12 @@ ShellPage {
     // The module of the project: its entry in the window's module list (one so far).
     readonly property var module: page.Window.window ? page.Window.window.modules[0] : null
 
+    // The languages to choose from, each by its own name.
+    property var languages: []
+
     title: Texts.t("ui.settings")
+
+    onReload: page.languages = Data.parse(Shell.languagesView()) ?? []
 
     // What the last import offers to join (LF-05).
     property var joinable: []
@@ -89,7 +94,7 @@ ShellPage {
                 spacing: KanteStyle.unit(8)
 
                 Repeater {
-                    model: [{ value: "de", text: Texts.t("ui.language.de") }, { value: "en", text: Texts.t("ui.language.en") }]
+                    model: page.languages
 
                     KanteButton {
                         required property var modelData

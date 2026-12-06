@@ -13,7 +13,7 @@ TestCase {
         Vfx.firstDayTaken = true
         Vfx.settingsViewJson = JSON.stringify({
             project: "Mythos", scan_gap_h: 2, day_start: "07:00", day_end: "19:00", focus_unit: "m",
-            first_day: "DT01", day_presets: ["DT01", "Tag 01", "Day 01"], languages: []
+            first_day: "DT01", day_presets: ["DT01", "Tag 01", "Day 01"]
         })
     }
 

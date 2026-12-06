@@ -160,7 +160,6 @@ impl Session {
             focus_unit: stored_name(sheet.settings.v.focus_unit),
             first_day: sheet.settings.v.first_day.clone(),
             day_presets: DAY_PRESETS.iter().map(|p| p.to_string()).collect(),
-            languages: self.language_options(),
         }
     }
 }

@@ -50,13 +50,12 @@ fn the_template_lists_its_levels_with_their_texts() {
 }
 
 #[test]
-fn the_settings_list_the_languages_by_their_own_names() {
+fn the_languages_are_listed_by_their_own_names() {
     let dir = TempDir::new().unwrap();
     let session = open(&dir);
 
     let seen: Vec<_> = session
-        .settings_view()
-        .languages
+        .language_options()
         .into_iter()
         .map(|l| (l.value, l.text))
         .collect();

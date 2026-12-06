@@ -21,6 +21,10 @@ impl Shell {
         self.show(Call::View, |s| Ok(s.prefs().clone()))
     }
 
+    pub(super) fn languages_view(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.language_options()))
+    }
+
     pub(super) fn set_prefs(self: Pin<&mut Self>, theme: &QString, language: &QString) -> bool {
         self.alter(|s| Ok(s.set_prefs(&theme.to_string(), &language.to_string())?))
     }
