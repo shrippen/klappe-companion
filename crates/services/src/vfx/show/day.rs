@@ -130,6 +130,7 @@ impl Session {
             incomplete: !gaps.is_empty(),
             changed_count: self.take_changes(id)?.count,
             changed_by: self.take_who(take),
+            media: self.media_views(id)?,
             warnings,
         })
     }
@@ -335,6 +336,7 @@ impl Session {
             fields: self.rows(Level::Splat, &splat.values, (&[], &gaps), date),
             incomplete: !gaps.is_empty(),
             changed_by: self.splat_who(splat),
+            media: self.media_views(id)?,
             warnings,
         })
     }

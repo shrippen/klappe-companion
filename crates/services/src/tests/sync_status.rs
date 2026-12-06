@@ -200,5 +200,11 @@ fn android_rules_keep_the_device_files_out() {
             let wanted = if file == "backup_rules.xml" { 1 } else { 2 };
             assert_eq!(excluded, wanted, "{file}: {path}");
         }
+        for folder in ["klappe", "medien"] {
+            let path = format!("data/{folder}/");
+            let excluded = text.matches(&format!("path=\"{path}\"")).count();
+            let wanted = if file == "backup_rules.xml" { 1 } else { 2 };
+            assert_eq!(excluded, wanted, "{file}: {path}");
+        }
     }
 }

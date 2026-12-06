@@ -9,6 +9,7 @@ use uuid::Uuid;
 
 use super::close::DayClose;
 use super::kinds::Group;
+use super::media::MediaView;
 
 #[derive(Debug, Serialize)]
 pub struct SlateView {
@@ -167,6 +168,8 @@ pub struct TakeView {
     pub changed_count: usize,
     /// Who changed the take last and when, as a line; empty for a take never edited (LF-78).
     pub changed_by: String,
+    /// Photos and voice notes, oldest first (LF-79).
+    pub media: Vec<MediaView>,
     /// Light warning (LF-32) and slate warning (LF-16), as texts.
     pub warnings: Vec<String>,
 }
@@ -199,6 +202,8 @@ pub struct SplatView {
     pub incomplete: bool,
     /// Who changed the splat last and when, as a line; empty for one never edited (LF-78).
     pub changed_by: String,
+    /// Photos, oldest first (LF-79).
+    pub media: Vec<MediaView>,
     /// Slate warning (LF-30), as texts.
     pub warnings: Vec<String>,
 }
