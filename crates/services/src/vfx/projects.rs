@@ -10,6 +10,7 @@ use klappe_datenblatt::{clean_name, find_project, Added, Sheet, TrashKind};
 use serde::Serialize;
 use uuid::Uuid;
 
+use super::join::size_of;
 use super::trash::Removed;
 use super::views::DayItem;
 use crate::error::ServiceError;
@@ -22,6 +23,8 @@ pub struct ProjectItem {
     pub id: Uuid,
     pub name: String,
     pub days: Vec<DayItem>,
+    /// The takes of all its shown days.
+    pub takes: usize,
 }
 
 /// What "Weiter" opens: the project used last and its day used last.
@@ -91,6 +94,7 @@ impl Session {
                 id: s.id,
                 name: s.project.v.clone(),
                 days: days_newest_first(s),
+                takes: size_of(s).takes,
             })
             .collect();
 
@@ -132,11 +136,19 @@ impl Session {
         Ok(Added::New(id))
     }
 
-    /// Changes only the name; the id stays.
-    pub fn rename_project(&mut self, id: Uuid, name: &str) -> Result<(), ServiceError> {
+    /// Changes only the name; the id stays. Another project with the name is offered instead
+    /// (`Existing`, as in `add_project`) and nothing is renamed.
+    pub fn rename_project(&mut self, id: Uuid, name: &str) -> Result<Added, ServiceError> {
         self.shown_project(id)?;
 
-        self.edit_in(id, |sheet, now| Ok(sheet.rename(name, now)?))
+        let taken = find_project(self.view(), &clean_name(name)?).map(|s| s.id);
+        if let Some(other) = taken.filter(|other| *other != id) {
+            return Ok(Added::Existing(other));
+        }
+
+        self.edit_in(id, |sheet, now| Ok(sheet.rename(name, now)?))?;
+
+        Ok(Added::New(id))
     }
 
     /// Deletes the project with its days; it stays in the data, hidden (LF-63).

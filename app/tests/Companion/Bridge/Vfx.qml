@@ -63,7 +63,18 @@ QtObject {
     // The projects of the home view; empty unless a test sets them.
     property var homeProjects: []
     function homeView() { return JSON.stringify({ resume: null, projects: vfx.homeProjects, unreadable: [] }) }
-    function joinOffers() { return "[]" }
+    // The join offers and the answer to a rename (`{id, existing}`), set by a test.
+    property string joinOffersJson: "[]"
+    property string renameAnswer: ""
+    property string renamed: ""
+    function joinOffers() { return vfx.joinOffersJson }
+    function renameProject(id, name) {
+        vfx.renamed = name
+        return vfx.renameAnswer
+    }
+    function joinProjects(a, b) {
+        return JSON.stringify({ off: [], lenses: [] })
+    }
     function dayList() { return dayListJson }
     function dayView(id) { return dayViewJson }
     function prefsView() { return "{}" }
