@@ -17,6 +17,8 @@ companion-store = { path = "crates/store" }
 klappe-datenblatt = { git = "https://github.com/shrippen/klappe.git", rev = "98080a85281b34731e1a88481e3ddc8f9fe493ba" }
 # Reading a Klappe project (shots, scenes) from its copy on the device, never writing it (E-22).
 klappe-store = { git = "https://github.com/shrippen/klappe.git", rev = "98080a85281b34731e1a88481e3ddc8f9fe493ba" }
+# Photos: JPEG decode, resize, encode (no other format, no default features).
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
 # YAML for the app's own files (serde_yaml is unmaintained; this is its maintained fork).

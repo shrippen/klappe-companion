@@ -205,6 +205,10 @@ pub(crate) mod qobject {
             kind: &QString,
             file: &QString,
         ) -> QString;
+        /// Resizes the outbox photo and writes its EXIF; `meta` is JSON (make, model, lat, lon).
+        #[qinvokable]
+        #[cxx_name = "preparePhoto"]
+        fn prepare_photo(self: Pin<&mut Vfx>, file: &QString, meta: &QString) -> bool;
         #[qinvokable]
         #[cxx_name = "removeMedia"]
         fn remove_media(self: Pin<&mut Vfx>, id: &QString) -> bool;

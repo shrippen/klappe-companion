@@ -23,6 +23,7 @@ mod klappe;
 mod media;
 mod names;
 mod pages;
+mod photo;
 mod projects;
 mod session;
 mod splat_take;
