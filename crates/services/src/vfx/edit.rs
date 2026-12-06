@@ -333,6 +333,30 @@ impl Session {
         })
     }
 
+    /// The takes after `take` that still lack `field`: where a value filled in later could go
+    /// too (QA Q3-05). Empty for a field that is not carried over.
+    pub fn gap_followers(&self, take: Uuid, field: &str) -> Result<Vec<Uuid>, ServiceError> {
+        Ok(self.sheet().gap_followers(take, &FieldId::new(field))?)
+    }
+
+    /// Copies the value of `field` on `take` into the takes `gap_followers` names, in one
+    /// step; how many it filled.
+    pub fn fill_followers(&mut self, take: Uuid, field: &str) -> Result<usize, ServiceError> {
+        let field = FieldId::new(field);
+
+        self.edit(|sheet, now| {
+            let followers = sheet.gap_followers(take, &field)?;
+            let Some(value) = take_value(sheet, take, &field)? else {
+                return Ok(0);
+            };
+            for id in &followers {
+                sheet.set_value(EntityKind::Take, *id, &field, &value, now)?;
+            }
+
+            Ok(followers.len())
+        })
+    }
+
     pub fn add_lens(&mut self, name: &str) -> Result<Uuid, ServiceError> {
         self.edit(|sheet, now| Ok(sheet.add_lens(name, now)))
     }
@@ -439,4 +463,15 @@ impl Session {
             Ok(())
         })
     }
+}
+
+/// The value of `field` on `take` as a page gives it; `None` while it has none.
+fn take_value(sheet: &Sheet, take: Uuid, field: &FieldId) -> Result<Option<Value>, ServiceError> {
+    let Some(def) = sheet.template.field(field) else {
+        return Ok(None);
+    };
+
+    Ok(sheet
+        .read(def, &sheet.take(take)?.values)
+        .map(|v| v.to_json()))
 }

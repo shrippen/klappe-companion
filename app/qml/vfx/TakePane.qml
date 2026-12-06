@@ -54,11 +54,29 @@ Item {
         splatField.update(next && next.splat ? [next.splat] : [])
     }
 
+    // A gap filled in on an earlier take: offer it to the later takes that copied the gap
+    // (QA Q3-05).
+    // The offer sits in the window's overlay, not among the pane's items.
+    readonly property alias fillOffer: fillToast
+
+    function offerFill(field, target) {
+        const count = Vfx.gapFollowers(target, field)
+        if (count === 0) {
+            return
+        }
+        fillToast.field = field
+        fillToast.target = target
+        fillToast.text = Data.fill(Texts.t("ui.take.fill_offer"), [count])
+        fillToast.show()
+    }
+
     function countChanged() {
         if (!pane.view) {
             return 0
         }
-        return pane.view.fields.filter(f => f.changed || (f.pair && f.pair.changed)).length
+        const fields = pane.view.fields.filter(f => f.changed || (f.pair && f.pair.changed)).length
+        // A scan new since the take before counts too (QA Q2-05).
+        return fields + (pane.view.splat && pane.view.splat.changed ? 1 : 0)
     }
 
     // The fields with presets show them while they are typed in.
@@ -365,6 +383,7 @@ Item {
                     Layout.fillWidth: true
                     fields: checks
                     entityKind: "take"
+                    onSaved: (field, target) => pane.offerFill(field, target)
                     entityId: pane.takeId
                     columns: 3
                 }
@@ -372,12 +391,14 @@ Item {
                     Layout.fillWidth: true
                     fields: lens
                     entityKind: "take"
+                    onSaved: (field, target) => pane.offerFill(field, target)
                     entityId: pane.takeId
                 }
                 FieldList {
                     Layout.fillWidth: true
                     fields: choices
                     entityKind: "take"
+                    onSaved: (field, target) => pane.offerFill(field, target)
                     entityId: pane.takeId
                 }
                 // The scan the take belongs to (LF-17); "no scan" is the empty value.
@@ -391,6 +412,7 @@ Item {
                     Layout.fillWidth: true
                     fields: numbers
                     entityKind: "take"
+                    onSaved: (field, target) => pane.offerFill(field, target)
                     entityId: pane.takeId
                     columns: 3
                     onSuggesting: (row, cell, focused) => pane.suggest(row, cell, focused)
@@ -399,6 +421,7 @@ Item {
                     Layout.fillWidth: true
                     fields: texts
                     entityKind: "take"
+                    onSaved: (field, target) => pane.offerFill(field, target)
                     entityId: pane.takeId
                     columns: 2
                     onSuggesting: (row, cell, focused) => pane.suggest(row, cell, focused)
@@ -491,5 +514,23 @@ Item {
             const s = pane.view.slate
             Vfx.setSlate(pane.view.id, s.picture, name, s.take)
         }
+    }
+
+    // "Auch in 2 folgende Takes eintragen?" after a gap was filled in (QA Q3-05).
+    KanteToast {
+        id: fillToast
+
+        property string field: ""
+        property string target: ""
+
+        parent: QQC2.Overlay.overlay
+        anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
+        anchors.bottom: parent ? parent.bottom : undefined
+        anchors.bottomMargin: KanteStyle.unit(16)
+        width: parent ? Math.min(implicitWidth, parent.width - 2 * KanteStyle.unit(16)) : implicitWidth
+        // As the undo toast: on set the hands are often busy.
+        life: 10000
+        actionText: Texts.t("ui.take.fill")
+        onActionTriggered: Vfx.fillFollowers(fillToast.target, fillToast.field)
     }
 }

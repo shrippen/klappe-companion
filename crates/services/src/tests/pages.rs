@@ -616,3 +616,28 @@ fn the_setup_proposal_follows_the_typed_picture() {
     assert_eq!(session.setup_proposal(day, "13").unwrap(), "1");
     assert!(session.setup_proposal(Uuid::new_v4(), "12").is_err());
 }
+
+/// QA Q3-05: FPS filled in on take 1 afterwards goes into takes 2 and 3, which copied the gap.
+#[test]
+fn a_value_filled_in_later_goes_into_the_takes_that_copied_the_gap() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, first) = with_take(&dir);
+    set(&mut session, EntityKind::Take, first, "fps", Json::Null);
+    let second = session.next_take(first).unwrap();
+    let third = session.next_take(second).unwrap();
+    set(&mut session, EntityKind::Take, first, "fps", json!(25));
+
+    assert_eq!(
+        session.gap_followers(first, "fps").unwrap(),
+        [second, third]
+    );
+    assert_eq!(session.fill_followers(first, "fps").unwrap(), 2);
+
+    let fps = |take| {
+        row(&session.take_view(take).unwrap().fields, "fps")
+            .value
+            .clone()
+    };
+    assert_eq!(fps(third), Some(json!(25.0)));
+    assert!(session.gap_followers(first, "fps").unwrap().is_empty());
+}

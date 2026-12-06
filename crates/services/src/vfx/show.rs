@@ -2,8 +2,8 @@
 
 use klappe_datenblatt::Value as CoreValue;
 use klappe_datenblatt::{
-    default_date, Date, EntityKind, Field, FieldId, Gap, GapKind, Kind, Label, Level, Slate, Stamp,
-    Target, Unit, Values,
+    default_date, Date, EntityKind, Field, FieldId, Gap, GapKind, Kind, Label, Level, Slate, Splat,
+    Stamp, Target, Unit, Values,
 };
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -36,6 +36,8 @@ pub(crate) const FIRST_DAY_KEY: &str = "ui.day.first";
 /// The catalogue's name of the shot row.
 pub(crate) const SHOT_LABEL_KEY: &str = "ui.shot";
 pub(crate) const SPLAT_LABEL_KEY: &str = "ui.take.splat";
+/// Between a splat's number and its room: "S1 · Küche".
+const ROOM_SEPARATOR: &str = " · ";
 pub(crate) const NO_SPLAT_KEY: &str = "ui.take.no_splat";
 /// The id of the splat row.
 const SPLAT_FIELD: &str = "splat";
@@ -450,7 +452,11 @@ impl Session {
             options: Vec::new(),
         });
         kind.options = std::iter::once(none)
-            .chain(splats.iter().map(|s| option(s.id.to_string(), s.label())))
+            .chain(
+                splats
+                    .iter()
+                    .map(|s| option(s.id.to_string(), splat_name(s))),
+            )
             .collect();
         let held = sheet
             .take_splat(take)
@@ -463,7 +469,8 @@ impl Session {
             kind,
             value: Some(Value::String(held)),
             default_date: None,
-            changed: false,
+            // A scan made since the take before is a change, not "unchanged" (QA Q2-05).
+            changed: sheet.splat_changed(take.id)?,
             gap: false,
             required: false,
             suggestions: Vec::new(),
@@ -726,4 +733,14 @@ fn unit_name(unit: Unit) -> String {
         .ok()
         .and_then(|v| v.as_str().map(str::to_string))
         .unwrap_or_default()
+}
+
+/// A splat as the take's choice names it: "S1 · Küche", or "S1" without a room (QA Q2-05).
+fn splat_name(splat: &Splat) -> String {
+    let room = splat.room.v.trim();
+    if room.is_empty() {
+        return splat.label();
+    }
+
+    format!("{}{ROOM_SEPARATOR}{room}", splat.label())
 }
