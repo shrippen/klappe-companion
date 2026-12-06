@@ -556,7 +556,7 @@ dependencies = [
 [[package]]
 name = "klappe-remote"
 version = "0.0.1"
-source = "git+https://github.com/shrippen/klappe.git?rev=ecf0cd2ea4d95b646f643cdc7ef65a34629f0365#ecf0cd2ea4d95b646f643cdc7ef65a34629f0365"
+source = "git+https://github.com/shrippen/klappe.git?rev=2dcc91de66caf45a8a0e5d72285f24d828199b41#2dcc91de66caf45a8a0e5d72285f24d828199b41"
 dependencies = [
  "base64",
  "percent-encoding",
