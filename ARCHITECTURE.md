@@ -23,15 +23,15 @@ template there too.
 | `app/qml/shell/` | What every module's pages share: `ShellPage` (base of every pushed page: Kante head, back button, colours, `push`), `PageCache`, `Reread` (reread on a change of data or language), dialogs, buttons, cards, bars, share actions, the about page. And the shell's own pages: projects (films), account, Klappe folder, trash, safety copy, import, settings (language, theme). Names no module. |
 | `app/qml/<module>/` | The pages of one module (`vfx/` first). Display and input only. |
 | `app/qml/Kante` | Copy of the Kante design system (`scripts/sync-kante.sh`); never edited here. |
-| `app/platform/` | What only the system can do, as `Companion.Platform` (one C++ class; Android parts in `#ifdef Q_OS_ANDROID` blocks through `QJniObject`): data and outbox folders, share, save to folder, pick a file to import, the trusted certificates as bytes (the system's; on Android `AndroidCAStore`'s system entries), the keystore (QtKeychain; on Android encrypted in `files/keystore.ini`, its key in the Android Keystore, the file left out of the system's backup); later the camera. Works on files and paths, knows no module. |
+| `app/platform/` | What only the system can do, as `Companion.Platform` (one C++ class; what differs on Android in `#ifdef Q_OS_ANDROID` blocks of the same file, through `QJniObject`): data and outbox folders, share, save to folder, pick a file to import, the trusted certificates as bytes (the system's; on Android `AndroidCAStore`'s system entries), secrets (the WebDAV password) in the system's keystore (QtKeychain: Android Keystore, Secret Service or KWallet, Windows, macOS; on Android encrypted in `files/keystore.ini`, its key in the Android Keystore, the file left out of the system's backup); later the camera. Works on files and paths, knows no module. |
 | `app/android/` | The Android package: manifest, Gradle file, resources (the FileProvider's `share_paths.xml`). No Java code. |
-| `crates/bridge/` | The QML objects (`Companion.Bridge`): `Shell` (what the shell owns, language, the revision pages reread on) and one per module (`Vfx`), a folder each (`src/shell/`, `src/vfx/`). Turns a QML call into one `services/` call and its answer into properties and lists. No rules, no files. `Texts.t(key)` and `Texts.number(n)` (`qml/Texts.qml`) follow the session's language. |
+| `crates/bridge/` | The QML objects (`Companion.Bridge`): `Shell` (what the shell owns, language, the revision pages reread on) and one per module (`Vfx`), a folder each (`src/shell/`, `src/vfx/`). Turns a QML call into one `services/` call and its answer into properties and lists. No rules, no files. Pages read texts and numbers with `Texts.t(key)` and `Texts.number(n)` (`qml/Texts.qml`), which follow the session's language. |
 | `crates/services/` | The session, the one door for every page: opens the data and a Klappe project, hands out data ready to show, saves each edit at once, exports, imports, syncs. Decides the language (the person's choice, else the device's, else German) and holds the one catalogue (`src/i18n/`, German and English). At its top what the shell owns: the project (a film: name, link, deleted, joined), account, link, sync flow, trash, safety copy, import; a folder per module (`src/vfx/`) with its data and its share of these (device file, deleted entries, part of a backup). |
-| Klappe's `klappe-datenblatt` | The VFX data sheet (Klappe's `crates/datenblatt/`, Git dependency), so Klappe reads the same data with the same rules; no window, files or system: data, field template, rules (carrying over to the next take and setup, what changed, completeness, open points, warnings), exports as bytes (`take.yaml`, `splat.yaml`, `datenblatt.json`, `takes.csv`, ZIP, later PDF), backup and merge, joined entries (`joined/`: stored apart, read as one, edits written back), older schema versions. |
+| Klappe's `klappe-datenblatt` | The VFX data sheet (Klappe's `crates/datenblatt/`, Git dependency), so Klappe reads the same data with the same rules; no window, files or system: data, the project's field template, rules (carrying over to the next take and setup, what changed, completeness, open points, warnings), exports as bytes (`take.yaml`, `splat.yaml`, `datenblatt.json`, `takes.csv`, ZIP, later PDF), backup and merge, joining entries of the same name (`joined/`: stored apart, read as one, edits written back), reading older schema versions. |
 | `crates/store/` | The app's files: named YAML documents in the data folder, written atomically; safety copies (`<data>/auto/`, flat, never shared); the outbox; each linked Klappe project as last fetched (`<data>/klappe/<id>/`, replaced only by a fetch that reads); links (`<data>/klappe.yaml`) and account (`<data>/konto.yaml`: address, user, certificate check). Links, copies and account never go into a backup or export. Knows no module. |
 | `crates/remote/` | WebDAV (list a folder, fetch, put, make a folder) with the account it is given, over HTTPS with the platform's certificates only (none a person or device manager installed, as on Android since 7; only a debug build can turn the check off, for a test server). Returns bytes; knows no module, touches no file. |
 | Klappe's `klappe-model`, `klappe-store` | Klappe's project data and the only door to a Klappe project folder (Git dependency, never copied). Read only (shots, scenes), from the copy in `<data>/klappe/`; Klappe's own files are never written (E-20). |
-| `app/tests/` | QML tests (`scripts/qml-tests.sh`, offscreen) against a double of `Companion.Bridge` and `Companion.Platform` (`app/tests/Companion/`, neutral values, no logic); its `Texts.qml` links the bridge's own, so texts are tested to follow the language. |
+| `app/tests/` | QML tests (Qt Quick Test, `scripts/qml-tests.sh`, offscreen) against a double of `Companion.Bridge` and `Companion.Platform` (QML singletons with neutral values in `app/tests/Companion/`, no logic); only its `Texts.qml` is a link to the bridge's own file, so texts are tested to follow the language. |
 | `scripts/` | Build and sync scripts; QA sessions in their own X server and sandbox (`qa-session.sh`, `qactl.py`; skill `qa-personas`). |
 
 ## Layers
@@ -67,14 +67,14 @@ template there too.
 - `services/` calls the blocks below side by side (module crates, `store/`, `remote/`, Klappe's
   crates) and carries data between them; they never call each other. Module crates depend
   neither on each other nor on Klappe's crates: what a module reads from a Klappe project (the
-  shots and scenes a setup belongs to) is in `services/<module>/klappe.rs`; its own data reaches
+  shots and scenes a setup can belong to) is in `services/<module>/klappe.rs`; its own data reaches
   Klappe only as its device file in `unterwegs/`.
 - Files: only `store/` touches the app's files, inside the two folders given at start; module
   crates touch none. Exception: `klappe-store` reads (never writes) the project copy in
   `<data>/klappe/<id>/`, the only block that understands it. The app's own data is YAML; JSON
   and CSV are only export and backup formats for other programs.
 - Network: only `remote/`, only to the account the person entered. On the server it writes only
-  this device's file, `unterwegs/<module>/<device>.yaml` of the linked project, and the folders
+  this device's file, `unterwegs/<module>/<device>.yaml` of the linked Klappe project, and the folders
   above it; Klappe's own files it only reads.
 - Secrets live only in the system's keystore, on every system: the platform keeps them, the
   page hands the password to the bridge at start, the session holds it in memory only. No file
@@ -83,24 +83,25 @@ template there too.
   outbox, the bridge returns the path, the page gives it to the platform to share or save.
   Import: the platform copies the chosen file into the outbox, the page gives its path to the
   bridge.
-- Sync (one session call, at start and by hand): `remote/` fetches the Klappe project and every
-  other device's file in `unterwegs/<module>/`, `store/` keeps the project copy, the module
-  crate merges the files into the own data, which is saved and put. Only the network calls run
-  beside the pages; merging and saving take turns with every edit, so no input is lost.
+- Sync (one session call, at start and by hand): `services/` has `remote/` fetch the Klappe
+  project and every other device's file in `unterwegs/<module>/`, has `store/` keep the project
+  copy, merges the other files into its own data with the module crate, saves, and has
+  `remote/` put its own file. Only the network calls run beside the pages; merging and saving
+  run on the session's state one after the other with every edit, so no input is lost.
   Recording never waits: offline the app works on and syncs later; an unreadable or newer
   Klappe project is named, the last copy stays in use.
 - Every accepted input is saved by the session at once; no layer above it has a save step.
-- Safety copy: when the session opens (once a day) and before an import replaces the data, a
-  backup into `<data>/auto/`; the newest 7 are kept. A project document that cannot be read is
-  skipped, kept and named on the home page; an import that brings that project first moves the
-  file into `auto/`.
+- Safety copy: when the session opens (once a day) and before an import replaces the data,
+  `services/` has `store/` write a backup into `<data>/auto/`; the newest 7 are kept. A project
+  document that cannot be read is skipped, kept and named on the home page; an import that
+  brings that project first moves the file into `auto/`.
 - The device id (in every mark and the device file's name) is made once per installation, in
   the data folder, in a file the system's backup and device transfer leave out (Android:
-  `dataExtractionRules`). Marks in a backup keep their devices' ids, but a restore never takes
-  over another device's id, so each phone writes its own file.
+  `dataExtractionRules` in `app/android/`). Marks in a backup keep their devices' ids, but a
+  restore never takes over another device's id, so each phone writes its own file.
 - JNI, intents and the Storage Access Framework exist only in `app/platform/` and
   `app/android/`. Rust has no JNI and no hand-written unsafe code.
-- Texts come only from the catalogue in `services/src/i18n` (German, English), never from code
+- Texts shown to the user come only from the catalogue in `services/src/i18n` (German, English), never from code
   or QML. Standard fields, choices and kinds are named once, by key, in the module crate; pages,
   PDF and the list of gaps look the key up. Their names are a data file of `klappe-datenblatt`
   (so Klappe shows the same), which the catalogue reads. A field the project adds carries the
