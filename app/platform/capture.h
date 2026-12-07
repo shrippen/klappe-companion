@@ -115,6 +115,9 @@ private:
     // Whom each capture in flight is for: back and another "Foto" may come before it is saved.
     QHash<int, QString> m_captureOwners;
     bool m_voiceWanted = false;
+    // Permission requests started, so an older request's late answer is ignored.
+    int m_voiceAsks = 0;
+    int m_cameraAsks = 0;
     QString m_voiceOwner;
     QString m_voiceAsked;
     bool m_wanted = false;

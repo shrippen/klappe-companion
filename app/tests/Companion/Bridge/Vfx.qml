@@ -138,7 +138,7 @@ QtObject {
         return "media-1"
     }
     // The last photo given to keepPhoto, [owner, file, meta]. As the real bridge, it answers with
-    // `photoKept(owner, id)` once `finishPhoto()` says the thread is done; `photoOk` false fails it.
+    // `photoKept(owner, file, id)` once `finishPhoto()` says the thread is done; `photoOk` false fails it.
     signal photoKept(string ownerId, string file, string id)
     property var photoGiven: []
     property bool photoOk: true
