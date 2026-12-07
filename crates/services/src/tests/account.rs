@@ -264,8 +264,12 @@ fn missing_folder_is_an_error() {
 
 #[test]
 fn nextcloud_login_refuses_a_plain_http_server() {
-    let error =
-        crate::NextcloudLogin::start("http://cloud.example", b"", crate::Check::Roots).unwrap_err();
+    let saved = crate::Account {
+        url: String::new(),
+        user: String::new(),
+        certificates: crate::account::Check::Roots,
+    };
+    let error = crate::NextcloudLogin::start("http://cloud.example", b"", &saved).unwrap_err();
 
     assert_eq!(error.key(), "ui.error.account_address");
 }

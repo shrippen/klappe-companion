@@ -193,8 +193,12 @@ fn trust(check: Check) -> Trust {
 impl NextcloudLogin {
     /// Asks `server` (`cloud.example`) to begin a login, trusting `roots_pem` (PEM) as
     /// `connect` does; `check` is the saved certificate check. Only HTTPS.
-    pub fn start(server: &str, roots_pem: &[u8], check: Check) -> Result<Self, ServiceError> {
-        Ok(Self(Login::start(server, roots_pem, trust(check))?))
+    pub fn start(server: &str, roots_pem: &[u8], saved: &Account) -> Result<Self, ServiceError> {
+        Ok(Self(Login::start(
+            server,
+            roots_pem,
+            trust(saved.certificates),
+        )?))
     }
 
     /// The page to open in the browser, always `https://`.

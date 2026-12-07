@@ -117,15 +117,12 @@ impl Shell {
         let Some(token) = begin() else {
             return;
         };
-        let check = session::with(|session| match session {
-            Some(session) => session
-                .account()
-                .map(|account| account.certificates)
-                .map_err(|e| e.key()),
+        let account = session::with(|session| match session {
+            Some(session) => session.account().map_err(|e| e.key()),
             None => Err(NOT_OPEN_KEY),
         });
-        let check = match check {
-            Ok(check) => check,
+        let account = match account {
+            Ok(account) => account,
             Err(key) => {
                 answered(&token);
                 self.as_mut().nextcloud_login_failed(QString::from(key));
@@ -137,7 +134,7 @@ impl Shell {
         let roots = certificates.to_string();
         let qt = self.qt_thread();
         thread::spawn(move || {
-            let login = match NextcloudLogin::start(&server, roots.as_bytes(), check) {
+            let login = match NextcloudLogin::start(&server, roots.as_bytes(), &account) {
                 Ok(login) => login,
                 Err(e) => {
                     eprintln!("nextcloud login failed to start: {e}");
