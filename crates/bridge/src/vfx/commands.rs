@@ -72,19 +72,6 @@ impl Vfx {
         })
     }
 
-    /// Makes the photo `file` in the outbox ready (size, upright, EXIF); `meta` is the JSON of
-    /// what the platform knows: `make`, `model`, `lat`, `lon`.
-    pub(super) fn prepare_photo(self: Pin<&mut Self>, file: &QString, meta: &QString) -> bool {
-        // Only a file of the outbox changes, no data: the pages need not read again.
-        let done = self.attempt(Call::Command, |s| {
-            let meta = serde_json::from_str(&meta.to_string())?;
-
-            Ok(s.prepare_photo(&file.to_string(), &meta)?)
-        });
-
-        done.is_some()
-    }
-
     pub(super) fn remove_media(self: Pin<&mut Self>, id: &QString) -> bool {
         self.alter(|s| Ok(s.remove_media(uuid(id)?)?))
     }

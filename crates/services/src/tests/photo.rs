@@ -214,3 +214,22 @@ fn a_prepared_photo_is_attached_whole() {
     let kept = std::fs::read(dir.path().join(format!("data/medien/{id}.jpg"))).unwrap();
     assert_eq!(size(&kept), (2048, 1365));
 }
+
+#[test]
+fn a_photo_job_runs_on_another_thread_while_the_session_goes_on() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, take) = with_take(&dir);
+    std::fs::write(dir.path().join("out/p.jpg"), jpeg(3000, 2000, None)).unwrap();
+
+    let job = session.photo_job("p.jpg", meta(json!({})));
+    let worker = std::thread::spawn(move || job.run());
+    // The session takes input meanwhile.
+    set(&mut session, "take", take, "iso", json!(800));
+    worker.join().unwrap().unwrap();
+
+    let id = session
+        .attach_media(take, MediaKind::Photo, "p.jpg")
+        .unwrap();
+    let kept = std::fs::read(dir.path().join(format!("data/medien/{id}.jpg"))).unwrap();
+    assert_eq!(size(&kept), (2048, 1365));
+}

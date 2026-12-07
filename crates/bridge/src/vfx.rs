@@ -6,6 +6,7 @@
 mod commands;
 mod join;
 mod klappe;
+mod photo;
 mod report;
 mod transfer;
 mod trash;
@@ -27,6 +28,9 @@ pub(crate) mod qobject {
         type QString = cxx_qt_lib::QString;
     }
 
+    // A photo is made ready on a thread (`vfx/photo.rs`); its answer comes back to the Qt thread.
+    impl cxx_qt::Threading for Vfx {}
+
     extern "RustQt" {
         #[qobject]
         #[qml_element]
@@ -47,6 +51,12 @@ pub(crate) mod qobject {
         /// one twice in a row (the property `error` then does not change).
         #[qsignal]
         fn failed(self: Pin<&mut Vfx>, key: QString);
+
+        /// A photo from `keepPhoto` is done: the id of its medium, empty when it failed (then
+        /// `failed` came too).
+        #[qsignal]
+        #[cxx_name = "photoKept"]
+        fn photo_kept(self: Pin<&mut Vfx>, owner_id: QString, id: QString);
 
         /// Something was deleted and can be taken back: what `Shell.restore` takes. The page shows
         /// "Rückgängig" for a few seconds.
@@ -204,10 +214,12 @@ pub(crate) mod qobject {
             kind: &QString,
             file: &QString,
         ) -> QString;
-        /// Resizes the outbox photo and writes its EXIF; `meta` is JSON (make, model, lat, lon).
+        /// Makes the outbox photo ready (size, upright, EXIF) on a thread and attaches it to the
+        /// take or splat `owner_id`; `photoKept` brings the answer. `meta` is JSON (make, model,
+        /// lat, lon).
         #[qinvokable]
-        #[cxx_name = "preparePhoto"]
-        fn prepare_photo(self: Pin<&mut Vfx>, file: &QString, meta: &QString) -> bool;
+        #[cxx_name = "keepPhoto"]
+        fn keep_photo(self: Pin<&mut Vfx>, owner_id: &QString, file: &QString, meta: &QString);
         #[qinvokable]
         #[cxx_name = "removeMedia"]
         fn remove_media(self: Pin<&mut Vfx>, id: &QString) -> bool;

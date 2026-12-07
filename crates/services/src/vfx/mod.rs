@@ -40,7 +40,7 @@ pub(crate) use parse::import_mode;
 #[cfg(test)]
 pub(crate) use parse::{entity_kind, field_kind, level};
 pub use parse::{media_kind, trash_kind};
-pub use photo::PhotoMeta;
+pub use photo::{PhotoJob, PhotoMeta};
 pub(crate) use sheets::Sheets;
 #[cfg(test)]
 pub(crate) use show::{NO_SPLAT_KEY, ONLY_WITH_KEY, SHOT_LABEL_KEY, SLATE_KEY, SPLAT_LABEL_KEY};

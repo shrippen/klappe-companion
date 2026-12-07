@@ -15,13 +15,14 @@ use serde::Deserialize;
 use super::exif::{self, Exif, Fix};
 use crate::error::ServiceError;
 use crate::session::Session;
+use companion_store::Store;
 
 /// The long side of a kept photo, in pixels.
 pub(crate) const PHOTO_LONG_SIDE: u32 = 2048;
 const JPEG_QUALITY: u8 = 85;
 
 /// What the platform knows about a photo: the device and, if it has one, a position.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Default, Clone, Deserialize)]
 pub struct PhotoMeta {
     make: Option<String>,
     model: Option<String>,
@@ -72,11 +73,36 @@ pub(crate) fn prepare(bytes: &[u8], exif: &Exif) -> Result<Vec<u8>, ServiceError
     Ok(out)
 }
 
+/// The work of making a photo ready, with everything it needs, so it can run on a thread of its
+/// own (about a second on a phone for 12 MP) while the session goes on with the input.
+#[derive(Debug)]
+pub struct PhotoJob {
+    store: Store,
+    file: String,
+    date_time: String,
+    meta: PhotoMeta,
+}
+
+impl PhotoJob {
+    /// Reads the outbox file, makes it ready and writes it back under the same name, so
+    /// `attach_media` takes it as it is.
+    pub fn run(self) -> Result<(), ServiceError> {
+        let bytes = self.store.read_outbox(&self.file)?;
+        let exif = Exif {
+            make: self.meta.make.as_deref(),
+            model: self.meta.model.as_deref(),
+            date_time: &self.date_time,
+            fix: self.meta.fix(),
+        };
+        let ready = prepare(&bytes, &exif)?;
+
+        Ok(self.store.replace_outbox(&self.file, &ready)?)
+    }
+}
+
 impl Session {
-    /// Makes the photo `outbox_file` ready: resized, upright, with EXIF; written back into the
-    /// outbox under the same name, so `attach_media` takes it as it is.
-    pub fn prepare_photo(&self, outbox_file: &str, meta: &PhotoMeta) -> Result<(), ServiceError> {
-        let bytes = self.store().read_outbox(outbox_file)?;
+    /// The job that makes the photo `outbox_file` ready: resized, upright, with EXIF.
+    pub fn photo_job(&self, outbox_file: &str, meta: PhotoMeta) -> PhotoJob {
         let at = self.now().local();
         let date_time = format!(
             "{:04}:{:02}:{:02} {:02}:{:02}:{:02}",
@@ -88,14 +114,16 @@ impl Session {
             at.second()
         );
 
-        let exif = Exif {
-            make: meta.make.as_deref(),
-            model: meta.model.as_deref(),
-            date_time: &date_time,
-            fix: meta.fix(),
-        };
-        let ready = prepare(&bytes, &exif)?;
+        PhotoJob {
+            store: self.store().clone(),
+            file: outbox_file.to_string(),
+            date_time,
+            meta,
+        }
+    }
 
-        Ok(self.store().replace_outbox(outbox_file, &ready)?)
+    /// `photo_job` run at once.
+    pub fn prepare_photo(&self, outbox_file: &str, meta: &PhotoMeta) -> Result<(), ServiceError> {
+        self.photo_job(outbox_file, meta.clone()).run()
     }
 }
