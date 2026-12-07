@@ -12,12 +12,17 @@ TestCase {
     when: windowShown
 
     property var win: null
+    // The links the page asked to open.
+    property var opened: []
 
     function init() {
         Platform.secrets = {}
         Shell.account = { url: "", user: "", certificates: "roots" }
         Shell.debugBuild = false
         Shell.checkedPassword = ""
+        Shell.loginServer = ""
+        Shell.loginCertificates = ""
+        Shell.loginsCancelled = 0
         Shell.klappeFolder = ""
         Shell.linkRefused = false
         Shell.syncing = false
@@ -383,11 +388,170 @@ TestCase {
         compare(page.report, null)
     }
 
+    // The child of `item` named `name`.
+    function named(item, name) {
+        for (let i = 0; i < item.children.length; i++) {
+            if (item.children[i].objectName === name) {
+                return item.children[i]
+            }
+            const found = named(item.children[i], name)
+            if (found) {
+                return found
+            }
+        }
+        return null
+    }
+
+    function serverField(page) {
+        return named(page, "nextcloudServer")
+    }
+
+    // A login in progress: the page waits and holds the replaceable opener's calls.
+    function startLogin(page) {
+        opened = []
+        page.openLink = url => { opened.push(url) }
+        serverField(page).text = " cloud.example "
+        page.startNextcloud()
+    }
+
+    function test_nextcloud_login_waits_and_opens_the_https_page() {
+        const page = openPage()
+        startLogin(page)
+
+        compare(page.nextcloud, "waiting")
+        compare(Shell.loginServer, "cloud.example")
+        compare(Shell.loginCertificates, "PEM")
+        verify(page.busy, "no check or second login meanwhile")
+
+        Shell.nextcloudLoginPage("https://cloud.example/login/flow/abc")
+
+        compare(page.nextcloudLink, "https://cloud.example/login/flow/abc")
+        compare(opened, ["https://cloud.example/login/flow/abc"])
+    }
+
+    function test_nextcloud_login_never_opens_another_scheme() {
+        const page = openPage()
+        startLogin(page)
+
+        Shell.nextcloudLoginPage("file:///etc/passwd")
+        Shell.nextcloudLoginPage("javascript:alert(1)")
+        Shell.nextcloudLoginPage("http://cloud.example/login")
+
+        compare(opened, [])
+    }
+
+    function test_nextcloud_grant_goes_to_the_keystore_and_is_checked_once() {
+        const page = openPage()
+        startLogin(page)
+
+        Shell.nextcloudLoginGranted("https://cloud.example/remote.php/dav/files/anna/", "anna",
+                                    "app-pass-word")
+        compare(Shell.account.url, "https://cloud.example/remote.php/dav/files/anna/")
+
+        compare(Platform.secrets["webdav anna https://cloud.example/remote.php/dav/files/anna/"],
+                "app-pass-word")
+        compare(Shell.checkedPassword, "app-pass-word")
+        compare(page.result, "ok")
+        compare(page.nextcloud, "ok")
+        compare(page.typed, "", "the page forgets the password")
+        const fields = []
+        collect(page, fields)
+        compare(fields[0].text, "https://cloud.example/remote.php/dav/files/anna/")
+        compare(fields[1].text, "anna")
+        compare(fields[2].text, "", "the password field stays empty")
+    }
+
+    function test_nextcloud_grant_after_a_cancel_is_ignored() {
+        const page = openPage()
+        startLogin(page)
+
+        page.cancelNextcloud()
+        Shell.nextcloudLoginGranted("https://cloud.example/dav/", "anna", "app-pass-word")
+
+        compare(Platform.secrets, {})
+        compare(Shell.checkedPassword, "")
+        compare(page.nextcloud, "")
+    }
+
+    function test_leaving_the_page_while_waiting_cancels_the_login() {
+        const page = openPage()
+        startLogin(page)
+
+        win.pageStack.pop()
+
+        tryCompare(Shell, "loginsCancelled", 1, 2000)
+    }
+
+    function test_leaving_the_page_without_a_login_cancels_nothing() {
+        const page = openPage()
+
+        win.pageStack.pop()
+        wait(100)
+
+        compare(Shell.loginsCancelled, 0)
+    }
+
+    function test_a_grant_without_a_page_saves_nothing() {
+        const page = openPage()
+        startLogin(page)
+        win.pageStack.pop()
+        tryCompare(Shell, "loginsCancelled", 1, 2000)
+
+        Shell.nextcloudLoginGranted("https://cloud.example/dav/", "anna", "app-pass-word")
+
+        compare(Shell.account.url, "", "the account stays as it was")
+        compare(Platform.secrets, {})
+    }
+
+    function test_a_refused_address_in_a_grant_is_shown_and_keeps_the_account() {
+        const page = openPage()
+        startLogin(page)
+
+        Shell.nextcloudLoginGranted("http://cloud.example/dav/", "anna", "app-pass-word")
+
+        compare(page.nextcloud, "ui.error.account_address")
+        compare(Platform.secrets, {})
+        compare(Shell.checkedPassword, "")
+    }
+
+    function test_cancel_calls_the_bridge() {
+        const page = openPage()
+        startLogin(page)
+
+        page.cancelNextcloud()
+
+        compare(Shell.loginsCancelled, 1)
+        compare(page.nextcloud, "")
+        verify(!page.busy)
+    }
+
+    function test_failed_nextcloud_login_names_its_text() {
+        const page = openPage()
+        startLogin(page)
+
+        Shell.nextcloudLoginFailed("ui.error.network")
+
+        compare(page.nextcloud, "ui.error.network")
+        verify(!page.busy)
+    }
+
+    function test_second_nextcloud_login_waits_for_the_first() {
+        const page = openPage()
+        startLogin(page)
+        Shell.loginServer = ""
+
+        page.startNextcloud()
+
+        compare(Shell.loginServer, "", "one login at a time")
+    }
+
     // The text fields below `item`, in the order shown.
     function collect(item, out) {
         for (let i = 0; i < item.children.length; i++) {
             const child = item.children[i]
-            if (child.echoMode !== undefined && child.placeholderText !== undefined) {
+            // The fields of the Nextcloud card come first and are found by name.
+            if (child.echoMode !== undefined && child.placeholderText !== undefined
+                && !child.objectName.startsWith("nextcloud")) {
                 out.push(child)
             }
             collect(child, out)

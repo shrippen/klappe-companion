@@ -179,7 +179,8 @@ TestCase {
     function collect(item, out) {
         for (let i = 0; i < item.children.length; i++) {
             const child = item.children[i]
-            if (child.echoMode !== undefined && child.placeholderText !== undefined) {
+            if (child.echoMode !== undefined && child.placeholderText !== undefined
+                && !child.objectName.startsWith("nextcloud")) {
                 out.push(child)
             }
             collect(child, out)

@@ -9,6 +9,7 @@
 mod account;
 mod copy;
 mod klappe;
+mod login;
 mod prefs;
 mod project;
 mod report;
@@ -161,6 +162,35 @@ pub(crate) mod qobject {
         #[qsignal]
         #[cxx_name = "foldersListed"]
         fn folders_listed(self: Pin<&mut Shell>, answer: QString);
+
+        /// Begins Nextcloud's browser login at `server` (`cloud.example`) beside the pages,
+        /// with the platform's certificates (PEM). Ignored while a login runs.
+        #[qinvokable]
+        #[cxx_name = "startNextcloudLogin"]
+        fn start_nextcloud_login(self: Pin<&mut Shell>, server: &QString, certificates: &QString);
+        /// Stops waiting for the login; its answer, if one comes, is dropped.
+        #[qinvokable]
+        #[cxx_name = "cancelNextcloudLogin"]
+        fn cancel_nextcloud_login(self: Pin<&mut Shell>);
+
+        /// The page the person confirms the access on, always `https://`.
+        #[qsignal]
+        #[cxx_name = "nextcloudLoginPage"]
+        fn nextcloud_login_page(self: Pin<&mut Shell>, url: QString);
+        /// Access was granted: the page that takes it saves address and user (`setAccount`),
+        /// puts the app password in the keystore and forgets it. Nothing is saved before.
+        #[qsignal]
+        #[cxx_name = "nextcloudLoginGranted"]
+        fn nextcloud_login_granted(
+            self: Pin<&mut Shell>,
+            url: QString,
+            user: QString,
+            password: QString,
+        );
+        /// The login ended without a grant: the key of the failure's text.
+        #[qsignal]
+        #[cxx_name = "nextcloudLoginFailed"]
+        fn nextcloud_login_failed(self: Pin<&mut Shell>, key: QString);
 
         // The link to a Klappe project and the sync with it (E-19 to E-23).
         #[qinvokable]

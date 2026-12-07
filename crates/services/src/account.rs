@@ -8,7 +8,9 @@
 //!                                    (konto.yaml)        (runs beside the pages)
 //! ```
 
-use klappe_remote::{Client, Entry, EntryKind, RemoteError, Trust};
+use std::fmt;
+
+use klappe_remote::{Client, Entry, EntryKind, Login, RemoteError, Trust};
 use serde::{Deserialize, Serialize};
 
 use crate::error::ServiceError;
@@ -71,6 +73,30 @@ pub struct FolderEntry {
 #[derive(Debug)]
 pub struct Connection {
     client: Client,
+}
+
+/// A Nextcloud login begun on the server, waiting for the person in the browser. It holds no
+/// session, so it can poll on another thread.
+#[derive(Debug)]
+pub struct NextcloudLogin(Login);
+
+/// What the person granted in the browser: address and user for the session, the app
+/// password for the keystore.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Granted {
+    pub url: String,
+    pub user: String,
+    pub password: String,
+}
+
+/// Never prints the password, so no log or error message can carry it.
+impl fmt::Debug for Granted {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Granted")
+            .field("url", &self.url)
+            .field("user", &self.user)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Session {
@@ -162,6 +188,36 @@ fn trust(check: Check) -> Trust {
     }
 
     Trust::Roots
+}
+
+impl NextcloudLogin {
+    /// Asks `server` (`cloud.example`) to begin a login, trusting `roots_pem` (PEM) as
+    /// `connect` does; `saved` is the saved account, whose certificate check counts. Only HTTPS.
+    pub fn start(server: &str, roots_pem: &[u8], saved: &Account) -> Result<Self, ServiceError> {
+        Ok(Self(Login::start(
+            server,
+            roots_pem,
+            trust(saved.certificates),
+        )?))
+    }
+
+    /// The page to open in the browser, always `https://`.
+    pub fn browser_url(&self) -> &str {
+        self.0.browser_url()
+    }
+
+    /// The grant once the person has given access; `None` until then.
+    pub fn poll(&self) -> Result<Option<Granted>, ServiceError> {
+        let Some(account) = self.0.poll()? else {
+            return Ok(None);
+        };
+
+        Ok(Some(Granted {
+            url: account.url,
+            user: account.user,
+            password: account.password,
+        }))
+    }
 }
 
 impl Connection {
