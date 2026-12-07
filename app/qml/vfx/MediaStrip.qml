@@ -7,6 +7,7 @@ import Kante
 import Companion.Bridge
 import Companion.Platform
 import "../shell/data.js" as Data
+import "media.js" as Media
 import "../shell"
 
 // The photos and voice notes of a take or splat (LF-79): "Foto" (and "Sprachnotiz" on a take)
@@ -32,17 +33,24 @@ ColumnLayout {
     property bool voice: false
     // The strip has started a voice note and waits for its end (to tell a failure).
     property bool voiceAsked: false
+    // The take or splat it was asked for.
+    property string askedFor: ""
     property string note: ""
 
     // The toast that takes a delete back.
     readonly property alias undo: undoToast
     readonly property bool canVoice: strip.voice && Capture.canCapture
     // The running recording is for the take or splat shown here, not for another.
-    readonly property bool recordingHere: strip.canVoice && Capture.recording && Capture.voiceOwner === strip.owner
+    readonly property bool recordingHere: strip.canVoice && Capture.recording && Capture.voiceOwner === strip.ownerKey
     readonly property bool recordingElsewhere: Capture.recording && !strip.recordingHere
-    readonly property string kindPhoto: "photo"
-    readonly property string kindVoice: "voice"
-    readonly property var mimes: ({ "photo": "image/jpeg", "voice": "audio/mp4" })
+    // What Capture is given and gives back: the module's name with the id (media.js).
+    readonly property string ownerKey: Media.ownerKey(strip.owner)
+    readonly property var mimes: {
+        const mimes = {}
+        mimes[Media.PHOTO] = "image/jpeg"
+        mimes[Media.VOICE] = "audio/mp4"
+        return mimes
+    }
     readonly property int secondsPerMinute: 60
 
     spacing: KanteStyle.unit(4)
@@ -55,27 +63,38 @@ ColumnLayout {
         }
         // Asked here, not in the page: Qt refuses a permission request made while a page is made
         // if an accessibility service is on.
-        Capture.openCamera(strip.owner)
+        Capture.openCamera(strip.ownerKey)
         strip.Kirigami.PageStack.push(Qt.resolvedUrl("CameraPage.qml"), { owner: strip.owner })
     }
 
     function startVoice() {
         strip.note = ""
         strip.voiceAsked = true
-        Capture.startVoice(strip.owner)
+        strip.askedFor = strip.owner
+        Capture.startVoice(strip.ownerKey)
     }
 
-    // Another take or splat is shown, or the page goes: the note ends here; the keeper attaches
-    // it to the one it began on.
+    // The note ends here, or a start still waiting for the permission is cancelled; the keeper
+    // attaches a note that was running to the one it began on.
+    function endNote() {
+        if (!strip.voiceAsked) {
+            return
+        }
+        strip.voiceAsked = false
+        Capture.stopVoice()
+    }
+
+    // Another take or splat is shown.
     onOwnerChanged: {
-        if (strip.voiceAsked && Capture.recording && Capture.voiceOwner !== strip.owner) {
-            Capture.stopVoice()
+        if (strip.askedFor !== strip.owner) {
+            strip.endNote()
         }
     }
+
     // Another tab shows.
     onVisibleChanged: {
-        if (!strip.visible && strip.recordingHere) {
-            Capture.stopVoice()
+        if (!strip.visible) {
+            strip.endNote()
         }
     }
 
@@ -86,18 +105,14 @@ ColumnLayout {
 
         function onPageRemoved(page) {
             for (let up = strip; up; up = up.parent) {
-                if (up === page && strip.recordingHere) {
-                    Capture.stopVoice()
+                if (up === page) {
+                    strip.endNote()
                     return
                 }
             }
         }
     }
-    Component.onDestruction: {
-        if (strip.recordingHere) {
-            Capture.stopVoice()
-        }
-    }
+    Component.onDestruction: strip.endNote()
 
     function clock(seconds) {
         const rest = seconds % strip.secondsPerMinute
@@ -105,7 +120,7 @@ ColumnLayout {
     }
 
     function chipText(item) {
-        const key = item.kind === strip.kindVoice ? "ui.media.chip_voice" : "ui.media.chip_photo"
+        const key = item.kind === Media.VOICE ? "ui.media.chip_voice" : "ui.media.chip_photo"
         const text = Data.fill(Texts.t(key), [Data.clock(item.time)])
         return item.file === null ? text + " (" + Texts.t("ui.media.missing") + ")" : text
     }
@@ -124,7 +139,7 @@ ColumnLayout {
             return
         }
         undoToast.media = item.id
-        const kind = item.kind === strip.kindVoice ? "ui.media.voice" : "ui.media.photo"
+        const kind = item.kind === Media.VOICE ? "ui.media.voice" : "ui.media.photo"
         undoToast.text = Data.fill(Texts.t("ui.media.deleted"), [Texts.t(kind)])
         undoToast.show()
     }
@@ -148,7 +163,11 @@ ColumnLayout {
         target: Capture
         enabled: strip.canVoice
 
-        function onVoiceTaken() { strip.voiceAsked = false }
+        function onVoiceTaken(file, owner) {
+            if (owner === strip.ownerKey) {
+                strip.voiceAsked = false
+            }
+        }
         function onFailed(key) {
             if (strip.voiceAsked) {
                 strip.voiceAsked = false

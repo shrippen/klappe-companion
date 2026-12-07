@@ -45,7 +45,7 @@ fn prepared(dir: &TempDir, bytes: &[u8], meta: &PhotoMeta) -> Vec<u8> {
     let session = open(dir);
     std::fs::create_dir_all(dir.path().join("out")).unwrap();
     std::fs::write(dir.path().join("out/p.jpg"), bytes).unwrap();
-    session.prepare_photo("p.jpg", meta).unwrap();
+    session.photo_job("p.jpg", meta.clone()).run().unwrap();
 
     std::fs::read(dir.path().join("out/p.jpg")).unwrap()
 }
@@ -190,7 +190,8 @@ fn something_else_than_a_jpeg_is_refused_and_left_alone() {
     std::fs::write(dir.path().join("out/p.jpg"), b"not a picture").unwrap();
 
     let err = session
-        .prepare_photo("p.jpg", &meta(json!({})))
+        .photo_job("p.jpg", meta(json!({})))
+        .run()
         .unwrap_err();
 
     assert_eq!(err.key(), "ui.error.photo");
@@ -206,7 +207,7 @@ fn a_prepared_photo_is_attached_whole() {
     let (mut session, _, take) = with_take(&dir);
     std::fs::write(dir.path().join("out/p.jpg"), jpeg(3000, 2000, None)).unwrap();
 
-    session.prepare_photo("p.jpg", &meta(json!({}))).unwrap();
+    session.photo_job("p.jpg", meta(json!({}))).run().unwrap();
     let id = session
         .attach_media(take, MediaKind::Photo, "p.jpg")
         .unwrap();

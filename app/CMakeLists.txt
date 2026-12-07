@@ -96,6 +96,7 @@ qt_add_qml_module(companion
         qml/vfx/LensListPage.qml
         qml/vfx/LensList.qml
         qml/vfx/LensPage.qml
+        qml/vfx/media.js
         qml/vfx/MediaKeeper.qml
         qml/vfx/MediaStrip.qml
         qml/vfx/NewSetupSheet.qml

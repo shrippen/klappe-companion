@@ -22,15 +22,26 @@ QtObject {
     // What the pages asked for, in order.
     property var calls: []
 
-    signal photoTaken(string file, string meta, string owner)
+    signal photoTaken(string file, string meta, string owner, int request)
     signal voiceTaken(string file, string owner)
     signal failed(string key)
 
     function openCamera(owner) { capture.calls = capture.calls.concat(["openCamera:" + owner]) }
     function closeCamera() { capture.calls = capture.calls.concat(["closeCamera"]) }
-    function takePhoto() { capture.calls = capture.calls.concat(["takePhoto"]) }
+    // The number the platform gives each capture.
+    property int requests: 0
+    function takePhoto() {
+        capture.calls = capture.calls.concat(["takePhoto"])
+        capture.requests++
+        return capture.requests
+    }
+    // True: the permission is still being asked, the recording has not begun.
+    property bool starting: false
     function startVoice(owner) {
         capture.calls = capture.calls.concat(["startVoice:" + owner])
+        if (capture.starting) {
+            return
+        }
         capture.voiceOwner = owner
         capture.recording = true
     }

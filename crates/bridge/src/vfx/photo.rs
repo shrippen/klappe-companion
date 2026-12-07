@@ -2,7 +2,7 @@
 //! takes about a second on a phone, which the pages must not wait for.
 //!
 //! ```text
-//! keepPhoto ─Qt─▶ photo_job ─thread─▶ run ─Qt─▶ attach_media ─▶ photoKept(owner, id)
+//! keepPhoto ─Qt─▶ photo_job ─thread─▶ run ─Qt─▶ attach_media ─▶ photoKept(owner, file, id)
 //! ```
 
 use core::pin::Pin;
@@ -23,6 +23,7 @@ impl Vfx {
         file: &QString,
         meta: &QString,
     ) {
+        let file_id = file.clone();
         let (owner, file) = (owner_id.to_string(), file.to_string());
         let job = self.as_mut().attempt(Call::Command, |s| {
             let meta: PhotoMeta = serde_json::from_str(&meta.to_string())?;
@@ -30,7 +31,7 @@ impl Vfx {
             Ok(s.photo_job(&file, meta))
         });
         let Some(job) = job else {
-            self.photo_kept(owner_id.clone(), QString::default());
+            self.photo_kept(owner_id.clone(), file_id, QString::default());
             return;
         };
 
@@ -54,6 +55,10 @@ impl Vfx {
 
             Ok(s.attach_media(Uuid::parse_str(&owner)?, MediaKind::Photo, &file)?)
         });
-        self.photo_kept(QString::from(owner.as_str()), kept);
+        self.photo_kept(
+            QString::from(owner.as_str()),
+            QString::from(file.as_str()),
+            kept,
+        );
     }
 }

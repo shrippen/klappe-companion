@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QHash>
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
@@ -69,17 +70,21 @@ public:
     Q_INVOKABLE void openCamera(const QString &owner);
     Q_INVOKABLE void closeCamera();
 
-    // Takes the photo into the outbox; answers with photoTaken.
-    Q_INVOKABLE void takePhoto();
+    // Takes the photo into the outbox, for the owner given to openCamera() now; answers with
+    // photoTaken.
+    // The number of the capture: photoTaken brings it back, so a page knows its own photo.
+    Q_INVOKABLE int takePhoto();
 
     // Records a voice note into the outbox until stopVoice() or two minutes; answers with
-    // voiceTaken, with `owner` (opaque) as given, also when the page that asked is gone.
+    // voiceTaken, with `owner` (opaque) as given, also when the page that asked is gone. One at a
+    // time: a start while one is asked for or running is ignored; stopVoice() also cancels a
+    // start that still waits for the permission.
     Q_INVOKABLE void startVoice(const QString &owner);
     Q_INVOKABLE void stopVoice();
 
 Q_SIGNALS:
     // `meta` is JSON for the bridge: make, model and, with a fix, lat and lon.
-    void photoTaken(const QString &file, const QString &meta, const QString &owner);
+    void photoTaken(const QString &file, const QString &meta, const QString &owner, int request);
     void voiceTaken(const QString &file, const QString &owner);
     // A catalogue key of the text to show.
     void failed(const QString &key);
@@ -107,6 +112,9 @@ private:
     QString m_voiceFile;
     QString m_error;
     QString m_photoOwner;
+    // Whom each capture in flight is for: back and another "Foto" may come before it is saved.
+    QHash<int, QString> m_captureOwners;
+    bool m_voiceWanted = false;
     QString m_voiceOwner;
     QString m_voiceAsked;
     bool m_wanted = false;

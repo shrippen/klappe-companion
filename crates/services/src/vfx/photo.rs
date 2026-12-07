@@ -121,9 +121,4 @@ impl Session {
             meta,
         }
     }
-
-    /// `photo_job` run at once.
-    pub fn prepare_photo(&self, outbox_file: &str, meta: &PhotoMeta) -> Result<(), ServiceError> {
-        self.photo_job(outbox_file, meta.clone()).run()
-    }
 }

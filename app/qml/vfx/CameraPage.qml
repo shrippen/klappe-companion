@@ -20,6 +20,10 @@ ShellPage {
     property string owner: ""
     // The shutter was pressed and the photo is being made ready (on a thread); no second one meanwhile.
     property bool busy: false
+    // The capture this page asked for, and its file once the platform has written it: only its
+    // own photo closes the page (another capture may still be on its way).
+    property int request: -1
+    property string file: ""
     readonly property string note: Capture.error !== "" ? Texts.t(Capture.error) : ""
 
     folder: "vfx/"
@@ -42,8 +46,8 @@ ShellPage {
     Connections {
         target: Vfx
 
-        function onPhotoKept(owner, id) {
-            if (owner !== page.owner) {
+        function onPhotoKept(owner, file, id) {
+            if (page.file === "" || file !== page.file) {
                 return
             }
             page.busy = false
@@ -55,6 +59,11 @@ ShellPage {
     Connections {
         target: Capture
 
+        function onPhotoTaken(file, meta, owner, request) {
+            if (request === page.request) {
+                page.file = file
+            }
+        }
         function onFailed(key) { page.busy = false }
     }
 
@@ -104,7 +113,8 @@ ShellPage {
             text: Texts.t("ui.capture.shutter")
             onClicked: {
                 page.busy = true
-                Capture.takePhoto()
+                page.file = ""
+                page.request = Capture.takePhoto()
             }
         }
     }

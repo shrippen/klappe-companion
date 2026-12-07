@@ -52,11 +52,11 @@ pub(crate) mod qobject {
         #[qsignal]
         fn failed(self: Pin<&mut Vfx>, key: QString);
 
-        /// A photo from `keepPhoto` is done: the id of its medium, empty when it failed (then
+        /// A photo from `keepPhoto` is done: its outbox `file` and the id of its medium, empty when it failed (then
         /// `failed` came too).
         #[qsignal]
         #[cxx_name = "photoKept"]
-        fn photo_kept(self: Pin<&mut Vfx>, owner_id: QString, id: QString);
+        fn photo_kept(self: Pin<&mut Vfx>, owner_id: QString, file: QString, id: QString);
 
         /// Something was deleted and can be taken back: what `Shell.restore` takes. The page shows
         /// "Rückgängig" for a few seconds.

@@ -34,6 +34,7 @@ constexpr int kVoiceBitRate = 48000;       // AAC mono: speech, about 350 kB a m
 constexpr int kVoiceSampleRate = 22050;
 constexpr int kVoiceChannels = 1;
 constexpr int kSecond = 1000;
+constexpr int kNoRequest = -1;
 constexpr int kPermissionDelayMs = 500;
 constexpr int kPermissionTries = 5;
 constexpr auto kPhotoStem = "photo";
@@ -283,13 +284,14 @@ void Capture::startCamera()
             m_ready = m_camera->isActive();
             Q_EMIT cameraReadyChanged();
         });
-        connect(m_image.get(), &QImageCapture::errorOccurred, this, [this] {
+        connect(m_image.get(), &QImageCapture::errorOccurred, this, [this](int id) {
+            m_captureOwners.remove(id);
             m_capturing = false;
             cameraFailed(kKeyCameraFailed);
             finishClose();
         });
         connect(m_image.get(), &QImageCapture::imageSaved, this,
-                [this](int, const QString &path) {
+                [this](int id, const QString &path) {
                     QJsonObject meta = m_meta;
 #ifdef Q_OS_ANDROID
                     addFix(meta);
@@ -297,7 +299,7 @@ void Capture::startCamera()
                     m_capturing = false;
                     Q_EMIT photoTaken(QFileInfo(path).fileName(),
                                       QString::fromUtf8(QJsonDocument(meta).toJson(QJsonDocument::Compact)),
-                                      m_photoOwner);
+                                      m_captureOwners.take(id), id);
                     finishClose();
                 });
     }
@@ -325,24 +327,32 @@ void Capture::finishClose()
     }
 }
 
-void Capture::takePhoto()
+int Capture::takePhoto()
 {
     if (!m_image || !m_ready) {
-        return;
+        return kNoRequest;
     }
     const QString name = newFile(kPhotoStem, kPhotoExt);
     m_capturing = true;
-    m_image->captureToFile(outboxFolder() + QLatin1Char('/') + name);
+    const int id = m_image->captureToFile(outboxFolder() + QLatin1Char('/') + name);
+    m_captureOwners.insert(id, m_photoOwner);
+    return id;
 }
 
 void Capture::startVoice(const QString &owner)
 {
-    if (recording()) {
+    if (recording() || m_voiceWanted) {
         return;
     }
+    m_voiceWanted = true;
     m_voiceAsked = owner;
     ask(this, QMicrophonePermission{}, [this](bool granted) {
+        // Stopped before the answer came (the request may be asked again for a while): no note.
+        if (!m_voiceWanted) {
+            return;
+        }
         if (!granted) {
+            m_voiceWanted = false;
             Q_EMIT failed(QLatin1String(kKeyMicDenied));
             return;
         }
@@ -371,6 +381,7 @@ void Capture::beginVoice()
         // a note (voiceTaken must not follow).
         connect(m_recorder.get(), &QMediaRecorder::errorOccurred, this, [this] {
             m_clock.stop();
+            m_voiceWanted = false;
             m_voiceFile.clear();
             m_voiceOwner.clear();
             Q_EMIT recordingChanged();
@@ -396,6 +407,7 @@ void Capture::beginVoice()
 
 void Capture::stopVoice()
 {
+    m_voiceWanted = false;
     if (!recording()) {
         return;
     }
@@ -406,6 +418,7 @@ void Capture::stopVoice()
 // The recorder has written the file: whoever listens takes it (the page may be gone).
 void Capture::endVoice()
 {
+    m_voiceWanted = false;
     const QString file = std::exchange(m_voiceFile, QString());
     const QString owner = std::exchange(m_voiceOwner, QString());
     if (file.isEmpty()) {

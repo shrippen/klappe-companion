@@ -29,6 +29,7 @@ TestCase {
     function init() {
         Capture.canCapture = true
         Capture.recording = false
+        Capture.starting = false
         Capture.error = ""
         Capture.calls = []
         Platform.opened = []
@@ -143,12 +144,12 @@ TestCase {
         const strip = make({ voice: true })
 
         one(strip, "voiceButton").clicked()
-        compare(Capture.calls, ["startVoice:t1"])
+        compare(Capture.calls, ["startVoice:vfx:t1"])
         compare(one(strip, "recordingTime").visible, true)
         compare(one(strip, "photoButton").visible, false)
 
         one(strip, "stopButton").clicked()
-        Capture.voiceTaken("voice-1.m4a", "t1")
+        Capture.voiceTaken("voice-1.m4a", "vfx:t1")
 
         compare(Vfx.mediaCalled, ["attach", "t1", "voice", "voice-1.m4a"])
         compare(one(strip, "recordingTime").visible, false)
@@ -162,7 +163,7 @@ TestCase {
 
         strip.destroy()
         tryVerify(() => Capture.calls.indexOf("stopVoice") >= 0, 2000)
-        Capture.voiceTaken("voice-1.m4a", "t1")
+        Capture.voiceTaken("voice-1.m4a", "vfx:t1")
 
         compare(Vfx.mediaCalled, ["attach", "t1", "voice", "voice-1.m4a"])
     }
@@ -176,7 +177,7 @@ TestCase {
         strip.visible = false
 
         compare(Capture.calls.indexOf("stopVoice") >= 0, true)
-        Capture.voiceTaken("voice-1.m4a", "t1")
+        Capture.voiceTaken("voice-1.m4a", "vfx:t1")
         compare(Vfx.mediaCalled, ["attach", "t1", "voice", "voice-1.m4a"])
     }
 
@@ -200,7 +201,7 @@ TestCase {
 
         strip.owner = "t2"
         compare(Capture.calls.indexOf("stopVoice") >= 0, true)
-        Capture.voiceTaken("voice-1.m4a", "t1")
+        Capture.voiceTaken("voice-1.m4a", "vfx:t1")
 
         compare(Vfx.mediaCalled, ["attach", "t1", "voice", "voice-1.m4a"])
     }
@@ -257,9 +258,11 @@ TestCase {
     function test_a_photo_goes_through_the_camera_page() {
         const win = mainWindow()
         const depth = openCamera(win)
-        compare(Capture.calls.indexOf("openCamera:t1") >= 0, true)
+        const page0 = win.pageStack.currentItem
+        compare(Capture.calls.indexOf("openCamera:vfx:t1") >= 0, true)
 
-        Capture.photoTaken("photo-1.jpg", "{\"make\":\"Google\"}", "t1")
+        page0.request = Capture.takePhoto()
+        Capture.photoTaken("photo-1.jpg", "{\"make\":\"Google\"}", "vfx:t1", page0.request)
 
         compare(Vfx.photoGiven, ["t1", "photo-1.jpg", "{\"make\":\"Google\"}"])
         // The photo is made ready on a thread: the page waits for its answer, then closes.
@@ -275,10 +278,51 @@ TestCase {
     function test_the_app_keeps_a_note_that_ends_with_no_page() {
         const win = mainWindow()
 
-        Capture.voiceTaken("voice-1.m4a", "t7")
+        Capture.voiceTaken("voice-1.m4a", "vfx:t7")
 
         tryCompare(Vfx, "mediaCalled", ["attach", "t7", "voice", "voice-1.m4a"], 2000)
         settle(win)
+    }
+
+    function test_the_keeper_ignores_what_another_module_asked_for() {
+        const win = mainWindow()
+
+        Capture.voiceTaken("voice-1.m4a", "other:t7")
+        Capture.photoTaken("photo-1.jpg", "{}", "other:t7", 1)
+        wait(200)
+
+        compare(Vfx.mediaCalled, [])
+        compare(Vfx.photoGiven, [])
+        settle(win)
+    }
+
+    // The first photo is still on its way when the second page asks: it must not close this one.
+    function test_the_camera_page_closes_only_for_its_own_photo() {
+        const win = mainWindow()
+        const depth = openCamera(win)
+        const page = win.pageStack.currentItem
+        page.request = Capture.takePhoto()
+        page.busy = true
+        Capture.photoTaken("mine.jpg", "{}", "vfx:t1", page.request)
+
+        Vfx.photoKept("t1", "earlier.jpg", "media-0")
+        compare(win.pageStack.depth, depth + 1)
+        compare(page.busy, true)
+        Vfx.photoKept("t1", "mine.jpg", "media-1")
+
+        tryCompare(win.pageStack, "depth", depth, 3000)
+        settle(win)
+    }
+
+    // Leaving while the microphone permission is still asked: nothing may start afterwards.
+    function test_a_note_still_waiting_for_the_permission_is_cancelled_when_the_page_goes() {
+        const strip = make({ voice: true })
+        Capture.starting = true
+        one(strip, "voiceButton").clicked()
+
+        strip.visible = false
+
+        compare(Capture.calls, ["startVoice:vfx:t1", "stopVoice"])
     }
 
     function test_the_camera_page_says_it_is_saving_while_the_photo_is_made_ready() {
@@ -298,7 +342,8 @@ TestCase {
         const depth = openCamera(win)
         const page = win.pageStack.currentItem
         Vfx.photoOk = false
-        Capture.photoTaken("photo-1.jpg", "{}", "t1")
+        page.request = Capture.takePhoto()
+        Capture.photoTaken("photo-1.jpg", "{}", "vfx:t1", page.request)
         page.busy = true
 
         Vfx.finishPhoto()
@@ -315,7 +360,7 @@ TestCase {
         win.pageStack.pop()
         tryCompare(win.pageStack, "depth", depth, 2000)
 
-        Capture.photoTaken("photo-1.jpg", "{}", "t1")
+        Capture.photoTaken("photo-1.jpg", "{}", "vfx:t1", 1)
 
         compare(Vfx.photoGiven, ["t1", "photo-1.jpg", "{}"])
         settle(win)
