@@ -15,12 +15,13 @@ import "data.js" as Data
 //   Shell.checkAccount / Shell.syncKlappe(password, Platform.certificates()) ◄────────┘
 //   ◄─ Shell.accountChecked(key) / Shell.klappeSynced({key, report})
 //
-// Nextcloud's browser login: the session saves address and user; the app password comes once,
-// goes to the keystore, and is then checked like a typed one.
+// Nextcloud's browser login: this page saves address and user from the grant; the app
+// password comes once, goes to the keystore, and is then checked like a typed one.
 //
 //   Shell.startNextcloudLogin(server, Platform.certificates())
 //   ◄─ Shell.nextcloudLoginPage(url) ─► openLink(url)         (https:// only)
-//   ◄─ Shell.nextcloudLoginGranted(password) ─► reload ─► Platform.writeSecret ─► check
+//   ◄─ Shell.nextcloudLoginGranted(url, user, password) ─► Shell.setAccount ─► reload
+//      ─► Platform.writeSecret ─► check
 //   ◄─ Shell.nextcloudLoginFailed(key)           Shell.cancelNextcloudLogin() ends the wait
 ShellPage {
     id: page
@@ -55,6 +56,13 @@ ShellPage {
     property var openLink: url => Qt.openUrlExternally(url)
 
     title: Texts.t("ui.account")
+
+    // A login nobody waits for any more must not save an account.
+    Component.onDestruction: {
+        if (page.nextcloud === "waiting") {
+            Shell.cancelNextcloudLogin()
+        }
+    }
 
     onReload: {
         page.view = Data.parse(Shell.accountView()) ?? page.view
@@ -163,9 +171,14 @@ ShellPage {
         page.nextcloudLink = ""
     }
 
-    // The session saved address and user: the fields show them, the password goes to the
-    // keystore and is checked once, as a typed one.
-    function takeNextcloud(secret) {
+    // This page takes the grant: it saves address and user, the password goes to the keystore
+    // and is checked once, as a typed one.
+    function takeNextcloud(url, user, secret) {
+        if (!Shell.setAccount(url, user)) {
+            page.nextcloud = Shell.error
+            page.nextcloudLink = ""
+            return
+        }
         page.nextcloud = "ok"
         page.nextcloudLink = ""
         page.reload()
@@ -264,9 +277,9 @@ ShellPage {
             }
         }
 
-        function onNextcloudLoginGranted(secret) {
+        function onNextcloudLoginGranted(url, user, secret) {
             if (page.nextcloud === "waiting") {
-                page.takeNextcloud(secret)
+                page.takeNextcloud(url, user, secret)
             }
         }
 
@@ -310,7 +323,7 @@ ShellPage {
             KanteTextField {
                 id: nextcloudServer
 
-                objectName: "nextcloud"
+                objectName: "nextcloudServer"
                 Layout.fillWidth: true
                 enabled: page.nextcloud !== "waiting"
                 inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase
@@ -342,7 +355,7 @@ ShellPage {
             KanteTextField {
                 id: nextcloudLink
 
-                objectName: "nextcloud"
+                objectName: "nextcloudLink"
                 visible: page.nextcloud === "waiting" && page.nextcloudLink !== ""
                 Layout.fillWidth: true
                 readOnly: true

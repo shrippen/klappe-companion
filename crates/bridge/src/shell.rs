@@ -177,11 +177,16 @@ pub(crate) mod qobject {
         #[qsignal]
         #[cxx_name = "nextcloudLoginPage"]
         fn nextcloud_login_page(self: Pin<&mut Shell>, url: QString);
-        /// Access was granted: address and user are saved, the page puts the app password in
-        /// the keystore and forgets it.
+        /// Access was granted: the page that takes it saves address and user (`setAccount`),
+        /// puts the app password in the keystore and forgets it. Nothing is saved before.
         #[qsignal]
         #[cxx_name = "nextcloudLoginGranted"]
-        fn nextcloud_login_granted(self: Pin<&mut Shell>, password: QString);
+        fn nextcloud_login_granted(
+            self: Pin<&mut Shell>,
+            url: QString,
+            user: QString,
+            password: QString,
+        );
         /// The login ended without a grant: the key of the failure's text.
         #[qsignal]
         #[cxx_name = "nextcloudLoginFailed"]

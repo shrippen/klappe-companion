@@ -388,20 +388,22 @@ TestCase {
         compare(page.report, null)
     }
 
-    // The Nextcloud card's server field.
-    function serverField(page) {
-        const found = []
-        findNamed(page, "nextcloud", found)
-        return found[0]
-    }
-
-    function findNamed(item, name, out) {
+    // The child of `item` named `name`.
+    function named(item, name) {
         for (let i = 0; i < item.children.length; i++) {
             if (item.children[i].objectName === name) {
-                out.push(item.children[i])
+                return item.children[i]
             }
-            findNamed(item.children[i], name, out)
+            const found = named(item.children[i], name)
+            if (found) {
+                return found
+            }
         }
+        return null
+    }
+
+    function serverField(page) {
+        return named(page, "nextcloudServer")
     }
 
     // A login in progress: the page waits and holds the replaceable opener's calls.
@@ -441,10 +443,10 @@ TestCase {
     function test_nextcloud_grant_goes_to_the_keystore_and_is_checked_once() {
         const page = openPage()
         startLogin(page)
-        // What the session saved before it signals.
-        Shell.account = { url: "https://cloud.example/remote.php/dav/files/anna/", user: "anna" }
 
-        Shell.nextcloudLoginGranted("app-pass-word")
+        Shell.nextcloudLoginGranted("https://cloud.example/remote.php/dav/files/anna/", "anna",
+                                    "app-pass-word")
+        compare(Shell.account.url, "https://cloud.example/remote.php/dav/files/anna/")
 
         compare(Platform.secrets["webdav anna https://cloud.example/remote.php/dav/files/anna/"],
                 "app-pass-word")
@@ -464,11 +466,52 @@ TestCase {
         startLogin(page)
 
         page.cancelNextcloud()
-        Shell.nextcloudLoginGranted("app-pass-word")
+        Shell.nextcloudLoginGranted("https://cloud.example/dav/", "anna", "app-pass-word")
 
         compare(Platform.secrets, {})
         compare(Shell.checkedPassword, "")
         compare(page.nextcloud, "")
+    }
+
+    function test_leaving_the_page_while_waiting_cancels_the_login() {
+        const page = openPage()
+        startLogin(page)
+
+        win.pageStack.pop()
+
+        tryCompare(Shell, "loginsCancelled", 1, 2000)
+    }
+
+    function test_leaving_the_page_without_a_login_cancels_nothing() {
+        const page = openPage()
+
+        win.pageStack.pop()
+        wait(100)
+
+        compare(Shell.loginsCancelled, 0)
+    }
+
+    function test_a_grant_without_a_page_saves_nothing() {
+        const page = openPage()
+        startLogin(page)
+        win.pageStack.pop()
+        tryCompare(Shell, "loginsCancelled", 1, 2000)
+
+        Shell.nextcloudLoginGranted("https://cloud.example/dav/", "anna", "app-pass-word")
+
+        compare(Shell.account.url, "", "the account stays as it was")
+        compare(Platform.secrets, {})
+    }
+
+    function test_a_refused_address_in_a_grant_is_shown_and_keeps_the_account() {
+        const page = openPage()
+        startLogin(page)
+
+        Shell.nextcloudLoginGranted("http://cloud.example/dav/", "anna", "app-pass-word")
+
+        compare(page.nextcloud, "ui.error.account_address")
+        compare(Platform.secrets, {})
+        compare(Shell.checkedPassword, "")
     }
 
     function test_cancel_calls_the_bridge() {
@@ -508,7 +551,7 @@ TestCase {
             const child = item.children[i]
             // The fields of the Nextcloud card come first and are found by name.
             if (child.echoMode !== undefined && child.placeholderText !== undefined
-                && child.objectName !== "nextcloud") {
+                && !child.objectName.startsWith("nextcloud")) {
                 out.push(child)
             }
             collect(child, out)

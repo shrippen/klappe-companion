@@ -5,8 +5,8 @@
 //! page ─startNextcloudLogin─▶ thread: NextcloudLogin::start ─▶ nextcloudLoginPage(url)
 //!                                     poll every 2 s ...
 //! page ─cancelNextcloudLogin─▶ flag ─▶ thread ends, a late answer is dropped
-//!                                     granted ─▶ set_account(url, user)
-//!                                              ─▶ nextcloudLoginGranted(password)
+//!                                     granted ─▶ nextcloudLoginGranted(url, user, password)
+//!                                                the page saves the account, then the password
 //!                                     else    ─▶ nextcloudLoginFailed(key)
 //! ```
 
@@ -31,6 +31,8 @@ const POLL_EVERY: Duration = Duration::from_secs(2);
 /// Nextcloud forgets a login after 20 minutes.
 const GIVE_UP_AFTER: Duration = Duration::from_secs(20 * 60);
 const TIMEOUT_KEY: &str = "ui.error.login_timeout";
+/// A lost network may come back: the wait goes on.
+const NETWORK_KEY: &str = "ui.error.network";
 
 /// The flag of one login: set when it is cancelled.
 type Token = Arc<AtomicBool>;
@@ -40,16 +42,16 @@ thread_local! {
     static RUNNING: RefCell<Option<Token>> = const { RefCell::new(None) };
 }
 
-/// Starts a login unless one is running.
-fn begin() -> Option<Token> {
+/// Starts a login; one that still runs is cancelled, so the newest start is the one answered.
+fn begin() -> Token {
     RUNNING.with_borrow_mut(|running| {
-        if running.is_some() {
-            return None;
+        if let Some(old) = running.take() {
+            old.store(true, Ordering::Relaxed);
         }
 
         let token = Token::default();
         *running = Some(token.clone());
-        Some(token)
+        token
     })
 }
 
@@ -82,7 +84,8 @@ enum Ended<T> {
     TimedOut,
 }
 
-/// Calls `poll` every `every` until it grants, fails, `token` is set or `limit` has passed.
+/// Calls `poll` every `every` until it grants, fails (a lost network does not count), `token`
+/// is set or `limit` has passed.
 fn wait_for<T>(
     token: &Token,
     every: Duration,
@@ -99,6 +102,7 @@ fn wait_for<T>(
         match poll() {
             Ok(Some(granted)) => return Ended::Granted(granted),
             Ok(None) => {}
+            Err(NETWORK_KEY) => {}
             Err(key) => return Ended::Failed(key),
         }
         if start.elapsed() >= limit {
@@ -114,9 +118,7 @@ impl Shell {
         server: &QString,
         certificates: &QString,
     ) {
-        let Some(token) = begin() else {
-            return;
-        };
+        let token = begin();
         let account = session::with(|session| match session {
             Some(session) => session.account().map_err(|e| e.key()),
             None => Err(NOT_OPEN_KEY),
@@ -174,25 +176,19 @@ impl Shell {
         cancel();
     }
 
-    /// Saves address and user of a grant and hands the password over; else names the failure.
+    /// Hands the grant to the page, which saves the account once it has taken the password;
+    /// else names the failure.
     fn login_ended(mut self: Pin<&mut Self>, token: &Token, result: Result<Granted, &str>) {
         if !answered(token) {
             return;
         }
 
-        let saved = result.and_then(|granted| {
-            session::with(|session| match session {
-                Some(session) => session
-                    .set_account(&granted.url, &granted.user)
-                    .map_err(|e| e.key()),
-                None => Err(NOT_OPEN_KEY),
-            })
-            .map(|()| granted.password)
-        });
-        match saved {
-            Ok(password) => self
-                .as_mut()
-                .nextcloud_login_granted(QString::from(password.as_str())),
+        match result {
+            Ok(granted) => self.as_mut().nextcloud_login_granted(
+                QString::from(granted.url.as_str()),
+                QString::from(granted.user.as_str()),
+                QString::from(granted.password.as_str()),
+            ),
             Err(key) => self.as_mut().nextcloud_login_failed(QString::from(key)),
         }
     }
@@ -206,36 +202,43 @@ mod tests {
     const LIMIT: Duration = Duration::from_millis(50);
 
     #[test]
-    fn only_one_login_runs_at_a_time() {
-        let first = begin();
+    fn a_new_start_replaces_the_running_login() {
+        let old = begin();
+        let new = begin();
 
-        assert!(first.is_some());
-        assert!(begin().is_none());
-        assert!(answered(&first.unwrap()));
-        assert!(begin().is_some());
+        assert!(!answered(&old), "the old login is cancelled");
+        assert!(answered(&new));
     }
 
     #[test]
     fn an_answer_after_a_cancel_is_dropped() {
-        let token = begin().unwrap();
+        let token = begin();
 
         cancel();
 
         assert!(!answered(&token));
-        // The place is free again: a new login may start.
-        assert!(begin().is_some());
     }
 
     #[test]
-    fn a_dropped_answer_does_not_free_the_next_login() {
-        let old = begin().unwrap();
-        cancel();
-        let new = begin().unwrap();
+    fn the_wait_goes_on_after_a_network_error() {
+        let mut calls = 0;
 
-        assert!(!answered(&old));
+        let ended = wait_for(&Token::default(), TICK, LIMIT, || {
+            calls += 1;
+            if calls < 3 {
+                return Err(NETWORK_KEY);
+            }
+            Ok(Some("granted"))
+        });
 
-        assert!(begin().is_none(), "the new login still runs");
-        assert!(answered(&new));
+        assert_eq!(ended, Ended::Granted("granted"));
+    }
+
+    #[test]
+    fn a_network_error_that_stays_ends_at_the_limit() {
+        let ended = wait_for::<()>(&Token::default(), TICK, LIMIT, || Err(NETWORK_KEY));
+
+        assert_eq!(ended, Ended::TimedOut);
     }
 
     #[test]
@@ -254,9 +257,9 @@ mod tests {
 
     #[test]
     fn the_wait_ends_with_a_failure() {
-        let ended = wait_for::<()>(&Token::default(), TICK, LIMIT, || Err("ui.error.network"));
+        let ended = wait_for::<()>(&Token::default(), TICK, LIMIT, || Err("ui.error.login"));
 
-        assert_eq!(ended, Ended::Failed("ui.error.network"));
+        assert_eq!(ended, Ended::Failed("ui.error.login"));
     }
 
     #[test]

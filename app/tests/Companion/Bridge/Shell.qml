@@ -18,7 +18,7 @@ QtObject {
     signal failed(string key)
     signal accountChecked(string key)
     signal nextcloudLoginPage(string url)
-    signal nextcloudLoginGranted(string password)
+    signal nextcloudLoginGranted(string url, string user, string password)
     signal nextcloudLoginFailed(string key)
     signal klappeSynced(string answer)
     signal foldersListed(string answer)

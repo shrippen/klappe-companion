@@ -180,7 +180,7 @@ TestCase {
         for (let i = 0; i < item.children.length; i++) {
             const child = item.children[i]
             if (child.echoMode !== undefined && child.placeholderText !== undefined
-                && child.objectName !== "nextcloud") {
+                && !child.objectName.startsWith("nextcloud")) {
                 out.push(child)
             }
             collect(child, out)
