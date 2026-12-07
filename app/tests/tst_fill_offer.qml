@@ -72,4 +72,35 @@ TestCase {
 
         verify(!toast(pane).shown)
     }
+
+    // Seen on the Pixel 4: the offer was "shown" but had no parent, so nobody saw it.
+    function test_the_offer_is_on_screen() {
+        Vfx.followers = 2
+        const pane = makePane()
+
+        pane.offerFill("fps", "t1")
+
+        const offer = toast(pane)
+        verify(offer.parent !== null, "the offer has no parent")
+        verify(offer.visible)
+        verify(offer.width > 0)
+    }
+
+    // A page pushed by url is made before it is in a window (Kirigami); the offer must still reach
+    // the screen once the page is shown.
+    function test_a_pane_made_outside_a_window_shows_the_offer() {
+        Vfx.followers = 2
+        const start = createTemporaryObject(starter, this)
+        const comp = Qt.createComponent("../qml/vfx/TakePane.qml")
+        const pane = createTemporaryObject(comp, null, { start: start, width: 420, height: 800 })
+        pane.parent = this
+        pane.active = true
+        tryVerify(() => pane.view !== null, 2000)
+
+        pane.offerFill("fps", "t1")
+
+        const offer = toast(pane)
+        verify(offer.parent !== null, "the offer has no parent")
+        verify(offer.visible)
+    }
 }
