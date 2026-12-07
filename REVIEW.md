@@ -22,7 +22,7 @@ data on set, exports wrong data or slows the user between two takes:
   not asked or not exported (LF-40 to LF-43).
 - **Breaks the layers:** a block calling past its neighbour below (`ARCHITECTURE.md`), a rule
   in QML, a file touched outside `crates/store` (except `klappe-store` reading the Klappe project
-  copy), a network call outside `crates/remote`, a Klappe file written on the server, a secret
+  copy), a network call outside `klappe-remote`, a Klappe file written on the server, a secret
   outside the system's keystore or in a file, backup, export or log, the clock read in the
   data sheet crate, `unsafe`
   outside the cxx-qt bridge, `unwrap`/`expect` outside tests, a new `pub` not named in the PR.
