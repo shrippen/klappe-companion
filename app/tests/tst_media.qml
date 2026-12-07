@@ -34,7 +34,7 @@ TestCase {
         Platform.opened = []
         Platform.openable = true
         Vfx.mediaCalled = []
-        Vfx.photoPrepared = []
+        Vfx.photoGiven = []
         Vfx.photoOk = true
     }
 
@@ -128,29 +128,93 @@ TestCase {
         compare(one(take, "voiceButton").visible, false)
     }
 
+    // What Main.qml makes once: it keeps what Capture brings.
+    function keeper() {
+        const comp = Qt.createComponent("../qml/vfx/MediaKeeper.qml")
+        compare(comp.status, Component.Ready, comp.errorString())
+        const made = createTemporaryObject(comp, this)
+        verify(made, "keeper")
+
+        return made
+    }
+
     function test_a_voice_note_is_recorded_and_attached() {
+        keeper()
         const strip = make({ voice: true })
 
         one(strip, "voiceButton").clicked()
-        compare(Capture.calls, ["startVoice"])
+        compare(Capture.calls, ["startVoice:t1"])
         compare(one(strip, "recordingTime").visible, true)
         compare(one(strip, "photoButton").visible, false)
 
         one(strip, "stopButton").clicked()
-        Capture.voiceTaken("voice-1.m4a")
+        Capture.voiceTaken("voice-1.m4a", "t1")
 
         compare(Vfx.mediaCalled, ["attach", "t1", "voice", "voice-1.m4a"])
         compare(one(strip, "recordingTime").visible, false)
     }
 
-    function test_the_voice_note_goes_to_the_take_it_began_on() {
+    // Leaving the day destroyed the page; nobody stopped the recording and nobody took its file.
+    function test_a_note_running_when_the_page_goes_is_stopped_and_kept() {
+        keeper()
         const strip = make({ voice: true })
-
         one(strip, "voiceButton").clicked()
-        strip.owner = "t2"
-        Capture.voiceTaken("voice-1.m4a")
+
+        strip.destroy()
+        tryVerify(() => Capture.calls.indexOf("stopVoice") >= 0, 2000)
+        Capture.voiceTaken("voice-1.m4a", "t1")
 
         compare(Vfx.mediaCalled, ["attach", "t1", "voice", "voice-1.m4a"])
+    }
+
+    // Leaving the day pops the page, which stays made but hidden: nothing is destroyed.
+    function test_a_note_running_when_the_page_is_hidden_is_stopped() {
+        keeper()
+        const strip = make({ voice: true })
+        one(strip, "voiceButton").clicked()
+
+        strip.visible = false
+
+        compare(Capture.calls.indexOf("stopVoice") >= 0, true)
+        Capture.voiceTaken("voice-1.m4a", "t1")
+        compare(Vfx.mediaCalled, ["attach", "t1", "voice", "voice-1.m4a"])
+    }
+
+    function test_a_note_running_when_its_page_is_popped_is_stopped() {
+        const win = mainWindow()
+        const host = win.pageStack.currentItem
+        const strip = createTemporaryObject(Qt.createComponent("../qml/vfx/MediaStrip.qml"), host, { owner: "t1", voice: true, width: 420 })
+        one(strip, "voiceButton").clicked()
+        compare(Capture.recording, true)
+
+        win.pageStack.pop()
+
+        tryVerify(() => Capture.calls.indexOf("stopVoice") >= 0, 2000)
+        settle(win)
+    }
+
+    function test_a_note_goes_to_the_take_it_began_on_when_another_is_shown() {
+        keeper()
+        const strip = make({ voice: true })
+        one(strip, "voiceButton").clicked()
+
+        strip.owner = "t2"
+        compare(Capture.calls.indexOf("stopVoice") >= 0, true)
+        Capture.voiceTaken("voice-1.m4a", "t1")
+
+        compare(Vfx.mediaCalled, ["attach", "t1", "voice", "voice-1.m4a"])
+    }
+
+    // Another day showed the running recording as its own, with an empty owner.
+    function test_another_take_shows_no_controls_of_a_recording_that_is_not_its_own() {
+        const mine = make({ voice: true, owner: "t1" })
+        const other = make({ voice: true, owner: "t9" })
+        one(mine, "voiceButton").clicked()
+
+        compare(one(mine, "recordingTime").visible, true)
+        compare(one(other, "recordingTime").visible, false)
+        compare(one(other, "stopButton").visible, false)
+        compare(one(other, "voiceButton").visible, false)
     }
 
     function test_a_refused_microphone_is_said() {
@@ -162,12 +226,17 @@ TestCase {
         compare(one(strip, "mediaNote").text, "ui.error.mic_denied")
     }
 
-    function test_a_photo_goes_through_the_camera_page() {
+    function mainWindow() {
         const comp = Qt.createComponent("../qml/Main.qml")
         compare(comp.status, Component.Ready, comp.errorString())
         const win = createTemporaryObject(comp, null)
         win.show()
         tryVerify(() => win.visible, 2000)
+
+        return win
+    }
+
+    function openCamera(win) {
         const host = win.pageStack.currentItem
         const strip = createTemporaryObject(Qt.createComponent("../qml/vfx/MediaStrip.qml"), host, { owner: "t1", width: 420 })
         verify(strip, "strip")
@@ -176,34 +245,80 @@ TestCase {
         one(strip, "photoButton").clicked()
         tryCompare(win.pageStack, "depth", depth + 1, 2000)
         compare(win.pageStack.currentItem.objectName, "cameraPage")
-        compare(Capture.calls.indexOf("openCamera") >= 0, true)
 
-        Capture.photoTaken("photo-1.jpg", "{\"make\":\"Google\"}")
+        return depth
+    }
 
-        tryCompare(win.pageStack, "depth", depth, 3000)
-        compare(Vfx.photoPrepared, ["photo-1.jpg", "{\"make\":\"Google\"}"])
-        compare(Vfx.mediaCalled, ["attach", "t1", "photo", "photo-1.jpg"])
-        tryVerify(() => Capture.calls.indexOf("closeCamera") >= 0, 2000)
-        // PageCache has finished its async preload; torn down earlier it calls into a dead window.
+    // PageCache has finished its async preload; torn down earlier it calls into a dead window.
+    function settle(win) {
         tryVerify(() => win.pages.items["vfx/FieldPage"] !== undefined && !win.pages.cool.running, 15000)
     }
 
-    function test_a_photo_that_cannot_be_made_ready_is_not_attached() {
-        const comp = Qt.createComponent("../qml/Main.qml")
-        const win = createTemporaryObject(comp, null)
-        win.show()
-        tryVerify(() => win.visible, 2000)
-        const host = win.pageStack.currentItem
-        const strip = createTemporaryObject(Qt.createComponent("../qml/vfx/MediaStrip.qml"), host, { owner: "t1", width: 420 })
+    function test_a_photo_goes_through_the_camera_page() {
+        const win = mainWindow()
+        const depth = openCamera(win)
+        compare(Capture.calls.indexOf("openCamera:t1") >= 0, true)
+
+        Capture.photoTaken("photo-1.jpg", "{\"make\":\"Google\"}", "t1")
+
+        compare(Vfx.photoGiven, ["t1", "photo-1.jpg", "{\"make\":\"Google\"}"])
+        // The photo is made ready on a thread: the page waits for its answer, then closes.
+        win.pageStack.currentItem.busy = true
+        compare(win.pageStack.depth, depth + 1)
+        Vfx.finishPhoto()
+        tryCompare(win.pageStack, "depth", depth, 3000)
+        tryVerify(() => Capture.calls.indexOf("closeCamera") >= 0, 2000)
+        settle(win)
+    }
+
+    // The app makes the keeper itself (Main.qml): nothing else listens when the page is gone.
+    function test_the_app_keeps_a_note_that_ends_with_no_page() {
+        const win = mainWindow()
+
+        Capture.voiceTaken("voice-1.m4a", "t7")
+
+        tryCompare(Vfx, "mediaCalled", ["attach", "t7", "voice", "voice-1.m4a"], 2000)
+        settle(win)
+    }
+
+    function test_the_camera_page_says_it_is_saving_while_the_photo_is_made_ready() {
+        const win = mainWindow()
+        openCamera(win)
+        const page = win.pageStack.currentItem
+
+        page.busy = true
+
+        compare(one(page, "cameraNote").text, "ui.capture.saving")
+        compare(one(page, "cameraNote").visible, true)
+        settle(win)
+    }
+
+    function test_a_photo_that_cannot_be_made_ready_keeps_the_page_and_ends_busy() {
+        const win = mainWindow()
+        const depth = openCamera(win)
+        const page = win.pageStack.currentItem
         Vfx.photoOk = false
+        Capture.photoTaken("photo-1.jpg", "{}", "t1")
+        page.busy = true
 
-        one(strip, "photoButton").clicked()
-        Capture.photoTaken("photo-1.jpg", "{}")
+        Vfx.finishPhoto()
 
-        tryCompare(Vfx, "photoPrepared", ["photo-1.jpg", "{}"], 2000)
-        wait(300)
-        compare(Vfx.mediaCalled, [])
-        tryVerify(() => win.pages.items["vfx/FieldPage"] !== undefined && !win.pages.cool.running, 15000)
+        compare(page.busy, false)
+        compare(win.pageStack.depth, depth + 1)
+        settle(win)
+    }
+
+    // Back right after the shutter: the page is gone, the photo still arrives.
+    function test_a_photo_taken_after_back_is_kept() {
+        const win = mainWindow()
+        const depth = openCamera(win)
+        win.pageStack.pop()
+        tryCompare(win.pageStack, "depth", depth, 2000)
+
+        Capture.photoTaken("photo-1.jpg", "{}", "t1")
+
+        compare(Vfx.photoGiven, ["t1", "photo-1.jpg", "{}"])
+        settle(win)
     }
 
     function test_the_desktop_picks_a_file_instead_of_the_camera() {
@@ -272,10 +387,7 @@ TestCase {
     }
 
     function test_a_refused_camera_is_said_on_the_camera_page() {
-        const comp = Qt.createComponent("../qml/Main.qml")
-        const win = createTemporaryObject(comp, null)
-        win.show()
-        tryVerify(() => win.visible, 2000)
+        const win = mainWindow()
         const host = win.pageStack.currentItem
         const strip = createTemporaryObject(Qt.createComponent("../qml/vfx/MediaStrip.qml"), host, { owner: "t1", width: 420 })
         Capture.error = "ui.error.camera_denied"

@@ -31,7 +31,9 @@ class Capture : public QObject
     QML_SINGLETON
     Q_PROPERTY(bool canCapture READ canCapture CONSTANT)
     Q_PROPERTY(bool hasPreview READ canCapture CONSTANT)
+    Q_PROPERTY(int voiceMaxSeconds READ voiceMaxSeconds CONSTANT)
     Q_PROPERTY(bool recording READ recording NOTIFY recordingChanged)
+    Q_PROPERTY(QString voiceOwner READ voiceOwner NOTIFY recordingChanged)
     Q_PROPERTY(int seconds READ seconds NOTIFY secondsChanged)
     Q_PROPERTY(bool cameraReady READ cameraReady NOTIFY cameraReadyChanged)
     Q_PROPERTY(QVideoSink *videoSink READ videoSink WRITE setVideoSink)
@@ -43,8 +45,11 @@ public:
 
     // A camera and microphone to use: on a phone. The desktop picks a file instead.
     bool canCapture() const;
-    // `hasPreview`: the page may make its VideoOutput; the camera starts only with a sink.
     bool recording() const;
+    // Whom the running voice note is for: the opaque `owner` of startVoice(), empty when none.
+    QString voiceOwner() const;
+    // The longest voice note; the recording stops by itself there.
+    int voiceMaxSeconds() const;
     // How long the voice note runs, in seconds.
     int seconds() const;
     // The preview shows frames; the shutter works.
@@ -60,21 +65,22 @@ public:
     // Asks for the camera (and the position, for the EXIF), then starts the preview. Called by
     // the tap that opens the camera page, not by the page: a request made while the page is made
     // is refused when an accessibility service is on (Qt's deadlock guard).
-    Q_INVOKABLE void openCamera();
+    // `owner` (opaque, a take or splat) comes back with the photo.
+    Q_INVOKABLE void openCamera(const QString &owner);
     Q_INVOKABLE void closeCamera();
 
     // Takes the photo into the outbox; answers with photoTaken.
     Q_INVOKABLE void takePhoto();
 
     // Records a voice note into the outbox until stopVoice() or two minutes; answers with
-    // voiceTaken.
-    Q_INVOKABLE void startVoice();
+    // voiceTaken, with `owner` (opaque) as given, also when the page that asked is gone.
+    Q_INVOKABLE void startVoice(const QString &owner);
     Q_INVOKABLE void stopVoice();
 
 Q_SIGNALS:
     // `meta` is JSON for the bridge: make, model and, with a fix, lat and lon.
-    void photoTaken(const QString &file, const QString &meta);
-    void voiceTaken(const QString &file);
+    void photoTaken(const QString &file, const QString &meta, const QString &owner);
+    void voiceTaken(const QString &file, const QString &owner);
     // A catalogue key of the text to show.
     void failed(const QString &key);
     void recordingChanged();
@@ -86,6 +92,7 @@ private:
     void ensureSession();
     void cameraFailed(const char *key);
     void startCamera();
+    void finishClose();
     void beginVoice();
     void endVoice();
     QString newFile(const char *stem, const char *ext);
@@ -99,6 +106,12 @@ private:
     QTimer m_clock;
     QString m_voiceFile;
     QString m_error;
+    QString m_photoOwner;
+    QString m_voiceOwner;
+    QString m_voiceAsked;
+    bool m_wanted = false;
+    bool m_capturing = false;
+    bool m_closeAfter = false;
     QJsonObject m_meta;
     int m_seconds = 0;
     int m_count = 0;

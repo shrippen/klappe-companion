@@ -9,6 +9,9 @@ QtObject {
     property bool canCapture: true
     property bool recording: false
     property int seconds: 0
+    // Whom the running note is for (opaque), as the platform keeps it.
+    property string voiceOwner: ""
+    readonly property int voiceMaxSeconds: 120
     // The camera page makes its VideoOutput if this is true; that hangs offscreen, so it is false.
     readonly property bool hasPreview: false
     property bool cameraReady: false
@@ -19,15 +22,16 @@ QtObject {
     // What the pages asked for, in order.
     property var calls: []
 
-    signal photoTaken(string file, string meta)
-    signal voiceTaken(string file)
+    signal photoTaken(string file, string meta, string owner)
+    signal voiceTaken(string file, string owner)
     signal failed(string key)
 
-    function openCamera() { capture.calls = capture.calls.concat(["openCamera"]) }
+    function openCamera(owner) { capture.calls = capture.calls.concat(["openCamera:" + owner]) }
     function closeCamera() { capture.calls = capture.calls.concat(["closeCamera"]) }
     function takePhoto() { capture.calls = capture.calls.concat(["takePhoto"]) }
-    function startVoice() {
-        capture.calls = capture.calls.concat(["startVoice"])
+    function startVoice(owner) {
+        capture.calls = capture.calls.concat(["startVoice:" + owner])
+        capture.voiceOwner = owner
         capture.recording = true
     }
     function stopVoice() {

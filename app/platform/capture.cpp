@@ -231,12 +231,29 @@ void Capture::cameraFailed(const char *key)
     Q_EMIT failed(m_error);
 }
 
-void Capture::openCamera()
+QString Capture::voiceOwner() const
+{
+    return m_voiceOwner;
+}
+
+int Capture::voiceMaxSeconds() const
+{
+    return kVoiceMaxSeconds;
+}
+
+void Capture::openCamera(const QString &owner)
 {
     m_error.clear();
+    m_photoOwner = owner;
+    m_wanted = true;
+    m_closeAfter = false;
     Q_EMIT errorChanged();
 
     ask(this, QCameraPermission{}, [this](bool granted) {
+        // Back before the answer came (the request may be asked again for a while): no camera.
+        if (!m_wanted) {
+            return;
+        }
         if (!granted) {
             cameraFailed(kKeyCameraDenied);
             return;
@@ -266,24 +283,43 @@ void Capture::startCamera()
             m_ready = m_camera->isActive();
             Q_EMIT cameraReadyChanged();
         });
-        connect(m_image.get(), &QImageCapture::errorOccurred, this,
-                [this] { cameraFailed(kKeyCameraFailed); });
+        connect(m_image.get(), &QImageCapture::errorOccurred, this, [this] {
+            m_capturing = false;
+            cameraFailed(kKeyCameraFailed);
+            finishClose();
+        });
         connect(m_image.get(), &QImageCapture::imageSaved, this,
                 [this](int, const QString &path) {
                     QJsonObject meta = m_meta;
 #ifdef Q_OS_ANDROID
                     addFix(meta);
 #endif
+                    m_capturing = false;
                     Q_EMIT photoTaken(QFileInfo(path).fileName(),
-                                      QString::fromUtf8(QJsonDocument(meta).toJson(QJsonDocument::Compact)));
+                                      QString::fromUtf8(QJsonDocument(meta).toJson(QJsonDocument::Compact)),
+                                      m_photoOwner);
+                    finishClose();
                 });
     }
     m_meta = deviceMeta();
     m_camera->start();
 }
 
+// Back from the camera page: the camera stops, but not before a photo that was just taken is
+// written (back right after the shutter must not lose it).
 void Capture::closeCamera()
 {
+    m_wanted = false;
+    m_closeAfter = true;
+    finishClose();
+}
+
+void Capture::finishClose()
+{
+    if (m_capturing || !m_closeAfter) {
+        return;
+    }
+    m_closeAfter = false;
     if (m_camera) {
         m_camera->stop();
     }
@@ -295,14 +331,16 @@ void Capture::takePhoto()
         return;
     }
     const QString name = newFile(kPhotoStem, kPhotoExt);
+    m_capturing = true;
     m_image->captureToFile(outboxFolder() + QLatin1Char('/') + name);
 }
 
-void Capture::startVoice()
+void Capture::startVoice(const QString &owner)
 {
     if (recording()) {
         return;
     }
+    m_voiceAsked = owner;
     ask(this, QMicrophonePermission{}, [this](bool granted) {
         if (!granted) {
             Q_EMIT failed(QLatin1String(kKeyMicDenied));
@@ -329,8 +367,13 @@ void Capture::beginVoice()
         m_recorder->setAudioSampleRate(kVoiceSampleRate);
         m_recorder->setAudioChannelCount(kVoiceChannels);
 
+        // An error tells `failed` and nothing else: the file the recorder may still close is not
+        // a note (voiceTaken must not follow).
         connect(m_recorder.get(), &QMediaRecorder::errorOccurred, this, [this] {
             m_clock.stop();
+            m_voiceFile.clear();
+            m_voiceOwner.clear();
+            Q_EMIT recordingChanged();
             Q_EMIT failed(QLatin1String(kKeyVoiceFailed));
         });
         connect(m_recorder.get(), &QMediaRecorder::recorderStateChanged, this,
@@ -342,6 +385,7 @@ void Capture::beginVoice()
                 });
     }
 
+    m_voiceOwner = m_voiceAsked;
     m_voiceFile = newFile(kVoiceStem, kVoiceExt);
     m_recorder->setOutputLocation(QUrl::fromLocalFile(outboxFolder() + QLatin1Char('/') + m_voiceFile));
     m_seconds = 0;
@@ -359,17 +403,19 @@ void Capture::stopVoice()
     m_recorder->stop();
 }
 
-// The recorder has written the file: tell the page, if there is one.
+// The recorder has written the file: whoever listens takes it (the page may be gone).
 void Capture::endVoice()
 {
     const QString file = std::exchange(m_voiceFile, QString());
+    const QString owner = std::exchange(m_voiceOwner, QString());
     if (file.isEmpty()) {
         return;
     }
+    Q_EMIT recordingChanged();
     const QFileInfo info(outboxFolder() + QLatin1Char('/') + file);
     if (!info.exists() || info.size() == 0) {
         Q_EMIT failed(QLatin1String(kKeyVoiceFailed));
         return;
     }
-    Q_EMIT voiceTaken(file);
+    Q_EMIT voiceTaken(file, owner);
 }

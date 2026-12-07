@@ -18,7 +18,8 @@ Kirigami.ApplicationWindow {
     // The modules: one entry each, the one place that names a module. `id` marks what the
     // module reports; `object` is its bridge object (`changed`, `failed`, `error`, `detail`,
     // `removed`); `projectPage` and `dayPage` open a project and a day (pages under app/qml),
-    // `settingsSection` the module's section of the settings (a card), `joinDays` joins two days.
+    // `settingsSection` the module's section of the settings (a card), `keeper` a non-visual component
+    // made once, `joinDays` joins two days.
     readonly property var modules: [
         {
             id: "vfx",
@@ -27,6 +28,8 @@ Kirigami.ApplicationWindow {
             projectPage: "vfx/ProjectPage",
             dayPage: "vfx/StartPage",
             settingsSection: "vfx/ProjectSettings",
+            // A component made once, that keeps what the device's camera and microphone bring.
+            keeper: "vfx/MediaKeeper.qml",
             joinDays: pair => Vfx.joinDays(pair.project, pair.first, pair.second) ? Texts.t("ui.join.done") : Texts.t("ui.join.failed"),
             // The heavy pages kept by PageCache; `warm` ones are drawn once out of sight.
             preload: [
@@ -269,6 +272,18 @@ Kirigami.ApplicationWindow {
         // The English detail is for the log only.
         function onDetailChanged() {
             console.warn("Shell:", Shell.detail)
+        }
+    }
+
+    // Each module's keeper, made once and kept for the whole run.
+    Instantiator {
+        model: root.modules
+
+        delegate: Loader {
+            required property var modelData
+
+            asynchronous: false
+            source: modelData.keeper ? Qt.resolvedUrl(modelData.keeper) : ""
         }
     }
 

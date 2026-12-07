@@ -14,9 +14,11 @@ import "../shell"
 // player; the cross deletes it, and a toast takes the delete back. On the desktop "Foto" picks an
 // image file instead of opening the camera, and there is no voice note.
 //
-//   Foto ──► CameraPage ──photoTaken──► preparePhoto + attachMedia     (phone)
-//   Foto ──► file dialog ──► Platform.copyIn ──► the same              (desktop)
-//   Sprachnotiz ──► Capture.startVoice ──voiceTaken──► attachMedia
+//   Foto ──► CameraPage ──photoTaken──► MediaKeeper ──► keepPhoto      (phone)
+//   Foto ──► file dialog ──► Platform.copyIn ──► keepPhoto             (desktop)
+//   Sprachnotiz ──► Capture.startVoice(owner) ──voiceTaken──► MediaKeeper ──► attachMedia
+// The keeper (made once by Main.qml) keeps what Capture brings, so a note or photo is not lost
+// when this page is gone. A voice note is stopped when the take shown changes, or the page is left or gone.
 ColumnLayout {
     id: strip
 
@@ -28,29 +30,22 @@ ColumnLayout {
     property var media: []
     // A voice note is allowed (a take, not a splat).
     property bool voice: false
-    // The take or splat the running recording is for: the page may show another when it ends.
-    property string voiceOwner: ""
+    // The strip has started a voice note and waits for its end (to tell a failure).
+    property bool voiceAsked: false
     property string note: ""
 
     // The toast that takes a delete back.
     readonly property alias undo: undoToast
     readonly property bool canVoice: strip.voice && Capture.canCapture
-    readonly property bool recordingHere: strip.canVoice && Capture.recording
+    // The running recording is for the take or splat shown here, not for another.
+    readonly property bool recordingHere: strip.canVoice && Capture.recording && Capture.voiceOwner === strip.owner
+    readonly property bool recordingElsewhere: Capture.recording && !strip.recordingHere
     readonly property string kindPhoto: "photo"
     readonly property string kindVoice: "voice"
     readonly property var mimes: ({ "photo": "image/jpeg", "voice": "audio/mp4" })
     readonly property int secondsPerMinute: 60
-    readonly property int voiceMax: 120
 
     spacing: KanteStyle.unit(4)
-
-    // The photo, as the outbox holds it, goes to the bridge: size and EXIF first, then kept.
-    function keepPhoto(file, meta) {
-        if (!Vfx.preparePhoto(file, meta)) {
-            return
-        }
-        Vfx.attachMedia(strip.owner, strip.kindPhoto, file)
-    }
 
     function takePhoto() {
         strip.note = ""
@@ -60,14 +55,48 @@ ColumnLayout {
         }
         // Asked here, not in the page: Qt refuses a permission request made while a page is made
         // if an accessibility service is on.
-        Capture.openCamera()
+        Capture.openCamera(strip.owner)
         strip.Kirigami.PageStack.push(Qt.resolvedUrl("CameraPage.qml"), { owner: strip.owner })
     }
 
     function startVoice() {
         strip.note = ""
-        strip.voiceOwner = strip.owner
-        Capture.startVoice()
+        strip.voiceAsked = true
+        Capture.startVoice(strip.owner)
+    }
+
+    // Another take or splat is shown, or the page goes: the note ends here; the keeper attaches
+    // it to the one it began on.
+    onOwnerChanged: {
+        if (strip.voiceAsked && Capture.recording && Capture.voiceOwner !== strip.owner) {
+            Capture.stopVoice()
+        }
+    }
+    // Another tab shows.
+    onVisibleChanged: {
+        if (!strip.visible && strip.recordingHere) {
+            Capture.stopVoice()
+        }
+    }
+
+    // The page with the strip is popped (it stays made, and visible, for good: the page cache and
+    // the stack keep it).
+    Connections {
+        target: strip.Kirigami.PageStack.pageStack
+
+        function onPageRemoved(page) {
+            for (let up = strip; up; up = up.parent) {
+                if (up === page && strip.recordingHere) {
+                    Capture.stopVoice()
+                    return
+                }
+            }
+        }
+    }
+    Component.onDestruction: {
+        if (strip.recordingHere) {
+            Capture.stopVoice()
+        }
     }
 
     function clock(seconds) {
@@ -109,22 +138,20 @@ ColumnLayout {
         onAccepted: {
             const name = Platform.copyIn(picker.selectedFile)
             if (name !== "") {
-                strip.keepPhoto(name, "{}")
+                Vfx.keepPhoto(strip.owner, name, "{}")
             }
         }
     }
 
+    // The strip that asked tells a failure; a note that ended well is the keeper's.
     Connections {
         target: Capture
         enabled: strip.canVoice
 
-        function onVoiceTaken(file) {
-            Vfx.attachMedia(strip.voiceOwner, strip.kindVoice, file)
-            strip.voiceOwner = ""
-        }
+        function onVoiceTaken() { strip.voiceAsked = false }
         function onFailed(key) {
-            if (strip.voiceOwner !== "") {
-                strip.voiceOwner = ""
+            if (strip.voiceAsked) {
+                strip.voiceAsked = false
                 strip.note = Texts.t(key)
             }
         }
@@ -143,7 +170,7 @@ ColumnLayout {
         }
         KanteButton {
             objectName: "voiceButton"
-            visible: strip.canVoice && !strip.recordingHere
+            visible: strip.canVoice && !strip.recordingHere && !strip.recordingElsewhere
             Layout.preferredHeight: KanteStyle.unit(48)
             text: Texts.t("ui.media.voice")
             onClicked: strip.startVoice()
@@ -155,7 +182,7 @@ ColumnLayout {
             visible: strip.recordingHere
             Layout.fillWidth: true
             // "● 0:06 / 2:00" would not fit next to the stop button with its label.
-            text: strip.clock(Capture.seconds) + " / " + strip.clock(strip.voiceMax)
+            text: strip.clock(Capture.seconds) + " / " + strip.clock(Capture.voiceMaxSeconds)
             color: KanteStyle.negativeTextColor
             font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
             Accessible.name: Texts.t("ui.media.recording")
@@ -236,23 +263,31 @@ ColumnLayout {
         font: KanteStyle.labelFont()
     }
 
-    // As the take page's fill offer: on set the hands are often busy.
-    KanteToast {
-        id: undoToast
+    // Not a child of the layout (it would manage the toast): a wrapper holds it until the toast
+    // moves to the window's overlay.
+    Item {
+        visible: false
+        Layout.preferredWidth: 0
+        Layout.preferredHeight: 0
 
-        objectName: "mediaUndo"
+        // As the take page's fill offer: on set the hands are often busy.
+        KanteToast {
+            id: undoToast
 
-        property string media: ""
+            objectName: "mediaUndo"
 
-        // The window's overlay: `QQC2.Overlay.overlay` of the toast itself is null on the phone, where
-        // the toast is made before the page is in a window.
-        parent: strip.Window.window ? strip.Window.window.overlay : null
-        anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
-        anchors.bottom: parent ? parent.bottom : undefined
-        anchors.bottomMargin: KanteStyle.unit(16)
-        width: parent ? Math.min(implicitWidth, parent.width - 2 * KanteStyle.unit(16)) : implicitWidth
-        life: 10000
-        actionText: Texts.t("ui.trash.undo")
-        onActionTriggered: Vfx.restoreMedia(undoToast.media)
+            property string media: ""
+
+            // The window's overlay: `QQC2.Overlay.overlay` of the toast itself is null on the phone, where
+            // the toast is made before the page is in a window.
+            parent: strip.Window.window && strip.Window.window.overlay ? strip.Window.window.overlay : null
+            anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
+            anchors.bottom: parent ? parent.bottom : undefined
+            anchors.bottomMargin: KanteStyle.unit(16)
+            width: parent ? Math.min(implicitWidth, parent.width - 2 * KanteStyle.unit(16)) : implicitWidth
+            life: 10000
+            actionText: Texts.t("ui.trash.undo")
+            onActionTriggered: Vfx.restoreMedia(undoToast.media)
+        }
     }
 }

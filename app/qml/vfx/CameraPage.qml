@@ -18,40 +18,14 @@ ShellPage {
 
     // The take or splat the photo belongs to.
     property string owner: ""
-    // The shutter was pressed and the photo is being made ready; no second one meanwhile.
+    // The shutter was pressed and the photo is being made ready (on a thread); no second one meanwhile.
     property bool busy: false
     readonly property string note: Capture.error !== "" ? Texts.t(Capture.error) : ""
-    readonly property string kindPhoto: "photo"
-    // The page repaints "busy" before the photo (a few hundred ms of work) blocks the thread.
-    readonly property int paintDelay: 60
 
     folder: "vfx/"
     padding: 0
     title: Texts.t("ui.capture.title")
 
-    // The photo as the platform wrote it, with what it knows (device, position).
-    function keep(file, meta) {
-        page.pending = { file: file, meta: meta }
-        keeper.restart()
-    }
-    property var pending: null
-
-    Timer {
-        id: keeper
-
-        interval: page.paintDelay
-        onTriggered: {
-            const done = page.pending
-            if (Vfx.preparePhoto(done.file, done.meta)
-                    && Vfx.attachMedia(page.owner, page.kindPhoto, done.file) !== "") {
-                page.leave()
-                return
-            }
-            page.busy = false
-        }
-    }
-
-    // Left (back button, or the photo kept): the camera is let go at once, not when the page dies.
     Connections {
         target: page.Kirigami.PageStack.pageStack
 
@@ -63,10 +37,24 @@ ShellPage {
     }
     Component.onDestruction: Capture.closeCamera()
 
+    // The photo is the keeper's (MediaKeeper, so back right after the shutter loses nothing); the
+    // page shows "busy" until it is kept, then it closes.
+    Connections {
+        target: Vfx
+
+        function onPhotoKept(owner, id) {
+            if (owner !== page.owner) {
+                return
+            }
+            page.busy = false
+            if (id !== "") {
+                page.leave()
+            }
+        }
+    }
     Connections {
         target: Capture
 
-        function onPhotoTaken(file, meta) { page.keep(file, meta) }
         function onFailed(key) { page.busy = false }
     }
 
@@ -77,7 +65,7 @@ ShellPage {
 
         Rectangle {
             anchors.fill: parent
-            color: "black"
+            color: KanteStyle.stageColor
         }
         // The camera starts only once it has a sink to show on. Qt Multimedia's VideoOutput hangs in the
         // offscreen tests, so the test double has no preview.
@@ -99,8 +87,8 @@ ShellPage {
             width: parent.width - 2 * KanteStyle.unit(24)
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            text: page.note !== "" ? page.note : Texts.t("ui.capture.starting")
-            color: "white"
+            text: page.note !== "" ? page.note : (page.busy ? Texts.t("ui.capture.saving") : Texts.t("ui.capture.starting"))
+            color: KanteStyle.stageTextColor
             font: KanteStyle.labelFont()
         }
         KanteButton {
