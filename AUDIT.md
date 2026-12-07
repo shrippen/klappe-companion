@@ -3,7 +3,7 @@
 ## Urteil
 Das Repo ist wartbar und so gut wie beim letzten Audit. Sechs der sieben Funde vom 06.12. sind behoben. Die große Datei mit allen Ansichten ist auf sechs Dateien verteilt. Keine Datei liegt mehr in der Nähe der Größengrenze.
 
-Seitdem sind über 60 neue Quelldateien dazugekommen: Tagesabschluss, Fotos, Sprachnotizen, Gerätenamen und Abgleichsstand. Dabei sind neue Kopien entstanden. Das Holen des Passworts, der einzige offene Fund vom letzten Mal, steht jetzt an vier Stellen statt an drei, und die vierte weicht schon ab. Eine Regel des Tagesabschlusses liegt in der Oberfläche. Die längste Funktion steht knapp unter der Grenze für Verzweigungen.
+Seitdem sind über 60 neue Quelldateien dazugekommen: Tagesabschluss, Fotos, Sprachnotizen, Gerätenamen und Abgleichsstand. Dabei sind neue Kopien entstanden. Die Antwort des Schlüsselspeichers, der einzige offene Fund vom letzten Mal, wird jetzt an vier Stellen statt an drei in eine Meldung übersetzt, und die vierte weicht schon ab. Eine Regel des Tagesabschlusses liegt in der Oberfläche. Die längste Funktion steht knapp unter der Grenze für Verzweigungen.
 
 ## Kennzahlen
 | | letztes Audit | jetzt |
@@ -15,18 +15,18 @@ Seitdem sind über 60 neue Quelldateien dazugekommen: Tagesabschluss, Fotos, Spr
 
 ## Funde
 
-### 1. Das Passwort wird jetzt an vier Stellen geholt, und die vierte meldet es schon anders
-Vier Stellen holen das Passwort selbst aus dem Schlüsselspeicher und übersetzen die Antwort selbst in eine Meldung:
+### 1. Die Antwort des Schlüsselspeichers wird an vier Stellen übersetzt, und die vierte meldet sie schon anders
+Drei Stellen holen das Passwort selbst aus dem Schlüsselspeicher, vier übersetzen die Antwort selbst in eine Meldung:
 - der Abgleich beim Start in `Main.qml`,
 - die Kontoseite,
 - die Ordnerauswahl,
-- neu die Seite „Tag abschließen“.
+- neu die Seite „Tag abschließen“ (sie holt kein Passwort, wertet aber die Antwort zum Abgleich beim Start aus).
 
 Die ersten drei unterscheiden „kein Passwort gespeichert“ von „Schlüsselspeicher gestört“. Die Seite „Tag abschließen“ meldet beides als „kein Passwort“. Bei einem gestörten Speicher liest man dort also eine falsche Ursache.
 
 **Was es kostet:** Jede neue Antwort des Schlüsselspeichers und jede neue Seite, die den Server braucht, muss an allen Stellen gleich nachgezogen werden. Die Abweichung zeigt, dass das schon jetzt nicht gelingt.
 
-**Vorschlag:** Ein gemeinsames Stück in `app/qml/shell/` holt das Passwort und meldet entweder das Passwort oder den Schlüssel der Meldung. Alle vier Stellen benutzen es.
+**Vorschlag:** Ein gemeinsames Stück in `app/qml/shell/` holt das Passwort und meldet entweder das Passwort oder den Schlüssel der Meldung. Die drei holenden Stellen benutzen es, und „Tag abschließen“ übernimmt dessen Meldung.
 
 **Aufwand:** klein. **Risiko:** Für alle vier gibt es Seitentests mit dem Schlüsselspeicher-Double (`tst_start_sync.qml`, `tst_account.qml`, `tst_folder.qml`, `tst_close_day.qml`).
 
@@ -101,15 +101,15 @@ Die Seitenbasis hat `push`, das den Ordner des Moduls findet und vorbereitete Se
 **Beleg:** `app/qml/shell/ShellPage.qml:64`, `app/qml/vfx/ExportPane.qml:143`, `app/qml/vfx/MediaStrip.qml:67`, `app/qml/vfx/StartPage.qml:134`, `app/qml/vfx/StartPage.qml:199`, `app/qml/vfx/FilterCell.qml:113`, `app/qml/vfx/FilterList.qml:45`, `app/qml/vfx/LensList.qml:41`, `app/qml/shell/SyncStatus.qml:48`, `app/qml/vfx/ProjectSettings.qml:27`.
 
 ### 7. Klappe ist in zwei verschiedenen Ständen eingebunden
-Das Datenblatt und der Projektspeicher kommen aus einem Stand von Klappe, der WebDAV-Baustein aus einem anderen. Heute ist das harmlos, weil der WebDAV-Baustein keinen anderen Klappe-Baustein benutzt. `ARCHITECTURE.md` spricht aber von „der Revision“, als gäbe es eine.
+Das Datenblatt und der Projektspeicher kommen aus einem Stand von Klappe, der WebDAV-Baustein aus einem anderen. Heute ist das harmlos, weil der WebDAV-Baustein keinen anderen Klappe-Baustein benutzt.
 
 **Was es kostet:** Wer Klappe nachzieht, muss wissen, welcher Stand für welchen Baustein gilt. Benutzt der WebDAV-Baustein später einen anderen Klappe-Baustein, wird dieser doppelt gebaut, in zwei Fassungen.
 
-**Vorschlag:** Beim nächsten Nachziehen alle Klappe-Bausteine auf denselben Stand setzen. Oder `ARCHITECTURE.md` sagt, dass die Stände getrennt laufen dürfen.
+**Vorschlag:** Beim nächsten Nachziehen alle Klappe-Bausteine auf denselben Stand setzen.
 
 **Aufwand:** klein. **Risiko:** gering; der Build und die Tests der Sitzung zeigen jeden Bruch.
 
-**Beleg:** `Cargo.toml:16`, `Cargo.toml:18`, `Cargo.toml:20`, `ARCHITECTURE.md:131`, `ARCHITECTURE.md:144`.
+**Beleg:** `Cargo.toml:16`, `Cargo.toml:18`, `Cargo.toml:20`.
 
 ### 8. `ARCHITECTURE.md` widerspricht sich bei der Plattform
 Im selben Satz steht, die Plattform sei „eine C++-Klasse, Android-Teile in derselben Datei“. Kurz darauf steht, Kamera und Mikrofon seien eine eigene Klasse in eigenen Dateien (`Capture`). Der Code hat zwei Klassen.
@@ -134,6 +134,6 @@ Im selben Satz steht, die Plattform sei „eine C++-Klasse, Android-Teile in der
   - **3 (Passwort an mehreren Stellen geholt):** nicht angegangen. Mit dem Tagesabschluss ist eine vierte Kopie dazugekommen (Fund 1).
 - **Reste aus früheren Audits, weiter offen:**
   - Kontoprüfung und Ordnerliste wiederholen in der Brücke denselben Aufbau der Verbindung (`crates/bridge/src/shell/account.rs:42`, `:73`).
-  - Die Art eines gelöschten Eintrags liest weiter die Brücke (`crates/bridge/src/call.rs:76`).
+  - Die Art eines gelöschten Eintrags liest weiter die Brücke (`crates/bridge/src/call.rs:77`).
   - Das Thema hat eine eigene Lesefunktion (`crates/services/src/prefs.rs:28`).
 - **Abgelehnt:** Kein Fund wurde abgelehnt.
