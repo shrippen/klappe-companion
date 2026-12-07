@@ -136,7 +136,7 @@ fn without_the_check_no_certificates_are_needed() {
 
 #[test]
 fn remote_failures_have_their_texts() {
-    use companion_remote::RemoteError;
+    use klappe_remote::RemoteError;
     let status = RemoteError::Status {
         method: "GET",
         path: String::new(),
@@ -191,16 +191,19 @@ fn start_sync_names_the_password_of_the_account() {
     assert_eq!(key, Some(session.account_view().unwrap().secret_key));
 }
 
-fn entry(name: &str, kind: companion_remote::EntryKind) -> companion_remote::Entry {
-    companion_remote::Entry {
+fn entry(name: &str, kind: klappe_remote::EntryKind) -> klappe_remote::Entry {
+    klappe_remote::Entry {
         name: name.to_string(),
         kind,
+        etag: String::new(),
+        size: None,
+        modified: String::new(),
     }
 }
 
 #[test]
 fn folders_are_the_subfolders_by_name() {
-    use companion_remote::EntryKind::{File, Folder};
+    use klappe_remote::EntryKind::{File, Folder};
     let entries = vec![
         entry("b", Folder),
         entry("notes.txt", File),
@@ -218,7 +221,7 @@ fn folders_are_the_subfolders_by_name() {
 
 #[test]
 fn folders_sort_as_a_reader_reads_names() {
-    use companion_remote::EntryKind::Folder;
+    use klappe_remote::EntryKind::Folder;
     let entries = vec![
         entry("Zeug", Folder),
         entry("archiv", Folder),
@@ -233,7 +236,7 @@ fn folders_sort_as_a_reader_reads_names() {
 
 #[test]
 fn folder_at_the_root_has_a_plain_path() {
-    use companion_remote::EntryKind::Folder;
+    use klappe_remote::EntryKind::Folder;
 
     let folders = crate::account::folders_of("", Some(vec![entry("Filme", Folder)])).unwrap();
 
@@ -242,7 +245,7 @@ fn folder_at_the_root_has_a_plain_path() {
 
 #[test]
 fn klappe_suffix_marks_a_project() {
-    use companion_remote::EntryKind::Folder;
+    use klappe_remote::EntryKind::Folder;
     let entries = vec![entry("Wartburg.klappe", Folder), entry("Archiv", Folder)];
 
     let folders = crate::account::folders_of("/Filme/", Some(entries)).unwrap();
