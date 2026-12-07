@@ -86,9 +86,9 @@ TestCase {
         verify(offer.width > 0)
     }
 
-    // PageCache builds pages before they are in a window (preload); the offer must still reach
+    // A page pushed by url is made before it is in a window (Kirigami); the offer must still reach
     // the screen once the page is shown.
-    function test_a_preloaded_pane_shows_the_offer() {
+    function test_a_pane_made_outside_a_window_shows_the_offer() {
         Vfx.followers = 2
         const start = createTemporaryObject(starter, this)
         const comp = Qt.createComponent("../qml/vfx/TakePane.qml")
