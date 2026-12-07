@@ -64,6 +64,9 @@ Item {
         fillToast.field = field
         fillToast.target = target
         fillToast.text = Data.fill(Texts.t("ui.take.fill_offer"), [count])
+        // A page pushed by url is made without a window (Kirigami): take the
+        // window's overlay now, when the offer is shown.
+        fillToast.parent = pane.QQC2.Overlay.overlay
         fillToast.show()
     }
 
@@ -574,7 +577,6 @@ Item {
         property string field: ""
         property string target: ""
 
-        parent: QQC2.Overlay.overlay
         anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
         anchors.bottom: parent ? parent.bottom : undefined
         anchors.bottomMargin: KanteStyle.unit(16)
