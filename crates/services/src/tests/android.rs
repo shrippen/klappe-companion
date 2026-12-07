@@ -1,0 +1,35 @@
+//! The Android package: what its manifest and build file must say for the camera and the
+//! microphone (LF-79).
+
+#[test]
+fn android_package_may_use_camera_microphone_and_position() {
+    // Photos and voice notes (LF-79): Qt asks the system for each of these when it is first
+    // needed, which Android answers with "denied" for a permission the manifest lacks. The
+    // camera stays optional so a device without one can install the app.
+    let manifest = include_str!("../../../../app/android/AndroidManifest.xml");
+
+    for permission in [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+    ] {
+        let line = format!(r#"<uses-permission android:name="android.permission.{permission}" />"#);
+        assert!(manifest.contains(&line), "{permission}");
+    }
+    assert!(manifest.contains(
+        r#"<uses-feature android:name="android.hardware.camera" android:required="false" />"#
+    ));
+}
+
+#[test]
+fn android_package_leaves_out_the_ffmpeg_backend() {
+    // The Android backend of Qt Multimedia is the only one: the FFmpeg plugin and libraries would
+    // be dead weight, and the plugin's name in libs.xml would stop Qt's loader at start.
+    let gradle = include_str!("../../../../app/android/build.gradle");
+    let main = include_str!("../../../../app/main.cpp");
+
+    assert!(gradle.contains("libplugins_multimedia_ffmpegmediaplugin_arm64-v8a.so"));
+    assert!(gradle.contains("'avcodec'"));
+    assert!(main.contains(r#"qputenv("QT_MEDIA_BACKEND", "android")"#));
+}

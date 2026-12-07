@@ -480,6 +480,15 @@ Item {
                     onEdited: (field, value, owner) => Vfx.setShot(owner, value)
                     onSuggesting: (row, cell, focused) => chips.follow(row, cell, focused)
                 }
+                // Photos and voice notes (LF-79), at the end: nothing between the fields and the
+                // main buttons.
+                MediaStrip {
+                    Layout.fillWidth: true
+                    Layout.topMargin: KanteStyle.unit(4)
+                    owner: pane.takeId
+                    media: pane.view ? pane.view.media : []
+                    voice: true
+                }
             }
         }
 

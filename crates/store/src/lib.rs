@@ -206,6 +206,17 @@ impl Store {
         fs::read(&path).map_err(|source| io(&path, source))
     }
 
+    /// Replaces a file of the outbox by `bytes`: written beside it and renamed, so a failure
+    /// leaves the old file whole.
+    pub fn replace_outbox(&self, file: &str, bytes: &[u8]) -> Result<(), StoreError> {
+        check_name(file)?;
+        let path = self.outbox.join(file);
+        let tmp = self.outbox.join(format!("{file}.{MEDIA_TMP_EXT}"));
+
+        write_synced(&tmp, bytes)?;
+        fs::rename(&tmp, &path).map_err(|source| io(&path, source))
+    }
+
     /// Copies the outbox file into `<data>/medien/<name>` (synced, atomic) and leaves it in
     /// the outbox, so a failure later on loses nothing.
     pub fn keep_media(&self, outbox_file: &str, name: &str) -> Result<(), StoreError> {

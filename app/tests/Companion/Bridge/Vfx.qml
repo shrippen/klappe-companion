@@ -135,7 +135,16 @@ QtObject {
     property var mediaCalled: []
     function attachMedia(ownerId, kind, file) {
         vfx.mediaCalled = ["attach", ownerId, kind, file]
-        return ""
+        return "media-1"
+    }
+    // The last photo given to keepPhoto, [owner, file, meta]. As the real bridge, it answers with
+    // `photoKept(owner, file, id)` once `finishPhoto()` says the thread is done; `photoOk` false fails it.
+    signal photoKept(string ownerId, string file, string id)
+    property var photoGiven: []
+    property bool photoOk: true
+    function keepPhoto(ownerId, file, meta) { vfx.photoGiven = [ownerId, file, meta] }
+    function finishPhoto() {
+        vfx.photoKept(vfx.photoGiven[0], vfx.photoGiven[1], vfx.photoOk ? "media-1" : "")
     }
     function removeMedia(id) {
         vfx.mediaCalled = ["remove", id]

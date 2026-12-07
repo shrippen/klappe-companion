@@ -5,6 +5,12 @@
 
 int main(int argc, char *argv[])
 {
+    // Qt Multimedia's FFmpeg backend shows a black preview on the phone; its Android backend
+    // works, and is the only one in the APK. Before the application: Qt reads it at start.
+#ifdef Q_OS_ANDROID
+    qputenv("QT_MEDIA_BACKEND", "android");
+#endif
+
     QGuiApplication app(argc, argv);
     QGuiApplication::setOrganizationName(QStringLiteral("shrippen"));
     QGuiApplication::setApplicationName(QStringLiteral("klappe-companion"));

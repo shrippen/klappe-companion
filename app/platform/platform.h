@@ -40,6 +40,10 @@ public:
     // Share dialog with one file from outboxDir(). False if none could be started.
     Q_INVOKABLE bool share(const QString &path, const QString &mimeType);
 
+    // Opens a kept file (a photo, a voice note) in the app that shows it. On Android through the
+    // FileProvider (res/xml/share_paths.xml); on the desktop in the default program. False if none.
+    Q_INVOKABLE bool open(const QString &path, const QString &mimeType);
+
     // Copies a file to a URL chosen in a save dialog (content:// on Android).
     Q_INVOKABLE bool copyOut(const QString &path, const QUrl &targetUrl);
 

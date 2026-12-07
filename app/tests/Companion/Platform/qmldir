@@ -1,2 +1,3 @@
 module Companion.Platform
 singleton Platform 1.0 Platform.qml
+singleton Capture 1.0 Capture.qml

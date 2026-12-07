@@ -16,6 +16,15 @@
     <!-- Whether the network is there, to sync by itself when it comes back (LF-75). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- Photos and voice notes of a take or splat (LF-79); the position goes into the photo's EXIF.
+         A phone without a camera may install the app: the desktop and tablets can record data
+         without one. Each permission is asked when it is first needed. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
     <application
         android:hardwareAccelerated="true"
         android:name="org.qtproject.qt.android.bindings.QtApplication"

@@ -37,6 +37,8 @@ pub enum ServiceError {
     LinkChanged,
     #[error("the file is bigger than {MEDIA_MAX_BYTES} bytes")]
     MediaTooBig,
+    #[error("not a photo that can be read: {0}")]
+    Photo(String),
     #[error("Klappe project: {0}")]
     Klappe(#[from] klappe_store::StoreError),
 }
@@ -87,6 +89,7 @@ impl ServiceError {
         match self {
             ServiceError::Vfx(VfxError::VoiceOnSplat) => Some("ui.error.voice_on_splat"),
             ServiceError::MediaTooBig => Some("ui.error.media_big"),
+            ServiceError::Photo(_) => Some("ui.error.photo"),
             _ => None,
         }
     }

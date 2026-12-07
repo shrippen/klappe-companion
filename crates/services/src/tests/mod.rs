@@ -11,6 +11,7 @@ use crate::vfx::EntityKind;
 use crate::{Clock, Language, Session};
 
 mod account;
+mod android;
 mod auto;
 mod catalogue;
 mod close;
@@ -23,6 +24,7 @@ mod klappe;
 mod media;
 mod names;
 mod pages;
+mod photo;
 mod projects;
 mod session;
 mod splat_take;

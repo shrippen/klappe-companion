@@ -12,6 +12,9 @@ find_package(Qt6Keychain REQUIRED)
 # Qt Network: whether the device is online (QNetworkInformation) and, on the desktop, the
 # system's certificates; Android asks AndroidCAStore for those.
 find_package(Qt6 6.10 REQUIRED COMPONENTS Network)
+# Camera and microphone for photos and voice notes (app/platform/capture.cpp); the preview is a
+# QML VideoOutput. On Android its Android backend, without FFmpeg (android/build.gradle).
+find_package(Qt6 6.10 REQUIRED COMPONENTS Multimedia)
 qt_standard_project_setup(REQUIRES 6.10)
 
 # Rust bridge as a static library with its QML module Companion.Bridge.
@@ -41,9 +44,9 @@ qt_add_qml_module(companion_platform
     URI Companion.Platform
     VERSION 1.0
     STATIC
-    SOURCES platform/platform.h platform/platform.cpp)
+    SOURCES platform/platform.h platform/platform.cpp platform/capture.h platform/capture.cpp platform/paths.h)
 target_include_directories(companion_platform PRIVATE platform)   # the generated registration includes <platform.h>
-target_link_libraries(companion_platform PRIVATE Qt6::Core Qt6::Qml Qt6Keychain::Qt6Keychain Qt6::Network)
+target_link_libraries(companion_platform PRIVATE Qt6::Core Qt6::Qml Qt6Keychain::Qt6Keychain Qt6::Network Qt6::Multimedia)
 
 qt_add_executable(companion main.cpp)
 qt_add_qml_module(companion
@@ -73,6 +76,7 @@ qt_add_qml_module(companion
         qml/shell/ShellPage.qml
         qml/shell/SyncStatus.qml
         qml/shell/TrashPage.qml
+        qml/vfx/CameraPage.qml
         qml/vfx/CheckCell.qml
         qml/vfx/ChoiceCell.qml
         qml/vfx/ClosePage.qml
@@ -92,6 +96,9 @@ qt_add_qml_module(companion
         qml/vfx/LensListPage.qml
         qml/vfx/LensList.qml
         qml/vfx/LensPage.qml
+        qml/vfx/media.js
+        qml/vfx/MediaKeeper.qml
+        qml/vfx/MediaStrip.qml
         qml/vfx/NewSetupSheet.qml
         qml/vfx/NumberCell.qml
         qml/vfx/OpenPane.qml
@@ -126,7 +133,7 @@ qt_add_resources(companion "kante"
     FILES ${KANTE_FILES})
 
 target_link_libraries(companion PRIVATE
-    Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2 KF6::Kirigami
+    Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2 Qt6::Multimedia KF6::Kirigami
     companion_bridge_qml companion_platformplugin)
 
 if(ANDROID)

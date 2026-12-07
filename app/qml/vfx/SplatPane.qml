@@ -199,6 +199,13 @@ Item {
                     big: true
                     onSuggesting: (row, cell, focused) => presets.follow(row, cell, focused)
                 }
+                // Photos (LF-79); a splat takes no voice note.
+                MediaStrip {
+                    Layout.fillWidth: true
+                    Layout.topMargin: KanteStyle.unit(4)
+                    owner: pane.splatId
+                    media: pane.view ? pane.view.media : []
+                }
             }
         }
 
