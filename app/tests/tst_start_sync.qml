@@ -16,6 +16,7 @@ TestCase {
     function init() {
         Platform.secrets = { "webdav anna x": "geheim" }
         Platform.slow = false
+        Platform.broken = false
         Platform.pending = []
         Shell.syncing = false
         Shell.syncedPassword = ""
@@ -82,6 +83,29 @@ TestCase {
         start()
 
         tryVerify(() => hasText(win.overlay.parent, "ui.account.no_password"), 2000)
+    }
+
+    function test_keystore_failure_is_told() {
+        Platform.broken = true
+        Shell.startKey = "webdav anna x"
+        start()
+
+        tryVerify(() => hasText(win.overlay.parent, "ui.account.keystore"), 2000)
+    }
+
+    // The bar goes with the cause: a password found later clears it and the shell's entry.
+    function test_found_password_clears_the_bar() {
+        Platform.secrets = {}
+        Shell.startKey = "webdav anna x"
+        start()
+        tryCompare(win, "failKey", "ui.account.no_password", 2000)
+
+        Platform.secrets = { "webdav anna x": "geheim" }
+        win.syncNow()
+
+        tryCompare(Shell, "syncedPassword", "geheim")
+        compare(win.failKey, "")
+        compare(win.errors.shell, "")
     }
 
     function test_failure_is_told() {

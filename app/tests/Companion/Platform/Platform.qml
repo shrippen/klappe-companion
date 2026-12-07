@@ -18,6 +18,8 @@ QtObject {
     // Holds the keystore's answers until `answer()`, as a slow keystore on a phone does.
     property bool slow: false
     property var pending: []
+    // The keystore answers `Failed`, as a locked one does.
+    property bool broken: false
 
     signal secretRead(string key, int status, string secret)
     signal secretWritten(string key, int status)
@@ -27,6 +29,10 @@ QtObject {
     function readSecret(key) {
         if (platform.slow) {
             platform.pending.push({ key: key })
+            return
+        }
+        if (platform.broken) {
+            platform.secretRead(key, Platform.SecretStatus.Failed, "")
             return
         }
         const kept = platform.secrets[key]
