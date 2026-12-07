@@ -1,8 +1,8 @@
 //! The sync with the linked Klappe project, from the fetched files on: what is kept, merged,
 //! joined and written.
 
-use companion_remote::Fetched;
 use klappe_datenblatt::{device_file, device_yaml, read_device};
+use klappe_remote::Fetched;
 
 use super::klappe::{example, linked};
 use super::*;

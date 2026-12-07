@@ -12,9 +12,9 @@
 //! There is no way to cancel a running sync, so the step stays short by the size of the
 //! files (a photo is about 0.5 MB, at most `MEDIA_MAX_BYTES`).
 
-use companion_remote::{Client, Entry, EntryKind, RemoteError};
 use companion_store::Store;
 use klappe_datenblatt::DeviceId;
+use klappe_remote::{Client, Condition, Entry, EntryKind, RemoteError};
 
 use crate::error::ServiceError;
 use crate::klappe::KlappeLink;
@@ -39,7 +39,8 @@ impl MediaRemote for Client {
     }
 
     fn put(&self, path: &str, bytes: &[u8]) -> Result<(), RemoteError> {
-        Client::put(self, path, bytes)
+        // Media names are this device's own and unique: no condition, as before D-73.
+        Client::put(self, path, bytes, Condition::Any).map(|_| ())
     }
 
     fn make_folder(&self, folder: &str) -> Result<(), RemoteError> {

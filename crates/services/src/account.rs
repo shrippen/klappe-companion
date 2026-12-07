@@ -4,11 +4,11 @@
 //! connection, and it stays in memory only.
 //!
 //! ```text
-//! page ──password, certificates──▶ Session::connect ──▶ Connection ──▶ companion_remote
+//! page ──password, certificates──▶ Session::connect ──▶ Connection ──▶ klappe_remote
 //!                                    (konto.yaml)        (runs beside the pages)
 //! ```
 
-use companion_remote::{Client, Entry, EntryKind, RemoteError, Trust};
+use klappe_remote::{Client, Entry, EntryKind, RemoteError, Trust};
 use serde::{Deserialize, Serialize};
 
 use crate::error::ServiceError;
@@ -143,7 +143,7 @@ impl Session {
     /// certificates the platform trusts (PEM).
     pub fn connect(&self, password: &str, roots_pem: &[u8]) -> Result<Connection, ServiceError> {
         let account = self.account()?;
-        let login = companion_remote::Account {
+        let login = klappe_remote::Account {
             url: account.url,
             user: account.user,
             password: password.to_string(),

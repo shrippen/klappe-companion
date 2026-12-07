@@ -2,8 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
-use companion_remote::Fetched;
 use klappe_datenblatt::ShotRef;
+use klappe_remote::Fetched;
 
 use super::*;
 use crate::{KlappeFiles, KlappeView, ServiceError};

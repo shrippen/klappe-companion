@@ -10,11 +10,12 @@ repository = "https://git.arianw.de/shrippen/klappe-companion"
 publish = false
 
 [workspace.dependencies]
-companion-remote = { path = "crates/remote" }
 companion-services = { path = "crates/services" }
 companion-store = { path = "crates/store" }
 # The data sheet lives in Klappe (E-22); the GitHub mirror is public, Gitea is not.
 klappe-datenblatt = { git = "https://github.com/shrippen/klappe.git", rev = "98080a85281b34731e1a88481e3ddc8f9fe493ba" }
+# The only door to a server (WebDAV, Nextcloud's login), shared with Klappe (D-73).
+klappe-remote = { git = "https://github.com/shrippen/klappe.git", rev = "2dcc91de66caf45a8a0e5d72285f24d828199b41" }
 # Reading a Klappe project (shots, scenes) from its copy on the device, never writing it (E-22).
 klappe-store = { git = "https://github.com/shrippen/klappe.git", rev = "98080a85281b34731e1a88481e3ddc8f9fe493ba" }
 # Photos: JPEG decode, resize, encode (no other format, no default features).

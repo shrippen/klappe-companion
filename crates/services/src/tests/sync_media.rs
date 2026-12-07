@@ -4,8 +4,8 @@
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 
-use companion_remote::{Entry, EntryKind, Fetched, RemoteError};
 use klappe_datenblatt::{device_file, device_yaml, MediaKind};
+use klappe_remote::{Entry, EntryKind, Fetched, RemoteError};
 
 use super::sync::{fetched, job, with_account};
 use super::*;
@@ -71,6 +71,9 @@ impl MediaRemote for Memory {
             .map(|name| Entry {
                 name: name.to_string(),
                 kind: EntryKind::File,
+                etag: String::new(),
+                size: None,
+                modified: String::new(),
             })
             .collect();
 

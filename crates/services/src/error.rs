@@ -1,8 +1,8 @@
 //! The one error type of the crate.
 
-use companion_remote::RemoteError;
 use companion_store::StoreError;
 use klappe_datenblatt::VfxError;
+use klappe_remote::RemoteError;
 
 use crate::vfx::MEDIA_MAX_BYTES;
 
