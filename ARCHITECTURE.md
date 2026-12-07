@@ -171,6 +171,11 @@ below means a PR in Klappe, then its revision here.
   sync at a time, `sync_take` on the Qt thread, and rereads the pages when the take says so.
   Account check and folder listing need `connect`, then `check_key` or `folders_key`; the
   account page saves account and link in two commands before it starts the sync.
+- Nextcloud's browser login (D-73) is `NextcloudLogin` in `services/src/account.rs`
+  (`klappe_remote::Login`); the bridge (`shell/login.rs`) starts it on a thread, polls every
+  2 s for at most 20 minutes, runs one login at a time and drops an answer after a cancel. The
+  session saves address and user; the app password reaches the page once in
+  `nextcloudLoginGranted`, which puts it in the keystore as a typed one and forgets it.
 - The shell's pages open the first entry of the module list (`modules[0]`: `ProjectsPage`,
   `SettingsPage`); with a second module a project must say which module opens it and the
   settings show one section per module; `showModule` only returns to the project list.

@@ -17,6 +17,9 @@ QtObject {
     readonly property var current: ({ code: "de" })
     signal failed(string key)
     signal accountChecked(string key)
+    signal nextcloudLoginPage(string url)
+    signal nextcloudLoginGranted(string password)
+    signal nextcloudLoginFailed(string key)
     signal klappeSynced(string answer)
     signal foldersListed(string answer)
     signal removed(string projectId, string kind, string key, string kindText)
@@ -136,6 +139,15 @@ QtObject {
         shell.revision++
         return true
     }
+    // The Nextcloud login: what it was started with; a test sends the signals itself.
+    property string loginServer: ""
+    property string loginCertificates: ""
+    property int loginsCancelled: 0
+    function startNextcloudLogin(server, certificates) {
+        shell.loginServer = server
+        shell.loginCertificates = certificates
+    }
+    function cancelNextcloudLogin() { shell.loginsCancelled++ }
     function checkAccount(password, certificates) {
         shell.checkedPassword = password
         shell.checkedCertificates = certificates

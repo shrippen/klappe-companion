@@ -14,6 +14,14 @@ import "data.js" as Data
 //   (sync: also Shell.linkKlappe)                      └─no──► Platform.readSecret ─┤
 //   Shell.checkAccount / Shell.syncKlappe(password, Platform.certificates()) ◄────────┘
 //   ◄─ Shell.accountChecked(key) / Shell.klappeSynced({key, report})
+//
+// Nextcloud's browser login: the session saves address and user; the app password comes once,
+// goes to the keystore, and is then checked like a typed one.
+//
+//   Shell.startNextcloudLogin(server, Platform.certificates())
+//   ◄─ Shell.nextcloudLoginPage(url) ─► openLink(url)         (https:// only)
+//   ◄─ Shell.nextcloudLoginGranted(password) ─► reload ─► Platform.writeSecret ─► check
+//   ◄─ Shell.nextcloudLoginFailed(key)           Shell.cancelNextcloudLogin() ends the wait
 ShellPage {
     id: page
 
@@ -37,7 +45,14 @@ ShellPage {
     // One at a time: a second start would answer the first one's password. A sync started on
     // an earlier page still runs in the bridge (`Shell.syncing`), which refuses a second one.
     readonly property bool busy: page.result === "checking" || page.synced === "syncing"
-        || Shell.syncing || page.waiting
+        || Shell.syncing || page.waiting || page.nextcloud === "waiting"
+    // The state of the Nextcloud login: "" none, "waiting" for the browser, "ok" granted, or
+    // the key of a failure.
+    property string nextcloud: ""
+    // The page the person confirms the access on.
+    property string nextcloudLink: ""
+    // Opens the link in the browser; the tests replace it.
+    property var openLink: url => Qt.openUrlExternally(url)
 
     title: Texts.t("ui.account")
 
@@ -133,6 +148,35 @@ ShellPage {
         Shell.checkAccount(secret, Platform.certificates())
     }
 
+    function startNextcloud() {
+        if (page.busy || nextcloudServer.text.trim() === "") {
+            return
+        }
+        page.nextcloud = "waiting"
+        page.nextcloudLink = ""
+        Shell.startNextcloudLogin(nextcloudServer.text.trim(), Platform.certificates())
+    }
+
+    function cancelNextcloud() {
+        Shell.cancelNextcloudLogin()
+        page.nextcloud = ""
+        page.nextcloudLink = ""
+    }
+
+    // The session saved address and user: the fields show them, the password goes to the
+    // keystore and is checked once, as a typed one.
+    function takeNextcloud(secret) {
+        page.nextcloud = "ok"
+        page.nextcloudLink = ""
+        page.reload()
+        page.secretKey = page.view.secret_key
+        page.action = "check"
+        page.result = "checking"
+        page.typed = secret
+        page.waiting = true
+        Platform.writeSecret(page.secretKey, secret)
+    }
+
     // A keystore failure ends what waited for the password.
     function keystoreFailed(key) {
         if (page.action === "sync") {
@@ -210,6 +254,30 @@ ShellPage {
     Connections {
         target: Shell
 
+        function onNextcloudLoginPage(url) {
+            if (page.nextcloud !== "waiting") {
+                return
+            }
+            page.nextcloudLink = url
+            if (url.startsWith("https://")) {
+                page.openLink(url)
+            }
+        }
+
+        function onNextcloudLoginGranted(secret) {
+            if (page.nextcloud === "waiting") {
+                page.takeNextcloud(secret)
+            }
+        }
+
+        function onNextcloudLoginFailed(key) {
+            if (page.nextcloud !== "waiting") {
+                return
+            }
+            page.nextcloud = key
+            page.nextcloudLink = ""
+        }
+
         function onAccountChecked(key) {
             page.result = key === "" ? "ok" : key
         }
@@ -226,7 +294,90 @@ ShellPage {
         spacing: KanteStyle.unit(12)
 
         SectionCard {
-            title: Texts.t("ui.account")
+            title: Texts.t("ui.account.nextcloud")
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: Texts.t("ui.account.nextcloud_hint")
+                color: KanteStyle.mutedTextColor
+                wrapMode: Text.Wrap
+            }
+            QQC2.Label {
+                text: Texts.t("ui.account.nextcloud_server")
+                color: KanteStyle.mutedTextColor
+                font: KanteStyle.labelFont()
+            }
+            KanteTextField {
+                id: nextcloudServer
+
+                objectName: "nextcloud"
+                Layout.fillWidth: true
+                enabled: page.nextcloud !== "waiting"
+                inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase
+                placeholderText: Texts.t("ui.account.nextcloud_server_hint")
+            }
+            KanteButton {
+                visible: page.nextcloud !== "waiting"
+                Layout.fillWidth: true
+                size: KanteButton.Size.Large
+                emphasis: KanteButton.Emphasis.Primary
+                enabled: !page.busy && nextcloudServer.text.trim() !== ""
+                text: Texts.t("ui.account.nextcloud_start")
+                onClicked: page.startNextcloud()
+            }
+            QQC2.Label {
+                visible: page.nextcloud === "waiting"
+                Layout.fillWidth: true
+                text: Texts.t("ui.account.nextcloud_wait")
+                color: KanteStyle.mutedTextColor
+                wrapMode: Text.Wrap
+            }
+            QQC2.Label {
+                visible: page.nextcloud === "waiting" && page.nextcloudLink !== ""
+                Layout.fillWidth: true
+                text: Texts.t("ui.account.nextcloud_link")
+                color: KanteStyle.mutedTextColor
+                wrapMode: Text.Wrap
+            }
+            KanteTextField {
+                id: nextcloudLink
+
+                objectName: "nextcloud"
+                visible: page.nextcloud === "waiting" && page.nextcloudLink !== ""
+                Layout.fillWidth: true
+                readOnly: true
+                text: page.nextcloudLink
+            }
+            KanteButton {
+                visible: nextcloudLink.visible
+                Layout.fillWidth: true
+                size: KanteButton.Size.Large
+                text: Texts.t("ui.account.nextcloud_copy")
+                onClicked: {
+                    nextcloudLink.selectAll()
+                    nextcloudLink.copy()
+                }
+            }
+            KanteButton {
+                visible: page.nextcloud === "waiting"
+                Layout.fillWidth: true
+                size: KanteButton.Size.Large
+                text: Texts.t("ui.account.nextcloud_cancel")
+                onClicked: page.cancelNextcloud()
+            }
+            QQC2.Label {
+                visible: page.nextcloud !== "" && page.nextcloud !== "waiting"
+                Layout.fillWidth: true
+                text: page.nextcloud === "ok" ? Texts.t("ui.account.nextcloud_done")
+                    : Texts.t(page.nextcloud)
+                color: page.nextcloud === "ok" ? KanteStyle.positiveTextColor
+                    : KanteStyle.negativeTextColor
+                wrapMode: Text.Wrap
+            }
+        }
+
+        SectionCard {
+            title: Texts.t("ui.account.other")
 
             QQC2.Label {
                 Layout.fillWidth: true

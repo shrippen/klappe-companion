@@ -261,3 +261,25 @@ fn missing_folder_is_an_error() {
 
     assert!(matches!(error, ServiceError::NoFolder));
 }
+
+#[test]
+fn nextcloud_login_refuses_a_plain_http_server() {
+    let error =
+        crate::NextcloudLogin::start("http://cloud.example", b"", crate::Check::Roots).unwrap_err();
+
+    assert_eq!(error.key(), "ui.error.account_address");
+}
+
+#[test]
+fn a_grant_shows_no_password() {
+    let granted = crate::Granted {
+        url: "https://cloud.example/remote.php/dav/files/anna/".to_string(),
+        user: "anna".to_string(),
+        password: "geheim-app-passwort".to_string(),
+    };
+
+    let shown = format!("{granted:?}");
+
+    assert!(shown.contains("anna"));
+    assert!(!shown.contains("geheim"));
+}
