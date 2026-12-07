@@ -173,9 +173,12 @@ below means a PR in Klappe, then its revision here.
   account page saves account and link in two commands before it starts the sync.
 - Nextcloud's browser login (D-73) is `NextcloudLogin` in `services/src/account.rs`
   (`klappe_remote::Login`); the bridge (`shell/login.rs`) starts it on a thread, polls every
-  2 s for at most 20 minutes, runs one login at a time and drops an answer after a cancel. The
-  session saves address and user; the app password reaches the page once in
-  `nextcloudLoginGranted`, which puts it in the keystore as a typed one and forgets it.
+  2 s for at most 20 minutes and keeps polling through a network error. A new start cancels
+  the running login; an answer after a cancel is dropped, and a page that goes cancels its
+  login. Address, user and app password reach the page once in `nextcloudLoginGranted`; the
+  page saves address and user (`Shell.setAccount`, which names the keystore entry), then puts
+  the password in the keystore as a typed one and forgets it. A grant no page takes saves
+  nothing.
 - The shell's pages open the first entry of the module list (`modules[0]`: `ProjectsPage`,
   `SettingsPage`); with a second module a project must say which module opens it and the
   settings show one section per module; `showModule` only returns to the project list.
