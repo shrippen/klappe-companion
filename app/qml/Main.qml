@@ -229,7 +229,14 @@ Kirigami.ApplicationWindow {
             root.startKey = ""
             if (status !== Platform.SecretStatus.Ok) {
                 console.warn("Sync at start: no password from the keystore, status", status)
+                // Missing: the person enters it on the account page; else the keystore is the trouble.
+                root.raise("shell", status === Platform.SecretStatus.Missing
+                    ? "ui.account.no_password" : "ui.account.keystore")
                 return
+            }
+            // The password is there now: what told its absence goes; the shell's own error, if any, returns.
+            if (root.errors.shell === "ui.account.no_password" || root.errors.shell === "ui.account.keystore") {
+                root.failed("shell", Shell.error)
             }
             // A sync started by hand while the keystore answered runs already.
             if (Shell.syncing) {

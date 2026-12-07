@@ -16,10 +16,12 @@ TestCase {
     function init() {
         Platform.secrets = { "webdav anna x": "geheim" }
         Platform.slow = false
+        Platform.broken = false
         Platform.pending = []
         Shell.syncing = false
         Shell.syncedPassword = ""
         Shell.startKey = ""
+        Shell.error = ""
         Shell.syncAnswer = JSON.stringify({
             key: "", report: { devices: 1, refused: [], klappe: "", upload: true }
         })
@@ -73,6 +75,55 @@ TestCase {
 
         wait(300)
         compare(Shell.syncedPassword, "")
+    }
+
+    // The error bar names it: a tap on the status line must not do nothing.
+    function test_missing_password_is_told() {
+        Platform.secrets = {}
+        Shell.startKey = "webdav anna x"
+        start()
+
+        tryVerify(() => hasText(win.overlay.parent, "ui.account.no_password"), 2000)
+    }
+
+    function test_keystore_failure_is_told() {
+        Platform.broken = true
+        Shell.startKey = "webdav anna x"
+        start()
+
+        tryVerify(() => hasText(win.overlay.parent, "ui.account.keystore"), 2000)
+    }
+
+    // The bar goes with the cause: a password found later clears it and the shell's entry.
+    function test_found_password_clears_the_bar() {
+        Platform.secrets = {}
+        Shell.startKey = "webdav anna x"
+        start()
+        tryCompare(win, "failKey", "ui.account.no_password", 2000)
+
+        Platform.secrets = { "webdav anna x": "geheim" }
+        win.syncNow()
+
+        tryCompare(Shell, "syncedPassword", "geheim")
+        compare(win.failKey, "")
+        compare(win.errors.shell, "")
+    }
+
+    // Review #121: a shell error the password notice covered comes back, not an empty bar.
+    function test_found_password_keeps_an_older_shell_error() {
+        Platform.secrets = {}
+        Shell.startKey = "webdav anna x"
+        start()
+        Shell.error = "ui.error.server"
+        tryCompare(win, "failKey", "ui.error.server", 2000)
+        win.syncNow()
+        tryCompare(win, "failKey", "ui.account.no_password", 2000)
+
+        Platform.secrets = { "webdav anna x": "geheim" }
+        win.syncNow()
+
+        tryCompare(Shell, "syncedPassword", "geheim")
+        compare(win.errors.shell, "ui.error.server")
     }
 
     function test_failure_is_told() {
