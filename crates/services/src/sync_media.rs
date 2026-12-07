@@ -1,0 +1,203 @@
+//! The media step of the sync (LF-79): after this device's file went up, the files of its
+//! media go up and those of the other devices come down. A failure ends only this step; a
+//! file the server refuses neither stops the others nor the other phase; a lost connection
+//! ends the phase.
+//!
+//! ```text
+//! unterwegs/vfx/medien/<device>/<id>.<ext>      written once by its device, never changed
+//!   upload    list medien/<own>/, PUT each own living file the server lacks
+//!   download  GET medien/<born.device>/<id>.<ext> for each living medium without a local
+//!             file; 404 is "not there yet", the next sync tries again
+//! ```
+//! There is no way to cancel a running sync, so the step stays short by the size of the
+//! files (a photo is about 0.5 MB, at most `MEDIA_MAX_BYTES`).
+
+use companion_store::Store;
+use klappe_datenblatt::DeviceId;
+use klappe_remote::{Client, Condition, Entry, EntryKind, RemoteError};
+
+use crate::error::ServiceError;
+use crate::klappe::KlappeLink;
+use crate::vfx::sync::{media_folder, MediaPlan};
+use crate::vfx::MEDIA_MAX_BYTES;
+
+/// What the media step does with the server.
+pub(crate) trait MediaRemote {
+    fn list(&self, folder: &str) -> Result<Option<Vec<Entry>>, RemoteError>;
+    fn get(&self, path: &str) -> Result<Option<Vec<u8>>, RemoteError>;
+    fn put(&self, path: &str, bytes: &[u8]) -> Result<(), RemoteError>;
+    fn make_folder(&self, folder: &str) -> Result<(), RemoteError>;
+}
+
+impl MediaRemote for Client {
+    fn list(&self, folder: &str) -> Result<Option<Vec<Entry>>, RemoteError> {
+        Client::list(self, folder)
+    }
+
+    fn get(&self, path: &str) -> Result<Option<Vec<u8>>, RemoteError> {
+        Client::get(self, path)
+    }
+
+    fn put(&self, path: &str, bytes: &[u8]) -> Result<(), RemoteError> {
+        // Media names are this device's own and unique: no condition, as before D-73.
+        Client::put(self, path, bytes, Condition::Any).map(|_| ())
+    }
+
+    fn make_folder(&self, folder: &str) -> Result<(), RemoteError> {
+        Client::make_folder(self, folder)
+    }
+}
+
+/// The media files still to move after the step.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Waiting {
+    pub(crate) up: usize,
+    pub(crate) down: usize,
+}
+
+/// What the media step needs: the files, the link and this device, ready for a thread.
+#[derive(Debug)]
+pub(crate) struct MediaStep {
+    pub(crate) store: Store,
+    pub(crate) link: KlappeLink,
+    pub(crate) device: DeviceId,
+    pub(crate) plan: MediaPlan,
+}
+
+/// Whether the connection or the login failed: the next file would wait out the same timeout,
+/// so the phase ends. A refusal of one file (404, 507) leaves the others their turn.
+fn lost(e: &RemoteError) -> bool {
+    matches!(e, RemoteError::Network(_) | RemoteError::Login)
+}
+
+impl MediaStep {
+    /// Runs the step; a failure is logged and what was not moved counts as waiting.
+    pub(crate) fn run(&self, remote: &impl MediaRemote) -> Waiting {
+        let mut waiting = Waiting::default();
+        if let Err(e) = self.move_files(remote, &mut waiting) {
+            eprintln!("media not synced: {e}");
+        }
+
+        waiting
+    }
+
+    fn move_files(
+        &self,
+        remote: &impl MediaRemote,
+        waiting: &mut Waiting,
+    ) -> Result<(), ServiceError> {
+        let own = self.local(&self.plan.mine)?;
+        waiting.up = own.len();
+        waiting.down = self.missing_here()?.len();
+
+        // A failed upload must not keep the downloads from running.
+        if let Err(e) = self.upload(remote, &own, waiting) {
+            eprintln!("media not uploaded: {e}");
+        }
+
+        self.download(remote, waiting)
+    }
+
+    /// The names of `names` whose file is on this device.
+    fn local(&self, names: &[String]) -> Result<Vec<String>, ServiceError> {
+        let mut found = Vec::new();
+        for name in names {
+            if self.store.media_path(name)?.is_some() {
+                found.push(name.clone());
+            }
+        }
+
+        Ok(found)
+    }
+
+    /// The media of other devices whose file this device lacks.
+    fn missing_here(&self) -> Result<Vec<&crate::vfx::sync::MediaRef>, ServiceError> {
+        let mut missing = Vec::new();
+        for other in &self.plan.others {
+            if self.store.media_path(&other.name)?.is_none() {
+                missing.push(other);
+            }
+        }
+
+        Ok(missing)
+    }
+
+    /// Puts each of `own` the server lacks; the list of the folder is one request.
+    fn upload(
+        &self,
+        remote: &impl MediaRemote,
+        own: &[String],
+        waiting: &mut Waiting,
+    ) -> Result<(), ServiceError> {
+        if own.is_empty() {
+            return Ok(());
+        }
+
+        let folder = media_folder(&self.link, self.device);
+        let there = match remote.list(&folder)? {
+            Some(entries) => entries,
+            None => {
+                remote.make_folder(&folder)?;
+                Vec::new()
+            }
+        };
+        let on_server = |name: &String| {
+            there
+                .iter()
+                .any(|e| e.kind == EntryKind::File && &e.name == name)
+        };
+        let missing: Vec<&String> = own.iter().filter(|n| !on_server(n)).collect();
+        waiting.up = missing.len();
+
+        for name in missing {
+            let Some(bytes) = self.store.read_media(name)? else {
+                continue;
+            };
+            // One file the server refuses leaves the others their turn.
+            if let Err(e) = remote.put(&format!("{folder}/{name}"), &bytes) {
+                eprintln!("medium {name} not uploaded: {e}");
+                if lost(&e) {
+                    break;
+                }
+                continue;
+            }
+            waiting.up -= 1;
+        }
+
+        Ok(())
+    }
+
+    /// Gets each file of another device this device lacks; one not there yet stays waiting.
+    fn download(
+        &self,
+        remote: &impl MediaRemote,
+        waiting: &mut Waiting,
+    ) -> Result<(), ServiceError> {
+        for other in self.missing_here()? {
+            let path = format!("{}/{}", media_folder(&self.link, other.device), other.name);
+            let bytes = match remote.get(&path) {
+                Ok(Some(bytes)) => bytes,
+                Ok(None) => continue,
+                Err(e) => {
+                    eprintln!("medium {} not downloaded: {e}", other.name);
+                    if lost(&e) {
+                        break;
+                    }
+                    continue;
+                }
+            };
+            if bytes.len() as u64 > MEDIA_MAX_BYTES {
+                eprintln!("medium {} too big, left out", other.name);
+                continue;
+            }
+
+            if let Err(e) = self.store.put_media(&other.name, &bytes) {
+                eprintln!("medium {} not kept: {e}", other.name);
+                continue;
+            }
+            waiting.down -= 1;
+        }
+
+        Ok(())
+    }
+}

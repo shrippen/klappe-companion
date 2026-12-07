@@ -4,6 +4,8 @@ use companion_store::StoreError;
 use klappe_datenblatt::VfxError;
 use klappe_remote::RemoteError;
 
+use crate::vfx::MEDIA_MAX_BYTES;
+
 /// What can go wrong in a session call.
 #[derive(Debug, thiserror::Error)]
 pub enum ServiceError {
@@ -33,6 +35,8 @@ pub enum ServiceError {
     NoFolderGiven,
     #[error("the project was linked to another Klappe project meanwhile")]
     LinkChanged,
+    #[error("the file is bigger than {MEDIA_MAX_BYTES} bytes")]
+    MediaTooBig,
     #[error("Klappe project: {0}")]
     Klappe(#[from] klappe_store::StoreError),
 }
@@ -41,6 +45,10 @@ impl ServiceError {
     /// The catalogue key of the text a page shows for this failure; the detail stays in
     /// the log (the bridge).
     pub fn key(&self) -> &'static str {
+        if let Some(key) = self.media_key() {
+            return key;
+        }
+
         match self {
             ServiceError::Store(_) => "ui.error.store",
             ServiceError::Vfx(VfxError::NotFound { .. })
@@ -70,6 +78,16 @@ impl ServiceError {
             }
             ServiceError::Klappe(_) => "ui.error.klappe",
             _ => "ui.error.input",
+        }
+    }
+}
+
+impl ServiceError {
+    fn media_key(&self) -> Option<&'static str> {
+        match self {
+            ServiceError::Vfx(VfxError::VoiceOnSplat) => Some("ui.error.voice_on_splat"),
+            ServiceError::MediaTooBig => Some("ui.error.media_big"),
+            _ => None,
         }
     }
 }

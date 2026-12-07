@@ -20,7 +20,8 @@ möglich, die meisten aus dem vorigen Take übernommen. Clipnamen kennt man am S
 werden später über die Klappe (Bild, Einstellung, Take) zugeordnet (Klecks, Skill `splat-vfx-durchlauf`).
 
 Was je Take abgefragt wird, legt das Projekt in einer Feldvorlage fest. Die App rechnet nichts aus
-Bildern und spricht mit keiner Kamera.
+Bildern und spricht mit keiner Kamera. Bilder anhängen ist erlaubt (Referenzfoto, LF-79), Bilder auswerten
+nicht.
 
 ## 2. Nutzer und Umfeld
 
@@ -335,6 +336,19 @@ jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie z
   anderen von dort. Eine unlesbare oder neuere Namensdatei eines anderen Geräts wird übergangen und
   stört den Abgleich nicht. Der Name dieses Geräts und die gelesenen Namen liegen nur auf dem Gerät, in
   keiner Sicherung und keinem Export, und bleiben bei Geräteübertragung zurück wie die Geräte-Id.
+- **LF-79 Soll** Referenzfoto und Sprachnotiz (Eigentümer 06.12.2026): An einem Take hängen Fotos und
+  Sprachnotizen, an einem Splat Fotos (keine Sprachnotiz). Die Dateien liegen nur auf dem Gerät, in
+  `<Daten>/medien/<id>.<ext>` (`jpg`, `m4a`); weder Sicherung (LF-61) noch automatische Kopie noch
+  Android-Sicherung enthalten sie, die Sicherung hält nur die Einträge. Eine Datei ist höchstens 5 MB
+  groß, sonst nennt die App den Grund. Die App nimmt die Datei zuerst in ihren Ordner und speichert
+  dann den Eintrag; schlägt eines fehl, bleibt der Stand wie er war. Löschen versteckt den Eintrag
+  mit „Rückgängig“; die Datei bleibt, es gibt noch keinen Papierkorb dafür. Das ZIP des Drehtags
+  (LF-60) enthält die Dateien neben `take.yaml` bzw. im Splat-Ordner; fehlt eine auf diesem Gerät,
+  nennt der Export sie als Lücke und läuft trotzdem. Der Abgleich legt jede Datei einmal als
+  `unterwegs/vfx/medien/<gerät>/<id>.<ext>` ab und lädt die der anderen Geräte nach den Daten im
+  Hintergrund herunter; die Eingabe wartet nie darauf, ein fehlendes Netz oder eine noch nicht
+  vorhandene Datei heißt „später“. Foto verkleinern (lange Kante 2048 px, EXIF samt GPS bleibt) und
+  Sprachnotiz auf höchstens 2 Minuten begrenzen kommen mit der Aufnahme.
 
 ## 5. Nichtfunktionale Anforderungen
 

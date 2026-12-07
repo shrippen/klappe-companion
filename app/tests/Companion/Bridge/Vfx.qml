@@ -131,6 +131,20 @@ QtObject {
         vfx.valueSet = [kind, id, field, json]
         return true
     }
+    // The last media call, as [call, args...]; attachMedia gives an empty id (failure).
+    property var mediaCalled: []
+    function attachMedia(ownerId, kind, file) {
+        vfx.mediaCalled = ["attach", ownerId, kind, file]
+        return ""
+    }
+    function removeMedia(id) {
+        vfx.mediaCalled = ["remove", id]
+        return true
+    }
+    function restoreMedia(id) {
+        vfx.mediaCalled = ["restore", id]
+        return true
+    }
     // How many later takes lack the field (QA Q3-05), and the last fill asked for [take, field].
     property int followers: 0
     property var filled: []

@@ -10,6 +10,7 @@ pub use edit::Saved;
 mod join;
 mod kinds;
 mod klappe;
+mod media;
 mod names;
 mod parse;
 mod sheets;
@@ -26,14 +27,17 @@ pub use export::Export;
 pub use kinds::Group;
 pub use klappe::ShotChoice;
 pub use klappe_datenblatt::{
-    Added, EntityKind, FieldEdit, FilterEdit, Kind, LensEdit, Level, Optics, Step, TrashKind,
+    Added, EntityKind, FieldEdit, FilterEdit, Kind, LensEdit, Level, MediaKind, Optics, Step,
+    TrashKind,
 };
+pub use media::MediaView;
+pub(crate) use media::MEDIA_MAX_BYTES;
 #[cfg(test)]
 pub(crate) use names::named_keys;
 pub(crate) use parse::import_mode;
-pub use parse::trash_kind;
 #[cfg(test)]
 pub(crate) use parse::{entity_kind, field_kind, level};
+pub use parse::{media_kind, trash_kind};
 pub(crate) use sheets::Sheets;
 #[cfg(test)]
 pub(crate) use show::{NO_SPLAT_KEY, ONLY_WITH_KEY, SHOT_LABEL_KEY, SLATE_KEY, SPLAT_LABEL_KEY};

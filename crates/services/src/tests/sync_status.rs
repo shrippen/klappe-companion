@@ -179,6 +179,26 @@ fn unreadable_status_counts_as_never_synced_and_is_written_anew() {
     assert_eq!(session.sync_status().unwrap().last, "21:30");
 }
 
+#[test]
+fn record_from_before_the_media_count_is_still_read() {
+    let dir = TempDir::new().unwrap();
+    let mut session = with_account(&dir);
+    synced(&mut session);
+    let project = job(&session).link().project;
+    let folder = job(&session).link().folder.clone();
+    let high = session.group_high(project);
+    let old = format!(
+        "projects:\n  {project}:\n    folder: {folder}\n    at: '{NOW}'\n    high: {}\n",
+        serde_norway::to_string(&high).unwrap().trim()
+    );
+    std::fs::write(dir.path().join("data/abgleich.yaml"), old).unwrap();
+
+    let status = session.sync_status().unwrap();
+
+    assert_eq!(status.last, "21:30");
+    assert!(!status.waiting);
+}
+
 /// The files of the data folder that stay on the device (ARCHITECTURE.md): none may go into
 /// Android's backup or device transfer.
 #[test]
@@ -196,6 +216,12 @@ fn android_rules_keep_the_device_files_out() {
             "geraete",
         ] {
             let path = format!("data/{kept}.yaml");
+            let excluded = text.matches(&format!("path=\"{path}\"")).count();
+            let wanted = if file == "backup_rules.xml" { 1 } else { 2 };
+            assert_eq!(excluded, wanted, "{file}: {path}");
+        }
+        for folder in ["klappe", "medien"] {
+            let path = format!("data/{folder}/");
             let excluded = text.matches(&format!("path=\"{path}\"")).count();
             let wanted = if file == "backup_rules.xml" { 1 } else { 2 };
             assert_eq!(excluded, wanted, "{file}: {path}");
