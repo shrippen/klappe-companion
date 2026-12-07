@@ -1,111 +1,139 @@
-# Code-Audit Klappe Companion, 06.12.2026, Stand 62aa2ef
+# Code-Audit Klappe Companion, 07.12.2026, Stand 61cc0ba
 
 ## Urteil
-Das Repo ist wartbar und besser als beim letzten Audit. Alle acht Funde vom 05.12. sind behoben, bei zweien bleibt ein kleiner Rest. Die Regeln für Fokus und Vorschläge stehen jetzt im Modul in Klappe. Die Seiten setzen keine Textschlüssel mehr zusammen, und das Speichern beim Tippen gibt es nur noch einmal. Die neuen Schwächen liegen fast alle in der Oberfläche: Mehrere Seiten tragen eigene Kopien desselben Ablaufs, also Passwort holen, Vorschläge zeigen und neu lesen. Bei einer Regel ist das schon schiefgegangen: Was als Änderung eines Takes zählt, steht an zwei Stellen, und beide zählen schon verschieden. Außerdem steht die Datei mit allen Ansichten kurz vor der Größengrenze.
+Das Repo ist wartbar und so gut wie beim letzten Audit. Sechs der sieben Funde vom 06.12. sind behoben. Die große Datei mit allen Ansichten ist auf sechs Dateien verteilt. Keine Datei liegt mehr in der Nähe der Größengrenze.
+
+Seitdem sind über 60 neue Quelldateien dazugekommen: Tagesabschluss, Fotos, Sprachnotizen, Gerätenamen und Abgleichsstand. Dabei sind neue Kopien entstanden. Die Antwort des Schlüsselspeichers, der einzige offene Fund vom letzten Mal, wird jetzt an vier Stellen statt an drei in eine Meldung übersetzt, und die vierte weicht schon ab. Eine Regel des Tagesabschlusses liegt in der Oberfläche. Die längste Funktion steht knapp unter der Grenze für Verzweigungen.
 
 ## Kennzahlen
 | | letztes Audit | jetzt |
 |---|---|---|
-| Quelldateien | 131 | 157 |
+| Quelldateien | 157 | 218 |
 | Einträge in der Bestandsliste | 0 | 0 |
-| größte Datei (Zeilen) | 657 (`crates/services/src/vfx/show.rs`) | 786 (`crates/services/src/vfx/show.rs`; die Grenze liegt bei 800) |
-| längste Funktion (Zeilen) | 62 (ein Test); außerhalb der Tests 57 (`shot_row`) | 54 (`kind_view` in `crates/services/src/vfx/show.rs`); der längste Test hat 53 |
+| größte Datei (Zeilen) | 786 (`crates/services/src/vfx/show.rs`) | 712 (ein Test, `crates/services/src/tests/views.rs`); außerhalb der Tests 589 (`app/qml/vfx/TakePane.qml`) |
+| längste Funktion (Zeilen) | 54 (`kind_view`) | 69 (`take_sync` in `crates/services/src/sync.rs`, Verzweigungszahl 14 bei einer Grenze von 15) |
 
 ## Funde
 
-### 1. Was als Änderung eines Takes zählt, steht an zwei Stellen, und beide zählen schon verschieden
-Die Take-Seite zählt selbst, wie viele Felder sich gegenüber dem vorigen Take geändert haben. Seit QA Q2-05 zählt sie einen neuen Scan mit. Die Zeile in „Alle Takes“ baut dagegen die Sitzung, und die kennt nur geänderte Felder. Ein Beispiel: Zwischen Take 1 und Take 2 kommt ein neuer Splat dazu, sonst ändert sich nichts. Dann zeigt die Take-Seite bei Take 2 „1 geändert“, in „Alle Takes“ steht bei Take 2 aber nichts.
+### 1. Die Antwort des Schlüsselspeichers wird an vier Stellen übersetzt, und die vierte meldet sie schon anders
+Drei Stellen holen das Passwort selbst aus dem Schlüsselspeicher, vier übersetzen die Antwort selbst in eine Meldung:
+- der Abgleich beim Start in `Main.qml`,
+- die Kontoseite,
+- die Ordnerauswahl,
+- neu die Seite „Tag abschließen“ (sie holt kein Passwort, wertet aber die Antwort zum Abgleich beim Start aus).
 
-**Was es kostet:** Jede Änderung an dieser Regel muss in der Oberfläche und in der Sitzung gleich gemacht werden. Kein Test vergleicht die beiden Stellen. Laut `ARCHITECTURE.md` gehört eine solche Regel ohnehin nicht in die Oberfläche.
+Die ersten drei unterscheiden „kein Passwort gespeichert“ von „Schlüsselspeicher gestört“. Die Seite „Tag abschließen“ meldet beides als „kein Passwort“. Bei einem gestörten Speicher liest man dort also eine falsche Ursache.
 
-**Vorschlag:** Die Sitzung liefert für einen Take beides aus einer Stelle, die Zahl und den Text. Die Seite zeigt beides nur noch an.
+**Was es kostet:** Jede neue Antwort des Schlüsselspeichers und jede neue Seite, die den Server braucht, muss an allen Stellen gleich nachgezogen werden. Die Abweichung zeigt, dass das schon jetzt nicht gelingt.
 
-**Aufwand:** klein. **Risiko:** Beide Hälften sind getestet, die Sitzung in `tests/views.rs` und `tests/splat_take.rs`, die Seite in `tst_splat.qml`. Ein Test für den Fall „nur der Scan ist neu“ in der Zeile von „Alle Takes“ gehört zuerst dazu.
+**Vorschlag:** Ein gemeinsames Stück in `app/qml/shell/` holt das Passwort und meldet entweder das Passwort oder den Schlüssel der Meldung. Die drei holenden Stellen benutzen es, und „Tag abschließen“ übernimmt dessen Meldung.
 
-**Beleg:** `app/qml/vfx/TakePane.qml:73`, `app/qml/vfx/TakePane.qml:79`, `app/qml/vfx/TakePane.qml:391`, `crates/services/src/vfx/show/changes.rs:28`, `crates/services/src/vfx/show/changes.rs:31`, `crates/services/src/vfx/show.rs:497`.
+**Aufwand:** klein. **Risiko:** Für alle vier gibt es Seitentests mit dem Schlüsselspeicher-Double (`tst_start_sync.qml`, `tst_account.qml`, `tst_folder.qml`, `tst_close_day.qml`).
 
-### 2. Die Datei mit allen Ansichten steht kurz vor der Größengrenze und wird in fast jedem PR geändert
-In einer Datei liegen drei Dinge: die Zeilen der Felder, die Ansichten des Drehtags (Tag, Take, Splat, offene Punkte) und die Ansichten der Vorlage (Vorlage, Feld, Objektive, Filter, Einstellungen). Sie hat 786 Zeilen, die Prüfung erlaubt 800. Seit dem letzten Audit wurde sie in 13 von 59 Commits geändert, öfter als jede andere Code-Datei.
+**Beleg:** `app/qml/Main.qml:202`, `app/qml/Main.qml:228`, `app/qml/Main.qml:236`, `app/qml/shell/AccountPage.qml:109`, `app/qml/shell/AccountPage.qml:193`, `app/qml/shell/FolderPage.qml:43`, `app/qml/shell/FolderPage.qml:65`, `app/qml/vfx/ClosePage.qml:207`, `app/qml/vfx/ClosePage.qml:211`.
 
-**Was es kostet:** Die nächste neue Ansicht bricht die Grenze. Dann muss im selben PR umgebaut werden, oder die Datei kommt auf die Bestandsliste. Wer etwas an der Feldseite ändert, liest dabei auch den Drehtag mit.
+### 2. Wann ein Drehtag als abgeschlossen gilt, entscheidet die Seite, nicht die Sitzung
+Laut LF-76 bekommt ein Tag die Marke „abgeschlossen“ nur, wenn ZIP und Sicherung da sind. Diese Prüfung steht auf der Seite „Tag abschließen“. Die Sitzung setzt die Marke bei jedem Aufruf, ohne etwas zu prüfen.
 
-**Vorschlag:** Die Datei an diesen drei Nähten auf drei Dateien verteilen. Nur verschieben, nichts umschreiben; mit `show/changes.rs` hat das schon begonnen.
+Außerdem startet die Seite den Abgleich, indem sie eine Funktion des Hauptfensters (`syncNow` in `Main.qml`) direkt aufruft. Das tut auch die Anzeige des Abgleichsstands. Laut `ARCHITECTURE.md` hält die Oberfläche keine Regel, und eine Modulseite erreicht die Hülle nur über den Eintrag in der Modulliste.
 
-**Aufwand:** klein. **Risiko:** gering, die Ansichten sind breit getestet (`tests/views.rs`, `tests/pages.rs`).
+**Was es kostet:** Ein zweiter Weg zum Tagesabschluss, etwa ein Knopf in der Tagesliste, muss die Regel kopieren, sonst entsteht eine Marke ohne ZIP und Sicherung. Wird `syncNow` umbenannt oder verlegt, brechen zwei Stellen außerhalb von `Main.qml`, ohne dass ein Fehler beim Bauen erscheint.
 
-**Beleg:** `crates/services/src/vfx/show.rs:89` bis `:268` (Feldzeilen), `:271` bis `:620` (Drehtag), `:622` bis `:770` (Vorlage, Feld, Objektive, Filter, Einstellungen).
+**Vorschlag:** Die Sitzung bekommt die beiden Dateipfade beim Markieren und lehnt ab, wenn einer fehlt. Den Abgleich startet die Seite über eine Funktion der Hülle, die zum Beispiel neben `ShellPage.push` steht.
 
-### 3. Drei Seiten holen das Passwort je auf eigene Art aus dem Schlüsselspeicher
-Drei Stellen tun dasselbe: der Abgleich beim Start, die Kontoseite und die Ordnerauswahl. Jede fordert das Passwort beim System an und merkt sich, dass sie auf die Antwort wartet. Jede prüft, ob die Antwort ihr gilt, und übersetzt die Antwort des Schlüsselspeichers selbst in eine Meldung. Erst danach ruft sie den Server. Die drei Fassungen weichen schon voneinander ab: Der Start unterscheidet „kein Passwort gespeichert“ nicht von anderen Fehlern, die beiden Seiten tun es.
+**Aufwand:** klein. **Risiko:** Die Sitzung ist getestet (`tests/close.rs`), die Seite auch (`tst_close_day.qml`, prüft „nicht markiert“).
 
-**Was es kostet:** Kommt eine neue Antwort des Schlüsselspeichers hinzu, etwa „gesperrt“, müssen drei Stellen gleich mitgehen. Eine vierte Seite, die den Server braucht, kopiert den Ablauf ein viertes Mal.
+**Beleg:** `app/qml/vfx/ClosePage.qml:142`, `app/qml/vfx/ClosePage.qml:147`, `crates/services/src/vfx/close.rs:99`, `app/qml/vfx/ClosePage.qml:109`, `app/qml/vfx/ClosePage.qml:191`, `app/qml/shell/SyncStatus.qml:51`, `app/qml/Main.qml:193`.
 
-**Vorschlag:** Ein gemeinsames Stück in `app/qml/shell/` holt das Passwort und meldet entweder das Passwort oder den Schlüssel der Fehlermeldung. Die drei Stellen benutzen es. Die Ursache steht als bekannte Abweichung in `ARCHITECTURE.md`: Das Passwort geht bei jedem Aufruf über die Seite. Wird diese Abweichung aufgelöst, fallen die Kopien ganz weg.
+### 3. Wie ein Zeitpunkt als Text aussieht, steht zweimal in der Sitzung und viermal auf den Seiten
+Gemeint ist ein Text wie „21:40“, oder „3.12. 21:40“, wenn es nicht heute war.
 
-**Aufwand:** klein. **Risiko:** Seitentests für alle drei sind vorhanden (`tst_start_sync.qml`, `tst_account.qml`, `tst_folder.qml`).
+In der Sitzung bauen ihn zwei Funktionen Zeile für Zeile gleich, mit derselben Konstante je einmal: eine für den Abgleichsstand und „wer hat geändert“, eine für den Tagesabschluss.
 
-**Beleg:** `app/qml/Main.qml:132`, `app/qml/Main.qml:147`, `app/qml/vfx/AccountPage.qml:110`, `app/qml/vfx/AccountPage.qml:194`, `app/qml/vfx/FolderPage.qml:44`, `app/qml/vfx/FolderPage.qml:66`, `ARCHITECTURE.md:145`.
+Daneben schneiden vier Seiten Datum und Uhrzeit selbst aus dem Zeitstempel: die Take-Seite, „Alle Takes“, die Foto- und Notizleiste und der Papierkorb. Sie rechnen dabei nicht in die Ortszeit des Geräts um. Der Papierkorb zeigt das Datum sogar als „2026-12-03“ statt „3.12.“.
 
-### 4. Die Leiste mit den Vorschlägen ist auf zwei Seiten von Hand angeschlossen, auf zwei anderen gar nicht
-Die Take-Seite und das Blatt „Neue Einstellung“ halten je eine eigene Kopie der Mechanik. Sie merkt sich, in welchem Feld getippt wird, und zeigt dessen Vorschläge an. Die Tagesseite und die Splat-Seite zeigen dieselben Eingabefelder, schließen die Leiste aber nicht an. Ein Feld dort mit Vorschlägen in der Vorlage zeigt also keine, obwohl die Sitzung sie mitliefert.
+**Was es kostet:** Eine Änderung an der Zeitanzeige, etwa „gestern“ oder eine andere Reihenfolge im Englischen, muss an sechs Stellen gleich gemacht werden. Schon heute sieht derselbe Zeitpunkt je nach Seite verschieden aus.
 
-**Was es kostet:** Jede Seite mit Eingabefeldern muss die Mechanik kopieren. Wer es vergisst, bemerkt es nicht, weil kein Fehler erscheint.
+**Vorschlag:** Den Tagesabschluss auf die vorhandene Funktion `when_stamp` umstellen. Die Seiten bekommen den fertigen Text von der Sitzung, wie es bei den Werttexten seit Audit-Fund 7 schon geschieht.
 
-**Vorschlag:** Die Mechanik einmal bauen, zum Beispiel in der Vorschlagsleiste selbst, und auf allen vier Seiten benutzen. Ob Tag und Splat Vorschläge zeigen sollen, entscheidet der Eigentümer; heute fehlt es dort ohne Absicht.
+**Aufwand:** klein für die Sitzung, klein bis mittel für die Seiten. **Risiko:** Der Text des Abgleichsstands ist getestet, auch mit Datum (`tests/sync_status.rs:71`). Für den Tagesabschluss fehlt ein Test mit Datum an einem anderen Tag; er gehört zuerst dazu.
 
-**Aufwand:** klein. **Risiko:** Es gibt keinen Seitentest für die Vorschläge; einer gehört zuerst dazu.
+**Beleg:** `crates/services/src/sync_status.rs:25`, `crates/services/src/sync_status.rs:149`, `crates/services/src/vfx/close.rs:22`, `crates/services/src/vfx/close.rs:156`, `app/qml/shell/data.js:51`, `app/qml/vfx/TakePane.qml:352`, `app/qml/vfx/TakeListPage.qml:72`, `app/qml/vfx/MediaStrip.qml:124`, `app/qml/shell/TrashPage.qml:28`.
 
-**Beleg:** `app/qml/vfx/TakePane.qml:83`, `app/qml/vfx/TakePane.qml:502`, `app/qml/vfx/NewSetupSheet.qml:43`, `app/qml/vfx/NewSetupSheet.qml:361`, `app/qml/vfx/DayPage.qml:80`, `app/qml/vfx/SplatPane.qml:184`, `crates/services/src/vfx/show.rs:223`.
+### 4. Filterliste und Objektivliste sind fast dieselbe Datei und lesen neu, ohne das gemeinsame Stück zu nutzen
+Die beiden Listen unterscheiden sich nur im Namen der Daten, im Dialog zum Anlegen und in einer Zeile Text je Eintrag. Beide lesen ihre Daten bei jeder Änderung und bei jedem Sprachwechsel sofort neu. Das gemeinsame Stück `Reread` aus dem letzten Audit benutzen sie nicht. Es wartet, solange eine Seite verdeckt ist. Die Objektivliste steckt in der Vorlagenseite und liest deshalb auch dann neu, wenn die Seite verdeckt ist.
 
-### 5. „Neu lesen, wenn sich die Daten oder die Sprache ändern“ steht dreimal
-Die gemeinsame Seitenbasis des Moduls liest eine Seite neu, wenn sich Daten oder Sprache ändern. Ist die Seite gerade verdeckt, wartet sie damit, bis sie wieder sichtbar ist. Die Startseite des Drehtags und die Projektliste erben diese Basis nicht und tragen je eine eigene Kopie davon. Die Startseite des Drehtags wird wie jede andere Seite aufgerufen. Laut `ARCHITECTURE.md` müsste sie deshalb auf der gemeinsamen Basis `ShellPage` stehen, hat aber einen eigenen Kopf mit Zurück-Knopf.
+**Was es kostet:** Eine Änderung an der Liste muss in beiden Dateien gleich gemacht werden, etwa Sortieren, Löschen per Wischen oder ein leerer Zustand mit Knopf. Ändert sich, wann Seiten neu lesen, erreicht es diese zwei nicht.
 
-**Was es kostet:** Ändert sich, wann Seiten neu lesen, etwa nach einem Abgleich nur einen Teil, muss das an drei Stellen gleich geschehen. Eine Änderung am Kopf aller Seiten erreicht die Startseite nicht.
+**Vorschlag:** Eine gemeinsame Liste, der man Daten, Ziel-Seite und Zeilentext gibt, und darin `Reread`.
 
-**Vorschlag:** Das Neu-Lesen als kleines gemeinsames Stück herausziehen, das alle drei benutzen. Für die Startseite entscheiden: Entweder erbt sie die Basis (deren blätterbarer Rahmen passt nicht zu ihren Reitern), oder `ARCHITECTURE.md` nennt sie als Ausnahme.
+**Aufwand:** klein. **Risiko:** Für keine der beiden Listen gibt es einen Seitentest; einer gehört zuerst dazu.
 
-**Aufwand:** klein. **Risiko:** Seitentests zum Neu-Lesen sind vorhanden (`tst_push.qml`, `tst_language.qml`).
+**Beleg:** `app/qml/vfx/FilterList.qml:16`, `app/qml/vfx/FilterList.qml:27`, `app/qml/vfx/FilterList.qml:33`, `app/qml/vfx/LensList.qml:16`, `app/qml/vfx/LensList.qml:27`, `app/qml/vfx/LensList.qml:33`, `app/qml/vfx/TemplatePage.qml:90`, `app/qml/shell/Reread.qml:28`.
 
-**Beleg:** `app/qml/vfx/VfxPage.qml:37`, `app/qml/vfx/VfxPage.qml:46`, `app/qml/vfx/StartPage.qml:13`, `app/qml/vfx/StartPage.qml:64`, `app/qml/vfx/StartPage.qml:72`, `app/qml/vfx/StartPage.qml:160`, `app/qml/vfx/HomePage.qml:21`, `app/qml/vfx/HomePage.qml:47`, `ARCHITECTURE.md:22`.
+### 5. Der mittlere Schritt des Abgleichs ist die längste Funktion und knapp an der Grenze
+Die Funktion, die nach dem Herunterladen alles übernimmt, macht fünf Dinge nacheinander:
+- Klappe-Kopie behalten,
+- Gerätenamen übernehmen,
+- die Gerätedateien des VFX-Moduls einzeln lesen und zählen,
+- zusammenführen,
+- die eigene Datei und den Medienschritt vorbereiten.
 
-### 6. Die Liste der Antworten je Feldart verspricht mehr, als sie hält
-Die Datei, die für jede Feldart beantwortet, wohin sie gehört und was ihre Feldseite anbietet, verspricht im Kopf: Eine neue Feldart lässt sich erst übersetzen, wenn jede Frage beantwortet ist. Für Gruppe und ganze Zeile stimmt das. Die Fragen „hat eine Einheit“ und „hat Auswahlwerte“ beantworten neue Arten aber stillschweigend mit „nein“.
+Sie hat 69 Zeilen und die Verzweigungszahl 14; die Prüfung erlaubt 15. Das Lesen und Zählen der Gerätedateien ist der Anteil des Moduls. Er steht hier im Ablauf der Hülle statt in `vfx/sync.rs`, wo die anderen Teile des Modulanteils liegen.
 
-**Was es kostet:** Wer eine Feldart mit Einheit hinzufügt und sich auf das Versprechen verlässt, bekommt keine Fehlermeldung. Auf der Feldseite fehlt dann die Einheit.
+**Was es kostet:** Die nächste Bedingung im Abgleich, etwa ein zweites Modul oder ein neuer Grund, die eigene Datei nicht hochzuladen, bricht die Grenze. Dann muss im selben PR umgebaut werden.
 
-**Vorschlag:** Beide Fragen wie die anderen als vollständige Aufzählung aller Arten schreiben.
+**Vorschlag:** Das Lesen und Zählen der Gerätedateien als eine Funktion nach `vfx/sync.rs` verschieben, die Datensätze, Zahl der Geräte, Abgelehnte und „eigene Datei lesbar“ zurückgibt. Nur verschieben, nichts umschreiben.
 
-**Aufwand:** klein (wenige Zeilen). **Risiko:** keines.
+**Aufwand:** klein. **Risiko:** gering; der Abgleich ist breit getestet (`tests/sync.rs`, `tests/devices.rs`, `tests/sync_media.rs`).
 
-**Beleg:** `crates/services/src/vfx/kinds.rs:1`, `crates/services/src/vfx/kinds.rs:38`, `crates/services/src/vfx/kinds.rs:43`, `ARCHITECTURE.md:121`.
+**Beleg:** `crates/services/src/sync.rs:211`, `crates/services/src/sync.rs:234` bis `:249`, `crates/services/src/vfx/sync.rs:128`.
 
-### 7. Wie ein Wert als Text aussieht, steht in der Sitzung und auf den Seiten
-Für „Alle Takes“ schreibt die Sitzung Werte als kurzen Text: Filter als „ND 0.9, Pol“, Uhrzeit als „21:30“, unendlich als „∞“. Laut ihrem eigenen Kommentar soll das so aussehen wie auf der Take-Seite. Die Take-Seite baut dieselben Texte aber selbst, mit eigenen Kopien der Zeichen und der Stellen, an denen die Uhrzeit aus dem Zeitstempel geschnitten wird.
+### 6. Seiten werden auf zwei Wegen geöffnet
+Die Seitenbasis hat `push`, das den Ordner des Moduls findet und vorbereitete Seiten aus dem Zwischenspeicher nimmt. An zehn Stellen öffnen Seiten und Bausteine eine Seite dagegen direkt am Seitenstapel vorbei, darunter „Tag abschließen“, die Kamera, „Alle Takes“, die Tagesseite und Filter- und Objektivseiten. Eine Einstellungsseite des Moduls baut den Pfad mit `"vfx/"` sogar selbst nach.
 
-**Was es kostet:** Ändert sich, wie ein Filter oder eine Uhrzeit gezeigt wird, laufen Liste und Take-Seite auseinander, wenn nur eine Stelle mitgeht.
+**Was es kostet:** Eine Änderung daran, wie Seiten geöffnet werden, erreicht diese zehn Stellen nicht. Das betrifft zum Beispiel eine Seite, die vorbereitet werden soll, damit sie schnell erscheint (NF-08), oder einen Hinweis auf vorgeladenen Seiten wie in #119.
 
-**Vorschlag:** Die Sitzung liefert den Text eines Werts auch für die Take-Seite mit, wie sie es bei der Verschlusszeit schon tut. Die Eingabefelder behalten nur das Lesen der Eingabe.
+**Vorschlag:** Bausteine ohne eigene Seite reichen das Öffnen an die Seite weiter, die sie enthält. Alle Stellen benutzen `push`.
 
-**Aufwand:** klein bis mittel. **Risiko:** Der Text der Liste ist getestet (`tests/views.rs`, `tests/filters.rs`), die Anzeige auf der Take-Seite nur zum Teil.
+**Aufwand:** klein. **Risiko:** Seitentests zum Öffnen sind vorhanden (`tst_push.qml`, `tst_back.qml`), aber nicht für jede der zehn Stellen.
 
-**Beleg:** `crates/services/src/vfx/show/changes.rs:15`, `crates/services/src/vfx/show/changes.rs:18`, `crates/services/src/vfx/show/changes.rs:91`, `app/qml/vfx/data.js:9`, `app/qml/vfx/data.js:13`, `app/qml/vfx/FilterCell.qml:72`, `app/qml/vfx/DistanceCell.qml:63`.
+**Beleg:** `app/qml/shell/ShellPage.qml:64`, `app/qml/vfx/ExportPane.qml:143`, `app/qml/vfx/MediaStrip.qml:67`, `app/qml/vfx/StartPage.qml:134`, `app/qml/vfx/StartPage.qml:199`, `app/qml/vfx/FilterCell.qml:113`, `app/qml/vfx/FilterList.qml:45`, `app/qml/vfx/LensList.qml:41`, `app/qml/shell/SyncStatus.qml:48`, `app/qml/vfx/ProjectSettings.qml:27`.
+
+### 7. Klappe ist in zwei verschiedenen Ständen eingebunden
+Das Datenblatt und der Projektspeicher kommen aus einem Stand von Klappe, der WebDAV-Baustein aus einem anderen. Heute ist das harmlos, weil der WebDAV-Baustein keinen anderen Klappe-Baustein benutzt.
+
+**Was es kostet:** Wer Klappe nachzieht, muss wissen, welcher Stand für welchen Baustein gilt. Benutzt der WebDAV-Baustein später einen anderen Klappe-Baustein, wird dieser doppelt gebaut, in zwei Fassungen.
+
+**Vorschlag:** Beim nächsten Nachziehen alle Klappe-Bausteine auf denselben Stand setzen.
+
+**Aufwand:** klein. **Risiko:** gering; der Build und die Tests der Sitzung zeigen jeden Bruch.
+
+**Beleg:** `Cargo.toml:16`, `Cargo.toml:18`, `Cargo.toml:20`.
+
+### 8. `ARCHITECTURE.md` widerspricht sich bei der Plattform
+Im selben Satz steht, die Plattform sei „eine C++-Klasse, Android-Teile in derselben Datei“. Kurz darauf steht, Kamera und Mikrofon seien eine eigene Klasse in eigenen Dateien (`Capture`). Der Code hat zwei Klassen.
+
+**Was es kostet:** Wer etwas Neues fürs Gerät baut, etwa einen Sensor, weiß nicht, ob es in die eine Klasse gehört oder eine eigene bekommt.
+
+**Vorschlag:** Den Satz auf zwei Klassen umschreiben und sagen, wann etwas eine eigene bekommt.
+
+**Aufwand:** klein. **Risiko:** keines.
+
+**Beleg:** `ARCHITECTURE.md:26`, `app/platform/platform.h:11`, `app/platform/capture.h:28`.
 
 ## Seit dem letzten Audit
 - **Behoben:**
-  - **1 (Speichern beim Tippen viermal):** Es gibt ein gemeinsames Stück, das die vier Eingabefelder benutzen, mit Seitentest (`tst_typing.qml`).
-  - **2 (Feldarten an fünf Stellen in der Oberfläche):** Die Sitzung liefert je Feld Gruppe, ganze Zeile, Vorschläge, Einheit und Auswahlwerte. In der Oberfläche bleibt nur die Zuordnung von Art zu Eingabefeld.
-  - **3 (Regeln außerhalb des Moduls):**
-    - Einheit des Fokus und „wer nimmt Vorschläge an“ kommen jetzt aus Klappes Modul.
-    - Der vorgeschlagene Shot steht an einer Stelle der Sitzung. Für das Lesen aus Klappe ist das laut `ARCHITECTURE.md` der richtige Ort.
-  - **4 (Seiten setzen Textschlüssel zusammen):** Die Sitzung liefert fertige Texte oder ganze Schlüssel.
-  - **5 (gezeigte Kennung viermal):** Alle Stellen benutzen eine gemeinsame Funktion.
-  - **8 (unbenutzte Abhängigkeit `klappe-model`):** gestrichen.
-- **Behoben bis auf einen Rest:**
-  - **6 (Abgleich über Seite, Brücke und Sitzung verteilt):**
-    - Die Schritte samt Fehlertexten und Protokoll liegen jetzt in der Sitzung, mit Tests. Die Brücke legt nur noch die Netzschritte in den Hintergrund.
-    - Der Rest steht ehrlich als bekannte Abweichung in `ARCHITECTURE.md`: Die Brücke lässt nur einen Abgleich zugleich laufen und entscheidet, wann die Seiten neu lesen. Die Kontoseite speichert vorher selbst Konto und Verknüpfung.
-    - Kontoprüfung und Ordnerliste wiederholen in der Brücke denselben Aufbau (`crates/bridge/src/vfx/account.rs:40`, `:71`).
-  - **7 (Seitenwerte an zwei Orten gelesen):**
-    - Fast alle Auswahlwerte liest jetzt die Sitzung über eine gemeinsame Lesefunktion, und die Liste von Texten wird einmal gelesen.
-    - Rest: Die Art eines gelöschten Eintrags liest weiter die Brücke (`crates/bridge/src/vfx/trash.rs:75`). Das Thema hat noch eine eigene Lesefunktion neben der gemeinsamen (`crates/services/src/prefs.rs:28`, `:61`).
+  - **1 (Änderung eines Takes an zwei Stellen gezählt):** Die Take-Seite zeigt nur noch die Zahl, die die Sitzung liefert (#98).
+  - **2 (Datei mit allen Ansichten an der Grenze):** Sie ist auf `show/rows.rs`, `show/day.rs`, `show/template.rs`, `show/shots.rs`, `show/changes.rs` und `show/who.rs` verteilt. `show.rs` hat noch 30 Zeilen (#92).
+  - **4 (Vorschlagsleiste von Hand angeschlossen):** Die Mechanik steht an einer Stelle. Tagesseite und Splat-Seite zeigen Vorschläge (#94).
+  - **5 (Neu-Lesen dreimal):** Das gemeinsame Stück `Reread` gibt es (#93). Die Startseite steht als bekannte Abweichung in `ARCHITECTURE.md`. Filter- und Objektivliste sind neu dazugekommen und benutzen `Reread` nicht (Fund 4).
+  - **6 (Antworten je Feldart unvollständig):** Einheit und Auswahlwerte sind vollständig aufgezählt (#90).
+  - **7 (Werttexte auf Seite und in Sitzung):** Die Sitzung liefert die Texte der Werte (#99). Für Zeitpunkte gilt das noch nicht (Fund 3).
+- **Offen:**
+  - **3 (Passwort an mehreren Stellen geholt):** nicht angegangen. Mit dem Tagesabschluss ist eine vierte Kopie der Übersetzung der Antwort dazugekommen (Fund 1).
+- **Reste aus früheren Audits, weiter offen:**
+  - Kontoprüfung und Ordnerliste wiederholen in der Brücke denselben Aufbau der Verbindung (`crates/bridge/src/shell/account.rs:42`, `:73`).
+  - Die Art eines gelöschten Eintrags liest weiter die Brücke (`crates/bridge/src/call.rs:78`).
+  - Das Thema hat eine eigene Lesefunktion (`crates/services/src/prefs.rs:28`).
 - **Abgelehnt:** Kein Fund wurde abgelehnt.
