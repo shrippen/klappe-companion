@@ -131,9 +131,9 @@ Im selben Satz steht, die Plattform sei „eine C++-Klasse, Android-Teile in der
   - **6 (Antworten je Feldart unvollständig):** Einheit und Auswahlwerte sind vollständig aufgezählt (#90).
   - **7 (Werttexte auf Seite und in Sitzung):** Die Sitzung liefert die Texte der Werte (#99). Für Zeitpunkte gilt das noch nicht (Fund 3).
 - **Offen:**
-  - **3 (Passwort an mehreren Stellen geholt):** nicht angegangen. Mit dem Tagesabschluss ist eine vierte Kopie dazugekommen (Fund 1).
+  - **3 (Passwort an mehreren Stellen geholt):** nicht angegangen. Mit dem Tagesabschluss ist eine vierte Kopie der Übersetzung der Antwort dazugekommen (Fund 1).
 - **Reste aus früheren Audits, weiter offen:**
   - Kontoprüfung und Ordnerliste wiederholen in der Brücke denselben Aufbau der Verbindung (`crates/bridge/src/shell/account.rs:42`, `:73`).
-  - Die Art eines gelöschten Eintrags liest weiter die Brücke (`crates/bridge/src/call.rs:77`).
+  - Die Art eines gelöschten Eintrags liest weiter die Brücke (`crates/bridge/src/call.rs:78`).
   - Das Thema hat eine eigene Lesefunktion (`crates/services/src/prefs.rs:28`).
 - **Abgelehnt:** Kein Fund wurde abgelehnt.
