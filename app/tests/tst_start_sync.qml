@@ -75,6 +75,15 @@ TestCase {
         compare(Shell.syncedPassword, "")
     }
 
+    // The error bar names it: a tap on the status line must not do nothing.
+    function test_missing_password_is_told() {
+        Platform.secrets = {}
+        Shell.startKey = "webdav anna x"
+        start()
+
+        tryVerify(() => hasText(win.overlay.parent, "ui.account.no_password"), 2000)
+    }
+
     function test_failure_is_told() {
         Shell.startKey = "webdav anna x"
         Shell.syncAnswer = JSON.stringify({ key: "ui.error.server", report: null })
