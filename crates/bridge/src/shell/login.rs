@@ -176,8 +176,8 @@ impl Shell {
         cancel();
     }
 
-    /// Hands the grant to the page, which saves the account once it has taken the password;
-    /// else names the failure.
+    /// Hands the grant to the page, which saves the account, then puts the password in the
+    /// keystore; else names the failure. Nothing is saved here.
     fn login_ended(mut self: Pin<&mut Self>, token: &Token, result: Result<Granted, &str>) {
         if !answered(token) {
             return;
