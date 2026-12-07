@@ -234,9 +234,9 @@ Kirigami.ApplicationWindow {
                     ? "ui.account.no_password" : "ui.account.keystore")
                 return
             }
-            // The password is there now: what told its absence goes, another shell error stays.
+            // The password is there now: what told its absence goes; the shell's own error, if any, returns.
             if (root.errors.shell === "ui.account.no_password" || root.errors.shell === "ui.account.keystore") {
-                root.failed("shell", "")
+                root.failed("shell", Shell.error)
             }
             // A sync started by hand while the keystore answered runs already.
             if (Shell.syncing) {
