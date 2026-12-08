@@ -266,12 +266,19 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 Die Daten fließen in das Klappe-Projekt zurück (Klappe `FORMAT.md`, Abschnitt `unterwegs/`):
 jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie zusammen wie in LF-61.
 
-- **LF-70 Muss** Konto in den Einstellungen: WebDAV-Adresse (z. B. Nextcloud), Benutzer,
-  App-Passwort; „Prüfen“ meldet, ob die Verbindung steht. Verbunden wird nur über HTTPS mit
+- **LF-70 Muss** Konto je Projekt, auf der Seite „Abgleich“ der Einstellungen des Projekts
+  (Projektseite, „Einstellungen des Projekts“): WebDAV-Adresse (z. B. Nextcloud), Benutzer,
+  App-Passwort; „Prüfen“ meldet, ob die Verbindung steht. Jedes Projekt hat sein eigenes Konto;
+  „Abmelden“ löscht nur das Konto und das Passwort dieses Projekts. Ein Projekt ohne Konto bietet
+  „Konto von … übernehmen“ mit dem Konto eines anderen Projekts an: Adresse und Benutzer werden
+  kopiert, das Passwort legt die App für das neue Projekt im Schlüsselspeicher an. Die Seite
+  „Einstellungen“ im Menü behält nur, was für die ganze App gilt. Das Konto der Version vor dem
+  Konto je Projekt bekommen beim ersten Start nur Projekte mit Klappe-Ordner; danach entfallen das
+  alte Konto und sein Passwort. Verbunden wird nur über HTTPS mit
   einem Zertifikat, dem das System vertraut; selbst installierte Zertifikate gelten nicht, weil
   jemand mit einem solchen das Passwort mitlesen könnte. Das Passwort liegt nur im
-  Schlüsselspeicher des Systems (Android Keystore, auf dem Desktop Secret Service oder KWallet) und
-  steht in keiner Datei der App, keiner Sicherung, keinem Export und keinem Log. Ohne Konto arbeitet die App wie bisher.
+  Schlüsselspeicher des Systems (Android Keystore, auf dem Desktop Secret Service oder KWallet), je
+  Projekt unter einem eigenen Eintrag, und steht in keiner Datei der App, keiner Sicherung, keinem Export und keinem Log. Ohne Konto arbeitet die App wie bisher.
 - **LF-71 Muss** Ein Projekt ist mit einem Klappe-Projekt verknüpft: „Neues Projekt“ bietet die
   Klappe-Projekte des Kontos an (Ordner mit `projekt.toml`); ein vorhandenes Projekt lässt sich
   nachträglich verknüpfen. Ein Klappe-Projekt, in dem schon Geräte Daten abgelegt haben, bringt sie
@@ -280,8 +287,9 @@ jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie z
   zusammengelegt (LF-05, ohne Rückfrage, weil der Nutzer die Verknüpfung gewählt hat). Drehtage
   gleichen Namens, die zwei Geräte offline angelegt haben, bietet die App wie in LF-05 zum
   Zusammenlegen an; Felder gleichen Schlüssels behandelt LF-61. Ohne Verknüpfung bleibt ein Projekt
-  nur auf dem Gerät.
-- **LF-72 Muss** Abgleich beim Start der App und mit einem Tipp „Abgleichen“: die App holt das
+  nur auf dem Gerät. Die Verknüpfung gilt für das Konto des Projekts (LF-70).
+- **LF-72 Muss** Abgleich beim Start der App und mit einem Tipp „Abgleichen“, je Projekt mit
+  seinem eigenen Konto (ein Projekt ohne Konto bleibt lokal und meldet nichts): die App holt das
   Klappe-Projekt (nur lesend) und die Dateien der anderen Geräte, führt zusammen (LF-61), speichert
   und lädt ihre eigene Datei hoch (`unterwegs/vfx/<gerät>.yaml`; die Kennung des Geräts entsteht je
   Installation; eine eingespielte Sicherung übernimmt nie die Kennung eines anderen Geräts als
