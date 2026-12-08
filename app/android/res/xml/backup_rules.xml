@@ -12,4 +12,6 @@
     <exclude domain="file" path="data/geraet.yaml" />
     <exclude domain="file" path="data/geraete.yaml" />
     <exclude domain="file" path="data/tagesabschluss.yaml" />
+    <exclude domain="file" path="data/papierkorb.yaml" />
+    <exclude domain="file" path="data/medienserver.yaml" />
 </full-backup-content>

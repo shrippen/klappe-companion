@@ -13,13 +13,13 @@ publish = false
 companion-services = { path = "crates/services" }
 companion-store = { path = "crates/store" }
 # The data sheet lives in Klappe (E-22); the GitHub mirror is public, Gitea is not.
-klappe-datenblatt = { git = "https://github.com/shrippen/klappe.git", rev = "905f610ad943cdf3c77d41ee9b0408a57e9af61a" }
+klappe-datenblatt = { git = "https://github.com/shrippen/klappe.git", rev = "f326e696f6f1a3a1e87caa0539a54d8d738e821d" }
 # The only door to a server (WebDAV, Nextcloud's login), shared with Klappe (D-73).
-klappe-remote = { git = "https://github.com/shrippen/klappe.git", rev = "905f610ad943cdf3c77d41ee9b0408a57e9af61a" }
+klappe-remote = { git = "https://github.com/shrippen/klappe.git", rev = "f326e696f6f1a3a1e87caa0539a54d8d738e821d" }
 # Reading a Klappe project (shots, scenes) from its copy on the device, never writing it (E-22).
-klappe-store = { git = "https://github.com/shrippen/klappe.git", rev = "905f610ad943cdf3c77d41ee9b0408a57e9af61a" }
+klappe-store = { git = "https://github.com/shrippen/klappe.git", rev = "f326e696f6f1a3a1e87caa0539a54d8d738e821d" }
 # The day's PDF (tables_pdf), bytes only.
-klappe-export = { git = "https://github.com/shrippen/klappe.git", rev = "905f610ad943cdf3c77d41ee9b0408a57e9af61a" }
+klappe-export = { git = "https://github.com/shrippen/klappe.git", rev = "f326e696f6f1a3a1e87caa0539a54d8d738e821d" }
 # Photos: JPEG decode, resize, encode (no other format, no default features).
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 thiserror = "2"

@@ -25,6 +25,9 @@ pub(crate) struct MediaRef {
 }
 
 /// The files of the living media of a project: this device's to upload, the others' to fetch.
+/// `others` holds this device's own media too, for the case that their file is gone from the
+/// device (removed by the purge of LF-63, the medium restored since): they come back from
+/// the device's own folder on the server.
 #[derive(Debug, Default)]
 pub(crate) struct MediaPlan {
     pub(crate) mine: Vec<String>,
@@ -69,8 +72,9 @@ impl Session {
         Ok(device_yaml(&group)?.into_bytes())
     }
 
-    /// The living media of the stored projects shown as one with `project`, by whose file
-    /// they are.
+    /// The media files of the stored projects shown as one with `project`: this device's
+    /// not deleted ones to upload, and to fetch the media that read as living in the joined
+    /// view (`media_of`: not deleted, owner not deleted), by whose file they are.
     pub(crate) fn media_plan(&self, project: Uuid) -> MediaPlan {
         let shown = shown_ids(self.stored());
         let mut plan = MediaPlan::default();
@@ -80,13 +84,26 @@ impl Session {
             .iter()
             .filter(|s| shown(s.id) == shown(project));
         for media in group.flat_map(|s| &s.media).filter(|m| !m.is_deleted()) {
-            let name = super::media::file_name(media);
-            let device = media.born.device();
-            if device == self.device() {
-                plan.mine.push(name);
-                continue;
+            if media.born.device() == self.device() {
+                plan.mine.push(super::media::file_name(media));
             }
-            plan.others.push(MediaRef { device, name });
+        }
+
+        let root = shown(project);
+        let Some(sheet) = self.view().iter().find(|s| s.id == root) else {
+            return plan;
+        };
+        let owners = sheet
+            .takes
+            .iter()
+            .map(|t| t.id)
+            .chain(sheet.splats.iter().map(|s| s.id));
+        for owner in owners {
+            for media in sheet.media_of(owner) {
+                let device = media.born.device();
+                let name = super::media::file_name(media);
+                plan.others.push(MediaRef { device, name });
+            }
         }
 
         plan

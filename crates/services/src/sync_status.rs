@@ -19,6 +19,7 @@ use crate::i18n::fill;
 use crate::klappe::KlappeLink;
 use crate::session::Session;
 use crate::sync::SyncOutcome;
+use crate::sync_media::Held;
 
 /// Name of the record's document in the data folder.
 const DOC: &str = "abgleich";
@@ -31,6 +32,8 @@ pub struct SyncDone {
     pub(crate) high: Mark,
     /// Own media files not on the server after the sync.
     pub(crate) media_waiting: usize,
+    /// Own media files the server holds (`sync_media::Held`).
+    pub(crate) held: Vec<String>,
 }
 
 /// The last upload of each linked project, by project id.
@@ -81,6 +84,9 @@ impl Session {
         }
         if let Err(e) = self.record(done) {
             eprintln!("sync status not kept: {e}");
+        }
+        if let Err(e) = Held::keep(self.store(), &done.held) {
+            eprintln!("held media not kept: {e}");
         }
     }
 

@@ -182,6 +182,85 @@ fn own_file_the_server_lacks_goes_up_once() {
 }
 
 #[test]
+fn an_own_medium_without_its_file_comes_back_from_the_servers_own_folder() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, medium) = own(&dir);
+    let server = Memory::default();
+    put_of(&mut session, vec![]).finished(&server);
+    // The purge of LF-63 removed the file; another device restored the medium since.
+    let name = format!("{medium}.jpg");
+    session.store().forget_media(&name).unwrap();
+    assert!(session.store().media_path(&name).unwrap().is_none());
+
+    let outcome = put_of(&mut session, vec![]).finished(&server);
+
+    assert_eq!(report(&outcome), (0, 0));
+    let kept = session.store().read_media(&name).unwrap();
+    assert_eq!(kept, Some(PHOTO.to_vec()));
+    assert_eq!(server.puts.get(), 1, "nothing is uploaded again");
+}
+
+#[test]
+fn the_files_of_media_of_a_deleted_owner_are_not_fetched() {
+    let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let (mut session, medium) = own(&dir);
+    let (mut other, other_medium, _) = other(&other_dir);
+    let other_take = other.stored()[0].takes[0].id;
+    other.delete("take", other_take).unwrap();
+    let file = device_fetched(&other);
+    let take = session.stored()[0].takes[0].id;
+    session.delete("take", take).unwrap();
+    let name = format!("{medium}.jpg");
+    session.store().forget_media(&name).unwrap();
+    let server = Memory::default();
+    let own_path = format!(
+        "Filme/Wartburg.klappe/unterwegs/vfx/medien/{}/{name}",
+        session.device()
+    );
+    let theirs = format!(
+        "Filme/Wartburg.klappe/unterwegs/vfx/medien/{}/{other_medium}.jpg",
+        other.device()
+    );
+    server.files.borrow_mut().insert(own_path, PHOTO.to_vec());
+    server.files.borrow_mut().insert(theirs, PHOTO.to_vec());
+
+    let outcome = put_of(&mut session, vec![file]).finished(&server);
+
+    assert_eq!(report(&outcome), (0, 0));
+    assert!(session.store().media_path(&name).unwrap().is_none());
+    let other_name = format!("{other_medium}.jpg");
+    assert!(session.store().media_path(&other_name).unwrap().is_none());
+}
+
+#[test]
+fn the_sync_records_which_own_files_the_server_holds() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, medium) = own(&dir);
+    let server = Memory::default();
+
+    let outcome = put_of(&mut session, vec![]).finished(&server);
+    session.sync_done(&outcome);
+
+    let text = std::fs::read_to_string(dir.path().join("data/medienserver.yaml")).unwrap();
+    assert!(text.contains(&format!("{medium}.jpg")), "{text}");
+}
+
+#[test]
+fn an_own_medium_the_server_lacks_is_not_waiting_to_come_down() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, medium) = own(&dir);
+    session
+        .store()
+        .forget_media(&format!("{medium}.jpg"))
+        .unwrap();
+    let server = Memory::default();
+
+    let outcome = put_of(&mut session, vec![]).finished(&server);
+
+    assert_eq!(report(&outcome), (0, 0));
+}
+
+#[test]
 fn file_of_another_device_comes_down_once_it_is_there() {
     let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
     let mut session = with_account(&dir);

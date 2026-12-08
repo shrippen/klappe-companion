@@ -311,6 +311,7 @@ fn finish(upload: SyncUpload, mut report: SyncReport, remote: &impl MediaRemote)
             link: upload.job.link,
             high: upload.high,
             media_waiting: waiting.up,
+            held: waiting.held,
         })),
     }
 }
@@ -435,6 +436,7 @@ impl SyncPut {
                 link: self.upload.job.link.clone(),
                 high: self.upload.high,
                 media_waiting: 0,
+                held: Vec::new(),
             })),
         }
     }
