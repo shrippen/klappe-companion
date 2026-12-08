@@ -19,7 +19,7 @@ QtObject {
     readonly property var pending: ({})
     property int open: 0
     // Frames swapped since the oldest open measurement began.
-    property int frames: 0
+    property int swapped: 0
 
     readonly property LoggingCategory category: LoggingCategory {
         name: "companion.timing"
@@ -29,7 +29,7 @@ QtObject {
     // Starts a measurement; `since` is an earlier start (ms since the epoch), e.g. the process'.
     function begin(what, since) {
         if (timing.open === 0) {
-            timing.frames = 0
+            timing.swapped = 0
         }
         if (!(what in timing.pending)) {
             timing.open++
@@ -43,8 +43,8 @@ QtObject {
 
         function onFrameSwapped() {
             const now = Date.now()
-            timing.frames++
-            if (timing.frames < 2) {
+            timing.swapped++
+            if (timing.swapped < 2) {
                 return
             }
             for (const what in timing.pending) {
