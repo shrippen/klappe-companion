@@ -222,3 +222,19 @@ fn only_a_listed_safety_copy_can_be_merged() {
     assert!(b.merge_copy("../data/device.yaml").is_err());
     assert!(b.merge_copy("auto-1999-01-01-000000.json").is_err());
 }
+
+/// A delete made in summer time shows its own clock time after the clocks went back.
+#[test]
+fn the_time_of_a_delete_is_read_in_the_offset_of_that_moment() {
+    let dir = TempDir::new().unwrap();
+    let mut summer = super::media::open_zone(&dir, "2026-10-24T21:40:00+02:00");
+    summer.add_project("P").unwrap();
+    let day = summer.add_day("DT05").unwrap().id();
+    let take = summer.open_first(day, "12", "4", &json!({})).unwrap();
+    summer.delete("take", take).unwrap();
+    drop(summer);
+
+    let winter = super::media::open_zone(&dir, "2026-10-26T09:00:00+01:00");
+
+    assert_eq!(winter.trash_view().items[0].deleted_text, "24.10. 21:40");
+}
