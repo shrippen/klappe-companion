@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import Companion.Bridge
 import "../qml/shell"
 
 // Timing (NF-08): every measurement ends, also when the window has nothing to draw after the
@@ -45,5 +46,34 @@ TestCase {
 
         compare(spy.signalArguments[1][0], "second")
         verify(spy.signalArguments[1][1] < 400, "the second counts from its own tap")
+    }
+
+    // The tap counts from before the bridge call, which may write files and bump the revision.
+    function test_opening_a_project_is_measured_from_the_tap() {
+        Shell.homeProjects = [{ id: "p", name: "P", days: [] }]
+        const comp = Qt.createComponent("../qml/Main.qml")
+        compare(comp.status, Component.Ready, comp.errorString())
+        const win = createTemporaryObject(comp, null)
+        win.show()
+        tryVerify(() => win.visible, 2000)
+        win.pageStack.push(Qt.resolvedUrl("../qml/shell/ProjectsPage.qml"), {})
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        const seen = []
+        Shell.openHook = (kind, id) => seen.push(kind + ":" + ("push:vfx/ProjectPage" in win.timing.pending))
+
+        win.pageStack.currentItem.openProject("p")
+
+        Shell.openHook = null
+        compare(seen, ["project:true"], "the measurement runs while the bridge is entered")
+        tryVerify(() => win.pages.cool.running, 5000)
+        tryVerify(() => !win.pages.cool.running, 15000)
+    }
+
+    function test_a_lap_needs_a_running_measurement() {
+        timing.lap("never-begun", "x")
+        timing.begin("lapped")
+        timing.lap("lapped", "bridge")
+        verify("lapped" in timing.pending, "a lap does not end it")
+        tryVerify(() => !("lapped" in timing.pending), 2000)
     }
 }

@@ -110,14 +110,21 @@ QtObject {
 
     // Pushes the page after `from` (kept one if there is, else made from its file).
     function open(from, name, props) {
-        cache.timing.begin("push:" + name)
+        const what = "push:" + name
+        // The caller may have begun before its bridge call.
+        if (!(what in cache.timing.pending)) {
+            cache.timing.begin(what)
+        }
         const page = cache.take(name, props)
+        cache.timing.lap(what, "take")
         if (!page) {
             from.Kirigami.PageStack.push(Qt.resolvedUrl("../" + name + ".qml"), props)
+            cache.timing.lap(what, "pushed")
             return
         }
         cache.inUse[name] = true
         from.Kirigami.PageStack.push(page)
+        cache.timing.lap(what, "pushed")
     }
 
     // The stack let go of `page` (popped): it can be taken again.

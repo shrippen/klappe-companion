@@ -28,7 +28,11 @@ VfxPage {
     }
 
     function openDay(dayId) {
-        if (Shell.openDay(page.projectId, dayId)) {
+        const what = "push:vfx/StartPage"
+        page.Window.window.timing?.begin(what)
+        const opened = Shell.openDay(page.projectId, dayId)
+        page.Window.window.timing?.lap(what, "bridge")
+        if (opened) {
             page.push("StartPage", { dayId: dayId, projectId: page.projectId })
         }
     }
@@ -49,7 +53,14 @@ VfxPage {
         propose: () => JSON.stringify(page.project ? page.project.name : "")
         add: name => Shell.renameProject(page.projectId, name)
         onDone: id => {
-            if (id !== page.projectId && Shell.openProject(id)) {
+            if (id === page.projectId) {
+                return
+            }
+            const what = "push:vfx/ProjectPage"
+            page.Window.window.timing?.begin(what)
+            const opened = Shell.openProject(id)
+            page.Window.window.timing?.lap(what, "bridge")
+            if (opened) {
                 page.push("ProjectPage", { projectId: id })
             }
         }
