@@ -65,6 +65,10 @@ tasks.matching { it.name == 'preBuild' }.configureEach {
 
 def hasReleaseSigning = project.hasProperty('RELEASE_STORE_FILE')
 
+// scripts/build-android.sh <mode> messung: the same app as "Companion Messung" beside the real
+// one, with its own id and so its own data, to measure NF-08 without touching real data.
+def measuring = System.getenv('COMPANION_VARIANT') == 'messung'
+
 android {
     // androidBuildToolsVersion, androidCompileSdkVersion, qtAndroidDir, qtGradlePluginType etc.
     // come from gradle.properties, which androiddeployqt writes.
@@ -118,6 +122,10 @@ android {
         minSdkVersion qtMinSdkVersion
         targetSdkVersion qtTargetSdkVersion
         ndk.abiFilters = qtTargetAbiList.split(",")
+        manifestPlaceholders = [appLabel: measuring ? 'Companion Messung' : '@string/app_name']
+        if (measuring) {
+            applicationIdSuffix '.messung'
+        }
     }
 
     if (hasReleaseSigning) {

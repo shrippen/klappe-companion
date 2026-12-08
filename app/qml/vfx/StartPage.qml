@@ -111,6 +111,7 @@ Kirigami.Page {
 
     // A tab opened: the take tab of a day without a take opens the sheet of its first (LF-02).
     function openTab(index) {
+        start.Window.window.timing?.begin("tab:" + index)
         start.tab = index
         if (index === 0 && start.day && start.day.take_count === 0) {
             takePane.sheetOpen = true
