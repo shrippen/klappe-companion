@@ -35,7 +35,20 @@ TestCase {
         return null
     }
 
+    // A take view with one text field.
+    function takeViewOf(id) {
+        return JSON.stringify({
+            id: id, day_id: "day-1", slate: { picture: "1", setup: "1", take: 1, label: "1/1 T1" },
+            time: "2026-12-03T10:00:00+01:00", previous: null, next: null, last: null,
+            setup_id: "s1", fields: [{ id: "f_text", label: "Text", kind: { name: "text", group: "texts",
+                whole_row: false, options: [], lenses: [], filters: [] }, value: null, changed: false,
+                gap: false, required: false, suggestions: [] }],
+            setup_fields: [], shot: null, splat: null, incomplete: false, changed_count: 0, warnings: []
+        })
+    }
+
     function init() {
+        Vfx.takeViewJson = takeViewOf("a1")
         Vfx.dayListJson = JSON.stringify([{ id: "day-1", name: "DT01", date: "2026-12-03" }, { id: "day-2", name: "DT02", date: "2026-12-04" }])
         Vfx.dayViewsById = {
             "day-1": JSON.stringify(dayOf("day-1", ["a1", "a2"])),
@@ -53,6 +66,7 @@ TestCase {
         tryVerify(() => win.pages.items["vfx/FieldPage"] !== undefined && !win.pages.cool.running, 15000)
         Vfx.dayListJson = "[]"
         Vfx.dayViewsById = ({})
+        Vfx.takeViewJson = "null"
     }
 
     function test_another_day_on_the_kept_page() {
@@ -93,9 +107,38 @@ TestCase {
         return false
     }
 
-    // The kept page of a day without a take reads nothing and takes no focus until it is opened:
-    // its sheet would otherwise take the keyboard from the page in view.
-    function test_the_kept_page_is_inert() {
+    // The first cell (an item with `fid`) below `item`, null if none.
+    function firstCell(item) {
+        return findItem(item, it => it.fid !== undefined)
+    }
+
+    // The kept page is warmed with a day: its cells are built, but it enters nothing, opens no
+    // sheet and takes no focus from the page in view.
+    function test_the_kept_page_is_warm_but_inert() {
+        win.requestActivate()
+        tryVerify(() => win.pages.items["vfx/FieldPage"] !== undefined && !win.pages.cool.running, 15000)
+        const kept = win.pages.items["vfx/StartPage"]
+        tryVerify(() => firstCell(kept) !== null, 5000, "cells are built")
+        compare(kept.shownDay, "day-2")
+        compare(kept.entered, false)
+        compare(kept.opened, false)
+        compare(findItem(kept, it => it.sheetOpen !== undefined && it.fillOffer !== undefined).sheetOpen, false)
+
+        // Warmed again, as PageCache does at start, while a field of the page in view has focus.
+        const input = createTemporaryObject(textInput, win.contentItem)
+        input.forceActiveFocus()
+        verify(input.activeFocus, "the visible page's field has focus")
+        kept.warm()
+        kept.reselect()
+        wait(100)
+
+        compare(kept.entered, false)
+        verify(!(win.activeFocusItem && inside(win.activeFocusItem, kept)), "focus taken")
+        verify(input.activeFocus, "the visible page's field keeps its focus")
+    }
+
+    // A day without a take stays closed while kept, too.
+    function test_the_kept_page_of_an_empty_day_opens_no_sheet() {
         Vfx.dayListJson = JSON.stringify([{ id: "day-1" }])
         Vfx.dayViewsById = { "day-1": JSON.stringify(dayOf("day-1", [])) }
         win.requestActivate()
@@ -107,7 +150,32 @@ TestCase {
         }
         tryVerify(() => !win.pages.cool.running, 5000)
         compare(kept.entered, false)
-        compare(kept.shownDay, "")
+        compare(findItem(kept, it => it.sheetOpen !== undefined && it.fillOffer !== undefined).sheetOpen, false)
+    }
+
+    // Opening a day on the warmed page builds no cell again.
+    function test_opening_a_day_keeps_the_cells() {
+        tryVerify(() => win.pages.items["vfx/StartPage"] !== undefined, 15000)
+        tryVerify(() => !win.pages.cool.running, 5000)
+        const kept = win.pages.items["vfx/StartPage"]
+        tryVerify(() => firstCell(kept) !== null, 5000)
+        const before = firstCell(kept)
+
+        win.pages.open(win.pageStack.currentItem, "vfx/StartPage", { projectId: "p", dayId: "day-1" })
+        tryCompare(win.pageStack, "depth", 2, 2000)
+
+        compare(win.pageStack.currentItem, kept)
+        verify(firstCell(kept) === before, "the same cell")
+        compare(kept.entered, true)
+    }
+
+    Component {
+        id: textInput
+
+        TextInput {
+            width: 100
+            height: 20
+        }
     }
 
     // The toasts live in the window's overlay: they go with the page.

@@ -6,10 +6,11 @@ import org.kde.kirigami as Kirigami
 // incubated one by one in the idle time after the start, hidden in `pool`. A tap before one is
 // ready makes it from its file as before.
 // The day page (StartPage) is kept too: on the Pixel 4 pushing the kept one took 61 to 122 ms,
-// making it each time 584 to 824 ms. It reads and enters nothing while kept (`opened`).
+// making it each time 584 to 824 ms. It is warmed with the first
+// project's newest day (`warm()`: cells built, `opened` false) and enters nothing until opened.
 // The settings are not kept either: they hold the last backup and import, and are made fast.
 //
-//   start  ──► [mod/TemplatePage] ─► [mod/FieldPage] ─► [mod/StartPage]   (one each, in pool)
+//   start  ──► [mod/StartPage] ─► [mod/TemplatePage] ─► [mod/FieldPage]   (one each, in pool)
 //   open(from, name, props): props set on the page, page.reuse() reads its data, push the item
 //
 // A page is named by its path under app/qml ("mod/TemplatePage"). Each module's entry in
@@ -54,7 +55,8 @@ QtObject {
     }
 
     // The first show of a page builds its scene graph (about 0.4 s for the template). Done here
-    // once, out of sight beside the window, it is not paid on the tap.
+    // once, out of sight beside the window, it is not paid on the tap. A page with `warm()` reads
+    // its own data without being opened, else `reuse()`.
     function warm() {
         cache.pool.visible = true
         for (const name of cache.warmed) {
@@ -62,7 +64,7 @@ QtObject {
             if (page && !cache.inUse[name]) {
                 page.width = cache.pool.width
                 page.height = cache.pool.height
-                page.reuse()
+                page.warm ? page.warm() : page.reuse()
             }
         }
         cache.cool.start()
