@@ -79,8 +79,14 @@ QtObject {
 
     // The keys deleted, in order.
     property var deleted: []
+    // The keystore cannot delete.
+    property bool deleteFails: false
     function deleteSecret(key) {
         platform.deleted = platform.deleted.concat([key])
+        if (platform.deleteFails) {
+            platform.secretDeleted(key, Platform.SecretStatus.Failed)
+            return
+        }
         delete platform.secrets[key]
         platform.secretDeleted(key, Platform.SecretStatus.Ok)
     }

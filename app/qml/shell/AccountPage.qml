@@ -8,8 +8,9 @@ import "data.js" as Data
 
 // The sync of the open project (LF-70, E-19 to E-23): its WebDAV account and its Klappe folder.
 // Each project has its own account and its own password entry; a project without one may take
-// over the account of another. Address and user go to the session; the password goes only to the system's keystore and, for the check or the sync, from
-// there to the session, which holds it in memory only.
+// over the account of another. Address and user go to the session; the password goes only to
+// the system's keystore and, for the check or the sync, from there to the session, which holds
+// it in memory only.
 //
 //   check / sync ─► Shell.setAccount ─► typed password? ─yes─► Platform.writeSecret ─┐
 //   (sync: also Shell.linkKlappe)                      └─no──► Platform.readSecret ─┤
@@ -34,8 +35,12 @@ ShellPage {
     Secret {
         id: secret
 
-        onGot: password => {
+        onGot: (password, key) => {
             page.waiting = false
+            // Another account since the read: its password is not this one's.
+            if (key !== (Data.parse(Shell.accountView()) ?? page.view).secret_key) {
+                return
+            }
             page.connectWith(password)
         }
         onFailed: key => {
@@ -52,6 +57,8 @@ ShellPage {
             page.result = key
         }
     }
+    // The entry whose deletion is out (sign-out); empty otherwise.
+    property string deleting: ""
     // The account on offer that is being taken over, null when none.
     property var offer: null
 
@@ -201,10 +208,11 @@ ShellPage {
             page.result = Shell.error
             return
         }
-        Platform.deleteSecret(key)
         page.result = ""
         page.synced = ""
         page.report = null
+        page.deleting = key
+        Platform.deleteSecret(key)
     }
 
     // The account is saved and its password kept: the picker lists the folders with it.
@@ -307,6 +315,17 @@ ShellPage {
 
     Connections {
         target: Platform
+
+        // A password left in the keystore is told: it would come back on the next sign-in.
+        function onSecretDeleted(key, status) {
+            if (page.deleting === "" || key !== page.deleting) {
+                return
+            }
+            page.deleting = ""
+            if (status !== Platform.SecretStatus.Ok) {
+                page.result = "ui.account.keystore"
+            }
+        }
 
         function onSecretWritten(key, status) {
             if (!page.waiting || key !== page.secretKey) {

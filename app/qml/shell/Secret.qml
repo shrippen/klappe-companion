@@ -13,7 +13,8 @@ QtObject {
     // The entry asked for, while its answer is out; empty otherwise.
     property string pending: ""
 
-    signal got(string password)
+    // `key` is the entry the password was read from: the one that asked checks it is still the one it needs.
+    signal got(string password, string key)
     signal failed(string messageKey)
 
     function fetch(key) {
@@ -30,7 +31,7 @@ QtObject {
             }
             store.pending = ""
             if (status === Platform.SecretStatus.Ok) {
-                store.got(secret)
+                store.got(secret, key)
                 return
             }
             store.failed(status === Platform.SecretStatus.Missing

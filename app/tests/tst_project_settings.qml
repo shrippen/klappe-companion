@@ -21,7 +21,10 @@ TestCase {
     function init() {
         Platform.secrets = {}
         Platform.broken = false
+        Platform.slow = false
+        Platform.pending = []
         Platform.deleted = []
+        Platform.deleteFails = false
         Shell.homeProjects = [{ id: "p1", name: "Sturmnacht", days: [], takes: 0 }]
         Shell.account = { url: "", user: "", certificates: "roots" }
         Shell.accountOffers = []
@@ -190,6 +193,39 @@ TestCase {
         compare(Shell.account.url, "")
         compare(Platform.deleted, [ownKey])
         compare(Platform.secrets[otherKey], "andere")
+    }
+
+    // Review #134: a password that stays in the keystore is told, not "signed out".
+    function test_a_failed_delete_is_told() {
+        Shell.account = { url: "https://cloud.example/dav/", user: "anna", certificates: "roots" }
+        Platform.secrets = {}
+        Platform.secrets[ownKey] = "geheim"
+        Platform.deleteFails = true
+        start()
+        const page = accountPage()
+
+        byName(page, "signOut").clicked()
+
+        tryCompare(page, "result", "ui.account.keystore")
+        compare(Shell.account.url, "")
+    }
+
+    // Review #134: a password read for one account is not used for another.
+    function test_a_password_is_not_used_after_the_account_changed() {
+        Shell.account = { url: "https://cloud.example/dav/", user: "anna", certificates: "roots" }
+        Platform.secrets = {}
+        Platform.secrets[ownKey] = "geheim"
+        start()
+        const page = accountPage()
+        Platform.slow = true
+
+        page.check()
+        tryVerify(() => Platform.pending.length === 1, 2000)
+        Shell.account = { url: "https://other.example/dav/", user: "ben", certificates: "roots" }
+        Platform.answer()
+
+        wait(300)
+        compare(Shell.checkedPassword, "")
     }
 
     function test_the_old_password_moves_to_each_project_and_goes_once() {

@@ -62,8 +62,12 @@ ShellPage {
     Secret {
         id: secret
 
-        onGot: password => {
+        onGot: (password, key) => {
             page.waiting = false
+            // Another account since the read: its password is not this one's.
+            if (key !== (Data.parse(Shell.accountView())?.secret_key ?? key)) {
+                return
+            }
             Shell.listFolders(password, Platform.certificates(), page.path)
         }
         onFailed: key => {

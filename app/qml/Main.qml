@@ -196,8 +196,12 @@ Kirigami.ApplicationWindow {
     Secret {
         id: startSecret
 
-        onGot: secret => {
+        onGot: (secret, key) => {
             root.startKey = ""
+            // The project changed while the keystore answered: this password is not its own.
+            if (Shell.startSyncKey() !== key) {
+                return
+            }
             // The password is there now: what told its absence goes; the shell's own error, if any, returns.
             if (root.errors.shell === "ui.account.no_password" || root.errors.shell === "ui.account.keystore") {
                 root.failed("shell", Shell.error)

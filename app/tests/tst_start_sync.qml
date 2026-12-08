@@ -147,4 +147,19 @@ TestCase {
         compare(Shell.syncedPassword, "", "no second sync")
         Shell.syncing = false
     }
+
+    // Review #134: the password of one project never goes to the account of another.
+    function test_a_password_is_not_sent_after_the_project_changed() {
+        Platform.slow = true
+        Shell.startKey = "webdav anna x"
+        start()
+        tryVerify(() => Platform.pending.length === 1, 2000, "the shell asked the keystore")
+
+        Shell.startKey = "webdav ben y"
+        Platform.answer()
+
+        wait(300)
+        compare(Shell.syncedPassword, "", "the password of the other project")
+        Shell.startKey = ""
+    }
 }
