@@ -1,8 +1,9 @@
 import QtQuick
 import QtQml
 
-// NF-08 measurement: `timing <what> <ms>` in the log, from a tap to the first frame the window
-// swaps after it, when the new view is on screen. No rules, no data. One instance in Main.qml,
+// NF-08 measurement: `timing <what> <ms>` in the log, from a tap to the second frame the window
+// swaps after it: the first may have been drawn before the change (threaded render loop), so a
+// value is at most one frame too long, never too short. No rules, no data. One instance in Main.qml,
 // reached as `window.timing` (absent in a bare test window: call it with `?.`).
 //
 //   tap ─► begin("tab:1") ─► the view changes ─► frameSwapped ─► "timing tab:1 87"
@@ -17,6 +18,8 @@ QtObject {
     // what -> start in ms since the epoch.
     readonly property var pending: ({})
     property int open: 0
+    // Frames swapped since the oldest open measurement began.
+    property int frames: 0
 
     readonly property LoggingCategory category: LoggingCategory {
         name: "companion.timing"
@@ -25,6 +28,9 @@ QtObject {
 
     // Starts a measurement; `since` is an earlier start (ms since the epoch), e.g. the process'.
     function begin(what, since) {
+        if (timing.open === 0) {
+            timing.frames = 0
+        }
         if (!(what in timing.pending)) {
             timing.open++
         }
@@ -37,6 +43,10 @@ QtObject {
 
         function onFrameSwapped() {
             const now = Date.now()
+            timing.frames++
+            if (timing.frames < 2) {
+                return
+            }
             for (const what in timing.pending) {
                 console.info(timing.category, "timing", what, now - timing.pending[what])
                 delete timing.pending[what]
