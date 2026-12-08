@@ -24,6 +24,7 @@ mod klappe;
 mod media;
 mod names;
 mod pages;
+mod pdf;
 mod photo;
 mod projects;
 mod session;

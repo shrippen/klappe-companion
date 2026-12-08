@@ -21,14 +21,15 @@ pub struct Export {
 }
 
 impl Session {
-    /// Writes the day's ZIP (LF-60) into the outbox as `<Projekt>_<Drehtag>.zip`; a name in use gets `-2`, ...
+    /// Writes the day's ZIP (LF-60, with the PDF of LF-62) into the outbox as `<Projekt>_<Drehtag>.zip`; a name in use gets `-2`, ...
     pub fn export_day(&self, day: Uuid) -> Result<Export, ServiceError> {
         let sheet = self.sheet();
         let read = |media: &Media| {
             let name = file_name(media);
             self.store().read_media(&name).ok().flatten()
         };
-        let zip = day_zip(sheet, day, &read)?;
+        let pdf = self.day_pdf(day)?;
+        let zip = day_zip(sheet, day, &read, Some(&pdf))?;
         let name = day_zip_stem(&sheet.project.v, sheet.day(day)?);
         let path = self
             .store()

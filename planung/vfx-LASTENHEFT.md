@@ -224,6 +224,7 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
     drehtag.yaml                                    Felder der Ebene Drehtag, Abschnitt 6.2
     datenblatt.json                                 alle Daten des Drehtags (Abschnitt 6.3)
     takes.csv                                       ein Take je Zeile, eine Spalte je Feld
+    datenblatt.pdf                                  Tabellen der Takes und Splats (LF-62)
   ```
   Vor dem Export nennt die App die Lücken (LF-50); Export bleibt möglich.
 - **LF-61 Muss** Sicherung aller Daten des Geräts als eine JSON-Datei und Import davon: ersetzen oder

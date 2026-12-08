@@ -37,7 +37,7 @@ impl Session {
         }
     }
 
-    pub(super) fn label_text(&self, label: &Label) -> String {
+    pub(in crate::vfx) fn label_text(&self, label: &Label) -> String {
         match label {
             Label::Key(key) => self.text(key).to_string(),
             Label::Text(text) => text.clone(),
