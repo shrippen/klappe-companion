@@ -29,6 +29,7 @@ use crate::clock::stamp_at;
 use crate::copy::SafetyCopy;
 use crate::error::ServiceError;
 use crate::session::Session;
+use crate::sync_media::Held;
 use crate::vfx::{entry_key, Deletion};
 
 /// Name of the document that holds when each deletion was seen; in no backup, copy or export.
@@ -232,12 +233,18 @@ impl Session {
             return;
         }
 
+        let held = Held::load(self.store());
         let mut next = self.seen.clone();
         let mut files = Vec::new();
         for d in self.deletions() {
             let (Some(file), Some(record)) = (d.file, next.entries.get_mut(&d.key)) else {
                 continue;
             };
+            // An own file the server is not known to hold may be the only copy: a device that
+            // restores the medium later could not get it back.
+            if d.mine && !held.has(&file) {
+                continue;
+            }
             if record.mark != d.mark {
                 continue;
             }

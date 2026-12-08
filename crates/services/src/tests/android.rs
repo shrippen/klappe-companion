@@ -33,3 +33,20 @@ fn android_package_leaves_out_the_ffmpeg_backend() {
     assert!(gradle.contains("'avcodec'"));
     assert!(main.contains(r#"qputenv("QT_MEDIA_BACKEND", "android")"#));
 }
+
+#[test]
+fn the_files_of_this_phone_stay_out_of_every_backup() {
+    // What the sync and the trash keep about this phone (when it saw a deletion, which media
+    // files the server holds) is wrong on another one.
+    let rules = [
+        include_str!("../../../../app/android/res/xml/data_extraction_rules.xml"),
+        include_str!("../../../../app/android/res/xml/backup_rules.xml"),
+    ];
+
+    for doc in ["abgleich", "tagesabschluss", "papierkorb", "medienserver"] {
+        let line = format!(r#"<exclude domain="file" path="data/{doc}.yaml" />"#);
+        // Cloud backup and device transfer in the first file, the one block of the second.
+        assert_eq!(rules[0].matches(&line).count(), 2, "{doc}");
+        assert_eq!(rules[1].matches(&line).count(), 1, "{doc}");
+    }
+}

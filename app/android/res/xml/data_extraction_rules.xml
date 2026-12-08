@@ -8,7 +8,9 @@
      (abgleich.yaml) stays too: it says what this phone uploaded; and the day close
      (tagesabschluss.yaml): it says what this phone closed. So do this phone's name
      (geraet.yaml) and the names of the other devices (geraete.yaml). The photos and voice
-     notes (medien/) stay: a backup holds their entries, not the files. -->
+     notes (medien/) stay: a backup holds their entries, not the files. So do when this phone
+     saw each deletion (papierkorb.yaml) and which of its media files the server holds
+     (medienserver.yaml): both are about this phone's files. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="data/device.yaml" />
@@ -22,6 +24,8 @@
         <exclude domain="file" path="data/geraet.yaml" />
         <exclude domain="file" path="data/geraete.yaml" />
         <exclude domain="file" path="data/tagesabschluss.yaml" />
+        <exclude domain="file" path="data/papierkorb.yaml" />
+        <exclude domain="file" path="data/medienserver.yaml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="data/device.yaml" />
@@ -35,5 +39,7 @@
         <exclude domain="file" path="data/geraet.yaml" />
         <exclude domain="file" path="data/geraete.yaml" />
         <exclude domain="file" path="data/tagesabschluss.yaml" />
+        <exclude domain="file" path="data/papierkorb.yaml" />
+        <exclude domain="file" path="data/medienserver.yaml" />
     </device-transfer>
 </data-extraction-rules>

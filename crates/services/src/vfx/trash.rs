@@ -30,6 +30,9 @@ pub(crate) struct Deletion {
     pub(crate) mark: Mark,
     /// The file of a medium that is gone: it is what may be removed from the device.
     pub(crate) file: Option<String>,
+    /// The medium was made on this device: its file may be the only copy until the server is
+    /// known to hold it.
+    pub(crate) mine: bool,
 }
 
 /// The key of a trash entry in the record.
@@ -48,13 +51,16 @@ impl Session {
                     key: entry_key(sheet.id, entry.kind, &entry.key),
                     mark: entry.deleted,
                     file: None,
+                    mine: false,
                 });
             }
             for gone in sheet.gone_media() {
+                let born = sheet.media.iter().find(|m| m.id == gone.id).map(|m| m.born);
                 out.push(Deletion {
                     key: format!("{MEDIA_KEY}/{}", gone.id),
                     mark: gone.mark,
                     file: Some(format!("{}.{}", gone.id, gone.kind.ext())),
+                    mine: born.is_some_and(|b| b.device() == self.device()),
                 });
             }
         }

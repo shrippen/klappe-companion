@@ -261,8 +261,10 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   ein anderes Gerät den Eintrag später wiederhergestellt, ist er wieder da, und die Datei eines
   Mediums kommt beim Abgleich zurück. Die Dateien eines Mediums gehen frühestens beim zweiten
   Start, einen Tag nachdem der erste Start sie fällig fand, und nur, wenn die Uhr nicht hinter der
-  höchsten Marke liegt. Der Zeitpunkt, an dem das Gerät das Löschen sah, liegt nur auf dem Gerät
-  (`papierkorb.yaml`), in keiner Sicherung, keinem Export und keiner Gerätedatei.
+  höchsten Marke liegt und der Server die Datei nachweislich hat: bei einem Medium eines anderen
+  Geräts, weil sie von dort kam, bei einem eigenen, weil dieses Gerät sie hochgeladen hat oder sie
+  in der Liste des Servers sah. Ohne Konto oder für nie hochgeladene Medien bleibt die Datei. Der Zeitpunkt, an dem das Gerät das Löschen sah, liegt nur auf dem Gerät
+  (`papierkorb.yaml`, `medienserver.yaml`), in keiner Sicherung, keinem Export und keiner Gerätedatei.
   Was das Zusammenführen als gelöscht übernimmt, liegt auf diesem Gerät ab dann 14 Tage im Papierkorb.
   Die bei „Ersetzen“ abgelegte Sicherung wird wie ein Import zurückgeholt (ersetzen oder
   zusammenführen); das Gerät behält bei „Ersetzen“ seine Löschvermerke und belegten IDs.

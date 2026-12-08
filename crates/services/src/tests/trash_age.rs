@@ -98,6 +98,12 @@ fn file_of(dir: &TempDir, medium: Uuid) -> PathBuf {
     dir.path().join(format!("data/medien/{medium}.jpg"))
 }
 
+/// Tells the session the server holds the file of `medium` (the sync's record).
+fn hold(dir: &TempDir, medium: Uuid) {
+    let text = format!("files:\n- {medium}.jpg\n");
+    std::fs::write(dir.path().join("data/medienserver.yaml"), text).unwrap();
+}
+
 fn record_path(dir: &TempDir) -> PathBuf {
     dir.path().join("data/papierkorb.yaml")
 }
@@ -227,6 +233,7 @@ fn nothing_is_purged_while_the_clock_is_behind_the_high_mark() {
 fn a_start_with_the_clock_30_days_ahead_hides_but_keeps_the_file_and_a_right_clock_undoes_it() {
     let dir = TempDir::new().unwrap();
     let mut fx = with_photo(&dir, t0());
+    hold(&dir, fx.medium);
     fx.session.delete("take", fx.take).unwrap();
 
     let (s, _) = reopen(&dir, fx.session, 30, 0);
@@ -246,6 +253,7 @@ fn a_start_with_the_clock_30_days_ahead_hides_but_keeps_the_file_and_a_right_clo
 fn the_file_goes_at_a_second_start_a_day_after_due_and_the_data_stays_byte_identical() {
     let dir = TempDir::new().unwrap();
     let mut fx = with_photo(&dir, t0());
+    hold(&dir, fx.medium);
     fx.session.delete("take", fx.take).unwrap();
     let device = device_yaml(fx.session.stored()).unwrap();
     let backup = backup_text(fx.session.stored()).unwrap();
@@ -351,6 +359,7 @@ fn the_file_of_a_medium_of_a_deleted_owner_goes_like_that_of_a_deleted_medium() 
     for owner in [Owner::Take, Owner::Day, Owner::Project] {
         let dir = TempDir::new().unwrap();
         let mut fx = with_photo(&dir, t0());
+        hold(&dir, fx.medium);
         delete_owner(&mut fx, owner);
         assert!(!fx.session.stored()[0].media[0].deleted.v.is_some());
 
@@ -366,6 +375,7 @@ fn the_file_of_a_medium_of_a_deleted_owner_goes_like_that_of_a_deleted_medium() 
 fn restoring_the_day_before_the_purge_keeps_the_file() {
     let dir = TempDir::new().unwrap();
     let mut fx = with_photo(&dir, t0());
+    hold(&dir, fx.medium);
     let project = fx.session.sheet().id;
     delete_owner(&mut fx, Owner::Day);
 
@@ -463,6 +473,7 @@ fn the_record_is_in_no_backup_safety_copy_or_device_file() {
 fn a_store_error_in_the_record_or_the_purge_fails_neither_open_nor_a_save() {
     let dir = TempDir::new().unwrap();
     let mut fx = with_photo(&dir, t0());
+    hold(&dir, fx.medium);
     fx.session.delete("take", fx.take).unwrap();
     drop(fx.session);
     // A directory where the record's temporary file goes makes every write of it fail.
@@ -508,4 +519,40 @@ fn a_replacing_import_keeps_the_records_of_what_is_still_deleted() {
         0,
         "counted from the first sight, not the import"
     );
+}
+
+#[test]
+fn the_file_of_an_own_medium_the_server_may_lack_is_never_removed() {
+    let dir = TempDir::new().unwrap();
+    let mut fx = with_photo(&dir, t0());
+    // Never uploaded: no account, or the media step did not get there.
+    fx.session.delete("take", fx.take).unwrap();
+
+    let (s, _) = reopen(&dir, fx.session, KEEP_DAYS, 0);
+    let (s, _) = reopen(&dir, s, KEEP_DAYS, 2 * DAY);
+    drop(s);
+
+    assert!(file_of(&dir, fx.medium).exists());
+}
+
+#[test]
+fn the_file_of_another_devices_medium_goes_as_it_came_from_the_server() {
+    let (dir_a, dir_b) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let mut a = with_photo(&dir_a, t0());
+    let (mut b, _) = start(dir_b.path(), t0());
+    hand_over(&a.session, &dir_a, &dir_b, "one.json");
+    b.import("one.json", "merge").unwrap();
+    // The file came down from the server.
+    b.store()
+        .put_media(&format!("{}.jpg", a.medium), PHOTO)
+        .unwrap();
+    a.session.remove_media(a.medium).unwrap();
+    hand_over(&a.session, &dir_a, &dir_b, "two.json");
+    b.import("two.json", "merge").unwrap();
+
+    let (b, _) = reopen(&dir_b, b, KEEP_DAYS, 0);
+    let (b, _) = reopen(&dir_b, b, KEEP_DAYS, DAY);
+    drop(b);
+
+    assert!(!file_of(&dir_b, a.medium).exists());
 }

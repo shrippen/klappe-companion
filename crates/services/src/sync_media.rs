@@ -12,9 +12,12 @@
 //! There is no way to cancel a running sync, so the step stays short by the size of the
 //! files (a photo is about 0.5 MB, at most `MEDIA_MAX_BYTES`).
 
+use std::collections::BTreeSet;
+
 use companion_store::Store;
 use klappe_datenblatt::DeviceId;
 use klappe_remote::{Client, Condition, Entry, EntryKind, RemoteError};
+use serde::{Deserialize, Serialize};
 
 use crate::error::ServiceError;
 use crate::klappe::KlappeLink;
@@ -48,11 +51,54 @@ impl MediaRemote for Client {
     }
 }
 
-/// The media files still to move after the step.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+/// Name of the document that holds which own media files the server is known to hold: the
+/// purge of LF-63 removes an own file only then. Never in a backup or export.
+const HELD_DOC: &str = "medienserver";
+
+/// The names of this device's media files the server holds. Only grows: the server does not
+/// forget a file.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Held {
+    #[serde(default)]
+    files: BTreeSet<String>,
+}
+
+impl Held {
+    /// The record; a missing or unreadable one holds nothing, so no file is removed.
+    pub(crate) fn load(store: &Store) -> Self {
+        match store.load(HELD_DOC) {
+            Ok(found) => found.unwrap_or_default(),
+            Err(e) => {
+                eprintln!("{HELD_DOC}.yaml unreadable, no own file counts as held: {e}");
+                Self::default()
+            }
+        }
+    }
+
+    pub(crate) fn has(&self, name: &str) -> bool {
+        self.files.contains(name)
+    }
+
+    /// Adds `names` and writes the record, when something is new.
+    pub(crate) fn keep(store: &Store, names: &[String]) -> Result<(), ServiceError> {
+        let mut held = Self::load(store);
+        let before = held.files.len();
+        held.files.extend(names.iter().cloned());
+        if held.files.len() == before {
+            return Ok(());
+        }
+
+        Ok(store.save(HELD_DOC, &held)?)
+    }
+}
+
+/// The media files still to move after the step, and the own ones the server holds.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Waiting {
     pub(crate) up: usize,
     pub(crate) down: usize,
+    /// Own files seen on the server or put there by this step.
+    pub(crate) held: Vec<String>,
 }
 
 /// What the media step needs: the files, the link and this device, ready for a thread.
@@ -88,7 +134,12 @@ impl MediaStep {
     ) -> Result<(), ServiceError> {
         let own = self.local(&self.plan.mine)?;
         waiting.up = own.len();
-        waiting.down = self.missing_here()?.len();
+        // An own file lacking here is not waiting: the server may never have had it.
+        waiting.down = self
+            .missing_here()?
+            .iter()
+            .filter(|o| o.device != self.device)
+            .count();
 
         // A failed upload must not keep the downloads from running.
         if let Err(e) = self.upload(remote, &own, waiting) {
@@ -146,6 +197,7 @@ impl MediaStep {
                 .iter()
                 .any(|e| e.kind == EntryKind::File && &e.name == name)
         };
+        waiting.held = own.iter().filter(|n| on_server(n)).cloned().collect();
         let missing: Vec<&String> = own.iter().filter(|n| !on_server(n)).collect();
         waiting.up = missing.len();
 
@@ -162,6 +214,7 @@ impl MediaStep {
                 continue;
             }
             waiting.up -= 1;
+            waiting.held.push(name.clone());
         }
 
         Ok(())
@@ -195,7 +248,9 @@ impl MediaStep {
                 eprintln!("medium {} not kept: {e}", other.name);
                 continue;
             }
-            waiting.down -= 1;
+            if other.device != self.device {
+                waiting.down -= 1;
+            }
         }
 
         Ok(())
