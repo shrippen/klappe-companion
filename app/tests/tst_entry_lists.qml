@@ -142,4 +142,16 @@ TestCase {
         verify(dialog, "the lens dialog")
         tryVerify(() => dialog.opened)
     }
+
+    // A list that is not visible (the settings page covered, the other tab) waits and reads
+    // once when shown.
+    function test_hidden_list_waits() {
+        const list = made("FilterList.qml")
+        list.visible = false
+        Vfx.filterListJson = filters
+        Shell.bump()
+        compare(named(list, "Pol"), null)
+        list.visible = true
+        verify(named(list, "Pol"), "read when shown")
+    }
 }
