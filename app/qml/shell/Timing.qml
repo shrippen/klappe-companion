@@ -38,6 +38,23 @@ QtObject {
         timing.window.update()
     }
 
+    // Drops a measurement whose tap pushed nothing: no line.
+    function cancel(what) {
+        if (what in timing.pending) {
+            delete timing.pending[what]
+            timing.open--
+        }
+    }
+
+    // Logs the time since `begin(what)` as `timing <what>:<label> <ms>`; nothing if not running.
+    function lap(what, label) {
+        const entry = timing.pending[what]
+        if (!entry) {
+            return
+        }
+        console.info(timing.category, "timing", what + ":" + label, Date.now() - entry.start)
+    }
+
     readonly property Connections frames: Connections {
         target: timing.window
         enabled: timing.open > 0

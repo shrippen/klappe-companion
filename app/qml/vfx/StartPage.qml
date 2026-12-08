@@ -22,7 +22,7 @@ Kirigami.Page {
     property int tab: 0
     // The first view of a day was read: a day without a take then opens the sheet (LF-02).
     property bool entered: false
-    // False while PageCache keeps the page: it reads and enters nothing until reuse().
+    // False while PageCache keeps the page: it is warmed (read, cells built) but enters nothing until reuse().
     property bool opened: true
 
     property var days: []
@@ -66,7 +66,7 @@ Kirigami.Page {
         reread.request()
     }
 
-    function load() {
+    function read() {
         start.refreshing = true
         const list = Data.parse(Vfx.dayList()) ?? []
         const id = start.pick(start.dayId, list)
@@ -78,7 +78,18 @@ Kirigami.Page {
         }
         start.refreshing = false
         start.panes[start.tab].refreshIfStale()
+    }
+
+    function load() {
+        start.read()
         start.enter()
+    }
+
+    // PageCache draws the kept page once with the newest day of the current project, so its
+    // cells are built before the first tap (NF-08). It enters nothing, opens no sheet, takes no
+    // focus: `opened` stays false. Nothing to read without an open project.
+    function warm() {
+        start.read()
     }
 
     // A kept page (PageCache) is shown for the day in `dayId`: nothing of the day before stays,
@@ -115,7 +126,7 @@ Kirigami.Page {
     // Another take or splat was picked (a chip, a jump): what was typed is saved for the old one
     // (leaving the field ends the edit), then the view is read again at once.
     function reselect() {
-        if (start.refreshing || start.batch > 0) {
+        if (!start.opened || start.refreshing || start.batch > 0) {
             return
         }
         const typing = start.Window.window.activeFocusItem

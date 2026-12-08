@@ -27,8 +27,10 @@ QtObject {
     // The projects of the home view; empty unless a test sets them.
     property var homeProjects: []
     function homeView() { return JSON.stringify({ resume: null, projects: shell.homeProjects, unreadable: [] }) }
-    function openProject(id) { return true }
-    function openDay(projectId, dayId) { return true }
+    // A test's function called with ("project"|"day", id) as the bridge is entered.
+    property var openHook: null
+    function openProject(id) { shell.openHook?.("project", id); return true }
+    function openDay(projectId, dayId) { shell.openHook?.("day", dayId); return true }
     // The join offers and the answer to a rename (`{id, existing}`), set by a test.
     property string joinOffersJson: "[]"
     property string renameAnswer: ""

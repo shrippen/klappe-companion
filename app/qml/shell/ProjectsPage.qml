@@ -29,15 +29,27 @@ Kirigami.Page {
 
     // The days of a project open on the take screen, which belongs to the current project.
     function openDay(projectId, dayId) {
-        if (Shell.openDay(projectId, dayId)) {
+        const what = "push:" + home.module.dayPage
+        home.Window.window.timing?.begin(what)
+        const opened = Shell.openDay(projectId, dayId)
+        home.Window.window.timing?.lap(what, "bridge")
+        if (opened) {
             home.Window.window.pages.open(home, home.module.dayPage, { dayId: dayId, projectId: projectId })
+            return
         }
+        home.Window.window.timing?.cancel(what)
     }
 
     function openProject(projectId) {
-        if (Shell.openProject(projectId)) {
+        const what = "push:" + home.module.projectPage
+        home.Window.window.timing?.begin(what)
+        const opened = Shell.openProject(projectId)
+        home.Window.window.timing?.lap(what, "bridge")
+        if (opened) {
             home.Window.window.pages.open(home, home.module.projectPage, { projectId: projectId })
+            return
         }
+        home.Window.window.timing?.cancel(what)
     }
 
     title: Texts.t(home.module.title)

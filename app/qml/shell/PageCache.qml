@@ -6,10 +6,11 @@ import org.kde.kirigami as Kirigami
 // incubated one by one in the idle time after the start, hidden in `pool`. A tap before one is
 // ready makes it from its file as before.
 // The day page (StartPage) is kept too: on the Pixel 4 pushing the kept one took 61 to 122 ms,
-// making it each time 584 to 824 ms. It reads and enters nothing while kept (`opened`).
-// The settings are not kept either: they hold the last backup and import, and are made fast.
+// making it each time 584 to 824 ms. It is warmed with the first
+// project's newest day (`warm()`: cells built, `opened` false) and enters nothing until opened.
+// The project page is kept and warmed the same way.
 //
-//   start  ──► [mod/TemplatePage] ─► [mod/FieldPage] ─► [mod/StartPage]   (one each, in pool)
+//   start  ──► [mod/StartPage] ─► [mod/ProjectPage] ─► [mod/TemplatePage] ─► [mod/FieldPage]   (one each, in pool)
 //   open(from, name, props): props set on the page, page.reuse() reads its data, push the item
 //
 // A page is named by its path under app/qml ("mod/TemplatePage"). Each module's entry in
@@ -54,7 +55,8 @@ QtObject {
     }
 
     // The first show of a page builds its scene graph (about 0.4 s for the template). Done here
-    // once, out of sight beside the window, it is not paid on the tap.
+    // once, out of sight beside the window, it is not paid on the tap. A page with `warm()` reads
+    // its own data without being opened, else `reuse()`.
     function warm() {
         cache.pool.visible = true
         for (const name of cache.warmed) {
@@ -62,7 +64,7 @@ QtObject {
             if (page && !cache.inUse[name]) {
                 page.width = cache.pool.width
                 page.height = cache.pool.height
-                page.reuse()
+                page.warm ? page.warm() : page.reuse()
             }
         }
         cache.cool.start()
@@ -110,14 +112,21 @@ QtObject {
 
     // Pushes the page after `from` (kept one if there is, else made from its file).
     function open(from, name, props) {
-        cache.timing.begin("push:" + name)
+        const what = "push:" + name
+        // The caller may have begun before its bridge call.
+        if (!(what in cache.timing.pending)) {
+            cache.timing.begin(what)
+        }
         const page = cache.take(name, props)
+        cache.timing.lap(what, "take")
         if (!page) {
             from.Kirigami.PageStack.push(Qt.resolvedUrl("../" + name + ".qml"), props)
+            cache.timing.lap(what, "pushed")
             return
         }
         cache.inUse[name] = true
         from.Kirigami.PageStack.push(page)
+        cache.timing.lap(what, "pushed")
     }
 
     // The stack let go of `page` (popped): it can be taken again.

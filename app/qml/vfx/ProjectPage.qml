@@ -16,21 +16,45 @@ VfxPage {
     // The days of one name that can be joined (LF-05).
     property var offers: []
 
+    // The page is kept: what the last project's join left must not show on the next.
+    onOpenedChanged: {
+        if (!page.opened) {
+            joins.reset()
+        }
+    }
+
     title: project ? project.name : ""
 
     onReload: {
         const home = Data.parse(Shell.homeView())
         page.project = home ? home.projects.find(p => p.id === page.projectId) ?? null : null
         page.offers = Data.parse(Shell.joinOffers()) ?? []
-        if (page.project === null) {
+        if (page.project === null && page.opened) {
             page.leave()
         }
     }
 
-    function openDay(dayId) {
-        if (Shell.openDay(page.projectId, dayId)) {
-            page.push("StartPage", { dayId: dayId, projectId: page.projectId })
+    // PageCache draws the kept page once with the first project of the list (the session's
+    // current one at start), so its days are built before the first tap (NF-08).
+    function warm() {
+        const home = Data.parse(Shell.homeView())
+        if (!home || home.projects.length === 0) {
+            return
         }
+        page.projectId = home.projects[0].id
+        page.reload()
+    }
+
+    function openDay(dayId) {
+        const what = "push:vfx/StartPage"
+        page.Window.window.timing?.begin(what)
+        const opened = Shell.openDay(page.projectId, dayId)
+        page.Window.window.timing?.lap(what, "bridge")
+        if (opened) {
+            page.push("StartPage", { dayId: dayId, projectId: page.projectId })
+            return
+        }
+        page.Window.window.timing?.cancel(what)
     }
 
     AddDialog {
@@ -49,9 +73,18 @@ VfxPage {
         propose: () => JSON.stringify(page.project ? page.project.name : "")
         add: name => Shell.renameProject(page.projectId, name)
         onDone: id => {
-            if (id !== page.projectId && Shell.openProject(id)) {
-                page.push("ProjectPage", { projectId: id })
+            if (id === page.projectId) {
+                return
             }
+            const what = "push:vfx/ProjectPage"
+            page.Window.window.timing?.begin(what)
+            const opened = Shell.openProject(id)
+            page.Window.window.timing?.lap(what, "bridge")
+            if (opened) {
+                page.push("ProjectPage", { projectId: id })
+                return
+            }
+            page.Window.window.timing?.cancel(what)
         }
     }
     ConfirmDialog {
@@ -127,6 +160,8 @@ VfxPage {
             onClicked: dayAdd.ask()
         }
         JoinOffers {
+            id: joins
+
             Layout.fillWidth: true
             kind: "day"
             join: pair => page.Window.window.modules.find(m => m.id === "vfx").joinDays(pair)

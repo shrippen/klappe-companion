@@ -60,6 +60,9 @@ Kirigami.ScrollablePage {
     // The page has been left (its entity deleted): no more reading.
     property bool gone: false
 
+    // False while PageCache keeps the page off the stack: nothing is read until reuse() (a `warm()` reads once, for the first draw).
+    property bool opened: true
+
     // Another page above this one: a kept one if there is (PageCache), else made from its file.
     function push(name, props) {
         const path = name.includes("/") ? name : page.folder + name
@@ -69,12 +72,18 @@ Kirigami.ScrollablePage {
     // A kept page is shown again: its data is read again, from the top. A subclass resets its
     // own state.
     function reuse() {
+        page.opened = true
         page.gone = false
         reread.dirty = false
         page.reload()
         if (page.flickable) {
             page.flickable.contentY = -page.flickable.topMargin
         }
+    }
+
+    // PageCache took the page off the stack: it waits again.
+    function released() {
+        page.opened = false
     }
 
     // Closes the page first, so that nothing reads an entity that is about to go.
@@ -92,7 +101,7 @@ Kirigami.ScrollablePage {
 
         page: page
         source: Shell
-        ready: Shell.ready
+        ready: Shell.ready && page.opened
         gone: page.gone
         onReread: page.reload()
     }
