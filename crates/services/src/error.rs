@@ -13,6 +13,8 @@ pub enum ServiceError {
     Store(#[from] StoreError),
     #[error(transparent)]
     Vfx(#[from] VfxError),
+    #[error("pdf: {0}")]
+    Pdf(#[from] klappe_export::ExportError),
     #[error("json: {0}")]
     Json(#[from] serde_json::Error),
     #[error("yaml: {0}")]

@@ -34,6 +34,8 @@ const SHORT_SUFFIX: &str = ".short";
 const WHO_PREFIX: &str = "ui.who.";
 /// The names of the standard VFX checklist points, looked up by the session (LF-77).
 const POINT_PREFIX: &str = "ui.shots.point.";
+/// The heads and titles of the day's PDF, worded by the session.
+const PDF_PREFIX: &str = "ui.pdf.";
 
 #[test]
 fn the_catalogue_holds_no_key_vfx_does_not_use() {
@@ -112,6 +114,7 @@ fn the_catalogue_holds_no_page_key_the_pages_do_not_use() {
             && !k.starts_with(ERROR_PREFIX)
             && !k.starts_with(WHO_PREFIX)
             && !k.starts_with(POINT_PREFIX)
+            && !k.starts_with(PDF_PREFIX)
             && *k != SLATE_KEY
             && *k != SHOT_LABEL_KEY
             && *k != SPLAT_LABEL_KEY

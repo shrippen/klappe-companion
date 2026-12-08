@@ -11,6 +11,7 @@ publish.workspace = true
 klappe-remote.workspace = true
 companion-store.workspace = true
 klappe-datenblatt.workspace = true
+klappe-export.workspace = true
 klappe-store.workspace = true
 image.workspace = true
 jiff.workspace = true

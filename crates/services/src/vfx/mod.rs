@@ -14,6 +14,7 @@ mod klappe;
 mod media;
 mod names;
 mod parse;
+mod pdf;
 mod photo;
 mod sheets;
 mod show;
