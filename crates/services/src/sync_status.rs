@@ -145,10 +145,17 @@ impl Session {
         self.when_stamp(stamp)
     }
 
+    /// A stamp as `14:20`, in the offset it was written in; never with a date (a day's sheet).
+    pub(crate) fn clock_text(&self, stamp: Stamp) -> String {
+        let local = stamp.local();
+
+        format!("{:02}:{:02}", local.hour(), local.minute())
+    }
+
     /// A stamp as `14:20`; with the date before it when it is not today.
     pub(crate) fn when_stamp(&self, stamp: Stamp) -> String {
         let local = stamp.local();
-        let time = format!("{:02}:{:02}", local.hour(), local.minute());
+        let time = self.clock_text(stamp);
         if local.date() == self.now().local().date() {
             return time;
         }

@@ -73,3 +73,18 @@ fn an_unknown_day_has_no_pdf() {
 
     assert!(session.export_day(Uuid::new_v4()).is_err());
 }
+
+#[test]
+fn a_hidden_field_is_empty_like_in_take_yaml() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, take) = with_take(&dir);
+    set(&mut session, "take", take, "tripod", json!(true));
+    set(&mut session, "take", take, "height", json!(120));
+    set(&mut session, "take", take, "tripod", json!(false));
+
+    let tables = session.day_tables(day).unwrap();
+    let takes = &tables[0];
+    let column = takes.head.iter().position(|h| h.starts_with("Kamerahöhe"));
+
+    assert_eq!(takes.rows[0][column.unwrap()], "");
+}
