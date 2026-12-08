@@ -29,6 +29,8 @@ pub struct MediaView {
     pub file: Option<String>,
     /// When it was made, as a stamp.
     pub time: String,
+    /// `time` to show: `21:40`, with the date before it when not today.
+    pub time_text: String,
 }
 
 /// The name of a medium's file: `<id>.<ext>`.
@@ -91,11 +93,13 @@ impl Session {
         for media in self.sheet().media_of(owner) {
             let file = self.store().media_path(&file_name(media))?;
             let at = Timestamp::from_second(media.born.secs()).unwrap_or(now.timestamp());
+            let stamp = Stamp::new(at, now.offset());
             views.push(MediaView {
                 id: media.id,
                 kind: media.kind,
                 file: file.map(|p| p.to_string_lossy().into_owned()),
-                time: Stamp::new(at, now.offset()).to_string(),
+                time: stamp.to_string(),
+                time_text: self.when_stamp(stamp),
             });
         }
 

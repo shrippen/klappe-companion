@@ -8,8 +8,9 @@
 //! ```
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
-use klappe_datenblatt::{Sheet, Stamp};
+use klappe_datenblatt::Sheet;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -19,7 +20,6 @@ use crate::session::Session;
 
 /// Name of the record's document in the data folder.
 const DOC: &str = "tagesabschluss";
-const DATE_KEY: &str = "ui.date.day_month";
 pub(super) const CLOSED_KEY: &str = "ui.close.marked";
 pub(super) const CHANGED_KEY: &str = "ui.close.changed";
 
@@ -97,8 +97,18 @@ fn day_print(sheet: &Sheet, day: Uuid) -> String {
 }
 
 impl Session {
-    /// Marks the day closed now. Closing again replaces the mark.
-    pub fn close_day(&self, day: Uuid) -> Result<DayClose, ServiceError> {
+    /// Marks the day closed now, only when the day's ZIP and the backup are in the outbox and
+    /// not empty (LF-76). Closing again replaces the mark.
+    pub fn close_day(
+        &self,
+        day: Uuid,
+        zip: &Path,
+        backup: &Path,
+    ) -> Result<DayClose, ServiceError> {
+        if !self.in_outbox(zip) || !self.in_outbox(backup) {
+            return Err(ServiceError::NotExported);
+        }
+
         let sheet = self.sheet();
         sheet.day(day)?;
 
@@ -111,6 +121,15 @@ impl Session {
         self.store().save(DOC, &record)?;
 
         self.day_close(day)
+    }
+
+    /// Whether a file of the outbox, by its path, is there and holds bytes.
+    fn in_outbox(&self, path: &Path) -> bool {
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            return false;
+        };
+
+        self.store().outbox_len(name).is_ok_and(|len| len > 0)
     }
 
     /// The close of a day of the project shown.
@@ -126,7 +145,7 @@ impl Session {
         let Some(closed) = record.days.get(&day) else {
             return DayClose::default();
         };
-        let time = self.close_time(&closed.at);
+        let time = self.when(&closed.at);
         let changed = day_print(sheet, day) != closed.print;
         if changed {
             return DayClose {
@@ -150,22 +169,5 @@ impl Session {
                 None
             })
             .unwrap_or_default()
-    }
-
-    /// A stamp as `21:40`; with the date before it when it is not today.
-    fn close_time(&self, at: &str) -> String {
-        let Ok(stamp) = at.parse::<Stamp>() else {
-            return String::new();
-        };
-        let local = stamp.local();
-        let time = format!("{:02}:{:02}", local.hour(), local.minute());
-        if local.date() == self.now().local().date() {
-            return time;
-        }
-        let day = local.day().to_string();
-        let month = local.month().to_string();
-        let date = fill(self.text(DATE_KEY), &[&day, &month]);
-
-        format!("{date} {time}")
     }
 }

@@ -28,7 +28,10 @@ QtObject {
 
     function dayList() { return dayListJson }
     function dayView(id) { return dayViewJson }
-    function lensList() { return "[]" }
+    // The lens and filter lists (JSON); a test sets them.
+    property string lensListJson: "[]"
+    property string filterListJson: "[]"
+    function lensList() { return lensListJson }
     // The name and details (JSON) of the last lens made, and the id the double gives it.
     property string lensMade: ""
     property string lensDetails: ""
@@ -43,7 +46,13 @@ QtObject {
         vfx.lensEdits = vfx.lensEdits.concat([[id, editJson]])
         return true
     }
-    function filterList() { return "[]" }
+    function filterList() { return filterListJson }
+    // The name of the last filter added, and the id the double gives it.
+    property string filterAdded: ""
+    function addFilter(name) {
+        vfx.filterAdded = name
+        return "filter-new"
+    }
     // The take view of TakePane; `takeViewJson` for any take.
     property string takeViewJson: "null"
     function takeView(id) { return takeViewJson }
@@ -63,8 +72,12 @@ QtObject {
     }
     property string closeJson: JSON.stringify({ state: "closed", text: "Tag abgeschlossen 21:40" })
     property var closedDays: []
-    // As the real bridge: the day shows the mark afterwards, and the pages reread (`changed`).
-    function closeDay(day) {
+    // As the real bridge: refused without ZIP or backup; else the day shows the mark afterwards, and the pages reread (`changed`).
+    function closeDay(day, zip, backup) {
+        if (zip === "" || backup === "") {
+            vfx.error = "ui.error.not_closed"
+            return ""
+        }
         vfx.closedDays = vfx.closedDays.concat([day])
         const view = JSON.parse(vfx.dayViewJson)
         if (view !== null && vfx.closeJson !== "") {

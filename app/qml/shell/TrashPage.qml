@@ -25,7 +25,7 @@ ShellPage {
     // "Take · Mythos · DT05" and when it was deleted.
     function details(item) {
         const place = [item.kind_text, item.project, item.day ?? ""]
-        return place.filter(t => t !== "").join(" · ") + " · " + Data.dateOf(item.deleted) + " " + Data.clock(item.deleted)
+        return place.filter(t => t !== "").join(" · ") + " · " + item.deleted_text
     }
 
     function mergeNote(result) {
@@ -85,6 +85,7 @@ ShellPage {
                             font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.1)
                         }
                         Text {
+                            objectName: "details"
                             Layout.fillWidth: true
                             text: page.details(entry.modelData)
                             color: KanteStyle.mutedTextColor

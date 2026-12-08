@@ -42,6 +42,7 @@ fn photo_and_voice_are_kept_and_listed() {
     let media = session.take_view(take).unwrap().media;
     assert_eq!(media.len(), 2);
     assert_eq!(media[0].id, photo);
+    assert_eq!(media[0].time_text, "21:30");
     assert_eq!(media[1].kind, MediaKind::Voice);
     assert!(media[0]
         .file

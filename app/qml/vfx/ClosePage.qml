@@ -134,16 +134,11 @@ VfxPage {
         page.shareAndMark()
     }
 
-    // 4. The files wait to be shared (below); 5. the day is marked only with both of them.
+    // 4. The files wait to be shared (below); 5. the session marks the day only with both of them.
     function shareAndMark() {
         const any = page.zipPath !== "" || page.backupPath !== ""
         page.mark("share", any ? "ready" : "skipped", any ? Texts.t("ui.close.share_hint") : "")
-        if (page.zipPath === "" || page.backupPath === "") {
-            page.mark("mark", "failed", Texts.t("ui.close.not_marked"))
-            page.running = false
-            return
-        }
-        const closed = Data.parse(Vfx.closeDay(page.start.shownDay))
+        const closed = Data.parse(Vfx.closeDay(page.start.shownDay, page.zipPath, page.backupPath))
         if (closed) {
             page.closeMark = closed
             page.mark("mark", "done", closed.text)

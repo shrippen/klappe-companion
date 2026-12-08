@@ -86,6 +86,7 @@ qt_add_qml_module(companion
         qml/vfx/DayPage.qml
         qml/vfx/DayShotCard.qml
         qml/vfx/DistanceCell.qml
+        qml/vfx/EntryList.qml
         qml/vfx/ExportPane.qml
         qml/vfx/FieldList.qml
         qml/vfx/FieldPage.qml

@@ -53,6 +53,7 @@ impl Session {
                 id: take.id,
                 slate: self.slate_view(&take.slate.v),
                 time: take.time.v.to_string(),
+                time_text: self.when(&take.time.v.to_string()),
                 incomplete: incomplete(Target::Take(take.id))?,
                 changes: self.take_changes(take.id)?.text,
             });
@@ -119,6 +120,7 @@ impl Session {
             day_id: take.day_id,
             slate: self.slate_view(&take.slate.v),
             time: take.time.v.to_string(),
+            time_text: self.when(&take.time.v.to_string()),
             previous: sheet.previous_take(id)?.map(|t| t.id),
             next,
             last,
