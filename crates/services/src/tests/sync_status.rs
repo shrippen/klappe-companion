@@ -209,6 +209,7 @@ fn android_rules_keep_the_device_files_out() {
         for kept in [
             "device",
             "konto",
+            "konten",
             "klappe",
             "abgleich",
             "tagesabschluss",

@@ -89,13 +89,26 @@ impl Session {
     /// The link whose project is shown as `project`: its own first, else that of the oldest
     /// project joined into it, so linked projects joined always keep the same one.
     fn link_of(&self, links: &Links, project: Uuid) -> Option<KlappeLink> {
+        self.entry_of(&links.projects, project)
+            .map(|(id, folder)| KlappeLink {
+                project: *id,
+                folder: folder.clone(),
+            })
+    }
+
+    /// The entry of `by_project` that belongs to the project shown as `project`: its own, else
+    /// that of the oldest project joined into it.
+    pub(crate) fn entry_of<'a, T>(
+        &self,
+        by_project: &'a BTreeMap<Uuid, T>,
+        project: Uuid,
+    ) -> Option<(&'a Uuid, &'a T)> {
         let shown_id = shown_ids(self.stored());
         let shown = |id: &Uuid| shown_id(*id);
         let born = |id: &Uuid| self.stored().iter().find(|s| s.id == *id).map(|s| s.born);
-        let own = links.projects.get_key_value(&project);
+        let own = by_project.get_key_value(&project);
         let joined = || {
-            let mut found: Vec<_> = links
-                .projects
+            let mut found: Vec<_> = by_project
                 .iter()
                 .filter(|(id, _)| shown(id) == project)
                 .collect();
@@ -103,10 +116,7 @@ impl Session {
             found.into_iter().next()
         };
 
-        own.or_else(joined).map(|(id, folder)| KlappeLink {
-            project: *id,
-            folder: folder.clone(),
-        })
+        own.or_else(joined)
     }
 
     /// Takes a fetched Klappe project as the project's copy, once it reads; an unreadable or
@@ -139,6 +149,18 @@ impl Session {
             return Ok(None);
         };
         Ok(Some(klappe_store::load(&dir)?))
+    }
+
+    /// The stored projects that have a link, by their own id.
+    pub(crate) fn linked_projects(&self) -> Result<Vec<Uuid>, ServiceError> {
+        let links = self.links()?;
+
+        Ok(self
+            .stored()
+            .iter()
+            .map(|s| s.id)
+            .filter(|id| links.projects.contains_key(id))
+            .collect())
     }
 
     fn links(&self) -> Result<Links, ServiceError> {

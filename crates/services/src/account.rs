@@ -1,23 +1,27 @@
-//! The WebDAV account for the sync with Klappe (LF-70): address, user and the certificate
-//! check (debug builds may turn it off) in `konto.yaml`, never in a backup or export. The
-//! password lives in the system's keystore; the platform reads it, the page hands it in per
-//! connection, and it stays in memory only.
+//! The WebDAV account for the sync with Klappe (LF-70), one per project: address, user and the
+//! certificate check (debug builds may turn it off) in `konten.yaml`, never in a backup or
+//! export. The password lives in the system's keystore, under an entry of its own per project;
+//! the platform reads it, the page hands it in per connection, and it stays in memory only.
 //!
 //! ```text
 //! page ──password, certificates──▶ Session::connect ──▶ Connection ──▶ klappe_remote
 //!                                    (konto.yaml)        (runs beside the pages)
 //! ```
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 use klappe_remote::{Client, Entry, EntryKind, Login, RemoteError, Trust};
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 use crate::error::ServiceError;
 use crate::session::Session;
 
-/// Name of the account's document in the data folder.
-const DOC: &str = "konto";
+/// Name of the accounts' document in the data folder.
+const DOC: &str = "konten";
+/// The one account of before the account per project (`konto.yaml`), until it has moved.
+const OLD_DOC: &str = "konto";
 const HTTPS: &str = "https://";
 /// A Klappe project is a folder named `<name>.klappe` (Klappe's `FORMAT.md`).
 const PROJECT_SUFFIX: &str = ".klappe";
@@ -46,6 +50,33 @@ pub struct Account {
     pub certificates: Check,
 }
 
+/// The account of each project, by project id.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Accounts {
+    projects: BTreeMap<Uuid, Account>,
+}
+
+/// The account of another project that this project may take over.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AccountOffer {
+    pub project: Uuid,
+    /// The project's name, as the page shows it.
+    pub name: String,
+    pub url: String,
+    pub user: String,
+    /// The keystore entry of its password, which the page copies for this project.
+    pub secret_key: String,
+}
+
+/// The password of the one account of before, to be copied for each project that got the
+/// account, then the old entry goes (`Session::account_moves`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AccountMove {
+    pub from: String,
+    pub to: Vec<String>,
+}
+
 /// The account as the page shows it, with the name of its password in the keystore.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AccountView {
@@ -57,6 +88,8 @@ pub struct AccountView {
     pub certificates: Check,
     /// The page offers to turn the certificate check off.
     pub debug: bool,
+    /// The accounts of other projects, offered while this project has none.
+    pub offers: Vec<AccountOffer>,
 }
 
 /// A subfolder of the account as the folder picker shows it.
@@ -99,22 +132,81 @@ impl fmt::Debug for Granted {
     }
 }
 
+/// The keystore entry of a project's password. Bound to project, address and user: a changed
+/// address finds no password, so a kept one never goes to another server.
+fn secret_key(project: Uuid, account: &Account) -> String {
+    format!("webdav {project} {} {}", account.user, account.url)
+}
+
 impl Session {
-    /// The account as saved; the default when none was.
-    pub fn account(&self) -> Result<Account, ServiceError> {
+    fn accounts(&self) -> Result<Accounts, ServiceError> {
         Ok(self.store().load(DOC)?.unwrap_or_default())
     }
 
-    /// The account and the keystore name of its password.
+    /// The account entry of the project shown and the project that holds it (a join may put
+    /// it under an older one).
+    fn account_entry(&self) -> Result<Option<(Uuid, Account)>, ServiceError> {
+        let Some(project) = self.current() else {
+            return Ok(None);
+        };
+        let accounts = self.accounts()?;
+
+        Ok(self
+            .entry_of(&accounts.projects, project)
+            .map(|(id, account)| (*id, account.clone())))
+    }
+
+    /// The account of the project shown as saved; the default when none was.
+    pub fn account(&self) -> Result<Account, ServiceError> {
+        Ok(self.account_entry()?.map(|(_, a)| a).unwrap_or_default())
+    }
+
+    /// The account of the project shown and the keystore name of its password.
     pub fn account_view(&self) -> Result<AccountView, ServiceError> {
+        let holder = self.account_entry()?.map(|(id, _)| id).or(self.current());
         let account = self.account()?;
+        let offers = if account.url.is_empty() {
+            self.account_offers()?
+        } else {
+            Vec::new()
+        };
+
         Ok(AccountView {
-            secret_key: format!("webdav {} {}", account.user, account.url),
+            secret_key: holder
+                .map(|id| secret_key(id, &account))
+                .unwrap_or_default(),
             url: account.url,
             user: account.user,
             certificates: account.certificates,
             debug: DEBUG_BUILD,
+            offers,
         })
+    }
+
+    /// The accounts of the other shown projects, in the order the projects are listed.
+    fn account_offers(&self) -> Result<Vec<AccountOffer>, ServiceError> {
+        let accounts = self.accounts()?;
+        let mut offers = Vec::new();
+        for sheet in self.ordered() {
+            if Some(sheet.id) == self.current() {
+                continue;
+            }
+            let Some((holder, account)) = self.entry_of(&accounts.projects, sheet.id) else {
+                continue;
+            };
+            if account.url.is_empty() {
+                continue;
+            }
+            offers.push(AccountOffer {
+                project: sheet.id,
+                name: sheet.project.v.clone(),
+                url: account.url.clone(),
+                user: account.user.clone(),
+                secret_key: secret_key(*holder, account),
+            });
+        }
+
+        Ok(offers)
     }
 
     /// The keystore name of the password when a sync is due at start: an account with an
@@ -128,6 +220,22 @@ impl Session {
         Ok(Some(view.secret_key))
     }
 
+    /// Saves `change` of the account of the project shown, under the project that holds it.
+    fn change_account(
+        &mut self,
+        change: impl FnOnce(Account) -> Result<Account, ServiceError>,
+    ) -> Result<(), ServiceError> {
+        let current = self.current().ok_or(ServiceError::NoProject)?;
+        let mut accounts = self.accounts()?;
+        let (holder, account) = self
+            .entry_of(&accounts.projects, current)
+            .map_or((current, Account::default()), |(id, a)| (*id, a.clone()));
+
+        accounts.projects.insert(holder, change(account)?);
+        self.store().save(DOC, &accounts)?;
+        Ok(())
+    }
+
     /// Saves address and user. Only an `https://` address is taken.
     pub fn set_account(&mut self, url: &str, user: &str) -> Result<(), ServiceError> {
         let url = url.trim();
@@ -135,13 +243,13 @@ impl Session {
             return Err(RemoteError::Address(url.to_string()).into());
         }
 
-        let account = Account {
-            url: url.to_string(),
-            user: user.trim().to_string(),
-            ..self.account()?
-        };
-        self.store().save(DOC, &account)?;
-        Ok(())
+        self.change_account(|account| {
+            Ok(Account {
+                url: url.to_string(),
+                user: user.trim().to_string(),
+                ..account
+            })
+        })
     }
 
     /// Checks the server's certificate (`roots`) or not (`off`, debug builds only).
@@ -157,11 +265,80 @@ impl Session {
             }
         };
 
-        let account = Account {
-            certificates,
-            ..self.account()?
+        self.change_account(|account| {
+            Ok(Account {
+                certificates,
+                ..account
+            })
+        })
+    }
+
+    /// Takes over address, user and certificate check of the account of `from`, another
+    /// shown project. The page copies the password for this project.
+    pub fn adopt_account(&mut self, from: Uuid) -> Result<(), ServiceError> {
+        let accounts = self.accounts()?;
+        let taken = self
+            .entry_of(&accounts.projects, from)
+            .filter(|_| self.is_shown(from) && Some(from) != self.current())
+            .map(|(_, account)| account.clone())
+            .filter(|account| !account.url.is_empty())
+            .ok_or(ServiceError::NoProject)?;
+
+        self.change_account(|_| Ok(taken))
+    }
+
+    /// Removes the account of the project shown; the others keep theirs. The page deletes
+    /// the password entry of `account_view().secret_key` before.
+    pub fn clear_account(&mut self) -> Result<(), ServiceError> {
+        let current = self.current().ok_or(ServiceError::NoProject)?;
+        let mut accounts = self.accounts()?;
+        let Some(holder) = self
+            .entry_of(&accounts.projects, current)
+            .map(|(id, _)| *id)
+        else {
+            return Ok(());
         };
-        self.store().save(DOC, &account)?;
+
+        accounts.projects.remove(&holder);
+        self.store().save(DOC, &accounts)?;
+        Ok(())
+    }
+
+    /// The move of the one account of before the account per project, once. Each project
+    /// linked to a Klappe folder gets that account; the others start without one. Returns
+    /// the password entries to copy, until `finish_account_moves` says they were: a start that
+    /// ended half way offers the same again.
+    pub fn account_moves(&mut self) -> Result<Vec<AccountMove>, ServiceError> {
+        let Some(old) = self.store().load::<Account>(OLD_DOC)? else {
+            return Ok(Vec::new());
+        };
+        if old.url.is_empty() {
+            self.store().remove(OLD_DOC)?;
+            return Ok(Vec::new());
+        }
+
+        let mut accounts = self.accounts()?;
+        let mut to = Vec::new();
+        for project in self.linked_projects()? {
+            let given = accounts
+                .projects
+                .entry(project)
+                .or_insert_with(|| old.clone());
+            if given.url == old.url && given.user == old.user {
+                to.push(secret_key(project, given));
+            }
+        }
+        self.store().save(DOC, &accounts)?;
+
+        Ok(vec![AccountMove {
+            from: secret_key_old(&old),
+            to,
+        }])
+    }
+
+    /// The old account is gone, and its password entry with it.
+    pub fn finish_account_moves(&mut self) -> Result<(), ServiceError> {
+        self.store().remove(OLD_DOC)?;
         Ok(())
     }
 
@@ -177,6 +354,11 @@ impl Session {
         let client = Client::new(&login, roots_pem, trust(account.certificates))?;
         Ok(Connection { client })
     }
+}
+
+/// The entry of the one account of before: bound to address and user only.
+fn secret_key_old(account: &Account) -> String {
+    format!("webdav {} {}", account.user, account.url)
 }
 
 /// What the client accepts: off only counts in a debug build.
