@@ -3,6 +3,14 @@
 use super::*;
 use crate::CloseState;
 
+/// A ZIP and a backup in the outbox, as the page has them after both calls.
+fn files(session: &Session, day: Uuid) -> (std::path::PathBuf, std::path::PathBuf) {
+    (
+        session.export_day(day).unwrap().path,
+        session.backup().unwrap(),
+    )
+}
+
 #[test]
 fn a_day_never_closed_shows_nothing() {
     let dir = TempDir::new().unwrap();
@@ -19,7 +27,8 @@ fn a_closed_day_shows_the_time_in_its_view_and_in_the_day_list() {
     let dir = TempDir::new().unwrap();
     let (session, day, _) = with_take(&dir);
 
-    let close = session.close_day(day).unwrap();
+    let (zip, backup) = files(&session, day);
+    let close = session.close_day(day, &zip, &backup).unwrap();
 
     assert_eq!(close.state, CloseState::Closed);
     assert_eq!(close.text, "Tag abgeschlossen 21:30");
@@ -46,7 +55,8 @@ fn a_close_of_another_day_shows_the_date_too() {
 fn the_close_survives_a_restart() {
     let dir = TempDir::new().unwrap();
     let (session, day, _) = with_take(&dir);
-    session.close_day(day).unwrap();
+    let (zip, backup) = files(&session, day);
+    session.close_day(day, &zip, &backup).unwrap();
     drop(session);
 
     let again = open(&dir);
@@ -58,7 +68,8 @@ fn the_close_survives_a_restart() {
 fn an_edit_of_the_day_after_the_close_shows_it() {
     let dir = TempDir::new().unwrap();
     let (mut session, day, take) = with_take(&dir);
-    session.close_day(day).unwrap();
+    let (zip, backup) = files(&session, day);
+    session.close_day(day, &zip, &backup).unwrap();
 
     set(&mut session, "take", take, "iso", json!(800));
 
@@ -71,10 +82,11 @@ fn an_edit_of_the_day_after_the_close_shows_it() {
 fn closing_again_takes_the_edit_in() {
     let dir = TempDir::new().unwrap();
     let (mut session, day, take) = with_take(&dir);
-    session.close_day(day).unwrap();
+    let (zip, backup) = files(&session, day);
+    session.close_day(day, &zip, &backup).unwrap();
     set(&mut session, "take", take, "iso", json!(800));
 
-    session.close_day(day).unwrap();
+    session.close_day(day, &zip, &backup).unwrap();
 
     assert_eq!(session.day_close(day).unwrap().state, CloseState::Closed);
 }
@@ -83,7 +95,8 @@ fn closing_again_takes_the_edit_in() {
 fn an_edit_of_another_day_leaves_the_close_alone() {
     let dir = TempDir::new().unwrap();
     let (mut session, day, _) = with_take(&dir);
-    session.close_day(day).unwrap();
+    let (zip, backup) = files(&session, day);
+    session.close_day(day, &zip, &backup).unwrap();
 
     let other = session.add_day("DT06").unwrap().id();
     session.open_first(other, "13", "1", &json!({})).unwrap();
@@ -95,9 +108,10 @@ fn an_edit_of_another_day_leaves_the_close_alone() {
 #[test]
 fn an_unknown_day_cannot_be_closed_or_asked() {
     let dir = TempDir::new().unwrap();
-    let (session, _, _) = with_take(&dir);
+    let (session, day, _) = with_take(&dir);
+    let (zip, backup) = files(&session, day);
 
-    assert!(session.close_day(Uuid::new_v4()).is_err());
+    assert!(session.close_day(Uuid::new_v4(), &zip, &backup).is_err());
     assert!(session.day_close(Uuid::new_v4()).is_err());
 }
 
@@ -105,7 +119,8 @@ fn an_unknown_day_cannot_be_closed_or_asked() {
 fn the_close_is_not_in_a_backup_nor_an_export() {
     let dir = TempDir::new().unwrap();
     let (session, day, _) = with_take(&dir);
-    session.close_day(day).unwrap();
+    let (zip, backup) = files(&session, day);
+    session.close_day(day, &zip, &backup).unwrap();
 
     let backup = std::fs::read_to_string(session.backup().unwrap()).unwrap();
     let zip = std::fs::read(session.export_day(day).unwrap().path).unwrap();
@@ -129,11 +144,33 @@ fn an_older_entry_merged_in_after_the_close_shows_it() {
     for (field, value) in [("iso", 800), ("fps", 25), ("aperture", 4)] {
         let _ = b.set_value("take", take, field, json!(value));
     }
-    b.close_day(day).unwrap();
+    let (zip, backup) = files(&b, day);
+    b.close_day(day, &zip, &backup).unwrap();
     a.open_first(day, "13", "1", &json!({})).unwrap();
     super::transfer::hand_over(&a, &dir_a, &dir_b, "from-a.json");
 
     b.import("from-a.json", "merge").unwrap();
 
     assert_eq!(b.day_close(day).unwrap().state, CloseState::Changed);
+}
+
+#[test]
+fn a_day_is_not_closed_without_zip_or_backup() {
+    let dir = TempDir::new().unwrap();
+    let (session, day, _) = with_take(&dir);
+    let (zip, backup) = files(&session, day);
+    let missing = dir.path().join("out/missing.zip");
+    let no_path = std::path::PathBuf::new();
+    let empty = dir.path().join("out/empty.zip");
+    std::fs::write(&empty, b"").unwrap();
+
+    for (z, b) in [
+        (&missing, &backup),
+        (&zip, &missing),
+        (&zip, &no_path),
+        (&empty, &backup),
+    ] {
+        assert!(session.close_day(day, z, b).is_err());
+    }
+    assert_eq!(session.day_close(day).unwrap().state, CloseState::Never);
 }

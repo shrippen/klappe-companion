@@ -8,6 +8,7 @@
 //! ```
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use klappe_datenblatt::Sheet;
 use serde::{Deserialize, Serialize};
@@ -96,8 +97,18 @@ fn day_print(sheet: &Sheet, day: Uuid) -> String {
 }
 
 impl Session {
-    /// Marks the day closed now. Closing again replaces the mark.
-    pub fn close_day(&self, day: Uuid) -> Result<DayClose, ServiceError> {
+    /// Marks the day closed now, only when the day's ZIP and the backup are in the outbox and
+    /// not empty (LF-76). Closing again replaces the mark.
+    pub fn close_day(
+        &self,
+        day: Uuid,
+        zip: &Path,
+        backup: &Path,
+    ) -> Result<DayClose, ServiceError> {
+        if !self.in_outbox(zip) || !self.in_outbox(backup) {
+            return Err(ServiceError::NotExported);
+        }
+
         let sheet = self.sheet();
         sheet.day(day)?;
 
@@ -110,6 +121,15 @@ impl Session {
         self.store().save(DOC, &record)?;
 
         self.day_close(day)
+    }
+
+    /// Whether a file of the outbox, by its path, is there and holds bytes.
+    fn in_outbox(&self, path: &Path) -> bool {
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            return false;
+        };
+
+        self.store().outbox_len(name).is_ok_and(|len| len > 0)
     }
 
     /// The close of a day of the project shown.

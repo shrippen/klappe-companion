@@ -72,8 +72,12 @@ QtObject {
     }
     property string closeJson: JSON.stringify({ state: "closed", text: "Tag abgeschlossen 21:40" })
     property var closedDays: []
-    // As the real bridge: the day shows the mark afterwards, and the pages reread (`changed`).
-    function closeDay(day) {
+    // As the real bridge: refused without ZIP or backup; else the day shows the mark afterwards, and the pages reread (`changed`).
+    function closeDay(day, zip, backup) {
+        if (zip === "" || backup === "") {
+            vfx.error = "ui.error.not_closed"
+            return ""
+        }
         vfx.closedDays = vfx.closedDays.concat([day])
         const view = JSON.parse(vfx.dayViewJson)
         if (view !== null && vfx.closeJson !== "") {
