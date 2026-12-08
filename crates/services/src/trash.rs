@@ -8,11 +8,11 @@
 
 use std::cmp::Reverse;
 
-use jiff::Timestamp;
-use klappe_datenblatt::{Stamp, TrashKind};
+use klappe_datenblatt::TrashKind;
 use serde::Serialize;
 use uuid::Uuid;
 
+use crate::clock::stamp_at;
 use crate::copy::SafetyCopy;
 use crate::error::ServiceError;
 use crate::session::Session;
@@ -53,8 +53,6 @@ pub struct TrashView {
 impl Session {
     /// Every deleted entry of all projects, the newest deletion first.
     pub fn trash_view(&self) -> TrashView {
-        let now = self.now();
-
         let mut found = Vec::new();
         for sheet in self.view() {
             for entry in sheet.trash() {
@@ -66,8 +64,8 @@ impl Session {
         let items = found
             .into_iter()
             .map(|(sheet, entry)| {
-                let at = Timestamp::from_second(entry.deleted.secs()).unwrap_or(now.timestamp());
-                let stamp = Stamp::new(at, now.offset());
+                let secs = entry.deleted.secs();
+                let stamp = stamp_at(secs, self.offset_at(secs));
 
                 TrashItem {
                     project_id: sheet.id,

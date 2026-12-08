@@ -7,13 +7,13 @@
 //! export  the ZIP reads each file from store/; a missing one is a gap of the export
 //! ```
 
-use jiff::Timestamp;
-use klappe_datenblatt::{EntityKind, GapKind, Media, MediaKind, Stamp};
+use klappe_datenblatt::{EntityKind, GapKind, Media, MediaKind};
 use serde::Serialize;
 use uuid::Uuid;
 
 use super::names::{OPEN_SPLAT_KEY, OPEN_TAKE_KEY};
 use super::views::OpenItem;
+use crate::clock::stamp_at;
 use crate::error::ServiceError;
 use crate::session::Session;
 
@@ -87,13 +87,12 @@ impl Session {
 
     /// The living media of a take or splat, oldest first.
     pub(super) fn media_views(&self, owner: Uuid) -> Result<Vec<MediaView>, ServiceError> {
-        let now = self.now();
         let mut views = Vec::new();
 
         for media in self.sheet().media_of(owner) {
             let file = self.store().media_path(&file_name(media))?;
-            let at = Timestamp::from_second(media.born.secs()).unwrap_or(now.timestamp());
-            let stamp = Stamp::new(at, now.offset());
+            let secs = media.born.secs();
+            let stamp = stamp_at(secs, self.offset_at(secs));
             views.push(MediaView {
                 id: media.id,
                 kind: media.kind,
