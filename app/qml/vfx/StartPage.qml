@@ -79,6 +79,19 @@ Kirigami.Page {
         start.enter()
     }
 
+    // A kept page (PageCache) is shown for the day in `dayId`: nothing of the day before stays,
+    // neither its take, splat, tab, sheet nor fill offer.
+    function reuse() {
+        start.takeId = ""
+        start.splatId = ""
+        start.tab = 0
+        start.entered = false
+        takePane.sheetOpen = false
+        takePane.fillOffer.hide()
+        reread.dirty = false
+        start.load()
+    }
+
     // Opened from "Weiter" or the project page: a day without a take starts with the sheet of
     // its first, as the Takes tab and a new day do (LF-02).
     function enter() {
