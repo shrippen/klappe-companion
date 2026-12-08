@@ -1,12 +1,23 @@
 #!/usr/bin/env bash
 # Builds the APK: Rust (private rustup with aarch64-linux-android, see RUST_DIR), Qt 6.11 for Android, KF6 Kirigami
 # (built by mitori-app/scripts/build-kf6-android.sh into ~/kf6-android), NDK r27c, Gradle.
-# Usage: scripts/build-android.sh [debug|release]   -> dist/android/klappe-companion-<mode>.apk
+# Usage: scripts/build-android.sh [debug|release] [messung]   -> dist/android/klappe-companion-<mode>.apk
+# `messung` builds "Companion Messung" (id ...KlappeCompanion.messung, own data) for
+# scripts/measure-android.sh -> dist/android/klappe-companion-messung-<mode>.apk
 set -euo pipefail
 MODE="${1:-debug}"
+VARIANT="${2:-}"
+NAME="klappe-companion"
+if [ "$VARIANT" = "messung" ]; then
+    NAME="klappe-companion-messung"
+    export COMPANION_VARIANT="$VARIANT"
+elif [ -n "$VARIANT" ]; then
+    echo "unknown variant: $VARIANT" >&2
+    exit 1
+fi
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 CACHE="$HOME/.cache/claude/klappe-companion"
-BUILD_DIR="$CACHE/build-android-$MODE"
+BUILD_DIR="$CACHE/build-android-$MODE${VARIANT:+-$VARIANT}"
 SDK_ROOT="${ANDROID_SDK_ROOT:-$HOME/android-sdk}"
 NDK_VERSION="27.2.12479018"
 NDK="$SDK_ROOT/ndk/$NDK_VERSION"
@@ -41,5 +52,5 @@ cmake --build "$BUILD_DIR" --target apk
 APK=$(find "$BUILD_DIR/android-build/build/outputs/apk" -name "*.apk" | head -1)
 [ -n "$APK" ] || { echo "no APK in $BUILD_DIR" >&2; exit 1; }
 mkdir -p "$REPO_DIR/dist/android"
-cp "$APK" "$REPO_DIR/dist/android/klappe-companion-$MODE.apk"
-echo "APK: $REPO_DIR/dist/android/klappe-companion-$MODE.apk"
+cp "$APK" "$REPO_DIR/dist/android/$NAME-$MODE.apk"
+echo "APK: $REPO_DIR/dist/android/$NAME-$MODE.apk"

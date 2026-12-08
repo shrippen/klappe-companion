@@ -18,6 +18,8 @@ QtObject {
 
     // A hidden item that holds the pages until they are pushed.
     required property Item pool
+    // Measures a push from the call to the first frame (NF-08).
+    required property Timing timing
 
     readonly property var items: ({})
     readonly property var inUse: ({})
@@ -107,6 +109,7 @@ QtObject {
 
     // Pushes the page after `from` (kept one if there is, else made from its file).
     function open(from, name, props) {
+        cache.timing.begin("push:" + name)
         const page = cache.take(name, props)
         if (!page) {
             from.Kirigami.PageStack.push(Qt.resolvedUrl("../" + name + ".qml"), props)

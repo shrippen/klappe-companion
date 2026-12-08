@@ -134,7 +134,10 @@ Kirigami.ApplicationWindow {
     pageStack.initialPage: ProjectsPage { id: homePage }
     pageStack.onPageRemoved: page => root.pages.release(page)
     // The heavy pages, made once in the idle time after the start (NF-08).
-    readonly property PageCache pages: PageCache { pool: pool }
+    readonly property PageCache pages: PageCache { pool: pool; timing: root.timing }
+    // NF-08: what a tap costs, in the log (Timing.qml); the start from main.cpp's first line.
+    property real startEpochMs: Date.now()
+    readonly property Timing timing: Timing { window: root }
     Item {
         id: pool
 
@@ -437,6 +440,7 @@ Kirigami.ApplicationWindow {
 
     // Also when the data failed to open: the bridge then shows the default choices.
     Component.onCompleted: {
+        root.timing.begin("start", root.startEpochMs)
         Shell.open(Platform.dataDir, Platform.outboxDir, Platform.language)
         root.loadPrefs()
         if (Shell.ready) {

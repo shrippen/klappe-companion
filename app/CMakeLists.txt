@@ -78,6 +78,7 @@ qt_add_qml_module(companion
         qml/shell/ShareActions.qml
         qml/shell/ShellPage.qml
         qml/shell/SyncStatus.qml
+        qml/shell/Timing.qml
         qml/shell/TrashPage.qml
         qml/vfx/CameraPage.qml
         qml/vfx/CheckCell.qml

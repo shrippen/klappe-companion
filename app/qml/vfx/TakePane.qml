@@ -82,6 +82,7 @@ Item {
         if (!id) {
             return
         }
+        pane.Window.window.timing?.begin("take:browse")
         pane.start.change(() => {
             pane.start.takeId = id
         })
@@ -98,6 +99,7 @@ Item {
     }
 
     function nextTake() {
+        pane.Window.window.timing?.begin("take:next")
         pane.start.change(() => {
             const id = Vfx.nextTake(pane.takeId)
             if (id !== "") {
@@ -505,7 +507,10 @@ Item {
                 Layout.preferredWidth: parent.width * 0.54
                 Layout.preferredHeight: KanteStyle.unit(56)
                 text: Texts.t("ui.setup.new")
-                onClicked: pane.sheetOpen = true
+                onClicked: {
+                    pane.Window.window.timing?.begin("setup:new")
+                    pane.sheetOpen = true
+                }
             }
             KanteButton {
                 Layout.fillWidth: true

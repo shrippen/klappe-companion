@@ -1,4 +1,5 @@
 // Starts the QML shell; all logic lives in the Rust bridge (Companion.Bridge).
+#include <QDateTime>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
@@ -10,6 +11,9 @@ int main(int argc, char *argv[])
 #ifdef Q_OS_ANDROID
     qputenv("QT_MEDIA_BACKEND", "android");
 #endif
+
+    // The start for the timing of the start page (Timing.qml), before anything is made.
+    const qint64 startEpochMs = QDateTime::currentMSecsSinceEpoch();
 
     QGuiApplication app(argc, argv);
     QGuiApplication::setOrganizationName(QStringLiteral("shrippen"));
@@ -23,6 +27,7 @@ int main(int argc, char *argv[])
     QQmlApplicationEngine engine;
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      []() { QCoreApplication::exit(1); }, Qt::QueuedConnection);
+    engine.setInitialProperties({{QStringLiteral("startEpochMs"), startEpochMs}});
     engine.loadFromModule("Companion", "Main");
     return app.exec();
 }
