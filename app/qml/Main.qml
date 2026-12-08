@@ -34,7 +34,8 @@ Kirigami.ApplicationWindow {
             // The heavy pages kept by PageCache; `warm` ones are drawn once out of sight.
             preload: [
                 { name: "vfx/TemplatePage", props: {}, warm: true },
-                { name: "vfx/FieldPage", props: { fieldId: "" } }
+                { name: "vfx/FieldPage", props: { fieldId: "" } },
+                { name: "vfx/StartPage", props: { projectId: "", dayId: "", opened: false } }
             ]
         }
     ]

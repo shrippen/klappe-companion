@@ -5,10 +5,11 @@ import org.kde.kirigami as Kirigami
 // of 30 to 100 items on a tap took 0.3 s on the desktop and seconds on a phone. They are
 // incubated one by one in the idle time after the start, hidden in `pool`. A tap before one is
 // ready makes it from its file as before.
-// The take view is not kept: on the Pixel 4 pushing a kept one took 1.1 s, making it 0.5 s.
+// The day page (StartPage) is kept too: on the Pixel 4 pushing the kept one took 61 to 122 ms,
+// making it each time 584 to 824 ms. It reads and enters nothing while kept (`opened`).
 // The settings are not kept either: they hold the last backup and import, and are made fast.
 //
-//   start  ──► [mod/TemplatePage] ─► [mod/FieldPage]   (one each, in pool)
+//   start  ──► [mod/TemplatePage] ─► [mod/FieldPage] ─► [mod/StartPage]   (one each, in pool)
 //   open(from, name, props): props set on the page, page.reuse() reads its data, push the item
 //
 // A page is named by its path under app/qml ("mod/TemplatePage"). Each module's entry in
@@ -124,6 +125,7 @@ QtObject {
         for (const name in cache.items) {
             if (cache.items[name] === page) {
                 cache.inUse[name] = false
+                page.released?.()
             }
         }
     }

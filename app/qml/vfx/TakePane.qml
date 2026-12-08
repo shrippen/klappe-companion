@@ -573,6 +573,16 @@ Item {
         }
     }
 
+    // The toast lives in the window's overlay: it goes with the page it belongs to.
+    Connections {
+        target: pane.Window.window ? pane.Window.window.pageStack : null
+        function onPageRemoved(page) {
+            if (Data.within(pane, page)) {
+                fillToast.hide()
+            }
+        }
+    }
+
     // "Auch in 2 folgende Takes eintragen?" after a gap was filled in (QA Q3-05).
     KanteToast {
         id: fillToast

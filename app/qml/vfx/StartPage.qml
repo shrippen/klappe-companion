@@ -22,6 +22,8 @@ Kirigami.Page {
     property int tab: 0
     // The first view of a day was read: a day without a take then opens the sheet (LF-02).
     property bool entered: false
+    // False while PageCache keeps the page: it reads and enters nothing until reuse().
+    property bool opened: true
 
     property var days: []
     // The shown day's view, null with no day.
@@ -77,6 +79,25 @@ Kirigami.Page {
         start.refreshing = false
         start.panes[start.tab].refreshIfStale()
         start.enter()
+    }
+
+    // A kept page (PageCache) is shown for the day in `dayId`: nothing of the day before stays,
+    // neither its take, splat, tab, sheet nor fill offer.
+    function reuse() {
+        start.opened = true
+        start.takeId = ""
+        start.splatId = ""
+        start.tab = 0
+        start.entered = false
+        takePane.sheetOpen = false
+        takePane.fillOffer.hide()
+        reread.dirty = false
+        start.load()
+    }
+
+    // PageCache took the page off the stack: it waits again, inert.
+    function released() {
+        start.opened = false
     }
 
     // Opened from "Weiter" or the project page: a day without a take starts with the sheet of
@@ -148,7 +169,7 @@ Kirigami.Page {
         page: start
         source: Shell
         // Calls inside `change` read once, when the last one is done.
-        ready: Shell.ready && start.batch === 0
+        ready: Shell.ready && start.batch === 0 && start.opened
         onReread: start.load()
     }
 

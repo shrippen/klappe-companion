@@ -27,7 +27,10 @@ QtObject {
     property string fieldViewJson: "null"
 
     function dayList() { return dayListJson }
-    function dayView(id) { return dayViewJson }
+    // A view for a day id (JSON); a day without one gets `dayViewJson`.
+    property var dayViewsById: ({})
+    function newSetupView(take) { return "null" }
+    function dayView(id) { return dayViewsById[id] ?? dayViewJson }
     // The lens and filter lists (JSON); a test sets them.
     property string lensListJson: "[]"
     property string filterListJson: "[]"
