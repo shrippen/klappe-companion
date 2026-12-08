@@ -125,6 +125,25 @@ TestCase {
         compare(page.result, "ok")
     }
 
+    // A read dropped for another account leaves no "checking" and no locked buttons.
+    function test_a_dropped_password_unlocks_the_page() {
+        Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
+        Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }
+        const page = openPage()
+        Platform.slow = true
+        Platform.pending = []
+
+        page.check()
+        compare(page.result, "checking")
+        Shell.account = { url: "https://cloud.b.example/dav/", user: "anna" }
+        Platform.slow = false
+        Platform.answer()
+
+        compare(page.result, "")
+        compare(page.busy, false)
+        compare(Shell.checkedPassword, "")
+    }
+
     function test_changed_address_needs_the_password_again() {
         Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
         Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }

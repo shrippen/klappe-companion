@@ -6,7 +6,7 @@ import Companion.Platform
 // keystore does not answer". Every page and the shell fetch through it, so each tells the same.
 //
 //   fetch(key) ─► Platform.readSecret ─► got(password)
-//                                    └─► failed("ui.account.no_password" | "ui.account.keystore")
+//                                    └─► failed("ui.account.no_password" | "ui.account.keystore", key)
 QtObject {
     id: store
 
@@ -15,7 +15,7 @@ QtObject {
 
     // `key` is the entry the password was read from: the one that asked checks it is still the one it needs.
     signal got(string password, string key)
-    signal failed(string messageKey)
+    signal failed(string messageKey, string key)
 
     function fetch(key) {
         store.pending = key
@@ -35,7 +35,7 @@ QtObject {
                 return
             }
             store.failed(status === Platform.SecretStatus.Missing
-                ? "ui.account.no_password" : "ui.account.keystore")
+                ? "ui.account.no_password" : "ui.account.keystore", key)
         }
     }
 }
