@@ -28,6 +28,21 @@ fn a_closed_day_shows_the_time_in_its_view_and_in_the_day_list() {
 }
 
 #[test]
+fn a_close_of_another_day_shows_the_date_too() {
+    let dir = TempDir::new().unwrap();
+    let (session, day, _) = with_take(&dir);
+    session.close_day(day).unwrap();
+    drop(session);
+
+    let again = open_at(dir.path(), "2026-12-04T09:00:00+01:00");
+
+    assert_eq!(
+        again.day_close(day).unwrap().text,
+        "Tag abgeschlossen 3.12. 21:30"
+    );
+}
+
+#[test]
 fn the_close_survives_a_restart() {
     let dir = TempDir::new().unwrap();
     let (session, day, _) = with_take(&dir);
