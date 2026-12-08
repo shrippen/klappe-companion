@@ -198,8 +198,10 @@ Kirigami.ApplicationWindow {
 
         onGot: (secret, key) => {
             root.startKey = ""
-            // The project changed while the keystore answered: this password is not its own.
+            // The project changed while the keystore answered: this password is not its own; the
+            // project open now syncs with its own, so a page waiting for the sync goes on.
             if (Shell.startSyncKey() !== key) {
+                root.syncNow()
                 return
             }
             // The password is there now: what told its absence goes; the shell's own error, if any, returns.
