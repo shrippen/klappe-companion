@@ -3,8 +3,9 @@ import org.kde.kirigami as Kirigami
 
 // The heavy pages, made once after the start and pushed again and again (NF-08): making a page
 // of 30 to 100 items on a tap took 0.3 s on the desktop and seconds on a phone. They are
-// incubated one by one in the idle time after the start, hidden in `pool`. A tap before one is
-// ready makes it from its file as before.
+// incubated one by one in the idle time after the start, hidden in `pool`. A tap on a page still
+// being made or waiting finishes it at once and keeps it (`hurry`); only a page that failed is
+// made from its file.
 // The day page (StartPage) is kept too: on the Pixel 4 pushing the kept one took 61 to 122 ms,
 // making it each time 584 to 824 ms. It is warmed with the first
 // project's newest day (`warm()`: cells built, `opened` false) and enters nothing until opened.
@@ -25,6 +26,9 @@ QtObject {
 
     readonly property var items: ({})
     readonly property var inUse: ({})
+    // The specs of the pages not kept yet, by name, and the running incubators, by name.
+    readonly property var pending: ({})
+    readonly property var making: ({})
     property var warmed: []
     property var queue: []
     // Hides the pool again once the warm pages have been drawn.
@@ -33,14 +37,35 @@ QtObject {
         onTriggered: cache.pool.visible = false
     }
 
+    // A popped page stays in Kirigami's column, shown off to the side; pushed again from there
+    // its first frame took 200 ms on the Pixel 4 (the same page from the hidden pool: 50 ms).
+    // So it goes back to the pool once the pop is over.
+    readonly property Timer park: Timer {
+        interval: 600
+        onTriggered: {
+            for (const name in cache.items) {
+                if (!cache.inUse[name] && cache.items[name].parent !== cache.pool) {
+                    cache.items[name].parent = cache.pool
+                }
+            }
+        }
+    }
+
     // `specs`: [{ name, props, warm }], kept in this order.
     function preload(specs) {
         cache.queue = specs
+        for (const spec of specs) {
+            cache.pending[spec.name] = spec
+        }
         cache.warmed = specs.filter(spec => spec.warm).map(spec => spec.name)
         cache.next()
     }
 
     function next() {
+        // A page a tap made already is not made again.
+        while (cache.queue.length > 0 && !(cache.queue[0].name in cache.pending)) {
+            cache.queue.shift()
+        }
         if (cache.queue.length === 0) {
             cache.warm()
             return
@@ -74,6 +99,10 @@ QtObject {
         if (comp.status === Component.Loading) {
             return
         }
+        if (!(spec.name in cache.pending)) {
+            cache.next()
+            return
+        }
         if (comp.status !== Component.Ready) {
             console.warn("PageCache:", comp.errorString())
             cache.next()
@@ -81,12 +110,15 @@ QtObject {
         }
         const made = comp.incubateObject(cache.pool, spec.props, Qt.Asynchronous)
         const finish = () => {
+            delete cache.making[spec.name]
             if (made.status === Component.Ready) {
                 cache.items[spec.name] = made.object
+                delete cache.pending[spec.name]
             }
             cache.next()
         }
         if (made.status === Component.Loading) {
+            cache.making[spec.name] = made
             made.onStatusChanged = status => {
                 if (status !== Component.Loading) {
                     finish()
@@ -97,8 +129,34 @@ QtObject {
         finish()
     }
 
-    // The kept page for `name`, set up with `props`; null if it is not ready or already on the stack.
+    // A tap on a page that is not kept yet: the one being made is finished now, one still queued
+    // or loading is made now and kept, so no second one is made from the file.
+    function hurry(name) {
+        const made = cache.making[name]
+        if (made) {
+            made.forceCompletion()
+            return
+        }
+        const spec = cache.pending[name]
+        if (!spec) {
+            return
+        }
+        const comp = Qt.createComponent(Qt.resolvedUrl("../" + name + ".qml"))
+        const page = comp.status === Component.Ready ? comp.createObject(cache.pool, spec.props) : null
+        if (!page) {
+            console.warn("PageCache:", comp.errorString())
+            return
+        }
+        cache.items[name] = page
+        delete cache.pending[name]
+    }
+
+    // The kept page for `name` (finished now if still being made), set up with `props`; null if it
+    // is already on the stack or could not be made.
     function take(name, props) {
+        if (!cache.items[name] && !cache.inUse[name]) {
+            cache.hurry(name)
+        }
         const page = cache.items[name]
         if (!page || cache.inUse[name]) {
             return null
@@ -107,6 +165,7 @@ QtObject {
             page[key] = props[key]
         }
         page.reuse()
+        cache.timing.lap("push:" + name, "reused")
         return page
     }
 
@@ -134,6 +193,7 @@ QtObject {
         for (const name in cache.items) {
             if (cache.items[name] === page) {
                 cache.inUse[name] = false
+                cache.park.restart()
                 page.released?.()
             }
         }

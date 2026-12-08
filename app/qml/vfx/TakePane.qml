@@ -17,6 +17,13 @@ Item {
     property bool active: false
     property bool stale: true
     property bool sheetOpen: false
+    // The sheet has been opened once: it is made and stays.
+    property bool sheetMade: false
+    onSheetOpenChanged: {
+        if (pane.sheetOpen) {
+            pane.sheetMade = true
+        }
+    }
     // The shown take's view, null when the day has none.
     property var view: null
     readonly property string takeId: start.shownTake
@@ -538,14 +545,18 @@ Item {
         }
     }
 
-    NewSetupSheet {
-        id: sheet
-
+    // Made at its first opening, not with the page (NF-08).
+    Loader {
         anchors.fill: parent
-        start: pane.start
-        takeId: pane.takeId
-        open: pane.sheetOpen
-        onClosed: pane.sheetOpen = false
+        active: pane.sheetMade
+
+        sourceComponent: NewSetupSheet {
+            anchors.fill: parent
+            start: pane.start
+            takeId: pane.takeId
+            open: pane.sheetOpen
+            onClosed: pane.sheetOpen = false
+        }
     }
 
     NameDialog {
