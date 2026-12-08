@@ -43,4 +43,24 @@ TestCase {
         verify(lines[0].visible, "the changed take shows its line")
         verify(!lines[1].visible, "a take without a change shows no line")
     }
+
+    function test_rows_show_the_time_text_the_session_gives() {
+        const comp = Qt.createComponent("../qml/Main.qml")
+        compare(comp.status, Component.Ready, comp.errorString())
+        const win = createTemporaryObject(comp, null)
+        win.show()
+        tryVerify(() => win.visible, 2000)
+        const day = {
+            takes: [
+                { id: "a", slate: { label: "12/4 T1" }, time: "2026-12-03T21:40:00+01:00", time_text: "3.12. 21:40", incomplete: false, changes: "" }
+            ]
+        }
+
+        win.pageStack.push(Qt.resolvedUrl("../qml/vfx/TakeListPage.qml"), { start: { day: day, shownTake: "" } })
+        tryCompare(win.pageStack, "depth", 2, 2000)
+
+        const times = findAll(win.pageStack.currentItem, "time", [])
+        compare(times.length, 1)
+        compare(times[0].text, "3.12. 21:40")
+    }
 }

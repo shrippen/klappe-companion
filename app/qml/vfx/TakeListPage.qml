@@ -69,7 +69,8 @@ VfxPage {
                         font: KanteStyle.labelFont()
                     }
                     Text {
-                        text: Data.clock(item.modelData.time)
+                        objectName: "time"
+                        text: item.modelData.time_text
                         color: KanteStyle.focusColor
                         font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, false)
                     }

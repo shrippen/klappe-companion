@@ -36,6 +36,7 @@ fn a_delete_says_what_it_took_and_the_page_lists_it_until_restored() {
     assert_eq!(item.day.as_deref(), Some("DT05"));
     assert_eq!(item.project, "P");
     assert_eq!(item.deleted, NOW);
+    assert_eq!(item.deleted_text, "21:30");
 
     undo(&mut session, &what);
 
