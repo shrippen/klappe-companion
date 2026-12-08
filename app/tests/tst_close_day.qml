@@ -93,6 +93,25 @@ TestCase {
         Platform.slow = false
         Platform.answer()
         tryCompare(Shell, "syncedPassword", "zwei", 3000, "B's own password")
+        tryCompare(page.states, "sync", "done", 3000, "the close goes on")
+    }
+
+    // The same, but A's read fails (no password for A): B's close is not told A's failure.
+    function test_a_failed_read_of_the_old_project_does_not_fail_the_close() {
+        tryVerify(() => win.pages.items["vfx/FieldPage"] !== undefined, 15000)
+        Platform.slow = true
+        Platform.secrets = { "webdav ben y": "zwei" }
+        Shell.syncStatusView = { linked: true, last: "", waiting: true }
+        Shell.startKey = "webdav anna x"
+        win.requestSync()
+        tryVerify(() => Platform.pending.length === 1, 3000, "start read out")
+        Shell.startKey = "webdav ben y"
+        const page = openPage()
+        page.run()
+        Platform.slow = false
+        Platform.answer()
+        tryCompare(Shell, "syncedPassword", "zwei", 3000, "B's own password")
+        tryCompare(page.states, "sync", "done", 3000, "A's failure does not end B's sync")
     }
 
     function test_nothing_runs_before_the_tap() {

@@ -216,11 +216,17 @@ Kirigami.ApplicationWindow {
             Shell.syncKlappe(secret, Platform.certificates())
         }
         // Missing: the person enters it on the account page; else the keystore is the trouble.
-        onFailed: key => {
-            console.warn("Sync at start: no password from the keystore:", key)
+        onFailed: (message, key) => {
+            console.warn("Sync at start: no password from the keystore:", message)
             root.startKey = ""
-            root.raise("shell", key)
-            root.syncRefused(key)
+            // The project changed while the keystore answered: the failure is not the open
+            // project's; it syncs with its own password.
+            if (Shell.startSyncKey() !== key) {
+                root.syncNow()
+                return
+            }
+            root.raise("shell", message)
+            root.syncRefused(message)
         }
     }
 

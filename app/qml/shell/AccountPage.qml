@@ -39,6 +39,9 @@ ShellPage {
             page.waiting = false
             // Another account since the read: its password is not this one's.
             if (key !== (Data.parse(Shell.accountView()) ?? page.view).secret_key) {
+                // Nothing runs for the dropped read: the answer it waited for does not come.
+                page.result = page.result === "checking" ? "" : page.result
+                page.synced = page.synced === "syncing" ? "" : page.synced
                 return
             }
             page.connectWith(password)
