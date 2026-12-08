@@ -55,6 +55,7 @@ qt_add_qml_module(companion
     QML_FILES
         qml/Main.qml
         qml/shell/AboutPage.qml
+        qml/shell/AccountMover.qml
         qml/shell/AccountPage.qml
         qml/shell/AddDialog.qml
         qml/shell/BottomBar.qml
@@ -62,6 +63,8 @@ qt_add_qml_module(companion
         qml/shell/CutButton.qml
         qml/shell/data.js
         qml/shell/FolderPage.qml
+        qml/shell/ProjectSettingsPage.qml
+        qml/shell/Secret.qml
         qml/shell/ImportDialog.qml
         qml/shell/JoinOffers.qml
         qml/shell/KeyboardSpace.qml

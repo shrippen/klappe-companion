@@ -18,7 +18,10 @@ mod sync_status;
 mod trash;
 pub mod vfx;
 
-pub use account::{Account, AccountView, Connection, FolderEntry, Granted, NextcloudLogin};
+pub use account::{
+    Account, AccountMove, AccountOffer, AccountView, Connection, FolderEntry, Granted,
+    NextcloudLogin,
+};
 pub use clock::{stamp_at, Clock};
 pub(crate) use copy::AutoCopy;
 pub use copy::{ImportMode, Imported, Merged, SafetyCopy};

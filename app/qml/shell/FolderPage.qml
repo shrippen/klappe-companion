@@ -40,7 +40,7 @@ ShellPage {
         page.folders = []
         page.state_ = "loading"
         page.waiting = true
-        Platform.readSecret(page.secretKey)
+        secret.fetch(page.secretKey)
     }
 
     function parentOf(path) {
@@ -59,23 +59,20 @@ ShellPage {
         page.leave()
     }
 
-    Connections {
-        target: Platform
+    Secret {
+        id: secret
 
-        function onSecretRead(key, status, secret) {
-            if (!page.waiting || key !== page.secretKey) {
-                return
-            }
+        onGot: (password, key) => {
             page.waiting = false
-            if (status === Platform.SecretStatus.Missing) {
-                page.state_ = "ui.account.no_password"
+            // Another account since the read: its password is not this one's.
+            if (key !== (Data.parse(Shell.accountView())?.secret_key ?? key)) {
                 return
             }
-            if (status !== Platform.SecretStatus.Ok) {
-                page.state_ = "ui.account.keystore"
-                return
-            }
-            Shell.listFolders(secret, Platform.certificates(), page.path)
+            Shell.listFolders(password, Platform.certificates(), page.path)
+        }
+        onFailed: key => {
+            page.waiting = false
+            page.state_ = key
         }
     }
 

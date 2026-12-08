@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::ServiceError;
+use crate::Session;
 
 #[test]
 fn account_is_empty_until_saved() {
@@ -286,4 +287,188 @@ fn a_grant_shows_no_password() {
 
     assert!(shown.contains("anna"));
     assert!(!shown.contains("geheim"));
+}
+
+/// The id of a project just made.
+fn made(session: &mut Session, name: &str) -> Uuid {
+    match session.add_project(name).unwrap() {
+        klappe_datenblatt::Added::New(id) | klappe_datenblatt::Added::Existing(id) => id,
+    }
+}
+
+#[test]
+fn each_project_has_its_own_account_and_password_entry() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let first = session.current().unwrap();
+    session
+        .set_account("https://a.example/dav/", "anna")
+        .unwrap();
+    let first_key = session.account_view().unwrap().secret_key;
+    let second = made(&mut session, "Q");
+
+    assert_eq!(session.account().unwrap(), crate::Account::default());
+    session
+        .set_account("https://b.example/dav/", "ben")
+        .unwrap();
+    let second_key = session.account_view().unwrap().secret_key;
+    session.open_project(first).unwrap();
+
+    assert_eq!(session.account().unwrap().user, "anna");
+    assert_eq!(session.account_view().unwrap().secret_key, first_key);
+    assert_ne!(first_key, second_key);
+    assert!(second_key.contains(&second.to_string()));
+    let again = open(&dir);
+    assert_eq!(again.account().unwrap().user, "anna");
+}
+
+#[test]
+fn clearing_the_account_leaves_the_other_projects_theirs() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let first = session.current().unwrap();
+    session
+        .set_account("https://a.example/dav/", "anna")
+        .unwrap();
+    made(&mut session, "Q");
+    session
+        .set_account("https://b.example/dav/", "ben")
+        .unwrap();
+
+    session.clear_account().unwrap();
+
+    assert_eq!(session.account().unwrap(), crate::Account::default());
+    session.open_project(first).unwrap();
+    assert_eq!(session.account().unwrap().user, "anna");
+}
+
+#[test]
+fn a_project_without_account_is_offered_the_others() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let first = session.current().unwrap();
+    session
+        .set_account("https://a.example/dav/", "anna")
+        .unwrap();
+    let first_key = session.account_view().unwrap().secret_key;
+    assert!(session.account_view().unwrap().offers.is_empty());
+    made(&mut session, "Q");
+
+    let offers = session.account_view().unwrap().offers;
+
+    assert_eq!(offers.len(), 1);
+    assert_eq!(offers[0].project, first);
+    assert_eq!(offers[0].name, "P");
+    assert_eq!(offers[0].user, "anna");
+    assert_eq!(offers[0].secret_key, first_key);
+}
+
+#[test]
+fn adopting_copies_the_account_and_names_an_entry_of_its_own() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let first = session.current().unwrap();
+    session
+        .set_account("https://a.example/dav/", "anna")
+        .unwrap();
+    let first_key = session.account_view().unwrap().secret_key;
+    made(&mut session, "Q");
+
+    session.adopt_account(first).unwrap();
+
+    let view = session.account_view().unwrap();
+    assert_eq!(view.url, "https://a.example/dav/");
+    assert_eq!(view.user, "anna");
+    assert_ne!(view.secret_key, first_key);
+    assert!(view.offers.is_empty());
+    session.open_project(first).unwrap();
+    assert_eq!(session.account_view().unwrap().secret_key, first_key);
+}
+
+#[test]
+fn adopting_from_a_project_without_account_is_refused() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let first = session.current().unwrap();
+    made(&mut session, "Q");
+
+    assert!(session.adopt_account(first).is_err());
+    assert!(session.adopt_account(Uuid::new_v4()).is_err());
+}
+
+/// The account of before: the file `konto.yaml` of the one-account version.
+fn write_old(dir: &TempDir) {
+    let data = dir.path().join("data");
+    std::fs::write(
+        data.join("konto.yaml"),
+        "url: https://old.example/dav/\nuser: anna\ncertificates: roots\n",
+    )
+    .unwrap();
+}
+
+#[test]
+fn the_move_gives_the_old_account_to_linked_projects_only() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let linked = session.current().unwrap();
+    session.link_klappe("Filme/P.klappe").unwrap();
+    let unlinked = made(&mut session, "Q");
+    write_old(&dir);
+
+    let moves = session.account_moves().unwrap();
+
+    assert_eq!(moves.len(), 1);
+    assert_eq!(moves[0].from, "webdav anna https://old.example/dav/");
+    assert_eq!(
+        moves[0].to,
+        [format!("webdav {linked} anna https://old.example/dav/")]
+    );
+    session.open_project(linked).unwrap();
+    assert_eq!(session.account().unwrap().user, "anna");
+    session.open_project(unlinked).unwrap();
+    assert_eq!(session.account().unwrap(), crate::Account::default());
+}
+
+#[test]
+fn the_move_ends_once_and_a_second_start_changes_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    session.link_klappe("Filme/P.klappe").unwrap();
+    write_old(&dir);
+    let first = session.account_moves().unwrap();
+    assert_eq!(first.len(), 1);
+    // A start that ended before the passwords were copied offers the same again.
+    assert_eq!(session.account_moves().unwrap(), first);
+
+    session.finish_account_moves().unwrap();
+
+    assert!(!dir.path().join("data/konto.yaml").exists());
+    assert!(session.account_moves().unwrap().is_empty());
+    let mut again = open(&dir);
+    assert!(again.account_moves().unwrap().is_empty());
+    assert_eq!(again.account().unwrap().user, "anna");
+}
+
+#[test]
+fn the_move_leaves_a_changed_account_alone() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    session.link_klappe("Filme/P.klappe").unwrap();
+    session
+        .set_account("https://new.example/dav/", "ben")
+        .unwrap();
+    write_old(&dir);
+
+    let moves = session.account_moves().unwrap();
+
+    assert!(moves[0].to.is_empty());
+    assert_eq!(session.account().unwrap().user, "ben");
+}
+
+#[test]
+fn without_an_old_account_there_is_nothing_to_move() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+
+    assert!(session.account_moves().unwrap().is_empty());
 }

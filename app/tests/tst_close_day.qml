@@ -30,6 +30,7 @@ TestCase {
     function init() {
         Platform.secrets = { "webdav anna x": "geheim" }
         Platform.slow = false
+        Platform.broken = false
         Platform.pending = []
         Shell.syncing = false
         Shell.syncedPassword = ""
@@ -74,6 +75,24 @@ TestCase {
 
     function allStates(page, state) {
         return page.order.every(step => page.states[step] === state)
+    }
+
+    // The start read of project A answers after project B's day close asked: B syncs with its own
+    // password, so the close goes on instead of waiting for a sync that never starts.
+    function test_a_close_after_a_project_change_syncs_its_own() {
+        tryVerify(() => win.pages.items["vfx/FieldPage"] !== undefined, 15000)
+        Platform.slow = true
+        Platform.secrets = { "webdav anna x": "geheim", "webdav ben y": "zwei" }
+        Shell.syncStatusView = { linked: true, last: "", waiting: true }
+        Shell.startKey = "webdav anna x"
+        win.requestSync()
+        tryVerify(() => Platform.pending.length === 1, 3000, "start read out")
+        Shell.startKey = "webdav ben y"
+        const page = openPage()
+        page.run()
+        Platform.slow = false
+        Platform.answer()
+        tryCompare(Shell, "syncedPassword", "zwei", 3000, "B's own password")
     }
 
     function test_nothing_runs_before_the_tap() {
@@ -159,7 +178,21 @@ TestCase {
         page.run()
 
         compare(page.states.sync, "failed")
+        compare(page.notes.sync, "ui.account.no_password")
         compare(page.states.zip, "done")
+        compare(page.states.mark, "done")
+    }
+
+    // Audit finding 1: a keystore that does not answer is not "no password saved".
+    function test_a_broken_keystore_is_told_as_such() {
+        link()
+        Platform.broken = true
+        const page = openPage()
+
+        page.run()
+
+        compare(page.states.sync, "failed")
+        compare(page.notes.sync, "ui.account.keystore")
         compare(page.states.mark, "done")
     }
 

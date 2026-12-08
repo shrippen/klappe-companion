@@ -65,9 +65,10 @@ TestCase {
         compare(win.pageStack.currentItem.projectId, "p1")
     }
 
-    // The settings page shows the module's section in place, and pages opened from it go on top.
-    function test_the_settings_show_the_modules_section() {
-        win.showPage("shell/SettingsPage", { app: win })
+    // The project's settings page shows the module's section in place, and pages opened from it
+    // go on top.
+    function test_the_project_settings_show_the_modules_section() {
+        win.showPage("shell/ProjectSettingsPage", {})
         tryCompare(win.pageStack, "depth", 2, 2000)
         const page = win.pageStack.currentItem
         const button = findButton(page, "ui.template")

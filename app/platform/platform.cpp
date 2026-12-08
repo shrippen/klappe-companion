@@ -368,6 +368,16 @@ void Platform::writeSecret(const QString &key, const QString &secret)
     job->start();
 }
 
+void Platform::deleteSecret(const QString &key)
+{
+    auto *job = keyJob<QKeychain::DeletePasswordJob>(key, keystoreFile());
+    connect(job, &QKeychain::Job::finished, this, [this, job, key] {
+        const bool gone = job->error() == QKeychain::EntryNotFound;
+        Q_EMIT secretDeleted(key, gone ? Platform::SecretStatus::Ok : statusOf(job));
+    });
+    job->start();
+}
+
 QString Platform::keystoreFile() const
 {
     return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + QLatin1String(kKeystoreFile);

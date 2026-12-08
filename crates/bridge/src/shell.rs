@@ -135,6 +135,22 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "setCertificates"]
         fn set_certificates(self: Pin<&mut Shell>, check: &QString) -> bool;
+        /// Takes over the account of another project (`project` is its id).
+        #[qinvokable]
+        #[cxx_name = "adoptAccount"]
+        fn adopt_account(self: Pin<&mut Shell>, project: &QString) -> bool;
+        /// Removes the account of the project shown; the page deletes its password.
+        #[qinvokable]
+        #[cxx_name = "clearAccount"]
+        fn clear_account(self: Pin<&mut Shell>) -> bool;
+        /// The passwords of the old single account to copy: JSON `[{from, to: [keys]}]`.
+        #[qinvokable]
+        #[cxx_name = "accountMoves"]
+        fn account_moves(self: Pin<&mut Shell>) -> QString;
+        /// The page copied them and deleted the old entry.
+        #[qinvokable]
+        #[cxx_name = "finishAccountMoves"]
+        fn finish_account_moves(self: Pin<&mut Shell>) -> bool;
         /// Logs in beside the pages; `accountChecked` brings the answer.
         #[qinvokable]
         #[cxx_name = "checkAccount"]

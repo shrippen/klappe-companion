@@ -6,9 +6,11 @@ import Companion.Bridge
 import Companion.Platform
 import "data.js" as Data
 
-// The WebDAV account and the sync with Klappe (LF-70, E-19 to E-23). Address and user go to the
-// session; the password goes only to the system's keystore and, for the check or the sync, from
-// there to the session, which holds it in memory only.
+// The sync of the open project (LF-70, E-19 to E-23): its WebDAV account and its Klappe folder.
+// Each project has its own account and its own password entry; a project without one may take
+// over the account of another. Address and user go to the session; the password goes only to
+// the system's keystore and, for the check or the sync, from there to the session, which holds
+// it in memory only.
 //
 //   check / sync ─► Shell.setAccount ─► typed password? ─yes─► Platform.writeSecret ─┐
 //   (sync: also Shell.linkKlappe)                      └─no──► Platform.readSecret ─┤
@@ -26,8 +28,40 @@ import "data.js" as Data
 ShellPage {
     id: page
 
-    property var view: ({ url: "", user: "", secret_key: "", certificates: "roots", debug: false })
+    property var view: ({ url: "", user: "", secret_key: "", certificates: "roots", debug: false, offers: [] })
     property var klappe: ({ folder: "", shots: 0 })
+    // The keystore reads of this page: the password for a check or sync, and the one of the
+    // account that is taken over.
+    Secret {
+        id: secret
+
+        onGot: (password, key) => {
+            page.waiting = false
+            // Another account since the read: its password is not this one's.
+            if (key !== (Data.parse(Shell.accountView()) ?? page.view).secret_key) {
+                return
+            }
+            page.connectWith(password)
+        }
+        onFailed: key => {
+            page.waiting = false
+            page.keystoreFailed(key)
+        }
+    }
+    Secret {
+        id: adoptSecret
+
+        onGot: password => page.takeOver(password)
+        onFailed: key => {
+            page.waiting = false
+            page.result = key
+        }
+    }
+    // The entry whose deletion is out (sign-out); empty otherwise.
+    property string deleting: ""
+    // The account on offer that is being taken over, null when none.
+    property var offer: null
+
     // The keystore entry of the password, as the session names it for the saved address and user.
     property string secretKey: ""
     // The answer of the last check: "" none yet, "checking", "ok", or the key of a failure.
@@ -129,7 +163,56 @@ ShellPage {
             return
         }
         page.waiting = true
-        Platform.readSecret(page.secretKey)
+        secret.fetch(page.secretKey)
+    }
+
+    // The host of an address: "https://cloud.example/dav/" gives "cloud.example".
+    function host(url) {
+        return url.replace(/^https:\/\//, "").split("/")[0]
+    }
+
+    // Takes the account of another project: its password is read first, then the account is
+    // saved here and the password goes to the entry of this project.
+    function adopt(offer) {
+        if (page.busy) {
+            return
+        }
+        page.offer = offer
+        page.waiting = true
+        adoptSecret.fetch(offer.secret_key)
+    }
+
+    function takeOver(password) {
+        const offer = page.offer
+        page.offer = null
+        if (!Shell.adoptAccount(offer.project)) {
+            page.waiting = false
+            page.result = Shell.error
+            return
+        }
+        page.reload()
+        page.secretKey = page.view.secret_key
+        page.action = "check"
+        page.result = "checking"
+        page.typed = password
+        Platform.writeSecret(page.secretKey, password)
+    }
+
+    // Signs this project out: its account and its password entry go, the other projects keep theirs.
+    function signOut() {
+        if (page.busy) {
+            return
+        }
+        const key = page.view.secret_key
+        if (!Shell.clearAccount()) {
+            page.result = Shell.error
+            return
+        }
+        page.result = ""
+        page.synced = ""
+        page.report = null
+        page.deleting = key
+        Platform.deleteSecret(key)
     }
 
     // The account is saved and its password kept: the picker lists the folders with it.
@@ -233,6 +316,17 @@ ShellPage {
     Connections {
         target: Platform
 
+        // A password left in the keystore is told: it would come back on the next sign-in.
+        function onSecretDeleted(key, status) {
+            if (page.deleting === "" || key !== page.deleting) {
+                return
+            }
+            page.deleting = ""
+            if (status !== Platform.SecretStatus.Ok) {
+                page.result = "ui.account.keystore"
+            }
+        }
+
         function onSecretWritten(key, status) {
             if (!page.waiting || key !== page.secretKey) {
                 return
@@ -240,22 +334,6 @@ ShellPage {
             page.waiting = false
             const secret = page.typed
             page.typed = ""
-            if (status !== Platform.SecretStatus.Ok) {
-                page.keystoreFailed("ui.account.keystore")
-                return
-            }
-            page.connectWith(secret)
-        }
-
-        function onSecretRead(key, status, secret) {
-            if (!page.waiting || key !== page.secretKey) {
-                return
-            }
-            page.waiting = false
-            if (status === Platform.SecretStatus.Missing) {
-                page.keystoreFailed("ui.account.no_password")
-                return
-            }
             if (status !== Platform.SecretStatus.Ok) {
                 page.keystoreFailed("ui.account.keystore")
                 return
@@ -305,6 +383,39 @@ ShellPage {
 
     ColumnLayout {
         spacing: KanteStyle.unit(12)
+
+        SectionCard {
+            visible: page.view.offers.length > 0
+            title: Texts.t("ui.account.adopt_title")
+
+            Repeater {
+                model: page.view.offers
+
+                RowLayout {
+                    id: offerRow
+
+                    required property var modelData
+
+                    Layout.fillWidth: true
+                    spacing: KanteStyle.unit(8)
+
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        text: Data.fill(Texts.t("ui.account.adopt"), [offerRow.modelData.name,
+                            offerRow.modelData.user + "@" + page.host(offerRow.modelData.url)])
+                        color: KanteStyle.textColor
+                        wrapMode: Text.Wrap
+                    }
+                    KanteButton {
+                        objectName: "adopt"
+                        size: KanteButton.Size.Large
+                        enabled: !page.busy
+                        text: Texts.t("ui.account.adopt_do")
+                        onClicked: page.adopt(offerRow.modelData)
+                    }
+                }
+            }
+        }
 
         SectionCard {
             title: Texts.t("ui.account.nextcloud")
@@ -453,6 +564,15 @@ ShellPage {
                 enabled: !page.busy
                 text: Texts.t("ui.account.check")
                 onClicked: page.check()
+            }
+            KanteButton {
+                objectName: "signOut"
+                visible: page.view.url !== ""
+                Layout.fillWidth: true
+                size: KanteButton.Size.Large
+                enabled: !page.busy
+                text: Texts.t("ui.account.signout")
+                onClicked: page.signOut()
             }
             QQC2.Label {
                 visible: page.result !== ""

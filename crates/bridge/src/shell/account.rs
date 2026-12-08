@@ -9,7 +9,7 @@ use serde_json::json;
 use companion_services::FolderEntry;
 
 use super::qobject::Shell;
-use crate::call::{Call, Reports, NOT_OPEN_KEY};
+use crate::call::{uuid, Call, Reports, NOT_OPEN_KEY};
 use crate::session;
 
 impl Shell {
@@ -30,6 +30,22 @@ impl Shell {
 
     pub(super) fn set_certificates(self: Pin<&mut Self>, check: &QString) -> bool {
         self.alter(|s| Ok(s.set_certificates(&check.to_string())?))
+    }
+
+    pub(super) fn adopt_account(self: Pin<&mut Self>, project: &QString) -> bool {
+        self.alter(|s| Ok(s.adopt_account(uuid(project)?)?))
+    }
+
+    pub(super) fn clear_account(self: Pin<&mut Self>) -> bool {
+        self.alter(|s| Ok(s.clear_account()?))
+    }
+
+    pub(super) fn account_moves(self: Pin<&mut Self>) -> QString {
+        self.answer(|s| Ok(s.account_moves()?))
+    }
+
+    pub(super) fn finish_account_moves(self: Pin<&mut Self>) -> bool {
+        self.alter(|s| Ok(s.finish_account_moves()?))
     }
 
     /// Connects with the saved account here, logs in on a thread of its own, and answers with

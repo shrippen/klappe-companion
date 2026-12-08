@@ -23,6 +23,7 @@ QtObject {
 
     signal secretRead(string key, int status, string secret)
     signal secretWritten(string key, int status)
+    signal secretDeleted(string key, int status)
 
     // The last file opened, [path, mime], and whether an app was found for it.
     property var opened: []
@@ -74,5 +75,19 @@ QtObject {
         }
         platform.secrets[key] = secret
         platform.secretWritten(key, Platform.SecretStatus.Ok)
+    }
+
+    // The keys deleted, in order.
+    property var deleted: []
+    // The keystore cannot delete.
+    property bool deleteFails: false
+    function deleteSecret(key) {
+        platform.deleted = platform.deleted.concat([key])
+        if (platform.deleteFails) {
+            platform.secretDeleted(key, Platform.SecretStatus.Failed)
+            return
+        }
+        delete platform.secrets[key]
+        platform.secretDeleted(key, Platform.SecretStatus.Ok)
     }
 }

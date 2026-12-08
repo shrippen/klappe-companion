@@ -188,10 +188,59 @@ Kirigami.ApplicationWindow {
     // The sync of the shell runs: only its failure is told here, the account page tells its own.
     property bool startSyncing: false
 
+    // The keystore gave no password: no sync starts. `key` is the message's; the page that asked
+    // (the day close) tells it too.
+    signal syncRefused(string key)
+
+    // The one place the password is fetched for the sync of the shell.
+    Secret {
+        id: startSecret
+
+        onGot: (secret, key) => {
+            root.startKey = ""
+            // The project changed while the keystore answered: this password is not its own; the
+            // project open now syncs with its own, so a page waiting for the sync goes on.
+            if (Shell.startSyncKey() !== key) {
+                root.syncNow()
+                return
+            }
+            // The password is there now: what told its absence goes; the shell's own error, if any, returns.
+            if (root.errors.shell === "ui.account.no_password" || root.errors.shell === "ui.account.keystore") {
+                root.failed("shell", Shell.error)
+            }
+            // A sync started by hand while the keystore answered runs already.
+            if (Shell.syncing) {
+                return
+            }
+            root.startSyncing = true
+            Shell.syncKlappe(secret, Platform.certificates())
+        }
+        // Missing: the person enters it on the account page; else the keystore is the trouble.
+        onFailed: key => {
+            console.warn("Sync at start: no password from the keystore:", key)
+            root.startKey = ""
+            root.raise("shell", key)
+            root.syncRefused(key)
+        }
+    }
+
+    // The move to one account per project, before the first sync.
+    AccountMover {
+        id: mover
+
+        onFinished: root.syncAtStart()
+    }
+
+    // The door of the pages to the sync: syncs now with the password from the keystore; a refusal
+    // comes as `syncRefused`.
+    function requestSync() {
+        root.syncNow()
+    }
+
     // Syncs with the password from the keystore: at start, by a tap on the status (LF-75) and
     // when the network returns. The read is one at a time; a running sync is not doubled.
     function syncNow() {
-        if (!Shell.ready || Shell.syncing || root.startKey !== "") {
+        if (!Shell.ready || !mover.done || Shell.syncing || root.startKey !== "") {
             return
         }
         const key = Shell.startSyncKey()
@@ -199,11 +248,11 @@ Kirigami.ApplicationWindow {
             return
         }
         root.startKey = key
-        Platform.readSecret(key)
+        startSecret.fetch(key)
     }
 
     function syncAtStart() {
-        if (root.startSynced || !Shell.ready || Shell.syncing) {
+        if (root.startSynced || !Shell.ready || !mover.done || Shell.syncing) {
             return
         }
         root.startSynced = true
@@ -225,35 +274,14 @@ Kirigami.ApplicationWindow {
                 root.syncIfWaiting()
             }
         }
-        function onSecretRead(key, status, secret) {
-            if (root.startKey === "" || key !== root.startKey) {
-                return
-            }
-            root.startKey = ""
-            if (status !== Platform.SecretStatus.Ok) {
-                console.warn("Sync at start: no password from the keystore, status", status)
-                // Missing: the person enters it on the account page; else the keystore is the trouble.
-                root.raise("shell", status === Platform.SecretStatus.Missing
-                    ? "ui.account.no_password" : "ui.account.keystore")
-                return
-            }
-            // The password is there now: what told its absence goes; the shell's own error, if any, returns.
-            if (root.errors.shell === "ui.account.no_password" || root.errors.shell === "ui.account.keystore") {
-                root.failed("shell", Shell.error)
-            }
-            // A sync started by hand while the keystore answered runs already.
-            if (Shell.syncing) {
-                return
-            }
-            root.startSyncing = true
-            Shell.syncKlappe(secret, Platform.certificates())
-        }
     }
 
     Connections {
         target: Shell
         function onReadyChanged() {
-            root.syncAtStart()
+            if (Shell.ready) {
+                mover.run()
+            }
         }
         // A failed sync at start tells; a good one is silent, the pages read again.
         function onKlappeSynced(answer) {
@@ -411,6 +439,8 @@ Kirigami.ApplicationWindow {
     Component.onCompleted: {
         Shell.open(Platform.dataDir, Platform.outboxDir, Platform.language)
         root.loadPrefs()
-        root.syncAtStart()
+        if (Shell.ready) {
+            mover.run()
+        }
     }
 }

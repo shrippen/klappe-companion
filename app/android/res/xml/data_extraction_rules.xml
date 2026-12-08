@@ -2,8 +2,8 @@
 <!-- Android 12 and newer: the device id stays on this phone (ARCHITECTURE.md, Layers). A new or
      handed-on phone makes its own, so two phones never write the same file in unterwegs/. The
      keystore file (QtKeychain's encrypted secrets) stays too: its key lives in this phone's
-     Android Keystore, so no other phone can read it. The account (konto.yaml) goes with it: it
-     is never in a backup (ARCHITECTURE.md), and so are the links to Klappe projects on it
+     Android Keystore, so no other phone can read it. The accounts (konten.yaml, one per project) go with it: they
+     are never in a backup (ARCHITECTURE.md), and so are the links to Klappe projects on it
      (klappe.yaml) and their copies (klappe/), fetched again from the server. The sync record
      (abgleich.yaml) stays too: it says what this phone uploaded; and the day close
      (tagesabschluss.yaml): it says what this phone closed. So do this phone's name
@@ -14,6 +14,7 @@
         <exclude domain="file" path="data/device.yaml" />
         <exclude domain="file" path="keystore.ini" />
         <exclude domain="file" path="data/konto.yaml" />
+        <exclude domain="file" path="data/konten.yaml" />
         <exclude domain="file" path="data/klappe.yaml" />
         <exclude domain="file" path="data/klappe/" />
         <exclude domain="file" path="data/medien/" />
@@ -26,6 +27,7 @@
         <exclude domain="file" path="data/device.yaml" />
         <exclude domain="file" path="keystore.ini" />
         <exclude domain="file" path="data/konto.yaml" />
+        <exclude domain="file" path="data/konten.yaml" />
         <exclude domain="file" path="data/klappe.yaml" />
         <exclude domain="file" path="data/klappe/" />
         <exclude domain="file" path="data/medien/" />
