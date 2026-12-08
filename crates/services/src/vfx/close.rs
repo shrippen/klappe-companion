@@ -9,7 +9,7 @@
 
 use std::collections::BTreeMap;
 
-use klappe_datenblatt::{Sheet, Stamp};
+use klappe_datenblatt::Sheet;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -19,7 +19,6 @@ use crate::session::Session;
 
 /// Name of the record's document in the data folder.
 const DOC: &str = "tagesabschluss";
-const DATE_KEY: &str = "ui.date.day_month";
 pub(super) const CLOSED_KEY: &str = "ui.close.marked";
 pub(super) const CHANGED_KEY: &str = "ui.close.changed";
 
@@ -126,7 +125,7 @@ impl Session {
         let Some(closed) = record.days.get(&day) else {
             return DayClose::default();
         };
-        let time = self.close_time(&closed.at);
+        let time = self.when(&closed.at);
         let changed = day_print(sheet, day) != closed.print;
         if changed {
             return DayClose {
@@ -150,22 +149,5 @@ impl Session {
                 None
             })
             .unwrap_or_default()
-    }
-
-    /// A stamp as `21:40`; with the date before it when it is not today.
-    fn close_time(&self, at: &str) -> String {
-        let Ok(stamp) = at.parse::<Stamp>() else {
-            return String::new();
-        };
-        let local = stamp.local();
-        let time = format!("{:02}:{:02}", local.hour(), local.minute());
-        if local.date() == self.now().local().date() {
-            return time;
-        }
-        let day = local.day().to_string();
-        let month = local.month().to_string();
-        let date = fill(self.text(DATE_KEY), &[&day, &month]);
-
-        format!("{date} {time}")
     }
 }

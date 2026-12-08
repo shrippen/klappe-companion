@@ -137,7 +137,7 @@ impl Session {
     }
 
     /// A stamp as `14:20`; with the date before it when it is not today.
-    fn when(&self, at: &str) -> String {
+    pub(crate) fn when(&self, at: &str) -> String {
         let Ok(stamp) = at.parse::<Stamp>() else {
             return String::new();
         };
