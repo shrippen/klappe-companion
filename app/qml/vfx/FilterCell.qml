@@ -110,7 +110,7 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: KanteStyle.unit(52)
         accessibleName: Texts.t("ui.filter.none")
-        onClicked: cell.Window.window.pageStack.push(Qt.resolvedUrl("FilterListPage.qml"))
+        onClicked: cell.Window.window.pages.open(cell, "vfx/FilterListPage", {})
 
         Text {
             anchors.verticalCenter: parent.verticalCenter

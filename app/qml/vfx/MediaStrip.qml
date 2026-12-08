@@ -64,7 +64,7 @@ ColumnLayout {
         // Asked here, not in the page: Qt refuses a permission request made while a page is made
         // if an accessibility service is on.
         Capture.openCamera(strip.ownerKey)
-        strip.Kirigami.PageStack.push(Qt.resolvedUrl("CameraPage.qml"), { owner: strip.owner })
+        strip.Window.window.pages.open(strip, "vfx/CameraPage", { owner: strip.owner })
     }
 
     function startVoice() {
