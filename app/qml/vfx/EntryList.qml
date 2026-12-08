@@ -9,7 +9,7 @@ import "../shell"
 // The list behind the project's filters and lenses: a row per entry, a tap opens its page, the
 // button asks the user to add one. The user of this gives what differs: the call that reads the
 // entries (`read`, JSON), the text of the row (`rowText`), the page and the name of its id
-// property, and the texts by `textKey` ("ui.lens": `.none`, `.none_hint`, `.add`).
+// property, and the texts of the empty list and the add button.
 ColumnLayout {
     id: list
 
@@ -18,7 +18,9 @@ ColumnLayout {
     property var read: () => "[]"
     // Returns the muted text at the end of a row for one entry.
     property var rowText: entry => ""
-    property string textKey: ""
+    property string emptyTitle: ""
+    property string emptyText: ""
+    property string addText: ""
     property url page
     property string idName: ""
 
@@ -50,8 +52,8 @@ ColumnLayout {
     KanteEmptyState {
         visible: list.entries.length === 0
         Layout.fillWidth: true
-        title: Texts.t(list.textKey + ".none")
-        text: Texts.t(list.textKey + ".none_hint")
+        title: list.emptyTitle
+        text: list.emptyText
     }
     Repeater {
         model: list.entries
@@ -93,7 +95,7 @@ ColumnLayout {
         Layout.preferredHeight: KanteStyle.unit(52)
         size: KanteButton.Size.Large
         emphasis: KanteButton.Emphasis.Data
-        text: "+ " + Texts.t(list.textKey + ".add")
+        text: "+ " + list.addText
         onClicked: list.addRequested()
     }
 }

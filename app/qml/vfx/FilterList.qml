@@ -10,7 +10,9 @@ EntryList {
     rowText: filter => filter.strengths.length > 0
         ? filter.strengths.join(" ")
         : Texts.t("ui.filter.without_strength")
-    textKey: "ui.filter"
+    emptyTitle: Texts.t("ui.filter.none")
+    emptyText: Texts.t("ui.filter.none_hint")
+    addText: Texts.t("ui.filter.add")
     page: Qt.resolvedUrl("FilterPage.qml")
     idName: "filterId"
     onAddRequested: {

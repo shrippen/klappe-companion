@@ -10,7 +10,9 @@ EntryList {
     rowText: lens => lens.focal_mm !== null
         ? Data.fill(Texts.t("ui.lens.summary"), [Texts.number(lens.focal_mm), lens.optics_text])
         : lens.optics_text
-    textKey: "ui.lens"
+    emptyTitle: Texts.t("ui.lens.none")
+    emptyText: Texts.t("ui.lens.none_hint")
+    addText: Texts.t("ui.lens.add")
     page: Qt.resolvedUrl("LensPage.qml")
     idName: "lensId"
     onAddRequested: naming.open()

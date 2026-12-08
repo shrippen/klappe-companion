@@ -24,7 +24,8 @@ TestCase {
         { id: "f2", name: "Pol", strengths: [] }
     ])
     readonly property string lenses: JSON.stringify([
-        { id: "l1", name: "Cooke 32", focal_mm: null, optics_text: "Sphärisch" }
+        { id: "l1", name: "Cooke 32", focal_mm: null, optics_text: "Sphärisch" },
+        { id: "l2", name: "Zeiss 50", focal_mm: 50, optics_text: "Sphärisch" }
     ])
 
     function init() {
@@ -107,6 +108,9 @@ TestCase {
         const row = named(list, "Cooke 32")
         verify(row, "a row per lens")
         verify(texts(row, []).indexOf("Sphärisch") >= 0, "the optics")
+        // With a focal length the row joins it to the optics (the double's texts are keys).
+        const focal = named(list, "Zeiss 50")
+        verify(texts(focal, []).indexOf("ui.lens.summary") >= 0, "the focal length")
     }
 
     function test_change_rereads() {
