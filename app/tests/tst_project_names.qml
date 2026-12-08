@@ -86,6 +86,20 @@ TestCase {
         compare(text, "„Nachtfalter“ zweimal (Tage 2, Takes 14 und Tage 1, Takes 3)")
     }
 
+    // The dialogs made at first open take no place in the list (#146 review): the first offer
+    // stands at the top.
+    function test_the_first_offer_stands_at_the_top() {
+        const offers = [{
+            kind: "project", project: "a", older: "a", younger: "b", name: "Nachtfalter",
+            older_size: { days: 2, takes: 14 }, younger_size: { days: 1, takes: 3 }
+        }]
+        const list = make("../qml/shell/JoinOffers.qml", { kind: "project", offers: offers })
+
+        const offer = list.children.find(c => c.text && c.text.indexOf("zweimal") >= 0)
+
+        tryCompare(offer, "y", 0)
+    }
+
     function test_joining_projects_hints_at_days_of_one_name() {
         const list = make("../qml/shell/JoinOffers.qml", { kind: "project" })
         list.pending = { first: "a", second: "b", project: "a" }

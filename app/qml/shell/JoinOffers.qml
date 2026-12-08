@@ -99,6 +99,8 @@ ColumnLayout {
     Loader {
         id: picker
 
+        // No place in the list; the dialog shows on the overlay.
+        visible: false
         active: false
 
         sourceComponent: KanteDialog {

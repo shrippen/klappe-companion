@@ -3,8 +3,9 @@ import org.kde.kirigami as Kirigami
 
 // The heavy pages, made once after the start and pushed again and again (NF-08): making a page
 // of 30 to 100 items on a tap took 0.3 s on the desktop and seconds on a phone. They are
-// incubated one by one in the idle time after the start, hidden in `pool`. A tap before one is
-// ready makes it from its file as before.
+// incubated one by one in the idle time after the start, hidden in `pool`. A tap on a page still
+// being made or waiting finishes it at once and keeps it (`hurry`); only a page that failed is
+// made from its file.
 // The day page (StartPage) is kept too: on the Pixel 4 pushing the kept one took 61 to 122 ms,
 // making it each time 584 to 824 ms. It is warmed with the first
 // project's newest day (`warm()`: cells built, `opened` false) and enters nothing until opened.
@@ -150,7 +151,8 @@ QtObject {
         delete cache.pending[name]
     }
 
-    // The kept page for `name`, set up with `props`; null if it is not ready or already on the stack.
+    // The kept page for `name` (finished now if still being made), set up with `props`; null if it
+    // is already on the stack or could not be made.
     function take(name, props) {
         if (!cache.items[name] && !cache.inUse[name]) {
             cache.hurry(name)
