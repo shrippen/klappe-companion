@@ -1,38 +1,23 @@
 import QtQuick
-import QtQuick.Controls as QQC2
-import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
-import Kante
 import Companion.Bridge
-import "../shell/data.js" as Data
 import "../shell"
 
 // LF-48: the project's filters; a tap edits one, the button adds one.
-ColumnLayout {
+EntryList {
     id: list
 
-    property var filters: []
-
-    function load() {
-        if (Shell.ready) {
-            list.filters = Data.parse(Vfx.filterList()) ?? []
-        }
-    }
-
-    spacing: KanteStyle.unit(6)
-    Component.onCompleted: load()
-
-    Connections {
-        target: Shell
-        function onRevisionChanged() {
-            list.load()
-        }
-    }
-    Connections {
-        target: Texts
-        function onLanguageChanged() {
-            list.load()
-        }
+    read: () => Vfx.filterList()
+    rowText: filter => filter.strengths.length > 0
+        ? filter.strengths.join(" ")
+        : Texts.t("ui.filter.without_strength")
+    emptyTitle: Texts.t("ui.filter.none")
+    emptyText: Texts.t("ui.filter.none_hint")
+    addText: Texts.t("ui.filter.add")
+    page: Qt.resolvedUrl("FilterPage.qml")
+    idName: "filterId"
+    onAddRequested: {
+        naming.name = ""
+        naming.open()
     }
 
     NameDialog {
@@ -42,63 +27,8 @@ ColumnLayout {
         onChosen: name => {
             const id = Vfx.addFilter(name)
             if (id !== "") {
-                list.Kirigami.PageStack.push(Qt.resolvedUrl("FilterPage.qml"), { filterId: id })
+                list.open(id)
             }
-        }
-    }
-
-    KanteEmptyState {
-        visible: list.filters.length === 0
-        Layout.fillWidth: true
-        title: Texts.t("ui.filter.none")
-        text: Texts.t("ui.filter.none_hint")
-    }
-    Repeater {
-        model: list.filters
-
-        CutButton {
-            id: item
-
-            required property var modelData
-
-            Layout.fillWidth: true
-            implicitHeight: KanteStyle.unit(56)
-            accessibleName: modelData.name
-            onClicked: list.Kirigami.PageStack.push(Qt.resolvedUrl("FilterPage.qml"), { filterId: modelData.id })
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: KanteStyle.unit(14)
-                anchors.rightMargin: KanteStyle.unit(14)
-
-                Text {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: item.modelData.name
-                    color: KanteStyle.strongTextColor
-                    font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.1)
-                }
-                Text {
-                    Layout.maximumWidth: item.width / 2
-                    elide: Text.ElideRight
-                    text: item.modelData.strengths.length > 0
-                        ? item.modelData.strengths.join(" ")
-                        : Texts.t("ui.filter.without_strength")
-                    color: KanteStyle.mutedTextColor
-                    font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
-                }
-            }
-        }
-    }
-    KanteButton {
-        Layout.fillWidth: true
-        Layout.preferredHeight: KanteStyle.unit(52)
-        size: KanteButton.Size.Large
-        emphasis: KanteButton.Emphasis.Data
-        text: "+ " + Texts.t("ui.filter.add")
-        onClicked: {
-            naming.name = ""
-            naming.open()
         }
     }
 }

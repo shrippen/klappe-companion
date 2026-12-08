@@ -1,93 +1,25 @@
 import QtQuick
-import QtQuick.Controls as QQC2
-import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
-import Kante
 import Companion.Bridge
 import "../shell/data.js" as Data
-import "../shell"
 
 // LF-44: the project's lenses; a tap edits one, the button adds one.
-ColumnLayout {
+EntryList {
     id: list
 
-    property var lenses: []
-
-    function load() {
-        if (Shell.ready) {
-            list.lenses = Data.parse(Vfx.lensList()) ?? []
-        }
-    }
-
-    spacing: KanteStyle.unit(6)
-    Component.onCompleted: load()
-
-    Connections {
-        target: Shell
-        function onRevisionChanged() {
-            list.load()
-        }
-    }
-    Connections {
-        target: Texts
-        function onLanguageChanged() {
-            list.load()
-        }
-    }
+    read: () => Vfx.lensList()
+    rowText: lens => lens.focal_mm !== null
+        ? Data.fill(Texts.t("ui.lens.summary"), [Texts.number(lens.focal_mm), lens.optics_text])
+        : lens.optics_text
+    emptyTitle: Texts.t("ui.lens.none")
+    emptyText: Texts.t("ui.lens.none_hint")
+    addText: Texts.t("ui.lens.add")
+    page: Qt.resolvedUrl("LensPage.qml")
+    idName: "lensId"
+    onAddRequested: naming.open()
 
     LensDialog {
         id: naming
 
-        onMade: id => list.Kirigami.PageStack.push(Qt.resolvedUrl("LensPage.qml"), { lensId: id })
-    }
-
-    KanteEmptyState {
-        visible: list.lenses.length === 0
-        Layout.fillWidth: true
-        title: Texts.t("ui.lens.none")
-        text: Texts.t("ui.lens.none_hint")
-    }
-    Repeater {
-        model: list.lenses
-
-        CutButton {
-            id: item
-
-            required property var modelData
-
-            Layout.fillWidth: true
-            implicitHeight: KanteStyle.unit(56)
-            accessibleName: modelData.name
-            onClicked: list.Kirigami.PageStack.push(Qt.resolvedUrl("LensPage.qml"), { lensId: modelData.id })
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: KanteStyle.unit(14)
-                anchors.rightMargin: KanteStyle.unit(14)
-
-                Text {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: item.modelData.name
-                    color: KanteStyle.strongTextColor
-                    font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.1)
-                }
-                Text {
-                    text: item.modelData.focal_mm !== null
-                        ? Data.fill(Texts.t("ui.lens.summary"), [Texts.number(item.modelData.focal_mm), item.modelData.optics_text])
-                        : item.modelData.optics_text
-                    color: KanteStyle.mutedTextColor
-                    font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
-                }
-            }
-        }
-    }
-    KanteButton {
-        Layout.fillWidth: true
-        Layout.preferredHeight: KanteStyle.unit(52)
-        size: KanteButton.Size.Large
-        emphasis: KanteButton.Emphasis.Data
-        text: "+ " + Texts.t("ui.lens.add")
-        onClicked: naming.open()
+        onMade: id => list.open(id)
     }
 }

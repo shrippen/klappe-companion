@@ -28,7 +28,10 @@ QtObject {
 
     function dayList() { return dayListJson }
     function dayView(id) { return dayViewJson }
-    function lensList() { return "[]" }
+    // The lens and filter lists (JSON); a test sets them.
+    property string lensListJson: "[]"
+    property string filterListJson: "[]"
+    function lensList() { return lensListJson }
     // The name and details (JSON) of the last lens made, and the id the double gives it.
     property string lensMade: ""
     property string lensDetails: ""
@@ -43,7 +46,13 @@ QtObject {
         vfx.lensEdits = vfx.lensEdits.concat([[id, editJson]])
         return true
     }
-    function filterList() { return "[]" }
+    function filterList() { return filterListJson }
+    // The name of the last filter added, and the id the double gives it.
+    property string filterAdded: ""
+    function addFilter(name) {
+        vfx.filterAdded = name
+        return "filter-new"
+    }
     // The take view of TakePane; `takeViewJson` for any take.
     property string takeViewJson: "null"
     function takeView(id) { return takeViewJson }
