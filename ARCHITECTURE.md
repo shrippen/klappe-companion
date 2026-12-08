@@ -183,4 +183,11 @@ below means a PR in Klappe, then its revision here.
   `SettingsPage`); with a second module a project must say which module opens it and the
   settings show one section per module; `showModule` only returns to the project list.
 - The project's head (id, name, deleted, joined) is inside `klappe-datenblatt`'s data sheet:
-  the VFX data stand for the project the shell owns.
+  the VFX data stand for the project the shell owns. It stays there until a second module is
+  specified; on the server the Klappe project (the folder) is the project, so moving the head
+  is a migration on the phone only. That move comes in one go with what assumes VFX today: the
+  session's data and highest mark (`session.rs`), the module's part of the sync
+  (`services/src/sync.rs`: device files, upload, report; `sync_media.rs`: the media folder and
+  plan; `error.rs`: the media size limit), the backup (`copy.rs`, also its skip without data), the
+  trash's kinds (`trash.rs`), what is waiting (`sync_status.rs`), and the shooting day in the
+  shell's project list and the module list (`project.rs`, `dayPage`, `joinDays`).
