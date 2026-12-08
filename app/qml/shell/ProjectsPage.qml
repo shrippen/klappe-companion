@@ -35,7 +35,9 @@ Kirigami.Page {
         home.Window.window.timing?.lap(what, "bridge")
         if (opened) {
             home.Window.window.pages.open(home, home.module.dayPage, { dayId: dayId, projectId: projectId })
+            return
         }
+        home.Window.window.timing?.cancel(what)
     }
 
     function openProject(projectId) {
@@ -45,7 +47,9 @@ Kirigami.Page {
         home.Window.window.timing?.lap(what, "bridge")
         if (opened) {
             home.Window.window.pages.open(home, home.module.projectPage, { projectId: projectId })
+            return
         }
+        home.Window.window.timing?.cancel(what)
     }
 
     title: Texts.t(home.module.title)

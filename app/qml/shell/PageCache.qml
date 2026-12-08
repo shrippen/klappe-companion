@@ -8,9 +8,9 @@ import org.kde.kirigami as Kirigami
 // The day page (StartPage) is kept too: on the Pixel 4 pushing the kept one took 61 to 122 ms,
 // making it each time 584 to 824 ms. It is warmed with the first
 // project's newest day (`warm()`: cells built, `opened` false) and enters nothing until opened.
-// The settings are not kept either: they hold the last backup and import, and are made fast.
+// The project page is kept and warmed the same way.
 //
-//   start  ──► [mod/StartPage] ─► [mod/TemplatePage] ─► [mod/FieldPage]   (one each, in pool)
+//   start  ──► [mod/StartPage] ─► [mod/ProjectPage] ─► [mod/TemplatePage] ─► [mod/FieldPage]   (one each, in pool)
 //   open(from, name, props): props set on the page, page.reuse() reads its data, push the item
 //
 // A page is named by its path under app/qml ("mod/TemplatePage"). Each module's entry in

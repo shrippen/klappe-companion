@@ -60,7 +60,7 @@ Kirigami.ScrollablePage {
     // The page has been left (its entity deleted): no more reading.
     property bool gone: false
 
-    // False while PageCache keeps the page off the stack: nothing is read until reuse().
+    // False while PageCache keeps the page off the stack: nothing is read until reuse() (a `warm()` reads once, for the first draw).
     property bool opened: true
 
     // Another page above this one: a kept one if there is (PageCache), else made from its file.

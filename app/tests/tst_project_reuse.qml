@@ -64,4 +64,35 @@ TestCase {
         compare(win.pageStack.depth, 1)
         compare(kept.gone, false)
     }
+
+    // The offers of the days: the item that has `daysOffered`.
+    function joinOffers(item) {
+        for (let i = 0; i < item.children.length; i++) {
+            const child = item.children[i]
+            const found = child.daysOffered !== undefined ? child : joinOffers(child)
+            if (found) {
+                return found
+            }
+        }
+        return null
+    }
+
+    function test_the_join_note_does_not_reach_the_next_project() {
+        start([project("p1"), project("p2")])
+        const kept = win.pages.items["vfx/ProjectPage"]
+        win.pages.open(win.pageStack.currentItem, "vfx/ProjectPage", { projectId: "p1" })
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        const offers = joinOffers(kept)
+        verify(offers, "the page has its join offers")
+        offers.note = "Zusammengelegt."
+        offers.pending = { first: "a", second: "b", project: "p1" }
+
+        win.pageStack.pop()
+        tryCompare(win.pageStack, "depth", 1, 2000)
+        win.pages.open(win.pageStack.currentItem, "vfx/ProjectPage", { projectId: "p2" })
+        tryCompare(win.pageStack, "depth", 2, 2000)
+
+        compare(offers.note, "")
+        compare(offers.pending, null)
+    }
 }

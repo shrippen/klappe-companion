@@ -42,6 +42,12 @@ ColumnLayout {
         confirm.open()
     }
 
+    // Forgets the last join and its question (a kept page shows another project next).
+    function reset() {
+        root.note = ""
+        root.pending = null
+    }
+
     function run() {
         const pair = root.pending
         if (root.kind === "project") {

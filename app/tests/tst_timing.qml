@@ -76,4 +76,18 @@ TestCase {
         verify("lapped" in timing.pending, "a lap does not end it")
         tryVerify(() => !("lapped" in timing.pending), 2000)
     }
+
+    // A tap whose bridge call said no pushes nothing: no line, nothing left running.
+    function test_a_cancelled_measurement_logs_nothing() {
+        wait(100)
+        spy.clear()
+        timing.begin("refused")
+
+        timing.cancel("refused")
+
+        verify(!("refused" in timing.pending))
+        wait(300)
+        compare(spy.count, 0)
+        compare(timing.open, 0)
+    }
 }

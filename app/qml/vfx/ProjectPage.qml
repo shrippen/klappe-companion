@@ -16,6 +16,13 @@ VfxPage {
     // The days of one name that can be joined (LF-05).
     property var offers: []
 
+    // The page is kept: what the last project's join left must not show on the next.
+    onOpenedChanged: {
+        if (!page.opened) {
+            joins.reset()
+        }
+    }
+
     title: project ? project.name : ""
 
     onReload: {
@@ -45,7 +52,9 @@ VfxPage {
         page.Window.window.timing?.lap(what, "bridge")
         if (opened) {
             page.push("StartPage", { dayId: dayId, projectId: page.projectId })
+            return
         }
+        page.Window.window.timing?.cancel(what)
     }
 
     AddDialog {
@@ -73,7 +82,9 @@ VfxPage {
             page.Window.window.timing?.lap(what, "bridge")
             if (opened) {
                 page.push("ProjectPage", { projectId: id })
+                return
             }
+            page.Window.window.timing?.cancel(what)
         }
     }
     ConfirmDialog {
@@ -149,6 +160,8 @@ VfxPage {
             onClicked: dayAdd.ask()
         }
         JoinOffers {
+            id: joins
+
             Layout.fillWidth: true
             kind: "day"
             join: pair => page.Window.window.modules.find(m => m.id === "vfx").joinDays(pair)
