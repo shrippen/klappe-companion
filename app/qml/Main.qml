@@ -149,8 +149,9 @@ Kirigami.ApplicationWindow {
         height: root.height
         visible: false
     }
+    // Early: a tap before the pages are kept makes them at the tap.
     Timer {
-        interval: 500
+        interval: 100
         running: Shell.ready
         onTriggered: root.preloadPages()
     }
