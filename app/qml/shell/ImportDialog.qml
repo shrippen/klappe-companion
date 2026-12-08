@@ -10,6 +10,9 @@ import "data.js" as Data
 Item {
     id: root
 
+    // Takes no place in a layout; the dialog shows on the overlay.
+    visible: false
+
     // The picked file's name in the outbox (from Platform.copyIn).
     property string file: ""
 

@@ -12,15 +12,15 @@ TestCase {
 
     property var win: null
 
-    function start() {
+    // `ready`: the state of PageCache to wait for before the tap.
+    function start(ready) {
         Shell.homeProjects = [{ id: "p1", name: "p1", days: [] }]
         const comp = Qt.createComponent("../qml/Main.qml")
         compare(comp.status, Component.Ready, comp.errorString())
         win = createTemporaryObject(comp, null)
         win.show()
         tryVerify(() => win.visible, 2000)
-        // The first page has left the queue and is not kept yet: it is being made.
-        tryVerify(() => win.pages.queue.length > 0 && win.pages.queue.length < 4 && Object.keys(win.pages.items).length === 0, 15000)
+        tryVerify(ready, 15000)
     }
 
     function settle() {
@@ -33,7 +33,8 @@ TestCase {
     }
 
     function test_a_page_being_made_is_finished_and_kept() {
-        start()
+        // The first page has left the queue and is not kept yet: it is being made.
+        start(() => win.pages.queue.length > 0 && win.pages.queue.length < 4 && Object.keys(win.pages.items).length === 0)
         const page = win.pages.take("vfx/StartPage", {})
         verify(page, "the page under construction is returned")
         compare(win.pages.items["vfx/StartPage"], page)
@@ -42,7 +43,9 @@ TestCase {
     }
 
     function test_a_queued_page_is_made_now_and_kept() {
-        start()
+        // Making has begun and the last page waits; the others may be kept already (they are
+        // made fast enough that waiting for none kept missed the moment now and then).
+        start(() => win.pages.queue.length < 4 && "vfx/FieldPage" in win.pages.pending && !("vfx/FieldPage" in win.pages.making))
         const page = win.pages.take("vfx/FieldPage", { fieldId: "" })
         verify(page, "the queued page is made now")
         settle()

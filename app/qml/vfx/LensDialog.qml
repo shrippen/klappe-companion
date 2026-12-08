@@ -12,6 +12,9 @@ import "../shell"
 Item {
     id: root
 
+    // Takes no place in a layout; the dialog shows on the overlay.
+    visible: false
+
     // The dialog once it is made, else null.
     readonly property var dialog: loader.item
 

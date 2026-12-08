@@ -9,6 +9,9 @@ import Companion.Bridge
 Item {
     id: root
 
+    // Takes no place in a layout; the dialog shows on the overlay.
+    visible: false
+
     property string label: ""
     property string name: ""
     // What may be typed: letters and digits (a picture) or digits only (a setup); any text by default.

@@ -9,6 +9,9 @@ import Companion.Bridge
 Item {
     id: root
 
+    // Takes no place in a layout; the dialog shows on the overlay.
+    visible: false
+
     property var row: ({})
     property string owner: ""
 
