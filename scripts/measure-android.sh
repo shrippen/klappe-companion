@@ -4,6 +4,9 @@
 # `am start -W -S`), then follows the log for the `timing <what> <ms>` lines (Timing.qml) while you
 # use the app by hand; Ctrl-C prints min/median/max per <what>. Never taps, never touches the real
 # app (io.github.shrippen.KlappeCompanion).
+# Start: `timing start` counts from main(), after Android loaded the process and libraries (a
+# lower bound); TotalTime of `am start -W` ends at the activity's first frame. NF-08's 1.5 s
+# needs both read together.
 # Usage: scripts/measure-android.sh [runs]   (env: COMPANION_MODE=release|debug, ADB_SERIAL)
 set -eu
 RUNS="${1:-5}"
