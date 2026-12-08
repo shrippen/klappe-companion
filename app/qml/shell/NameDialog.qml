@@ -4,40 +4,64 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 
-// Asks for one name (a day, a lens).
-KanteDialog {
-    id: dialog
+// Asks for one name (a day, a lens). The dialog is made at its first `open()`, not with the
+// page (NF-08).
+Item {
+    id: root
+
+    // Takes no place in a layout; the dialog shows on the overlay.
+    visible: false
 
     property string label: ""
-    property alias name: field.text
+    property string name: ""
     // What may be typed: letters and digits (a picture) or digits only (a setup); any text by default.
     property string allowed: ""
+    // The dialog once it is made, else null.
+    readonly property var dialog: loader.item
 
     signal chosen(string name)
 
-    parent: QQC2.Overlay.overlay
-    anchors.centerIn: parent
-    modal: true
-    size: KanteDialog.Size.Small
-    title: label
-    standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
-    acceptText: Texts.t("ui.ok")
-    rejectText: Texts.t("ui.cancel")
-    acceptEnabled: field.text.trim() !== ""
-    onAccepted: dialog.chosen(field.text.trim())
-    onAboutToShow: field.forceActiveFocus()
+    function open() {
+        loader.active = true
+        loader.item.name = root.name
+        loader.item.open()
+    }
 
-    KanteTextField {
-        id: field
+    Loader {
+        id: loader
 
-        width: parent.width
-        inputMethodHints: dialog.allowed === "digits" ? Qt.ImhDigitsOnly
-            : (dialog.allowed === "picture" ? Qt.ImhNoPredictiveText | Qt.ImhPreferUppercase : Qt.ImhNone)
-        validator: RegularExpressionValidator {
-            regularExpression: dialog.allowed === "digits" ? /^[0-9]*$/
-                : (dialog.allowed === "picture" ? /^[A-Za-z0-9]*$/ : /^.*$/)
+        active: false
+
+        sourceComponent: KanteDialog {
+            id: dialog
+
+            property alias name: field.text
+
+            parent: QQC2.Overlay.overlay
+            anchors.centerIn: parent
+            modal: true
+            size: KanteDialog.Size.Small
+            title: root.label
+            standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
+            acceptText: Texts.t("ui.ok")
+            rejectText: Texts.t("ui.cancel")
+            acceptEnabled: field.text.trim() !== ""
+            onAccepted: root.chosen(field.text.trim())
+            onAboutToShow: field.forceActiveFocus()
+
+            KanteTextField {
+                id: field
+
+                width: parent.width
+                inputMethodHints: root.allowed === "digits" ? Qt.ImhDigitsOnly
+                    : (root.allowed === "picture" ? Qt.ImhNoPredictiveText | Qt.ImhPreferUppercase : Qt.ImhNone)
+                validator: RegularExpressionValidator {
+                    regularExpression: root.allowed === "digits" ? /^[0-9]*$/
+                        : (root.allowed === "picture" ? /^[A-Za-z0-9]*$/ : /^.*$/)
+                }
+                Accessible.name: root.label
+                onAccepted: dialog.accept()
+            }
         }
-        Accessible.name: dialog.label
-        onAccepted: dialog.accept()
     }
 }

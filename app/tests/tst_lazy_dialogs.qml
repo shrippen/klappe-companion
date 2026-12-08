@@ -96,7 +96,7 @@ TestCase {
 
         const adding = withProperty(page, "propose")
         adding.ask()
-        tryVerify(() => made(page, []).some(d => d.opened && d.label !== undefined), 2000)
+        tryVerify(() => made(page, []).some(d => d.opened && d.name !== undefined), 2000)
         settle(win)
     }
 

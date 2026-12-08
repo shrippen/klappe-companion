@@ -65,11 +65,11 @@ TestCase {
         const add = named(cell, Texts.t("ui.lens.add"))
         verify(add, "a way to make a lens on the take")
         add.clicked()
-        // A dialog is no child item: it sits in the cell's data.
+        // The dialog is made at the tap; its holder sits in the cell's data.
         let dialog = null
         for (let i = 0; i < cell.data.length; i++) {
-            if (cell.data[i].made !== undefined && cell.data[i].name !== undefined) {
-                dialog = cell.data[i]
+            if (cell.data[i].made !== undefined) {
+                dialog = cell.data[i].dialog
             }
         }
         verify(dialog, "the name dialog")
@@ -99,8 +99,8 @@ TestCase {
         named(cell, Texts.t("ui.lens.add")).clicked()
         for (let i = 0; i < cell.data.length; i++) {
             if (cell.data[i].made !== undefined) {
-                tryVerify(() => cell.data[i].opened)
-                return cell.data[i]
+                tryVerify(() => cell.data[i].dialog && cell.data[i].dialog.opened)
+                return cell.data[i].dialog
             }
         }
         return null
@@ -190,8 +190,8 @@ TestCase {
 
         let dialog = null
         for (let i = 0; i < cell.data.length; i++) {
-            if (cell.data[i].made !== undefined && cell.data[i].name !== undefined) {
-                dialog = cell.data[i]
+            if (cell.data[i].made !== undefined) {
+                dialog = cell.data[i].dialog
             }
         }
         tryVerify(() => dialog.opened, 2000, "the dialog opens")
