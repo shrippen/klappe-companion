@@ -121,7 +121,7 @@ ColumnLayout {
 
     function chipText(item) {
         const key = item.kind === Media.VOICE ? "ui.media.chip_voice" : "ui.media.chip_photo"
-        const text = Data.fill(Texts.t(key), [Data.clock(item.time)])
+        const text = Data.fill(Texts.t(key), [item.time_text])
         return item.file === null ? text + " (" + Texts.t("ui.media.missing") + ")" : text
     }
 

@@ -39,6 +39,8 @@ pub struct TrashItem {
     pub day: Option<String>,
     /// When it was deleted, as a stamp.
     pub deleted: String,
+    /// `deleted` to show: `21:40`, with the date before it when not today.
+    pub deleted_text: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -65,6 +67,7 @@ impl Session {
             .into_iter()
             .map(|(sheet, entry)| {
                 let at = Timestamp::from_second(entry.deleted.secs()).unwrap_or(now.timestamp());
+                let stamp = Stamp::new(at, now.offset());
 
                 TrashItem {
                     project_id: sheet.id,
@@ -74,7 +77,8 @@ impl Session {
                     key: entry.key,
                     label: self.trash_name(entry.label),
                     day: entry.day,
-                    deleted: Stamp::new(at, now.offset()).to_string(),
+                    deleted: stamp.to_string(),
+                    deleted_text: self.when_stamp(stamp),
                 }
             })
             .collect();

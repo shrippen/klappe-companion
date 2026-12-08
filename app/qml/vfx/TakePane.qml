@@ -348,9 +348,7 @@ Item {
                     id: timeText
 
                     anchors.centerIn: parent
-                    text: pane.view
-                        ? Data.dayMonth(Data.dateOf(pane.view.time), Texts.t("ui.date.day_month")) + " " + Data.clock(pane.view.time)
-                        : ""
+                    text: pane.view ? pane.view.time_text : ""
                     color: KanteStyle.focusColor
                     font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
                 }

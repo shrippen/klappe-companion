@@ -30,6 +30,23 @@ fn row<'a>(rows: &'a [crate::vfx::FieldRow], id: &str) -> &'a crate::vfx::FieldR
 }
 
 #[test]
+fn the_times_of_a_take_come_as_texts_with_the_date_when_not_today() {
+    let dir = TempDir::new().unwrap();
+    let (session, day, take) = with_take(&dir);
+    let today = session.take_view(take).unwrap();
+    assert_eq!(today.time_text, "21:30");
+    drop(session);
+
+    let again = open_at(dir.path(), "2026-12-04T09:00:00+01:00");
+
+    assert_eq!(again.take_view(take).unwrap().time_text, "3.12. 21:30");
+    assert_eq!(
+        again.day_view(day).unwrap().takes[0].time_text,
+        "3.12. 21:30"
+    );
+}
+
+#[test]
 fn a_take_view_lists_the_visible_fields_with_texts_and_flags() {
     let dir = TempDir::new().unwrap();
     let (mut session, _, first, second) = filled(&dir);
