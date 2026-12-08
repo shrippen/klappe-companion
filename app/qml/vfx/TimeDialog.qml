@@ -5,26 +5,40 @@ import Kante
 import Companion.Bridge
 
 // Edits one time with its date (a take's time): the same cell as a time field, in a dialog.
-KanteDialog {
-    id: dialog
+// The dialog is made at its first `open()`, not with the page (NF-08).
+Item {
+    id: root
 
-    property alias row: cell.row
-    property alias owner: cell.owner
+    property var row: ({})
+    property string owner: ""
 
     signal changed(var value, string owner)
 
-    parent: QQC2.Overlay.overlay
-    anchors.centerIn: parent
-    modal: true
-    size: KanteDialog.Size.Large
-    title: cell.row.label ?? ""
-    standardButtons: QQC2.Dialog.Ok
-    acceptText: Texts.t("ui.done")
+    function open() {
+        loader.active = true
+        loader.item.open()
+    }
 
-    TimeCell {
-        id: cell
+    Loader {
+        id: loader
 
-        width: parent.width
-        onCommit: (value, owner) => dialog.changed(value, owner)
+        active: false
+
+        sourceComponent: KanteDialog {
+            parent: QQC2.Overlay.overlay
+            anchors.centerIn: parent
+            modal: true
+            size: KanteDialog.Size.Large
+            title: root.row.label ?? ""
+            standardButtons: QQC2.Dialog.Ok
+            acceptText: Texts.t("ui.done")
+
+            TimeCell {
+                width: parent.width
+                row: root.row
+                owner: root.owner
+                onCommit: (value, owner) => root.changed(value, owner)
+            }
+        }
     }
 }

@@ -112,12 +112,14 @@ TestCase {
 
     function test_a_tap_on_the_number_asks_and_renumbers() {
         const pane = makePane(view("t2", 2, "t1", "t3", "t3"), "t2")
-        const dialog = findChild(pane, "numberDialog")
+        const asking = findChild(pane, "numberDialog")
 
         stage.requestActivate()
         mouseClick(findChild(pane, "takeNumber"))
 
-        tryVerify(() => dialog.opened, 2000)
+        // The dialog is made at the tap.
+        tryVerify(() => asking.dialog && asking.dialog.opened, 2000)
+        const dialog = asking.dialog
         compare(dialog.name, "2", "prefilled")
         tryVerify(() => typed(dialog.contentItem).activeFocus, 2000, "the field has the cursor")
         dialog.name = "7"

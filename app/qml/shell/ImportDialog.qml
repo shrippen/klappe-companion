@@ -6,8 +6,9 @@ import Companion.Bridge
 import "data.js" as Data
 
 // A backup was picked: it is merged into the data, or replaces it once confirmed (LF-61).
-KanteDialog {
-    id: dialog
+// The dialog is made at its first `open()`, not with the page (NF-08).
+Item {
+    id: root
 
     // The picked file's name in the outbox (from Platform.copyIn).
     property string file: ""
@@ -17,49 +18,64 @@ KanteDialog {
     // The bridge's answer ({ off: [names of fields off by a key clash] }), null when it failed.
     signal done(var result)
 
-    function run(mode) {
-        dialog.close()
-        dialog.aboutToRun()
-        dialog.done(Data.parse(Shell.importFile(dialog.file, mode)))
+    function open() {
+        loader.active = true
+        loader.item.open()
     }
 
-    parent: QQC2.Overlay.overlay
-    anchors.centerIn: parent
-    modal: true
-    size: KanteDialog.Size.Small
-    title: Texts.t("ui.import")
-    standardButtons: QQC2.Dialog.Cancel
-    rejectText: Texts.t("ui.cancel")
+    Loader {
+        id: loader
 
-    ColumnLayout {
-        width: parent.width
-        spacing: KanteStyle.unit(8)
+        active: false
 
-        QQC2.Label {
-            Layout.fillWidth: true
-            text: Texts.t("ui.import.merge_ask")
-            wrapMode: Text.Wrap
-            color: KanteStyle.textColor
-        }
-        KanteButton {
-            Layout.fillWidth: true
-            size: KanteButton.Size.Large
-            text: Texts.t("ui.import.merge")
-            onClicked: dialog.run("merge")
-        }
-        QQC2.Label {
-            Layout.fillWidth: true
-            Layout.topMargin: KanteStyle.unit(8)
-            text: Texts.t("ui.import.ask")
-            wrapMode: Text.Wrap
-            color: KanteStyle.textColor
-        }
-        KanteButton {
-            Layout.fillWidth: true
-            size: KanteButton.Size.Large
-            destructive: true
-            text: Texts.t("ui.import.replace")
-            onClicked: dialog.run("replace")
+        sourceComponent: KanteDialog {
+            id: dialog
+
+            function run(mode) {
+                dialog.close()
+                root.aboutToRun()
+                root.done(Data.parse(Shell.importFile(root.file, mode)))
+            }
+
+            parent: QQC2.Overlay.overlay
+            anchors.centerIn: parent
+            modal: true
+            size: KanteDialog.Size.Small
+            title: Texts.t("ui.import")
+            standardButtons: QQC2.Dialog.Cancel
+            rejectText: Texts.t("ui.cancel")
+
+            ColumnLayout {
+                width: parent.width
+                spacing: KanteStyle.unit(8)
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    text: Texts.t("ui.import.merge_ask")
+                    wrapMode: Text.Wrap
+                    color: KanteStyle.textColor
+                }
+                KanteButton {
+                    Layout.fillWidth: true
+                    size: KanteButton.Size.Large
+                    text: Texts.t("ui.import.merge")
+                    onClicked: dialog.run("merge")
+                }
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    Layout.topMargin: KanteStyle.unit(8)
+                    text: Texts.t("ui.import.ask")
+                    wrapMode: Text.Wrap
+                    color: KanteStyle.textColor
+                }
+                KanteButton {
+                    Layout.fillWidth: true
+                    size: KanteButton.Size.Large
+                    destructive: true
+                    text: Texts.t("ui.import.replace")
+                    onClicked: dialog.run("replace")
+                }
+            }
         }
     }
 }

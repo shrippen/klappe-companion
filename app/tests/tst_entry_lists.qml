@@ -136,7 +136,7 @@ TestCase {
         const add = button(list, "+ ui.filter.add")
         verify(add, "the add button")
         add.clicked()
-        const dialog = dialogWith(list, "chosen")
+        const dialog = dialogWith(list, "chosen").dialog
         verify(dialog, "the name dialog")
         tryVerify(() => dialog.opened)
         dialog.name = "Pol"
@@ -151,7 +151,7 @@ TestCase {
         const add = button(list, "+ ui.lens.add")
         verify(add, "the add button")
         add.clicked()
-        const dialog = dialogWith(list, "made")
+        const dialog = dialogWith(list, "made").dialog
         verify(dialog, "the lens dialog")
         tryVerify(() => dialog.opened)
     }
