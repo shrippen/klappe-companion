@@ -65,6 +65,7 @@ QtObject {
                 const entry = timing.pending[what]
                 entry.frames++
                 if (entry.frames < 2) {
+                    console.info(timing.category, "timing", what + ":frame1", now - entry.start)
                     continue
                 }
                 console.info(timing.category, "timing", what, now - entry.start)

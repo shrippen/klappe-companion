@@ -149,6 +149,7 @@ QtObject {
             page[key] = props[key]
         }
         page.reuse()
+        cache.timing.lap("push:" + name, "reused")
         return page
     }
 
