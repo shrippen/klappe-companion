@@ -17,6 +17,10 @@ use crate::copy::SafetyCopy;
 use crate::error::ServiceError;
 use crate::session::Session;
 
+/// The kind of a deleted entry from its name on the page; the module's list, reached through the
+/// shell's part so the bridge's `Shell` names no module.
+pub use crate::vfx::trash_kind;
+
 /// What a delete took away: enough to put it back (the "Rückgängig" of the page).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Removed {

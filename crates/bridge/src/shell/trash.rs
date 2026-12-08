@@ -3,7 +3,7 @@
 
 use core::pin::Pin;
 
-use companion_services::vfx::trash_kind;
+use companion_services::trash_kind;
 use cxx_qt_lib::QString;
 
 use super::qobject::Shell;
