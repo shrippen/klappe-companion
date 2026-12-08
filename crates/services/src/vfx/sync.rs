@@ -125,9 +125,47 @@ pub(crate) fn own_name(device: DeviceId) -> String {
     device_file(device)
 }
 
-pub(crate) fn read(file: &Fetched) -> Result<Vec<Sheet>, ServiceError> {
+fn read(file: &Fetched) -> Result<Vec<Sheet>, ServiceError> {
     let text = std::str::from_utf8(&file.bytes).map_err(|_| ServiceError::NotText)?;
     Ok(read_device(text)?)
+}
+
+/// The device files read for the merge, and what was left alone.
+pub(crate) struct Incoming {
+    pub(crate) sheets: Vec<Sheet>,
+    /// Files of other devices read.
+    pub(crate) devices: usize,
+    /// Files left alone: Git conflict markers, a newer schema, unreadable.
+    pub(crate) refused: Vec<String>,
+    /// False when this device's own file came back but could not be read.
+    pub(crate) own_ok: bool,
+}
+
+/// Reads every fetched device file; `own` is the path of this device's.
+pub(crate) fn read_all(files: Vec<Fetched>, own: &str) -> Incoming {
+    let mut incoming = Incoming {
+        sheets: Vec::new(),
+        devices: 0,
+        refused: Vec::new(),
+        own_ok: true,
+    };
+
+    for file in files {
+        match read(&file) {
+            Ok(sheets) => incoming.sheets.extend(sheets),
+            Err(e) => {
+                eprintln!("device file {} left alone: {e}", file.path);
+                incoming.own_ok &= file.path != own;
+                incoming.refused.push(file.path);
+                continue;
+            }
+        }
+        if file.path != own {
+            incoming.devices += 1;
+        }
+    }
+
+    incoming
 }
 
 #[cfg(test)]

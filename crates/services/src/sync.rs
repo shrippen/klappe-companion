@@ -230,28 +230,15 @@ impl Session {
 
         self.take_names(names);
 
-        let mut incoming = Vec::new();
-        let mut own_ok = true;
-        for file in devices {
-            match vfx::sync::read(&file) {
-                Ok(sheets) => incoming.extend(sheets),
-                Err(e) => {
-                    eprintln!("device file {} left alone: {e}", file.path);
-                    own_ok &= file.path != job.own;
-                    report.refused.push(file.path);
-                    continue;
-                }
-            }
-            if file.path != job.own {
-                report.devices += 1;
-            }
-        }
-        self.take_in(job.link.project, incoming)?;
+        let incoming = vfx::sync::read_all(devices, &job.own);
+        report.devices = incoming.devices;
+        report.refused = incoming.refused;
+        self.take_in(job.link.project, incoming.sheets)?;
 
         // A folder never read as a Klappe project (mistyped) gets no `unterwegs/` of ours.
         let dir = self.store().klappe_dir(&job.link.project.to_string())?;
         report.copy = dir.is_some();
-        report.upload = own_ok && report.copy;
+        report.upload = incoming.own_ok && report.copy;
         if !report.upload {
             return Ok((report, None));
         }
