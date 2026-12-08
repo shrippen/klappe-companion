@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # NF-08 on the phone, in the measuring app only: "Companion Messung" (own id, own data), built by
-# `scripts/build-android.sh debug messung`. Installs it, starts it cold N times (TotalTime of
+# `scripts/build-android.sh release messung` (release: NF-08 holds for what ships). Installs it, starts it cold N times (TotalTime of
 # `am start -W -S`), then follows the log for the `timing <what> <ms>` lines (Timing.qml) while you
 # use the app by hand; Ctrl-C prints min/median/max per <what>. Never taps, never touches the real
 # app (io.github.shrippen.KlappeCompanion).
-# Usage: scripts/measure-android.sh [runs]   (env: COMPANION_MODE=debug|release, ADB_SERIAL)
+# Usage: scripts/measure-android.sh [runs]   (env: COMPANION_MODE=release|debug, ADB_SERIAL)
 set -eu
 RUNS="${1:-5}"
-MODE="${COMPANION_MODE:-debug}"
+MODE="${COMPANION_MODE:-release}"
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APK="$REPO_DIR/dist/android/klappe-companion-messung-$MODE.apk"
 PKG="io.github.shrippen.KlappeCompanion.messung"
@@ -39,6 +39,15 @@ summary() {
             }
         }'
 }
+
+# An unsigned release build is signed with the debug key, as the phone's own builds are.
+BT="$(ls -d "$HOME"/android-sdk/build-tools/* | tail -1)"
+if ! "$BT/apksigner" verify "$APK" > /dev/null 2>&1; then
+    "$BT/zipalign" -f -p 4 "$APK" "$OUT/aligned.apk"
+    "$BT/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android \
+        --out "$OUT/signed.apk" "$OUT/aligned.apk"
+    APK="$OUT/signed.apk"
+fi
 
 adb_ install -r "$APK"
 adb_ logcat -c
