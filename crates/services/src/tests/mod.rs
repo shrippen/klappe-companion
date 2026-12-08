@@ -34,6 +34,7 @@ mod sync_media;
 mod sync_status;
 mod transfer;
 mod trash;
+mod trash_age;
 mod views;
 
 const NOW: &str = "2026-12-03T21:30:00+01:00";

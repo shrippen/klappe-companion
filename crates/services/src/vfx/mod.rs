@@ -45,6 +45,7 @@ pub use photo::{PhotoJob, PhotoMeta};
 pub(crate) use sheets::Sheets;
 #[cfg(test)]
 pub(crate) use show::{NO_SPLAT_KEY, ONLY_WITH_KEY, SHOT_LABEL_KEY, SLATE_KEY, SPLAT_LABEL_KEY};
+pub(crate) use trash::{entry_key, Deletion};
 pub use views::{
     DayItem, DayShot, DayShotsView, DayView, FieldDetail, FieldRow, FilterItem, KindView, LensItem,
     LensRow, NewSetupView, OpenItem, OpenView, OptionView, SettingsView, ShotState, SlateView,

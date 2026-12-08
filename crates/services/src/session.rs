@@ -20,6 +20,7 @@ use crate::clock::Clock;
 use crate::error::ServiceError;
 use crate::i18n::{Catalogue, Language};
 use crate::prefs::{self, Prefs};
+use crate::trash::Seen;
 use crate::vfx::Sheets;
 use crate::AutoCopy;
 
@@ -50,6 +51,8 @@ pub struct Session {
     /// (`Language::pick`). The only catalogue of the app.
     catalogue: Catalogue,
     pub(crate) prefs: Prefs,
+    /// When this device saw each deletion (`papierkorb.yaml`).
+    pub(crate) seen: Seen,
 }
 
 impl Session {
@@ -75,6 +78,7 @@ impl Session {
             })
             .unwrap_or_default();
         let catalogue = Catalogue::new(Language::pick(&prefs.language, device_lang))?;
+        let seen = Seen::load(&store);
 
         let mut session = Self {
             store,
@@ -86,12 +90,15 @@ impl Session {
             device_lang,
             catalogue,
             prefs,
+            seen,
         };
         session.current = session.ordered().first().map(|s| s.id);
         // A failed safety copy is no reason to refuse the data.
         if let Err(e) = session.auto_backup(AutoCopy::Daily) {
             eprintln!("safety copy not written: {e}");
         }
+        session.record_deletions();
+        session.purge_media();
 
         Ok(session)
     }
@@ -132,6 +139,11 @@ impl Session {
     /// All projects as stored: what a backup holds and a merge joins.
     pub(crate) fn stored(&self) -> &[Sheet] {
         self.sheets.stored()
+    }
+
+    /// The second of the highest mark: a clock behind it is wrong.
+    pub(crate) fn high_secs(&self) -> i64 {
+        self.high.secs()
     }
 
     pub(crate) fn device(&self) -> DeviceId {
@@ -290,7 +302,8 @@ impl Session {
 
     /// The one step every write of projects goes through (an edit, an import, a new
     /// project): saves `next` (see `Sheets::save`), then keeps the marks of later edits above
-    /// `high`. A write that fails leaves the memory as it was.
+    /// `high`, and notes new deletions (`record_deletions`). A write that fails leaves the memory
+    /// as it was.
     fn save_and_take(
         &mut self,
         next: Vec<Sheet>,
@@ -300,6 +313,7 @@ impl Session {
         self.sheets
             .save(&self.store, self.clock.now(), next, stale)?;
         self.high = self.high.max(high);
+        self.record_deletions();
 
         Ok(())
     }

@@ -246,16 +246,23 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Schlüssels wieder im Export.
 - **LF-63 Muss** Nichts geht durch Löschen verloren. Jedes Löschen (Take, Splat, Drehtag, Objektiv,
   Feld, Projekt) zeigt einige Sekunden „Rückgängig“; das Gelöschte liegt 14 Tage im Papierkorb
-  (in den Einstellungen), wiederherstellbar, und wird erst danach endgültig entfernt. Ein Import
+  (in den Einstellungen), wiederherstellbar; danach verschwindet der Eintrag aus der Liste, und die
+  Dateien der Medien (Fotos, Sprachnotizen), die dann weg sind, werden vom Gerät entfernt. Ein Import
   „Ersetzen“ legt die bisherigen Daten vorher als Sicherung in den Papierkorb; der Papierkorb des
   Geräts bleibt dabei erhalten, der aus der Sicherung kommt hinzu; liegt dieselbe ID in beiden, werden
   die beiden Einträge zusammengeführt wie in LF-61. Wertänderungen lassen
   sich nicht rückgängig machen. Löschen fasst keine Werte an: ein Feld oder Objektiv aus dem
   Papierkorb bringt alle seine Werte in allen Takes zurück; solange es gelöscht ist, lesen sich seine
   Werte als leer. Löschen und Wiederherstellen sind Änderungen mit Marke wie andere; beim
-  Zusammenführen (LF-61) gewinnt die spätere, auf beiden Geräten gleich. Endgültig entfernt (nach 14
-  Tagen) werden nur die Daten auf diesem Gerät; die ID bleibt als gelöscht vermerkt. Hat ein anderes
-  Gerät den Eintrag später wiederhergestellt, bringt das Zusammenführen ihn mit dessen Daten zurück.
+  Zusammenführen (LF-61) gewinnt die spätere, auf beiden Geräten gleich. Die 14 Tage zählen auf diesem
+  Gerät ab dem Moment, in dem es das Löschen gesehen hat (bei einem Löschvermerk von einem anderen
+  Gerät ab dem Zusammenführen, bei falscher Uhr ab der höchsten Marke). Die Daten im Datenblatt (ID,
+  Marken, Werte, Namen, Medieneinträge) werden nie entfernt, damit das Zusammenführen stimmt; hat
+  ein anderes Gerät den Eintrag später wiederhergestellt, ist er wieder da, und die Datei eines
+  Mediums kommt beim Abgleich zurück. Die Dateien eines Mediums gehen frühestens beim zweiten
+  Start, einen Tag nachdem der erste Start sie fällig fand, und nur, wenn die Uhr nicht hinter der
+  höchsten Marke liegt. Der Zeitpunkt, an dem das Gerät das Löschen sah, liegt nur auf dem Gerät
+  (`papierkorb.yaml`), in keiner Sicherung, keinem Export und keiner Gerätedatei.
   Was das Zusammenführen als gelöscht übernimmt, liegt auf diesem Gerät ab dann 14 Tage im Papierkorb.
   Die bei „Ersetzen“ abgelegte Sicherung wird wie ein Import zurückgeholt (ersetzen oder
   zusammenführen); das Gerät behält bei „Ersetzen“ seine Löschvermerke und belegten IDs.

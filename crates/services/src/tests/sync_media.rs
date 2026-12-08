@@ -182,6 +182,25 @@ fn own_file_the_server_lacks_goes_up_once() {
 }
 
 #[test]
+fn an_own_medium_without_its_file_comes_back_from_the_servers_own_folder() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, medium) = own(&dir);
+    let server = Memory::default();
+    put_of(&mut session, vec![]).finished(&server);
+    // The purge of LF-63 removed the file; another device restored the medium since.
+    let name = format!("{medium}.jpg");
+    session.store().forget_media(&name).unwrap();
+    assert!(session.store().media_path(&name).unwrap().is_none());
+
+    let outcome = put_of(&mut session, vec![]).finished(&server);
+
+    assert_eq!(report(&outcome), (0, 0));
+    let kept = session.store().read_media(&name).unwrap();
+    assert_eq!(kept, Some(PHOTO.to_vec()));
+    assert_eq!(server.puts.get(), 1, "nothing is uploaded again");
+}
+
+#[test]
 fn file_of_another_device_comes_down_once_it_is_there() {
     let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
     let mut session = with_account(&dir);

@@ -25,6 +25,9 @@ pub(crate) struct MediaRef {
 }
 
 /// The files of the living media of a project: this device's to upload, the others' to fetch.
+/// `others` holds this device's own media too, for the case that their file is gone from the
+/// device (removed by the purge of LF-63, the medium restored since): they come back from
+/// the device's own folder on the server.
 #[derive(Debug, Default)]
 pub(crate) struct MediaPlan {
     pub(crate) mine: Vec<String>,
@@ -83,8 +86,7 @@ impl Session {
             let name = super::media::file_name(media);
             let device = media.born.device();
             if device == self.device() {
-                plan.mine.push(name);
-                continue;
+                plan.mine.push(name.clone());
             }
             plan.others.push(MediaRef { device, name });
         }
