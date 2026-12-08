@@ -3,7 +3,6 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import Kante
 import Companion.Bridge
-import Companion.Platform
 import "../shell/data.js" as Data
 import "../shell"
 
@@ -106,7 +105,7 @@ VfxPage {
         page.syncQueued = Shell.syncing
         page.syncWaiting = true
         if (!page.syncQueued) {
-            page.Window.window.syncNow()
+            page.Window.window.requestSync()
         }
     }
 
@@ -188,7 +187,7 @@ VfxPage {
             }
             if (page.syncQueued) {
                 page.syncQueued = false
-                page.Window.window.syncNow()
+                page.Window.window.requestSync()
                 return
             }
             const result = Data.parse(answer)
@@ -200,15 +199,14 @@ VfxPage {
             page.syncEnded("done", Data.fill(Texts.t("ui.klappe.synced"), [result?.report?.devices ?? 0]))
         }
     }
-    // The keystore gave no password: no sync starts, so no end would come.
+    // The shell found no password: no sync starts, so no end would come. Its message is told.
     Connections {
-        target: Platform
+        target: page.Window.window
 
-        function onSecretRead(key, status, secret) {
-            if (!page.syncWaiting || key !== Shell.startSyncKey() || status === Platform.SecretStatus.Ok) {
-                return
+        function onSyncRefused(key) {
+            if (page.syncWaiting) {
+                page.syncEnded("failed", Texts.t(key))
             }
-            page.syncEnded("failed", Texts.t("ui.account.no_password"))
         }
     }
 

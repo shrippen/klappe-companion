@@ -118,7 +118,38 @@ QtObject {
     function accountView() {
         const a = shell.account
         return JSON.stringify({ url: a.url, user: a.user, secret_key: "webdav " + a.user + " " + a.url,
-            certificates: a.certificates ?? "roots", debug: shell.debugBuild })
+            certificates: a.certificates ?? "roots", debug: shell.debugBuild,
+            offers: a.url === "" ? shell.accountOffers : [] })
+    }
+    // The accounts of other projects on offer to a project without one:
+    // `[{project, name, url, user, secret_key}]`.
+    property var accountOffers: []
+    property var adopted: []
+    function adoptAccount(project) {
+        const offer = shell.accountOffers.find(o => o.project === project)
+        if (offer === undefined) {
+            shell.error = "ui.error.gone"
+            return false
+        }
+        shell.adopted = shell.adopted.concat([project])
+        shell.account = { url: offer.url, user: offer.user, certificates: "roots" }
+        shell.revision++
+        return true
+    }
+    function clearAccount() {
+        shell.account = { url: "", user: "", certificates: "roots" }
+        shell.revision++
+        return true
+    }
+    // The passwords of the old single account to copy, `[{from, to: [keys]}]`, and how often the
+    // page said it had copied them.
+    property var accountMoveList: []
+    property int movesFinished: 0
+    function accountMoves() { return JSON.stringify(shell.accountMoveList) }
+    function finishAccountMoves() {
+        shell.movesFinished++
+        shell.accountMoveList = []
+        return true
     }
     // The key of the password a sync at start needs; empty: none is due.
     property string startKey: ""

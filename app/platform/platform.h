@@ -59,11 +59,14 @@ public:
     // macOS). It may wait for the person to unlock it, so the answer comes as a signal.
     Q_INVOKABLE void readSecret(const QString &key);
     Q_INVOKABLE void writeSecret(const QString &key, const QString &secret);
+    // An entry that is not there counts as deleted (status Ok).
+    Q_INVOKABLE void deleteSecret(const QString &key);
 
 Q_SIGNALS:
     void onlineChanged();
     void secretRead(const QString &key, Platform::SecretStatus status, const QString &secret);
     void secretWritten(const QString &key, Platform::SecretStatus status);
+    void secretDeleted(const QString &key, Platform::SecretStatus status);
 
 private:
     QString keystoreFile() const;

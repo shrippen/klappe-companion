@@ -7,8 +7,9 @@ import Companion.Bridge
 import Companion.Platform
 import "data.js" as Data
 
-// Settings of the app: the project's settings of the module (its own page), the account for the
-// sync with Klappe, language, theme, trash, backup and import (LF-61).
+// Settings of the app, what holds for all projects: device name, language, theme, trash, backup
+// and import (LF-61). The settings of a project, its sync with Klappe included, are on its own
+// page (`ProjectSettingsPage`).
 ShellPage {
     id: page
 
@@ -17,7 +18,7 @@ ShellPage {
     required property var app
     property string backupPath: ""
     property string note: ""
-    // The module of the project: its entry in the window's module list (one so far).
+    // The module's entry in the window's module list (one so far): it joins days.
     readonly property var module: page.Window.window ? page.Window.window.modules[0] : null
 
     // The languages to choose from, each by its own name.
@@ -73,24 +74,6 @@ ShellPage {
 
     ColumnLayout {
         spacing: KanteStyle.unit(12)
-
-        // The module's section of the project's settings, by its entry in the module list.
-        Loader {
-            Layout.fillWidth: true
-            source: page.module ? Qt.resolvedUrl("../" + page.module.settingsSection + ".qml") : ""
-            onLoaded: item.owner = page
-        }
-
-        SectionCard {
-            title: Texts.t("ui.sync")
-
-            KanteButton {
-                Layout.fillWidth: true
-                size: KanteButton.Size.Large
-                text: Texts.t("ui.account")
-                onClicked: page.push("AccountPage", {})
-            }
-        }
 
         SectionCard {
             title: Texts.t("ui.device.name")

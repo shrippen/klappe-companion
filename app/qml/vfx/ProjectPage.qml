@@ -142,6 +142,15 @@ VfxPage {
             rule: true
         }
         KanteButton {
+            objectName: "projectSettings"
+            Layout.fillWidth: true
+            Layout.preferredHeight: KanteStyle.unit(52)
+            size: KanteButton.Size.Large
+            emphasis: KanteButton.Emphasis.Quiet
+            text: Texts.t("ui.project.settings")
+            onClicked: page.push("shell/ProjectSettingsPage", {})
+        }
+        KanteButton {
             Layout.fillWidth: true
             Layout.preferredHeight: KanteStyle.unit(52)
             size: KanteButton.Size.Large

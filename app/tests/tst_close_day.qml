@@ -30,6 +30,7 @@ TestCase {
     function init() {
         Platform.secrets = { "webdav anna x": "geheim" }
         Platform.slow = false
+        Platform.broken = false
         Platform.pending = []
         Shell.syncing = false
         Shell.syncedPassword = ""
@@ -159,7 +160,21 @@ TestCase {
         page.run()
 
         compare(page.states.sync, "failed")
+        compare(page.notes.sync, "ui.account.no_password")
         compare(page.states.zip, "done")
+        compare(page.states.mark, "done")
+    }
+
+    // Audit finding 1: a keystore that does not answer is not "no password saved".
+    function test_a_broken_keystore_is_told_as_such() {
+        link()
+        Platform.broken = true
+        const page = openPage()
+
+        page.run()
+
+        compare(page.states.sync, "failed")
+        compare(page.notes.sync, "ui.account.keystore")
         compare(page.states.mark, "done")
     }
 
