@@ -22,9 +22,20 @@ VfxPage {
         const home = Data.parse(Shell.homeView())
         page.project = home ? home.projects.find(p => p.id === page.projectId) ?? null : null
         page.offers = Data.parse(Shell.joinOffers()) ?? []
-        if (page.project === null) {
+        if (page.project === null && page.opened) {
             page.leave()
         }
+    }
+
+    // PageCache draws the kept page once with the first project of the list (the session's
+    // current one at start), so its days are built before the first tap (NF-08).
+    function warm() {
+        const home = Data.parse(Shell.homeView())
+        if (!home || home.projects.length === 0) {
+            return
+        }
+        page.projectId = home.projects[0].id
+        page.reload()
     }
 
     function openDay(dayId) {
