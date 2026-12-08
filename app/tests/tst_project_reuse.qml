@@ -95,4 +95,28 @@ TestCase {
         compare(offers.note, "")
         compare(offers.pending, null)
     }
+
+    // NF-08: left in the column, shown off to the side, the page's next first frame took 200 ms
+    // on the phone; in the hidden pool it takes 50 ms.
+    function test_a_popped_page_goes_back_to_the_pool() {
+        start([project("p1"), project("p2")])
+        const kept = win.pages.items["vfx/ProjectPage"]
+        win.pages.open(win.pageStack.currentItem, "vfx/ProjectPage", { projectId: "p1" })
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        compare(kept.visible, true)
+        // Past the slide in.
+        wait(1000)
+
+        win.pageStack.pop()
+        tryCompare(win.pageStack, "depth", 1, 2000)
+
+        tryVerify(() => kept.parent === win.pages.pool, 3000, "back in the pool")
+        compare(kept.visible, false)
+
+        win.pages.open(win.pageStack.currentItem, "vfx/ProjectPage", { projectId: "p2" })
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        compare(win.pageStack.currentItem, kept)
+        compare(kept.visible, true)
+        compare(kept.project.id, "p2")
+    }
 }

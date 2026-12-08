@@ -36,6 +36,20 @@ QtObject {
         onTriggered: cache.pool.visible = false
     }
 
+    // A popped page stays in Kirigami's column, shown off to the side; pushed again from there
+    // its first frame took 200 ms on the Pixel 4 (the same page from the hidden pool: 50 ms).
+    // So it goes back to the pool once the pop is over.
+    readonly property Timer park: Timer {
+        interval: 600
+        onTriggered: {
+            for (const name in cache.items) {
+                if (!cache.inUse[name] && cache.items[name].parent !== cache.pool) {
+                    cache.items[name].parent = cache.pool
+                }
+            }
+        }
+    }
+
     // `specs`: [{ name, props, warm }], kept in this order.
     function preload(specs) {
         cache.queue = specs
@@ -177,6 +191,7 @@ QtObject {
         for (const name in cache.items) {
             if (cache.items[name] === page) {
                 cache.inUse[name] = false
+                cache.park.restart()
                 page.released?.()
             }
         }

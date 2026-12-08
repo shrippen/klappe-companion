@@ -149,7 +149,9 @@ Kirigami.ApplicationWindow {
         height: root.height
         visible: false
     }
-    // Early: a tap before the pages are kept makes them at the tap.
+    // 100 ms, not 500: a tap before the pages are kept makes them at the tap (PageCache.hurry),
+    // which costs 0.4 s on the Pixel 4. The incubation runs in the idle time, so it hardly
+    // delays the first frames.
     Timer {
         interval: 100
         running: Shell.ready
