@@ -221,31 +221,38 @@ Kirigami.Page {
     }
 
     // The day's "more" menu in Kante's look (the platform drew it white on Android).
-    QQC2.Menu {
+    // Made when first opened, not with the page (NF-08).
+    Loader {
         id: more
 
-        KantePopupSkin { popup: more }
+        active: false
 
-        KanteMenuItem {
-            text: Texts.t("ui.take.all")
-            visible: start.tab === 0 && start.shownTake !== ""
-            onTriggered: start.Window.window.pages.open(start, "vfx/TakeListPage", { start: start })
-        }
-        KanteMenuItem {
-            text: Texts.t("ui.take.delete")
-            visible: start.tab === 0 && start.shownTake !== ""
-            destructive: true
-            onTriggered: removeTake.open()
-        }
-        KanteMenuItem {
-            text: Texts.t("ui.splat.delete")
-            visible: start.tab === 1 && start.shownSplat !== ""
-            destructive: true
-            onTriggered: removeSplat.open()
-        }
-        KanteMenuItem {
-            text: Texts.t("ui.day.fields")
-            onTriggered: start.openDay()
+        sourceComponent: QQC2.Menu {
+            id: menu
+
+            KantePopupSkin { popup: menu }
+
+            KanteMenuItem {
+                text: Texts.t("ui.take.all")
+                visible: start.tab === 0 && start.shownTake !== ""
+                onTriggered: start.Window.window.pages.open(start, "vfx/TakeListPage", { start: start })
+            }
+            KanteMenuItem {
+                text: Texts.t("ui.take.delete")
+                visible: start.tab === 0 && start.shownTake !== ""
+                destructive: true
+                onTriggered: removeTake.open()
+            }
+            KanteMenuItem {
+                text: Texts.t("ui.splat.delete")
+                visible: start.tab === 1 && start.shownSplat !== ""
+                destructive: true
+                onTriggered: removeSplat.open()
+            }
+            KanteMenuItem {
+                text: Texts.t("ui.day.fields")
+                onTriggered: start.openDay()
+            }
         }
     }
 
@@ -322,7 +329,10 @@ Kirigami.Page {
                     Layout.fillHeight: true
                     color: "transparent"
                     accessibleName: Texts.t("ui.more")
-                    onClicked: more.popup()
+                    onClicked: {
+                        more.active = true
+                        more.item.popup()
+                    }
 
                     Row {
                         anchors.centerIn: parent

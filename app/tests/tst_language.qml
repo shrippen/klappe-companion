@@ -54,7 +54,10 @@ TestCase {
         const win = window()
         const comp = Qt.createComponent("../qml/shell/ConfirmDialog.qml")
         compare(comp.status, Component.Ready, comp.errorString())
-        const dialog = createTemporaryObject(comp, win.contentItem)
+        const holder = createTemporaryObject(comp, win.contentItem)
+        // The dialog is made at the first open, inside a Loader of the data.
+        holder.open()
+        const dialog = holder.data[0].item
         compare(dialog.rejectText, "ui.cancel")
         compare(dialog.title, "ui.delete")
 

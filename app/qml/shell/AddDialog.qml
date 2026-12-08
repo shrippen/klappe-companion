@@ -20,9 +20,11 @@ Item {
     // The id of the new entry, or of the existing one the person chose.
     signal done(string id)
 
+    // The dialogs are made at their first use, not with the page (NF-08).
     function ask() {
-        naming.name = root.propose ? (Data.parse(root.propose()) ?? "") : ""
-        naming.open()
+        naming.active = true
+        naming.item.name = root.propose ? (Data.parse(root.propose()) ?? "") : ""
+        naming.item.open()
     }
 
     function make(name) {
@@ -36,33 +38,42 @@ Item {
         }
         root.offered = made.id
         root.offeredName = name
-        offer.open()
+        offer.active = true
+        offer.item.open()
     }
 
-    NameDialog {
+    Loader {
         id: naming
 
-        label: root.label
-        onChosen: name => root.make(name)
+        active: false
+
+        sourceComponent: NameDialog {
+            label: root.label
+            onChosen: name => root.make(name)
+        }
     }
-    KanteDialog {
+    Loader {
         id: offer
 
-        parent: QQC2.Overlay.overlay
-        anchors.centerIn: parent
-        modal: true
-        size: KanteDialog.Size.Small
-        title: Texts.t("ui.open")
-        standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
-        acceptText: Texts.t("ui.open")
-        rejectText: Texts.t("ui.cancel")
-        onAccepted: root.done(root.offered)
+        active: false
 
-        QQC2.Label {
-            width: parent.width
-            text: Data.fill(Texts.t("ui.name.taken"), [root.offeredName])
-            wrapMode: Text.Wrap
-            color: KanteStyle.textColor
+        sourceComponent: KanteDialog {
+            parent: QQC2.Overlay.overlay
+            anchors.centerIn: parent
+            modal: true
+            size: KanteDialog.Size.Small
+            title: Texts.t("ui.open")
+            standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
+            acceptText: Texts.t("ui.open")
+            rejectText: Texts.t("ui.cancel")
+            onAccepted: root.done(root.offered)
+
+            QQC2.Label {
+                width: parent.width
+                text: Data.fill(Texts.t("ui.name.taken"), [root.offeredName])
+                wrapMode: Text.Wrap
+                color: KanteStyle.textColor
+            }
         }
     }
 }

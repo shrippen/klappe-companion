@@ -95,47 +95,52 @@ ColumnLayout {
         onAccepted: root.run()
     }
 
-    KanteDialog {
+    // Made at its first opening, not with the page (NF-08).
+    Loader {
         id: picker
 
-        parent: QQC2.Overlay.overlay
-        anchors.centerIn: parent
-        modal: true
-        size: KanteDialog.Size.Small
-        title: Texts.t("ui.join.pick")
-        standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
-        acceptText: Texts.t("ui.join")
-        rejectText: Texts.t("ui.cancel")
-        acceptEnabled: firstBox.currentIndex !== secondBox.currentIndex
-        onAccepted: {
-            const a = root.candidates[firstBox.currentIndex]
-            const b = root.candidates[secondBox.currentIndex]
-            root.ask(a.id, b.id, a.label, b.label, root.project)
-        }
+        active: false
 
-        ColumnLayout {
-            width: parent.width
-            spacing: KanteStyle.unit(8)
-
-            KanteComboBox {
-                id: firstBox
-
-                Layout.fillWidth: true
-                model: root.candidates
-                textRole: "label"
-                currentIndex: 0
+        sourceComponent: KanteDialog {
+            parent: QQC2.Overlay.overlay
+            anchors.centerIn: parent
+            modal: true
+            size: KanteDialog.Size.Small
+            title: Texts.t("ui.join.pick")
+            standardButtons: QQC2.Dialog.Ok | QQC2.Dialog.Cancel
+            acceptText: Texts.t("ui.join")
+            rejectText: Texts.t("ui.cancel")
+            acceptEnabled: firstBox.currentIndex !== secondBox.currentIndex
+            onAccepted: {
+                const a = root.candidates[firstBox.currentIndex]
+                const b = root.candidates[secondBox.currentIndex]
+                root.ask(a.id, b.id, a.label, b.label, root.project)
             }
-            QQC2.Label {
-                text: Texts.t("ui.join.with")
-                color: KanteStyle.mutedTextColor
-            }
-            KanteComboBox {
-                id: secondBox
 
-                Layout.fillWidth: true
-                model: root.candidates
-                textRole: "label"
-                currentIndex: 1
+            ColumnLayout {
+                width: parent.width
+                spacing: KanteStyle.unit(8)
+
+                KanteComboBox {
+                    id: firstBox
+
+                    Layout.fillWidth: true
+                    model: root.candidates
+                    textRole: "label"
+                    currentIndex: 0
+                }
+                QQC2.Label {
+                    text: Texts.t("ui.join.with")
+                    color: KanteStyle.mutedTextColor
+                }
+                KanteComboBox {
+                    id: secondBox
+
+                    Layout.fillWidth: true
+                    model: root.candidates
+                    textRole: "label"
+                    currentIndex: 1
+                }
             }
         }
     }
@@ -163,7 +168,10 @@ ColumnLayout {
         size: KanteButton.Size.Large
         emphasis: KanteButton.Emphasis.Quiet
         text: Texts.t(root.kind === "project" ? "ui.join.projects" : "ui.join.days")
-        onClicked: picker.open()
+        onClicked: {
+            picker.active = true
+            picker.item.open()
+        }
     }
     QQC2.Label {
         visible: root.note !== ""

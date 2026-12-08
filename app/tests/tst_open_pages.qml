@@ -47,7 +47,9 @@ TestCase {
     // The first item or object below `item` (children, data, resources) for which `test` holds.
     function findItem(item, test) {
         const kids = []
-        for (const list of [item.children, item.resources, item.data, item.contentData]) {
+        // A Loader's object is no child either.
+        const loaded = item.sourceComponent !== undefined && item.item ? [item.item] : []
+        for (const list of [item.children, item.resources, item.data, item.contentData, loaded]) {
             for (let i = 0; list && i < list.length; i++) {
                 kids.push(list[i])
             }
@@ -78,6 +80,8 @@ TestCase {
     }
 
     function test_the_more_menu_opens_the_take_list() {
+        // The menu is made when first opened.
+        findItem(host, it => it.accessibleName === Texts.t("ui.more")).clicked()
         const found = findItem(host, it => it.text === Texts.t("ui.take.all") && typeof it.triggered === "function")
         verify(found, "menu item")
         found.triggered()

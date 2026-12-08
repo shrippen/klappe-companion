@@ -25,16 +25,15 @@ TestCase {
             label: Texts.t("ui.day.name"),
             propose: () => Vfx.dayProposal()
         })
-        // A dialog is no child item: it sits in the data.
+        // The dialog is made at the first ask, inside a Loader of the data.
+        add.ask()
         let naming = null
         for (let i = 0; i < add.data.length; i++) {
-            if (add.data[i].chosen !== undefined && add.data[i].name !== undefined) {
-                naming = add.data[i]
+            if (add.data[i].item && add.data[i].item.chosen !== undefined) {
+                naming = add.data[i].item
             }
         }
         verify(naming, "the name dialog")
-
-        add.ask()
 
         compare(naming.name, "DT06")
     }
