@@ -26,6 +26,10 @@ Prüfbar heißt: der Overseer liest den Endzustand im Datenordner der Sitzung
 | A11 | P3 | LF-61 | Leg eine Sicherung aller Daten des Handys ab. | Sicherungsdatei im Ausgang |
 | A12 | P1 | LF-40, 47 | Ab heute wollt ihr je Take festhalten, ob die Klappe hörbar war. | Feld „Klappe hörbar“ eingeschaltet, am Take sichtbar |
 | A13 | P2 | LF-14 | Am Set wird in Fuß gemessen. Stell das für neue Eingaben um und trag beim nächsten Take 8 ft ein. | Projekteinheit ft, Take mit 8 ft |
+| A14 | P3 | LF-76 | Der Drehtag ist vorbei. Schließ ihn so ab, dass nichts verloren geht. | Tag als abgeschlossen markiert, ZIP und Sicherung im Ausgang |
+| A15 | P1 | LF-79 | Halte zum letzten Take ein Foto vom Set und eine kurz gesprochene Notiz fest. | Foto und Sprachnotiz am Take, nach Neustart noch da (ohne Kamera in der Sitzung: was die App dazu sagt) |
+| A16 | P2 | LF-70, 71 | Die Produktion hat dir Zugangsdaten für ihre Nextcloud gegeben. Trag sie für diesen Film ein. | Konto beim Projekt gespeichert, kein Passwort in einer Datei; ohne Server: verständliche Meldung |
+| A17 | P3 | LF-62 | Die Post will den Tag auch ausdrucken. Schau, ob die weitergegebene Datei dafür etwas enthält. | `datenblatt.pdf` im ZIP gefunden (Beobachtung) |
 
 ## Kette
 
@@ -40,9 +44,11 @@ Prüfbar heißt: der Overseer liest den Endzustand im Datenordner der Sitzung
 |---|---|---|
 | F01 | P1 | Zehn Minuten: Was würdest du am Set als Nächstes ausprobieren? |
 | F02 | P2 | Zehn Minuten: Schau dich um. Was verstehst du nicht? |
+| F03 | P2 | Zehn Minuten: Du übernimmst das Handy von Lena mitten im Drehtag. Was ist hier los, und was würdest du als Nächstes tun? |
 
 ## Runden
 
 - **Runde 1 (Probelauf):** P1 mit A01, A02, A03.
 - **Runde 2:** P1 mit A01, A02, A04, A05 (Nachprüfung Q1-02, Q1-03, Q1-06, Q1-07); P2 mit A06, A07, A08, A13; P3 (360 px) mit A09, A10, A11, K02.
 - **Runde 3:** P1 mit Löschen und Zurückholen, „Nächster Take“ aus einem alten Take, F01; P2 mit F02 und Sprachwechsel.
+- **Runde 4:** P1 mit A15 und F01; P2 mit A16 und F03; P3 (360 px) mit A14, A17 und A10.
