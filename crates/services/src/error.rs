@@ -87,12 +87,13 @@ impl ServiceError {
 }
 
 impl ServiceError {
+    /// Keys of media and the day close, apart to keep `key` short.
     fn media_key(&self) -> Option<&'static str> {
         match self {
             ServiceError::Vfx(VfxError::VoiceOnSplat) => Some("ui.error.voice_on_splat"),
             ServiceError::MediaTooBig => Some("ui.error.media_big"),
-            ServiceError::NotExported => Some("ui.error.not_closed"),
             ServiceError::Photo(_) => Some("ui.error.photo"),
+            ServiceError::NotExported => Some("ui.error.not_closed"),
             _ => None,
         }
     }

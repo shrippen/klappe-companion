@@ -93,10 +93,10 @@ fn an_edit_of_another_day_leaves_the_close_alone() {
 #[test]
 fn an_unknown_day_cannot_be_closed_or_asked() {
     let dir = TempDir::new().unwrap();
-    let (session, _, _) = with_take(&dir);
+    let (session, day, _) = with_take(&dir);
+    let (zip, backup) = files(&session, day);
 
-    let nothing = std::path::Path::new("");
-    assert!(session.close_day(Uuid::new_v4(), nothing, nothing).is_err());
+    assert!(session.close_day(Uuid::new_v4(), &zip, &backup).is_err());
     assert!(session.day_close(Uuid::new_v4()).is_err());
 }
 
@@ -145,12 +145,15 @@ fn a_day_is_not_closed_without_zip_or_backup() {
     let (session, day, _) = with_take(&dir);
     let (zip, backup) = files(&session, day);
     let missing = dir.path().join("out/missing.zip");
-    let empty = std::path::Path::new("");
+    let no_path = std::path::PathBuf::new();
+    let empty = dir.path().join("out/empty.zip");
+    std::fs::write(&empty, b"").unwrap();
 
     for (z, b) in [
         (&missing, &backup),
         (&zip, &missing),
-        (&zip, &empty.to_path_buf()),
+        (&zip, &no_path),
+        (&empty, &backup),
     ] {
         assert!(session.close_day(day, z, b).is_err());
     }
