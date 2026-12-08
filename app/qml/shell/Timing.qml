@@ -13,13 +13,15 @@ QtObject {
     id: timing
 
     // The window whose frames end a measurement.
-    required property Window window
+    // A QtObject, so the window of a test (a QQuickView) can stand in.
+    required property QtObject window
 
-    // what -> start in ms since the epoch.
+    // Each result, as it is logged.
+    signal measured(string what, int ms)
+
+    // what -> {start: ms since the epoch, frames: frames swapped since}.
     readonly property var pending: ({})
     property int open: 0
-    // Frames swapped since the oldest open measurement began.
-    property int swapped: 0
 
     readonly property LoggingCategory category: LoggingCategory {
         name: "companion.timing"
@@ -27,14 +29,13 @@ QtObject {
     }
 
     // Starts a measurement; `since` is an earlier start (ms since the epoch), e.g. the process'.
+    // Asks for frames, so it ends also when the tap changed nothing that draws.
     function begin(what, since) {
-        if (timing.open === 0) {
-            timing.swapped = 0
-        }
         if (!(what in timing.pending)) {
             timing.open++
         }
-        timing.pending[what] = since !== undefined ? since : Date.now()
+        timing.pending[what] = { start: since !== undefined ? since : Date.now(), frames: 0 }
+        timing.window.update()
     }
 
     readonly property Connections frames: Connections {
@@ -43,15 +44,20 @@ QtObject {
 
         function onFrameSwapped() {
             const now = Date.now()
-            timing.swapped++
-            if (timing.swapped < 2) {
-                return
-            }
             for (const what in timing.pending) {
-                console.info(timing.category, "timing", what, now - timing.pending[what])
+                const entry = timing.pending[what]
+                entry.frames++
+                if (entry.frames < 2) {
+                    continue
+                }
+                console.info(timing.category, "timing", what, now - entry.start)
+                timing.measured(what, now - entry.start)
                 delete timing.pending[what]
+                timing.open--
             }
-            timing.open = 0
+            if (timing.open > 0) {
+                timing.window.update()
+            }
         }
     }
 }
