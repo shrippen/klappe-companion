@@ -24,7 +24,7 @@ SectionCard {
     }
 
     function push(name) {
-        page.Window.window.pages.open(page.owner, "vfx/" + name, {})
+        page.owner.push("vfx/" + name, {})
     }
 
     // The span and the window go to the bridge together; one that is not a time or number waits.

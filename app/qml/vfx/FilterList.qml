@@ -13,7 +13,7 @@ EntryList {
     emptyTitle: Texts.t("ui.filter.none")
     emptyText: Texts.t("ui.filter.none_hint")
     addText: Texts.t("ui.filter.add")
-    page: Qt.resolvedUrl("FilterPage.qml")
+    page: "vfx/FilterPage"
     idName: "filterId"
     onAddRequested: {
         naming.name = ""

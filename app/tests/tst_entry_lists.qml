@@ -17,6 +17,12 @@ TestCase {
         width: 420
         height: 600
         visible: true
+
+        // The page cache of the app window: the last page opened, [name, props].
+        property QtObject pages: QtObject {
+            property var opened: []
+            function open(from, name, props) { this.opened = [name, props] }
+        }
     }
 
     readonly property string filters: JSON.stringify([
@@ -29,6 +35,7 @@ TestCase {
     ])
 
     function init() {
+        stage.pages.opened = []
         Vfx.filterListJson = "[]"
         Vfx.lensListJson = "[]"
         Vfx.filterAdded = ""
@@ -135,6 +142,8 @@ TestCase {
         dialog.name = "Pol"
         dialog.accept()
         compare(Vfx.filterAdded, "Pol")
+        compare(stage.pages.opened[0], "vfx/FilterPage", "the new filter's page")
+        compare(stage.pages.opened[1].filterId, "filter-new")
     }
 
     function test_add_lens_opens_its_dialog() {

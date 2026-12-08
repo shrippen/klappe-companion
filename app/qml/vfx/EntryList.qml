@@ -21,7 +21,8 @@ ColumnLayout {
     property string emptyTitle: ""
     property string emptyText: ""
     property string addText: ""
-    property url page
+    // The page of an entry, as ShellPage.push names it: "vfx/LensPage".
+    property string page
     property string idName: ""
 
     // The add button was clicked.
@@ -37,7 +38,7 @@ ColumnLayout {
     function open(id) {
         const props = {}
         props[list.idName] = id
-        list.Kirigami.PageStack.push(list.page, props)
+        list.Window.window.pages.open(list, list.page, props)
     }
 
     spacing: KanteStyle.unit(6)

@@ -13,7 +13,7 @@ EntryList {
     emptyTitle: Texts.t("ui.lens.none")
     emptyText: Texts.t("ui.lens.none_hint")
     addText: Texts.t("ui.lens.add")
-    page: Qt.resolvedUrl("LensPage.qml")
+    page: "vfx/LensPage"
     idName: "lensId"
     onAddRequested: naming.open()
 
