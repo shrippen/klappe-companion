@@ -47,10 +47,10 @@ template there too.
  crates/services  session, texts,    app/android    manifest, resources
     │             shell's part, modules
     ▼
- klappe-datenblatt  crates/store    klappe-remote   klappe-store
- (one per module)   (app's files)   (WebDAV)           │
-                                                       ▼
-                                                    klappe-model
+ klappe-datenblatt  crates/store    klappe-remote   klappe-store   klappe-export
+ (one per module)   (app's files)   (WebDAV)           │           (day PDF)
+                                                       ▼              │
+                                                    klappe-model ◄────┘
 ```
 
 - A block calls only the block directly below it; nothing calls upwards. Below QML side by
@@ -90,7 +90,8 @@ template there too.
   outbox, the bridge returns the path, the page gives it to the platform to share or save. The
   day's ZIP holds the media files, which `services/` reads from `store/` for the module crate; a
   file this device lacks is a gap of the export.
-  The day's `datenblatt.pdf` is built by `services/src/vfx/pdf.rs` (the texts come from the catalogue) with `klappe-export` and handed to the module crate's ZIP.
+  The day's `datenblatt.pdf` is built by `services/src/vfx/pdf.rs` (the texts come from the
+  catalogue) with `klappe-export` and handed to the module crate's ZIP.
   Import: the platform copies the chosen file into the outbox, the page gives its path to the
   bridge.
 - Sync (one session call, at start, by hand and when the network returns): `services/` has
