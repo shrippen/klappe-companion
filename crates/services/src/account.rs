@@ -5,7 +5,7 @@
 //!
 //! ```text
 //! page ──password, certificates──▶ Session::connect ──▶ Connection ──▶ klappe_remote
-//!                                    (konto.yaml)        (runs beside the pages)
+//!                                    (konten.yaml)        (runs beside the pages)
 //! ```
 
 use std::collections::BTreeMap;
