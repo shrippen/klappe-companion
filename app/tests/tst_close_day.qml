@@ -175,7 +175,7 @@ TestCase {
         compare(page.states.backup, "done")
         compare(page.states.share, "ready")
         compare(page.states.mark, "failed")
-        compare(page.notes.mark, "ui.close.not_marked")
+        compare(page.notes.mark, "ui.error.not_closed")
         compare(Vfx.closedDays, [])
         compare(page.closeMark, null)
     }

@@ -294,7 +294,12 @@ pub(crate) mod qobject {
         /// failure. The mark stays on the device, in no backup or export.
         #[qinvokable]
         #[cxx_name = "closeDay"]
-        fn close_day(self: Pin<&mut Vfx>, day_id: &QString) -> QString;
+        fn close_day(
+            self: Pin<&mut Vfx>,
+            day_id: &QString,
+            zip: &QString,
+            backup: &QString,
+        ) -> QString;
 
         // The shots of the linked Klappe project (E-19 to E-23).
         /// The row that asks the setup's shot (LF-73) as JSON, `null` without a link; `takeId`

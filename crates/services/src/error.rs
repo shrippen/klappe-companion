@@ -39,6 +39,8 @@ pub enum ServiceError {
     MediaTooBig,
     #[error("not a photo that can be read: {0}")]
     Photo(String),
+    #[error("the day's ZIP or the backup is missing")]
+    NotExported,
     #[error("Klappe project: {0}")]
     Klappe(#[from] klappe_store::StoreError),
 }
@@ -89,6 +91,7 @@ impl ServiceError {
         match self {
             ServiceError::Vfx(VfxError::VoiceOnSplat) => Some("ui.error.voice_on_splat"),
             ServiceError::MediaTooBig => Some("ui.error.media_big"),
+            ServiceError::NotExported => Some("ui.error.not_closed"),
             ServiceError::Photo(_) => Some("ui.error.photo"),
             _ => None,
         }
