@@ -35,7 +35,7 @@ Kirigami.ApplicationWindow {
             preload: [
                 { name: "vfx/TemplatePage", props: {}, warm: true },
                 { name: "vfx/FieldPage", props: { fieldId: "" } },
-                { name: "vfx/StartPage", props: { projectId: "", dayId: "" } }
+                { name: "vfx/StartPage", props: { projectId: "", dayId: "", opened: false } }
             ]
         }
     ]

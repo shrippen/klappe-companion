@@ -105,6 +105,16 @@ function join(date, clock) {
 }
 
 // The file name of a path.
+// True if `item` is `root` or lies below it.
+function within(item, root) {
+    for (let up = item; up; up = up.parent) {
+        if (up === root) {
+            return true
+        }
+    }
+    return false
+}
+
 function baseName(path) {
     return path.substring(path.lastIndexOf("/") + 1)
 }

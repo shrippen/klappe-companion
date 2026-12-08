@@ -282,6 +282,16 @@ ColumnLayout {
         font: KanteStyle.labelFont()
     }
 
+    // The toast lives in the window's overlay: it goes with the page it belongs to.
+    Connections {
+        target: strip.Window.window ? strip.Window.window.pageStack : null
+        function onPageRemoved(page) {
+            if (Data.within(strip, page)) {
+                undoToast.hide()
+            }
+        }
+    }
+
     // Not a child of the layout (it would manage the toast): a wrapper holds it until the toast
     // moves to the window's overlay.
     Item {
