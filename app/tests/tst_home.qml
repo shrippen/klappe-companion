@@ -176,6 +176,43 @@ TestCase {
         compare(findChild(page, "takeFields").contentY, 0)
     }
 
+    // The system's back leaves the page on Kirigami's stack. Opened again it is the kept one, not
+    // one made anew from its file (NF-08).
+    function test_the_kept_page_opens_after_the_systems_back() {
+        dayWith(takes)
+        start(resume(0))
+        const kept = win.pages.items["vfx/StartPage"]
+        for (const round of [1, 2, 3]) {
+            home.resumeDay("")
+            tryVerify(() => win.pageStack.currentItem !== home, 2000)
+            wait(700)
+            verify(win.pageStack.currentItem === kept, "round " + round)
+            compare(win.pageStack.depth, 2)
+            verify(kept.opened, "it reads its data")
+            win.pageStack.goBack()
+            tryVerify(() => win.pageStack.currentItem === home, 2000)
+            wait(700)
+        }
+    }
+
+    // The menu opens its pages from the last one on the stack: the one that back has closed.
+    function test_the_menu_opens_a_page_after_the_systems_back() {
+        dayWith(takes)
+        start(resume(0))
+        home.resumeDay("")
+        tryVerify(() => win.pageStack.currentItem !== home, 2000)
+        wait(700)
+        win.pageStack.goBack()
+        tryVerify(() => win.pageStack.currentItem === home, 2000)
+
+        win.showPage("shell/AboutPage", {})
+
+        tryVerify(() => String(win.pageStack.currentItem).startsWith("AboutPage"), 2000)
+        compare(win.pageStack.depth, 2)
+        win.pageStack.goBack()
+        tryVerify(() => win.pageStack.currentItem === home, 2000)
+    }
+
     // The kept page must not take up the field typed in before: it would scroll there.
     function test_a_note_is_in_sight_after_typing_and_back() {
         dayWith(takes)
@@ -196,7 +233,6 @@ TestCase {
             mouseClick(button("ui.home.note"))
             tryVerify(() => Capture.recording, 2000)
             wait(700)
-            // Round 1 shows a page of its own: the kept one is still on the stack after that back.
             verify(inSight(findChild(win.pageStack.currentItem, "stopButton")), "round " + round)
         }
     }
