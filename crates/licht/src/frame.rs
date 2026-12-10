@@ -8,8 +8,8 @@ const PARTS: usize = 3;
 const NEUTRAL: f64 = 128.0;
 /// A channel above this is clipped: the sensor saw more than it can tell.
 const CLIPPED: f64 = 245.0;
-/// A cell darker than this is noise.
-const DARK: f64 = 1.5;
+/// A cell darker than this is noise: it has no colour, and its light is at most this.
+pub(crate) const DARK: f64 = 1.5;
 /// How far the screen's channel is above the others for a cell to be screen: lit grey and skin
 /// are below 1.2, a green or blue cloth above 1.5, also in a bad white balance.
 const SCREEN_RATIO: f64 = 1.3;

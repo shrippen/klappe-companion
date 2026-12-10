@@ -34,6 +34,9 @@ pub(crate) struct Light {
     response: Option<Response>,
     /// The wall of the last frame: what `light_keep` keeps.
     last: Option<Wall>,
+    /// The name a document that cannot be read still has to be set aside under: until then
+    /// nothing is written over it.
+    aside: Option<String>,
 }
 
 impl Light {
@@ -48,18 +51,20 @@ impl Light {
             Err(e) => Err(e.to_string()),
         };
 
-        let book = read.unwrap_or_else(|e| {
-            eprintln!("{DOC}.yaml unreadable, set aside: {e}");
-            if let Err(e) = store.copy_to_auto(DOC, &format!("{DOC}-{now_secs}.yaml")) {
-                eprintln!("{DOC}.yaml not set aside: {e}");
+        let mut light = Self::default();
+        match read {
+            Ok(book) => light.book = book,
+            Err(e) => {
+                eprintln!("{DOC}.yaml unreadable, set aside: {e}");
+                let name = format!("{DOC}-{now_secs}.yaml");
+                if let Err(e) = store.copy_to_auto(DOC, &name) {
+                    eprintln!("{DOC}.yaml not set aside: {e}");
+                    light.aside = Some(name);
+                }
             }
-            Book::default()
-        });
-
-        Self {
-            book,
-            ..Self::default()
         }
+
+        light
     }
 
     fn camera(&self) -> Response {
@@ -73,6 +78,10 @@ impl Session {
         &mut self,
         change: impl FnOnce(&mut Book) -> Result<T, licht::LightError>,
     ) -> Result<T, ServiceError> {
+        if let Some(name) = &self.light.aside {
+            self.store().copy_to_auto(DOC, name)?;
+            self.light.aside = None;
+        }
         let mut next = self.light.book.clone();
         let out = change(&mut next)?;
         self.store().save(DOC, &next)?;
@@ -103,6 +112,10 @@ impl Session {
     /// Takes the grey card in the middle of the frame as the light on the person.
     pub fn light_card(&mut self, frame: &str) -> Result<(), ServiceError> {
         let frame: Frame = serde_json::from_str(frame)?;
+        // A wrong card would shift every later comparison.
+        if self.light.camera() == Response::Useless {
+            return Err(ServiceError::CameraUnsure);
+        }
         let level = licht::card(&frame, self.light.camera())?;
         let at = self.now().timestamp();
 

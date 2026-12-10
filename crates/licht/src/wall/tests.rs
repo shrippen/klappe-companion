@@ -301,3 +301,31 @@ fn a_camera_that_works_on_the_picture_is_refused() {
         "the same exposure twice"
     );
 }
+
+#[test]
+fn a_part_too_dark_to_measure_is_not_lost() {
+    let corner = |dark: f64| {
+        move |r: usize, c: usize| {
+            if r > 15 && c < 11 {
+                grey(dark)
+            } else {
+                green(80.0)
+            }
+        }
+    };
+    let found = wall(&frame(2000.0, corner(0.5)), Response::PLAIN).unwrap();
+    let unseen = found.unseen.unwrap();
+    assert_eq!((unseen.row, unseen.column), (2, 0));
+    assert!(near(unseen.stops, (1.5_f64 / green(80.0)[0]).log2()));
+    assert!(!found.unsure, "five stops down: not the wall");
+
+    // Grey enough to see: a thing that is not wall.
+    let seen = wall(&frame(2000.0, corner(5.0)), Response::PLAIN).unwrap();
+    assert_eq!(seen.unseen, None);
+
+    // Without a screen all counts, the dark too.
+    let grey_wall = frame(2000.0, |_, c| grey(if c < 8 { 0.0 } else { 60.0 }));
+    let grey_wall = wall(&grey_wall, Response::PLAIN).unwrap();
+    assert!(near(grey_wall.even, 0.75), "{}", grey_wall.even);
+    assert!(near(grey_wall.low, (1.5_f64 / 60.0).log2()));
+}

@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::frame::{Cell, Frame, Screen};
+use crate::frame::{Cell, Frame, Screen, DARK};
 
 /// Even is within this of the middle, in stops.
 pub const TOLERANCE: f64 = 1.0 / 3.0;
@@ -25,6 +25,9 @@ const CARD_SPREAD: f64 = 0.5;
 const THIRDS: usize = 3;
 /// Cells of a third that make it worth naming, as a share of the third.
 const SPOT_SHARE: f64 = 0.15;
+/// A part too dark to measure may be wall if it need not be darker than this, in stops; further
+/// down it is more likely the studio beside it.
+const DOUBT: f64 = -3.0;
 
 /// What a straight camera may cut off the bottom, of 255 (the Pixel 4: 2.7); a curve bends the
 /// other way or asks for more.
@@ -59,6 +62,12 @@ pub struct Wall {
     /// The darkest and brightest third that is off, if any.
     pub dark_spot: Option<Spot>,
     pub bright_spot: Option<Spot>,
+    /// The third with the most cells too dark to tell whether they are wall; `stops`: they are at
+    /// least that far down.
+    pub unseen: Option<Spot>,
+    /// The numbers may be better than the wall: the camera was not to be trusted, or an unseen
+    /// part may be wall.
+    pub unsure: bool,
 }
 
 /// One column of the waveform, in stops.
@@ -117,6 +126,7 @@ impl Response {
 
     /// The light of a cell in stops.
     fn stops(self, light: f64) -> f64 {
+        let light = light.max(DARK);
         match self {
             Response::Straight { black } => (light + black).log2(),
             Response::Bent { slope } => light.log2() / slope,
@@ -156,11 +166,11 @@ fn screen_of(cells: &[Cell]) -> Option<Screen> {
     (most as f64 >= SCREEN_SHARE * cells.len() as f64).then_some(screen)
 }
 
-/// Which cells are wall. With a screen: its cells whose neighbours are screen too, since a cell at
+/// Which cells are wall. Without a screen all are. With a screen: its cells whose neighbours are screen too, since a cell at
 /// the edge holds some of what is beside it.
 fn wall_cells(cells: &[Cell], columns: usize, screen: Option<Screen>) -> Vec<bool> {
     let Some(screen) = screen else {
-        return cells.iter().map(|c| !c.dark()).collect();
+        return vec![true; cells.len()];
     };
     let rows = cells.len() / columns;
     let is = |row: usize, column: usize| cells[row * columns + column].screen() == Some(screen);
@@ -193,6 +203,9 @@ pub fn wall(frame: &Frame, camera: Response) -> Option<Wall> {
 
     let log = |cell: &Cell| camera.stops(cell.light);
     let wall = || cells.iter().zip(&on).filter(|(_, on)| **on);
+    if wall().filter(|(c, _)| c.dark()).count() * 2 >= wall().count() {
+        return None;
+    }
     let middle = median(wall().map(|(c, _)| log(c)))?;
     let stops: Vec<Option<f64>> = cells
         .iter()
@@ -205,6 +218,9 @@ pub fn wall(frame: &Frame, camera: Response) -> Option<Wall> {
     let even = values.iter().filter(|v| v.abs() <= TOLERANCE).count() as f64 / count;
     let clipped = wall().filter(|(c, _)| c.clipped()).count() as f64 / count;
     let (dark_spot, bright_spot) = spots(&stops, columns);
+    // Without a screen they are measured, as dark as the camera can tell.
+    let unseen = screen.and_then(|_| unseen(&cells, columns, camera.stops(DARK) - middle));
+    let unsure = camera == Response::Useless || unseen.is_some_and(|s| s.stops > DOUBT);
 
     Some(Wall {
         screen,
@@ -216,6 +232,8 @@ pub fn wall(frame: &Frame, camera: Response) -> Option<Wall> {
         profile: profile(&stops, columns),
         dark_spot,
         bright_spot,
+        unseen,
+        unsure,
         stops,
         columns,
     })
@@ -242,22 +260,38 @@ fn profile(stops: &[Option<f64>], columns: usize) -> Vec<Option<Column>> {
         .collect()
 }
 
+/// The cells of each third of a picture of `count` cells, as `(row, column, indices)`.
+fn thirds(count: usize, columns: usize) -> impl Iterator<Item = (usize, usize, Vec<usize>)> {
+    let rows = count / columns;
+    let third = |i: usize, count: usize| i * THIRDS / count;
+
+    (0..THIRDS * THIRDS).map(move |place| {
+        let (row, column) = (place / THIRDS, place % THIRDS);
+        let cells = (0..count)
+            .filter(|i| third(i / columns, rows) == row && third(i % columns, columns) == column);
+
+        (row, column, cells.collect())
+    })
+}
+
+/// The third with the most cells too dark to measure, if they are more than a few.
+fn unseen(cells: &[Cell], columns: usize, stops: f64) -> Option<Spot> {
+    let dark = |at: &[usize]| at.iter().filter(|i| cells[**i].dark()).count();
+
+    thirds(cells.len(), columns)
+        .map(|(row, column, at)| (dark(&at), at.len(), Spot { row, column, stops }))
+        .filter(|(dark, all, _)| *dark as f64 >= SPOT_SHARE * *all as f64)
+        .max_by_key(|(dark, ..)| *dark)
+        .map(|(.., spot)| spot)
+}
+
 /// The darkest and the brightest third of the picture whose middle is out of `TOLERANCE`.
 fn spots(stops: &[Option<f64>], columns: usize) -> (Option<Spot>, Option<Spot>) {
-    let rows = stops.len() / columns;
-    let third = |i: usize, count: usize| i * THIRDS / count;
     let mut dark: Option<Spot> = None;
     let mut bright: Option<Spot> = None;
 
-    for place in 0..THIRDS * THIRDS {
-        let (row, column) = (place / THIRDS, place % THIRDS);
-        let here =
-            |i: usize| third(i / columns, rows) == row && third(i % columns, columns) == column;
-        let cells: Vec<&Option<f64>> = (0..stops.len())
-            .filter(|i| here(*i))
-            .map(|i| &stops[i])
-            .collect();
-        let values = sorted(cells.iter().filter_map(|v| **v));
+    for (row, column, cells) in thirds(stops.len(), columns) {
+        let values = sorted(cells.iter().filter_map(|i| stops[*i]));
         if (values.len() as f64) < SPOT_SHARE * cells.len() as f64 {
             continue;
         }

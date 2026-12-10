@@ -29,6 +29,8 @@ const SPOT_KEYS: [&str; 9] = [
 ];
 const TOO_DARK_KEY: &str = "ui.light.said.too_dark";
 const TOO_BRIGHT_KEY: &str = "ui.light.said.too_bright";
+const UNSEEN_KEY: &str = "ui.light.said.unseen";
+const UNSURE_KEY: &str = "ui.light.said.unsure";
 const CLIPPED_KEY: &str = "ui.light.said.clipped";
 const NO_SCREEN_KEY: &str = "ui.light.said.no_screen";
 const SETUP_KEY: &str = "ui.light.said.setup";
@@ -129,6 +131,8 @@ pub struct MeasurementView {
     pub key: String,
     pub key_tier: Tier,
     pub key_note: String,
+    /// Why the numbers are not to be trusted, empty when they are.
+    pub unsure_note: String,
     pub distance: String,
     pub distance_tier: Tier,
     pub checks: Vec<CheckView>,
@@ -142,6 +146,8 @@ pub(crate) fn named_keys() -> Vec<String> {
     let single = [
         TOO_DARK_KEY,
         TOO_BRIGHT_KEY,
+        UNSEEN_KEY,
+        UNSURE_KEY,
         CLIPPED_KEY,
         NO_SCREEN_KEY,
         SETUP_KEY,
@@ -167,6 +173,11 @@ fn tier(good: bool) -> Tier {
     } else {
         Tier::Check
     }
+}
+
+/// An unsure number is never called good.
+fn even_tier(even: f64, unsure: bool) -> Tier {
+    tier(even >= EVEN_GOOD && !unsure)
 }
 
 fn hundredth(value: f64) -> f64 {
@@ -253,6 +264,7 @@ impl Session {
         let mut spots: Vec<(f64, String)> = dark.into_iter().chain(bright).collect();
         spots.sort_by(|a, b| b.0.total_cmp(&a.0));
         notes.extend(spots.into_iter().map(|s| s.1));
+        notes.extend(wall.unseen.map(|s| self.spot_note(&s, UNSEEN_KEY)));
         if key.is_some() && key_tier != Tier::Good {
             notes.push(key_note);
         }
@@ -262,7 +274,7 @@ impl Session {
             columns: wall.columns,
             profile: wall.profile.clone(),
             even: Self::share_text(wall.even),
-            even_tier: tier(wall.even >= EVEN_GOOD),
+            even_tier: even_tier(wall.even, wall.unsure),
             low: self.stops_text(wall.low),
             high: self.stops_text(wall.high),
             key: key.map(|k| self.stops_text(k)).unwrap_or_default(),
@@ -307,7 +319,7 @@ impl Session {
             name: m.name.clone(),
             time_text: self.light_time(m.at.as_second()),
             even: Self::share_text(m.even),
-            tier: tier(m.even >= EVEN_GOOD),
+            tier: even_tier(m.even, m.unsure),
         };
 
         LightHome {
@@ -359,12 +371,17 @@ impl Session {
             stops: m.stops.clone(),
             columns: m.columns,
             even: Self::share_text(m.even),
-            even_tier: tier(m.even >= EVEN_GOOD),
+            even_tier: even_tier(m.even, m.unsure),
             low: self.stops_text(m.low),
             high: self.stops_text(m.high),
             key: m.key.map(|k| self.stops_text(k)).unwrap_or_default(),
             key_tier,
             key_note,
+            unsure_note: if m.unsure {
+                self.text(UNSURE_KEY).to_string()
+            } else {
+                String::new()
+            },
             distance: m
                 .distance_cm
                 .map(|cm| fill(self.text(METRES_KEY), &[&self.metres_text(cm)]))

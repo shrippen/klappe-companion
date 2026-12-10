@@ -69,6 +69,9 @@ pub struct Measurement {
     pub columns: usize,
     /// Per cell the stops from the middle, to a hundredth; null: not wall.
     pub stops: Vec<Option<f64>>,
+    /// The numbers may be better than the wall was (`Wall::unsure`).
+    #[serde(default)]
+    pub unsure: bool,
     /// The picture's file among the app's media.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub picture: Option<String>,
@@ -166,6 +169,7 @@ impl Book {
             checks: self.setup.checks.clone(),
             columns: wall.columns,
             stops: wall.stops.iter().map(|s| s.map(hundredth)).collect(),
+            unsure: wall.unsure,
             picture,
         });
     }

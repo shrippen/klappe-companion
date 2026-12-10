@@ -84,6 +84,7 @@ private:
     void start();
     void stop();
     void fail(const char *key);
+    void lose();
     void setLocked(bool locked);
     void ask(double light);
     void enter(Phase phase);
@@ -91,6 +92,10 @@ private:
     void onExposure(qint64 time, Exposure exposure);
     void join(qint64 time);
     void take(const Picture &picture, const Exposure &exposure);
+    void settle(const Exposure &exposure);
+    bool asked(const Exposure &exposure);
+    double peak() const;
+    void run(const Picture &picture, const Exposure &exposure);
     void aim(double peak);
     bool gather(const Picture &picture, const Exposure &exposure, int frames);
     QString json() const;

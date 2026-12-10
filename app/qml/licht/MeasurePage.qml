@@ -35,6 +35,8 @@ ShellPage {
     property var view: null
     // What the check of the exposure says about the camera (`Light.response`).
     property string cameraNote: ""
+    // The camera is this page's, opened by the tap that opened the page.
+    property bool holding: true
     // What a command answered, for a moment or until the next.
     property string answer: ""
     property bool answerBad: false
@@ -57,6 +59,14 @@ ShellPage {
     title: Texts.t("ui.light.measure")
     header: null
     padding: 0
+
+    // Once: the page is destroyed after it was left, and by then the camera may be another's.
+    function letGo() {
+        if (page.holding) {
+            page.holding = false
+            FixedCamera.close()
+        }
+    }
 
     function tell(text, bad) {
         page.answer = text
@@ -98,11 +108,11 @@ ShellPage {
 
         function onPageRemoved(removed) {
             if (removed === page) {
-                FixedCamera.close()
+                page.letGo()
             }
         }
     }
-    Component.onDestruction: FixedCamera.close()
+    Component.onDestruction: page.letGo()
 
     Connections {
         target: FixedCamera
@@ -311,7 +321,7 @@ ShellPage {
                             font: KanteStyle.defaultFont
                         }
                         Repeater {
-                            model: page.carding ? [] : [page.cameraNote].concat(page.view?.notes ?? []).filter(n => n !== "")
+                            model: [page.cameraNote].concat(page.carding ? [] : (page.view?.notes ?? [])).filter(n => n !== "")
 
                             Text {
                                 required property string modelData

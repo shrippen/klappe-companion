@@ -48,6 +48,9 @@ pub enum ServiceError {
     Card(#[from] CardFault),
     #[error("no light was measured yet")]
     NoLight,
+    /// The camera failed its check: no card is taken with it.
+    #[error("the camera's answer to light is not to be trusted")]
+    CameraUnsure,
     #[error("the day's ZIP or the backup is missing")]
     NotExported,
     #[error("Klappe project: {0}")]
@@ -111,6 +114,7 @@ impl ServiceError {
     fn light_key(&self) -> Option<&'static str> {
         match self {
             ServiceError::NoLight => Some("ui.error.light_none"),
+            ServiceError::CameraUnsure => Some("ui.error.camera_unsure"),
             ServiceError::Card(CardFault::Screen) => Some("ui.error.card_screen"),
             ServiceError::Card(CardFault::Range) => Some("ui.error.card_range"),
             ServiceError::Card(CardFault::Uneven) => Some("ui.error.card_uneven"),

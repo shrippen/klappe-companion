@@ -10,6 +10,7 @@
 #include <array>
 #include <cmath>
 #include <functional>
+#include <mutex>
 
 #ifdef Q_OS_ANDROID
 #include <QJniObject>
@@ -91,8 +92,12 @@ public:
         if (m_device) {
             ACameraDevice_close(m_device);
         }
-        if (m_reader) {
-            AImageReader_setImageListener(m_reader, nullptr);
+        // AImageReader_delete waits for a picture being read while holding the lock that reading
+        // needs: without this both would wait forever. Once the lock is free no picture is read,
+        // and a later one sees `m_closing`.
+        {
+            const std::lock_guard lock(m_reading);
+            m_closing = true;
         }
         if (m_request) {
             ACaptureRequest_free(m_request);
@@ -287,6 +292,10 @@ private:
 
     void onImage(AImageReader *reader)
     {
+        const std::lock_guard lock(m_reading);
+        if (m_closing) {
+            return;
+        }
         AImage *image = nullptr;
         if (AImageReader_acquireLatestImage(reader, &image) != AMEDIA_OK || !image) {
             return;
@@ -363,6 +372,9 @@ private:
         return image;
     }
 
+    // Held while a picture is read; see the destructor.
+    std::mutex m_reading;
+    bool m_closing = false;
     OnPicture m_onPicture;
     OnExposure m_onExposure;
     OnLost m_onLost;
@@ -508,11 +520,13 @@ void FixedCamera::start()
             post([this, time, picture = std::move(picture)]() mutable { onPicture(time, std::move(picture)); });
         },
         [this, post](qint64 time, Exposure exposure) { post([this, time, exposure] { onExposure(time, exposure); }); },
-        [this, post] { post([this] { fail(kKeyFailed); }); });
+        [this, post] { post([this] { lose(); }); });
     if (key) {
         fail(key);
         return;
     }
+    m_error.clear();
+    Q_EMIT errorChanged();
     keepScreenOn(true);
     relock();
 #endif
@@ -542,6 +556,15 @@ void FixedCamera::fail(const char *key)
     // open() works again: the person may have allowed the camera meanwhile.
     m_wanted = false;
     m_error = QLatin1String(key);
+    Q_EMIT errorChanged();
+}
+
+// Another app took the camera, which Android may say before it says that this one is out of sight:
+// it starts again when the app is back.
+void FixedCamera::lose()
+{
+    stop();
+    m_error = QLatin1String(kKeyFailed);
     Q_EMIT errorChanged();
 }
 
@@ -632,37 +655,21 @@ void FixedCamera::join(qint64 time)
 void FixedCamera::take(const Picture &picture, const Exposure &exposure)
 {
     ++m_frames;
-    if (m_phase == Phase::Settle) {
-        if (m_frames < kSettleFrames || (!exposure.settled && m_frames < kSettleMax)) {
-            return;
-        }
-        ask(exposure.light());
-        enter(Phase::Aim);
+    if (m_phase == Phase::Off) {
         return;
     }
-
-    // Pictures on their way when the exposure changed, or a sensor that does not obey.
-    if (m_phase == Phase::Off || exposure.light() <= 0 || std::abs(stops(exposure.light(), m_asked)) > kSameLight) {
-        if (m_frames > kMissedMax && m_phase != Phase::Off && m_count == 0) {
-            fail(kKeyFixed);
-        }
+    if (m_phase == Phase::Settle) {
+        settle(exposure);
+        return;
+    }
+    if (!asked(exposure)) {
         return;
     }
 
     switch (m_phase) {
     case Phase::Aim:
         if (gather(picture, exposure, kAimFrames)) {
-            std::vector<double> lights;
-            for (size_t i = 0; i < m_sum.size(); i += kParts) {
-                // The brightest channel clips first, on a green wall long before the sum does.
-                const double y = m_sum[i] / m_count;
-                const double cb = m_sum[i + 1] / m_count - 128;
-                const double cr = m_sum[i + 2] / m_count - 128;
-                lights.push_back(std::max({y + 1.402 * cr, y - 0.344136 * cb - 0.714136 * cr, y + 1.772 * cb}));
-            }
-            const auto at = lights.begin() + qsizetype(double(lights.size() - 1) * kPeakPart);
-            std::nth_element(lights.begin(), at, lights.end());
-            aim(*at);
+            aim(peak());
         }
         return;
     case Phase::Full:
@@ -681,18 +688,60 @@ void FixedCamera::take(const Picture &picture, const Exposure &exposure)
             setLocked(true);
         }
         return;
-    case Phase::Run:
-        gather(picture, exposure, 0);
-        if (QDateTime::currentMSecsSinceEpoch() - m_since >= kFrameMs) {
-            const QString text = json();
-            enter(Phase::Run);
-            Q_EMIT frame(text);
-        }
-        return;
-    case Phase::Off:
-    case Phase::Settle:
+    default:
+        run(picture, exposure);
+    }
+}
+
+// Waits for the automatic exposure and starts from what it found.
+void FixedCamera::settle(const Exposure &exposure)
+{
+    if (m_frames < kSettleFrames || (!exposure.settled && m_frames < kSettleMax)) {
         return;
     }
+    ask(exposure.light());
+    enter(Phase::Aim);
+}
+
+// False for a picture on its way when the exposure changed; a sensor that never obeys is an error.
+bool FixedCamera::asked(const Exposure &exposure)
+{
+    if (exposure.light() > 0 && std::abs(stops(exposure.light(), m_asked)) <= kSameLight) {
+        return true;
+    }
+    if (m_frames > kMissedMax && m_count == 0) {
+        fail(kKeyFixed);
+    }
+    return false;
+}
+
+// How bright the bright part of the gathered picture is: the brightest channel of each cell, which
+// clips first, on a green wall long before the sum does.
+double FixedCamera::peak() const
+{
+    std::vector<double> lights;
+    for (size_t i = 0; i < m_sum.size(); i += kParts) {
+        const double y = m_sum[i] / m_count;
+        const double cb = m_sum[i + 1] / m_count - 128;
+        const double cr = m_sum[i + 2] / m_count - 128;
+        lights.push_back(std::max({y + 1.402 * cr, y - 0.344136 * cb - 0.714136 * cr, y + 1.772 * cb}));
+    }
+    const auto at = lights.begin() + qsizetype(double(lights.size() - 1) * kPeakPart);
+    std::nth_element(lights.begin(), at, lights.end());
+
+    return *at;
+}
+
+// Sends the mean of the last pictures.
+void FixedCamera::run(const Picture &picture, const Exposure &exposure)
+{
+    gather(picture, exposure, 0);
+    if (QDateTime::currentMSecsSinceEpoch() - m_since < kFrameMs) {
+        return;
+    }
+    const QString text = json();
+    enter(Phase::Run);
+    Q_EMIT frame(text);
 }
 
 // `peak`: how bright the bright part of the picture is at the exposure asked for.

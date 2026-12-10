@@ -246,3 +246,85 @@ fn an_unreadable_book_is_set_aside() {
         assert_eq!(std::fs::read_to_string(&auto[0]).unwrap(), text);
     }
 }
+
+/// A wall reading `wall`, its corner bottom left so dark that the camera cuts it to nothing.
+fn dark_corner(wall: f64) -> String {
+    frame(2000.0, |r, c| {
+        if r > 15 && c < 11 {
+            grey(0.0)
+        } else {
+            green(wall)
+        }
+    })
+}
+
+/// A camera that cuts 2.7 off the bottom, as the Pixel 4.
+fn check_pixel(session: &mut Session) {
+    let full = frame(2000.0, |_, _| green(60.0 - 2.7));
+    let half = frame(1000.0, |_, _| green(30.0 - 2.7));
+    assert!(session.light_response(&full, &half).unwrap().usable);
+}
+
+#[test]
+fn a_corner_too_dark_to_see_is_no_even_wall() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    check_pixel(&mut session);
+
+    // 2.2 stops down at least: it may well be wall.
+    let view = session.light_frame(&dark_corner(16.0)).unwrap().unwrap();
+    assert_eq!(
+        view.notes,
+        ["Unten links: nichts messbar, mindestens 2,2 Blenden dunkler. Ist das Wand?"]
+    );
+    assert_eq!(view.even_tier, Tier::Check);
+    let id = session.light_keep("").unwrap();
+    let kept = session.light_measurement(id).unwrap();
+    assert_eq!(kept.even_tier, Tier::Check, "also once it is kept");
+    assert_eq!(session.light_home().items[0].tier, Tier::Check);
+
+    // Four stops down beside a well lit wall: the studio, more likely; it is named all the same.
+    let view = session.light_frame(&dark_corner(60.0)).unwrap().unwrap();
+    assert_eq!(view.notes.len(), 1, "{:?}", view.notes);
+    assert_eq!(view.even_tier, Tier::Good);
+}
+
+#[test]
+fn a_camera_that_cannot_be_trusted_takes_no_card() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let same = frame(1000.0, |_, _| green(59.0));
+    assert!(!session.light_response(&even_wall(), &same).unwrap().usable);
+
+    let card = session.light_card(&frame(1000.0, |_, _| grey(60.0)));
+    assert_eq!(card.unwrap_err().key(), "ui.error.camera_unsure");
+    assert_eq!(session.light_home().card, "");
+
+    // A measurement is kept, but never as a good one.
+    let view = session.light_frame(&even_wall()).unwrap().unwrap();
+    assert_eq!(view.even_tier, Tier::Check);
+    let id = session.light_keep("").unwrap();
+    let kept = session.light_measurement(id).unwrap();
+    assert_eq!(kept.even_tier, Tier::Check);
+}
+
+#[test]
+fn an_unreadable_book_that_cannot_be_set_aside_is_not_written_over() {
+    let dir = TempDir::new().unwrap();
+    let data = dir.path().join("data");
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(data.join("licht.yaml"), "{{").unwrap();
+    // A file in the place of the folder: no copy can be made.
+    std::fs::write(data.join("auto"), "").unwrap();
+
+    let mut session = open_bare(dir.path(), NOW);
+    assert!(session.toggle_light_check("floor").is_err());
+    assert_eq!(
+        std::fs::read_to_string(data.join("licht.yaml")).unwrap(),
+        "{{"
+    );
+
+    std::fs::remove_file(data.join("auto")).unwrap();
+    session.toggle_light_check("floor").unwrap();
+    assert_eq!(std::fs::read_dir(data.join("auto")).unwrap().count(), 1);
+}

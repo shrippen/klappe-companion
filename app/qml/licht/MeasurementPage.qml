@@ -16,7 +16,7 @@ ShellPage {
 
     function blank() {
         return { name: "", time_text: "", stops: Stops.blank(), columns: Stops.COLUMNS, even: "", even_tier: "good",
-            low: "", high: "", key: "", key_tier: "good", key_note: "", distance: "", distance_tier: "good", checks: [] }
+            low: "", high: "", key: "", key_tier: "good", key_note: "", unsure_note: "", distance: "", distance_tier: "good", checks: [] }
     }
 
     folder: "licht/"
@@ -100,6 +100,14 @@ ShellPage {
                 WallValues {
                     Layout.fillWidth: true
                     view: page.view
+                }
+                Text {
+                    visible: page.view.unsure_note !== ""
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: "! " + page.view.unsure_note
+                    color: KanteStyle.warningColor
+                    font: KanteStyle.defaultFont
                 }
                 Text {
                     visible: page.view.key_note !== ""

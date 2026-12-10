@@ -171,6 +171,21 @@ TestCase {
         tryVerify(() => FixedCamera.calls.includes("close"), 2000)
     }
 
+    // The page left is destroyed later: it must not close the camera its successor opened.
+    function test_reopened_at_once_the_camera_stays_open() {
+        for (const pause of [0, 50, 300]) {
+            FixedCamera.calls = []
+            openMeter()
+            win.pageStack.pop()
+            wait(pause)
+            win.pageStack.currentItem.measure()
+            wait(1000)
+            compare(FixedCamera.calls.join(), "open,close,open", "after " + pause + " ms")
+            win.pageStack.pop(win.pageStack.get(0))
+            wait(800)
+        }
+    }
+
     function test_the_distance_is_kept_once_typed() {
         openHome()
         const field = find("distanceField")
@@ -185,7 +200,7 @@ TestCase {
     function test_a_kept_measurement_opens_and_goes() {
         Light.homeJson = home({ items: [{ id: "m1", name: "Setup 1", time_text: "14:20", even: "84 %", tier: "check" }] })
         const view = JSON.parse(measured([]))
-        Light.measurements = { m1: JSON.stringify(Object.assign(view, { id: "m1", name: "Setup 1", time_text: "14:20", key_note: "",
+        Light.measurements = { m1: JSON.stringify(Object.assign(view, { id: "m1", name: "Setup 1", time_text: "14:20", key_note: "", unsure_note: "",
             distance: "2,4 m", distance_tier: "good", checks: [], picture: null })) }
         openHome()
         find("lightItem").clicked()
