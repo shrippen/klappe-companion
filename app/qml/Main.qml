@@ -144,14 +144,18 @@ Kirigami.ApplicationWindow {
     pageStack.initialPage: ProjectsPage { id: homePage }
     pageStack.onPageRemoved: page => root.pages.release(page)
     // The system's back only steps to the page before: the one it closed stays on the stack, out of
-    // sight, and a note went on recording there. It goes as with "‹". Side by side (a wide window)
-    // the page after the current one is still in sight and stays.
+    // sight, and a note went on recording there. It goes as with "‹". In a wide window
+    // pages stand side by side: those that fit whole after the current one are in sight and stay,
+    // until the window gets narrow (the phone turned upright).
     pageStack.onCurrentIndexChanged: Qt.callLater(root.dropClosed)
+    pageStack.onWidthChanged: Qt.callLater(root.dropClosed)
 
     function dropClosed() {
         const stack = root.pageStack
-        if (!stack.wideMode && stack.currentIndex < stack.depth - 1) {
-            stack.pop(stack.currentItem)
+        const columns = Math.max(1, Math.floor(stack.width / stack.defaultColumnWidth))
+        const inSight = stack.currentIndex + columns
+        if (inSight < stack.depth) {
+            stack.pop(stack.get(inSight - 1))
         }
     }
     // The heavy pages, made once in the idle time after the start (NF-08).

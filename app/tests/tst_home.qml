@@ -176,8 +176,8 @@ TestCase {
         compare(findChild(page, "takeFields").contentY, 0)
     }
 
-    // The system's back leaves the page on Kirigami's stack. Opened again it is the kept one, not
-    // one made anew from its file (NF-08).
+    // Opened again after the system's back it is the kept page, not one made anew from its file
+    // (NF-08).
     function test_the_kept_page_opens_after_the_systems_back() {
         dayWith(takes)
         start(resume(0))
@@ -225,6 +225,49 @@ TestCase {
 
         tryVerify(() => !Capture.recording, 2000, "nothing records unseen")
         compare(win.pageStack.depth, 1)
+    }
+
+    // Held wide, two pages stand side by side: a page still in sight stays, its note runs on.
+    // Turned upright only the page before is left in sight, so the note's page goes.
+    function test_a_note_out_of_sight_ends_when_turned_upright() {
+        dayWith(takes)
+        start(resume(0))
+        win.width = 830
+        mouseClick(button("ui.home.note"))
+        tryVerify(() => Capture.recording, 2000)
+        wait(700)
+        verify(win.pageStack.wideMode)
+
+        win.pageStack.goBack()
+        wait(700)
+        verify(Capture.recording, "still in sight")
+        compare(win.pageStack.depth, 2)
+
+        win.width = 420
+
+        tryVerify(() => !Capture.recording, 2000, "nothing records unseen")
+        compare(win.pageStack.depth, 1)
+    }
+
+    // Three pages, two fit: the third is only a strip after the second back.
+    function test_a_note_pushed_out_of_a_wide_window_ends() {
+        dayWith(takes)
+        start(resume(0))
+        win.width = 830
+        win.showPage("vfx/ProjectPage", { projectId: "p1" })
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        wait(700)
+        win.showPage("vfx/StartPage", { projectId: "p1", dayId: "d1", wish: "voice" })
+        tryVerify(() => Capture.recording, 2000)
+        wait(700)
+
+        win.pageStack.goBack()
+        wait(700)
+        verify(Capture.recording, "still in sight")
+        win.pageStack.goBack()
+
+        tryVerify(() => !Capture.recording, 2000, "nothing records unseen")
+        compare(win.pageStack.depth, 2)
     }
 
     function test_photo_again_after_the_systems_back_has_its_camera() {
