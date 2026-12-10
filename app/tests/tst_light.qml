@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import Companion.Bridge
 import Companion.Platform
+import Kante
 
 // The light module: opened without a project, the meter from the first frame to the kept
 // measurement, the grey card, and what it says when something fails.
@@ -151,6 +152,17 @@ TestCase {
         verify(!find("keepButton").enabled)
         FixedCamera.error = "ui.error.camera_fixed"
         compare(find("meterNote").text, Texts.t("ui.error.camera_fixed"))
+    }
+
+    // On the Pixel 4 "Graukarte" and "Neu einstellen" were cut side by side: in its larger type the
+    // longer one takes 160 units.
+    function test_the_buttons_have_room_for_their_words() {
+        win.width = 392
+        win.height = 829
+        openMeter()
+        for (const name of ["cardButton", "relockButton", "keepButton"]) {
+            verify(find(name).width >= KanteStyle.unit(160), name + ": " + find(name).width)
+        }
     }
 
     function test_leaving_closes_the_camera() {

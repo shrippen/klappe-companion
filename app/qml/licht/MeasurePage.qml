@@ -326,30 +326,23 @@ ShellPage {
                         }
                     }
                 }
-                RowLayout {
+                KanteButton {
+                    objectName: "cardButton"
                     Layout.fillWidth: true
-                    spacing: KanteStyle.unit(8)
-
-                    KanteButton {
-                        objectName: "cardButton"
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        Layout.preferredHeight: KanteStyle.unit(48)
-                        text: page.carding ? Texts.t("ui.cancel") : Texts.t("ui.light.card")
-                        onClicked: {
-                            page.answer = ""
-                            page.carding = !page.carding
-                        }
+                    Layout.preferredHeight: KanteStyle.unit(48)
+                    text: page.carding ? Texts.t("ui.cancel") : Texts.t("ui.light.card")
+                    onClicked: {
+                        page.answer = ""
+                        page.carding = !page.carding
                     }
-                    KanteButton {
-                        objectName: "relockButton"
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        Layout.preferredHeight: KanteStyle.unit(48)
-                        enabled: FixedCamera.locked
-                        text: Texts.t("ui.light.relock")
-                        onClicked: page.relock()
-                    }
+                }
+                KanteButton {
+                    objectName: "relockButton"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: KanteStyle.unit(48)
+                    enabled: FixedCamera.locked
+                    text: Texts.t("ui.light.relock")
+                    onClicked: page.relock()
                 }
                 KanteButton {
                     objectName: "keepButton"

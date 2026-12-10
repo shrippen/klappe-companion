@@ -5,7 +5,7 @@
 // Good within a third of a stop, far off from one stop on.
 var TOLERANCE = 1 / 3
 var LIMIT = 1
-var SCALE = ["< −1", "−1 … −⅓", "±⅓", "+⅓ … +1", "> +1"]
+var SCALE = ["< −1", "−1 … −1/3", "±1/3", "+1/3 … +1", "> +1"]
 // The camera's grid: a kept page makes its cells before the first measurement.
 var COLUMNS = 32
 var ROWS = 24
