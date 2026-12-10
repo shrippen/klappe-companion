@@ -49,7 +49,7 @@ TestCase {
     function cleanup() {
         Shell.homeProjects = []
         // PageCache has finished its async preload; torn down earlier it calls into a dead window.
-        tryVerify(() => win.pages.items["vfx/FieldPage"] !== undefined && !win.pages.cool.running, 15000)
+        tryVerify(() => win.pages.settled, 15000)
     }
 
     // The first item below `item` with `name` as object name, or null.

@@ -16,7 +16,7 @@ TestCase {
     // Items made at the first push of a page built from file, counted on 08.12.2026, plus about
     // 10 %: Day 99, Close 248, TakeList 47, FilterList 58, ProjectSettings 207, Settings 307,
     // Trash 45, Account 284, Camera 49 (against the double of Capture), Filter 80, LensList 58,
-    // Lens 119, Folder 51, About 49. A new page over the bound makes the push slow: build less
+    // Lens 119, Folder 51, About 49; Measure 154 on 11.12.2026. A new page over the bound makes the push slow: build less
     // up front or keep the page.
     readonly property var bounds: ({
         "vfx/DayPage": { bound: 110, props: "start" },
@@ -32,7 +32,8 @@ TestCase {
         "vfx/LensListPage": { bound: 64, props: "" },
         "vfx/LensPage": { bound: 131, props: "lens" },
         "shell/FolderPage": { bound: 56, props: "" },
-        "shell/AboutPage": { bound: 54, props: "" }
+        "shell/AboutPage": { bound: 54, props: "" },
+        "licht/MeasurePage": { bound: 170, props: "" }
     })
 
     property var win: null
@@ -45,7 +46,7 @@ TestCase {
         win.show()
         tryVerify(() => win.visible, 2000)
         // PageCache has finished its async preload; torn down earlier it calls into a dead window.
-        tryVerify(() => win.pages.items["vfx/FieldPage"] !== undefined && !win.pages.cool.running, 15000)
+        tryVerify(() => win.pages.settled, 15000)
     }
 
     function isPopup(object) {
@@ -89,8 +90,12 @@ TestCase {
                     rows.push([name, props])
                 }
             }
-            add(module.projectPage, { projectId: "p1" })
-            add(module.dayPage, { projectId: "p1", dayId: "day-1" })
+            if (module.homePage) {
+                add(module.homePage, {})
+            } else {
+                add(module.projectPage, { projectId: "p1" })
+                add(module.dayPage, { projectId: "p1", dayId: "day-1" })
+            }
             for (const spec of module.preload) {
                 add(spec.name, spec.props)
             }

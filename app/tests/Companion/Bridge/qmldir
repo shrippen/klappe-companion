@@ -3,3 +3,4 @@ singleton Shell 1.0 Shell.qml
 singleton Vfx 1.0 Vfx.qml
 singleton Texts 1.0 Texts.qml
 singleton AppInfo 1.0 AppInfo.qml
+singleton Light 1.0 Light.qml

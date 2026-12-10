@@ -63,7 +63,7 @@ TestCase {
 
     function cleanup() {
         // PageCache has finished its async preload; torn down earlier it calls into a dead window.
-        tryVerify(() => win.pages.items["vfx/FieldPage"] !== undefined && !win.pages.cool.running, 15000)
+        tryVerify(() => win.pages.settled, 15000)
         Vfx.dayListJson = "[]"
         Vfx.dayViewsById = ({})
         Vfx.takeViewJson = "null"
@@ -116,7 +116,7 @@ TestCase {
     // sheet and takes no focus from the page in view.
     function test_the_kept_page_is_warm_but_inert() {
         win.requestActivate()
-        tryVerify(() => win.pages.items["vfx/FieldPage"] !== undefined && !win.pages.cool.running, 15000)
+        tryVerify(() => win.pages.settled, 15000)
         const kept = win.pages.items["vfx/StartPage"]
         tryVerify(() => firstCell(kept) !== null, 5000, "cells are built")
         compare(kept.shownDay, "day-2")

@@ -34,8 +34,13 @@ QtObject {
     // Hides the pool again once the warm pages have been drawn.
     readonly property Timer cool: Timer {
         interval: 800
-        onTriggered: cache.pool.visible = false
+        onTriggered: {
+            cache.pool.visible = false
+            cache.settled = true
+        }
     }
+    // Every page of the start is kept and warm.
+    property bool settled: false
 
     // A popped page stays in Kirigami's column, shown off to the side; pushed again from there
     // its first frame took 200 ms on the Pixel 4 (the same page from the hidden pool: 50 ms).

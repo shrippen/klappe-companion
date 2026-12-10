@@ -41,7 +41,7 @@ TestCase {
         // PageCache has finished its async preload; torn down earlier it calls into a dead window.
         // The last page made starts `cool` at once, so "made and cooled" is the end, also on a
         // busy machine where the short `cool.running` could be missed.
-        tryVerify(() => win.pages.items["vfx/FieldPage"] !== undefined && !win.pages.cool.running, 15000)
+        tryVerify(() => win.pages.settled, 15000)
     }
 
     function openPage() {

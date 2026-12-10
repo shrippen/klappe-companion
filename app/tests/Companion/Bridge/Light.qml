@@ -1,0 +1,43 @@
+pragma Singleton
+import QtQuick
+
+// Test double of the bridge's `Light` (QML tests): views are JSON strings the tests set, commands
+// are noted in `calls` and succeed unless `failKey` is set.
+QtObject {
+    id: light
+
+    property string error: ""
+    property string detail: ""
+    signal failed(string key)
+    signal changed()
+    signal removed(string projectId, string kind, string key, string kindText)
+
+    property string homeJson: JSON.stringify({ distance: "", distance_note: "", card: "", checks: [], done: 0, items: [] })
+    property string measureJson: "null"
+    property string responseJson: JSON.stringify({ usable: true, note: "" })
+    property var measurements: ({})
+    property string failKey: ""
+    property var calls: []
+
+    function run(call) {
+        light.calls = light.calls.concat([call])
+        if (light.failKey !== "") {
+            light.failed(light.failKey)
+            return false
+        }
+        light.changed()
+        return true
+    }
+
+    function response(full, half) { return light.responseJson }
+    function measure(frame) { return light.measureJson }
+    function takeCard(frame) { return light.run("card:" + frame) }
+    function keep(file) { return light.run("keep:" + file) ? "m1" : "" }
+    function setDistance(metres) { return light.run("distance:" + metres) }
+    function toggleCheck(check) { return light.run("check:" + check) }
+    function nextSetup() { return light.run("next") }
+    function rename(id, name) { return light.run("rename:" + id + ":" + name) }
+    function remove(id) { return light.run("remove:" + id) }
+    function homeView() { return light.homeJson }
+    function measurementView(id) { return light.measurements[id] ?? "" }
+}

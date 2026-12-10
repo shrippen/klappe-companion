@@ -24,6 +24,9 @@ Kirigami.Page {
     // Empty until the page has a window.
     readonly property var module: home.Window.window ? home.Window.window.modules[0] : ({ title: "", projectPage: "", dayPage: "" })
 
+    // The modules that need no project: a tile each, also before the first project.
+    readonly property var tools: (home.Window.window?.modules ?? []).filter(m => m.homePage)
+
     function refresh() {
         home.view = Data.parse(Shell.homeView()) ?? { resume: null, projects: [], unreadable: [] }
         home.offers = Data.parse(Shell.joinOffers()) ?? []
@@ -79,6 +82,26 @@ Kirigami.Page {
         label: Texts.t("ui.project.name")
         add: name => Shell.addProject(name)
         onDone: id => home.openProject(id)
+    }
+
+    component ToolTiles: KanteBento {
+        id: tiles
+
+        minCellHeight: KanteStyle.unit(72)
+
+        Repeater {
+            model: home.tools
+
+            KanteBentoTile {
+                required property var modelData
+
+                objectName: "toolTile"
+                key: modelData.id
+                columnSpan: 2
+                text: Texts.t(modelData.title)
+                onClicked: home.Window.window.showModule(modelData)
+            }
+        }
     }
 
     // An action of the module's entry, null for none.
@@ -169,6 +192,11 @@ Kirigami.Page {
             }
         }
 
+        ToolTiles {
+            visible: home.empty
+            Layout.fillWidth: true
+            Layout.margins: KanteStyle.unit(16)
+        }
         KanteEmptyState {
             visible: home.empty
             Layout.fillWidth: true
@@ -223,6 +251,8 @@ Kirigami.Page {
                         onClicked: home.resumeDay("")
                     }
                 }
+
+                ToolTiles { Layout.fillWidth: true }
 
                 KanteSectionLabel {
                     Layout.fillWidth: true
