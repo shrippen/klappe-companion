@@ -176,8 +176,8 @@ TestCase {
         compare(findChild(page, "takeFields").contentY, 0)
     }
 
-    // The system's back leaves the page on Kirigami's stack. Opened again it is the kept one, not
-    // one made anew from its file (NF-08).
+    // Opened again after the system's back it is the kept page, not one made anew from its file
+    // (NF-08).
     function test_the_kept_page_opens_after_the_systems_back() {
         dayWith(takes)
         start(resume(0))
@@ -210,6 +210,97 @@ TestCase {
         tryVerify(() => String(win.pageStack.currentItem).startsWith("AboutPage"), 2000)
         compare(win.pageStack.depth, 2)
         win.pageStack.goBack()
+        tryVerify(() => win.pageStack.currentItem === home, 2000)
+    }
+
+    // The system's back closes a page as "‹" does: what the page ends or frees, ends then.
+    function test_the_systems_back_ends_a_running_note() {
+        dayWith(takes)
+        start(resume(0))
+        mouseClick(button("ui.home.note"))
+        tryVerify(() => Capture.recording, 2000)
+        wait(700)
+
+        win.pageStack.goBack()
+
+        tryVerify(() => !Capture.recording, 2000, "nothing records unseen")
+        compare(win.pageStack.depth, 1)
+    }
+
+    // In a wide window (desktop, tablet) two pages stand side by side: the note's page stays, its
+    // note runs on. Made narrow the window shows only the page before, so the note's page goes.
+    function test_a_note_ends_when_the_window_gets_narrow() {
+        dayWith(takes)
+        start(resume(0))
+        win.width = 830
+        mouseClick(button("ui.home.note"))
+        tryVerify(() => Capture.recording, 2000)
+        wait(700)
+        verify(win.pageStack.wideMode)
+
+        win.pageStack.goBack()
+        wait(700)
+        verify(Capture.recording, "still in sight")
+        compare(win.pageStack.depth, 2)
+
+        win.width = 420
+
+        tryVerify(() => !Capture.recording, 2000, "nothing records unseen")
+        compare(win.pageStack.depth, 1)
+    }
+
+    // Three pages, two fit: the third is only a strip after the second back.
+    function test_a_note_pushed_out_of_a_wide_window_ends() {
+        dayWith(takes)
+        start(resume(0))
+        win.width = 830
+        win.showPage("vfx/ProjectPage", { projectId: "p1" })
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        wait(700)
+        win.showPage("vfx/StartPage", { projectId: "p1", dayId: "d1", wish: "voice" })
+        tryVerify(() => Capture.recording, 2000)
+        wait(700)
+
+        win.pageStack.goBack()
+        wait(700)
+        verify(Capture.recording, "the window has a column for it")
+        win.pageStack.goBack()
+
+        tryVerify(() => !Capture.recording, 2000, "nothing records unseen")
+        compare(win.pageStack.depth, 2)
+    }
+
+    function test_photo_again_after_the_systems_back_has_its_camera() {
+        dayWith(takes)
+        start(resume(0))
+        mouseClick(button("ui.media.photo"))
+        tryCompare(win.pageStack, "depth", 3, 2000)
+        wait(700)
+        win.pageStack.goBack()
+        tryVerify(() => Capture.calls.includes("closeCamera"), 2000, "the camera is freed")
+        wait(700)
+        Capture.calls = []
+
+        findChild(win.pageStack.currentItem, "mediaStrip").takePhoto()
+
+        wait(700)
+        compare(Capture.calls, ["openCamera:vfx:t2"], "the camera stays open")
+    }
+
+    function test_the_back_button_works_after_the_systems_back() {
+        dayWith(takes)
+        start(resume(0))
+        win.showPage("vfx/ProjectPage", { projectId: "p1" })
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        win.showPage("shell/AboutPage", {})
+        tryCompare(win.pageStack, "depth", 3, 2000)
+        wait(700)
+        win.pageStack.goBack()
+        wait(700)
+
+        // As the "‹" of the page's head.
+        win.pageStack.pop()
+
         tryVerify(() => win.pageStack.currentItem === home, 2000)
     }
 

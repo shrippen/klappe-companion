@@ -176,8 +176,9 @@ QtObject {
         if (!(what in cache.timing.pending)) {
             cache.timing.begin(what)
         }
-        // The system's back leaves the page it closed on the stack, after the current one. Off with
-        // it, as the push would do anyway: else a kept page counts as in use and is made anew.
+        // A page after the current one (side by side in a wide window, or just closed by the
+        // system's back) goes first, as the push would do anyway: else a kept page counts as in
+        // use and is made anew.
         const stack = from.Kirigami.PageStack.pageStack
         if (stack.currentIndex < stack.depth - 1) {
             stack.pop(stack.currentItem)
