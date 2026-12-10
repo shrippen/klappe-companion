@@ -143,6 +143,17 @@ Kirigami.ApplicationWindow {
     // The projects, made in place (a page pushed by url is made without a parent).
     pageStack.initialPage: ProjectsPage { id: homePage }
     pageStack.onPageRemoved: page => root.pages.release(page)
+    // The system's back only steps to the page before: the one it closed stays on the stack, out of
+    // sight, and a note went on recording there. It goes as with "‹". Side by side (a wide window)
+    // the page after the current one is still in sight and stays.
+    pageStack.onCurrentIndexChanged: Qt.callLater(root.dropClosed)
+
+    function dropClosed() {
+        const stack = root.pageStack
+        if (!stack.wideMode && stack.currentIndex < stack.depth - 1) {
+            stack.pop(stack.currentItem)
+        }
+    }
     // The heavy pages, made once in the idle time after the start (NF-08).
     readonly property PageCache pages: PageCache { pool: pool; timing: root.timing }
     // NF-08: what a tap costs, in the log (Timing.qml); the start from main.cpp's first line.

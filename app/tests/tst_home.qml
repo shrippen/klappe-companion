@@ -213,6 +213,54 @@ TestCase {
         tryVerify(() => win.pageStack.currentItem === home, 2000)
     }
 
+    // The system's back closes a page as "‹" does: what the page ends or frees, ends then.
+    function test_the_systems_back_ends_a_running_note() {
+        dayWith(takes)
+        start(resume(0))
+        mouseClick(button("ui.home.note"))
+        tryVerify(() => Capture.recording, 2000)
+        wait(700)
+
+        win.pageStack.goBack()
+
+        tryVerify(() => !Capture.recording, 2000, "nothing records unseen")
+        compare(win.pageStack.depth, 1)
+    }
+
+    function test_photo_again_after_the_systems_back_has_its_camera() {
+        dayWith(takes)
+        start(resume(0))
+        mouseClick(button("ui.media.photo"))
+        tryCompare(win.pageStack, "depth", 3, 2000)
+        wait(700)
+        win.pageStack.goBack()
+        tryVerify(() => Capture.calls.includes("closeCamera"), 2000, "the camera is freed")
+        wait(700)
+        Capture.calls = []
+
+        findChild(win.pageStack.currentItem, "mediaStrip").takePhoto()
+
+        wait(700)
+        compare(Capture.calls, ["openCamera:vfx:t2"], "the camera stays open")
+    }
+
+    function test_the_back_button_works_after_the_systems_back() {
+        dayWith(takes)
+        start(resume(0))
+        win.showPage("vfx/ProjectPage", { projectId: "p1" })
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        win.showPage("shell/AboutPage", {})
+        tryCompare(win.pageStack, "depth", 3, 2000)
+        wait(700)
+        win.pageStack.goBack()
+        wait(700)
+
+        // As the "‹" of the page's head.
+        win.pageStack.pop()
+
+        tryVerify(() => win.pageStack.currentItem === home, 2000)
+    }
+
     // The kept page must not take up the field typed in before: it would scroll there.
     function test_a_note_is_in_sight_after_typing_and_back() {
         dayWith(takes)
