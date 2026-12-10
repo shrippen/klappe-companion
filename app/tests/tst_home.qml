@@ -160,6 +160,41 @@ TestCase {
         compare(findChild(page, "takeFields").contentY, 0)
     }
 
+    // Typing in a field ends the stay at the end: the field must not leave when the note comes in.
+    function test_a_field_typed_in_stays_in_sight() {
+        dayWith(takes)
+        longTake()
+        start(resume(0))
+        mouseClick(button("ui.home.note"))
+        tryVerify(() => Capture.recording, 2000)
+        wait(700)
+        const page = win.pages.items["vfx/StartPage"]
+        const list = findChild(page, "takeFields")
+        const inputs = []
+        const walk = item => {
+            for (const child of item.children) {
+                if (child.cursorPosition !== undefined && inSight(child)) {
+                    inputs.push(child)
+                }
+                walk(child)
+            }
+        }
+        walk(list.contentItem)
+        verify(inputs.length > 0)
+        inputs[0].forceActiveFocus()
+        wait(50)
+        const before = list.contentY
+
+        const view = JSON.parse(Vfx.takeViewJson)
+        view.media = Array.from({ length: 8 }, (_, i) => ({ id: "m" + i, kind: "voice", file: "/m", time_text: "10:0" + i }))
+        Vfx.takeViewJson = JSON.stringify(view)
+        Vfx.changed()
+        wait(300)
+
+        verify(list.contentHeight - list.height > before + 1, "the content has grown")
+        compare(list.contentY, before)
+    }
+
     function test_a_refused_note_tells_why_in_sight() {
         dayWith(takes)
         longTake()

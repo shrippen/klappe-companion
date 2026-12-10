@@ -420,7 +420,7 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             flickableDirection: Flickable.VerticalFlick
 
-            // Kept at the end while the content grows (a message), until the person scrolls.
+            // Kept at the end while the content grows (a message), until the person scrolls or types.
             property bool atEnd: false
 
             function follow() {
@@ -431,6 +431,14 @@ Item {
             onContentHeightChanged: Qt.callLater(fieldsView.follow)
             onHeightChanged: Qt.callLater(fieldsView.follow)
             onMovementStarted: fieldsView.atEnd = false
+            Connections {
+                target: keyboard
+                function onFocusItemChanged() {
+                    if (keyboard.focusItem?.cursorPosition !== undefined) {
+                        fieldsView.atEnd = false
+                    }
+                }
+            }
 
             ColumnLayout {
                 id: body
