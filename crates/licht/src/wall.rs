@@ -26,8 +26,9 @@ const THIRDS: usize = 3;
 /// Cells of a third that make it worth naming, as a share of the third.
 const SPOT_SHARE: f64 = 0.15;
 /// A part too dark to measure may be wall if it need not be darker than this, in stops; further
-/// down it is more likely the studio beside it.
-const DOUBT: f64 = -3.0;
+/// down it is more likely the studio beside it. An even blue wall reads 2.5 above the darkest the
+/// Pixel 4 can tell, a green one 3.5.
+const DOUBT: f64 = -2.5;
 
 /// What a straight camera may cut off the bottom, of 255 (the Pixel 4: 2.7); a curve bends the
 /// other way or asks for more.
@@ -62,9 +63,9 @@ pub struct Wall {
     /// The darkest and brightest third that is off, if any.
     pub dark_spot: Option<Spot>,
     pub bright_spot: Option<Spot>,
-    /// The third with the most cells too dark to tell whether they are wall; `stops`: they are at
-    /// least that far down.
-    pub unseen: Option<Spot>,
+    /// The thirds with cells too dark to tell whether they are wall; `stops`: they are at least
+    /// that far down, the same for all.
+    pub unseen: Vec<Spot>,
     /// The numbers may be better than the wall: the camera was not to be trusted, or an unseen
     /// part may be wall.
     pub unsure: bool,
@@ -219,8 +220,11 @@ pub fn wall(frame: &Frame, camera: Response) -> Option<Wall> {
     let clipped = wall().filter(|(c, _)| c.clipped()).count() as f64 / count;
     let (dark_spot, bright_spot) = spots(&stops, columns);
     // Without a screen they are measured, as dark as the camera can tell.
-    let unseen = screen.and_then(|_| unseen(&cells, columns, camera.stops(DARK) - middle));
-    let unsure = camera == Response::Useless || unseen.is_some_and(|s| s.stops > DOUBT);
+    let unseen = match screen {
+        Some(_) => unseen(&cells, columns, camera.stops(DARK) - middle),
+        None => Vec::new(),
+    };
+    let unsure = camera == Response::Useless || unseen.iter().any(|s| s.stops > DOUBT);
 
     Some(Wall {
         screen,
@@ -274,15 +278,14 @@ fn thirds(count: usize, columns: usize) -> impl Iterator<Item = (usize, usize, V
     })
 }
 
-/// The third with the most cells too dark to measure, if they are more than a few.
-fn unseen(cells: &[Cell], columns: usize, stops: f64) -> Option<Spot> {
+/// The thirds where more than a few cells are too dark to measure.
+fn unseen(cells: &[Cell], columns: usize, stops: f64) -> Vec<Spot> {
     let dark = |at: &[usize]| at.iter().filter(|i| cells[**i].dark()).count();
 
     thirds(cells.len(), columns)
-        .map(|(row, column, at)| (dark(&at), at.len(), Spot { row, column, stops }))
-        .filter(|(dark, all, _)| *dark as f64 >= SPOT_SHARE * *all as f64)
-        .max_by_key(|(dark, ..)| *dark)
-        .map(|(.., spot)| spot)
+        .filter(|(.., at)| dark(at) as f64 >= SPOT_SHARE * at.len() as f64)
+        .map(|(row, column, _)| Spot { row, column, stops })
+        .collect()
 }
 
 /// The darkest and the brightest third of the picture whose middle is out of `TOLERANCE`.

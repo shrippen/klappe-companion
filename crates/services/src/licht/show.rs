@@ -206,14 +206,16 @@ impl Session {
         self.number_text(f64::from(cm) / CM_PER_M)
     }
 
-    fn spot_note(&self, spot: &Spot, key: &str) -> String {
+    fn spot_place(&self, spot: &Spot) -> &str {
         let place = SPOT_KEYS.get(spot.row * 3 + spot.column).copied();
-        let stops = format!("{:.1}", spot.stops.abs()).replace('.', self.decimal_sign());
 
-        fill(
-            self.text(key),
-            &[self.text(place.unwrap_or_default()), &stops],
-        )
+        self.text(place.unwrap_or_default())
+    }
+
+    fn spot_note(&self, places: &str, stops: f64, key: &str) -> String {
+        let stops = format!("{:.1}", stops.abs()).replace('.', self.decimal_sign());
+
+        fill(self.text(key), &[places, &stops])
     }
 
     /// The word for the wall against the card, and whether it is in the target.
@@ -255,16 +257,16 @@ impl Session {
         if wall.clipped > 0.01 {
             notes.push(self.text(CLIPPED_KEY).to_string());
         }
-        let dark = wall
-            .dark_spot
-            .map(|s| (s.stops.abs(), self.spot_note(&s, TOO_DARK_KEY)));
-        let bright = wall
-            .bright_spot
-            .map(|s| (s.stops.abs(), self.spot_note(&s, TOO_BRIGHT_KEY)));
-        let mut spots: Vec<(f64, String)> = dark.into_iter().chain(bright).collect();
-        spots.sort_by(|a, b| b.0.total_cmp(&a.0));
-        notes.extend(spots.into_iter().map(|s| s.1));
-        notes.extend(wall.unseen.map(|s| self.spot_note(&s, UNSEEN_KEY)));
+        let dark = wall.dark_spot.map(|s| (s, TOO_DARK_KEY));
+        let bright = wall.bright_spot.map(|s| (s, TOO_BRIGHT_KEY));
+        let mut spots: Vec<(Spot, &str)> = dark.into_iter().chain(bright).collect();
+        spots.sort_by(|a, b| b.0.stops.abs().total_cmp(&a.0.stops.abs()));
+        let note = |(s, key): &(Spot, &str)| self.spot_note(self.spot_place(s), s.stops, key);
+        notes.extend(spots.iter().map(note));
+        if let Some(first) = wall.unseen.first() {
+            let places: Vec<&str> = wall.unseen.iter().map(|s| self.spot_place(s)).collect();
+            notes.push(self.spot_note(&places.join(", "), first.stops, UNSEEN_KEY));
+        }
         if key.is_some() && key_tier != Tier::Good {
             notes.push(key_note);
         }

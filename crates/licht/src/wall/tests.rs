@@ -314,18 +314,37 @@ fn a_part_too_dark_to_measure_is_not_lost() {
         }
     };
     let found = wall(&frame(2000.0, corner(0.5)), Response::PLAIN).unwrap();
-    let unseen = found.unseen.unwrap();
+    let [unseen] = found.unseen[..] else {
+        panic!("{:?}", found.unseen);
+    };
     assert_eq!((unseen.row, unseen.column), (2, 0));
     assert!(near(unseen.stops, (1.5_f64 / green(80.0)[0]).log2()));
     assert!(!found.unsure, "five stops down: not the wall");
 
     // Grey enough to see: a thing that is not wall.
     let seen = wall(&frame(2000.0, corner(5.0)), Response::PLAIN).unwrap();
-    assert_eq!(seen.unseen, None);
+    assert!(seen.unseen.is_empty());
 
     // Without a screen all counts, the dark too.
     let grey_wall = frame(2000.0, |_, c| grey(if c < 8 { 0.0 } else { 60.0 }));
     let grey_wall = wall(&grey_wall, Response::PLAIN).unwrap();
     assert!(near(grey_wall.even, 0.75), "{}", grey_wall.even);
     assert!(near(grey_wall.low, (1.5_f64 / 60.0).log2()));
+}
+
+/// The camera aims at the brightest channel, and blue light has little of the sum: a blue wall
+/// reads three times darker than a green one.
+#[test]
+fn an_even_blue_wall_beside_a_dark_studio_is_sure() {
+    let blue = |_, c| {
+        if c > 20 {
+            grey(0.0)
+        } else {
+            ycc(10.0, 20.0, 61.0)
+        }
+    };
+    let found = wall(&frame(2000.0, blue), Response::Straight { black: 2.7 }).unwrap();
+
+    assert_eq!(found.screen, Some(Screen::Blue));
+    assert!(!found.unsure, "{:?}", found.unseen);
 }

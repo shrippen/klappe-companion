@@ -328,3 +328,24 @@ fn an_unreadable_book_that_cannot_be_set_aside_is_not_written_over() {
     session.toggle_light_check("floor").unwrap();
     assert_eq!(std::fs::read_dir(data.join("auto")).unwrap().count(), 1);
 }
+
+#[test]
+fn every_part_too_dark_to_see_is_named() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+
+    // The studio on the right must not hide the corner of the wall on the left.
+    let both = frame(2000.0, |r, c| {
+        let dark = c > 20 || (r > 15 && c < 8);
+        if dark {
+            grey(0.0)
+        } else {
+            green(60.0)
+        }
+    });
+    let view = session.light_frame(&both).unwrap().unwrap();
+    assert_eq!(view.notes.len(), 1);
+    for place in ["Unten links", "Oben rechts", "Rechts", "Unten rechts"] {
+        assert!(view.notes[0].contains(place), "{place}: {:?}", view.notes);
+    }
+}
