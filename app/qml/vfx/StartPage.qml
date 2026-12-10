@@ -23,6 +23,10 @@ Kirigami.Page {
     // What the start page's thumb bar asked for (media.js: a photo, a voice note): begun once
     // for the newest take when the day is entered.
     property string wish: ""
+    // The tabs lie where the thumb bar of the start page was: a second tap that follows the one
+    // that opened the page is not for them.
+    readonly property int strayTapMs: 500
+    property double shownAt: 0
     // The first view of a day was read: a day without a take then opens the sheet (LF-02).
     property bool entered: false
     // False while PageCache keeps the page: it is warmed (read, cells built) but enters nothing until reuse().
@@ -105,6 +109,8 @@ Kirigami.Page {
         start.entered = false
         takePane.sheetOpen = false
         takePane.fillOffer.hide()
+        takePane.toTop()
+        start.shownAt = Date.now()
         reread.dirty = false
         start.load()
     }
@@ -449,7 +455,11 @@ Kirigami.Page {
                             }
                         }
                         TapHandler {
-                            onTapped: start.openTab(tabItem.index)
+                            onTapped: {
+                                if (Date.now() - start.shownAt > start.strayTapMs) {
+                                    start.openTab(tabItem.index)
+                                }
+                            }
                         }
                     }
                 }

@@ -215,9 +215,10 @@ Kirigami.Page {
                         key: home.module.id ?? ""
                         columnSpan: 2
                         text: Texts.t(home.module.title)
-                        figure: home.resume ? String(home.resume.tile.takes) : ""
-                        unit: Texts.t("ui.home.takes")
-                        hint: home.resume && home.resume.tile.open > 0 ? Data.fill(Texts.t("ui.home.open"), [home.resume.tile.open]) : ""
+                        readonly property var counts: home.resume?.tile ?? null
+                        figure: counts ? String(counts.takes) : ""
+                        unit: counts ? Texts.t("ui.home.takes") : ""
+                        hint: counts && counts.open > 0 ? Data.fill(Texts.t("ui.home.open"), [counts.open]) : ""
                         tier: hint !== "" ? KanteBentoTile.Tier.Check : KanteBentoTile.Tier.None
                         onClicked: home.resumeDay("")
                     }

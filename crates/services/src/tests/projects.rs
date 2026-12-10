@@ -185,10 +185,11 @@ fn the_tile_of_weiter_counts_as_the_day_view() {
     session.add_project("Leer").unwrap();
     let resume = session.home_view().resume.unwrap();
 
+    let tile = resume.tile.unwrap();
     assert_eq!(resume.project_id, a);
-    assert_eq!(resume.tile.takes, 2);
+    assert_eq!(tile.takes, 2);
     assert!(view.open_count > 0);
-    assert_eq!(resume.tile.open, view.open_count);
+    assert_eq!(tile.open, view.open_count);
 }
 
 #[test]

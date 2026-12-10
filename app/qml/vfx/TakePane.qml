@@ -14,6 +14,8 @@ import "../shell"
 Item {
     id: pane
 
+    objectName: "takePane"
+
     required property var start
     property bool active: false
     property bool stale: true
@@ -78,13 +80,22 @@ Item {
         fillToast.show()
     }
 
-    // A photo or a voice note (media.js) of the take shown, as by its button.
+    // A photo or a voice note (media.js) of the take shown, as by its button. The strip that shows
+    // the running note, its end and a failure is the last of the fields: they stay scrolled to it.
     function capture(kind) {
+        fieldsView.atEnd = true
+        fieldsView.follow()
         if (kind === Media.VOICE) {
             strip.startVoice()
             return
         }
         strip.takePhoto()
+    }
+
+    // The page is opened for another day: from the top again.
+    function toTop() {
+        fieldsView.atEnd = false
+        fieldsView.contentY = 0
     }
 
     // The take number of the take before, for "Wie Take 2".
@@ -401,12 +412,25 @@ Item {
         Flickable {
             id: fieldsView
 
+            objectName: "takeFields"
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
             contentHeight: body.implicitHeight + KanteStyle.unit(8)
             boundsBehavior: Flickable.StopAtBounds
             flickableDirection: Flickable.VerticalFlick
+
+            // Kept at the end while the content grows (a message), until the person scrolls.
+            property bool atEnd: false
+
+            function follow() {
+                if (fieldsView.atEnd) {
+                    fieldsView.contentY = Math.max(0, fieldsView.contentHeight - fieldsView.height)
+                }
+            }
+            onContentHeightChanged: Qt.callLater(fieldsView.follow)
+            onHeightChanged: Qt.callLater(fieldsView.follow)
+            onMovementStarted: fieldsView.atEnd = false
 
             ColumnLayout {
                 id: body

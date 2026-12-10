@@ -5,6 +5,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use super::views::DayItem;
+use crate::error::ServiceError;
 use crate::session::Session;
 
 /// How much an entry holds, to tell two of one name apart.
@@ -36,23 +37,27 @@ pub(super) fn day_size(sheet: &Sheet, day: Uuid) -> Size {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct DayTile {
     pub takes: usize,
-    /// The entries with an empty required field, counted as in the day's view (`open_count`).
     pub open: usize,
 }
 
-pub(crate) fn day_tile(sheet: &Sheet, day: Uuid) -> DayTile {
+pub(crate) fn day_tile(sheet: &Sheet, day: Uuid) -> Result<DayTile, ServiceError> {
+    Ok(DayTile {
+        takes: sheet.takes_of(day).count(),
+        open: open_count(sheet, day)?,
+    })
+}
+
+/// The entries of a day with an empty required field: its takes, its splats and the day.
+pub(super) fn open_count(sheet: &Sheet, day: Uuid) -> Result<usize, ServiceError> {
     let takes = sheet.takes_of(day).map(|t| Target::Take(t.id));
     let splats = sheet.splats_of(day).map(|s| Target::Splat(s.id));
-    let open = takes
-        .chain(splats)
-        .chain([Target::Day(day)])
-        .filter(|target| sheet.gaps(*target).is_ok_and(|gaps| !gaps.is_empty()))
-        .count();
 
-    DayTile {
-        takes: sheet.takes_of(day).count(),
-        open,
+    let mut open = 0;
+    for target in takes.chain(splats).chain([Target::Day(day)]) {
+        open += usize::from(!sheet.gaps(target)?.is_empty());
     }
+
+    Ok(open)
 }
 
 /// The shown days of a project, the newest first: by date, then by when they were made.

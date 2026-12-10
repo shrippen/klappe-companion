@@ -37,8 +37,8 @@ pub struct Resume {
     pub project: String,
     pub day_id: Uuid,
     pub day: String,
-    /// What the module's tile says of the day.
-    pub tile: DayTile,
+    /// What the module's tile says of the day; none if it could not be counted.
+    pub tile: Option<DayTile>,
 }
 
 /// The start page of the module.
@@ -131,7 +131,9 @@ impl Session {
                 project: p.name.clone(),
                 day_id: day.id,
                 day: day.name.clone(),
-                tile: day_tile(sheet, day.id),
+                tile: day_tile(sheet, day.id)
+                    .inspect_err(|e| eprintln!("the day's tile: {e}"))
+                    .ok(),
             })
         });
 
