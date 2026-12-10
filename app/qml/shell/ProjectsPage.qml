@@ -1,14 +1,15 @@
 import QtQuick
+import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import Kante
 import Companion.Bridge
 import "data.js" as Data
 
-// LF-04: the start page of the app. Large on top "Weiter: <Projekt> · <Drehtag>" (one tap opens
-// that day's takes), below the projects (last used first) and "Neues Projekt". A project opens its
-// module's page of it, the resume its module's page of the day. A device without a project shows
-// only "Neues Projekt". It has its own head with the menu, so it does not inherit ShellPage.
+// LF-04: the start page of the app. On top "Weiter: <Projekt> · <Drehtag>" with the module's tile
+// (one tap opens that day's takes), below the projects (last used first) and "Neues Projekt"; at
+// the bottom the thumb bar with the module's actions for the same day. A project opens its
+// module's page of it. A device without a project shows only "Neues Projekt". It has its own head with the menu, so it does not inherit ShellPage.
 Kirigami.Page {
     id: home
 
@@ -16,6 +17,7 @@ Kirigami.Page {
     property var view: ({ resume: null, projects: [], unreadable: [] })
     // The projects of one name that can be joined (LF-05).
     property var offers: []
+    readonly property var resume: home.view.resume
     readonly property bool empty: home.view.projects.length === 0
     // The module that opens a project and a day: its entry in the window's module list (one so
     // far; its `projectPage` and `dayPage` are pages under app/qml).
@@ -28,16 +30,21 @@ Kirigami.Page {
     }
 
     // The days of a project open on the take screen, which belongs to the current project.
-    function openDay(projectId, dayId) {
+    // `wish`: what the page does then (an action of the module), "" for nothing more.
+    function openDay(projectId, dayId, wish) {
         const what = "push:" + home.module.dayPage
         home.Window.window.timing?.begin(what)
         const opened = Shell.openDay(projectId, dayId)
         home.Window.window.timing?.lap(what, "bridge")
         if (opened) {
-            home.Window.window.pages.open(home, home.module.dayPage, { dayId: dayId, projectId: projectId })
+            home.Window.window.pages.open(home, home.module.dayPage, { dayId: dayId, projectId: projectId, wish: wish ?? "" })
             return
         }
         home.Window.window.timing?.cancel(what)
+    }
+
+    function resumeDay(wish) {
+        home.openDay(home.resume.project_id, home.resume.day_id, wish)
     }
 
     function openProject(projectId) {
@@ -72,6 +79,25 @@ Kirigami.Page {
         label: Texts.t("ui.project.name")
         add: name => Shell.addProject(name)
         onDone: id => home.openProject(id)
+    }
+
+    // An action of the module's entry, null for none.
+    component ThumbAction: QQC2.Action {
+        required property var entry
+
+        text: entry ? Texts.t(entry.text) : ""
+        onTriggered: home.resumeDay(entry.wish)
+    }
+    ThumbAction { id: startAction; entry: home.module.actions?.start ?? null }
+    ThumbAction { id: mainAction; entry: home.module.actions?.main ?? null }
+    ThumbAction { id: endAction; entry: home.module.actions?.end ?? null }
+
+    footer: KanteThumbBar {
+        objectName: "thumbBar"
+        visible: home.resume !== null
+        startAction: startAction.entry ? startAction : null
+        mainAction: mainAction.entry ? mainAction : null
+        endAction: endAction.entry ? endAction : null
     }
 
     ColumnLayout {
@@ -173,25 +199,27 @@ Kirigami.Page {
                 width: parent.width - 2 * KanteStyle.unit(16)
                 spacing: KanteStyle.unit(8)
 
-                // "Weiter": the project and the day used last, one tap to the takes.
-                CutButton {
-                    visible: home.view.resume !== null
+                // "Weiter": the project and the day used last, one tile per module.
+                KanteSectionLabel {
+                    objectName: "resumeLabel"
+                    visible: home.resume !== null
                     Layout.fillWidth: true
-                    implicitHeight: KanteStyle.unit(96)
-                    color: KanteStyle.tint2Color
-                    edge: KanteStyle.focusColor
-                    accessibleName: home.view.resume ? Data.fill(Texts.t("ui.home.resume"), [home.view.resume.project, home.view.resume.day]) : ""
-                    onClicked: home.openDay(home.view.resume.project_id, home.view.resume.day_id)
+                    text: home.resume ? Data.fill(Texts.t("ui.home.resume"), [home.resume.project, home.resume.day]) : ""
+                }
+                KanteBento {
+                    visible: home.resume !== null
+                    Layout.fillWidth: true
 
-                    Text {
-                        anchors.fill: parent
-                        anchors.margins: KanteStyle.unit(16)
-                        verticalAlignment: Text.AlignVCenter
-                        wrapMode: Text.Wrap
-                        elide: Text.ElideRight
-                        text: home.view.resume ? Data.fill(Texts.t("ui.home.resume"), [home.view.resume.project, home.view.resume.day]) : ""
-                        color: KanteStyle.strongTextColor
-                        font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.4)
+                    KanteBentoTile {
+                        objectName: "moduleTile"
+                        key: home.module.id ?? ""
+                        columnSpan: 2
+                        text: Texts.t(home.module.title)
+                        figure: home.resume ? String(home.resume.tile.takes) : ""
+                        unit: Texts.t("ui.home.takes")
+                        hint: home.resume && home.resume.tile.open > 0 ? Data.fill(Texts.t("ui.home.open"), [home.resume.tile.open]) : ""
+                        tier: hint !== "" ? KanteBentoTile.Tier.Check : KanteBentoTile.Tier.None
+                        onClicked: home.resumeDay("")
                     }
                 }
 
@@ -238,7 +266,8 @@ Kirigami.Page {
                     Layout.fillWidth: true
                     Layout.preferredHeight: KanteStyle.unit(52)
                     size: KanteButton.Size.Large
-                    emphasis: KanteButton.Emphasis.Primary
+                    // One main action: the thumb bar's, if it is there.
+                    emphasis: home.resume ? KanteButton.Emphasis.Quiet : KanteButton.Emphasis.Primary
                     text: "+ " + Texts.t("ui.project.add")
                     onClicked: projectAdd.ask()
                 }

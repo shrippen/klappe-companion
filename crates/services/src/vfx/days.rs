@@ -1,6 +1,6 @@
 //! The days of a project and how much they hold.
 
-use klappe_datenblatt::Sheet;
+use klappe_datenblatt::{Sheet, Target};
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -29,6 +29,29 @@ pub(super) fn day_size(sheet: &Sheet, day: Uuid) -> Size {
     Size {
         days: 1,
         takes: sheet.takes_of(day).count(),
+    }
+}
+
+/// What the module's tile on the start page says of a day.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct DayTile {
+    pub takes: usize,
+    /// The entries with an empty required field, counted as in the day's view (`open_count`).
+    pub open: usize,
+}
+
+pub(crate) fn day_tile(sheet: &Sheet, day: Uuid) -> DayTile {
+    let takes = sheet.takes_of(day).map(|t| Target::Take(t.id));
+    let splats = sheet.splats_of(day).map(|s| Target::Splat(s.id));
+    let open = takes
+        .chain(splats)
+        .chain([Target::Day(day)])
+        .filter(|target| sheet.gaps(*target).is_ok_and(|gaps| !gaps.is_empty()))
+        .count();
+
+    DayTile {
+        takes: sheet.takes_of(day).count(),
+        open,
     }
 }
 

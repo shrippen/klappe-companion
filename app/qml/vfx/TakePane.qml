@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 import "../shell/data.js" as Data
+import "media.js" as Media
 import "../shell"
 
 // The take screen (Entwurf A2): the slate on top, the template's fields below, grouped by how
@@ -75,6 +76,15 @@ Item {
         // window's overlay now, when the offer is shown.
         fillToast.parent = pane.QQC2.Overlay.overlay
         fillToast.show()
+    }
+
+    // A photo or a voice note (media.js) of the take shown, as by its button.
+    function capture(kind) {
+        if (kind === Media.VOICE) {
+            strip.startVoice()
+            return
+        }
+        strip.takePhoto()
     }
 
     // The take number of the take before, for "Wie Take 2".
@@ -490,6 +500,8 @@ Item {
                 // Photos and voice notes (LF-79), at the end: nothing between the fields and the
                 // main buttons.
                 MediaStrip {
+                    id: strip
+
                     Layout.fillWidth: true
                     Layout.topMargin: KanteStyle.unit(4)
                     owner: pane.takeId

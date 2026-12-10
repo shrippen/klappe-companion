@@ -20,6 +20,9 @@ Kirigami.Page {
     property string takeId: ""
     property string splatId: ""
     property int tab: 0
+    // What the start page's thumb bar asked for (media.js: a photo, a voice note): begun once
+    // for the newest take when the day is entered.
+    property string wish: ""
     // The first view of a day was read: a day without a take then opens the sheet (LF-02).
     property bool entered: false
     // False while PageCache keeps the page: it is warmed (read, cells built) but enters nothing until reuse().
@@ -119,7 +122,25 @@ Kirigami.Page {
         }
         start.entered = true
         if (start.tab === 0 && start.day.take_count === 0) {
+            start.wish = ""
             takePane.sheetOpen = true
+        }
+    }
+
+    // Only once the page is on the stack: a page pushed above it before that is lost. Later: the
+    // take shown is then the one just read.
+    readonly property bool wishDue: wish !== "" && entered && Kirigami.PageStack.pageStack !== null
+    onWishDueChanged: {
+        if (start.wishDue) {
+            Qt.callLater(start.fulfil)
+        }
+    }
+
+    function fulfil() {
+        const wish = start.wish
+        start.wish = ""
+        if (wish !== "") {
+            takePane.capture(wish)
         }
     }
 
