@@ -227,9 +227,9 @@ TestCase {
         compare(win.pageStack.depth, 1)
     }
 
-    // Held wide, two pages stand side by side: a page still in sight stays, its note runs on.
-    // Turned upright only the page before is left in sight, so the note's page goes.
-    function test_a_note_out_of_sight_ends_when_turned_upright() {
+    // In a wide window (desktop, tablet) two pages stand side by side: the note's page stays, its
+    // note runs on. Made narrow the window shows only the page before, so the note's page goes.
+    function test_a_note_ends_when_the_window_gets_narrow() {
         dayWith(takes)
         start(resume(0))
         win.width = 830
@@ -263,7 +263,7 @@ TestCase {
 
         win.pageStack.goBack()
         wait(700)
-        verify(Capture.recording, "still in sight")
+        verify(Capture.recording, "the window has a column for it")
         win.pageStack.goBack()
 
         tryVerify(() => !Capture.recording, 2000, "nothing records unseen")

@@ -145,8 +145,8 @@ Kirigami.ApplicationWindow {
     pageStack.onPageRemoved: page => root.pages.release(page)
     // The system's back only steps to the page before: the one it closed stays on the stack, out of
     // sight, and a note went on recording there. It goes as with "‹". In a wide window
-    // pages stand side by side: those that fit whole after the current one are in sight and stay,
-    // until the window gets narrow (the phone turned upright).
+    // (desktop, tablet) pages stand side by side: as many stay after the current one as the window
+    // has columns for, until it gets narrow.
     pageStack.onCurrentIndexChanged: Qt.callLater(root.dropClosed)
     pageStack.onWidthChanged: Qt.callLater(root.dropClosed)
 
