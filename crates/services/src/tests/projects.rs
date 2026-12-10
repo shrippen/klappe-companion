@@ -171,6 +171,28 @@ fn weiter_is_the_project_and_the_day_used_last() {
 }
 
 #[test]
+fn the_tile_of_weiter_counts_as_the_day_view() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let a = session.add_project("A").unwrap().id();
+    let day = session.add_day("DT01").unwrap().id();
+    let take = session.open_first(day, "12", "1", &json!({})).unwrap();
+    session.next_take(take).unwrap();
+    session.add_splat(day).unwrap();
+    let view = session.day_view(day).unwrap();
+
+    // Another project, without a day, is the current one.
+    session.add_project("Leer").unwrap();
+    let resume = session.home_view().resume.unwrap();
+
+    let tile = resume.tile.unwrap();
+    assert_eq!(resume.project_id, a);
+    assert_eq!(tile.takes, 2);
+    assert!(view.open_count > 0);
+    assert_eq!(tile.open, view.open_count);
+}
+
+#[test]
 fn a_project_without_days_is_skipped_by_weiter() {
     let dir = TempDir::new().unwrap();
     let mut session = open_bare(dir.path(), NOW);

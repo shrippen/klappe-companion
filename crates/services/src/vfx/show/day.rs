@@ -7,6 +7,7 @@ use klappe_datenblatt::{
 use serde_json::Value;
 use uuid::Uuid;
 
+use super::super::days::open_count;
 use super::super::edit::time_value;
 use super::super::klappe::{as_stored, planned_in, SHOT_FIELD};
 use super::super::names::{OPEN_DAY_KEY, OPEN_SPLAT_KEY, OPEN_TAKE_KEY};
@@ -69,9 +70,7 @@ impl Session {
         }
 
         let day_open = incomplete(Target::Day(day))?;
-        let open_count = takes.iter().filter(|t| t.incomplete).count()
-            + splats.iter().filter(|s| s.incomplete).count()
-            + usize::from(day_open);
+        let open_count = open_count(sheet, day)?;
 
         Ok(DayView {
             id: day,

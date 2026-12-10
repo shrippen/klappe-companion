@@ -24,8 +24,8 @@ mod views;
 
 pub(crate) use backup::{backup_text, joined, off_fields, read_backup, replaced};
 pub use close::{CloseState, DayClose};
-pub use days::Size;
-pub(crate) use days::{days_newest_first, size_of};
+pub(crate) use days::{day_tile, days_newest_first, size_of};
+pub use days::{DayTile, Size};
 pub use export::Export;
 pub use kinds::Group;
 pub use klappe::ShotChoice;

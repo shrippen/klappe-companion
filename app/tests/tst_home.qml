@@ -1,0 +1,300 @@
+import QtQuick
+import QtTest
+import Companion.Bridge
+import Companion.Platform
+
+// LF-04: the start page. The module's tile and the thumb bar open the day used last; "Foto" and
+// "Notiz" begin at once for its newest take, once.
+TestCase {
+    name: "Home"
+    width: 420
+    height: 800
+    when: windowShown
+
+    readonly property var takes: [
+        { id: "t1", slate: { label: "12/1 T1", picture: "12", setup: "1", take: 1 }, incomplete: false },
+        { id: "t2", slate: { label: "12/1 T2", picture: "12", setup: "1", take: 2 }, incomplete: false }
+    ]
+    readonly property var neverClosed: ({ state: "never", text: "" })
+    property var win: null
+    property var home: null
+
+    function dayWith(takes) {
+        Vfx.dayListJson = JSON.stringify([{ id: "d1", name: "DT01" }])
+        Vfx.dayViewJson = JSON.stringify({
+            id: "d1", name: "DT01", date: "2026-12-10", incomplete: false, takes: takes, splats: [],
+            take_count: takes.length, splat_count: 0, open_count: 0, close: neverClosed
+        })
+    }
+
+    // A take with more fields than fit on the page.
+    function longTake() {
+        const fields = Array.from({ length: 24 }, (_, i) => ({
+            id: "f" + i, label: "f" + i, kind: { name: "text", group: "texts", whole_row: true, options: [],
+                lenses: [], filters: [] }, value: null, changed: false, gap: false, required: false, suggestions: []
+        }))
+        Vfx.takeViewJson = JSON.stringify({
+            id: "t2", day_id: "d1", slate: takes[1].slate, time: "2026-12-10T10:00:00+01:00", time_text: "10:00",
+            previous: null, next: null, last: null, setup_id: "s1", fields: fields, setup_fields: [], shot: null,
+            splat: null, incomplete: false, changed_count: 0, warnings: [], media: []
+        })
+    }
+
+    // The whole item is in sight of the list it scrolls in.
+    function inSight(item) {
+        let view = item.parent
+        while (view && view.contentY === undefined) {
+            view = view.parent
+        }
+        const top = item.mapToItem(view, 0, 0).y
+        return item.visible && top >= 0 && top + item.height <= view.height
+    }
+
+    // A text input the list shows.
+    function inputInSight(list) {
+        const inputs = []
+        const walk = item => {
+            for (const child of item.children) {
+                if (child.cursorPosition !== undefined && inSight(child)) {
+                    inputs.push(child)
+                }
+                walk(child)
+            }
+        }
+        walk(list.contentItem)
+        verify(inputs.length > 0)
+        return inputs[0]
+    }
+
+    function start(resume) {
+        Shell.homeProjects = [{ id: "p1", name: "Nachtfalter", days: [{ id: "d1", name: "DT01", date: "2026-12-10", close: neverClosed }], takes: 2 }]
+        Shell.homeResume = resume
+        const comp = Qt.createComponent("../qml/Main.qml")
+        compare(comp.status, Component.Ready, comp.errorString())
+        win = createTemporaryObject(comp, null)
+        win.show()
+        tryVerify(() => win.visible, 2000)
+        tryVerify(() => win.pages.items["vfx/FieldPage"] !== undefined && !win.pages.cool.running, 45000)
+        home = win.pageStack.get(0)
+        Capture.calls = []
+    }
+
+    function resume(open) {
+        return { project_id: "p1", project: "Nachtfalter", day_id: "d1", day: "DT01", tile: { takes: 2, open: open } }
+    }
+
+    function button(text) {
+        const found = []
+        const walk = item => {
+            for (const child of item.children) {
+                if (child.text === text && child.action) {
+                    found.push(child)
+                }
+                walk(child)
+            }
+        }
+        walk(findChild(win, "thumbBar"))
+        return found[0] ?? null
+    }
+
+    function cleanup() {
+        Capture.recording = false
+        Capture.canCapture = true
+        Capture.starting = false
+        Shell.templates = ({})
+        Capture.calls = []
+        while (win && win.pageStack.depth > 1) {
+            win.pageStack.pop()
+        }
+        Shell.homeProjects = []
+        Shell.homeResume = null
+        Vfx.dayListJson = "[]"
+        Vfx.dayViewJson = "null"
+        Vfx.takeViewJson = "null"
+    }
+
+    function test_the_tile_shows_the_day_and_opens_it() {
+        dayWith(takes)
+        start(resume(3))
+        const tile = findChild(home, "moduleTile")
+        compare(tile.figure, "2")
+        verify(tile.hint !== "", "the open ones are named, not only coloured")
+
+        mouseClick(tile)
+
+        tryVerify(() => win.pageStack.currentItem === win.pages.items["vfx/StartPage"], 2000)
+        compare(win.pageStack.currentItem.shownTake, "t2")
+        wait(50)
+        compare(Capture.calls.length, 0, "nothing is captured")
+    }
+
+    function test_a_day_without_open_points_has_no_hint() {
+        dayWith(takes)
+        start(resume(0))
+        compare(findChild(home, "moduleTile").hint, "")
+    }
+
+    function test_photo_opens_the_camera_once() {
+        dayWith(takes)
+        start(resume(0))
+
+        mouseClick(button("ui.media.photo"))
+
+        tryVerify(() => Capture.calls.includes("openCamera:vfx:t2"), 2000, "for the newest take")
+        tryCompare(win.pageStack, "depth", 3, 2000)
+        // Back on the day, and the day opened again by the tile: no second camera.
+        win.pageStack.pop(home)
+        tryCompare(win.pageStack, "depth", 1, 2000)
+        tryVerify(() => !win.pages.inUse["vfx/StartPage"], 2000)
+        Capture.calls = []
+        home.resumeDay("")
+        wait(100)
+        verify(!Capture.calls.some(c => c.startsWith("openCamera")))
+    }
+
+    // The person must see that it records, and the button that ends it, though both are at the end
+    // of a list that scrolls.
+    function test_a_running_note_is_in_sight() {
+        dayWith(takes)
+        longTake()
+        start(resume(0))
+
+        mouseClick(button("ui.home.note"))
+
+        const page = win.pages.items["vfx/StartPage"]
+        tryVerify(() => Capture.recording, 2000)
+        wait(700)
+        verify(inSight(findChild(page, "stopButton")), "the stop button")
+        verify(inSight(findChild(page, "recordingTime")), "the time")
+
+        // The day opened again starts at the top.
+        Capture.recording = false
+        win.pageStack.pop(home)
+        tryVerify(() => !win.pages.inUse["vfx/StartPage"], 2000)
+        home.resumeDay("")
+        tryVerify(() => win.pageStack.currentItem === page, 2000)
+        compare(findChild(page, "takeFields").contentY, 0)
+    }
+
+    // The kept page must not take up the field typed in before: it would scroll there.
+    function test_a_note_is_in_sight_after_typing_and_back() {
+        dayWith(takes)
+        longTake()
+        start(resume(0))
+        const page = win.pages.items["vfx/StartPage"]
+        home.resumeDay("")
+        tryVerify(() => win.pageStack.currentItem === page, 2000)
+        wait(700)
+        inputInSight(findChild(page, "takeFields")).forceActiveFocus()
+
+        for (const round of [1, 2]) {
+            // The system's back.
+            win.pageStack.goBack()
+            tryVerify(() => win.pageStack.currentItem === home, 2000)
+            wait(700)
+            Capture.recording = false
+            mouseClick(button("ui.home.note"))
+            tryVerify(() => Capture.recording, 2000)
+            wait(700)
+            // Round 1 shows a page of its own: the kept one is still on the stack after that back.
+            verify(inSight(findChild(win.pageStack.currentItem, "stopButton")), "round " + round)
+        }
+    }
+
+    // Typing in a field ends the stay at the end: the field must not leave when the note comes in.
+    function test_a_field_typed_in_stays_in_sight() {
+        dayWith(takes)
+        longTake()
+        start(resume(0))
+        mouseClick(button("ui.home.note"))
+        tryVerify(() => Capture.recording, 2000)
+        wait(700)
+        const page = win.pages.items["vfx/StartPage"]
+        const list = findChild(page, "takeFields")
+        inputInSight(list).forceActiveFocus()
+        wait(50)
+        const before = list.contentY
+
+        const view = JSON.parse(Vfx.takeViewJson)
+        view.media = Array.from({ length: 8 }, (_, i) => ({ id: "m" + i, kind: "voice", file: "/m", time_text: "10:0" + i }))
+        Vfx.takeViewJson = JSON.stringify(view)
+        Vfx.changed()
+        wait(300)
+
+        verify(list.contentHeight - list.height > before + 1, "the content has grown")
+        compare(list.contentY, before)
+    }
+
+    function test_a_refused_note_tells_why_in_sight() {
+        dayWith(takes)
+        longTake()
+        Shell.templates = ({ "ui.refused": "Das Mikrofon ist nicht erlaubt. Erlaube es in den Einstellungen des Telefons, dann geht es." })
+        Capture.starting = true
+        start(resume(0))
+
+        mouseClick(button("ui.home.note"))
+        tryVerify(() => Capture.calls.includes("startVoice:vfx:t2"), 2000)
+        wait(700)
+        Capture.failed("ui.refused")
+        wait(100)
+
+        verify(inSight(findChild(win.pages.items["vfx/StartPage"], "mediaNote")))
+    }
+
+    // "Export" lies where "Notiz" was: a double tap must not open it, which would end the note.
+    function test_a_double_tap_does_not_hit_the_tabs() {
+        dayWith(takes)
+        start(resume(0))
+        const note = button("ui.home.note")
+        const at = note.mapToItem(win.contentItem, note.width / 2, note.height / 2)
+
+        mouseClick(win.contentItem, at.x, at.y)
+        wait(120)
+        mouseClick(win.contentItem, at.x, at.y)
+        wait(100)
+
+        const page = win.pages.items["vfx/StartPage"]
+        compare(page.tab, 0)
+        verify(Capture.recording, "the note runs on")
+        wait(600)
+        mouseClick(win.contentItem, at.x, at.y)
+        tryCompare(page, "tab", 3, 2000, "a tab opens as before")
+    }
+
+    function test_note_starts_the_recording() {
+        dayWith(takes)
+        start(resume(0))
+
+        mouseClick(button("ui.home.note"))
+
+        tryVerify(() => Capture.calls.includes("startVoice:vfx:t2"), 2000)
+        wait(700)
+        verify(Capture.recording, "the note runs on once the page is in")
+    }
+
+    function test_a_day_without_takes_opens_the_sheet() {
+        dayWith([])
+        start(resume(0))
+
+        mouseClick(button("ui.media.photo"))
+
+        tryVerify(() => win.pageStack.currentItem === win.pages.items["vfx/StartPage"], 2000)
+        wait(100)
+        verify(!Capture.calls.some(c => c.startsWith("openCamera")), "there is no take to photograph")
+        verify(findChild(win.pageStack.currentItem, "takePane").sheetOpen, "the sheet of the first take")
+    }
+
+    function test_no_note_without_a_microphone() {
+        dayWith(takes)
+        Capture.canCapture = false
+        start(resume(0))
+        compare(button("ui.home.note"), null)
+        verify(button("ui.media.photo"))
+    }
+
+    function test_no_bar_without_a_day() {
+        start(null)
+        verify(!findChild(win, "thumbBar").visible)
+        verify(!findChild(home, "moduleTile").visible)
+    }
+}

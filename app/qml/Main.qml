@@ -7,6 +7,7 @@ import Companion.Bridge
 import Companion.Platform
 import "shell"
 import "shell/data.js" as Data
+import "vfx/media.js" as Media
 
 // The shell: Kante colours (dark by default for night sets, "Leinen" light on request), the drawer
 // with the list of modules, the settings and the about page, and the start-up wiring: the folders
@@ -18,7 +19,7 @@ Kirigami.ApplicationWindow {
     // The modules: one entry each, the one place that names a module. `id` marks what the
     // module reports; `object` is its bridge object (`changed`, `failed`, `error`, `detail`,
     // `removed`); `projectPage` and `dayPage` open a project and a day (pages under app/qml),
-    // `settingsSection` the module's section of the settings (a card), `keeper` a non-visual component
+    // `actions` the buttons of the start page's thumb bar, `settingsSection` the module's section of the settings (a card), `keeper` a non-visual component
     // made once, `joinDays` joins two days.
     readonly property var modules: [
         {
@@ -28,6 +29,13 @@ Kirigami.ApplicationWindow {
             projectPage: "vfx/ProjectPage",
             dayPage: "vfx/StartPage",
             settingsSection: "vfx/ProjectSettings",
+            // The thumb bar of the start page: each opens the day used last, `wish` is what its
+            // page does then ("": nothing more). No voice note without a microphone.
+            actions: {
+                start: { text: "ui.media.photo", wish: Media.PHOTO },
+                main: { text: "ui.home.take", wish: "" },
+                end: Capture.canCapture ? { text: "ui.home.note", wish: Media.VOICE } : null
+            },
             // A component made once, that keeps what the device's camera and microphone bring.
             keeper: "vfx/MediaKeeper.qml",
             joinDays: pair => Vfx.joinDays(pair.project, pair.first, pair.second) ? Texts.t("ui.join.done") : Texts.t("ui.join.failed"),

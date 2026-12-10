@@ -26,7 +26,9 @@ QtObject {
 
     // The projects of the home view; empty unless a test sets them.
     property var homeProjects: []
-    function homeView() { return JSON.stringify({ resume: null, projects: shell.homeProjects, unreadable: [] }) }
+    // "Weiter" of the home view: `{project_id, project, day_id, day, tile: {takes, open}}`.
+    property var homeResume: null
+    function homeView() { return JSON.stringify({ resume: shell.homeResume, projects: shell.homeProjects, unreadable: [] }) }
     // A test's function called with ("project"|"day", id) as the bridge is entered.
     property var openHook: null
     function openProject(id) { shell.openHook?.("project", id); return true }

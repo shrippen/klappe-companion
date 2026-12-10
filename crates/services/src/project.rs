@@ -18,7 +18,7 @@ use crate::error::ServiceError;
 use crate::prefs::Prefs;
 use crate::session::Session;
 use crate::trash::Removed;
-use crate::vfx::{days_newest_first, size_of, DayItem, Size};
+use crate::vfx::{day_tile, days_newest_first, size_of, DayItem, DayTile, Size};
 
 /// One project of the start page, with its days, the newest first.
 #[derive(Debug, Serialize)]
@@ -37,6 +37,8 @@ pub struct Resume {
     pub project: String,
     pub day_id: Uuid,
     pub day: String,
+    /// What the module's tile says of the day; none if it could not be counted.
+    pub tile: Option<DayTile>,
 }
 
 /// The start page of the module.
@@ -122,12 +124,16 @@ impl Session {
             let used = self.prefs.days.get(&p.id);
             let day = p.days.iter().find(|d| Some(&d.id) == used);
             let day = day.or(p.days.first())?;
+            let sheet = self.sheet_of(p.id)?;
 
             Some(Resume {
                 project_id: p.id,
                 project: p.name.clone(),
                 day_id: day.id,
                 day: day.name.clone(),
+                tile: day_tile(sheet, day.id)
+                    .inspect_err(|e| eprintln!("the day's tile: {e}"))
+                    .ok(),
             })
         });
 

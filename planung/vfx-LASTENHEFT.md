@@ -49,8 +49,11 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 
 - **LF-01 Muss** Hierarchie: Projekt → Drehtag → Takes und Splats. Kein Durchlauf. Mehrere Projekte
   auf dem Gerät, in der App angelegt; jedes mit eigener Feldvorlage, Objektivliste und Drehtagen.
-- **LF-04 Muss** Startseite des Moduls (die App öffnet sie direkt, solange es nur dieses Modul gibt): oben groß „Weiter: <Projekt> · <Drehtag>“ (zuletzt benutzt, ein
-  Tipp); darunter die Projekte (zuletzt benutzt zuerst) und „Neues Projekt“; ein Projekt antippen
+- **LF-04 Muss** Startseite des Moduls (die App öffnet sie direkt, solange es nur dieses Modul gibt): oben „Weiter: <Projekt> · <Drehtag>“ (zuletzt benutzt) mit
+  einer Kachel je Modul, die Takes und offene Punkte des Drehtags zeigt und ihn mit einem Tipp öffnet;
+  unten die Daumenleiste für denselben Drehtag (Eigentümer 09.12.2026): „Take“ öffnet die Takes, „Foto“
+  und „Notiz“ beginnen gleich die Kamera oder die Sprachnotiz am neuesten Take (ohne Take öffnet sich
+  das Blatt „Neue Einstellung“; ohne Mikrofon fehlt „Notiz“); unter den Kacheln die Projekte (zuletzt benutzt zuerst) und „Neues Projekt“; ein Projekt antippen
   zeigt seine Drehtage (neuester zuerst) und „Neuer Drehtag“. Ein neues Projekt bekommt die
   Standardvorlage. Projekt umbenennen und löschen (LF-63). Später: aus einem Klappe-Projekt anlegen.
   Projekte und Drehtage haben zufällige IDs (6.3); Umbenennen ändert nur den Namen. Einen Namen, den
