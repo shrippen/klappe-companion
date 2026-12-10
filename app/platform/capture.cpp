@@ -1,12 +1,12 @@
 #include "capture.h"
 
 #include "paths.h"
+#include "permission.h"
 
 #include <QAudioInput>
 #include <QCamera>
 #include <QCoreApplication>
 #include <QGuiApplication>
-#include <functional>
 #include <memory>
 #include <QDateTime>
 #include <QDir>
@@ -17,7 +17,6 @@
 #include <QMediaDevices>
 #include <QMediaFormat>
 #include <QMediaRecorder>
-#include <QPermission>
 #include <QSysInfo>
 #include <QUrl>
 #include <QVideoSink>
@@ -35,8 +34,6 @@ constexpr int kVoiceSampleRate = 22050;
 constexpr int kVoiceChannels = 1;
 constexpr int kSecond = 1000;
 constexpr int kNoRequest = -1;
-constexpr int kPermissionDelayMs = 500;
-constexpr int kPermissionTries = 5;
 constexpr auto kPhotoStem = "photo";
 constexpr auto kVoiceStem = "voice";
 constexpr auto kPhotoExt = "jpg";
@@ -104,35 +101,6 @@ QJsonObject deviceMeta()
     meta.insert(QStringLiteral("model"), buildField("MODEL"));
 #endif
     return meta;
-}
-
-// Asks for a permission and tells `done` whether it was granted. A refusal that came without a
-// dialog (the app never lost the focus) was Qt's own: it refuses a request, as "denied", while an
-// accessibility service (KDE Connect on the owner's phone) holds its lock on the screen change.
-// That is asked again, a few times.
-template<typename Permission>
-void ask(QObject *context, const Permission &permission, std::function<void(bool)> done, int attempt = 0)
-{
-    auto dialog = std::make_shared<bool>(false);
-    auto watch = QObject::connect(qGuiApp, &QGuiApplication::applicationStateChanged, context,
-                                  [dialog](Qt::ApplicationState state) {
-                                      if (state != Qt::ApplicationActive) {
-                                          *dialog = true;
-                                      }
-                                  });
-
-    qApp->requestPermission(permission, context, [=](const QPermission &answer) {
-        QObject::disconnect(watch);
-        if (answer.status() == Qt::PermissionStatus::Granted) {
-            done(true);
-            return;
-        }
-        if (*dialog || attempt >= kPermissionTries) {
-            done(false);
-            return;
-        }
-        QTimer::singleShot(kPermissionDelayMs, context, [=] { ask(context, permission, done, attempt + 1); });
-    });
 }
 
 QCameraDevice backCamera()
