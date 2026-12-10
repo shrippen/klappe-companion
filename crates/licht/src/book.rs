@@ -1,0 +1,201 @@
+//! What the module keeps: the setup being lit and the measurements of earlier ones.
+
+use jiff::Timestamp;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+use crate::frame::Screen;
+use crate::wall::Wall;
+
+/// The version of the document.
+pub const SCHEMA: u32 = 1;
+/// Closer to the wall than this, its colour and the person's shadow reach each other.
+pub const MIN_DISTANCE_CM: u32 = 200;
+const MAX_DISTANCE_CM: u32 = 10_000;
+
+/// What to look at before the shoot, by key; the catalogue names them.
+pub const CHECKS: [&str; 7] = [
+    "folds", "floor", "shadows", "kelvin", "separate", "shutter", "format",
+];
+
+/// What an edit can be refused for.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum LightError {
+    #[error("document of schema {0}, this app knows {SCHEMA}")]
+    Newer(u32),
+    #[error("no measurement {0}")]
+    NoMeasurement(Uuid),
+    #[error("no check {0:?}")]
+    NoCheck(String),
+    #[error("a distance of {0} cm")]
+    Distance(u32),
+    #[error("a measurement needs a name")]
+    NoName,
+}
+
+/// The setup being lit: what was entered for it so far.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Setup {
+    /// The grey card at the person's place, on the scene's scale, and when it was measured.
+    pub card: Option<Card>,
+    /// From the person to the wall.
+    pub distance_cm: Option<u32>,
+    /// The checks done, by key.
+    pub checks: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Card {
+    pub level: f64,
+    pub at: Timestamp,
+}
+
+/// A measurement kept: the wall as it was and the setup at that moment.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Measurement {
+    pub id: Uuid,
+    pub name: String,
+    pub at: Timestamp,
+    pub screen: Option<Screen>,
+    /// Share of the wall within the tolerance, 0 to 1.
+    pub even: f64,
+    pub low: f64,
+    pub high: f64,
+    /// The wall against the card, in stops; none without a card.
+    pub key: Option<f64>,
+    pub distance_cm: Option<u32>,
+    pub checks: Vec<String>,
+    pub columns: usize,
+    /// Per cell the stops from the middle, to a hundredth; null: not wall.
+    pub stops: Vec<Option<f64>>,
+    /// The picture's file among the app's media.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub picture: Option<String>,
+}
+
+/// The module's document.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Book {
+    pub schema: u32,
+    #[serde(default)]
+    pub setup: Setup,
+    /// The oldest first.
+    #[serde(default)]
+    pub measurements: Vec<Measurement>,
+}
+
+impl Default for Book {
+    fn default() -> Self {
+        Self {
+            schema: SCHEMA,
+            setup: Setup::default(),
+            measurements: Vec::new(),
+        }
+    }
+}
+
+fn hundredth(value: f64) -> f64 {
+    (value * 100.0).round() / 100.0
+}
+
+impl Book {
+    /// Refuses a document of a later app: writing it back would lose what this one cannot read.
+    pub fn check(&self) -> Result<(), LightError> {
+        if self.schema > SCHEMA {
+            return Err(LightError::Newer(self.schema));
+        }
+
+        Ok(())
+    }
+
+    pub fn set_card(&mut self, level: f64, at: Timestamp) {
+        self.setup.card = Some(Card { level, at });
+    }
+
+    /// The distance from the person to the wall; none takes it away.
+    pub fn set_distance(&mut self, cm: Option<u32>) -> Result<(), LightError> {
+        if let Some(cm) = cm.filter(|cm| *cm == 0 || *cm > MAX_DISTANCE_CM) {
+            return Err(LightError::Distance(cm));
+        }
+        self.setup.distance_cm = cm;
+
+        Ok(())
+    }
+
+    /// Ticks a check, or takes the tick away.
+    pub fn toggle(&mut self, check: &str) -> Result<(), LightError> {
+        if !CHECKS.contains(&check) {
+            return Err(LightError::NoCheck(check.to_string()));
+        }
+        let done = &mut self.setup.checks;
+        match done.iter().position(|c| c == check) {
+            Some(at) => {
+                done.remove(at);
+            }
+            None => done.push(check.to_string()),
+        }
+
+        Ok(())
+    }
+
+    /// Starts the next setup: card, distance and checks are empty again.
+    pub fn next_setup(&mut self) {
+        self.setup = Setup::default();
+    }
+
+    /// Keeps the wall with the setup as it is now.
+    pub fn keep(
+        &mut self,
+        id: Uuid,
+        name: &str,
+        at: Timestamp,
+        wall: &Wall,
+        picture: Option<String>,
+    ) {
+        self.measurements.push(Measurement {
+            id,
+            name: name.to_string(),
+            at,
+            screen: wall.screen,
+            even: hundredth(wall.even),
+            low: hundredth(wall.low),
+            high: hundredth(wall.high),
+            key: self.setup.card.map(|c| hundredth(wall.level - c.level)),
+            distance_cm: self.setup.distance_cm,
+            checks: self.setup.checks.clone(),
+            columns: wall.columns,
+            stops: wall.stops.iter().map(|s| s.map(hundredth)).collect(),
+            picture,
+        });
+    }
+
+    pub fn measurement(&self, id: Uuid) -> Result<&Measurement, LightError> {
+        let found = self.measurements.iter().find(|m| m.id == id);
+
+        found.ok_or(LightError::NoMeasurement(id))
+    }
+
+    pub fn rename(&mut self, id: Uuid, name: &str) -> Result<(), LightError> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(LightError::NoName);
+        }
+        let found = self.measurements.iter_mut().find(|m| m.id == id);
+        found.ok_or(LightError::NoMeasurement(id))?.name = name.to_string();
+
+        Ok(())
+    }
+
+    /// Takes a measurement out of the book.
+    pub fn remove(&mut self, id: Uuid) -> Result<Measurement, LightError> {
+        let at = self.measurements.iter().position(|m| m.id == id);
+
+        Ok(self
+            .measurements
+            .remove(at.ok_or(LightError::NoMeasurement(id))?))
+    }
+}
+
+#[cfg(test)]
+mod tests;

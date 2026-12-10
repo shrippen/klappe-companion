@@ -21,6 +21,7 @@ mod filters;
 mod focus;
 mod joins;
 mod klappe;
+mod light;
 mod media;
 mod names;
 mod pages;

@@ -36,6 +36,8 @@ const WHO_PREFIX: &str = "ui.who.";
 const POINT_PREFIX: &str = "ui.shots.point.";
 /// The heads and titles of the day's PDF, worded by the session.
 const PDF_PREFIX: &str = "ui.pdf.";
+/// What the light module says about a measurement, worded by the session.
+const LIGHT_PREFIX: &str = "ui.light.said.";
 
 #[test]
 fn the_catalogue_holds_no_key_vfx_does_not_use() {
@@ -115,6 +117,7 @@ fn the_catalogue_holds_no_page_key_the_pages_do_not_use() {
             && !k.starts_with(WHO_PREFIX)
             && !k.starts_with(POINT_PREFIX)
             && !k.starts_with(PDF_PREFIX)
+            && !k.starts_with(LIGHT_PREFIX)
             && *k != SLATE_KEY
             && *k != SHOT_LABEL_KEY
             && *k != SPLAT_LABEL_KEY
@@ -165,4 +168,17 @@ fn every_standard_vfx_point_has_a_name_in_both_languages() {
             assert!(catalogue.has(&key), "{lang:?} lacks {key}");
         }
     }
+}
+
+#[test]
+fn what_the_light_module_says_is_in_the_catalogue_and_no_more() {
+    let de = Catalogue::new(Language::German).unwrap();
+    let said: BTreeSet<String> = de
+        .keys()
+        .into_iter()
+        .filter(|k| k.starts_with(LIGHT_PREFIX))
+        .map(str::to_string)
+        .collect();
+
+    assert_eq!(said, crate::licht::named_keys().into_iter().collect());
 }

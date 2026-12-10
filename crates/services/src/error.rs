@@ -1,5 +1,6 @@
 //! The one error type of the crate.
 
+use companion_licht::{CardFault, LightError};
 use companion_store::StoreError;
 use klappe_datenblatt::VfxError;
 use klappe_remote::RemoteError;
@@ -41,6 +42,12 @@ pub enum ServiceError {
     MediaTooBig,
     #[error("not a photo that can be read: {0}")]
     Photo(String),
+    #[error(transparent)]
+    Light(#[from] LightError),
+    #[error("grey card: {0}")]
+    Card(#[from] CardFault),
+    #[error("no light was measured yet")]
+    NoLight,
     #[error("the day's ZIP or the backup is missing")]
     NotExported,
     #[error("Klappe project: {0}")]
@@ -96,6 +103,20 @@ impl ServiceError {
             ServiceError::MediaTooBig => Some("ui.error.media_big"),
             ServiceError::Photo(_) => Some("ui.error.photo"),
             ServiceError::NotExported => Some("ui.error.not_closed"),
+            _ => self.light_key(),
+        }
+    }
+
+    /// Keys of the light module.
+    fn light_key(&self) -> Option<&'static str> {
+        match self {
+            ServiceError::NoLight => Some("ui.error.light_none"),
+            ServiceError::Card(CardFault::Screen) => Some("ui.error.card_screen"),
+            ServiceError::Card(CardFault::Range) => Some("ui.error.card_range"),
+            ServiceError::Card(CardFault::Uneven) => Some("ui.error.card_uneven"),
+            ServiceError::Card(CardFault::Frame) => Some("ui.error.light_none"),
+            ServiceError::Light(LightError::NoMeasurement(_)) => Some("ui.error.gone"),
+            ServiceError::Light(LightError::Distance(_)) => Some("ui.error.light_distance"),
             _ => None,
         }
     }

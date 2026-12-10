@@ -9,6 +9,7 @@ mod devices;
 mod error;
 mod i18n;
 mod klappe;
+pub mod licht;
 mod prefs;
 mod project;
 mod session;

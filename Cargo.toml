@@ -10,6 +10,7 @@ repository = "https://git.arianw.de/shrippen/klappe-companion"
 publish = false
 
 [workspace.dependencies]
+companion-licht = { path = "crates/licht" }
 companion-services = { path = "crates/services" }
 companion-store = { path = "crates/store" }
 # The data sheet lives in Klappe (E-22); the GitHub mirror is public, Gitea is not.

@@ -1,0 +1,22 @@
+//! The light module: the data and the rules of measuring a greenscreen with the phone's camera.
+//!
+//! ```text
+//! frame (coarse grid, linear light) ──► wall()  which cells are the screen, each in stops from
+//!                                  │            its middle; how even, where it is off
+//!                                  ├──► card()  how bright the grey card in the middle is
+//!                                  └──► response()  does one stop read as one stop?
+//! wall against card ──► key_state()             setup, checks, kept measurements ──► Book
+//! ```
+//! Every brightness is a level: stops on the scene's own scale (the picture's brightness without
+//! the camera's exposure), so a card and a wall measured at two exposures compare.
+
+mod book;
+mod frame;
+mod wall;
+
+pub use book::{Book, Card, LightError, Measurement, Setup, CHECKS, MIN_DISTANCE_CM, SCHEMA};
+pub use frame::{Frame, Screen};
+pub use wall::{
+    card, key_state, response, wall, CardFault, Column, KeyState, Response, Spot, Wall, KEY_FROM,
+    KEY_TO, TOLERANCE,
+};

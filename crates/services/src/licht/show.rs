@@ -1,0 +1,377 @@
+//! What the light pages show, worded.
+
+use companion_licht::{
+    self as licht, KeyState, Measurement, Response, Spot, Wall, CHECKS, MIN_DISTANCE_CM,
+};
+use serde::Serialize;
+use uuid::Uuid;
+
+use crate::clock::stamp_at;
+use crate::error::ServiceError;
+use crate::i18n::fill;
+use crate::session::Session;
+
+use super::CM_PER_M;
+
+/// This much of the wall within the tolerance is good.
+const EVEN_GOOD: f64 = 0.9;
+/// Names of the thirds of the picture, row by row.
+const SPOT_KEYS: [&str; 9] = [
+    "ui.light.said.spot.top_left",
+    "ui.light.said.spot.top",
+    "ui.light.said.spot.top_right",
+    "ui.light.said.spot.left",
+    "ui.light.said.spot.middle",
+    "ui.light.said.spot.right",
+    "ui.light.said.spot.bottom_left",
+    "ui.light.said.spot.bottom",
+    "ui.light.said.spot.bottom_right",
+];
+const TOO_DARK_KEY: &str = "ui.light.said.too_dark";
+const TOO_BRIGHT_KEY: &str = "ui.light.said.too_bright";
+const CLIPPED_KEY: &str = "ui.light.said.clipped";
+const NO_SCREEN_KEY: &str = "ui.light.said.no_screen";
+const SETUP_KEY: &str = "ui.light.said.setup";
+const METRES_KEY: &str = "ui.light.said.metres";
+const NEAR_KEY: &str = "ui.light.said.near";
+const CARD_AT_KEY: &str = "ui.light.said.card_at";
+const KEY_KEYS: [&str; 3] = [
+    "ui.light.said.key_dark",
+    "ui.light.said.key_good",
+    "ui.light.said.key_bright",
+];
+const BENT_KEY: &str = "ui.light.said.bent";
+const USELESS_KEY: &str = "ui.light.said.useless";
+/// `ui.light.said.check.<check>` names a check.
+const CHECK_PREFIX: &str = "ui.light.said.check.";
+
+/// How a value stands, for the page's colour; the word is always beside it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Tier {
+    Good,
+    Check,
+}
+
+/// One frame measured.
+#[derive(Debug, Serialize)]
+pub struct LightView {
+    /// Per cell the stops from the middle of the wall; null: not wall.
+    pub stops: Vec<Option<f64>>,
+    pub columns: usize,
+    /// Per column `{low, mid, high}` or null.
+    pub profile: Vec<Option<licht::Column>>,
+    /// `84 %`.
+    pub even: String,
+    pub even_tier: Tier,
+    /// `-0,9 bis +0,4`.
+    pub low: String,
+    pub high: String,
+    /// The wall against the card (`−0,7`), empty without a card.
+    pub key: String,
+    pub key_tier: Tier,
+    /// What is off and where, the worst first; empty when all is well.
+    pub notes: Vec<String>,
+}
+
+/// The camera's answer to the check of its exposure.
+#[derive(Debug, Serialize)]
+pub struct ResponseView {
+    /// Measuring makes sense.
+    pub usable: bool,
+    /// What the person must know; empty when a stop reads as a stop.
+    pub note: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct CheckView {
+    pub id: &'static str,
+    pub name: String,
+    pub done: bool,
+}
+
+/// A kept measurement in the list.
+#[derive(Debug, Serialize)]
+pub struct LightItem {
+    pub id: Uuid,
+    pub name: String,
+    pub time_text: String,
+    pub even: String,
+    pub tier: Tier,
+}
+
+/// The module's first page: the setup and what was kept, the newest first.
+#[derive(Debug, Serialize)]
+pub struct LightHome {
+    /// The distance in metres as typed (`2,4`), empty for none.
+    pub distance: String,
+    /// What is wrong with it, empty for nothing.
+    pub distance_note: String,
+    /// `Graukarte gemessen 14:20`, empty without one.
+    pub card: String,
+    pub checks: Vec<CheckView>,
+    pub done: usize,
+    pub items: Vec<LightItem>,
+}
+
+/// One kept measurement.
+#[derive(Debug, Serialize)]
+pub struct MeasurementView {
+    pub id: Uuid,
+    pub name: String,
+    pub time_text: String,
+    pub stops: Vec<Option<f64>>,
+    pub columns: usize,
+    pub even: String,
+    pub even_tier: Tier,
+    pub low: String,
+    pub high: String,
+    pub key: String,
+    pub key_tier: Tier,
+    pub key_note: String,
+    pub distance: String,
+    pub distance_tier: Tier,
+    pub checks: Vec<CheckView>,
+    /// Where the picture is on this device; none without one.
+    pub picture: Option<String>,
+}
+
+/// Every key this file names, for the catalogue tests.
+#[cfg(test)]
+pub(crate) fn named_keys() -> Vec<String> {
+    let single = [
+        TOO_DARK_KEY,
+        TOO_BRIGHT_KEY,
+        CLIPPED_KEY,
+        NO_SCREEN_KEY,
+        SETUP_KEY,
+        METRES_KEY,
+        NEAR_KEY,
+        CARD_AT_KEY,
+        BENT_KEY,
+        USELESS_KEY,
+    ];
+
+    single
+        .into_iter()
+        .chain(SPOT_KEYS)
+        .chain(KEY_KEYS)
+        .map(str::to_string)
+        .chain(CHECKS.map(|c| format!("{CHECK_PREFIX}{c}")))
+        .collect()
+}
+
+fn tier(good: bool) -> Tier {
+    if good {
+        Tier::Good
+    } else {
+        Tier::Check
+    }
+}
+
+fn hundredth(value: f64) -> f64 {
+    (value * 100.0).round() / 100.0
+}
+
+impl Session {
+    /// Stops with their sign, to a tenth: `+0,4`, `−0,7`, `0,0`.
+    fn stops_text(&self, stops: f64) -> String {
+        let tenth = (stops * 10.0).round() / 10.0;
+        let sign = match tenth {
+            t if t > 0.0 => "+",
+            t if t < 0.0 => "−",
+            _ => "",
+        };
+
+        format!("{sign}{:.1}", tenth.abs()).replace('.', self.decimal_sign())
+    }
+
+    fn share_text(share: f64) -> String {
+        // Rounded down: "100 %" only when all of it is even.
+        format!("{} %", (share * 100.0 + 1e-6).floor())
+    }
+
+    fn metres_text(&self, cm: u32) -> String {
+        self.number_text(f64::from(cm) / CM_PER_M)
+    }
+
+    fn spot_note(&self, spot: &Spot, key: &str) -> String {
+        let place = SPOT_KEYS.get(spot.row * 3 + spot.column).copied();
+        let stops = format!("{:.1}", spot.stops.abs()).replace('.', self.decimal_sign());
+
+        fill(
+            self.text(key),
+            &[self.text(place.unwrap_or_default()), &stops],
+        )
+    }
+
+    /// The word for the wall against the card, and whether it is in the target.
+    fn key_note(&self, key: f64) -> (Tier, String) {
+        let (tier, text) = match licht::key_state(key) {
+            KeyState::Dark => (Tier::Check, KEY_KEYS[0]),
+            KeyState::Good => (Tier::Good, KEY_KEYS[1]),
+            KeyState::Bright => (Tier::Check, KEY_KEYS[2]),
+        };
+
+        (tier, self.text(text).to_string())
+    }
+
+    pub(super) fn response_view(&self, response: Response) -> ResponseView {
+        let (usable, key) = match response {
+            Response::Straight { .. } => (true, ""),
+            Response::Bent { .. } => (true, BENT_KEY),
+            Response::Useless => (false, USELESS_KEY),
+        };
+
+        ResponseView {
+            usable,
+            note: match key {
+                "" => String::new(),
+                key => self.text(key).to_string(),
+            },
+        }
+    }
+
+    pub(super) fn light_view(&self, wall: &Wall) -> LightView {
+        let key = self.light.book.setup.card.map(|c| wall.level - c.level);
+        let (key_tier, key_note) = key.map_or((Tier::Check, String::new()), |k| self.key_note(k));
+
+        let mut notes = Vec::new();
+        if wall.screen.is_none() {
+            notes.push(self.text(NO_SCREEN_KEY).to_string());
+        }
+        // One clipped cell may be a pin or a reflection.
+        if wall.clipped > 0.01 {
+            notes.push(self.text(CLIPPED_KEY).to_string());
+        }
+        let dark = wall
+            .dark_spot
+            .map(|s| (s.stops.abs(), self.spot_note(&s, TOO_DARK_KEY)));
+        let bright = wall
+            .bright_spot
+            .map(|s| (s.stops.abs(), self.spot_note(&s, TOO_BRIGHT_KEY)));
+        let mut spots: Vec<(f64, String)> = dark.into_iter().chain(bright).collect();
+        spots.sort_by(|a, b| b.0.total_cmp(&a.0));
+        notes.extend(spots.into_iter().map(|s| s.1));
+        if key.is_some() && key_tier != Tier::Good {
+            notes.push(key_note);
+        }
+
+        LightView {
+            stops: wall.stops.iter().map(|s| s.map(hundredth)).collect(),
+            columns: wall.columns,
+            profile: wall.profile.clone(),
+            even: Self::share_text(wall.even),
+            even_tier: tier(wall.even >= EVEN_GOOD),
+            low: self.stops_text(wall.low),
+            high: self.stops_text(wall.high),
+            key: key.map(|k| self.stops_text(k)).unwrap_or_default(),
+            key_tier,
+            notes,
+        }
+    }
+
+    fn check_views(&self, done: &[String]) -> Vec<CheckView> {
+        CHECKS
+            .into_iter()
+            .map(|id| CheckView {
+                id,
+                name: self.text(&format!("{CHECK_PREFIX}{id}")).to_string(),
+                done: done.iter().any(|d| d == id),
+            })
+            .collect()
+    }
+
+    fn light_time(&self, at_secs: i64) -> String {
+        self.when_stamp(stamp_at(at_secs, self.offset_at(at_secs)))
+    }
+
+    /// The name of the next measurement: "Setup 3" after two; a number is not used twice.
+    pub(super) fn next_light_name(&self) -> String {
+        let taken = |name: &str| self.light.book.measurements.iter().any(|m| m.name == name);
+        let mut number = self.light.book.measurements.len() + 1;
+        loop {
+            let name = fill(self.text(SETUP_KEY), &[&number.to_string()]);
+            if !taken(&name) {
+                return name;
+            }
+            number += 1;
+        }
+    }
+
+    pub fn light_home(&self) -> LightHome {
+        let setup = &self.light.book.setup;
+        let near = setup.distance_cm.is_some_and(|cm| cm < MIN_DISTANCE_CM);
+        let item = |m: &Measurement| LightItem {
+            id: m.id,
+            name: m.name.clone(),
+            time_text: self.light_time(m.at.as_second()),
+            even: Self::share_text(m.even),
+            tier: tier(m.even >= EVEN_GOOD),
+        };
+
+        LightHome {
+            distance: setup
+                .distance_cm
+                .map(|cm| self.metres_text(cm))
+                .unwrap_or_default(),
+            distance_note: if near {
+                self.text(NEAR_KEY).to_string()
+            } else {
+                String::new()
+            },
+            card: setup
+                .card
+                .map(|c| {
+                    fill(
+                        self.text(CARD_AT_KEY),
+                        &[&self.light_time(c.at.as_second())],
+                    )
+                })
+                .unwrap_or_default(),
+            checks: self.check_views(&setup.checks),
+            done: setup.checks.len(),
+            items: self
+                .light
+                .book
+                .measurements
+                .iter()
+                .rev()
+                .map(item)
+                .collect(),
+        }
+    }
+
+    pub fn light_measurement(&self, id: Uuid) -> Result<MeasurementView, ServiceError> {
+        let m = self.light.book.measurement(id)?;
+        let (key_tier, key_note) = m
+            .key
+            .map_or((Tier::Check, String::new()), |k| self.key_note(k));
+        let picture = match &m.picture {
+            Some(file) => self.store().media_path(file)?,
+            None => None,
+        };
+
+        Ok(MeasurementView {
+            id,
+            name: m.name.clone(),
+            time_text: self.light_time(m.at.as_second()),
+            stops: m.stops.clone(),
+            columns: m.columns,
+            even: Self::share_text(m.even),
+            even_tier: tier(m.even >= EVEN_GOOD),
+            low: self.stops_text(m.low),
+            high: self.stops_text(m.high),
+            key: m.key.map(|k| self.stops_text(k)).unwrap_or_default(),
+            key_tier,
+            key_note,
+            distance: m
+                .distance_cm
+                .map(|cm| fill(self.text(METRES_KEY), &[&self.metres_text(cm)]))
+                .unwrap_or_default(),
+            distance_tier: tier(m.distance_cm.is_none_or(|cm| cm >= MIN_DISTANCE_CM)),
+            checks: self.check_views(&m.checks),
+            picture: picture.map(|p| p.to_string_lossy().into_owned()),
+        })
+    }
+}

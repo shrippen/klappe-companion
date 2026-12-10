@@ -1,0 +1,64 @@
+//! The calls of `Light`: each is one call of the session.
+
+use core::pin::Pin;
+
+use cxx_qt_lib::QString;
+
+use super::qobject::Light;
+use crate::call::{uuid, Call, Reports};
+
+impl Light {
+    /// A measuring call as JSON; empty on failure. It changes no data, so no page reads again.
+    fn read<T: serde::Serialize>(
+        self: Pin<&mut Self>,
+        work: impl FnOnce(&mut companion_services::Session) -> crate::call::Outcome<T>,
+    ) -> QString {
+        let json = self.attempt(Call::View, |s| Ok(serde_json::to_string(&work(s)?)?));
+
+        QString::from(json.unwrap_or_default().as_str())
+    }
+
+    pub(super) fn response(self: Pin<&mut Self>, full: &QString, half: &QString) -> QString {
+        self.read(|s| Ok(s.light_response(&full.to_string(), &half.to_string())?))
+    }
+
+    pub(super) fn measure(self: Pin<&mut Self>, frame: &QString) -> QString {
+        self.read(|s| Ok(s.light_frame(&frame.to_string())?))
+    }
+
+    pub(super) fn take_card(self: Pin<&mut Self>, frame: &QString) -> bool {
+        self.alter(|s| Ok(s.light_card(&frame.to_string())?))
+    }
+
+    pub(super) fn keep(self: Pin<&mut Self>, file: &QString) -> QString {
+        self.make(|s| Ok(s.light_keep(&file.to_string())?))
+    }
+
+    pub(super) fn set_distance(self: Pin<&mut Self>, metres: &QString) -> bool {
+        self.alter(|s| Ok(s.set_light_distance(&metres.to_string())?))
+    }
+
+    pub(super) fn toggle_check(self: Pin<&mut Self>, check: &QString) -> bool {
+        self.alter(|s| Ok(s.toggle_light_check(&check.to_string())?))
+    }
+
+    pub(super) fn next_setup(self: Pin<&mut Self>) -> bool {
+        self.alter(|s| Ok(s.next_light_setup()?))
+    }
+
+    pub(super) fn rename(self: Pin<&mut Self>, id: &QString, name: &QString) -> bool {
+        self.alter(|s| Ok(s.rename_light(uuid(id)?, &name.to_string())?))
+    }
+
+    pub(super) fn remove(self: Pin<&mut Self>, id: &QString) -> bool {
+        self.alter(|s| Ok(s.remove_light(uuid(id)?)?))
+    }
+
+    pub(super) fn home_view(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.light_home()))
+    }
+
+    pub(super) fn measurement_view(self: Pin<&mut Self>, id: &QString) -> QString {
+        self.show(Call::View, |s| Ok(s.light_measurement(uuid(id)?)?))
+    }
+}

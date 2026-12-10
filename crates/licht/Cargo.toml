@@ -1,0 +1,17 @@
+[package]
+name = "companion-licht"
+description = "The light module's data and rules: how even a greenscreen is lit, the wall against the grey card, what is kept of a setup. No window, files or system."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+jiff.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

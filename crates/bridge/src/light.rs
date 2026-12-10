@@ -1,0 +1,98 @@
+//! The `Light` QML object: declaration only. The calls are in `light/calls.rs`.
+
+// cxx-qt generates the FFI; the bridge has no hand-written unsafe code.
+#![allow(unsafe_code)]
+
+mod calls;
+mod report;
+
+use cxx_qt_lib::QString;
+
+/// Backing data of `Light`.
+#[derive(Debug, Default)]
+pub struct LightRust {
+    error: QString,
+    detail: QString,
+}
+
+#[cxx_qt::bridge]
+pub(crate) mod qobject {
+    unsafe extern "C++" {
+        include!("cxx-qt-lib/qstring.h");
+        type QString = cxx_qt_lib::QString;
+    }
+
+    extern "RustQt" {
+        #[qobject]
+        #[qml_element]
+        #[qml_singleton]
+        /// Catalogue key (`ui.error.*`) of the last failed command of `Light`, empty after a
+        /// command that worked.
+        #[qproperty(QString, error)]
+        /// English detail of the last failure, for the log.
+        #[qproperty(QString, detail)]
+        type Light = super::LightRust;
+
+        /// A command changed the data; `Main.qml` forwards it to `Shell.bump`.
+        #[qsignal]
+        fn changed(self: Pin<&mut Light>);
+
+        /// A command failed; its `ui.error.*` key.
+        #[qsignal]
+        fn failed(self: Pin<&mut Light>, key: QString);
+
+        /// Never sent: the module has no trash (a measurement is asked for before it goes). The
+        /// window listens to it on every module.
+        #[qsignal]
+        fn removed(
+            self: Pin<&mut Light>,
+            project_id: QString,
+            kind: QString,
+            key: QString,
+            kind_text: QString,
+        );
+
+        // Measuring: `frame` is the JSON of `FixedCamera.frame`. Nothing is saved, so the pages do
+        // not read again.
+
+        /// What two frames at two exposures say about the camera: JSON `{usable, note}`.
+        #[qinvokable]
+        fn response(self: Pin<&mut Light>, full: &QString, half: &QString) -> QString;
+        /// One frame measured as JSON, `null` without light in it; empty on failure.
+        #[qinvokable]
+        fn measure(self: Pin<&mut Light>, frame: &QString) -> QString;
+
+        // Commands.
+
+        /// Takes the grey card in the middle of the frame.
+        #[qinvokable]
+        #[cxx_name = "takeCard"]
+        fn take_card(self: Pin<&mut Light>, frame: &QString) -> bool;
+        /// Keeps the last frame measured, with the picture `file` of the outbox (empty: none);
+        /// the measurement's id, empty on failure.
+        #[qinvokable]
+        fn keep(self: Pin<&mut Light>, file: &QString) -> QString;
+        /// Metres as typed; empty takes the distance away.
+        #[qinvokable]
+        #[cxx_name = "setDistance"]
+        fn set_distance(self: Pin<&mut Light>, metres: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "toggleCheck"]
+        fn toggle_check(self: Pin<&mut Light>, check: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "nextSetup"]
+        fn next_setup(self: Pin<&mut Light>) -> bool;
+        #[qinvokable]
+        fn rename(self: Pin<&mut Light>, id: &QString, name: &QString) -> bool;
+        #[qinvokable]
+        fn remove(self: Pin<&mut Light>, id: &QString) -> bool;
+
+        // Views: JSON of what a page shows, empty on failure.
+        #[qinvokable]
+        #[cxx_name = "homeView"]
+        fn home_view(self: Pin<&mut Light>) -> QString;
+        #[qinvokable]
+        #[cxx_name = "measurementView"]
+        fn measurement_view(self: Pin<&mut Light>, id: &QString) -> QString;
+    }
+}
