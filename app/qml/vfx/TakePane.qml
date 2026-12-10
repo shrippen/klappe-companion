@@ -92,8 +92,10 @@ Item {
         strip.takePhoto()
     }
 
-    // The page is opened for another day: from the top again.
+    // The page is opened for another day: from the top again, and without the field typed in
+    // last, which would take the focus back and scroll to itself.
     function toTop() {
+        pane.focus = true
         fieldsView.atEnd = false
         fieldsView.contentY = 0
     }

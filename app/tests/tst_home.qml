@@ -50,6 +50,22 @@ TestCase {
         return item.visible && top >= 0 && top + item.height <= view.height
     }
 
+    // A text input the list shows.
+    function inputInSight(list) {
+        const inputs = []
+        const walk = item => {
+            for (const child of item.children) {
+                if (child.cursorPosition !== undefined && inSight(child)) {
+                    inputs.push(child)
+                }
+                walk(child)
+            }
+        }
+        walk(list.contentItem)
+        verify(inputs.length > 0)
+        return inputs[0]
+    }
+
     function start(resume) {
         Shell.homeProjects = [{ id: "p1", name: "Nachtfalter", days: [{ id: "d1", name: "DT01", date: "2026-12-10", close: neverClosed }], takes: 2 }]
         Shell.homeResume = resume
@@ -160,6 +176,31 @@ TestCase {
         compare(findChild(page, "takeFields").contentY, 0)
     }
 
+    // The kept page must not take up the field typed in before: it would scroll there.
+    function test_a_note_is_in_sight_after_typing_and_back() {
+        dayWith(takes)
+        longTake()
+        start(resume(0))
+        const page = win.pages.items["vfx/StartPage"]
+        home.resumeDay("")
+        tryVerify(() => win.pageStack.currentItem === page, 2000)
+        wait(700)
+        inputInSight(findChild(page, "takeFields")).forceActiveFocus()
+
+        for (const round of [1, 2]) {
+            // The system's back.
+            win.pageStack.goBack()
+            tryVerify(() => win.pageStack.currentItem === home, 2000)
+            wait(700)
+            Capture.recording = false
+            mouseClick(button("ui.home.note"))
+            tryVerify(() => Capture.recording, 2000)
+            wait(700)
+            // Round 1 shows a page of its own: the kept one is still on the stack after that back.
+            verify(inSight(findChild(win.pageStack.currentItem, "stopButton")), "round " + round)
+        }
+    }
+
     // Typing in a field ends the stay at the end: the field must not leave when the note comes in.
     function test_a_field_typed_in_stays_in_sight() {
         dayWith(takes)
@@ -170,18 +211,7 @@ TestCase {
         wait(700)
         const page = win.pages.items["vfx/StartPage"]
         const list = findChild(page, "takeFields")
-        const inputs = []
-        const walk = item => {
-            for (const child of item.children) {
-                if (child.cursorPosition !== undefined && inSight(child)) {
-                    inputs.push(child)
-                }
-                walk(child)
-            }
-        }
-        walk(list.contentItem)
-        verify(inputs.length > 0)
-        inputs[0].forceActiveFocus()
+        inputInSight(list).forceActiveFocus()
         wait(50)
         const before = list.contentY
 
