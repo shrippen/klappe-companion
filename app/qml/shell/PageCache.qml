@@ -176,15 +176,21 @@ QtObject {
         if (!(what in cache.timing.pending)) {
             cache.timing.begin(what)
         }
+        // The system's back leaves the page it closed on the stack, after the current one. Off with
+        // it, as the push would do anyway: else a kept page counts as in use and is made anew.
+        const stack = from.Kirigami.PageStack.pageStack
+        if (stack.currentIndex < stack.depth - 1) {
+            stack.pop(stack.currentItem)
+        }
         const page = cache.take(name, props)
         cache.timing.lap(what, "take")
         if (!page) {
-            from.Kirigami.PageStack.push(Qt.resolvedUrl("../" + name + ".qml"), props)
+            stack.push(Qt.resolvedUrl("../" + name + ".qml"), props)
             cache.timing.lap(what, "pushed")
             return
         }
         cache.inUse[name] = true
-        from.Kirigami.PageStack.push(page)
+        stack.push(page)
         cache.timing.lap(what, "pushed")
     }
 
