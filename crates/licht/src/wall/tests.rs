@@ -486,7 +486,7 @@ fn a_hundredth_clipped_is_not_told() {
 
 #[test]
 fn a_third_of_a_stop_is_even() {
-    // A little under and a little over a third of a stop (2^0.3, 2^0.4) from the middle.
+    // A little under and a little over a third of a stop (2^0.33, 2^0.34) from the middle.
     let edge = |light: f64| {
         wall(
             &frame(2000.0, |_, c| green(if c < 12 { light } else { 60.0 })),
@@ -496,6 +496,6 @@ fn a_third_of_a_stop_is_even() {
         .even
     };
 
-    assert!(near(edge(60.0 * 2.0_f64.powf(0.3)), 1.0), "inside");
-    assert!(near(edge(60.0 * 2.0_f64.powf(0.4)), 0.625), "outside");
+    assert!(near(edge(60.0 * 2.0_f64.powf(0.33)), 1.0), "inside");
+    assert!(near(edge(60.0 * 2.0_f64.powf(0.34)), 0.625), "outside");
 }

@@ -2,7 +2,8 @@
 
 // What the false colour and the waveform of the light pages share.
 
-// Far off from one stop on; what is good (the tolerance) comes with the view.
+// Far off from one stop on; what is good (the tolerance) comes with the view. The legend names both:
+// it changes with them (`TOLERANCE` in crates/licht).
 var LIMIT = 1
 var SCALE = ["< −1", "−1 … −1/3", "±1/3", "+1/3 … +1", "> +1"]
 // The camera's grid: a kept page makes its cells before the first measurement.

@@ -419,4 +419,8 @@ fn two_metres_are_far_enough() {
 
     let (tier, note) = tier_at(&mut session, "1,99");
     assert_eq!((tier, note.is_empty()), (Tier::Check, false));
+
+    // Never told: nothing to check.
+    let (tier, note) = tier_at(&mut session, "");
+    assert_eq!((tier, note.is_empty()), (Tier::Good, true));
 }
