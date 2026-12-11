@@ -97,6 +97,8 @@ impl Held {
 pub(crate) struct Waiting {
     pub(crate) up: usize,
     pub(crate) down: usize,
+    /// Files this step fetched.
+    pub(crate) came: usize,
     /// Own files seen on the server or put there by this step.
     pub(crate) held: Vec<String>,
 }
@@ -248,6 +250,7 @@ impl MediaStep {
                 eprintln!("medium {} not kept: {e}", other.name);
                 continue;
             }
+            waiting.came += 1;
             if other.device != self.device {
                 waiting.down -= 1;
             }
