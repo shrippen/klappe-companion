@@ -8,19 +8,35 @@ import "media.js" as Media
 // Main.qml (the module's `keeper`), so a note that ends after its page is gone is not lost, and
 // back right after the shutter keeps the photo. `owner` is the opaque key Capture was given;
 // only this module's (media.js) are taken.
-Connections {
-    target: Capture
+// `error`: the last photo asked for did not come (a catalogue key); the next one clears it.
+QtObject {
+    id: keeper
 
-    function onPhotoTaken(file, meta, owner) {
-        const id = Media.ownerId(owner)
-        if (id !== "") {
-            Vfx.keepPhoto(id, file, meta)
+    property string error: ""
+
+    readonly property Connections capture: Connections {
+        target: Capture
+
+        function onPhotoTaken(file, meta, owner) {
+            const id = Media.ownerId(owner)
+            if (id !== "") {
+                keeper.error = ""
+                Vfx.keepPhoto(id, file, meta)
+            }
         }
-    }
-    function onVoiceTaken(file, owner) {
-        const id = Media.ownerId(owner)
-        if (id !== "") {
-            Vfx.attachMedia(id, Media.VOICE, file)
+        // Told on whatever page shows by now: it may be another take's.
+        function onPhotoLost(owner) {
+            if (Media.ownerId(owner) !== "") {
+                // Empty first: the same failure once more is told once more.
+                keeper.error = ""
+                keeper.error = "ui.error.photo_lost"
+            }
+        }
+        function onVoiceTaken(file, owner) {
+            const id = Media.ownerId(owner)
+            if (id !== "") {
+                Vfx.attachMedia(id, Media.VOICE, file)
+            }
         }
     }
 }

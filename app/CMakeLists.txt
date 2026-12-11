@@ -86,6 +86,7 @@ qt_add_qml_module(companion
         qml/shell/SectionCard.qml
         qml/shell/SectionHead.qml
         qml/shell/SettingsPage.qml
+        qml/shell/SideMenu.qml
         qml/shell/ShareActions.qml
         qml/shell/ShellPage.qml
         qml/shell/SyncStatus.qml

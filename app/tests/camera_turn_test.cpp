@@ -38,28 +38,26 @@ void noteWaitsForPhoto()
     turn.photoAsked();
     check(!turn.close().stopCamera, "the camera stays until the photo is there");
     check(!turn.noteAsked(), "the note waits for the camera");
-    const CameraTurn::Act act = turn.photoKept();
+    const CameraTurn::Act act = turn.photoDone();
     check(act.stopCamera && act.beginNote, "then the camera stops and the note begins");
 }
 
 // Review of #157: the phone locked right after the shutter, the photo never came. Every note
-// after that waited for it, without a word.
-void lostPhotoFreesTheNote()
+// after that waited for it, without a word. `Capture` gives it up after a while.
+void aPhotoGivenUpFreesTheNote()
 {
     CameraTurn turn = running();
     turn.photoAsked();
     turn.close();
-    turn.noteAsked();
-    const CameraTurn::Act act = turn.photoLost();
-    check(act.stopCamera && !act.beginNote, "a lost photo stops the camera and ends the waiting note");
+    turn.photoDone();
     check(turn.noteAsked(), "the next note begins");
 }
 
-void lostPhotoKeepsAnOpenCamera()
+void anOpenCameraStays()
 {
     CameraTurn turn = running();
     turn.photoAsked();
-    check(!turn.photoLost().stopCamera, "the page is open: its camera stays");
+    check(!turn.photoDone().stopCamera, "the page is open: its camera stays");
 }
 
 void droppedNoteStaysDropped()
@@ -70,7 +68,7 @@ void droppedNoteStaysDropped()
     turn.noteAsked();
     turn.noteDropped();
     turn.wanted();
-    turn.photoKept();
+    turn.photoDone();
     check(!turn.close().beginNote, "a dropped note does not begin after the next photo");
 }
 
@@ -80,8 +78,8 @@ int main()
 {
     noteAfterClose();
     noteWaitsForPhoto();
-    lostPhotoFreesTheNote();
-    lostPhotoKeepsAnOpenCamera();
+    aPhotoGivenUpFreesTheNote();
+    anOpenCameraStays();
     droppedNoteStaysDropped();
     return failures == 0 ? 0 : 1;
 }

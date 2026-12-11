@@ -504,6 +504,22 @@ TestCase {
         compare(fields[2].text, "", "the password field stays empty")
     }
 
+    // Review of #156: the same account again, after an old password was typed: left in its field,
+    // the next check wrote it over the new app password.
+    function test_nextcloud_grant_for_the_same_account_empties_the_fields() {
+        const url = "https://cloud.example/remote.php/dav/files/anna/"
+        Shell.account = { url: url, user: "anna", certificates: "roots" }
+        const page = openPage()
+        startLogin(page)
+        findChild(page, "address").text = "https://typo.example"
+        findChild(page, "password").text = "old"
+
+        Shell.nextcloudLoginGranted(url, "anna", "app-pass-word")
+
+        compare(findChild(page, "address").text, url)
+        compare(findChild(page, "password").text, "")
+    }
+
     function test_nextcloud_grant_after_a_cancel_is_ignored() {
         const page = openPage()
         startLogin(page)

@@ -103,6 +103,37 @@ TestCase {
         verify(shown("ui.error.gone"))
     }
 
+    // Review of #158: once dismissed it came back when another object's failure was solved.
+    function test_a_dismissed_failure_does_not_come_back() {
+        fail(Vfx, "ui.error.gone")
+        findChild(win.footer, "failure").dismissed()
+        fail(Shell, "ui.error.network")
+
+        Shell.error = ""
+
+        verify(!win.footer.visible)
+    }
+
+    // Review of #158: the lost photo was still told after the next one had come.
+    function test_the_next_photo_clears_the_lost_one() {
+        Capture.photoLost("vfx:t1")
+        verify(shown("ui.error.photo_lost"))
+
+        Capture.photoTaken("photo.jpg", "{}", "vfx:t1", 2)
+
+        verify(!win.footer.visible)
+    }
+
+    function test_a_second_lost_photo_is_told_again() {
+        Capture.photoLost("vfx:t1")
+        findChild(win.footer, "failure").dismissed()
+        verify(!win.footer.visible)
+
+        Capture.photoLost("vfx:t1")
+
+        verify(shown("ui.error.photo_lost"))
+    }
+
     // The failure the module covered is still there when the module succeeds again.
     function test_the_module_succeeding_shows_the_shells_failure_again() {
         fail(Shell, "ui.error.network")

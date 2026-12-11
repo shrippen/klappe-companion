@@ -48,6 +48,12 @@ ShellPage {
         page.request = -1
         page.file = ""
     }
+    // The system's back as the page's own: else Kirigami hides the page at once and shows nothing
+    // until the one below has come.
+    onBackRequested: event => {
+        event.accepted = true
+        page.leave()
+    }
     Component.onDestruction: Capture.closeCamera()
 
     // Stopping the camera holds the app for 0.7 s (Pixel 4), so only once the page is out of
@@ -91,12 +97,13 @@ ShellPage {
             }
         }
         function onFailed(key) { page.busy = false }
+        function onPhotoLost(owner) { page.busy = false }
     }
 
     Item {
-        // The window below the page's head (48 units, ShellPage). Not the page's own height: that
+        // The window between the page's head (48 units, ShellPage) and a failure's bar. Not the page's own height: that
         // follows this item (a binding loop in the scrolling frame).
-        implicitHeight: page.Window.height - KanteStyle.unit(48)
+        implicitHeight: page.Window.height - KanteStyle.unit(48) - (page.Window.window?.footer?.height ?? 0)
 
         Rectangle {
             anchors.fill: parent

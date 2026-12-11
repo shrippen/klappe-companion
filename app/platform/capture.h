@@ -87,6 +87,8 @@ public:
 Q_SIGNALS:
     // `meta` is JSON for the bridge: make, model and, with a fix, lat and lon.
     void photoTaken(const QString &file, const QString &meta, const QString &owner, int request);
+    // A photo asked for will not come (the app left right after the shutter).
+    void photoLost(const QString &owner);
     void voiceTaken(const QString &file, const QString &owner);
     // A catalogue key of the text to show.
     void failed(const QString &key);
@@ -100,7 +102,7 @@ private:
     void cameraFailed(const char *key);
     void startCamera();
     void follow(CameraTurn::Act act);
-    void photoLost();
+    void losePhoto(int request);
     void beginVoice();
     void endVoice();
     QString newFile(const char *stem, const char *ext);
@@ -128,6 +130,7 @@ private:
     CameraTurn m_turn;
     // Runs out when a photo did not come.
     QTimer m_photoWait;
+    int m_photoRequest = -1;
     QJsonObject m_meta;
     int m_seconds = 0;
     int m_count = 0;

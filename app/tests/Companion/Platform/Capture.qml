@@ -24,6 +24,7 @@ QtObject {
 
     signal photoTaken(string file, string meta, string owner, int request)
     signal voiceTaken(string file, string owner)
+    signal photoLost(string owner)
     signal failed(string key)
 
     function openCamera(owner) { capture.calls = capture.calls.concat(["openCamera:" + owner]) }

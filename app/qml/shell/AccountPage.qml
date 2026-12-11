@@ -111,9 +111,7 @@ ShellPage {
         // Only another account is put into the fields: a sync reads the page again while the
         // person types.
         if (page.view.url !== last.url || page.view.user !== last.user) {
-            address.text = page.view.url
-            user.text = page.view.user
-            password.text = ""
+            page.fillAccount()
         }
         // A typed folder stays until the link changes: saving the account reloads the page.
         const before = page.klappe.folder
@@ -121,6 +119,13 @@ ShellPage {
         if (page.klappe.folder !== before || folder.text === "") {
             folder.text = page.klappe.folder
         }
+    }
+
+    // The saved account into the fields; what was typed goes.
+    function fillAccount() {
+        address.text = page.view.url
+        user.text = page.view.user
+        password.text = ""
     }
 
     // The typed password is taken first: saving another account counts as a change, and the
@@ -277,6 +282,8 @@ ShellPage {
         page.nextcloud = "ok"
         page.nextcloudLink = ""
         page.reload()
+        // Also for the account of before: a password typed earlier must not follow the new one.
+        page.fillAccount()
         page.secretKey = page.view.secret_key
         page.action = "check"
         page.result = "checking"
