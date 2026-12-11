@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::ServiceError;
 use crate::klappe::KlappeLink;
-use crate::session::Session;
+use crate::session::{load_or_default, Session};
 
 /// Name of the document that holds this device's name.
 const OWN_DOC: &str = "geraet";
@@ -60,12 +60,9 @@ pub(crate) fn folder(link: &KlappeLink) -> String {
 impl Session {
     /// The name the person gave this device; empty for none.
     pub fn device_name(&self) -> String {
-        let own: Option<Own> = self.store().load(OWN_DOC).unwrap_or_else(|e| {
-            eprintln!("geraet.yaml unreadable: {e}");
-            None
-        });
+        let own: Own = load_or_default(self.store(), OWN_DOC, "geraet.yaml unreadable");
 
-        own.unwrap_or_default().name
+        own.name
     }
 
     /// Saves the name of this device; it goes to the others with the next sync.
@@ -137,12 +134,10 @@ impl Session {
     }
 
     fn known_names(&self) -> Known {
-        self.store()
-            .load(KNOWN_DOC)
-            .unwrap_or_else(|e| {
-                eprintln!("geraete.yaml unreadable, starting over: {e}");
-                None
-            })
-            .unwrap_or_default()
+        load_or_default(
+            self.store(),
+            KNOWN_DOC,
+            "geraete.yaml unreadable, starting over",
+        )
     }
 }

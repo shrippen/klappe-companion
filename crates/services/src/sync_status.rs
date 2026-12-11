@@ -17,7 +17,7 @@ use uuid::Uuid;
 use crate::error::ServiceError;
 use crate::i18n::fill;
 use crate::klappe::KlappeLink;
-use crate::session::Session;
+use crate::session::{load_or_default, Session};
 use crate::sync::SyncOutcome;
 use crate::sync_media::Held;
 
@@ -133,13 +133,7 @@ impl Session {
     /// The record as kept; one that cannot be read (an earlier form) counts as empty and is
     /// written anew by the next upload: the status is only a hint.
     fn sync_record(&self) -> Record {
-        self.store()
-            .load(DOC)
-            .unwrap_or_else(|e| {
-                eprintln!("sync status unreadable, starting over: {e}");
-                None
-            })
-            .unwrap_or_default()
+        load_or_default(self.store(), DOC, "sync status unreadable, starting over")
     }
 
     /// A stamp as `14:20`; with the date before it when it is not today.

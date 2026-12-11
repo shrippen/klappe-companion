@@ -28,7 +28,7 @@ use uuid::Uuid;
 use crate::clock::stamp_at;
 use crate::copy::SafetyCopy;
 use crate::error::ServiceError;
-use crate::session::Session;
+use crate::session::{load_or_default, Session};
 use crate::sync_media::Held;
 use crate::vfx::{entry_key, Deletion};
 
@@ -69,13 +69,9 @@ impl Seen {
     /// The record of the data folder. A missing or unreadable one is empty: everything is
     /// seen now.
     pub(crate) fn load(store: &Store) -> Self {
-        match store.load(DOC) {
-            Ok(found) => found.unwrap_or_default(),
-            Err(e) => {
-                eprintln!("{DOC}.yaml unreadable, everything counts as seen now: {e}");
-                Self::default()
-            }
-        }
+        let note = format!("{DOC}.yaml unreadable, everything counts as seen now");
+
+        load_or_default(store, DOC, &note)
     }
 
     /// Whether the deletion is past the 14 days at `now`. One without a record, or with

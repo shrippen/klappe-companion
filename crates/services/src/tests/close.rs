@@ -175,3 +175,20 @@ fn a_day_is_not_closed_without_zip_or_backup() {
     }
     assert_eq!(session.day_close(day).unwrap().state, CloseState::Never);
 }
+
+#[test]
+fn an_unreadable_close_record_shows_nothing_and_is_written_anew() {
+    let dir = TempDir::new().unwrap();
+    let (session, day, _) = with_take(&dir);
+    std::fs::write(
+        dir.path().join("data/tagesabschluss.yaml"),
+        "{{{ not yaml: [",
+    )
+    .unwrap();
+
+    assert_eq!(session.day_close(day).unwrap().state, CloseState::Never);
+    let (zip, backup) = files(&session, day);
+    session.close_day(day, &zip, &backup).unwrap();
+
+    assert_eq!(session.day_close(day).unwrap().state, CloseState::Closed);
+}

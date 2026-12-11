@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::ServiceError;
 use crate::klappe::KlappeLink;
+use crate::session::load_or_default;
 use crate::vfx::sync::{media_folder, MediaPlan};
 use crate::vfx::MEDIA_MAX_BYTES;
 
@@ -66,13 +67,9 @@ pub(crate) struct Held {
 impl Held {
     /// The record; a missing or unreadable one holds nothing, so no file is removed.
     pub(crate) fn load(store: &Store) -> Self {
-        match store.load(HELD_DOC) {
-            Ok(found) => found.unwrap_or_default(),
-            Err(e) => {
-                eprintln!("{HELD_DOC}.yaml unreadable, no own file counts as held: {e}");
-                Self::default()
-            }
-        }
+        let note = format!("{HELD_DOC}.yaml unreadable, no own file counts as held");
+
+        load_or_default(store, HELD_DOC, &note)
     }
 
     pub(crate) fn has(&self, name: &str) -> bool {
