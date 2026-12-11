@@ -173,7 +173,7 @@ impl Book {
             name: name.to_string(),
             at,
             screen: wall.screen,
-            even: hundredth(wall.even),
+            even: wall.even,
             low: hundredth(wall.low),
             high: hundredth(wall.high),
             key: self.setup.card.map(|c| hundredth(c.key(wall))),

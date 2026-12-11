@@ -108,3 +108,17 @@ fn the_key_is_the_wall_less_the_card() {
 
     assert!((card.key(&wall) + 1.0).abs() < 1e-9);
 }
+
+#[test]
+fn a_kept_wall_keeps_the_share_it_showed() {
+    // 89.58 % is below the 90 % of a good wall; rounded to 90 % it read good once kept.
+    let mut book = Book::default();
+    let wall = Wall {
+        even: 0.8958,
+        ..lit()
+    };
+    let id = Uuid::from_u128(1);
+    book.keep(id, "Setup 1", at(20), &wall, None);
+
+    assert_eq!(book.measurement(id).unwrap().even, 0.8958);
+}
