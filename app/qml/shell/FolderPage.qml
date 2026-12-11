@@ -126,11 +126,12 @@ ShellPage {
             text: Texts.t("ui.folder.none")
             color: KanteStyle.mutedTextColor
         }
-        // Only a Klappe project can be picked: a folder without one says so (owner, 11.12.2026).
+        // Only a Klappe project can be picked, by a tap: the page says so, and when a folder
+        // holds none (owner, 11.12.2026).
         QQC2.Label {
-            visible: page.state_ === "ok" && !page.folders.some(f => f.project)
+            visible: page.state_ === "ok"
             Layout.fillWidth: true
-            text: Texts.t("ui.folder.no_project")
+            text: Texts.t(page.folders.some(f => f.project) ? "ui.folder.pick_hint" : "ui.folder.no_project")
             color: KanteStyle.mutedTextColor
             wrapMode: Text.Wrap
         }

@@ -186,8 +186,7 @@ TestCase {
         return false
     }
 
-    // The owner could only open folders: a folder without a Klappe project said nothing about
-    // what can be picked.
+    // The owner could only open folders: nothing said what can be picked, nor how.
     function test_a_folder_without_a_project_says_so() {
         savedAccount()
         const folders = openFolders(openAccount())
@@ -195,6 +194,7 @@ TestCase {
 
         folders.tap(folders.folders[0])
         verify(!shown(folders, "ui.folder.no_project"), "Filme holds Wartburg.klappe")
+        verify(shown(folders, "ui.folder.pick_hint"), "a tap on it picks it")
 
         folders.tap(folders.folders[1])
         verify(shown(folders, "ui.folder.no_project"), "Archiv is empty")
