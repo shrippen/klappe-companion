@@ -424,3 +424,18 @@ fn two_metres_are_far_enough() {
     let (tier, note) = tier_at(&mut session, "");
     assert_eq!((tier, note.is_empty()), (Tier::Good, true));
 }
+
+/// A wall's cells read the same while measured and once kept: rounded on one side only, a cell
+/// 0.334 stops off was shown within the third of a stop on one and outside it on the other.
+#[test]
+fn a_kept_wall_shows_the_cells_it_showed() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let uneven = frame(2000.0, |r, c| green(50.0 + (r * 32 + c) as f64 * 0.037));
+    std::fs::write(dir.path().join("out/wall.jpg"), b"jpeg").unwrap();
+
+    let live = session.light_frame(&uneven).unwrap().unwrap().stops;
+    let id = session.light_keep("wall.jpg").unwrap();
+
+    assert_eq!(session.light_measurement(id).unwrap().stops, live);
+}
