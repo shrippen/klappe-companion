@@ -120,6 +120,11 @@ Item {
                 autoHide: false
                 text: Texts.t("ui.export.complete")
             }
+            ContentsLines {
+                Layout.fillWidth: true
+                contents: pane.start.day ? pane.start.day.contents : null
+                prefix: "zip"
+            }
             Text {
                 visible: pane.path !== ""
                 Layout.fillWidth: true

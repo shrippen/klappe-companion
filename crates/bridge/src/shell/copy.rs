@@ -16,6 +16,11 @@ impl Shell {
         QString::from(path.unwrap_or_default().as_str())
     }
 
+    /// `{"has": "2 Projekte, ...", "without": ["Ohne ..."]}`; empty on failure.
+    pub(super) fn backup_contents(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.backup_contents()))
+    }
+
     /// `{"off": [names], "offers": [...]}`: the fields an import switched off because their
     /// export key clashes, and the projects and days of one name that can be joined (LF-05).
     /// `mode` is `replace` or `merge`. Empty on failure.

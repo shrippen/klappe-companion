@@ -29,7 +29,11 @@ ShellPage {
     onReload: {
         page.languages = Data.parse(Shell.languagesView()) ?? []
         page.deviceName = Data.parse(Shell.deviceName()) ?? ""
+        page.backupContents = Data.parse(Shell.backupContents())
     }
+
+    // What a backup holds and lacks, as the session words it (Q4-08).
+    property var backupContents: null
 
     // The name of this device (LF-78): the sync takes it to the others.
     property string deviceName: ""
@@ -173,6 +177,11 @@ ShellPage {
         SectionCard {
             title: Texts.t("ui.backup")
 
+            ContentsLines {
+                Layout.fillWidth: true
+                contents: page.backupContents
+                prefix: "backup"
+            }
             KanteButton {
                 Layout.fillWidth: true
                 size: KanteButton.Size.Large
@@ -187,6 +196,14 @@ ShellPage {
                 path: page.backupPath
                 fileName: Data.baseName(page.backupPath)
                 mime: "application/json"
+            }
+            // Said before the file is chosen: the choice itself comes after it (ImportDialog).
+            QQC2.Label {
+                objectName: "importHint"
+                Layout.fillWidth: true
+                text: Texts.t("ui.import.hint")
+                color: KanteStyle.mutedTextColor
+                wrapMode: Text.Wrap
             }
             KanteButton {
                 Layout.fillWidth: true

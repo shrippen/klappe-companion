@@ -83,6 +83,7 @@ impl Session {
             splats,
             open_count,
             close: self.day_close(day)?,
+            contents: self.day_contents(day)?,
         })
     }
 

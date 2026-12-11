@@ -8,6 +8,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::close::DayClose;
+use super::contents::Contents;
 use super::kinds::Group;
 use super::media::MediaView;
 
@@ -96,10 +97,10 @@ pub struct FieldRow {
     /// The value as written for the page: in the language for a text with numbers (shutter,
     /// decimal sign), the clock for a time (`21:30`).
     pub shown: Option<String>,
-    /// The field shown in the same row (focus from, to; LF-14); it has no row of its own.
     /// The value was carried over from the previous take into the first take of another
     /// picture and is not typed in here yet.
     pub carried: bool,
+    /// The field shown in the same row (focus from, to; LF-14); it has no row of its own.
     pub pair: Option<Box<FieldRow>>,
 }
 
@@ -146,6 +147,8 @@ pub struct DayView {
     pub splat_count: usize,
     pub open_count: usize,
     pub close: DayClose,
+    /// What the day's ZIP holds and lacks.
+    pub contents: Contents,
 }
 
 #[derive(Debug, Serialize)]
@@ -157,12 +160,12 @@ pub struct TakeView {
     /// `time` to show: `21:40`, with the date before it when not today.
     pub time_text: String,
     pub previous: Option<Uuid>,
-    /// The take made right after this one on the same day; none for the last.
-    pub next: Option<Uuid>,
-    /// The day's last take; none when this is it.
     /// What the take is like, "Wie Take 4", or with the whole slate when the previous take is
     /// of another picture or setup, "Wie 12/1 T4"; empty for the first take of a day.
     pub like: String,
+    /// The take made right after this one on the same day; none for the last.
+    pub next: Option<Uuid>,
+    /// The day's last take; none when this is it.
     pub last: Option<Uuid>,
     /// The answers record of the setup; the id for `set_value` of `EntityKind::Setup`.
     pub setup_id: Option<Uuid>,
