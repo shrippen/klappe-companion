@@ -722,6 +722,8 @@ fn a_lens_name_proposes_its_focal_length() {
         ("35mm", Some(35.0)),
         ("Master Prime 50 mm T1.3", Some(50.0)),
         ("12,5MM", Some(12.5)),
+        ("Planar T* 1,4/50mm", Some(50.0)),
+        ("24/70 mm", None),
         ("50mm Anamorphic 2x", Some(50.0)),
         ("24-70mm", None),
         ("24 – 70 mm", None),

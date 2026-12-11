@@ -106,10 +106,15 @@ ShellPage {
     }
 
     onReload: {
+        const last = page.view
         page.view = Data.parse(Shell.accountView()) ?? page.view
-        address.text = page.view.url
-        user.text = page.view.user
-        password.text = ""
+        // Only another account is put into the fields: a sync reads the page again while the
+        // person types.
+        if (page.view.url !== last.url || page.view.user !== last.user) {
+            address.text = page.view.url
+            user.text = page.view.user
+            password.text = ""
+        }
         // A typed folder stays until the link changes: saving the account reloads the page.
         const before = page.klappe.folder
         page.klappe = Data.parse(Shell.klappeView()) ?? page.klappe
@@ -118,8 +123,8 @@ ShellPage {
         }
     }
 
-    // The typed password is taken first: saving the account counts as a change, and the reload
-    // that follows empties the field.
+    // The typed password is taken first: saving another account counts as a change, and the
+    // reload that follows empties the field.
     function check() {
         page.withPassword("check", "")
     }
@@ -524,6 +529,7 @@ ShellPage {
             KanteTextField {
                 id: address
 
+                objectName: "address"
                 Layout.fillWidth: true
                 inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase
                 placeholderText: Texts.t("ui.account.url_hint")
@@ -536,6 +542,7 @@ ShellPage {
             KanteTextField {
                 id: user
 
+                objectName: "user"
                 Layout.fillWidth: true
                 inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
             }
@@ -547,6 +554,7 @@ ShellPage {
             KanteTextField {
                 id: password
 
+                objectName: "password"
                 Layout.fillWidth: true
                 echoMode: TextInput.Password
                 inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText

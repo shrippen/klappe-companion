@@ -296,6 +296,30 @@ TestCase {
         compare(page.result, "ok")
     }
 
+    // Review of #156: a sync that brought data or photos makes the pages read again; what was
+    // being typed meanwhile was gone without a word.
+    function test_a_reread_keeps_what_is_being_typed() {
+        const page = openPage()
+        const fields = ["address", "user", "password"].map(n => findChild(page, n))
+        fields.forEach(f => f.text = f.objectName + " typed")
+
+        page.reload()
+
+        fields.forEach(f => compare(f.text, f.objectName + " typed"))
+    }
+
+    function test_a_changed_account_is_shown() {
+        const page = openPage()
+        findChild(page, "password").text = "typed"
+
+        Shell.account = { url: "https://other.example", user: "lea", certificates: "roots" }
+        page.reload()
+
+        compare(findChild(page, "address").text, "https://other.example")
+        compare(findChild(page, "user").text, "lea")
+        compare(findChild(page, "password").text, "")
+    }
+
     function test_check_keeps_a_typed_folder() {
         Platform.secrets = { "webdav anna https://cloud.a.example/dav/": "alt" }
         Shell.account = { url: "https://cloud.a.example/dav/", user: "anna" }

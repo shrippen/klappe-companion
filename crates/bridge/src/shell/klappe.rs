@@ -101,6 +101,11 @@ impl Shell {
             }
         });
         self.as_mut().set_syncing(false);
+        // The data came before these files: the pages show their pictures, and a day's export
+        // no longer names them missing.
+        if outcome.media_came > 0 {
+            self.as_mut().bump();
+        }
         let answer = serde_json::to_string(&outcome).unwrap_or_default();
         self.klappe_synced(QString::from(answer.as_str()));
     }
@@ -112,5 +117,6 @@ fn not_open() -> SyncOutcome {
         key: NOT_OPEN_KEY,
         report: None,
         done: None,
+        media_came: 0,
     }
 }

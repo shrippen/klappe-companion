@@ -39,6 +39,9 @@ pub struct SyncOutcome {
     /// `Session::sync_done`.
     #[serde(skip)]
     pub done: Option<Box<SyncDone>>,
+    /// Media files that came in after the data: the pages read again for them.
+    #[serde(skip)]
+    pub media_came: usize,
 }
 
 impl SyncOutcome {
@@ -50,6 +53,7 @@ impl SyncOutcome {
             key: e.key(),
             report: None,
             done: None,
+            media_came: 0,
         }
     }
 }
@@ -188,6 +192,7 @@ impl Session {
                 key: report.key(),
                 report: Some(report),
                 done: None,
+                media_came: 0,
             }),
             Ok((report, Some(upload))) => SyncStep::Upload(Box::new(SyncPut {
                 connection,
@@ -313,6 +318,7 @@ fn finish(upload: SyncUpload, mut report: SyncReport, remote: &impl MediaRemote)
             media_waiting: waiting.up,
             held: waiting.held,
         })),
+        media_came: waiting.came,
     }
 }
 
@@ -438,6 +444,7 @@ impl SyncPut {
                 media_waiting: 0,
                 held: Vec::new(),
             })),
+            media_came: 0,
         }
     }
 }
