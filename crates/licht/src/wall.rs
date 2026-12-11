@@ -36,7 +36,8 @@ const DOUBT_BLUE: f64 = -2.5;
 const BLACK: (f64, f64) = (-1.0, 6.0);
 /// How far the light of the two exposures may be from what was asked, as a share. The Pixel 4 over a
 /// desk with a monitor (11.12.2026): 0.03 in 46 checks, 0.11 in the worst of 9 earlier ones. A
-/// tone curve with a power of 0.8 is 0.13 off.
+/// tone curve with a power of 0.8 is 0.13 off in a picture with light and dark; in an even one it
+/// shows only from 0.75 down.
 const RATIO_SLACK: f64 = 0.12;
 /// The bright third of the cells must be this much brighter than the dark one to tell the cut.
 const CUT_SPREAD: f64 = 1.5;

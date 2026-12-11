@@ -71,6 +71,47 @@ fn a_blue_wall_is_found() {
     assert_eq!(wall.screen, Some(Screen::Blue));
 }
 
+/// A lime paper in slanting light, as the Pixel 4 read it (11.12.2026): its middle was left out and
+/// the rest called even.
+#[test]
+fn a_pale_green_is_screen_too() {
+    let lime = |_, c| match c {
+        0..=9 => ycc(50.0, 74.0, 18.0),
+        10..=20 => ycc(71.0, 84.0, 32.0),
+        _ => ycc(84.0, 108.0, 28.0),
+    };
+    let wall = wall(&frame(2000.0, lime), Response::PLAIN).unwrap();
+
+    assert_eq!(wall.screen, Some(Screen::Green));
+    let seen = wall.stops.iter().flatten().count();
+    assert_eq!(seen, wall.stops.len(), "every cell is wall");
+}
+
+/// The camera cuts about 3 off the bottom, so a dark grey loses its weakest channel and looks like a
+/// pale green (recorded on the Pixel 4: 2.8, 3.1, 1.0).
+#[test]
+fn the_dark_studio_is_no_pale_green() {
+    let studio = |_, c| {
+        if c < 10 {
+            ycc(2.8, 3.1, 1.0)
+        } else {
+            green(80.0)
+        }
+    };
+    let wall = wall(&frame(2000.0, studio), Response::Straight { black: 2.7 }).unwrap();
+
+    assert!(near(wall.even, 1.0), "{}", wall.even);
+    assert_eq!(wall.dark_spot, None);
+}
+
+#[test]
+fn grey_in_green_light_is_no_screen() {
+    let spill = |_, _| ycc(85.0, 105.0, 80.0);
+    let wall = wall(&frame(2000.0, spill), Response::PLAIN).unwrap();
+
+    assert_eq!(wall.screen, None);
+}
+
 #[test]
 fn what_is_not_screen_is_not_measured() {
     // A person (grey, bright) in front of the wall, and a dark studio on the right.
