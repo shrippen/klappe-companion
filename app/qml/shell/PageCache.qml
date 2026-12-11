@@ -175,12 +175,17 @@ QtObject {
         if (!page || cache.inUse[name]) {
             return null
         }
+        cache.give(page, props)
+        cache.timing.lap("push:" + name, "reused")
+        return page
+    }
+
+    // Sets the page's properties and has it read them anew.
+    function give(page, props) {
         for (const key in props) {
             page[key] = props[key]
         }
         page.reuse()
-        cache.timing.lap("push:" + name, "reused")
-        return page
     }
 
     // Pushes the page (kept one if there is, else made from its file).
@@ -197,8 +202,13 @@ QtObject {
         if (stack.currentIndex < stack.depth - 1) {
             stack.pop(stack.currentItem)
         }
-        // A second tap before the first one's page was drawn.
-        if (cache.inUse[name] && stack.currentItem === cache.items[name]) {
+        // The kept page is on top already: a second tap before its page was drawn changes
+        // nothing; another entry (a project opened from a project's page) is shown in place.
+        const top = cache.items[name]
+        if (cache.inUse[name] && stack.currentItem === top) {
+            if (Object.keys(props).some(key => top[key] !== props[key])) {
+                cache.give(top, props)
+            }
             return
         }
         const page = cache.take(name, props)
