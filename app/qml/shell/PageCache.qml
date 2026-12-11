@@ -176,7 +176,7 @@ QtObject {
         return page
     }
 
-    // Pushes the page after `from` (kept one if there is, else made from its file).
+    // Pushes the page (kept one if there is, else made from its file).
     function open(name, props) {
         const what = "push:" + name
         // The caller may have begun before its bridge call.

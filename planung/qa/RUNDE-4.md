@@ -62,7 +62,7 @@ finden und zu deuten ist.
 | Getan / Gesehen / Erwartet | Dreimal FOTO im Take getippt: zweimal fragte Android nach dem Standort, dann stand wieder der Take da, ohne Kamera und ohne Meldung. Erwartet: die Kamera (LF-79). |
 | Nachgeprüft | ja, 16 von 16 Versuchen nach einem Neustart über „TAKE“ |
 | Einordnung | Die Seite wird nicht geöffnet, weil der Knopf den Seitenstapel nicht findet (`PageCache.qml:188` meldet es). Vermutlich seit die Tagesseite vorab gebaut wird (`6ecac2d`, 08.12.); am Gerät nicht geprüft. Die Kamera läuft dabei schon und bleibt an. Über FOTO auf der Startseite geht es. |
-| Status | offen |
+| Status | behoben (#154) |
 
 ### Q4-02 Nach einem Foto stürzt die App manchmal ab
 | Feld | Inhalt |
@@ -205,7 +205,7 @@ finden und zu deuten ist.
 | Getan / Gesehen / Erwartet | Die Seite heißt nur „Foto aufnehmen“. Erwartet: „12/1 T4“ vor dem Auslösen. |
 | Nachgeprüft | ja |
 | Einordnung | Anzeige |
-| Status | offen |
+| Status | behoben (#154) |
 
 ### Q4-15 Kleines
 | Feld | Inhalt |

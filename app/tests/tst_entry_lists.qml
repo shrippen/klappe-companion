@@ -21,7 +21,7 @@ TestCase {
         // The page cache of the app window: the last page opened, [name, props].
         property QtObject pages: QtObject {
             property var opened: []
-            function open(from, name, props) { this.opened = [name, props] }
+            function open(name, props) { this.opened = [name, props] }
         }
     }
 

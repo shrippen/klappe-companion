@@ -99,20 +99,6 @@ ColumnLayout {
         }
     }
 
-    // The page with the strip is popped (it stays made, and visible, for good: the page cache and
-    // the stack keep it).
-    Connections {
-        target: strip.Window.window?.pageStack ?? null
-
-        function onPageRemoved(page) {
-            for (let up = strip; up; up = up.parent) {
-                if (up === page) {
-                    strip.endNote()
-                    return
-                }
-            }
-        }
-    }
     Component.onDestruction: strip.endNote()
 
     function clock(seconds) {
@@ -283,11 +269,13 @@ ColumnLayout {
         font: KanteStyle.labelFont()
     }
 
-    // The toast lives in the window's overlay: it goes with the page it belongs to.
+    // The page with the strip is popped (it stays made, and visible, for good: the page cache and
+    // the stack keep it): the note ends, and the toast, which lives in the window's overlay, goes.
     Connections {
         target: strip.Window.window ? strip.Window.window.pageStack : null
         function onPageRemoved(page) {
             if (Data.within(strip, page)) {
+                strip.endNote()
                 undoToast.hide()
             }
         }
