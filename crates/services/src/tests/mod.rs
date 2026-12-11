@@ -83,6 +83,12 @@ fn with_take(dir: &TempDir) -> (Session, Uuid, Uuid) {
     (session, day, take)
 }
 
+/// Renames the open project.
+fn rename(session: &mut Session, name: &str) {
+    let id = session.current().unwrap();
+    session.rename_project(id, name).unwrap();
+}
+
 /// The documents of the projects in a data folder, sorted.
 fn project_files(dir: &TempDir) -> Vec<std::path::PathBuf> {
     let mut files: Vec<_> = std::fs::read_dir(dir.path().join("data"))

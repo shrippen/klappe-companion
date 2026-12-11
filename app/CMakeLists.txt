@@ -79,6 +79,8 @@ qt_add_qml_module(companion
         qml/shell/CutButton.qml
         qml/shell/data.js
         qml/shell/FolderPage.qml
+        qml/shell/KlappeSync.qml
+        qml/shell/NextcloudLogin.qml
         qml/shell/ProjectSettingsPage.qml
         qml/shell/Secret.qml
         qml/shell/ImportDialog.qml

@@ -24,6 +24,7 @@ use crate::prefs::{self, Prefs};
 use crate::trash::Seen;
 use crate::vfx::Sheets;
 use crate::AutoCopy;
+use serde::de::DeserializeOwned;
 
 /// Name of the document that holds this device's id; it is not part of a backup.
 const DEVICE_DOC: &str = "device";
@@ -73,13 +74,11 @@ impl Session {
         let device = device_id(&store)?;
         let high = sheets.high();
         // The person's choices are not worth a failed start: unreadable ones give the defaults.
-        let prefs: Prefs = store
-            .load(prefs::DOC)
-            .unwrap_or_else(|e| {
-                eprintln!("prefs.yaml unreadable, using the defaults: {e}");
-                None
-            })
-            .unwrap_or_default();
+        let prefs: Prefs = load_or_default(
+            &store,
+            prefs::DOC,
+            "prefs.yaml unreadable, using the defaults",
+        );
         let catalogue = Catalogue::new(Language::pick(&prefs.language, device_lang))?;
         let seen = Seen::load(&store);
         let light = Light::load(&store, clock.now().timestamp().as_second());
@@ -329,6 +328,23 @@ impl Session {
 pub(crate) enum Stale {
     Keep,
     Remove,
+}
+
+/// Reads a memo file; a missing or unreadable one gives the empty value, an unreadable one
+/// also a log line `note`: the file is only a hint or a choice, not worth a failed call. The
+/// next save writes it anew.
+pub(crate) fn load_or_default<T: DeserializeOwned + Default>(
+    store: &Store,
+    doc: &str,
+    note: &str,
+) -> T {
+    match store.load(doc) {
+        Ok(found) => found.unwrap_or_default(),
+        Err(e) => {
+            eprintln!("{note}: {e}");
+            T::default()
+        }
+    }
 }
 
 /// This device's id: read from the data folder, or made once and saved there.

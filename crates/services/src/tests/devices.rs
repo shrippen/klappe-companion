@@ -280,3 +280,32 @@ fn the_own_name_file_is_not_taken_as_a_name() {
 
     assert_eq!(session.name_of(own), "");
 }
+
+#[test]
+fn an_unreadable_own_name_is_empty_and_written_anew() {
+    let dir = TempDir::new().unwrap();
+    let session = open(&dir);
+    std::fs::write(dir.path().join("data/geraet.yaml"), "{{{ not yaml: [").unwrap();
+
+    assert_eq!(session.device_name(), "");
+    session.set_device_name("Kamera A").unwrap();
+
+    assert_eq!(open(&dir).device_name(), "Kamera A");
+}
+
+#[test]
+fn unreadable_names_of_the_others_are_empty_and_read_anew_by_the_sync() {
+    let dir = TempDir::new().unwrap();
+    let mut session = linked(&dir);
+    let anna = DeviceId::new(1);
+    std::fs::write(dir.path().join("data/geraete.yaml"), "{{{ not yaml: [").unwrap();
+
+    assert_eq!(session.name_of(anna), "");
+    sync_with(
+        &mut session,
+        vec![],
+        vec![name_file(anna, "schema: 1\nname: Anna\n")],
+    );
+
+    assert_eq!(session.name_of(anna), "Anna");
+}

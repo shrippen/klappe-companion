@@ -33,6 +33,14 @@ Item {
     }
     onActiveChanged: refreshIfStale()
 
+    // The close mark knows the ZIP is out. That rereads the page, which forgets the file: it is
+    // still the day's, so its name comes back.
+    function shared() {
+        const path = pane.path
+        Vfx.dayShared(pane.start.shownDay)
+        pane.path = path
+    }
+
     // Builds the ZIP and returns its path, "" if it failed.
     function make() {
         const made = Data.parse(Vfx.exportDay(pane.start.shownDay))
@@ -62,7 +70,7 @@ Item {
                 objectName: "closeMark"
                 visible: pane.close !== null && pane.close.state !== "never"
                 Layout.fillWidth: true
-                kind: pane.close !== null && pane.close.state === "changed" ? KanteCallout.Kind.Warn : KanteCallout.Kind.Ok
+                kind: pane.close?.state === "closed" ? KanteCallout.Kind.Ok : KanteCallout.Kind.Warn
                 autoHide: false
                 text: pane.close ? pane.close.text : ""
             }
@@ -133,11 +141,13 @@ Item {
                 font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, false)
             }
             ShareActions {
+                objectName: "zipShare"
                 path: pane.path
                 fileName: pane.path !== "" ? Data.baseName(pane.path) : pane.start.shownDay + ".zip"
                 mime: "application/zip"
                 make: pane.make
                 shareText: Texts.t("ui.export.share")
+                onFinished: pane.shared()
             }
             KanteButton {
                 objectName: "closeStart"

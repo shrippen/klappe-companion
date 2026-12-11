@@ -5,7 +5,7 @@ import Companion.Bridge
 import "../shell/data.js" as Data
 import "../shell"
 
-// The module's section of the settings, shown by the shell's settings page: the project's name,
+// The module's section of the settings, shown by the shell's settings page:
 // the span and the day window of the light warning (LF-32), the unit of focus input, the first
 // day's name and the buttons to the field template, the lenses and the filters.
 SectionCard {
@@ -13,7 +13,7 @@ SectionCard {
 
     // The settings page that shows it: the pages opened from here go on top of it.
     property Item owner: null
-    property var view: ({ project: "", scan_gap_h: 0, day_start: "", day_end: "", focus_unit: "m", first_day: "", day_presets: [] })
+    property var view: ({ scan_gap_h: 0, day_start: "", day_end: "", focus_unit: "m", first_day: "", day_presets: [] })
     // Told under the first day's name when the session refused one.
     property string dayNote: ""
 
@@ -49,11 +49,6 @@ SectionCard {
         page.dayNote = Vfx.setFirstDay(name) ? "" : Texts.t("ui.project.first_day_bad")
     }
 
-    TextCell {
-        Layout.fillWidth: true
-        row: ({ label: Texts.t("ui.project.name"), value: page.view.project })
-        onCommit: value => Vfx.setProject(value ?? "")
-    }
     NumberCell {
         Layout.fillWidth: true
         row: ({ label: Texts.t("ui.project.span"), value: page.view.scan_gap_h, kind: { unit: Texts.t("ui.unit.hours") } })
