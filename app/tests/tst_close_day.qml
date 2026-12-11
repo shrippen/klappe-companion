@@ -46,6 +46,8 @@ TestCase {
         Vfx.exported = 0
         Vfx.closedDays = []
         Vfx.sharedDays = []
+        Vfx.closeJson = JSON.stringify({ state: "closed", text: "Tag abgeschlossen 21:40" })
+        Shell.account = { url: "", user: "", certificates: "roots" }
         Vfx.error = ""
         Vfx.exportJson = JSON.stringify({ path: "/out/P_DT01.zip", gaps: [] })
         Vfx.openViewJson = JSON.stringify({ items: [{ kind: "take", id: "t1", place: "12/4 T1", missing: [], warnings: [] }] })
@@ -178,7 +180,6 @@ TestCase {
     }
 
     function test_an_account_without_a_link_names_the_link() {
-        const before = Shell.account
         Shell.account = { url: "https://cloud.example/", user: "anna" }
         const page = openPage()
 
@@ -186,7 +187,6 @@ TestCase {
 
         compare(page.states.sync, "skipped")
         compare(page.notes.sync, "ui.close.not_linked")
-        Shell.account = before
     }
 
     function test_a_failed_sync_does_not_stop_zip_and_backup() {
@@ -337,7 +337,7 @@ TestCase {
         compare(Vfx.sharedDays, ["day-1"])
         compare(findNamed(page, "closeMark").kind, KanteCallout.Kind.Ok)
         compare(page.closeMark.text, "Tag abgeschlossen 21:40")
-        Vfx.closeJson = JSON.stringify({ state: "closed", text: "Tag abgeschlossen 21:40" })
+        compare(page.notes.mark, "Tag abgeschlossen 21:40", "the step says the same")
     }
 
     // The recheck of QA round 4: "backup done" did not say that the photos are not in it.
@@ -433,14 +433,40 @@ TestCase {
         verify(findNamed(pane, "closeStart").visible)
     }
 
+    // Shared from the export tab it counts too, and the file just shared keeps its name there.
+    function test_sharing_in_the_export_tab_counts() {
+        const unshared = { state: "unshared", text: "Tag abgeschlossen 21:40, ZIP noch nicht geteilt" }
+        Vfx.dayListJson = JSON.stringify([{ id: "day-1", name: "DT01", date: "2026-12-01", close: unshared }])
+        Vfx.dayViewJson = JSON.stringify({ id: "day-1", name: "DT01", date: "2026-12-01", take_count: 0,
+            splat_count: 0, open_count: 0, incomplete: false, takes: [], splats: [], close: unshared })
+        win.pageStack.push(Qt.resolvedUrl("../qml/vfx/StartPage.qml"), { projectId: "p", dayId: "day-1" })
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        const startPage = win.pageStack.currentItem
+        startPage.openTab(3)
+        tryVerify(() => startPage.day !== null, 2000)
+        const share = findNamed(startPage, "zipShare")
+        compare(findNamed(startPage, "closeMark").kind, KanteCallout.Kind.Warn)
+
+        share.ready()
+        share.finished()
+
+        compare(Vfx.sharedDays, ["day-1"])
+        tryCompare(findNamed(startPage, "closeMark"), "kind", KanteCallout.Kind.Ok, 2000)
+        compare(share.path, "/out/P_DT01.zip")
+        Vfx.dayListJson = "[]"
+        Vfx.dayViewJson = "null"
+    }
+
     function test_the_day_list_of_the_project_shows_the_marks() {
         const never = { state: "never", text: "" }
         const closed = { state: "closed", text: "Tag abgeschlossen 21:40" }
         const changed = { state: "changed", text: "Tag abgeschlossen 21:40, danach geändert" }
+        const unshared = { state: "unshared", text: "Tag abgeschlossen 21:40, ZIP noch nicht geteilt" }
         Shell.homeProjects = [{ id: "p", name: "P", takes: 3, days: [
             { id: "d1", name: "DT01", date: "2026-12-01", close: closed },
             { id: "d2", name: "DT02", date: "2026-12-02", close: changed },
-            { id: "d3", name: "DT03", date: "2026-12-03", close: never }
+            { id: "d3", name: "DT03", date: "2026-12-03", close: never },
+            { id: "d4", name: "DT04", date: "2026-12-04", close: unshared }
         ] }]
         win.pageStack.push(Qt.resolvedUrl("../qml/vfx/ProjectPage.qml"), { projectId: "p" })
         tryCompare(win.pageStack, "depth", 2, 2000)
@@ -448,9 +474,10 @@ TestCase {
         page.reload()
 
         const marks = findAllNamed(page, "dayClose", [])
-        compare(marks.length, 3)
-        compare(marks.map(m => m.visible), [true, true, false])
-        compare(marks.map(m => m.Accessible.name), [closed.text, changed.text, ""])
+        compare(marks.length, 4)
+        compare(marks.map(m => m.visible), [true, true, false, true])
+        compare(marks.map(m => m.Accessible.name), [closed.text, changed.text, "", unshared.text])
+        compare([marks[0].text, marks[1].text, marks[3].text], ["✓", "!", "!"])
         Shell.homeProjects = []
     }
 

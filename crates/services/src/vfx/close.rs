@@ -3,8 +3,10 @@
 //! backup holds the projects only).
 //!
 //! ```text
-//! Session::close_day ─▶ tagesabschluss.yaml {day: at, print}
-//! day_close: closed while the print of the day's data is still `print`, else changed since
+//! Session::close_day  ─▶ tagesabschluss.yaml {day: at, print, shared: false}
+//! Session::day_shared ─▶                      {day: …, shared: true}
+//! day_close: changed once the print of the day's data is not `print` any more; else unshared
+//!            until `shared`, then closed
 //! ```
 
 use std::collections::BTreeMap;

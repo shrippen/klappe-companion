@@ -148,17 +148,26 @@ VfxPage {
         page.mark("share", any ? "ready" : "skipped", any ? Texts.t("ui.close.share_hint") : "")
         const closed = Data.parse(Vfx.closeDay(page.start.shownDay, page.zipPath, page.backupPath))
         if (closed) {
-            page.closeMark = closed
-            page.mark("mark", "done", closed.text)
+            page.showClose(closed)
         } else {
             page.mark("mark", "failed", page.failText())
         }
         page.running = false
     }
 
+    // The day's close `{state, text}`, above the steps and in its own.
+    function showClose(close) {
+        page.closeMark = close
+        page.mark("mark", "done", close.text)
+    }
+
+    // The ZIP was shared or saved; a day that could not be marked stays so.
     function zipOut() {
         page.zipShared = true
-        page.closeMark = page.closeMark ? Data.parse(Vfx.dayShared(page.start.shownDay)) ?? page.closeMark : null
+        const close = page.closeMark ? Data.parse(Vfx.dayShared(page.start.shownDay)) : null
+        if (close) {
+            page.showClose(close)
+        }
         page.sharedOne()
     }
 

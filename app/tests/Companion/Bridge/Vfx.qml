@@ -92,10 +92,17 @@ QtObject {
         }
         return vfx.closeJson
     }
+    // The ZIP was handed on: the day shows it, and the pages reread.
     property var sharedDays: []
     property string sharedJson: JSON.stringify({ state: "closed", text: "Tag abgeschlossen 21:40" })
     function dayShared(day) {
         vfx.sharedDays = vfx.sharedDays.concat([day])
+        const view = JSON.parse(vfx.dayViewJson)
+        if (view !== null) {
+            view.close = JSON.parse(vfx.sharedJson)
+            vfx.dayViewJson = JSON.stringify(view)
+        }
+        vfx.changed()
         return vfx.sharedJson
     }
     // The VFX shots of the day (LF-77): `{ note, shots }`.

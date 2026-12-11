@@ -84,6 +84,18 @@ TestCase {
         verify(strip.kept.mapToItem(stage.contentItem, 0, strip.kept.height).y <= 600)
     }
 
+    // A photo right after a delete: its message leaves "undo" free.
+    function test_a_kept_photo_leaves_undo_free() {
+        const strip = make({ media: [photo] })
+        strip.remove(photo)
+        verify(strip.undo.shown)
+
+        Vfx.photoKept("t1", "mine.jpg", "m2")
+
+        verify(strip.kept.mapToItem(stage.contentItem, 0, strip.kept.height).y
+            <= strip.undo.mapToItem(stage.contentItem, 0, 0).y)
+    }
+
     function test_the_chips_show_each_medium() {
         const strip = make({ media: [photo, voice, lost], voice: true })
 

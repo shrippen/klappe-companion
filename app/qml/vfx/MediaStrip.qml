@@ -150,7 +150,9 @@ ColumnLayout {
     function tell(toast) {
         toast.parent = strip.QQC2.Overlay.overlay
         const top = strip.above ? toast.parent.height - strip.above.mapToItem(toast.parent, 0, 0).y : 0
-        toast.anchors.bottomMargin = top + KanteStyle.unit(8)
+        // "Undo" stays free: the photo's message stands above it.
+        const below = toast === keptToast && undoToast.shown ? undoToast.height + KanteStyle.unit(8) : 0
+        toast.anchors.bottomMargin = top + below + KanteStyle.unit(8)
         toast.show()
     }
 
