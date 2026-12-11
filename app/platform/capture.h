@@ -1,5 +1,7 @@
 #pragma once
 
+#include "camera_turn.h"
+
 #include <QHash>
 #include <QJsonObject>
 #include <QObject>
@@ -97,7 +99,8 @@ private:
     void ensureSession();
     void cameraFailed(const char *key);
     void startCamera();
-    void finishClose();
+    void follow(CameraTurn::Act act);
+    void photoLost();
     void beginVoice();
     void endVoice();
     QString newFile(const char *stem, const char *ext);
@@ -122,12 +125,9 @@ private:
     QString m_voiceAsked;
     bool m_wanted = false;
     bool m_whereAsked = false;
-    bool m_capturing = false;
-    bool m_closeAfter = false;
-    // The camera was started and not stopped since.
-    bool m_started = false;
-    // A note that begins once the camera is closed.
-    bool m_voiceHeld = false;
+    CameraTurn m_turn;
+    // Runs out when a photo did not come.
+    QTimer m_photoWait;
     QJsonObject m_meta;
     int m_seconds = 0;
     int m_count = 0;
