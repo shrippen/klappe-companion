@@ -10,8 +10,13 @@ use crate::wall::Wall;
 /// The version of the document.
 pub const SCHEMA: u32 = 1;
 /// Closer to the wall than this, its colour and the person's shadow reach each other.
-pub const MIN_DISTANCE_CM: u32 = 200;
+const MIN_DISTANCE_CM: u32 = 200;
 const MAX_DISTANCE_CM: u32 = 10_000;
+
+/// Whether the person stands too close to the wall.
+pub fn too_near(cm: u32) -> bool {
+    cm < MIN_DISTANCE_CM
+}
 
 /// What to look at before the shoot, by key; the catalogue names them.
 pub const CHECKS: [&str; 7] = [
@@ -49,6 +54,13 @@ pub struct Setup {
 pub struct Card {
     pub level: f64,
     pub at: Timestamp,
+}
+
+impl Card {
+    /// The wall against the card, in stops.
+    pub fn key(&self, wall: &Wall) -> f64 {
+        wall.level - self.level
+    }
 }
 
 /// A measurement kept: the wall as it was and the setup at that moment.
@@ -164,7 +176,7 @@ impl Book {
             even: hundredth(wall.even),
             low: hundredth(wall.low),
             high: hundredth(wall.high),
-            key: self.setup.card.map(|c| hundredth(wall.level - c.level)),
+            key: self.setup.card.map(|c| hundredth(c.key(wall))),
             distance_cm: self.setup.distance_cm,
             checks: self.setup.checks.clone(),
             columns: wall.columns,

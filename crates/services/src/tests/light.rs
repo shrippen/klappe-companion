@@ -32,6 +32,10 @@ fn a_frame_is_measured_and_worded() {
     let view = session.light_frame(&even_wall()).unwrap().unwrap();
     assert_eq!(view.even, "100 %");
     assert_eq!(view.even_tier, Tier::Good);
+    assert!(
+        (view.tolerance - 1.0 / 3.0).abs() < 1e-9,
+        "a third of a stop"
+    );
     assert!(view.notes.is_empty(), "{:?}", view.notes);
     assert_eq!(view.key, "", "no card yet");
 
@@ -150,6 +154,7 @@ fn a_measurement_is_kept_with_its_picture() {
     assert_eq!(view.even, "100 %");
     assert_eq!(view.distance, "2,4 m");
     assert_eq!(view.distance_tier, Tier::Good);
+    assert!((view.tolerance - 1.0 / 3.0).abs() < 1e-9);
     assert_eq!(view.stops.len(), 32 * 24);
     assert_eq!(view.checks.iter().filter(|c| c.done).count(), 1);
     let file = view.picture.unwrap();
@@ -348,4 +353,74 @@ fn every_part_too_dark_to_see_is_named() {
     for place in ["Unten links", "Oben rechts", "Rechts", "Unten rechts"] {
         assert!(view.notes[0].contains(place), "{place}: {:?}", view.notes);
     }
+}
+
+/// A wall of 100 cells in a grey picture: each is a hundredth of it. The wall loses its
+/// outer cells at the grey, so it is 11 by 11 with `paint(i)` for the 10 by 10 in the corner.
+fn small_wall(paint: impl Fn(usize) -> [f64; 3]) -> String {
+    frame(2000.0, |r, c| match (r, c) {
+        (..10, ..10) => paint(r * 10 + c),
+        (..11, ..11) => green(60.0),
+        _ => grey(60.0),
+    })
+}
+
+#[test]
+fn nine_tenths_even_is_good() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    // The first cells are a stop down: out of the tolerance.
+    let off = |count: usize| small_wall(move |i| if i < count { green(30.0) } else { green(60.0) });
+
+    let view = session.light_frame(&off(10)).unwrap().unwrap();
+    assert_eq!((view.even.as_str(), view.even_tier), ("90 %", Tier::Good));
+
+    let view = session.light_frame(&off(11)).unwrap().unwrap();
+    assert_eq!((view.even.as_str(), view.even_tier), ("89 %", Tier::Check));
+
+    // The same wall kept is just as good.
+    session.light_frame(&off(10)).unwrap();
+    let id = session.light_keep("").unwrap();
+    let view = session.light_measurement(id).unwrap();
+    assert_eq!(view.even_tier, Tier::Good);
+    assert_eq!(session.light_home().items[0].tier, Tier::Good);
+}
+
+#[test]
+fn a_hundredth_clipped_says_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let clipped =
+        |count: usize| small_wall(move |i| if i < count { green(252.0) } else { green(60.0) });
+    let says = |notes: &[String]| notes.iter().any(|n| n.contains("überbelichtet"));
+
+    let view = session.light_frame(&clipped(1)).unwrap().unwrap();
+    assert!(!says(&view.notes), "{:?}", view.notes);
+
+    let view = session.light_frame(&clipped(2)).unwrap().unwrap();
+    assert!(says(&view.notes), "{:?}", view.notes);
+}
+
+#[test]
+fn two_metres_are_far_enough() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    session.light_frame(&even_wall()).unwrap();
+
+    let tier_at = |session: &mut Session, metres: &str| {
+        session.set_light_distance(metres).unwrap();
+        let id = session.light_keep("").unwrap();
+        let note = session.light_home().distance_note;
+        (session.light_measurement(id).unwrap().distance_tier, note)
+    };
+
+    let (tier, note) = tier_at(&mut session, "2");
+    assert_eq!((tier, note.is_empty()), (Tier::Good, true));
+
+    let (tier, note) = tier_at(&mut session, "1,99");
+    assert_eq!((tier, note.is_empty()), (Tier::Check, false));
+
+    // Never told: nothing to check.
+    let (tier, note) = tier_at(&mut session, "");
+    assert_eq!((tier, note.is_empty()), (Tier::Good, true));
 }
