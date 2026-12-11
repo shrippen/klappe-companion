@@ -11,6 +11,11 @@ import "../shell"
 // The picture is kept as a photo of the take or splat `owner` and the page closes; the person
 // is back where they were, with the photo in the list. Qt Multimedia's Android backend shows
 // the picture (the platform's `Capture`); this page owns the VideoOutput, the platform the camera.
+//
+// Kept by PageCache for the whole run, never made twice: Qt 6.11.3 holds a bare pointer to a
+// preview that is gone and uses it as the page closes and at the next opening
+// (QAndroidTextureVideoOutput::m_sink, QAndroidCameraSession::m_videoOutput). The app crashed
+// now and then 1 to 2 s after a photo (QA Q4-02).
 ShellPage {
     id: page
 
@@ -31,34 +36,54 @@ ShellPage {
     padding: 0
     title: page.ownerName !== "" ? Texts.t("ui.media.photo") + " · " + page.ownerName : Texts.t("ui.capture.title")
 
-    Connections {
-        target: page.Kirigami.PageStack.pageStack
-
-        function onPageRemoved(removed) {
-            if (removed === page) {
-                Capture.closeCamera()
-            }
+    // Opened again (PageCache): nothing of the photo before is left. Not as it closes: it is
+    // still to be seen then, and the shutter would come back.
+    onOpenedChanged: {
+        if (!page.opened) {
+            closing.start()
+            return
         }
+        closing.stop()
+        page.busy = false
+        page.request = -1
+        page.file = ""
     }
     Component.onDestruction: Capture.closeCamera()
+
+    // Stopping the camera holds the app for 0.7 s (Pixel 4), so only once the page is out of
+    // sight: as long as PageCache waits before it parks the page.
+    Timer {
+        id: closing
+
+        interval: 600
+        onTriggered: {
+            Capture.closeCamera()
+            preview.item?.clearOutput()
+        }
+    }
 
     // The photo is the keeper's (MediaKeeper, so back right after the shutter loses nothing); the
     // page shows "busy" until it is kept, then it closes.
     Connections {
         target: Vfx
+        // A photo that arrives after the page was left closes no page.
+        enabled: page.opened
 
         function onPhotoKept(owner, file, id) {
             if (page.file === "" || file !== page.file) {
                 return
             }
-            page.busy = false
-            if (id !== "") {
-                page.leave()
+            if (id === "") {
+                page.busy = false
+                return
             }
+            // Busy until the page is gone: no second photo on the way out.
+            page.leave()
         }
     }
     Connections {
         target: Capture
+        enabled: page.opened
 
         function onPhotoTaken(file, meta, owner, request) {
             if (request === page.request) {
@@ -82,6 +107,9 @@ ShellPage {
         Loader {
             id: preview
 
+            objectName: "cameraPreview"
+            // Until then it would show the last picture of the photo before.
+            visible: Capture.cameraReady
             anchors.fill: parent
             active: Capture.hasPreview
             onLoaded: Capture.videoSink = item.videoSink

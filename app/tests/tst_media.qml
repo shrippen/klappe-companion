@@ -145,7 +145,7 @@ TestCase {
         const strip = make({ voice: true })
 
         one(strip, "voiceButton").clicked()
-        compare(Capture.calls, ["startVoice:vfx:t1"])
+        compare(Capture.calls, ["closeCamera", "startVoice:vfx:t1"])
         compare(one(strip, "recordingTime").visible, true)
         compare(one(strip, "photoButton").visible, false)
 
@@ -315,6 +315,194 @@ TestCase {
         settle(win)
     }
 
+    // QA Q4-02: Qt 6.11.3 keeps a pointer to a preview that is gone and uses it, as the page closes
+    // and at the next opening; now and then the app crashed. So the page, with its preview, stays.
+    function test_the_camera_page_and_its_preview_stay() {
+        const win = mainWindow()
+        settle(win)
+        const depth = openCamera(win)
+        const first = win.pageStack.currentItem
+        let destroyed = false
+        first.Component.destruction.connect(() => destroyed = true)
+
+        Capture.calls = []
+        win.pageStack.pop()
+        tryCompare(win.pageStack, "depth", depth, 2000)
+        tryVerify(() => Capture.calls.includes("closeCamera"), 2000, "the camera is freed")
+        wait(800)
+
+        verify(!destroyed, "the preview is kept")
+        openCamera(win)
+        compare(win.pageStack.currentItem, first)
+    }
+
+    // Closing the camera takes 0.7 s on the Pixel 4: done while the page was still to be seen, it
+    // stood there empty with "Kamera startet" after every photo.
+    function test_the_camera_stops_once_the_page_is_out_of_sight() {
+        const win = mainWindow()
+        settle(win)
+        openCamera(win)
+        Capture.calls = []
+
+        win.pageStack.pop()
+        wait(300)
+        compare(Capture.calls, [], "the page may still be seen")
+
+        tryCompare(Capture, "calls", ["closeCamera"], 2000)
+    }
+
+    // Reading the day again takes up to a second on the Pixel 4: the shutter must not offer a
+    // second photo while the page is about to go.
+    function test_the_shutter_stays_off_until_the_page_goes() {
+        const win = mainWindow()
+        const depth = openCamera(win)
+        const page = win.pageStack.currentItem
+        page.request = Capture.takePhoto()
+        page.busy = true
+        Capture.photoTaken("mine.jpg", "{}", "vfx:t1", page.request)
+        let offered = false
+        page.busyChanged.connect(() => offered = offered || !page.busy)
+
+        Vfx.photoKept("t1", "mine.jpg", "media-1")
+
+        tryCompare(win.pageStack, "depth", depth, 3000)
+        wait(800)
+        verify(!offered)
+        openCamera(win)
+        compare(page.busy, false, "ready for the next one")
+        settle(win)
+    }
+
+    // Review of #157: camera and microphone share one session in Qt. A note begun while the camera
+    // still ran ended with it, unnoticed.
+    function test_a_note_right_after_the_photo_waits_for_no_camera() {
+        const win = mainWindow()
+        settle(win)
+        const depth = openCamera(win)
+        const strip = createTemporaryObject(Qt.createComponent("../qml/vfx/MediaStrip.qml"), win.pageStack.items[depth - 1], { owner: "t1", width: 420, voice: true })
+        Capture.calls = []
+        win.pageStack.pop()
+
+        strip.startVoice()
+
+        compare(Capture.calls, ["closeCamera", "startVoice:vfx:t1"])
+        settle(win)
+    }
+
+    // Review of #157: a note waiting for the camera to close began after the next photo, long
+    // after it was asked for.
+    function test_the_next_photo_drops_a_waiting_note() {
+        const win = mainWindow()
+        settle(win)
+        const strip = createTemporaryObject(Qt.createComponent("../qml/vfx/MediaStrip.qml"), win.pageStack.currentItem, { owner: "t1", width: 420, voice: true })
+        Capture.starting = true
+        strip.startVoice()
+        Capture.calls = []
+
+        strip.takePhoto()
+
+        compare(Capture.calls, ["stopVoice", "openCamera:vfx:t1"])
+        Capture.starting = false
+        settle(win)
+    }
+
+    // Review of #157: a photo that never came (the phone locked right after the shutter) was lost
+    // without a word once its page was gone.
+    function test_a_lost_photo_is_told_where_it_was_asked() {
+        const win = mainWindow()
+        settle(win)
+        const depth = win.pageStack.depth
+        const strip = createTemporaryObject(Qt.createComponent("../qml/vfx/MediaStrip.qml"), win.pageStack.currentItem, { owner: "t1", width: 420 })
+        strip.takePhoto()
+        tryCompare(win.pageStack, "depth", depth + 1, 2000)
+        win.pageStack.pop()
+
+        Capture.failed("ui.error.camera_failed")
+
+        compare(strip.note, Texts.t("ui.error.camera_failed"))
+        settle(win)
+    }
+
+    // Review of #157: two clicks before the page came made a second camera page, thrown away after.
+    function test_two_clicks_open_one_camera_page() {
+        const win = mainWindow()
+        settle(win)
+        const depth = openCamera(win)
+        const page = win.pageStack.currentItem
+
+        win.pages.open("vfx/CameraPage", { owner: "t1", ownerName: "" })
+
+        compare(win.pageStack.depth, depth + 1)
+        compare(win.pageStack.currentItem, page)
+    }
+
+    // Back and open again at once: the camera opened for the second time is not stopped.
+    function test_a_camera_opened_again_at_once_stays_open() {
+        const win = mainWindow()
+        settle(win)
+        const depth = openCamera(win)
+        win.pageStack.pop()
+        tryCompare(win.pageStack, "depth", depth, 2000)
+        Capture.calls = []
+
+        openCamera(win)
+        wait(1000)
+
+        verify(!Capture.calls.includes("closeCamera"))
+    }
+
+    // The kept preview holds the last picture of the photo before (seen on the Pixel 4): it shows
+    // only while the camera runs.
+    function test_no_old_picture_while_the_camera_starts() {
+        const win = mainWindow()
+        Capture.cameraReady = false
+        openCamera(win)
+        const preview = one(win.pageStack.currentItem, "cameraPreview")
+
+        compare(preview.visible, false)
+        Capture.cameraReady = true
+        compare(preview.visible, true)
+        settle(win)
+    }
+
+    // A sync that changes data while the photo is made ready: the page still closes for its photo.
+    function test_a_change_of_data_does_not_forget_the_photo() {
+        const win = mainWindow()
+        const depth = openCamera(win)
+        const page = win.pageStack.currentItem
+        page.request = Capture.takePhoto()
+        page.busy = true
+        Capture.photoTaken("mine.jpg", "{}", "vfx:t1", page.request)
+
+        page.refresh()
+        compare(page.busy, true)
+        Vfx.photoKept("t1", "mine.jpg", "media-1")
+
+        tryCompare(win.pageStack, "depth", depth, 3000)
+        settle(win)
+    }
+
+    // Left while a photo was being made ready: the next opening must not wait for it.
+    function test_the_camera_page_opens_ready_for_the_next_photo() {
+        const win = mainWindow()
+        settle(win)
+        const depth = openCamera(win)
+        const first = win.pageStack.currentItem
+        first.busy = true
+        first.request = 1
+        first.file = "earlier.jpg"
+        win.pageStack.pop()
+        tryCompare(win.pageStack, "depth", depth, 2000)
+
+        openCamera(win)
+
+        const page = win.pageStack.currentItem
+        compare(page.busy, false)
+        compare(page.file, "")
+        Vfx.photoKept("t1", "earlier.jpg", "media-0")
+        compare(win.pageStack.currentItem, page, "still open")
+    }
+
     // Leaving while the microphone permission is still asked: nothing may start afterwards.
     function test_a_note_still_waiting_for_the_permission_is_cancelled_when_the_page_goes() {
         const strip = make({ voice: true })
@@ -323,7 +511,7 @@ TestCase {
 
         strip.visible = false
 
-        compare(Capture.calls, ["startVoice:vfx:t1", "stopVoice"])
+        compare(Capture.calls, ["closeCamera", "startVoice:vfx:t1", "stopVoice"])
     }
 
     function test_the_camera_page_says_it_is_saving_while_the_photo_is_made_ready() {

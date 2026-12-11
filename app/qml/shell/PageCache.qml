@@ -26,6 +26,9 @@ QtObject {
     // stack it found there (QA Q4-01).
     required property var stack
 
+    // The pages to keep: [{ name, props, warm }], made in this order.
+    required property var specs
+
     readonly property var items: ({})
     readonly property var inUse: ({})
     // The specs of the pages not kept yet, by name, and the running incubators, by name.
@@ -58,13 +61,17 @@ QtObject {
         }
     }
 
-    // `specs`: [{ name, props, warm }], kept in this order.
-    function preload(specs) {
-        cache.queue = specs
-        for (const spec of specs) {
+    // Known from the start: a page opened before `preload` is kept too. The camera page must
+    // never be thrown away (see there).
+    Component.onCompleted: {
+        for (const spec of cache.specs) {
             cache.pending[spec.name] = spec
         }
-        cache.warmed = specs.filter(spec => spec.warm).map(spec => spec.name)
+    }
+
+    function preload() {
+        cache.queue = cache.specs.slice()
+        cache.warmed = cache.specs.filter(spec => spec.warm).map(spec => spec.name)
         cache.next()
     }
 
@@ -189,6 +196,10 @@ QtObject {
         const stack = cache.stack
         if (stack.currentIndex < stack.depth - 1) {
             stack.pop(stack.currentItem)
+        }
+        // A second tap before the first one's page was drawn.
+        if (cache.inUse[name] && stack.currentItem === cache.items[name]) {
+            return
         }
         const page = cache.take(name, props)
         cache.timing.lap(what, "take")
