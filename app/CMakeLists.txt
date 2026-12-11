@@ -45,17 +45,22 @@ qt_add_qml_module(companion_platform
     VERSION 1.0
     STATIC
     SOURCES platform/platform.h platform/platform.cpp platform/capture.h platform/capture.cpp platform/camera_turn.h
-        platform/fixed_camera.h platform/fixed_camera.cpp platform/paths.h platform/permission.h)
+        platform/fixed_camera.h platform/fixed_camera.cpp platform/camera_device.h platform/camera_device.cpp
+        platform/meter_flow.h platform/meter_flow.cpp platform/paths.h platform/permission.h)
 target_include_directories(companion_platform PRIVATE platform)   # the generated registration includes <platform.h>
 target_link_libraries(companion_platform PRIVATE Qt6::Core Qt6::Qml Qt6Keychain::Qt6Keychain Qt6::Network Qt6::Multimedia)
 if(ANDROID)
-    # The system's camera, held at a fixed exposure (fixed_camera.cpp).
+    # The system's camera, held at a fixed exposure (camera_device.cpp).
     target_link_libraries(companion_platform PRIVATE camera2ndk mediandk)
 else()
     # Runs with every build: the order of camera and voice note.
     add_executable(camera_turn_test tests/camera_turn_test.cpp)
     target_include_directories(camera_turn_test PRIVATE platform)
     add_custom_command(TARGET camera_turn_test POST_BUILD COMMAND camera_turn_test)
+    # And how the light meter finds its exposure.
+    add_executable(meter_flow_test tests/meter_flow_test.cpp platform/meter_flow.cpp)
+    target_include_directories(meter_flow_test PRIVATE platform)
+    add_custom_command(TARGET meter_flow_test POST_BUILD COMMAND meter_flow_test)
 endif()
 
 qt_add_executable(companion main.cpp)

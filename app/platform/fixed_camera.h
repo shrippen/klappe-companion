@@ -1,5 +1,8 @@
 #pragma once
 
+#include "camera_device.h"
+#include "meter_flow.h"
+
 #include <QImage>
 #include <QObject>
 #include <QPointer>
@@ -8,17 +11,17 @@
 #include <QtQml/qqmlregistration.h>
 #include <map>
 #include <memory>
-#include <vector>
 
 // The back camera as a light meter: exposure, gain and white balance stand still and the tone curve
 // is straight, so twice the light is twice the number. Qt Multimedia cannot hold them on Android, so
-// this talks to the system's camera itself (NDK, camera2). It knows no module: a page gets a coarse
+// this has the system's camera (`CameraDevice`) do it. It knows no module: a page gets a coarse
 // grid of each picture and hands it to the bridge.
 //
-//   open() ─► settle ─► aim ─► half ─► back ─► run
-//             auto      fixed, until     one stop less:     frame(json) five times a second
-//             exposure  the picture      response(full,
-//                       is well lit      half)
+//   CameraDevice ── picture, exposure ─► FixedCamera ─► MeterFlow (finds the exposure, checks it)
+//        ▲                                                  │
+//        └── exposure asked for ────────────────────────────┤
+//                          response(full, half), then       │
+//                          frame(json) five times a second ◄┘
 //
 // The grid comes as the sensor sees it, which is upright when the phone lies on its left side; a page
 // in portrait turns its content.
@@ -65,42 +68,18 @@ Q_SIGNALS:
     void errorChanged();
 
 private:
-    class Device;
-
-    // What the sensor did for a picture.
-    struct Exposure {
-        double ms = 0;
-        double iso = 0;
-        bool settled = false;
-
-        double light() const { return ms * iso; }
-    };
-    struct Picture {
-        std::vector<double> cells;
-        QImage image;
-    };
-    enum class Phase { Off, Settle, Aim, Full, Half, Run };
-
     void start();
     void stop();
     void fail(const char *key);
     void lose();
     void setLocked(bool locked);
-    void ask(double light);
-    void enter(Phase phase);
-    void onPicture(qint64 time, Picture picture);
-    void onExposure(qint64 time, Exposure exposure);
+    void onPicture(qint64 time, CameraDevice::Picture picture);
+    void onExposure(qint64 time, MeterFlow::Exposure exposure);
     void join(qint64 time);
-    void take(const Picture &picture, const Exposure &exposure);
-    void settle(const Exposure &exposure);
-    bool asked(const Exposure &exposure);
-    double peak() const;
-    void run(const Picture &picture, const Exposure &exposure);
-    void aim(double peak);
-    bool gather(const Picture &picture, const Exposure &exposure, int frames);
-    QString json() const;
+    void tell(const MeterFlow::Act &act);
 
-    std::unique_ptr<Device> m_device;
+    std::unique_ptr<CameraDevice> m_device;
+    MeterFlow m_flow;
     QPointer<QVideoSink> m_sink;
     QImage m_last;
     QString m_error;
@@ -109,18 +88,7 @@ private:
     bool m_wanted = false;
     bool m_locked = false;
     bool m_granted = false;
-    Phase m_phase = Phase::Off;
-    // Frames since the phase began, and since the last exposure was asked for.
-    int m_frames = 0;
-    int m_tries = 0;
-    double m_asked = 0;
-    // The frames gathered for the next answer.
-    std::vector<double> m_sum;
-    int m_count = 0;
-    double m_light = 0;
-    qint64 m_since = 0;
-    QString m_full;
     // A picture and what the sensor did for it come apart, in either order, under one time.
-    std::map<qint64, Picture> m_pictures;
-    std::map<qint64, Exposure> m_exposures;
+    std::map<qint64, CameraDevice::Picture> m_pictures;
+    std::map<qint64, MeterFlow::Exposure> m_exposures;
 };
