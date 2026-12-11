@@ -330,10 +330,9 @@ pub(crate) enum Stale {
     Remove,
 }
 
-/// This device's id: read from the data folder, or made once and saved there.
-/// Reads a memo file; a missing or unreadable one gives the empty value and a log line
-/// `note`: the file is only a hint or a choice, not worth a failed call. The next save writes
-/// it anew.
+/// Reads a memo file; a missing or unreadable one gives the empty value, an unreadable one
+/// also a log line `note`: the file is only a hint or a choice, not worth a failed call. The
+/// next save writes it anew.
 pub(crate) fn load_or_default<T: DeserializeOwned + Default>(
     store: &Store,
     doc: &str,
@@ -348,6 +347,7 @@ pub(crate) fn load_or_default<T: DeserializeOwned + Default>(
     }
 }
 
+/// This device's id: read from the data folder, or made once and saved there.
 fn device_id(store: &Store) -> Result<DeviceId, ServiceError> {
     if let Some(device) = store.load(DEVICE_DOC)? {
         return Ok(device);
