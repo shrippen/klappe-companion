@@ -61,6 +61,14 @@ ShellPage {
         page.pick(folder.path)
     }
 
+    // The key of the line under the listing.
+    function hint() {
+        if (page.here) {
+            return page.path === "" ? "ui.folder.root_project" : "ui.folder.is_project"
+        }
+        return page.folders.some(f => f.project) ? "ui.folder.pick_hint" : "ui.folder.no_project"
+    }
+
     function pick(path) {
         if (page.choose) {
             page.choose(path)
@@ -135,6 +143,15 @@ ShellPage {
             text: Texts.t("ui.folder.none")
             color: KanteStyle.mutedTextColor
         }
+        // Only a Klappe project can be picked, by a tap: the page says so, and when a folder
+        // holds none (owner, 11.12.2026).
+        QQC2.Label {
+            visible: page.state_ === "ok"
+            Layout.fillWidth: true
+            text: Texts.t(page.hint())
+            color: KanteStyle.mutedTextColor
+            wrapMode: Text.Wrap
+        }
         // The root cannot be linked: a link names a folder.
         KanteButton {
             visible: page.state_ === "ok" && page.here && page.path !== ""
@@ -143,15 +160,6 @@ ShellPage {
             emphasis: KanteButton.Emphasis.Primary
             text: Texts.t("ui.folder.pick_here")
             onClicked: page.pick(page.path)
-        }
-        // Only a Klappe project can be picked, by a tap: the page says so, and when a folder
-        // holds none (owner, 11.12.2026).
-        QQC2.Label {
-            visible: page.state_ === "ok" && !page.here
-            Layout.fillWidth: true
-            text: Texts.t(page.folders.some(f => f.project) ? "ui.folder.pick_hint" : "ui.folder.no_project")
-            color: KanteStyle.mutedTextColor
-            wrapMode: Text.Wrap
         }
         Repeater {
             model: page.folders

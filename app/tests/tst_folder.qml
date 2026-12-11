@@ -231,13 +231,24 @@ TestCase {
         verify(!button(folders, "ui.folder.pick_here"), "the root is no project")
 
         folders.tap(folders.folders[1])
-        verify(!shown(folders, "ui.folder.no_project"), "klappe is a project")
+        verify(shown(folders, "ui.folder.is_project"), "klappe is a project")
         button(folders, "ui.folder.pick_here").clicked()
 
         tryCompare(win.pageStack, "depth", 2, 2000)
         const fields = []
         collect(account, fields)
         compare(fields[3].text, "klappe")
+    }
+
+    // The account's address leads into the project: its root cannot be linked, and says why.
+    function test_a_root_that_is_a_project_says_why_it_is_not_picked() {
+        savedAccount()
+        Shell.projectFolders = [""]
+
+        const folders = openFolders(openAccount())
+
+        verify(!button(folders, "ui.folder.pick_here"), "the root is not linked")
+        verify(shown(folders, "ui.folder.root_project"), "and the page says why")
     }
 
     // The text fields below `item`, in the order shown.
