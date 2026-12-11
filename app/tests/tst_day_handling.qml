@@ -100,10 +100,12 @@ TestCase {
         Shell.templates = { "ui.take.filled": "In %1 Takes eingetragen" }
         const pane = findChild(day, "takePane")
         pane.offerFill("wb", "t1")
+        const place = bottomOf(pane.fillOffer)
 
         pane.fillOffer.actionTriggered()
 
         const told = findChild(win.overlay, "filledToast")
+        compare(bottomOf(told), place, "where the question stood")
         verify(told && told.shown, "what the fill did")
         compare(told.text, "In 3 Takes eingetragen")
         told.actionTriggered()
