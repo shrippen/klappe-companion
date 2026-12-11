@@ -175,6 +175,31 @@ TestCase {
         compare(win.pageStack.depth, 3, "one picker")
     }
 
+    // A visible text below `item` that reads `text`.
+    function shown(item, text) {
+        for (let i = 0; i < item.children.length; i++) {
+            const child = item.children[i]
+            if (child.visible && (child.text === text || shown(child, text))) {
+                return true
+            }
+        }
+        return false
+    }
+
+    // The owner could only open folders: a folder without a Klappe project said nothing about
+    // what can be picked.
+    function test_a_folder_without_a_project_says_so() {
+        savedAccount()
+        const folders = openFolders(openAccount())
+        verify(shown(folders, "ui.folder.no_project"), "the root holds no project")
+
+        folders.tap(folders.folders[0])
+        verify(!shown(folders, "ui.folder.no_project"), "Filme holds Wartburg.klappe")
+
+        folders.tap(folders.folders[1])
+        verify(shown(folders, "ui.folder.no_project"), "Archiv is empty")
+    }
+
     // The text fields below `item`, in the order shown.
     function collect(item, out) {
         for (let i = 0; i < item.children.length; i++) {

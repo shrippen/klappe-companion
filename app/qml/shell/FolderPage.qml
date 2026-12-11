@@ -7,7 +7,8 @@ import Companion.Platform
 import "data.js" as Data
 
 // Picks the folder of the Klappe project on the server: the subfolders of the current folder,
-// "up", and a tap on a project (`<name>.klappe`, as the session says) hands its path back. The
+// "up", and a tap on a project (`<name>.klappe`, as the session says) hands its path back. Only
+// a project can be picked: the app never makes one (E-20). The
 // password comes from the keystore for each listing and is never kept.
 //
 //   open(path) ─► Platform.readSecret ─► Shell.listFolders(secret, certificates, path)
@@ -124,6 +125,14 @@ ShellPage {
             Layout.fillWidth: true
             text: Texts.t("ui.folder.none")
             color: KanteStyle.mutedTextColor
+        }
+        // Only a Klappe project can be picked: a folder without one says so (owner, 11.12.2026).
+        QQC2.Label {
+            visible: page.state_ === "ok" && !page.folders.some(f => f.project)
+            Layout.fillWidth: true
+            text: Texts.t("ui.folder.no_project")
+            color: KanteStyle.mutedTextColor
+            wrapMode: Text.Wrap
         }
         Repeater {
             model: page.folders
