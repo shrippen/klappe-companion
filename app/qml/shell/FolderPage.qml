@@ -7,8 +7,9 @@ import Companion.Platform
 import "data.js" as Data
 
 // Picks the folder of the Klappe project on the server: the subfolders of the current folder,
-// "up", and a tap on a project (`<name>.klappe`, as the session says) hands its path back. Only
-// a project can be picked: the app never makes one (E-20). The
+// "up", and a tap on a project (`<name>.klappe`, as the session says) hands its path back; a
+// folder that is a project itself (it holds `projekt.toml`) is picked as it is. Only a project
+// can be picked: the app never makes one (E-20). The
 // password comes from the keystore for each listing and is never kept.
 //
 //   open(path) ─► Platform.readSecret ─► Shell.listFolders(secret, certificates, path)
@@ -23,6 +24,8 @@ ShellPage {
     // The folder shown, relative to the account; empty is the root.
     property string path: ""
     property var folders: []
+    // The folder shown is a Klappe project itself.
+    property bool here: false
     // "loading", "ok", or the key of a failure.
     property string state_: "loading"
     // A password was asked of the keystore and has not come yet.
@@ -39,6 +42,7 @@ ShellPage {
     function open(path) {
         page.path = path
         page.folders = []
+        page.here = false
         page.state_ = "loading"
         page.waiting = true
         secret.fetch(page.secretKey)
@@ -54,8 +58,12 @@ ShellPage {
             page.open(folder.path)
             return
         }
+        page.pick(folder.path)
+    }
+
+    function pick(path) {
         if (page.choose) {
-            page.choose(folder.path)
+            page.choose(path)
         }
         page.leave()
     }
@@ -87,6 +95,7 @@ ShellPage {
                 return
             }
             page.folders = parsed.folders
+            page.here = parsed.project === true
             page.state_ = parsed.key === "" ? "ok" : parsed.key
         }
     }
@@ -126,10 +135,19 @@ ShellPage {
             text: Texts.t("ui.folder.none")
             color: KanteStyle.mutedTextColor
         }
+        // The root cannot be linked: a link names a folder.
+        KanteButton {
+            visible: page.state_ === "ok" && page.here && page.path !== ""
+            Layout.fillWidth: true
+            size: KanteButton.Size.Large
+            emphasis: KanteButton.Emphasis.Primary
+            text: Texts.t("ui.folder.pick_here")
+            onClicked: page.pick(page.path)
+        }
         // Only a Klappe project can be picked, by a tap: the page says so, and when a folder
         // holds none (owner, 11.12.2026).
         QQC2.Label {
-            visible: page.state_ === "ok"
+            visible: page.state_ === "ok" && !page.here
             Layout.fillWidth: true
             text: Texts.t(page.folders.some(f => f.project) ? "ui.folder.pick_hint" : "ui.folder.no_project")
             color: KanteStyle.mutedTextColor

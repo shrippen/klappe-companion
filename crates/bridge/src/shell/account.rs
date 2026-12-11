@@ -6,7 +6,7 @@ use cxx_qt::Threading;
 use cxx_qt_lib::QString;
 use serde_json::json;
 
-use companion_services::FolderEntry;
+use companion_services::Listing;
 
 use super::qobject::Shell;
 use crate::call::{uuid, Call, Reports, NOT_OPEN_KEY};
@@ -89,7 +89,7 @@ impl Shell {
             Ok(connection) => connection,
             Err(key) => {
                 self.as_mut()
-                    .folders_listed(folders_answer(key, &path, &[]));
+                    .folders_listed(folders_answer(key, &path, None));
                 return;
             }
         };
@@ -97,8 +97,8 @@ impl Shell {
         let qt = self.qt_thread();
         std::thread::spawn(move || {
             let answer = match connection.folders_key(&path) {
-                Ok(folders) => folders_answer("", &path, &folders),
-                Err(key) => folders_answer(key, &path, &[]),
+                Ok(listing) => folders_answer("", &path, Some(&listing)),
+                Err(key) => folders_answer(key, &path, None),
             };
             // Fails only when the object is gone, and then nobody waits for the answer.
             let _ = qt.queue(move |shell| shell.folders_listed(answer));
@@ -106,7 +106,10 @@ impl Shell {
     }
 }
 
-fn folders_answer(key: &str, path: &str, folders: &[FolderEntry]) -> QString {
-    let answer = json!({ "key": key, "path": path, "folders": folders });
+/// `project`: the folder shown is a Klappe project itself.
+fn folders_answer(key: &str, path: &str, listing: Option<&Listing>) -> QString {
+    let folders = listing.map(|l| l.folders.as_slice()).unwrap_or_default();
+    let project = listing.is_some_and(|l| l.project);
+    let answer = json!({ "key": key, "path": path, "folders": folders, "project": project });
     QString::from(answer.to_string().as_str())
 }

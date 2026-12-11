@@ -187,6 +187,8 @@ QtObject {
     // The server's folders by parent path; a path not in it fails with `folderError`.
     property var tree: ({})
     property string folderError: ""
+    // The folders that are a Klappe project themselves (they hold `projekt.toml`).
+    property var projectFolders: []
     property string listedPassword: ""
     property var listedPaths: []
     function listFolders(password, certificates, path) {
@@ -194,7 +196,10 @@ QtObject {
         shell.listedPaths = shell.listedPaths.concat([path])
         const folders = shell.tree[path]
         const key = shell.folderError !== "" ? shell.folderError : folders === undefined ? "ui.error.account_address" : ""
-        shell.foldersListed(JSON.stringify({ key: key, path: path, folders: key === "" ? folders : [] }))
+        shell.foldersListed(JSON.stringify({
+            key: key, path: path, folders: key === "" ? folders : [],
+            project: key === "" && shell.projectFolders.indexOf(path) >= 0
+        }))
     }
     function linkKlappe(folder) {
         if (shell.linkRefused) {
