@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import Kante
-import "../shell"
 
 // A text: label above, the field in a tile. Saved while typing (at most 0.5 s after the last
 // key) and when left (NF-02). The field is shown from the view only while it has no focus,

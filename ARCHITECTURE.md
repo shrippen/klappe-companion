@@ -140,7 +140,7 @@ below means a PR in Klappe, then its revision here.
 |---|---|
 | New field asked on set | No code: the project adds it to its field template in the app. |
 | New field in the standard template | `klappe-datenblatt` (the standard template, its tests and its names). |
-| New kind of field (how it is entered, stored and exported) | `klappe-datenblatt` (the kind, its value, validation, export, tests, whether it takes suggestions (`Kind::takes_suggestions()`) and its name); `crates/services/src/vfx/` (its view, and its answers in `kinds.rs`: group on the take page, whole row, unit, values); its cell in the kind-to-cell list of `app/qml/vfx/FieldList.qml`. |
+| New kind of field (how it is entered, stored and exported) | `klappe-datenblatt` (the kind, its value, validation, export, tests, whether it takes suggestions (`Kind::takes_suggestions()`) and its name); `crates/services/src/vfx/` (its view, and its answers in `kinds.rs`: group on the take page, whole row, unit, values); its cell in the kind-to-cell list of `app/qml/vfx/FieldList.qml` (one that is typed in sits in `CellFrame`). |
 | New rule (warning, carrying over, what counts as open) | `klappe-datenblatt` and its tests only. A page changes only if it shows something new. |
 | New export format or changed export file | `klappe-datenblatt` (the writer, returns bytes; its place in the ZIP); `crates/services/src/vfx/` and a call in `crates/bridge/src/vfx/` only if a page offers it separately. The day's PDF: its columns and texts in `crates/services/src/vfx/pdf.rs`. |
 | Change to the stored data (new document, renamed field) | `klappe-datenblatt` (data, schema number, reading the older schema once a release exists); `crates/store/` only if the way documents are kept changes. |
