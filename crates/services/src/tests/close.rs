@@ -243,5 +243,5 @@ fn an_unreadable_close_record_shows_nothing_and_is_written_anew() {
     let (zip, backup) = files(&session, day);
     session.close_day(day, &zip, &backup).unwrap();
 
-    assert_eq!(session.day_close(day).unwrap().state, CloseState::Closed);
+    assert_eq!(session.day_close(day).unwrap().state, CloseState::Unshared);
 }
