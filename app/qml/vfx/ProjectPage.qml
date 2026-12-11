@@ -138,8 +138,8 @@ VfxPage {
                     Text {
                         objectName: "dayClose"
                         visible: item.modelData.close.state !== "never"
-                        text: item.modelData.close.state === "changed" ? "!" : "✓"
-                        color: item.modelData.close.state === "changed" ? KanteStyle.warningColor : KanteStyle.positiveTextColor
+                        text: item.modelData.close.state === "closed" ? "✓" : "!"
+                        color: item.modelData.close.state === "closed" ? KanteStyle.positiveTextColor : KanteStyle.warningColor
                         font: KanteStyle.labelFont()
                         Accessible.name: item.modelData.close.text
                     }

@@ -3,8 +3,10 @@
 //! backup holds the projects only).
 //!
 //! ```text
-//! Session::close_day ─▶ tagesabschluss.yaml {day: at, print}
-//! day_close: closed while the print of the day's data is still `print`, else changed since
+//! Session::close_day  ─▶ tagesabschluss.yaml {day: at, print, shared: false}
+//! Session::day_shared ─▶                      {day: …, shared: true}
+//! day_close: changed once the print of the day's data is not `print` any more; else unshared
+//!            until `shared`, then closed
 //! ```
 
 use std::collections::BTreeMap;
@@ -21,6 +23,7 @@ use crate::session::{load_or_default, Session};
 /// Name of the record's document in the data folder.
 const DOC: &str = "tagesabschluss";
 pub(super) const CLOSED_KEY: &str = "ui.close.marked";
+pub(super) const UNSHARED_KEY: &str = "ui.close.unshared";
 pub(super) const CHANGED_KEY: &str = "ui.close.changed";
 
 /// The close of each day, by day id.
@@ -36,6 +39,9 @@ struct Closed {
     at: String,
     /// A print of the day's data then (`day_print`).
     print: String,
+    /// Whether the day's ZIP was shared or saved since; none for a close from before this was noted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    shared: Option<bool>,
 }
 
 /// Whether and how the day was closed.
@@ -45,6 +51,8 @@ pub enum CloseState {
     #[default]
     Never,
     Closed,
+    /// Closed, but the ZIP was neither shared nor saved elsewhere: it lies on the phone only.
+    Unshared,
     /// Closed, then edited (or changed by a sync).
     Changed,
 }
@@ -116,9 +124,24 @@ impl Session {
         let closed = Closed {
             at: self.now().to_string(),
             print: day_print(sheet, day),
+            shared: Some(false),
         };
         record.days.insert(day, closed);
         self.store().save(DOC, &record)?;
+
+        self.day_close(day)
+    }
+
+    /// The day's ZIP was shared or saved: its close no longer asks for it. A day never closed
+    /// stays so.
+    pub fn day_shared(&self, day: Uuid) -> Result<DayClose, ServiceError> {
+        self.sheet().day(day)?;
+
+        let mut record = self.close_record();
+        if let Some(closed) = record.days.get_mut(&day) {
+            closed.shared = Some(true);
+            self.store().save(DOC, &record)?;
+        }
 
         self.day_close(day)
     }
@@ -154,9 +177,14 @@ impl Session {
             };
         }
 
+        let (state, key) = match closed.shared {
+            Some(false) => (CloseState::Unshared, UNSHARED_KEY),
+            _ => (CloseState::Closed, CLOSED_KEY),
+        };
+
         DayClose {
-            state: CloseState::Closed,
-            text: fill(self.text(CLOSED_KEY), &[&time]),
+            state,
+            text: fill(self.text(key), &[&time]),
         }
     }
 

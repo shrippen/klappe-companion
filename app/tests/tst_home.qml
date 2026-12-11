@@ -358,6 +358,31 @@ TestCase {
         }
     }
 
+    // The recheck of QA round 4: the first take of a new setup opened in the middle, the changed
+    // lens out of sight.
+    function test_a_new_setup_starts_at_the_top() {
+        dayWith(takes)
+        longTake()
+        start(resume(0))
+        home.resumeDay("")
+        tryVerify(() => win.pageStack.currentItem !== home, 2000)
+        wait(700)
+        const page = win.pageStack.currentItem
+        const pane = findChild(page, "takePane")
+        const list = findChild(page, "takeFields")
+        list.contentY = 200
+        pane.sheetOpen = true
+        tryVerify(() => findChild(page, "newSetupSheet") !== null, 2000)
+
+        findChild(page, "newSetupSheet").closed()
+        compare(list.contentY, 200, "closed without a new take it stays")
+
+        pane.sheetOpen = true
+        findChild(page, "newSetupSheet").go()
+        compare(list.contentY, 0)
+        compare(pane.sheetOpen, false)
+    }
+
     // Typing in a field ends the stay at the end: the field must not leave when the note comes in.
     function test_a_field_typed_in_stays_in_sight() {
         dayWith(takes)

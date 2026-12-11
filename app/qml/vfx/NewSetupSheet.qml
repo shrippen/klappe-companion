@@ -14,6 +14,8 @@ import "../shell"
 Item {
     id: sheet
 
+    objectName: "newSetupSheet"
+
     required property var start
     // The take it starts from; "" for the first take of a day.
     property string takeId: ""
@@ -30,6 +32,8 @@ Item {
     property string shotText: ""
 
     signal closed()
+    // The new take is there and shown.
+    signal made()
 
     // The shot row again for the picture and setup typed; its suggestions follow the picture.
     function readShot() {
@@ -132,17 +136,18 @@ Item {
         const shot = sheet.shotTyped ? { shot: sheet.shotText } : {}
         const answers = JSON.stringify(Object.assign({}, sheet.pending, shot))
         const setupName = setup.text.trim()
-        let made = ""
+        let takeId = ""
         sheet.start.change(() => {
-            made = sheet.takeId !== ""
+            takeId = sheet.takeId !== ""
                 ? Vfx.newSetup(sheet.takeId, picture.text.trim(), setupName, answers)
                 : Vfx.firstTake(sheet.start.shownDay, picture.text.trim(), setupName, answers)
-            if (made !== "") {
-                sheet.start.takeId = made
+            if (takeId !== "") {
+                sheet.start.takeId = takeId
             }
         })
-        if (made !== "") {
+        if (takeId !== "") {
             sheet.closed()
+            sheet.made()
         }
     }
 

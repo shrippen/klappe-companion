@@ -30,10 +30,63 @@ fn a_closed_day_shows_the_time_in_its_view_and_in_the_day_list() {
     let (zip, backup) = files(&session, day);
     let close = session.close_day(day, &zip, &backup).unwrap();
 
-    assert_eq!(close.state, CloseState::Closed);
-    assert_eq!(close.text, "Tag abgeschlossen 21:30");
+    assert_eq!(close.state, CloseState::Unshared);
+    assert_eq!(
+        close.text,
+        "Tag abgeschlossen 21:30, ZIP noch nicht geteilt"
+    );
     assert_eq!(session.day_view(day).unwrap().close, close);
     assert_eq!(session.day_list()[0].close, close);
+}
+
+// The recheck of QA round 4: a green "closed" read as "everything is out" with the ZIP still here.
+#[test]
+fn a_closed_day_says_that_its_zip_was_not_shared() {
+    let dir = TempDir::new().unwrap();
+    let (session, day, _) = with_take(&dir);
+    let (zip, backup) = files(&session, day);
+
+    let close = session.close_day(day, &zip, &backup).unwrap();
+    assert_eq!(close.state, CloseState::Unshared);
+    assert_eq!(
+        close.text,
+        "Tag abgeschlossen 21:30, ZIP noch nicht geteilt"
+    );
+
+    let shared = session.day_shared(day).unwrap();
+    assert_eq!(shared.state, CloseState::Closed);
+    assert_eq!(shared.text, "Tag abgeschlossen 21:30");
+    assert_eq!(session.day_close(day).unwrap(), shared);
+
+    let again = session.close_day(day, &zip, &backup).unwrap();
+    assert_eq!(again.state, CloseState::Unshared, "a new ZIP");
+}
+
+#[test]
+fn sharing_a_day_never_closed_marks_nothing() {
+    let dir = TempDir::new().unwrap();
+    let (session, day, _) = with_take(&dir);
+
+    assert_eq!(session.day_shared(day).unwrap().state, CloseState::Never);
+}
+
+/// A close from before the ZIP's sharing was noted says nothing of it: nobody knows.
+#[test]
+fn an_older_close_says_nothing_of_sharing() {
+    let dir = TempDir::new().unwrap();
+    let (session, day, _) = with_take(&dir);
+    let (zip, backup) = files(&session, day);
+    session.close_day(day, &zip, &backup).unwrap();
+    let record = dir.path().join("data/tagesabschluss.yaml");
+    let kept = std::fs::read_to_string(&record).unwrap();
+    let older: String = kept
+        .lines()
+        .filter(|l| !l.contains("shared"))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    std::fs::write(&record, older).unwrap();
+
+    assert_eq!(session.day_close(day).unwrap().state, CloseState::Closed);
 }
 
 #[test]
@@ -48,7 +101,7 @@ fn a_close_of_another_day_shows_the_date_too() {
 
     assert_eq!(
         again.day_close(day).unwrap().text,
-        "Tag abgeschlossen 3.12. 21:30"
+        "Tag abgeschlossen 3.12. 21:30, ZIP noch nicht geteilt"
     );
 }
 
@@ -62,7 +115,7 @@ fn the_close_survives_a_restart() {
 
     let again = open(&dir);
 
-    assert_eq!(again.day_close(day).unwrap().state, CloseState::Closed);
+    assert_eq!(again.day_close(day).unwrap().state, CloseState::Unshared);
 }
 
 #[test]
@@ -89,7 +142,7 @@ fn closing_again_takes_the_edit_in() {
 
     session.close_day(day, &zip, &backup).unwrap();
 
-    assert_eq!(session.day_close(day).unwrap().state, CloseState::Closed);
+    assert_eq!(session.day_close(day).unwrap().state, CloseState::Unshared);
 }
 
 #[test]
@@ -102,7 +155,7 @@ fn an_edit_of_another_day_leaves_the_close_alone() {
     let other = session.add_day("DT06").unwrap().id();
     session.open_first(other, "13", "1", &json!({})).unwrap();
 
-    assert_eq!(session.day_close(day).unwrap().state, CloseState::Closed);
+    assert_eq!(session.day_close(day).unwrap().state, CloseState::Unshared);
     assert_eq!(session.day_close(other).unwrap().state, CloseState::Never);
 }
 

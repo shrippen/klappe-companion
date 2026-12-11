@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Window
+import QtQuick.Controls as QQC2
 import QtTest
 import Kante
 import Companion.Bridge
@@ -19,7 +19,8 @@ TestCase {
     readonly property var voice: ({ id: "m2", kind: "voice", file: "/data/medien/m2.m4a", time: "2026-12-03T10:42:00+01:00" })
     readonly property var lost: ({ id: "m3", kind: "photo", file: null, time: "2026-12-03T10:43:00+01:00" })
 
-    Window {
+    // With an overlay, as the app's window: the toasts stand in it.
+    QQC2.ApplicationWindow {
         id: stage
 
         width: 420
@@ -65,6 +66,34 @@ TestCase {
         const found = named(item, name, [])
         verify(found.length > 0, name)
         return found[0]
+    }
+
+    // The recheck of QA round 4: after a photo nothing in sight said that it hangs on the take.
+    function test_a_kept_photo_is_told_above_the_buttons() {
+        const bar = createTemporaryQmlObject("import QtQuick; Item { y: 600; width: 420; height: 60 }", stage.contentItem)
+        const strip = make({ above: bar })
+
+        Vfx.photoKept("t2", "other.jpg", "m1")
+        verify(!strip.kept.shown, "another take's")
+        Vfx.photoKept("t1", "lost.jpg", "")
+        verify(!strip.kept.shown, "it was not kept")
+        Vfx.photoKept("t1", "mine.jpg", "m2")
+
+        verify(strip.kept.shown)
+        compare(strip.kept.text, "ui.media.kept")
+        verify(strip.kept.mapToItem(stage.contentItem, 0, strip.kept.height).y <= 600)
+    }
+
+    // A photo right after a delete: its message leaves "undo" free.
+    function test_a_kept_photo_leaves_undo_free() {
+        const strip = make({ media: [photo] })
+        strip.remove(photo)
+        verify(strip.undo.shown)
+
+        Vfx.photoKept("t1", "mine.jpg", "m2")
+
+        verify(strip.kept.mapToItem(stage.contentItem, 0, strip.kept.height).y
+            <= strip.undo.mapToItem(stage.contentItem, 0, 0).y)
     }
 
     function test_the_chips_show_each_medium() {

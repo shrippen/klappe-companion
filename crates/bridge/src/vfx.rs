@@ -309,6 +309,11 @@ pub(crate) mod qobject {
             backup: &QString,
         ) -> QString;
 
+        /// The day's ZIP was shared or saved: `{"state", "text"}` as the day shows it now.
+        #[qinvokable]
+        #[cxx_name = "dayShared"]
+        fn day_shared(self: Pin<&mut Vfx>, day_id: &QString) -> QString;
+
         // The shots of the linked Klappe project (E-19 to E-23).
         /// The row that asks the setup's shot (LF-73) as JSON, `null` without a link; `takeId`
         /// empty for a setup not yet made.
