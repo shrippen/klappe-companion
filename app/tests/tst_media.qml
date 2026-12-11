@@ -315,6 +315,65 @@ TestCase {
         settle(win)
     }
 
+    // QA Q4-02: Qt 6.11.3 keeps a pointer to a preview that is gone and uses it, as the page closes
+    // and at the next opening; now and then the app crashed. So the page, with its preview, stays.
+    function test_the_camera_page_and_its_preview_stay() {
+        const win = mainWindow()
+        settle(win)
+        const depth = openCamera(win)
+        const first = win.pageStack.currentItem
+        let destroyed = false
+        first.Component.destruction.connect(() => destroyed = true)
+
+        Capture.calls = []
+        win.pageStack.pop()
+        tryCompare(win.pageStack, "depth", depth, 2000)
+        tryVerify(() => Capture.calls.includes("closeCamera"), 2000, "the camera is freed")
+        wait(800)
+
+        verify(!destroyed, "the preview is kept")
+        openCamera(win)
+        compare(win.pageStack.currentItem, first)
+    }
+
+    // A sync that changes data while the photo is made ready: the page still closes for its photo.
+    function test_a_change_of_data_does_not_forget_the_photo() {
+        const win = mainWindow()
+        const depth = openCamera(win)
+        const page = win.pageStack.currentItem
+        page.request = Capture.takePhoto()
+        page.busy = true
+        Capture.photoTaken("mine.jpg", "{}", "vfx:t1", page.request)
+
+        page.refresh()
+        compare(page.busy, true)
+        Vfx.photoKept("t1", "mine.jpg", "media-1")
+
+        tryCompare(win.pageStack, "depth", depth, 3000)
+        settle(win)
+    }
+
+    // Left while a photo was being made ready: the next opening must not wait for it.
+    function test_the_camera_page_opens_ready_for_the_next_photo() {
+        const win = mainWindow()
+        settle(win)
+        const depth = openCamera(win)
+        const first = win.pageStack.currentItem
+        first.busy = true
+        first.request = 1
+        first.file = "earlier.jpg"
+        win.pageStack.pop()
+        tryCompare(win.pageStack, "depth", depth, 2000)
+
+        openCamera(win)
+
+        const page = win.pageStack.currentItem
+        compare(page.busy, false)
+        compare(page.file, "")
+        Vfx.photoKept("t1", "earlier.jpg", "media-0")
+        compare(win.pageStack.currentItem, page, "still open")
+    }
+
     // Leaving while the microphone permission is still asked: nothing may start afterwards.
     function test_a_note_still_waiting_for_the_permission_is_cancelled_when_the_page_goes() {
         const strip = make({ voice: true })

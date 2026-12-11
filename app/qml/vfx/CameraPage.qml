@@ -11,6 +11,11 @@ import "../shell"
 // The picture is kept as a photo of the take or splat `owner` and the page closes; the person
 // is back where they were, with the photo in the list. Qt Multimedia's Android backend shows
 // the picture (the platform's `Capture`); this page owns the VideoOutput, the platform the camera.
+//
+// Kept by PageCache for the whole run, never made twice: Qt 6.11.3 holds a bare pointer to a
+// preview that is gone and uses it as the page closes and at the next opening
+// (QAndroidTextureVideoOutput::m_sink, QAndroidCameraSession::m_videoOutput). The app crashed
+// now and then 1 to 2 s after a photo (QA Q4-02).
 ShellPage {
     id: page
 
@@ -31,14 +36,15 @@ ShellPage {
     padding: 0
     title: page.ownerName !== "" ? Texts.t("ui.media.photo") + " · " + page.ownerName : Texts.t("ui.capture.title")
 
-    Connections {
-        target: page.Kirigami.PageStack.pageStack
-
-        function onPageRemoved(removed) {
-            if (removed === page) {
-                Capture.closeCamera()
-            }
+    // Off the stack (PageCache): the camera goes, and nothing of this photo is left for the next.
+    onOpenedChanged: {
+        if (page.opened) {
+            return
         }
+        Capture.closeCamera()
+        page.busy = false
+        page.request = -1
+        page.file = ""
     }
     Component.onDestruction: Capture.closeCamera()
 
@@ -46,6 +52,8 @@ ShellPage {
     // page shows "busy" until it is kept, then it closes.
     Connections {
         target: Vfx
+        // A photo that arrives after the page was left closes no page.
+        enabled: page.opened
 
         function onPhotoKept(owner, file, id) {
             if (page.file === "" || file !== page.file) {
@@ -59,6 +67,7 @@ ShellPage {
     }
     Connections {
         target: Capture
+        enabled: page.opened
 
         function onPhotoTaken(file, meta, owner, request) {
             if (request === page.request) {

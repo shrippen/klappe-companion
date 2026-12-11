@@ -45,7 +45,9 @@ Kirigami.ApplicationWindow {
                 { name: "vfx/StartPage", props: { projectId: "", dayId: "", opened: false }, warm: true },
                 { name: "vfx/ProjectPage", props: { projectId: "", opened: false }, warm: true },
                 { name: "vfx/TemplatePage", props: {}, warm: true },
-                { name: "vfx/FieldPage", props: { fieldId: "" } }
+                { name: "vfx/FieldPage", props: { fieldId: "" } },
+                // Not for its speed: its preview must not go (see there).
+                { name: "vfx/CameraPage", props: { opened: false } }
             ]
         },
         {
