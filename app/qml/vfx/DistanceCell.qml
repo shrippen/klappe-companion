@@ -80,7 +80,9 @@ CutButton {
     implicitHeight: KanteStyle.unit(big ? 72 : 52)
     tappable: false
     edge: row.gap ? KanteStyle.warningColor : (row.changed ? KanteStyle.focusColor : "transparent")
-    mark: row.changed ? "Δ" : ""
+    // "=": carried over from the take before, not typed here yet (QA Q4-12).
+    mark: row.changed ? "Δ" : (row.carried === true ? "=" : "")
+    markColor: row.changed ? KanteStyle.focusColor : KanteStyle.mutedTextColor
 
     ColumnLayout {
         anchors.fill: parent
@@ -88,26 +90,14 @@ CutButton {
         anchors.rightMargin: KanteStyle.unit(10)
         spacing: 0
 
-        RowLayout {
+        Text {
+            objectName: "cellLabel"
             Layout.fillWidth: true
             Layout.topMargin: KanteStyle.unit(6)
-            spacing: KanteStyle.unit(4)
-
-            Text {
-                Layout.fillWidth: true
-                text: cell.row.short ?? cell.row.label ?? ""
-                elide: Text.ElideRight
-                color: cell.row.gap ? KanteStyle.warningColor : KanteStyle.mutedTextColor
-                font: KanteStyle.labelFont()
-            }
-            // Carried over from the take before, not typed here yet.
-            Text {
-                objectName: "carriedMark"
-                visible: cell.row.carried === true
-                text: Texts.t("ui.take.carried")
-                color: KanteStyle.mutedTextColor
-                font: KanteStyle.smallFont
-            }
+            text: cell.row.short ?? cell.row.label ?? ""
+            elide: Text.ElideRight
+            color: cell.row.gap ? KanteStyle.warningColor : KanteStyle.mutedTextColor
+            font: KanteStyle.labelFont()
         }
         RowLayout {
             Layout.fillWidth: true

@@ -31,6 +31,8 @@ Item {
     property var view: null
     readonly property string takeId: start.shownTake
     readonly property int changedCount: view ? view.changed_count : 0
+    // A number carried over stands in the take: the line of signs explains its "=".
+    readonly property bool carries: view ? view.fields.some(f => f.carried === true || f.pair?.carried === true) : false
 
     // The session names each field's group (`kind.group`); the order inside a group is the
     // template's.
@@ -508,7 +510,8 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: Texts.t("ui.take.legend")
+                    objectName: "signs"
+                    text: pane.carries ? Texts.t("ui.take.legend") + " · " + Texts.t("ui.take.legend_carried") : Texts.t("ui.take.legend")
                     color: KanteStyle.mutedTextColor
                     font: KanteStyle.labelFont()
                 }

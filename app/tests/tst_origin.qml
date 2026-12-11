@@ -5,7 +5,7 @@ import Kante
 import Companion.Bridge
 
 // QA Q4-12: what the session says of where a take's values come from is shown: "Wie 12/1 T4" in
-// the head of the take, and a carried number paler and marked "übernommen" until it is typed.
+// the head of the take, and a carried number paler and marked "=" until it is typed.
 TestCase {
     name: "Origin"
     width: 420
@@ -97,16 +97,36 @@ TestCase {
         const cell = createTemporaryObject(Qt.createComponent("../qml/vfx/NumberCell.qml"), stage.contentItem, { width: 200 })
         cell.row = row(true)
 
-        verify(named(cell, "carriedMark").visible)
-        compare(named(cell, "carriedMark").text, "ui.take.carried")
+        compare(cell.mark, "=")
         compare(named(cell, "valueField").color, KanteStyle.mutedTextColor)
+    }
+
+    // A third of the Pixel 4's width: the word "übernommen" left "FA…" of the label.
+    function test_the_mark_leaves_the_label_whole() {
+        const cell = createTemporaryObject(Qt.createComponent("../qml/vfx/NumberCell.qml"), stage.contentItem, { width: 109 })
+        cell.row = Object.assign(row(true), { label: "Farbtemp." })
+        wait(50)
+
+        verify(!named(cell, "cellLabel").truncated)
     }
 
     function test_a_typed_number_is_not_marked() {
         const cell = createTemporaryObject(Qt.createComponent("../qml/vfx/NumberCell.qml"), stage.contentItem, { width: 200 })
         cell.row = row(false)
 
-        verify(!named(cell, "carriedMark").visible)
+        compare(cell.mark, "")
         compare(named(cell, "valueField").color, KanteStyle.strongTextColor)
+    }
+
+    function test_the_line_of_signs_explains_the_mark_where_it_is() {
+        const day = { takes: [], close: { state: "never", text: "" } }
+        const plain = pane(view("Wie 12/1 T4", "t1"), day)
+        compare(named(plain, "signs").text, "ui.take.legend")
+
+        const marked = JSON.parse(view("Wie 12/1 T4", "t1"))
+        marked.fields = [Object.assign(row(true), { kind: Object.assign(row(true).kind, { group: "numbers" }) })]
+        const made = pane(JSON.stringify(marked), day)
+
+        compare(named(made, "signs").text, "ui.take.legend · ui.take.legend_carried")
     }
 }
