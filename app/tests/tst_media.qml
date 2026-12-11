@@ -351,6 +351,26 @@ TestCase {
         tryCompare(Capture, "calls", ["closeCamera"], 2000)
     }
 
+    // Reading the day again takes up to a second on the Pixel 4: the shutter must not offer a
+    // second photo while the page is about to go.
+    function test_the_shutter_stays_off_until_the_page_goes() {
+        const win = mainWindow()
+        const depth = openCamera(win)
+        const page = win.pageStack.currentItem
+        page.request = Capture.takePhoto()
+        page.busy = true
+        Capture.photoTaken("mine.jpg", "{}", "vfx:t1", page.request)
+        let offered = false
+        page.busyChanged.connect(() => offered = offered || (!page.busy && page.opened))
+
+        Vfx.photoKept("t1", "mine.jpg", "media-1")
+
+        tryCompare(win.pageStack, "depth", depth, 3000)
+        verify(!offered)
+        tryCompare(page, "busy", false, 2000, "ready for the next one")
+        settle(win)
+    }
+
     // Back and open again at once: the camera opened for the second time is not stopped.
     function test_a_camera_opened_again_at_once_stays_open() {
         const win = mainWindow()

@@ -120,15 +120,6 @@ Kirigami.ApplicationWindow {
         root.pages.open(name, props)
     }
 
-    // Hands PageCache the pages every module keeps ready.
-    function preloadPages() {
-        const specs = []
-        for (const module of root.modules) {
-            specs.push(...module.preload)
-        }
-        root.pages.preload(specs)
-    }
-
     // A module's own first page; the others share the project list as their start page, which shows
     // the project in the module that opens it.
     function showModule(entry) {
@@ -177,7 +168,19 @@ Kirigami.ApplicationWindow {
         }
     }
     // The heavy pages, made once in the idle time after the start (NF-08).
-    readonly property PageCache pages: PageCache { pool: pool; timing: root.timing; stack: root.pageStack }
+    readonly property PageCache pages: PageCache {
+        pool: pool
+        timing: root.timing
+        stack: root.pageStack
+        // The pages every module keeps ready.
+        specs: {
+            const specs = []
+            for (const module of root.modules) {
+                specs.push(...module.preload)
+            }
+            return specs
+        }
+    }
     // NF-08: what a tap costs, in the log (Timing.qml); the start from main.cpp's first line.
     property real startEpochMs: Date.now()
     readonly property Timing timing: Timing { window: root }
@@ -196,7 +199,7 @@ Kirigami.ApplicationWindow {
     Timer {
         interval: 100
         running: Shell.ready
-        onTriggered: root.preloadPages()
+        onTriggered: root.pages.preload()
     }
     // The start pages have no bar (their head is their own); the pages above them have theirs.
     pageStack.globalToolBar.style: pageStack.depth > 1 ? Kirigami.ApplicationHeaderStyle.Titles : Kirigami.ApplicationHeaderStyle.None

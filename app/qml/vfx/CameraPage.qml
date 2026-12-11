@@ -72,10 +72,12 @@ ShellPage {
             if (page.file === "" || file !== page.file) {
                 return
             }
-            page.busy = false
-            if (id !== "") {
-                page.leave()
+            if (id === "") {
+                page.busy = false
+                return
             }
+            // Busy until the page is gone: no second photo on the way out.
+            page.leave()
         }
     }
     Connections {
