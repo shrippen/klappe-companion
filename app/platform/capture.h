@@ -121,6 +121,7 @@ private:
     QString m_voiceOwner;
     QString m_voiceAsked;
     bool m_wanted = false;
+    bool m_whereAsked = false;
     bool m_capturing = false;
     bool m_closeAfter = false;
     QJsonObject m_meta;

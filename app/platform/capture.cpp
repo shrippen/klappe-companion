@@ -232,7 +232,11 @@ void Capture::openCamera(const QString &owner)
         startCamera();
 
         // The position is for the EXIF only: its refusal is no failure. Asked after the camera,
-        // one request at a time.
+        // one request at a time, and once a run: each request takes the app to the back for a
+        // moment, even one Android refuses by itself, and Qt restarts the camera then.
+        if (std::exchange(m_whereAsked, true)) {
+            return;
+        }
         QLocationPermission where;
         where.setAccuracy(QLocationPermission::Precise);
         qApp->requestPermission(where, this, [](const QPermission &) {});

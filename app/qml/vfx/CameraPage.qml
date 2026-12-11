@@ -42,6 +42,7 @@ ShellPage {
             return
         }
         Capture.closeCamera()
+        preview.item?.clearOutput()
         page.busy = false
         page.request = -1
         page.file = ""
@@ -91,6 +92,9 @@ ShellPage {
         Loader {
             id: preview
 
+            objectName: "cameraPreview"
+            // Until then it would show the last picture of the photo before.
+            visible: Capture.cameraReady
             anchors.fill: parent
             active: Capture.hasPreview
             onLoaded: Capture.videoSink = item.videoSink

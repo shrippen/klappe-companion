@@ -336,6 +336,20 @@ TestCase {
         compare(win.pageStack.currentItem, first)
     }
 
+    // The kept preview holds the last picture of the photo before (seen on the Pixel 4): it shows
+    // only while the camera runs.
+    function test_no_old_picture_while_the_camera_starts() {
+        const win = mainWindow()
+        Capture.cameraReady = false
+        openCamera(win)
+        const preview = one(win.pageStack.currentItem, "cameraPreview")
+
+        compare(preview.visible, false)
+        Capture.cameraReady = true
+        compare(preview.visible, true)
+        settle(win)
+    }
+
     // A sync that changes data while the photo is made ready: the page still closes for its photo.
     function test_a_change_of_data_does_not_forget_the_photo() {
         const win = mainWindow()
