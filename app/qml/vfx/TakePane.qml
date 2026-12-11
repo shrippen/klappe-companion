@@ -430,6 +430,20 @@ Item {
             }
         }
         WhoLine {
+        // The day was closed and the data changed since (LF-76): said where the change is made.
+        Text {
+            objectName: "closedChanged"
+            readonly property var close: pane.start.day ? pane.start.day.close : null
+
+            visible: close !== null && close.state === "changed"
+            Layout.fillWidth: true
+            Layout.leftMargin: KanteStyle.unit(12)
+            Layout.rightMargin: KanteStyle.unit(12)
+            elide: Text.ElideRight
+            text: close ? close.text : ""
+            color: KanteStyle.warningColor
+            font: KanteStyle.smallFont
+        }
             Layout.fillWidth: true
             Layout.leftMargin: KanteStyle.unit(12)
             Layout.rightMargin: KanteStyle.unit(12)
