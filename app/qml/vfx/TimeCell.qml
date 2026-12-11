@@ -11,15 +11,11 @@ import "../shell"
 // date starts as the row's `default_date` (the services decide it) and the time is saved when a
 // clock is typed. An empty clock clears the time. The bridge takes
 // "2026-12-03 21:30" or "now".
-CutButton {
+CellFrame {
     id: cell
 
-    property var row: ({})
-    property bool big: false
     // "2026-12-03": the date shown while there is no time, from the services.
     readonly property string defaultDate: row.default_date ?? ""
-    // Who the value is for.
-    property string owner: ""
     // The date the person stepped to while there is no time to carry it.
     property string picked: ""
     // The clock as the session writes it (`shown`); a stamp without it (the take's or splat's
@@ -55,104 +51,80 @@ CutButton {
 
     onOwnerChanged: picked = ""
 
+    editor: field
+    shownText: cell.value
     implicitHeight: KanteStyle.unit(76)
-    tappable: false
-    edge: row.gap ? KanteStyle.warningColor : (row.changed ? KanteStyle.focusColor : "transparent")
-    mark: row.changed ? "Δ" : ""
+    labelTop: KanteStyle.unit(4)
+    rightMargin: KanteStyle.unit(6)
+    onDue: cell.save()
 
-    ColumnLayout {
-        anchors.fill: parent
-        anchors.leftMargin: KanteStyle.unit(10)
-        anchors.rightMargin: KanteStyle.unit(6)
-        spacing: 0
+    RowLayout {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        spacing: KanteStyle.unit(2)
 
-        Text {
-            Layout.fillWidth: true
-            Layout.topMargin: KanteStyle.unit(4)
-            text: cell.row.short ?? cell.row.label ?? ""
-            elide: Text.ElideRight
-            color: cell.row.gap ? KanteStyle.warningColor : KanteStyle.mutedTextColor
-            font: KanteStyle.labelFont()
+        CutButton {
+            implicitWidth: KanteStyle.unit(48)
+            implicitHeight: KanteStyle.unit(48)
+            color: KanteStyle.tint1Color
+            accessibleName: Texts.t("ui.time.day_before")
+            onClicked: cell.step(-1)
+
+            Text {
+                anchors.centerIn: parent
+                text: "−"
+                color: KanteStyle.textColor
+                font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 1.2)
+            }
         }
-        RowLayout {
+        Text {
+            Layout.preferredWidth: KanteStyle.unit(64)
+            horizontalAlignment: Text.AlignHCenter
+            text: Data.dayMonth(cell.date, Texts.t("ui.date.day_month"))
+            color: KanteStyle.focusColor
+            font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
+        }
+        CutButton {
+            implicitWidth: KanteStyle.unit(48)
+            implicitHeight: KanteStyle.unit(48)
+            color: KanteStyle.tint1Color
+            accessibleName: Texts.t("ui.time.day_after")
+            onClicked: cell.step(1)
+
+            Text {
+                anchors.centerIn: parent
+                text: "+"
+                color: KanteStyle.textColor
+                font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 1.2)
+            }
+        }
+        QQC2.TextField {
+            id: field
+
+            property bool invalid: false
+
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: KanteStyle.unit(2)
-
-            CutButton {
-                implicitWidth: KanteStyle.unit(48)
-                implicitHeight: KanteStyle.unit(48)
-                color: KanteStyle.tint1Color
-                accessibleName: Texts.t("ui.time.day_before")
-                onClicked: cell.step(-1)
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "−"
-                    color: KanteStyle.textColor
-                    font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 1.2)
-                }
+            Layout.minimumWidth: KanteStyle.unit(60)
+            leftPadding: 0
+            rightPadding: 0
+            horizontalAlignment: Text.AlignHCenter
+            background: null
+            color: invalid ? KanteStyle.negativeTextColor : KanteStyle.strongTextColor
+            font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, false)
+            inputMethodHints: Qt.ImhPreferNumbers
+            Accessible.name: cell.row.label ?? ""
+            onTextEdited: {
+                cell.typing.typed()
             }
-            Text {
-                Layout.preferredWidth: KanteStyle.unit(64)
-                horizontalAlignment: Text.AlignHCenter
-                text: Data.dayMonth(cell.date, Texts.t("ui.date.day_month"))
-                color: KanteStyle.focusColor
-                font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
-            }
-            CutButton {
-                implicitWidth: KanteStyle.unit(48)
-                implicitHeight: KanteStyle.unit(48)
-                color: KanteStyle.tint1Color
-                accessibleName: Texts.t("ui.time.day_after")
-                onClicked: cell.step(1)
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "+"
-                    color: KanteStyle.textColor
-                    font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 1.2)
-                }
-            }
-            QQC2.TextField {
-                id: field
-
-                property bool invalid: false
-
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.minimumWidth: KanteStyle.unit(60)
-                leftPadding: 0
-                rightPadding: 0
-                horizontalAlignment: Text.AlignHCenter
-                background: null
-                color: invalid ? KanteStyle.negativeTextColor : KanteStyle.strongTextColor
-                font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, false)
-                inputMethodHints: Qt.ImhPreferNumbers
-                Accessible.name: cell.row.label ?? ""
-                Binding on text {
-                    when: !field.activeFocus
-                    value: cell.value
-                    restoreMode: Binding.RestoreNone
-                }
-                onTextEdited: {
-                    typing.typed()
-                }
-                onEditingFinished: cell.save()
-            }
-            KanteButton {
-                Layout.alignment: Qt.AlignVCenter
-                size: KanteButton.Size.Large
-                emphasis: KanteButton.Emphasis.Quiet
-                text: Texts.t("ui.now")
-                onClicked: cell.commit(Data.NOW, cell.owner)
-            }
+            onEditingFinished: cell.save()
         }
-    }
-    SaveWhileTyping {
-        id: typing
-
-        owner: cell.owner
-        onDue: cell.save()
+        KanteButton {
+            Layout.alignment: Qt.AlignVCenter
+            size: KanteButton.Size.Large
+            emphasis: KanteButton.Emphasis.Quiet
+            text: Texts.t("ui.now")
+            onClicked: cell.commit(Data.NOW, cell.owner)
+        }
     }
 }

@@ -85,6 +85,7 @@ qt_add_qml_module(companion
         qml/shell/PageCache.qml
         qml/shell/ProjectsPage.qml
         qml/shell/Reread.qml
+        qml/shell/SaveWhileTyping.qml
         qml/shell/SectionCard.qml
         qml/shell/SectionHead.qml
         qml/shell/SettingsPage.qml
@@ -101,6 +102,7 @@ qt_add_qml_module(companion
         qml/licht/WallColor.qml
         qml/licht/WallValues.qml
         qml/vfx/CameraPage.qml
+        qml/vfx/CellFrame.qml
         qml/vfx/CheckCell.qml
         qml/vfx/ChoiceCell.qml
         qml/vfx/ClosePage.qml
@@ -130,7 +132,6 @@ qt_add_qml_module(companion
         qml/vfx/PairCell.qml
         qml/vfx/ProjectPage.qml
         qml/vfx/ProjectSettings.qml
-        qml/vfx/SaveWhileTyping.qml
         qml/vfx/SplatPane.qml
         qml/vfx/StartPage.qml
         qml/vfx/SuggestionBar.qml

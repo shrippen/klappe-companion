@@ -87,7 +87,7 @@ ShellPage {
                     property bool typed: false
 
                     function save() {
-                        soon.stop()
+                        typing.settle()
                         if (!distance.typed) {
                             return
                         }
@@ -113,7 +113,7 @@ ShellPage {
                     }
                     onTextEdited: {
                         distance.typed = true
-                        soon.restart()
+                        typing.typed()
                     }
                     onEditingFinished: distance.save()
                     onAccepted: {
@@ -122,11 +122,10 @@ ShellPage {
                     }
 
                     // NF-02: kept soon after the last key; half a number ("2,") waits for more.
-                    Timer {
-                        id: soon
+                    SaveWhileTyping {
+                        id: typing
 
-                        interval: Data.SAVE_DELAY_MS
-                        onTriggered: {
+                        onDue: {
                             if (Data.toNumber(distance.text) > 0) {
                                 distance.save()
                             }
