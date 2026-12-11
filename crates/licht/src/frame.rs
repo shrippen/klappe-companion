@@ -18,6 +18,8 @@ const SCREEN_RATIO: f64 = 1.3;
 /// light looks the same.
 const PALE_RATIO: f64 = 1.1;
 const PALE_DEPTH: f64 = 2.0;
+/// Only above this light, of 255: below it, what the camera cuts off the bottom colours a grey.
+const PALE_LIGHT: f64 = 6.0;
 
 /// What the camera gave: means of an evenly divided picture, row by row, each `Y, Cb, Cr`
 /// (0 to 255, full range, BT.601) of a picture with a straight tone curve.
@@ -70,7 +72,8 @@ impl Cell {
     pub(crate) fn screen(&self) -> Option<Screen> {
         // A negative channel is a saturated colour; one unit keeps the ratio sane in the dark.
         let over = |channel: f64, a: f64, b: f64| channel > SCREEN_RATIO * a.max(b).max(1.0);
-        let pale = self.green > PALE_RATIO * self.red.max(self.blue).max(1.0)
+        let pale = self.light > PALE_LIGHT
+            && self.green > PALE_RATIO * self.red.max(self.blue).max(1.0)
             && self.green > PALE_DEPTH * self.red.min(self.blue).max(1.0);
         if pale || over(self.green, self.red, self.blue) {
             return Some(Screen::Green);

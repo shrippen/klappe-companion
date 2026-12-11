@@ -87,6 +87,23 @@ fn a_pale_green_is_screen_too() {
     assert_eq!(seen, wall.stops.len(), "every cell is wall");
 }
 
+/// The camera cuts about 3 off the bottom, so a dark grey loses its weakest channel and looks like a
+/// pale green (recorded on the Pixel 4: 2.8, 3.1, 1.0).
+#[test]
+fn the_dark_studio_is_no_pale_green() {
+    let studio = |_, c| {
+        if c < 10 {
+            ycc(2.8, 3.1, 1.0)
+        } else {
+            green(80.0)
+        }
+    };
+    let wall = wall(&frame(2000.0, studio), Response::Straight { black: 2.7 }).unwrap();
+
+    assert!(near(wall.even, 1.0), "{}", wall.even);
+    assert_eq!(wall.dark_spot, None);
+}
+
 #[test]
 fn grey_in_green_light_is_no_screen() {
     let spill = |_, _| ycc(85.0, 105.0, 80.0);
