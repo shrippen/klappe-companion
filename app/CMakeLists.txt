@@ -101,6 +101,7 @@ qt_add_qml_module(companion
         qml/licht/WallColor.qml
         qml/licht/WallValues.qml
         qml/vfx/CameraPage.qml
+        qml/vfx/CellFrame.qml
         qml/vfx/CheckCell.qml
         qml/vfx/ChoiceCell.qml
         qml/vfx/ClosePage.qml

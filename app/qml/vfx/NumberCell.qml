@@ -9,19 +9,13 @@ import "../shell"
 // A number with its unit fixed beside it, the digit keyboard, a comma on screen in German and
 // a number to the bridge (NF-04, NF-07). An empty field clears the value; text that is no
 // number is marked and not saved.
-CutButton {
+CellFrame {
     id: cell
 
-    property var row: ({})
-    property bool big: false
     readonly property var value: row.value
     readonly property string unit: row.kind && row.kind.unit ? row.kind.unit : ""
     // A unit like "f/" stands before the number.
     readonly property bool unitFirst: row.kind && row.kind.unit_first ? true : false
-    readonly property bool focused: field.activeFocus
-
-    // Who the value is for, as the field's list names it.
-    property string owner: ""
 
     signal commit(var value, string owner)
 
@@ -50,81 +44,53 @@ CutButton {
         field.focus = false
     }
 
-    implicitHeight: KanteStyle.unit(big ? 72 : 52)
-    tappable: false
-    edge: row.gap ? KanteStyle.warningColor : (row.changed ? KanteStyle.focusColor : "transparent")
-    // "=": carried over from the take before, not typed here yet (QA Q4-12).
-    mark: row.changed ? "Δ" : (row.carried === true ? "=" : "")
-    markColor: row.changed ? KanteStyle.focusColor : KanteStyle.mutedTextColor
+    editor: field
+    shownText: cell.shown(cell.value)
+    labelName: "cellLabel"
+    showCarried: true
+    onDue: cell.save()
 
-    ColumnLayout {
-        anchors.fill: parent
-        anchors.leftMargin: KanteStyle.unit(10)
-        anchors.rightMargin: KanteStyle.unit(10)
-        spacing: 0
+    RowLayout {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        spacing: KanteStyle.unit(4)
 
         Text {
-            objectName: "cellLabel"
-            Layout.fillWidth: true
-            Layout.topMargin: KanteStyle.unit(6)
-            text: cell.row.short ?? cell.row.label ?? ""
-            elide: Text.ElideRight
-            color: cell.row.gap ? KanteStyle.warningColor : KanteStyle.mutedTextColor
-            font: KanteStyle.labelFont()
+            visible: cell.unit !== "" && cell.unitFirst
+            text: cell.unit
+            color: KanteStyle.mutedTextColor
+            font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
         }
-        RowLayout {
+        QQC2.TextField {
+            id: field
+
+            objectName: "valueField"
+            property bool invalid: false
+
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: KanteStyle.unit(4)
-
-            Text {
-                visible: cell.unit !== "" && cell.unitFirst
-                text: cell.unit
-                color: KanteStyle.mutedTextColor
-                font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
+            leftPadding: 0
+            background: null
+            // A carried value is paler until it is typed in.
+            color: invalid ? KanteStyle.negativeTextColor : (cell.row.carried === true && !activeFocus ? KanteStyle.mutedTextColor : KanteStyle.strongTextColor)
+            font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, false)
+            inputMethodHints: Qt.ImhFormattedNumbersOnly
+            EnterKey.type: Qt.EnterKeyDone
+            Accessible.name: cell.row.label ?? ""
+            onTextEdited: {
+                cell.typing.typed()
             }
-            QQC2.TextField {
-                id: field
-
-                objectName: "valueField"
-                property bool invalid: false
-
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                leftPadding: 0
-                background: null
-                // A carried value is paler until it is typed in.
-                color: invalid ? KanteStyle.negativeTextColor : (cell.row.carried === true && !activeFocus ? KanteStyle.mutedTextColor : KanteStyle.strongTextColor)
-                font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, false)
-                inputMethodHints: Qt.ImhFormattedNumbersOnly
-                EnterKey.type: Qt.EnterKeyDone
-                Accessible.name: cell.row.label ?? ""
-                Binding on text {
-                    when: !field.activeFocus
-                    value: cell.shown(cell.value)
-                    restoreMode: Binding.RestoreNone
-                }
-                onTextEdited: {
-                    typing.typed()
-                }
-                onEditingFinished: cell.save()
-                onAccepted: {
-                    field.focus = false
-                    Qt.inputMethod.hide()
-                }
-            }
-            Text {
-                visible: cell.unit !== "" && !cell.unitFirst
-                text: cell.unit
-                color: KanteStyle.mutedTextColor
-                font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
+            onEditingFinished: cell.save()
+            onAccepted: {
+                field.focus = false
+                Qt.inputMethod.hide()
             }
         }
-    }
-    SaveWhileTyping {
-        id: typing
-
-        owner: cell.owner
-        onDue: cell.save()
+        Text {
+            visible: cell.unit !== "" && !cell.unitFirst
+            text: cell.unit
+            color: KanteStyle.mutedTextColor
+            font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
+        }
     }
 }
