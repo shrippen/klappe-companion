@@ -369,3 +369,19 @@ fn an_even_blue_wall_beside_a_dark_studio_is_sure() {
     assert_eq!(found.screen, Some(Screen::Blue));
     assert!(!found.unsure, "{:?}", found.unseen);
 }
+
+/// Green reads a stop further above the darkest than blue, so a corner this far down may be wall.
+#[test]
+fn a_black_corner_of_a_dim_green_wall_is_unsure() {
+    let dim = |r, c| {
+        if r > 15 && c < 11 {
+            grey(0.0)
+        } else {
+            green(40.0)
+        }
+    };
+    let found = wall(&frame(2000.0, dim), Response::Straight { black: 2.7 }).unwrap();
+
+    assert_eq!(found.screen, Some(Screen::Green));
+    assert!(found.unsure, "{:?}", found.unseen);
+}

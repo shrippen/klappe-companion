@@ -270,7 +270,7 @@ ShellPage {
                     KanteSegmented {
                         objectName: "meterViews"
                         Layout.fillWidth: true
-                        Layout.preferredHeight: KanteStyle.unit(44)
+                        Layout.preferredHeight: KanteStyle.unit(48)
                         visible: !page.carding
                         model: [Texts.t("ui.light.view.color"), Texts.t("ui.light.view.wave"), Texts.t("ui.light.view.picture")]
                         currentIndex: page.shown

@@ -28,7 +28,8 @@ const SPOT_SHARE: f64 = 0.15;
 /// A part too dark to measure may be wall if it need not be darker than this, in stops; further
 /// down it is more likely the studio beside it. An even blue wall reads 2.5 above the darkest the
 /// Pixel 4 can tell, a green one 3.5.
-const DOUBT: f64 = -2.5;
+const DOUBT_GREEN: f64 = -3.0;
+const DOUBT_BLUE: f64 = -2.5;
 
 /// What a straight camera may cut off the bottom, of 255 (the Pixel 4: 2.7); a curve bends the
 /// other way or asks for more.
@@ -225,7 +226,11 @@ pub fn wall(frame: &Frame, camera: Response) -> Option<Wall> {
         Some(_) => unseen(&cells, columns, camera.stops(DARK) - middle),
         None => Vec::new(),
     };
-    let unsure = camera == Response::Useless || unseen.iter().any(|s| s.stops > DOUBT);
+    let doubt = match screen {
+        Some(Screen::Blue) => DOUBT_BLUE,
+        _ => DOUBT_GREEN,
+    };
+    let unsure = camera == Response::Useless || unseen.iter().any(|s| s.stops > doubt);
 
     Some(Wall {
         screen,

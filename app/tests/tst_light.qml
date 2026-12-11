@@ -165,6 +165,14 @@ TestCase {
         }
     }
 
+    // NF-04: 48 dp at least.
+    function test_the_meter_is_easy_to_hit() {
+        openMeter()
+        for (const name of ["meterViews", "cardButton", "relockButton", "keepButton"]) {
+            verify(find(name).height >= KanteStyle.unit(48), name + ": " + find(name).height)
+        }
+    }
+
     function test_leaving_closes_the_camera() {
         openMeter()
         win.pageStack.pop()
