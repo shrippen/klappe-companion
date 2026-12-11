@@ -39,6 +39,18 @@ TestCase {
         return item.mapToItem(win.globalDrawer.contentItem, 0, 0).y
     }
 
+    // Review of #158: from Android 15 the app is drawn under the status and the navigation bar.
+    function test_stays_clear_of_the_systems_bars() {
+        const win = mainWindow()
+        const menu = win.globalDrawer
+        menu.parent.SafeArea.additionalMargins.top = 40
+        menu.parent.SafeArea.additionalMargins.bottom = 48
+        openMenu(win)
+
+        compare(menu.contentItem.mapToItem(null, 0, 0).y, 40)
+        compare(menu.contentItem.height, menu.height - 40 - 48)
+    }
+
     function test_modules_at_the_top_settings_at_the_bottom() {
         const win = mainWindow()
         openMenu(win)

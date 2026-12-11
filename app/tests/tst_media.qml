@@ -438,6 +438,21 @@ TestCase {
         settle(win)
     }
 
+    // Review of #158: the bar asked for the photo once more and covered the shutter.
+    function test_the_failure_bar_leaves_the_shutter_free() {
+        const win = mainWindow()
+        settle(win)
+        openCamera(win)
+        const shutter = findChild(win.pageStack.currentItem, "shutter")
+
+        Capture.photoLost("vfx:t1")
+        tryVerify(() => win.footer.height > 0, 2000)
+        wait(100)
+
+        verify(shutter.mapToItem(null, 0, shutter.height).y <= win.height - win.footer.height)
+        settle(win)
+    }
+
     // The note waited for that photo and begins now: leaving must still stop it.
     function test_a_lost_photo_leaves_the_waiting_note() {
         const strip = make({ voice: true })

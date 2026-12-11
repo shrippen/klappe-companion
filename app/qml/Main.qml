@@ -382,10 +382,26 @@ Kirigami.ApplicationWindow {
         model: root.modules
 
         delegate: Loader {
+            id: keeper
+
             required property var modelData
 
             asynchronous: false
             source: modelData.keeper ? Qt.resolvedUrl(modelData.keeper) : ""
+
+            // Its `error` is its own: the module's object clears only what that object failed at.
+            Connections {
+                target: keeper.item
+
+                function onErrorChanged() {
+                    const from = keeper.modelData.id + "-keeper"
+                    if (keeper.item.error !== "") {
+                        root.raise(from, keeper.item.error)
+                        return
+                    }
+                    root.failed(from, "")
+                }
+            }
         }
     }
 
@@ -460,13 +476,18 @@ Kirigami.ApplicationWindow {
 
         KanteCallout {
             id: failure
+            objectName: "failure"
 
             width: parent.width
             kind: KanteCallout.Kind.Danger
             autoHide: false
             dismissible: true
             title: Texts.t(root.failKey)
-            onDismissed: root.errorSeen = true
+            onDismissed: {
+                root.errorSeen = true
+                // Seen: it does not come back when another object's failure is solved.
+                root.errors[root.failFrom] = ""
+            }
         }
     }
 

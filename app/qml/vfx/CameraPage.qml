@@ -101,9 +101,9 @@ ShellPage {
     }
 
     Item {
-        // The window below the page's head (48 units, ShellPage). Not the page's own height: that
+        // The window between the page's head (48 units, ShellPage) and a failure's bar. Not the page's own height: that
         // follows this item (a binding loop in the scrolling frame).
-        implicitHeight: page.Window.height - KanteStyle.unit(48)
+        implicitHeight: page.Window.height - KanteStyle.unit(48) - (page.Window.window?.footer?.height ?? 0)
 
         Rectangle {
             anchors.fill: parent

@@ -312,11 +312,12 @@ void Capture::follow(CameraTurn::Act act)
     }
 }
 
-// Its owner stays noted: a photo that comes after all is still kept for the right take.
+// Its owner stays noted: a photo that comes after all is still kept for the right take. A camera
+// that is not ready refuses inside captureToFile(), before the request has its number.
 void Capture::losePhoto(int request)
 {
     m_photoWait.stop();
-    Q_EMIT photoLost(m_captureOwners.value(request));
+    Q_EMIT photoLost(m_captureOwners.value(request, m_photoOwner));
     follow(m_turn.photoDone());
 }
 
@@ -329,6 +330,9 @@ int Capture::takePhoto()
     m_turn.photoAsked();
     m_photoWait.start();
     const int id = m_image->captureToFile(outboxFolder() + QLatin1Char('/') + name);
+    if (id == kNoRequest) {
+        return kNoRequest;
+    }
     m_captureOwners.insert(id, m_photoOwner);
     m_photoRequest = id;
     return id;

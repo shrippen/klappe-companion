@@ -23,6 +23,9 @@ Kirigami.OverlayDrawer {
     required property var modules
     property string currentId: ""
 
+    // How much of the page it covers at most: the rest is there to tap it away.
+    readonly property real widestShare: 0.85
+
     signal moduleChosen(var entry)
     signal settingsChosen()
     signal aboutChosen()
@@ -30,13 +33,13 @@ Kirigami.OverlayDrawer {
     edge: Qt.application.layoutDirection === Qt.RightToLeft ? Qt.RightEdge : Qt.LeftEdge
     modal: true
     handleVisible: false
-    // Room for the longest entry, and a strip of the page beside it to tap the menu away.
-    width: Math.min(KanteStyle.unit(320), (parent?.width ?? 0) * 0.85)
+    width: Math.min(KanteStyle.unit(320), (parent?.width ?? 0) * menu.widestShare)
     padding: 0
-    leftPadding: 0
-    rightPadding: 0
-    topPadding: 0
-    bottomPadding: 0
+    // Clear of the system's bars, as GlobalDrawer does: from Android 15 the app is drawn under them.
+    leftPadding: menu.edge === Qt.LeftEdge ? (parent?.SafeArea.margins.left ?? 0) : 0
+    rightPadding: menu.edge === Qt.RightEdge ? (parent?.SafeArea.margins.right ?? 0) : 0
+    topPadding: parent?.SafeArea.margins.top ?? 0
+    bottomPadding: parent?.SafeArea.margins.bottom ?? 0
     background: Rectangle { color: KanteStyle.backgroundColor }
 
     // A target as the project cards of the start page have it.
