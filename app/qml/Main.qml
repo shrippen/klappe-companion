@@ -212,6 +212,8 @@ Kirigami.ApplicationWindow {
     pageStack.globalToolBar.style: pageStack.depth > 1 ? Kirigami.ApplicationHeaderStyle.Titles : Kirigami.ApplicationHeaderStyle.None
 
     title: "Klappe Companion"
+    // Seen for a moment as a page goes by the system's back.
+    color: KanteStyle.backgroundColor
     width: KanteStyle.unit(420)
     height: KanteStyle.unit(800)
 

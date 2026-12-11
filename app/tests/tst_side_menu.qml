@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import Kante
 import Companion.Bridge
 
 // The side menu (owner, 11.12.2026): Kante like the pages, the modules under the head with a bar
@@ -75,6 +76,14 @@ TestCase {
         openMenu(win)
         compare(entry(win, "light").current, true)
         compare(entry(win, "vfx").current, false)
+    }
+
+    // Android's back takes a page away before the one below slides in: for 0.6 s the window itself
+    // shows. It was white (seen on the Pixel 4).
+    function test_the_window_behind_the_pages_has_their_colour() {
+        const win = mainWindow()
+
+        verify(Qt.colorEqual(win.color, KanteStyle.backgroundColor), String(win.color))
     }
 
     function test_settings_open_on_top() {
