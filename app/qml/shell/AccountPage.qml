@@ -17,14 +17,11 @@ import "data.js" as Data
 //   Shell.checkAccount / Shell.syncKlappe(password, Platform.certificates()) ◄────────┘
 //   ◄─ Shell.accountChecked(key) / Shell.klappeSynced({key, report})
 //
-// Nextcloud's browser login: this page saves address and user from the grant; the app
-// password comes once, goes to the keystore, and is then checked like a typed one.
+// Nextcloud's browser login: its card (`NextcloudLogin`) takes the grant and saves address and
+// user; the app password comes here once, goes to the keystore, and is then checked like a
+// typed one.
 //
-//   Shell.startNextcloudLogin(server, Platform.certificates())
-//   ◄─ Shell.nextcloudLoginPage(url) ─► openLink(url)         (https:// only)
-//   ◄─ Shell.nextcloudLoginGranted(url, user, password) ─► Shell.setAccount ─► reload
-//      ─► Platform.writeSecret ─► check
-//   ◄─ Shell.nextcloudLoginFailed(key)           Shell.cancelNextcloudLogin() ends the wait
+//   NextcloudLogin.accepted(password) ─► reload ─► Platform.writeSecret ─► check
 ShellPage {
     id: page
 
@@ -294,7 +291,6 @@ ShellPage {
         function onAccountChecked(key) {
             page.result = key === "" ? "ok" : key
         }
-
     }
 
     ColumnLayout {

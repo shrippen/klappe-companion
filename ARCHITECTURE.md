@@ -197,10 +197,10 @@ below means a PR in Klappe, then its revision here.
   (`klappe_remote::Login`); the bridge (`shell/login.rs`) starts it on a thread, polls every
   2 s for at most 20 minutes and keeps polling through a network error. A new start cancels
   the running login; an answer after a cancel is dropped, and a page that goes cancels its
-  login. Address, user and app password reach the page once in `nextcloudLoginGranted`; the
-  page saves address and user (`Shell.setAccount`, which names the keystore entry), then puts
-  the password in the keystore as a typed one and forgets it. A grant no page takes saves
-  nothing.
+  login. Address, user and app password reach the login's card (`NextcloudLogin.qml`) once in
+  `nextcloudLoginGranted`; the card saves address and user (`Shell.setAccount`, which names the
+  keystore entry) and hands the password to the account page, which puts it in the keystore as
+  a typed one and forgets it. A grant no card waits for saves nothing.
 - The shell's pages open the first entry of the module list (`modules[0]`: `ProjectsPage`,
   `SettingsPage`); with a second module a project must say which module opens it and the
   settings show one section per module; the start page gets one tile per module (`KanteBento`, which the person then arranges) and each module its own numbers (`Resume.tile` is the VFX day's); `showModule` only returns to the project list.

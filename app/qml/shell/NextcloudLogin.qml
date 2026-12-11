@@ -6,7 +6,8 @@ import Companion.Bridge
 import Companion.Platform
 
 // Nextcloud's browser login (D-73): the card of the account page. It starts the login, shows the
-// link and keeps the state of the wait; the page takes the grant.
+// link, keeps the state of the wait, and saves address and user of the grant; the page gets the
+// password.
 //
 //   start() ─► Shell.startNextcloudLogin(server, Platform.certificates())
 //   ◄─ Shell.nextcloudLoginPage(url) ─► openLink(url)         (https:// only)
