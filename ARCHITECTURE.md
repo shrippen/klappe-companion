@@ -189,7 +189,8 @@ below means a PR in Klappe, then its revision here.
 - The sync is one flow (`sync_start`, `SyncRun::fetch`, `sync_take`, `SyncPut::run`, then
   `sync_done` once the outcome is back on the Qt thread, with its failure keys and log lines),
   not one call: the bridge runs `fetch` and `run` on a thread, one
-  sync at a time, `sync_take` on the Qt thread, and rereads the pages when the take says so.
+  sync at a time, `sync_take` on the Qt thread, and rereads the pages when the take
+  says so and once more when media files came.
   Account check and folder listing need `connect`, then `check_key` or `folders_key`; the
   account page saves account and link in two commands before it starts the sync.
 - Nextcloud's browser login (D-73) is `NextcloudLogin` in `services/src/account.rs`
