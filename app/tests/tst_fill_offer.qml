@@ -103,4 +103,22 @@ TestCase {
         verify(offer.parent !== null, "the offer has no parent")
         verify(offer.visible)
     }
+
+    // Review of #164: a photo deleted and a gap filled in within ten seconds: both have a button,
+    // and one lay on the other.
+    function test_the_offer_leaves_the_photos_undo_free() {
+        Vfx.followers = 2
+        const pane = makePane()
+        const strip = findChild(pane, "mediaStrip")
+        strip.remove({ id: "m1", kind: "photo" })
+        verify(strip.undo.shown)
+
+        pane.offerFill("fps", "t1")
+
+        const top = t => t.mapToItem(null, 0, 0).y
+        const offer = toast(pane)
+        verify(offer.shown && strip.undo.shown)
+        verify(top(offer) + offer.height <= top(strip.undo) || top(strip.undo) + strip.undo.height <= top(offer),
+            top(offer) + " and " + top(strip.undo))
+    }
 }

@@ -41,13 +41,9 @@ ColumnLayout {
     property bool refused: false
     readonly property string micDenied: "ui.error.mic_denied"
 
-    // The toasts stand above this item (the page's main buttons), so that a tap meant for those
-    // never meets one.
+    // The messages stand above this item, the page's main buttons.
     property Item above: null
 
-    // The toast that takes a delete back, and the one that tells a kept photo.
-    readonly property alias undo: undoToast
-    readonly property alias kept: keptToast
     readonly property bool canVoice: strip.voice && Capture.canCapture
     // The running recording is for the take or splat shown here, not for another.
     readonly property bool recordingHere: strip.canVoice && Capture.recording && Capture.voiceOwner === strip.ownerKey
@@ -142,18 +138,7 @@ ColumnLayout {
         undoToast.media = item.id
         const kind = item.kind === Media.VOICE ? "ui.media.voice" : "ui.media.photo"
         undoToast.text = Data.fill(Texts.t("ui.media.deleted"), [Texts.t(kind)])
-        strip.tell(undoToast)
-    }
-
-    // Placed in the window's overlay as it shows: earlier there may be no window, and the page
-    // stands still then.
-    function tell(toast) {
-        toast.parent = strip.QQC2.Overlay.overlay
-        const top = strip.above ? toast.parent.height - strip.above.mapToItem(toast.parent, 0, 0).y : 0
-        // "Undo" stays free: the photo's message stands above it.
-        const below = toast === keptToast && undoToast.shown ? undoToast.height + KanteStyle.unit(8) : 0
-        toast.anchors.bottomMargin = top + below + KanteStyle.unit(8)
-        toast.show()
+        undoToast.tell()
     }
 
     FileDialog {
@@ -176,7 +161,7 @@ ColumnLayout {
 
         function onPhotoKept(ownerId, file, id) {
             if (id !== "" && ownerId === strip.owner) {
-                strip.tell(keptToast)
+                keptToast.tell()
             }
         }
     }
@@ -306,48 +291,36 @@ ColumnLayout {
     }
 
     // The page with the strip is popped (it stays made, and visible, for good: the page cache and
-    // the stack keep it): the note ends, and the toast, which lives in the window's overlay, goes.
+    // the stack keep it): the note ends.
     Connections {
         target: strip.Window.window ? strip.Window.window.pageStack : null
         function onPageRemoved(page) {
             if (Data.within(strip, page)) {
                 strip.endNote()
-                undoToast.hide()
-                keptToast.hide()
             }
         }
     }
 
-    // Not a child of the layout (it would manage the toast): a wrapper holds it until the toast
-    // moves to the window's overlay.
-    Item {
-        visible: false
-        Layout.preferredWidth: 0
-        Layout.preferredHeight: 0
+    readonly property PageToast undo: PageToast {
+        id: undoToast
 
-        // As the take page's fill offer: on set the hands are often busy.
-        KanteToast {
-            id: undoToast
+        objectName: "mediaUndo"
 
-            objectName: "mediaUndo"
+        property string media: ""
 
-            property string media: ""
+        owner: strip
+        above: strip.above
+        actionText: Texts.t("ui.trash.undo")
+        onActionTriggered: Vfx.restoreMedia(undoToast.media)
+    }
+    // Nothing to tap: it goes sooner.
+    readonly property PageToast kept: PageToast {
+        id: keptToast
 
-            anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
-            anchors.bottom: parent ? parent.bottom : undefined
-            width: parent ? Math.min(implicitWidth, parent.width - 2 * KanteStyle.unit(16)) : implicitWidth
-            life: 10000
-            actionText: Texts.t("ui.trash.undo")
-            onActionTriggered: Vfx.restoreMedia(undoToast.media)
-        }
-        KanteToast {
-            id: keptToast
-
-            anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
-            anchors.bottom: parent ? parent.bottom : undefined
-            width: parent ? Math.min(implicitWidth, parent.width - 2 * KanteStyle.unit(16)) : implicitWidth
-            kind: KanteToast.Kind.Ok
-            text: Texts.t("ui.media.kept")
-        }
+        owner: strip
+        above: strip.above
+        life: 4000
+        kind: KanteToast.Kind.Ok
+        text: Texts.t("ui.media.kept")
     }
 }

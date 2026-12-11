@@ -73,10 +73,7 @@ Item {
         fillToast.field = field
         fillToast.target = target
         fillToast.text = Data.fill(Texts.t("ui.take.fill_offer"), [count])
-        // A page pushed by url is made without a window (Kirigami): take the
-        // window's overlay now, when the offer is shown.
-        fillToast.parent = pane.QQC2.Overlay.overlay
-        fillToast.show()
+        fillToast.tell()
     }
 
     function hideToasts() {
@@ -94,19 +91,7 @@ Item {
         filledToast.field = fillToast.field
         filledToast.filled = filled
         filledToast.text = Data.fill(Texts.t(count === 1 ? "ui.take.filled_one" : "ui.take.filled"), [count])
-        filledToast.parent = fillToast.parent
-        filledToast.show()
-    }
-
-    // How far above the window's bottom a toast stands: over the main buttons and the tabs, so
-    // that a tap meant for those never meets it (QA Q4-06). The heights are given, so that a
-    // binding follows: the tabs come back once the keyboard goes.
-    function toastLift(overlay, paneHeight, barHeight) {
-        if (!overlay) {
-            return 0
-        }
-
-        return overlay.height - pane.mapToItem(overlay, 0, paneHeight).y + barHeight + KanteStyle.unit(8)
+        filledToast.tell()
     }
 
     // A photo or a voice note (media.js) of the take shown, as by its button. The strip that shows
@@ -684,35 +669,19 @@ Item {
         }
     }
 
-    // The toast lives in the window's overlay: it goes with the page it belongs to.
-    Connections {
-        target: pane.Window.window ? pane.Window.window.pageStack : null
-        function onPageRemoved(page) {
-            if (Data.within(pane, page)) {
-                pane.hideToasts()
-            }
-        }
-    }
-
     // "Auch in 2 folgende Takes eintragen?" after a gap was filled in (QA Q3-05).
-    // The toasts sit in the window's overlay once shown and in no page before: a toast slides
-    // whenever its width changes, so among the pane's items it slid through the opening page.
-    readonly property KanteToast fillOffer: KanteToast {
+    readonly property PageToast fillOffer: PageToast {
         id: fillToast
 
         property string field: ""
         property string target: ""
 
-        anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
-        anchors.bottom: parent ? parent.bottom : undefined
-        anchors.bottomMargin: pane.toastLift(parent, pane.height, mainBar.height)
-        width: parent ? Math.min(implicitWidth, parent.width - 2 * KanteStyle.unit(16)) : implicitWidth
-        // As the undo toast: on set the hands are often busy.
-        life: 10000
+        owner: pane
+        above: mainBar
         actionText: Texts.t("ui.take.fill")
         onActionTriggered: pane.fill()
     }
-    readonly property KanteToast fillNote: KanteToast {
+    readonly property PageToast fillNote: PageToast {
         id: filledToast
 
         property string field: ""
@@ -720,12 +689,9 @@ Item {
         property string filled: ""
 
         objectName: "filledToast"
-        anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
-        anchors.bottom: parent ? parent.bottom : undefined
-        anchors.bottomMargin: pane.toastLift(parent, pane.height, mainBar.height)
-        width: parent ? Math.min(implicitWidth, parent.width - 2 * KanteStyle.unit(16)) : implicitWidth
+        owner: pane
+        above: mainBar
         kind: KanteToast.Kind.Ok
-        life: 10000
         actionText: Texts.t("ui.trash.undo")
         onActionTriggered: Vfx.unfill(filledToast.field, filledToast.filled)
     }

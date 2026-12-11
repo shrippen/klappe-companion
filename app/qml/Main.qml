@@ -111,7 +111,7 @@ Kirigami.ApplicationWindow {
     function offerUndo(projectId, kind, key, kindText) {
         root.undo = { project: projectId, kind: kind, key: key }
         undoToast.text = Data.fill(Texts.t("ui.trash.deleted"), [kindText])
-        undoToast.show()
+        undoToast.tell()
     }
 
     // On top of the current page, so back returns to where the person came from.
@@ -434,17 +434,11 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    KanteToast {
+    PageToast {
         id: undoToast
         objectName: "undoToast"
 
         parent: root.overlay
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: KanteStyle.unit(16)
-        width: Math.min(implicitWidth, parent.width - 2 * KanteStyle.unit(16))
-        // On set the hands are often busy (slate, camera): 6 s ran out before the tap.
-        life: 10000
         actionText: Texts.t("ui.trash.undo")
         onActionTriggered: Shell.restore(root.undo.project, root.undo.kind, root.undo.key)
     }
