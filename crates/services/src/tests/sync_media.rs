@@ -436,3 +436,17 @@ fn lost_connection_ends_the_phase_and_counts_the_rest_as_waiting() {
         "one request per phase, then it stops"
     );
 }
+
+#[test]
+fn an_unreadable_record_of_held_files_is_written_anew_by_the_sync() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, medium) = own(&dir);
+    std::fs::write(dir.path().join("data/medienserver.yaml"), "{{{ not yaml: [").unwrap();
+    let server = Memory::default();
+
+    let outcome = put_of(&mut session, vec![]).finished(&server);
+    session.sync_done(&outcome);
+
+    let text = std::fs::read_to_string(dir.path().join("data/medienserver.yaml")).unwrap();
+    assert!(text.contains(&format!("{medium}.jpg")), "{text}");
+}
