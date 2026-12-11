@@ -37,6 +37,9 @@ ColumnLayout {
     // The take or splat it was asked for.
     property string askedFor: ""
     property string note: ""
+    // The person did not allow the microphone: their choice, no error (QA Q4-13).
+    property bool refused: false
+    readonly property string micDenied: "ui.error.mic_denied"
 
     // The toast that takes a delete back.
     readonly property alias undo: undoToast
@@ -117,6 +120,7 @@ ColumnLayout {
             return
         }
         if (!Platform.open(item.file, strip.mimes[item.kind])) {
+            strip.refused = false
             strip.note = Texts.t("ui.media.open_failed")
         }
     }
@@ -159,6 +163,7 @@ ColumnLayout {
             if (strip.voiceAsked) {
                 strip.voiceAsked = false
                 strip.note = Texts.t(key)
+                strip.refused = key === strip.micDenied
             }
         }
     }
@@ -265,7 +270,7 @@ ColumnLayout {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         text: strip.note
-        color: KanteStyle.negativeTextColor
+        color: strip.refused ? KanteStyle.mutedTextColor : KanteStyle.negativeTextColor
         font: KanteStyle.labelFont()
     }
 

@@ -73,7 +73,7 @@ finden und zu deuten ist.
 | Getan / Gesehen / Erwartet | AUSLÖSEN getippt, kurz darauf der Startbildschirm des Telefons. Lenas Foto war gespeichert. |
 | Nachgeprüft | ja: 2 Abstürze bei rund 33 Fotos, beide ein bis zwei Sekunden nach dem Schließen der Kamera. Wandmessung: 0 bei 15. |
 | Einordnung | Der Absturz (SIGBUS) liegt in Androids Grafikteil (`libgui`, `onTransactionCompleted`), der nach dem Schließen der Vorschau noch etwas zurückruft. Ursache noch offen. |
-| Status | offen |
+| Status | gewählt |
 
 ### Q4-03 Eine Wandmessung gehört zu nichts
 | Feld | Inhalt |
@@ -84,7 +84,7 @@ finden und zu deuten ist.
 | Getan / Gesehen / Erwartet | „Festhalten“ legt „Setup 6 · 11:09 · 30 %“ ab, ohne Film, Bild und Einstellung. Lena suchte beim Take, im Export, in „Alle Takes“ und bei den Splats; gefunden hat sie die Messung unter „Licht“, unter sieben Häkchen. Piet sah einen abgeschnittenen Namen. |
 | Nachgeprüft | ja |
 | Einordnung | Bekannt (`ARCHITECTURE.md`, Known deviations); dass die Messung am Shot hängt, ist seit dem 10.12. entschieden. |
-| Status | offen |
+| Status | abgelehnt (Eigentümer, 11.12.2026: Die Messung dient nur dem Einleuchten am Set, sie muss nicht festgehalten werden) |
 
 ### Q4-04 Die gespeicherte Messung sagt weniger als die laufende
 | Feld | Inhalt |
@@ -95,7 +95,7 @@ finden und zu deuten ist.
 | Getan / Gesehen / Erwartet | Beim Messen: „Oben 1,0 Blenden zu dunkel“, „Links 0,6 Blenden zu hell“. Gespeichert fehlen beide Sätze; „✓ Festgehalten“ verdrängt einen davon schon beim Messen. Ayla fehlte ein Urteil, das sie Lena zurufen kann. |
 | Nachgeprüft | ja, an den Bildern derselben Messung |
 | Einordnung | Anzeige |
-| Status | offen |
+| Status | abgelehnt (Eigentümer, 11.12.2026: Die Messung dient nur dem Einleuchten am Set, sie muss nicht festgehalten werden) |
 
 ### Q4-05 Alte Graukarte ohne Hinweis
 | Feld | Inhalt |
@@ -106,7 +106,7 @@ finden und zu deuten ist.
 | Getan / Gesehen / Erwartet | „Wand gegen Graukarte“ stand erst bei +0,1, acht Minuten später bei −2,4 bis −2,0. Die Karte war von 10:22. Die Messseite nennt ihr Alter nicht. |
 | Nachgeprüft | ja; auf den Bildern hat sich das Licht im Raum sichtbar geändert, darum ist kein Messfehler belegt |
 | Einordnung | Ändert sich das Licht, gilt die Karte nicht mehr; das sagt die App nicht. |
-| Status | offen |
+| Status | abgelehnt (Eigentümer, 11.12.2026: Die Messung dient nur dem Einleuchten am Set, sie muss nicht festgehalten werden) |
 
 ### Q4-06 Die Frage liegt über den Reitern
 | Feld | Inhalt |
@@ -117,7 +117,7 @@ finden und zu deuten ist.
 | Getan / Gesehen / Erwartet | Lena trug bei T1 5600 K nach und tippte auf „Offen“. Dort lag gerade „Auch in die folgenden Takes eintragen? (3)“; ihr Tipp traf „Eintragen“. Drei Takes waren geändert, ohne dass sie es merkte. |
 | Nachgeprüft | ja, an Bild und Koordinate; Lenas Deutung „ändert still“ stimmt nicht |
 | Einordnung | Lage der Einblendung; es fehlt auch eine Bestätigung mit „Rückgängig“. |
-| Status | offen |
+| Status | behoben (#155) |
 
 ### Q4-07 Das Bildfeld hängt die Eingabe an
 | Feld | Inhalt |
@@ -128,7 +128,7 @@ finden und zu deuten ist.
 | Getan / Gesehen / Erwartet | „Neue Einstellung“, Bild angetippt, „14“ geschrieben: „1214“. Erwartet: Die Zahl wird ersetzt. |
 | Nachgeprüft | ja |
 | Einordnung | Anzeige |
-| Status | offen |
+| Status | behoben (#155) |
 
 ### Q4-08 Export und Sicherung nennen ihren Inhalt nicht
 | Feld | Inhalt |
@@ -139,7 +139,7 @@ finden und zu deuten ist.
 | Getan / Gesehen / Erwartet | Piet fand keine Angabe, was in ZIP und Sicherung steckt. Zwei ZIPs hießen `Nachtfalter_DT01.zip` und `Nachtfalter_DT01-2.zip`. „Sicherung importieren“ sagt vorher nicht, ob sie ersetzt oder ergänzt. |
 | Nachgeprüft | ja |
 | Einordnung | Nach `ARCHITECTURE.md` enthält die Sicherung keine Fotos und Sprachnotizen, und Lichtmessungen stecken weder in ihr noch in der ZIP. Der Import bietet „Zusammenführen“ und „Ersetzen“ mit Erklärung an, aber erst nach der Dateiwahl. |
-| Status | offen |
+| Status | behoben (#155) |
 
 ### Q4-09 Tastatur verdeckt das Feld, Meldung außer Sicht
 | Feld | Inhalt |
@@ -150,7 +150,7 @@ finden und zu deuten ist.
 | Getan / Gesehen / Erwartet | Im Abgleich liegt das angetippte Feld unter der Tastatur, im Take hinter der Kopfzeile. „Der Server ist nicht erreichbar …“ stand nach „Speichern und prüfen“ unterhalb des Bildes. |
 | Nachgeprüft | Abgleich ja; Take an den Bildern |
 | Einordnung | Die Seite rückt nicht nach. |
-| Status | offen |
+| Status | behoben (#155) |
 
 ### Q4-10 Tagesabschluss: Haken trotz Lücken
 | Feld | Inhalt |
@@ -161,7 +161,7 @@ finden und zu deuten ist.
 | Getan / Gesehen / Erwartet | „Offene Punkte ✓ erledigt“, darunter „Offen: 6“. Danach ließ sich ein Wert ändern, ohne Hinweis auf der Take-Seite; erst der Export sagt „danach geändert“. |
 | Nachgeprüft | ja |
 | Einordnung | „erledigt“ meint: der Schritt lief. |
-| Status | offen |
+| Status | behoben (#155) |
 
 ### Q4-11 Das Menü „⋯“ geht links auf
 | Feld | Inhalt |
@@ -172,7 +172,7 @@ finden und zu deuten ist.
 | Getan / Gesehen / Erwartet | „⋯“ rechts oben getippt, das Menü erscheint links oben über Titel und Menüknopf. |
 | Nachgeprüft | ja |
 | Einordnung | Es öffnet sich am Mauszeiger, den es auf dem Telefon nicht gibt. |
-| Status | offen |
+| Status | behoben (#155) |
 
 ### Q4-12 Neues Bild: übernommene Werte und „Wie Take 4“
 | Feld | Inhalt |
@@ -183,7 +183,7 @@ finden und zu deuten ist.
 | Getan / Gesehen / Erwartet | 14/1 Take 1 zeigt „Wie Take 4“, gemeint ist 12/1 T4. Fokus, Blende und ISO sind übernommen, ohne dass man es ihnen ansieht. |
 | Nachgeprüft | ja |
 | Einordnung | Übernahme gewollt; es fehlt die Herkunft. |
-| Status | offen |
+| Status | behoben (#155) |
 
 ### Q4-13 NOTIZ auf der Startseite will sofort aufnehmen
 | Feld | Inhalt |
@@ -194,7 +194,7 @@ finden und zu deuten ist.
 | Getan / Gesehen / Erwartet | Ayla erwartete ein Textfeld, bekam die Frage nach dem Mikrofon, ging zurück und las in Rot, das Mikrofon sei nicht erlaubt. |
 | Nachgeprüft | nein (keine Tonaufnahme im Raum des Eigentümers); die Bilder sind eindeutig |
 | Einordnung | Im Take heißt derselbe Knopf „Sprachnotiz“. |
-| Status | offen |
+| Status | behoben (#155) |
 
 ### Q4-14 Die Kamera sagt nicht, für welchen Take
 | Feld | Inhalt |
@@ -216,7 +216,7 @@ finden und zu deuten ist.
 | Getan / Gesehen / Erwartet | Die Take-Pfeile wirken ausgeschaltet (p2, shot-058). „Wiederherstellen“ meldet nichts (p2, shot-014). „Offen“ beginnt mit einem Hinweis zum Klappe-Projekt, dessen Ziel Piet auf der Projektseite nicht fand (p3, shot-003, -029). Beim Scrollen sind Felder an der Zeile „Zuletzt“ hart angeschnitten (p1, shot-017). Ein neues Objektiv will Name und Brennweite (p1, shot-010 bis -014). |
 | Nachgeprüft | ja, an den Bildern mehrerer Personas |
 | Einordnung | Anzeige und Texte |
-| Status | offen |
+| Status | behoben (#155) |
 
 ## Nicht bestätigt
 

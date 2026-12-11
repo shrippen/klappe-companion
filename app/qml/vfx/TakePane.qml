@@ -31,6 +31,8 @@ Item {
     property var view: null
     readonly property string takeId: start.shownTake
     readonly property int changedCount: view ? view.changed_count : 0
+    // A number carried over stands in the take: the line of signs explains its "=".
+    readonly property bool carries: view ? view.fields.some(f => f.carried === true || f.pair?.carried === true) : false
 
     // The session names each field's group (`kind.group`); the order inside a group is the
     // template's.
@@ -63,9 +65,6 @@ Item {
 
     // A gap filled in on an earlier take: offer it to the later takes that copied the gap
     // (QA Q3-05).
-    // The offer sits in the window's overlay, not among the pane's items.
-    readonly property alias fillOffer: fillToast
-
     function offerFill(field, target) {
         const count = Vfx.gapFollowers(target, field)
         if (count === 0) {
@@ -78,6 +77,36 @@ Item {
         // window's overlay now, when the offer is shown.
         fillToast.parent = pane.QQC2.Overlay.overlay
         fillToast.show()
+    }
+
+    function hideToasts() {
+        fillToast.hide()
+        filledToast.hide()
+    }
+
+    // The fill, then what it did with the way back (QA Q4-06).
+    function fill() {
+        const filled = Vfx.fillFollowers(fillToast.target, fillToast.field)
+        const count = (Data.parse(filled)?.takes ?? []).length
+        if (count === 0) {
+            return
+        }
+        filledToast.field = fillToast.field
+        filledToast.filled = filled
+        filledToast.text = Data.fill(Texts.t(count === 1 ? "ui.take.filled_one" : "ui.take.filled"), [count])
+        filledToast.parent = fillToast.parent
+        filledToast.show()
+    }
+
+    // How far above the window's bottom a toast stands: over the main buttons and the tabs, so
+    // that a tap meant for those never meets it (QA Q4-06). The heights are given, so that a
+    // binding follows: the tabs come back once the keyboard goes.
+    function toastLift(overlay, paneHeight, barHeight) {
+        if (!overlay) {
+            return 0
+        }
+
+        return overlay.height - pane.mapToItem(overlay, 0, paneHeight).y + barHeight + KanteStyle.unit(8)
     }
 
     // A photo or a voice note (media.js) of the take shown, as by its button. The strip that shows
@@ -98,13 +127,6 @@ Item {
         pane.focus = true
         fieldsView.atEnd = false
         fieldsView.contentY = 0
-    }
-
-    // The take number of the take before, for "Wie Take 2".
-    function previousNumber() {
-        const takes = pane.start.day ? pane.start.day.takes : []
-        const before = takes.find(t => pane.view && t.id === pane.view.previous)
-        return before ? before.slate.take : 0
     }
 
     // ‹ and ›, the strip: shows another take of the day.
@@ -292,8 +314,8 @@ Item {
                                     anchors.centerIn: parent
                                     opacity: parent.tappable ? 1 : 0.4
                                     text: "‹"
-                                    color: KanteStyle.textColor
-                                    font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 1.4)
+                                    color: parent.tappable ? KanteStyle.focusColor : KanteStyle.textColor
+                                    font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 2)
                                 }
                             }
                             Text {
@@ -329,8 +351,8 @@ Item {
                                     anchors.centerIn: parent
                                     opacity: parent.tappable ? 1 : 0.4
                                     text: "›"
-                                    color: KanteStyle.textColor
-                                    font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 1.4)
+                                    color: parent.tappable ? KanteStyle.focusColor : KanteStyle.textColor
+                                    font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 2)
                                 }
                             }
                         }
@@ -342,7 +364,7 @@ Item {
         // An earlier take looks like the current one: the strip says so and leads to the last.
         CutButton {
             objectName: "earlierStrip"
-            visible: pane.view !== null && pane.view.last !== null
+            visible: pane.view !== null && pane.view.last !== null && !pane.start.typing
             Layout.fillWidth: true
             Layout.leftMargin: KanteStyle.unit(12)
             Layout.rightMargin: KanteStyle.unit(12)
@@ -363,6 +385,8 @@ Item {
 
         // The time, what the take is like, what changed (LF-12, LF-13).
         RowLayout {
+            objectName: "takeHead"
+            visible: !pane.start.typing
             Layout.fillWidth: true
             Layout.leftMargin: KanteStyle.unit(12)
             Layout.rightMargin: KanteStyle.unit(12)
@@ -386,10 +410,12 @@ Item {
                 }
             }
             Text {
+                objectName: "takeLike"
                 Layout.fillWidth: true
                 elide: Text.ElideRight
+                // "Wie Take 4", or "Wie 12/1 T4" from another picture or setup: as the session words it.
                 text: pane.view && pane.view.previous
-                    ? Texts.t("ui.take.like").replace("%1", pane.previousNumber())
+                    ? pane.view.like
                     : Texts.t("ui.take.first")
                 color: KanteStyle.mutedTextColor
                 font: KanteStyle.labelFont()
@@ -407,7 +433,27 @@ Item {
             Layout.fillWidth: true
             Layout.leftMargin: KanteStyle.unit(12)
             Layout.rightMargin: KanteStyle.unit(12)
-            line: pane.view ? pane.view.changed_by ?? "" : ""
+            line: pane.view && !pane.start.typing ? pane.view.changed_by ?? "" : ""
+        }
+        // The day was closed and the data changed since (LF-76): said where the change is made.
+        Text {
+            objectName: "closedChanged"
+            readonly property var close: pane.start.day ? pane.start.day.close : null
+
+            visible: close !== null && close.state === "changed" && !pane.start.typing
+            Layout.fillWidth: true
+            Layout.leftMargin: KanteStyle.unit(12)
+            Layout.rightMargin: KanteStyle.unit(12)
+            elide: Text.ElideRight
+            text: close ? close.text : ""
+            color: KanteStyle.warningColor
+            font: KanteStyle.smallFont
+        }
+        // The fields scroll under this edge (QA Q4-15).
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: fieldsView.contentY > 0 ? KanteStyle.frameColor : "transparent"
         }
 
         // The fields: a take fits one screen with the standard template (LF-15); more scrolls.
@@ -464,7 +510,8 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    text: Texts.t("ui.take.legend")
+                    objectName: "signs"
+                    text: pane.carries ? Texts.t("ui.take.legend") + " · " + Texts.t("ui.take.legend_carried") : Texts.t("ui.take.legend")
                     color: KanteStyle.mutedTextColor
                     font: KanteStyle.labelFont()
                 }
@@ -555,6 +602,9 @@ Item {
 
         // The main actions at the bottom, within reach of one thumb (NF-04, NF-05).
         BottomBar {
+            id: mainBar
+
+            objectName: "mainBar"
             Layout.fillWidth: true
 
             KanteButton {
@@ -636,13 +686,15 @@ Item {
         target: pane.Window.window ? pane.Window.window.pageStack : null
         function onPageRemoved(page) {
             if (Data.within(pane, page)) {
-                fillToast.hide()
+                pane.hideToasts()
             }
         }
     }
 
     // "Auch in 2 folgende Takes eintragen?" after a gap was filled in (QA Q3-05).
-    KanteToast {
+    // The toasts sit in the window's overlay once shown and in no page before: a toast slides
+    // whenever its width changes, so among the pane's items it slid through the opening page.
+    readonly property KanteToast fillOffer: KanteToast {
         id: fillToast
 
         property string field: ""
@@ -650,11 +702,28 @@ Item {
 
         anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
         anchors.bottom: parent ? parent.bottom : undefined
-        anchors.bottomMargin: KanteStyle.unit(16)
+        anchors.bottomMargin: pane.toastLift(parent, pane.height, mainBar.height)
         width: parent ? Math.min(implicitWidth, parent.width - 2 * KanteStyle.unit(16)) : implicitWidth
         // As the undo toast: on set the hands are often busy.
         life: 10000
         actionText: Texts.t("ui.take.fill")
-        onActionTriggered: Vfx.fillFollowers(fillToast.target, fillToast.field)
+        onActionTriggered: pane.fill()
+    }
+    readonly property KanteToast fillNote: KanteToast {
+        id: filledToast
+
+        property string field: ""
+        // What was filled, as `Vfx.fillFollowers` gave them.
+        property string filled: ""
+
+        objectName: "filledToast"
+        anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
+        anchors.bottom: parent ? parent.bottom : undefined
+        anchors.bottomMargin: pane.toastLift(parent, pane.height, mainBar.height)
+        width: parent ? Math.min(implicitWidth, parent.width - 2 * KanteStyle.unit(16)) : implicitWidth
+        kind: KanteToast.Kind.Ok
+        life: 10000
+        actionText: Texts.t("ui.trash.undo")
+        onActionTriggered: Vfx.unfill(filledToast.field, filledToast.filled)
     }
 }

@@ -93,6 +93,10 @@ QtObject {
         return shell.backupPath
     }
 
+    // What a backup holds and lacks, as the session words it.
+    property var contents: ({ has: "1 Projekt, 1 Drehtag, 1 Take", without: ["Ohne Fotos und Sprachnotizen", "Ohne Lichtmessungen"] })
+    function backupContents() { return JSON.stringify(shell.contents) }
+
     // The device language the shell handed over at the start.
     property string deviceLang: ""
 

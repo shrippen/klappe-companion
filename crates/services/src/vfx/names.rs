@@ -58,6 +58,8 @@ pub(crate) fn named_keys() -> Vec<&'static str> {
     keys.extend(SHOTS_KEYS);
     keys.extend(TRASH_KINDS.map(trash_kind_key));
     keys.extend(UNITS.map(unit_key));
+    keys.extend(super::contents::keys());
+    keys.extend(super::show::ORIGIN_KEYS);
 
     keys
 }

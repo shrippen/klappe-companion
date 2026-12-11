@@ -86,8 +86,12 @@ VfxPage {
     function openPoints() {
         const view = Data.parse(Vfx.openView(page.start.shownDay))
         page.openCount = view ? view.items.length : 0
-        const note = page.openCount === 0 ? Texts.t("ui.close.open_none") : Data.fill(Texts.t("ui.close.open_count"), [page.openCount])
-        page.mark("open", "done", note)
+        // Open points show as a warning in the step itself ("! 6 offen"), not as a check mark.
+        if (page.openCount === 0) {
+            page.mark("open", "done", Texts.t("ui.close.open_none"))
+        } else {
+            page.mark("open", "open", "")
+        }
         page.syncStep()
     }
 
@@ -157,6 +161,9 @@ VfxPage {
     }
 
     function stateText(state) {
+        if (state === "open") {
+            return Data.WARN_SIGN + Data.fill(Texts.t("ui.close.open_state"), [page.openCount])
+        }
         const sign = state === "done" ? page.signDone : state === "failed" ? page.signFailed : state === "skipped" ? page.signSkipped : ""
         return sign + Texts.t("ui.close.state." + state)
     }
@@ -164,6 +171,9 @@ VfxPage {
     function stateColor(state) {
         if (state === "failed") {
             return KanteStyle.negativeTextColor
+        }
+        if (state === "open") {
+            return KanteStyle.warningColor
         }
         return state === "done" ? KanteStyle.positiveTextColor : KanteStyle.mutedTextColor
     }
@@ -271,7 +281,7 @@ VfxPage {
                 }
                 KanteButton {
                     objectName: "showOpen"
-                    visible: row.modelData === "open" && row.state === "done" && page.openCount > 0 && !page.running
+                    visible: row.state === "open" && !page.running
                     Layout.topMargin: KanteStyle.unit(4)
                     text: Texts.t("ui.close.open_show")
                     onClicked: page.showOpen()

@@ -2,9 +2,12 @@
 
 mod changes;
 mod day;
+mod origin;
 mod rows;
 mod shots;
 
+#[cfg(test)]
+pub(super) use origin::KEYS as ORIGIN_KEYS;
 #[cfg(test)]
 pub(super) use shots::SHOTS_KEYS;
 mod template;

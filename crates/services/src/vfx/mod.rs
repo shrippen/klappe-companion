@@ -3,6 +3,7 @@
 
 mod backup;
 mod close;
+mod contents;
 mod days;
 mod edit;
 mod exif;
@@ -11,6 +12,7 @@ pub use edit::Saved;
 mod join;
 mod kinds;
 mod klappe;
+mod lens_name;
 mod media;
 mod names;
 mod parse;
@@ -24,8 +26,10 @@ mod views;
 
 pub(crate) use backup::{backup_text, joined, off_fields, read_backup, replaced};
 pub use close::{CloseState, DayClose};
+pub use contents::Contents;
 pub(crate) use days::{day_tile, days_newest_first, size_of};
 pub use days::{DayTile, Size};
+pub use edit::Filled;
 pub use export::Export;
 pub use kinds::Group;
 pub use klappe::ShotChoice;
@@ -33,6 +37,7 @@ pub use klappe_datenblatt::{
     Added, EntityKind, FieldEdit, FilterEdit, Kind, LensEdit, Level, MediaKind, Optics, Step,
     TrashKind,
 };
+pub use lens_name::focal_in;
 pub use media::MediaView;
 pub(crate) use media::MEDIA_MAX_BYTES;
 #[cfg(test)]

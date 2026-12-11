@@ -276,6 +276,10 @@ pub(crate) mod qobject {
         // The safety copy and the import: files lie in the outbox, the platform moves them.
         #[qinvokable]
         fn backup(self: Pin<&mut Shell>) -> QString;
+        /// What a backup holds and lacks as JSON `{has, without: [...]}`, ready to show.
+        #[qinvokable]
+        #[cxx_name = "backupContents"]
+        fn backup_contents(self: Pin<&mut Shell>) -> QString;
         #[qinvokable]
         #[cxx_name = "importFile"]
         fn import_file(self: Pin<&mut Shell>, file_name: &QString, mode: &QString) -> QString;

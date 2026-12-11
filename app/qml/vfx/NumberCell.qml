@@ -53,7 +53,9 @@ CutButton {
     implicitHeight: KanteStyle.unit(big ? 72 : 52)
     tappable: false
     edge: row.gap ? KanteStyle.warningColor : (row.changed ? KanteStyle.focusColor : "transparent")
-    mark: row.changed ? "Δ" : ""
+    // "=": carried over from the take before, not typed here yet (QA Q4-12).
+    mark: row.changed ? "Δ" : (row.carried === true ? "=" : "")
+    markColor: row.changed ? KanteStyle.focusColor : KanteStyle.mutedTextColor
 
     ColumnLayout {
         anchors.fill: parent
@@ -62,6 +64,7 @@ CutButton {
         spacing: 0
 
         Text {
+            objectName: "cellLabel"
             Layout.fillWidth: true
             Layout.topMargin: KanteStyle.unit(6)
             text: cell.row.short ?? cell.row.label ?? ""
@@ -83,13 +86,15 @@ CutButton {
             QQC2.TextField {
                 id: field
 
+                objectName: "valueField"
                 property bool invalid: false
 
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 leftPadding: 0
                 background: null
-                color: invalid ? KanteStyle.negativeTextColor : KanteStyle.strongTextColor
+                // A carried value is paler until it is typed in.
+                color: invalid ? KanteStyle.negativeTextColor : (cell.row.carried === true && !activeFocus ? KanteStyle.mutedTextColor : KanteStyle.strongTextColor)
                 font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, false)
                 inputMethodHints: Qt.ImhFormattedNumbersOnly
                 EnterKey.type: Qt.EnterKeyDone

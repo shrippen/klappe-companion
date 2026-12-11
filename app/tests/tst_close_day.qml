@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import Companion.Bridge
 import Companion.Platform
+import Kante
 
 // LF-76: the day close. The steps run in order (open points, sync, ZIP, backup, share, mark),
 // each shows its state in words; no sync without a link; a failed sync does not stop the ZIP and
@@ -130,8 +131,8 @@ TestCase {
 
         page.run()
 
-        compare(page.states.open, "done")
-        compare(page.notes.open, "ui.close.open_count")
+        compare(page.states.open, "open")
+        compare(page.notes.open, "")
         compare(page.states.sync, "running")
         compare(Shell.syncedPassword, "geheim")
         compare(Vfx.exported, 0)
@@ -141,7 +142,7 @@ TestCase {
         Shell.klappeSynced(JSON.stringify({ key: "", report: { devices: 2, refused: [], klappe: "", upload: true } }))
 
         for (const step of page.order) {
-            compare(page.states[step], step === "share" ? "ready" : "done", step)
+            compare(page.states[step], step === "share" ? "ready" : step === "open" ? "open" : "done", step)
         }
         compare(Vfx.exported, 1)
         compare(Shell.backups, 1)
@@ -263,6 +264,28 @@ TestCase {
         compare(page.stateText("done"), "✓ ui.close.state.done")
         compare(page.stateText("failed"), "✕ ui.close.state.failed")
         compare(page.stateText("skipped"), "– ui.close.state.skipped")
+    }
+
+    // Open points get a warning in the step, not a check mark; no second "Offen: n" line.
+    function test_open_points_show_a_warning_instead_of_a_check() {
+        const page = openPage()
+
+        page.run()
+
+        compare(page.stateText("open"), "! ui.close.open_state")
+        compare(page.stateColor("open"), KanteStyle.warningColor)
+        compare(findNamed(page, "closeNote").text, "")
+    }
+
+    function test_no_open_points_keep_the_check() {
+        Vfx.openViewJson = JSON.stringify({ items: [] })
+        const page = openPage()
+
+        page.run()
+
+        compare(page.states.open, "done")
+        compare(page.notes.open, "ui.close.open_none")
+        compare(page.stateText("done"), "✓ ui.close.state.done")
     }
 
     function test_the_open_points_do_not_block_and_can_be_shown() {

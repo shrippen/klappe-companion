@@ -174,10 +174,18 @@ QtObject {
     property int followers: 0
     property var filled: []
     function gapFollowers(takeId, field) { return vfx.followers }
+    property string filledTakes: "{\"takes\":[]}"
+    property var takenBack: []
     function fillFollowers(takeId, field) {
         vfx.filled = [takeId, field]
+        return vfx.filledTakes
+    }
+    function unfill(field, filled) {
+        vfx.takenBack = [field, filled]
         return true
     }
+    property string focal: "null"
+    function focalIn(name) { return vfx.focal }
     function setTakeSplat(takeId, splatId) {
         vfx.splatSetFor = takeId
         vfx.splatSet = splatId

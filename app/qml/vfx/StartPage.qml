@@ -46,6 +46,8 @@ Kirigami.Page {
     // Calls inside `change` read the views once, when the last one is done.
     property int batch: 0
     property bool refreshing: false
+    // The keyboard is up: what is not needed for typing makes room for the field (QA Q4-09).
+    property bool typing: Qt.inputMethod.visible
 
     // The chosen entity if the list still has it, else the last one (the newest).
     function pick(chosen, list) {
@@ -111,7 +113,7 @@ Kirigami.Page {
         start.tab = 0
         start.entered = false
         takePane.sheetOpen = false
-        takePane.fillOffer.hide()
+        takePane.hideToasts()
         takePane.toTop()
         strayTaps.restart()
         reread.dirty = false
@@ -260,6 +262,7 @@ Kirigami.Page {
         sourceComponent: QQC2.Menu {
             id: menu
 
+            objectName: "moreMenu"
             KantePopupSkin { popup: menu }
 
             KanteMenuItem {
@@ -354,6 +357,9 @@ Kirigami.Page {
                     }
                 }
                 CutButton {
+                    id: moreButton
+
+                    objectName: "moreButton"
                     visible: start.day !== null
                     implicitWidth: KanteStyle.unit(48)
                     Layout.fillHeight: true
@@ -361,7 +367,7 @@ Kirigami.Page {
                     accessibleName: Texts.t("ui.more")
                     onClicked: {
                         more.active = true
-                        more.item.popup()
+                        more.item.popup(moreButton, moreButton.width - more.item.width, moreButton.height)
                     }
 
                     Row {
@@ -412,7 +418,8 @@ Kirigami.Page {
 
         // The tabs (LF-02): the last take and splat and the number of open points ride on them.
         Rectangle {
-            visible: start.day !== null
+            objectName: "tabBar"
+            visible: start.day !== null && !start.typing
             Layout.fillWidth: true
             implicitHeight: KanteStyle.unit(60)
             color: KanteStyle.cardColor

@@ -65,6 +65,7 @@ qt_add_qml_module(companion
         qml/shell/AddDialog.qml
         qml/shell/BottomBar.qml
         qml/shell/ConfirmDialog.qml
+        qml/shell/ContentsLines.qml
         qml/shell/CutButton.qml
         qml/shell/data.js
         qml/shell/FolderPage.qml

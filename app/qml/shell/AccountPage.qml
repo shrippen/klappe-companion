@@ -94,6 +94,10 @@ ShellPage {
 
     title: Texts.t("ui.account")
 
+    // The answer stands at its button, in sight (QA Q4-09).
+    onResultChanged: if (page.result !== "") { page.show(resultLabel) }
+    onSyncedChanged: if (page.synced !== "") { page.show(syncLabel) }
+
     // A login nobody waits for any more must not save an account.
     Component.onDestruction: {
         if (page.nextcloud === "waiting") {
@@ -568,16 +572,10 @@ ShellPage {
                 text: Texts.t("ui.account.check")
                 onClicked: page.check()
             }
-            KanteButton {
-                objectName: "signOut"
-                visible: page.view.url !== ""
-                Layout.fillWidth: true
-                size: KanteButton.Size.Large
-                enabled: !page.busy
-                text: Texts.t("ui.account.signout")
-                onClicked: page.signOut()
-            }
             QQC2.Label {
+                id: resultLabel
+
+                objectName: "accountResult"
                 visible: page.result !== ""
                 Layout.fillWidth: true
                 text: page.result === "checking" ? Texts.t("ui.account.checking")
@@ -587,6 +585,15 @@ ShellPage {
                     : page.result === "checking" ? KanteStyle.mutedTextColor
                     : KanteStyle.negativeTextColor
                 wrapMode: Text.Wrap
+            }
+            KanteButton {
+                objectName: "signOut"
+                visible: page.view.url !== ""
+                Layout.fillWidth: true
+                size: KanteButton.Size.Large
+                enabled: !page.busy
+                text: Texts.t("ui.account.signout")
+                onClicked: page.signOut()
             }
         }
 
@@ -634,6 +641,8 @@ ShellPage {
                 onClicked: page.sync()
             }
             QQC2.Label {
+                id: syncLabel
+
                 visible: page.synced !== "" || Shell.syncing
                 Layout.fillWidth: true
                 text: page.syncText()

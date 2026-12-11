@@ -57,6 +57,14 @@ Item {
                 color: KanteStyle.mutedTextColor
                 font: KanteStyle.defaultFont
             }
+            KanteButton {
+                objectName: "linkKlappe"
+                visible: pane.shotsView.linkable ?? false
+                Layout.fillWidth: true
+                size: KanteButton.Size.Large
+                text: Texts.t("ui.shots.link")
+                onClicked: pane.Window.window.pages.open("shell/AccountPage", {})
+            }
             Repeater {
                 model: pane.shotsView.shots
 

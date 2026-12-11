@@ -2,6 +2,7 @@
 
 use core::pin::Pin;
 
+use companion_services::vfx::focal_in;
 use cxx_qt_lib::QString;
 
 use crate::call::{uuid, Call, Reports};
@@ -57,6 +58,10 @@ impl Vfx {
         self.show(Call::View, |s| {
             Ok(s.setup_proposal(uuid(day_id)?, &picture.to_string())?)
         })
+    }
+
+    pub(super) fn focal_in(self: Pin<&mut Self>, name: &QString) -> QString {
+        self.show(Call::View, |_| Ok(focal_in(&name.to_string())))
     }
 
     pub(super) fn splat_view(self: Pin<&mut Self>, splat_id: &QString) -> QString {

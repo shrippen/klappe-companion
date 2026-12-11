@@ -12,7 +12,7 @@ fn export_writes_a_zip_named_after_the_day_and_names_the_gaps() {
 
     let export = session.export_day(day).unwrap();
 
-    assert_eq!(export.path, dir.path().join("out/P_DT_05.zip"));
+    assert_eq!(export.path, dir.path().join("out/P_DT_05_2130.zip"));
     let mut head = [0u8; 2];
     std::fs::File::open(&export.path)
         .unwrap()
@@ -273,8 +273,8 @@ fn the_zip_is_named_after_project_and_day_so_equal_days_do_not_collide() {
     session.open_project(session.stored()[0].id).unwrap();
     let b = session.export_day(first).unwrap().path;
 
-    assert_eq!(a, dir.path().join("out/Zweites_ Projekt_DT05.zip"));
-    assert_eq!(b, dir.path().join("out/P_DT05.zip"));
+    assert_eq!(a, dir.path().join("out/Zweites_ Projekt_DT05_2130.zip"));
+    assert_eq!(b, dir.path().join("out/P_DT05_2130.zip"));
 }
 
 #[test]
@@ -346,4 +346,87 @@ fn equal_zip_names_never_overwrite_each_other() {
 
     assert_ne!(paths[0], paths[1]);
     assert!(paths[0].exists() && paths[1].exists());
+}
+
+#[test]
+fn the_zip_name_carries_the_time_and_a_second_one_in_the_minute_is_kept_apart() {
+    let dir = TempDir::new().unwrap();
+    let (session, day, _) = with_take(&dir);
+
+    let first = session.export_day(day).unwrap().path;
+    let second = session.export_day(day).unwrap().path;
+
+    assert_eq!(first, dir.path().join("out/P_DT05_2130.zip"));
+    assert_ne!(first, second);
+    assert!(first.exists() && second.exists());
+}
+
+#[test]
+fn the_backup_says_what_it_holds_and_what_it_lacks() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, _) = with_take(&dir);
+
+    let one = session.backup_contents();
+    assert_eq!(one.has, "1 Projekt, 1 Drehtag, 1 Take");
+    assert_eq!(
+        one.without,
+        ["Ohne Fotos und Sprachnotizen", "Ohne Lichtmessungen"]
+    );
+
+    session.add_project("Zweites").unwrap();
+    let day = session.add_day("DT01").unwrap().id();
+    let first = session.open_first(day, "1", "1", &json!({})).unwrap();
+    session.next_take(first).unwrap();
+    session.add_splat(day).unwrap();
+
+    assert_eq!(
+        session.backup_contents().has,
+        "2 Projekte, 2 Drehtage, 3 Takes, 1 Splat"
+    );
+}
+
+#[test]
+fn the_zip_says_what_it_holds_and_what_it_lacks() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, take) = with_take(&dir);
+    std::fs::write(dir.path().join("out/a.jpg"), b"x").unwrap();
+    std::fs::write(dir.path().join("out/b.m4a"), b"y").unwrap();
+    session
+        .attach_media(take, klappe_datenblatt::MediaKind::Photo, "a.jpg")
+        .unwrap();
+    session
+        .attach_media(take, klappe_datenblatt::MediaKind::Voice, "b.m4a")
+        .unwrap();
+
+    let contents = session.day_view(day).unwrap().contents;
+
+    assert_eq!(contents.has, "1 Take, 1 Foto, 1 Sprachnotiz");
+    assert_eq!(contents.without, ["Ohne Lichtmessungen"]);
+}
+
+/// Review of #155: another device's photo, not fetched yet, is not in the ZIP.
+#[test]
+fn the_zip_does_not_promise_a_photo_this_device_lacks() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, take) = with_take(&dir);
+    std::fs::write(dir.path().join("out/a.jpg"), b"x").unwrap();
+    session
+        .attach_media(take, klappe_datenblatt::MediaKind::Photo, "a.jpg")
+        .unwrap();
+    let file = session.take_view(take).unwrap().media[0]
+        .file
+        .clone()
+        .unwrap();
+    std::fs::remove_file(file).unwrap();
+
+    let contents = session.day_view(day).unwrap().contents;
+
+    assert_eq!(contents.has, "1 Take");
+    assert_eq!(
+        contents.without,
+        [
+            "Ohne Lichtmessungen",
+            "Fotos und Sprachnotizen, die auf diesem Gerät fehlen: 1"
+        ]
+    );
 }

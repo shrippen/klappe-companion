@@ -636,7 +636,10 @@ fn a_value_filled_in_later_goes_into_the_takes_that_copied_the_gap() {
         session.gap_followers(first, "fps").unwrap(),
         [second, third]
     );
-    assert_eq!(session.fill_followers(first, "fps").unwrap(), 2);
+    assert_eq!(
+        session.fill_followers(first, "fps").unwrap().takes,
+        [second, third]
+    );
 
     let fps = |take| {
         row(&session.take_view(take).unwrap().fields, "fps")
@@ -669,4 +672,110 @@ fn an_unticked_box_offers_nothing_to_the_takes_after() {
     set(&mut session, "take", first, "tripod", json!(false));
 
     assert!(session.gap_followers(first, "tripod").unwrap().is_empty());
+}
+
+/// QA Q4-06: "Rückgängig" empties the takes the fill reached, but not one changed since.
+#[test]
+fn a_fill_is_taken_back_where_its_value_still_stands() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, first) = with_take(&dir);
+    set(&mut session, "take", first, "fps", Json::Null);
+    let second = session.next_take(first).unwrap();
+    let third = session.next_take(second).unwrap();
+    set(&mut session, "take", first, "fps", json!(25));
+    let filled = session.fill_followers(first, "fps").unwrap();
+    set(&mut session, "take", third, "fps", json!(50));
+
+    session.unfill("fps", &filled).unwrap();
+
+    let fps = |take| {
+        row(&session.take_view(take).unwrap().fields, "fps")
+            .value
+            .clone()
+    };
+    assert_eq!(fps(first), Some(json!(25.0)));
+    assert_eq!(fps(second), None);
+    assert_eq!(fps(third), Some(json!(50.0)));
+}
+
+/// Review of #155: the typo on the first take was corrected before "Rückgängig".
+#[test]
+fn a_fill_is_taken_back_after_its_source_was_corrected() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, first) = with_take(&dir);
+    set(&mut session, "take", first, "fps", Json::Null);
+    let second = session.next_take(first).unwrap();
+    set(&mut session, "take", first, "fps", json!(2));
+    let filled = session.fill_followers(first, "fps").unwrap();
+    set(&mut session, "take", first, "fps", json!(25));
+
+    session.unfill("fps", &filled).unwrap();
+
+    let view = session.take_view(second).unwrap();
+    assert_eq!(row(&view.fields, "fps").value, None);
+}
+
+/// QA Q4-15: "35mm" in a lens name proposes its focal length; a zoom has none.
+#[test]
+fn a_lens_name_proposes_its_focal_length() {
+    let cases = [
+        ("35mm", Some(35.0)),
+        ("Master Prime 50 mm T1.3", Some(50.0)),
+        ("12,5MM", Some(12.5)),
+        ("50mm Anamorphic 2x", Some(50.0)),
+        ("24-70mm", None),
+        ("24 – 70 mm", None),
+        ("24mm-70mm", None),
+        ("Summicron 35mm", Some(35.0)),
+        ("24—70mm", None),
+        ("24 bis 70 mm", None),
+        ("24 to 70 mm", None),
+        ("Cooke S4", None),
+        ("0mm", None),
+        ("", None),
+    ];
+
+    for (name, focal) in cases {
+        assert_eq!(crate::vfx::focal_in(name), focal, "{name}");
+    }
+}
+
+#[test]
+fn a_take_names_where_its_values_come_from() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, first) = with_take(&dir);
+    let same = session.next_take(first).unwrap();
+    let other = session.open_setup(same, "14", "1", &json!({})).unwrap();
+
+    assert_eq!(session.take_view(first).unwrap().like, "");
+    assert_eq!(session.take_view(same).unwrap().like, "Wie Take 1");
+    assert_eq!(session.take_view(other).unwrap().like, "Wie 12/4 T2");
+}
+
+#[test]
+fn carried_numbers_of_a_new_picture_are_marked_until_typed() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, first) = with_take(&dir);
+    set(&mut session, "take", first, "iso", json!(800));
+    let same = session.next_take(first).unwrap();
+    let other = session.open_setup(same, "14", "1", &json!({})).unwrap();
+
+    // Not the first take of a picture: the value is carried but not marked.
+    assert!(!row(&session.take_view(same).unwrap().fields, "iso").carried);
+    let setup = session.open_setup(other, "14", "2", &json!({})).unwrap();
+    assert!(!row(&session.take_view(setup).unwrap().fields, "iso").carried);
+    let view = session.take_view(other).unwrap();
+    assert_eq!(row(&view.fields, "iso").value, Some(json!(800.0)));
+    assert!(row(&view.fields, "iso").carried);
+    // Empty values and fields other than numbers are not marked.
+    assert!(!row(&view.fields, "kelvin").carried);
+    assert!(view
+        .fields
+        .iter()
+        .filter(|f| f.carried)
+        .all(|f| f.value.is_some()));
+
+    set(&mut session, "take", other, "iso", json!(400));
+
+    assert!(!row(&session.take_view(other).unwrap().fields, "iso").carried);
 }

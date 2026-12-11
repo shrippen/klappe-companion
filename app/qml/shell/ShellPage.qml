@@ -96,6 +96,29 @@ Kirigami.ScrollablePage {
         reread.request()
     }
 
+    // Scrolls an item of the page into sight, e.g. the answer to a tap (QA Q4-09).
+    function show(item) {
+        settle.item = item
+        settle.restart()
+    }
+
+    // An item that just became visible has its place only after the next layout.
+    Timer {
+        id: settle
+
+        property Item item: null
+
+        interval: 100
+        onTriggered: keyboard.show(settle.item)
+    }
+
+    KeyboardSpace {
+        id: keyboard
+
+        target: page
+        flickable: page.flickable
+    }
+
     Reread {
         id: reread
 
