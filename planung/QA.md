@@ -51,4 +51,4 @@ Prüfbar heißt: der Overseer liest den Endzustand im Datenordner der Sitzung
 - **Runde 1 (Probelauf):** P1 mit A01, A02, A03.
 - **Runde 2:** P1 mit A01, A02, A04, A05 (Nachprüfung Q1-02, Q1-03, Q1-06, Q1-07); P2 mit A06, A07, A08, A13; P3 (360 px) mit A09, A10, A11, K02.
 - **Runde 3:** P1 mit Löschen und Zurückholen, „Nächster Take“ aus einem alten Take, F01; P2 mit F02 und Sprachwechsel.
-- **Runde 4** (erst nach dem Merge von #138, Tages-PDF): Vorbereitung je Sitzung: Projekt „Nachtfalter“, Drehtag DT01 mit drei Takes von Bild 12, Einstellung 1 (für P2 von Lena angelegt). P1 mit A15 und F01; P2 mit A16 und F03; P3 (360 px) mit A10, A17 und A14.
+- **Runde 4:** auf dem Telefon des Eigentümers in der getrennten App „Companion Messung“, nacheinander. P1 mit Takes, Foto (A15 ohne Ton), Wandmessung und F01; P2 mit F03, Löschen, Wandmessung, A16 und F02; P3 mit A09, A10, A14, A11, der Suche nach der Wandmessung und der Frage nach dem Vertrauen in die App. A17 steht noch aus.
