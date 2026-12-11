@@ -34,6 +34,11 @@ const DOUBT_BLUE: f64 = -2.5;
 /// What a straight camera may cut off the bottom, of 255 (the Pixel 4: 2.7); a curve bends the
 /// other way or asks for more.
 const BLACK: (f64, f64) = (-1.0, 6.0);
+/// How far the light of the two exposures may be from what was asked, as a share (the Pixel 4: up
+/// to 0.11). A tone curve with a power below 0.8 is further off.
+const RATIO_SLACK: f64 = 0.15;
+/// The bright third of the cells must be this much brighter than the dark one to tell the cut.
+const CUT_SPREAD: f64 = 1.5;
 /// A stop that reads outside this range means the picture is worked on (HDR).
 const USABLE: (f64, f64) = (0.4, 1.6);
 const RESPONSE_CELLS: usize = 20;
@@ -361,10 +366,40 @@ pub fn key_state(stops: f64) -> KeyState {
     KeyState::Good
 }
 
+/// What a straight camera cuts off the bottom, from the `(full, half)` light of the cells; none if
+/// they are not on a straight camera's line.
+fn cut(pairs: &[(f64, f64)], ratio: f64) -> Option<f64> {
+    let mut sorted = pairs.to_vec();
+    sorted.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let third = sorted.len() / THIRDS;
+    let middle = |part: &[(f64, f64)]| {
+        let full = median(part.iter().map(|p| p.0))?;
+        let half = median(part.iter().map(|p| p.1))?;
+        Some((full, half))
+    };
+    let dark = middle(&sorted[..third])?;
+    let bright = middle(&sorted[sorted.len() - third..])?;
+
+    // Cells of one light name no line: the ratio asked for is the best there is.
+    if bright.1 < CUT_SPREAD * dark.1 {
+        let (full, half) = middle(&sorted)?;
+        let black = ((full - ratio * half) / (ratio - 1.0)).clamp(BLACK.0, BLACK.1);
+        let times = (full + black) / (half + black);
+        return ((times / ratio - 1.0).abs() <= RATIO_SLACK).then_some(black);
+    }
+
+    let times = (bright.0 - dark.0) / (bright.1 - dark.1);
+    let black = (dark.0 - times * dark.1) / (times - 1.0);
+    let fits = (times / ratio - 1.0).abs() <= RATIO_SLACK && black >= BLACK.0 && black <= BLACK.1;
+
+    fits.then_some(black)
+}
+
 /// Compares two frames of the same picture, the second with less exposure.
 ///
-/// A straight camera gives `light = k * exposure - black` with one `black` for all cells, so each
-/// pair of cells names it. A tone curve bends instead: there the cells ask for a negative one.
+/// A straight camera gives `light = k * exposure - black` with one `black` for all cells, so the
+/// pairs lie on a line: `full = times * half + (times - 1) * black`. `times` is only about the ratio
+/// asked for. A tone curve is further off it.
 pub fn response(full: &Frame, half: &Frame) -> Response {
     let (Some(a), Some(b)) = (full.grid(), half.grid()) else {
         return Response::Useless;
@@ -384,8 +419,7 @@ pub fn response(full: &Frame, half: &Frame) -> Response {
         return Response::Useless;
     }
 
-    let black = median(pairs.iter().map(|(a, b)| (a - ratio * b) / (ratio - 1.0)));
-    if let Some(black) = black.filter(|v| *v >= BLACK.0 && *v <= BLACK.1) {
+    if let Some(black) = cut(&pairs, ratio) {
         return Response::Straight { black };
     }
     let slope = median(pairs.iter().map(|(a, b)| (a / b).log2() / ratio.log2()));

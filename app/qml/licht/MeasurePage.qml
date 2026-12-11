@@ -26,6 +26,8 @@ ShellPage {
     enum View { Color, Wave, Picture }
 
     readonly property int keptMs: 2000
+    // So often a failed check of the camera is repeated before it is told.
+    readonly property int triesMax: 2
 
     property int shown: MeasurePage.View.Color
     // The grey card is being measured: a frame to fill, no colours.
@@ -35,6 +37,7 @@ ShellPage {
     property var view: null
     // What the check of the exposure says about the camera (`Light.response`).
     property string cameraNote: ""
+    property int tries: 0
     // The camera is this page's, opened by the tap that opened the page.
     property bool holding: true
     // What a command answered, for a moment or until the next.
@@ -89,6 +92,22 @@ ShellPage {
         }
     }
 
+    // The camera says whether it can be measured with; a moment's movement is no reason to ask the person.
+    function check(full, half) {
+        const answer = Data.parse(Light.response(full, half))
+        if (answer?.usable === false && page.tries < page.triesMax) {
+            ++page.tries
+            // Later: the camera is still telling.
+            Qt.callLater(() => {
+                if (page.holding) {
+                    page.relock()
+                }
+            })
+            return
+        }
+        page.cameraNote = answer?.note ?? ""
+    }
+
     function relock() {
         page.answer = ""
         page.cameraNote = ""
@@ -118,7 +137,7 @@ ShellPage {
         target: FixedCamera
 
         function onResponse(full, half) {
-            page.cameraNote = Data.parse(Light.response(full, half))?.note ?? ""
+            page.check(full, half)
         }
         function onFrame(json) {
             page.frame = json
@@ -352,7 +371,10 @@ ShellPage {
                     Layout.preferredHeight: KanteStyle.unit(48)
                     enabled: FixedCamera.locked
                     text: Texts.t("ui.light.relock")
-                    onClicked: page.relock()
+                    onClicked: {
+                        page.tries = 0
+                        page.relock()
+                    }
                 }
                 KanteButton {
                     objectName: "keepButton"

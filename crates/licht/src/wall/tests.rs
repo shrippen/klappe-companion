@@ -283,6 +283,34 @@ fn what_the_camera_cuts_off_the_bottom_is_put_back() {
     assert!((wall.low + 2.0).abs() < 0.05, "{}", wall.low);
 }
 
+/// The Pixel 4 gave 1.94 to 2.22 times the light for twice the exposure within minutes, always with
+/// 2.8 to 3.5 cut off (11.12.2026, 46 checks).
+#[test]
+fn an_exposure_that_is_not_quite_half_is_no_fault() {
+    const CUT: f64 = 2.8;
+    let check = |times: f64, light: fn(usize) -> f64| {
+        response(
+            &frame(2000.0, |_, c| grey(light(c) - CUT)),
+            &frame(1000.0, |_, c| grey(light(c) / times - CUT)),
+        )
+    };
+
+    for times in [1.94, 2.0, 2.22] {
+        let dim = check(times, |c| 12.0 + c as f64);
+        assert!(
+            matches!(dim, Response::Straight { black } if (black - CUT).abs() < 0.1),
+            "a dim picture, {times}: {dim:?}"
+        );
+
+        // All of one light: the cut cannot be told apart, but the camera is straight.
+        let even = check(times, |_| 60.0);
+        assert!(
+            matches!(even, Response::Straight { .. }),
+            "an even wall, {times}: {even:?}"
+        );
+    }
+}
+
 #[test]
 fn a_tone_curve_is_taken_out() {
     // A camera that answers with a power of 0.7.
