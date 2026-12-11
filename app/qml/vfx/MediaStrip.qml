@@ -75,6 +75,9 @@ ColumnLayout {
         strip.note = ""
         strip.voiceAsked = true
         strip.askedFor = strip.owner
+        // A camera page just left closes it a moment later (CameraPage); the note must not run
+        // in the same session then.
+        Capture.closeCamera()
         Capture.startVoice(strip.ownerKey)
     }
 

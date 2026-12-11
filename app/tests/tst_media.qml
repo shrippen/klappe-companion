@@ -145,7 +145,7 @@ TestCase {
         const strip = make({ voice: true })
 
         one(strip, "voiceButton").clicked()
-        compare(Capture.calls, ["startVoice:vfx:t1"])
+        compare(Capture.calls, ["closeCamera", "startVoice:vfx:t1"])
         compare(one(strip, "recordingTime").visible, true)
         compare(one(strip, "photoButton").visible, false)
 
@@ -361,14 +361,45 @@ TestCase {
         page.busy = true
         Capture.photoTaken("mine.jpg", "{}", "vfx:t1", page.request)
         let offered = false
-        page.busyChanged.connect(() => offered = offered || (!page.busy && page.opened))
+        page.busyChanged.connect(() => offered = offered || !page.busy)
 
         Vfx.photoKept("t1", "mine.jpg", "media-1")
 
         tryCompare(win.pageStack, "depth", depth, 3000)
+        wait(800)
         verify(!offered)
-        tryCompare(page, "busy", false, 2000, "ready for the next one")
+        openCamera(win)
+        compare(page.busy, false, "ready for the next one")
         settle(win)
+    }
+
+    // Review of #157: camera and microphone share one session in Qt. A note begun while the camera
+    // still ran ended with it, unnoticed.
+    function test_a_note_right_after_the_photo_waits_for_no_camera() {
+        const win = mainWindow()
+        settle(win)
+        const depth = openCamera(win)
+        const strip = createTemporaryObject(Qt.createComponent("../qml/vfx/MediaStrip.qml"), win.pageStack.items[depth - 1], { owner: "t1", width: 420, voice: true })
+        Capture.calls = []
+        win.pageStack.pop()
+
+        strip.startVoice()
+
+        compare(Capture.calls, ["closeCamera", "startVoice:vfx:t1"])
+        settle(win)
+    }
+
+    // Review of #157: two clicks before the page came made a second camera page, thrown away after.
+    function test_two_clicks_open_one_camera_page() {
+        const win = mainWindow()
+        settle(win)
+        const depth = openCamera(win)
+        const page = win.pageStack.currentItem
+
+        win.pages.open("vfx/CameraPage", { owner: "t1", ownerName: "" })
+
+        compare(win.pageStack.depth, depth + 1)
+        compare(win.pageStack.currentItem, page)
     }
 
     // Back and open again at once: the camera opened for the second time is not stopped.
@@ -446,7 +477,7 @@ TestCase {
 
         strip.visible = false
 
-        compare(Capture.calls, ["startVoice:vfx:t1", "stopVoice"])
+        compare(Capture.calls, ["closeCamera", "startVoice:vfx:t1", "stopVoice"])
     }
 
     function test_the_camera_page_says_it_is_saving_while_the_photo_is_made_ready() {

@@ -18,9 +18,10 @@ constexpr int kPermissionTries = 5;
 template<typename Permission>
 void ask(QObject *context, const Permission &permission, std::function<void(bool)> done, int attempt = 0)
 {
-    // Granted already: Qt would refuse even this request while the lock is held.
+    // Granted already: Qt would refuse even this request while the lock is held. The answer comes
+    // later all the same: the caller opens its page first, as starting a camera blocks.
     if (qApp->checkPermission(permission) == Qt::PermissionStatus::Granted) {
-        done(true);
+        QTimer::singleShot(0, context, [=] { done(true); });
         return;
     }
 

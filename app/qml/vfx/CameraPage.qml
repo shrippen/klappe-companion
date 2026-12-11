@@ -36,13 +36,14 @@ ShellPage {
     padding: 0
     title: page.ownerName !== "" ? Texts.t("ui.media.photo") + " · " + page.ownerName : Texts.t("ui.capture.title")
 
-    // Off the stack (PageCache): nothing of this photo is left for the next, and the camera goes.
+    // Opened again (PageCache): nothing of the photo before is left. Not as it closes: it is
+    // still to be seen then, and the shutter would come back.
     onOpenedChanged: {
-        if (page.opened) {
-            closing.stop()
+        if (!page.opened) {
+            closing.start()
             return
         }
-        closing.start()
+        closing.stop()
         page.busy = false
         page.request = -1
         page.file = ""

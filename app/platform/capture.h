@@ -124,6 +124,10 @@ private:
     bool m_whereAsked = false;
     bool m_capturing = false;
     bool m_closeAfter = false;
+    // The camera was started and not stopped since.
+    bool m_started = false;
+    // A note that begins once the camera is closed.
+    bool m_voiceHeld = false;
     QJsonObject m_meta;
     int m_seconds = 0;
     int m_count = 0;

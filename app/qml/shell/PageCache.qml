@@ -197,6 +197,10 @@ QtObject {
         if (stack.currentIndex < stack.depth - 1) {
             stack.pop(stack.currentItem)
         }
+        // A second tap before the first one's page was drawn.
+        if (cache.inUse[name] && stack.currentItem === cache.items[name]) {
+            return
+        }
         const page = cache.take(name, props)
         cache.timing.lap(what, "take")
         if (!page) {

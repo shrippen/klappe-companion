@@ -239,7 +239,7 @@ void Capture::openCamera(const QString &owner)
         }
         QLocationPermission where;
         where.setAccuracy(QLocationPermission::Precise);
-        qApp->requestPermission(where, this, [](const QPermission &) {});
+        ask(this, where, [](bool) {});
     });
 }
 
@@ -278,6 +278,7 @@ void Capture::startCamera()
                 });
     }
     m_meta = deviceMeta();
+    m_started = true;
     m_camera->start();
 }
 
@@ -296,8 +297,12 @@ void Capture::finishClose()
         return;
     }
     m_closeAfter = false;
-    if (m_camera) {
+    // Once only: stopping the camera ends whatever the session records.
+    if (std::exchange(m_started, false)) {
         m_camera->stop();
+    }
+    if (std::exchange(m_voiceHeld, false) && m_voiceWanted) {
+        beginVoice();
     }
 }
 
@@ -319,6 +324,7 @@ void Capture::startVoice(const QString &owner)
         return;
     }
     m_voiceWanted = true;
+    m_voiceHeld = false;
     m_voiceAsked = owner;
 
     // Stop and start again while asking: only the newest request's answer counts.
@@ -339,6 +345,13 @@ void Capture::startVoice(const QString &owner)
 
 void Capture::beginVoice()
 {
+    // The camera stays until the photo just taken is written and shares the session: a note
+    // begun now would end with it.
+    if (m_closeAfter) {
+        m_voiceHeld = true;
+        return;
+    }
+
     ensureSession();
     if (!m_recorder) {
         m_audio = std::make_unique<QAudioInput>();
