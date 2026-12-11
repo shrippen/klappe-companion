@@ -29,7 +29,7 @@ fn a_kept_measurement_holds_the_setup_of_its_moment() {
 
     book.next_setup();
     let kept = book.measurement(id).unwrap();
-    assert_eq!(kept.key, Some(-0.7));
+    assert_eq!(kept.key, Some(wall.level - (wall.level + 0.7)));
     assert_eq!(kept.distance_cm, Some(240));
     assert_eq!(kept.checks, ["folds"]);
     assert_eq!(kept.screen, Some(Screen::Green));
@@ -110,15 +110,20 @@ fn the_key_is_the_wall_less_the_card() {
 }
 
 #[test]
-fn a_kept_wall_keeps_the_share_it_showed() {
-    // 89.58 % is below the 90 % of a good wall; rounded to 90 % it read good once kept.
+fn a_kept_wall_keeps_the_numbers_it_showed() {
+    // Each was rounded to a hundredth once kept, onto the good side of its limit: 89.58 % read
+    // good against 90 %, a wall 1.054 stops under the card good against 1.05, a cell 0.334 stops
+    // off within the third of a stop.
     let mut book = Book::default();
-    let wall = Wall {
-        even: 0.8958,
-        ..lit()
-    };
+    let mut wall = lit();
+    wall.even = 0.8958;
+    wall.stops[0] = Some(0.334);
+    book.set_card(wall.level + 1.054, at(10));
     let id = Uuid::from_u128(1);
     book.keep(id, "Setup 1", at(20), &wall, None);
 
-    assert_eq!(book.measurement(id).unwrap().even, 0.8958);
+    let kept = book.measurement(id).unwrap();
+    assert_eq!(kept.even, 0.8958);
+    assert_eq!(kept.stops[0], Some(0.334));
+    assert_eq!(kept.key, Some(wall.level - (wall.level + 1.054)));
 }
