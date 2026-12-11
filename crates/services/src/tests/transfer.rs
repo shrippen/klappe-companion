@@ -403,3 +403,30 @@ fn the_zip_says_what_it_holds_and_what_it_lacks() {
     assert_eq!(contents.has, "1 Take, 1 Foto, 1 Sprachnotiz");
     assert_eq!(contents.without, ["Ohne Lichtmessungen"]);
 }
+
+/// Review of #155: another device's photo, not fetched yet, is not in the ZIP.
+#[test]
+fn the_zip_does_not_promise_a_photo_this_device_lacks() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, take) = with_take(&dir);
+    std::fs::write(dir.path().join("out/a.jpg"), b"x").unwrap();
+    session
+        .attach_media(take, klappe_datenblatt::MediaKind::Photo, "a.jpg")
+        .unwrap();
+    let file = session.take_view(take).unwrap().media[0]
+        .file
+        .clone()
+        .unwrap();
+    std::fs::remove_file(file).unwrap();
+
+    let contents = session.day_view(day).unwrap().contents;
+
+    assert_eq!(contents.has, "1 Take");
+    assert_eq!(
+        contents.without,
+        [
+            "Ohne Lichtmessungen",
+            "Fotos und Sprachnotizen, die auf diesem Gerät fehlen: 1"
+        ]
+    );
+}

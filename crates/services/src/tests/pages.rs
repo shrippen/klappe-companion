@@ -637,7 +637,7 @@ fn a_value_filled_in_later_goes_into_the_takes_that_copied_the_gap() {
         [second, third]
     );
     assert_eq!(
-        session.fill_followers(first, "fps").unwrap(),
+        session.fill_followers(first, "fps").unwrap().takes,
         [second, third]
     );
 
@@ -686,7 +686,7 @@ fn a_fill_is_taken_back_where_its_value_still_stands() {
     let filled = session.fill_followers(first, "fps").unwrap();
     set(&mut session, "take", third, "fps", json!(50));
 
-    session.unfill(first, "fps", &filled).unwrap();
+    session.unfill("fps", &filled).unwrap();
 
     let fps = |take| {
         row(&session.take_view(take).unwrap().fields, "fps")
@@ -696,6 +696,23 @@ fn a_fill_is_taken_back_where_its_value_still_stands() {
     assert_eq!(fps(first), Some(json!(25.0)));
     assert_eq!(fps(second), None);
     assert_eq!(fps(third), Some(json!(50.0)));
+}
+
+/// Review of #155: the typo on the first take was corrected before "Rückgängig".
+#[test]
+fn a_fill_is_taken_back_after_its_source_was_corrected() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, first) = with_take(&dir);
+    set(&mut session, "take", first, "fps", Json::Null);
+    let second = session.next_take(first).unwrap();
+    set(&mut session, "take", first, "fps", json!(2));
+    let filled = session.fill_followers(first, "fps").unwrap();
+    set(&mut session, "take", first, "fps", json!(25));
+
+    session.unfill("fps", &filled).unwrap();
+
+    let view = session.take_view(second).unwrap();
+    assert_eq!(row(&view.fields, "fps").value, None);
 }
 
 /// QA Q4-15: "35mm" in a lens name proposes its focal length; a zoom has none.
@@ -708,6 +725,11 @@ fn a_lens_name_proposes_its_focal_length() {
         ("50mm Anamorphic 2x", Some(50.0)),
         ("24-70mm", None),
         ("24 – 70 mm", None),
+        ("24mm-70mm", None),
+        ("Summicron 35mm", Some(35.0)),
+        ("24—70mm", None),
+        ("24 bis 70 mm", None),
+        ("24 to 70 mm", None),
         ("Cooke S4", None),
         ("0mm", None),
         ("", None),

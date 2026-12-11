@@ -240,19 +240,14 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "gapFollowers"]
         fn gap_followers(self: Pin<&mut Vfx>, take_id: &QString, field: &QString) -> i32;
-        /// Copies the take's value of `field` into those takes: a JSON list of their ids, empty
-        /// on failure.
+        /// Copies the take's value of `field` into those takes: `takes` (their ids) and
+        /// `value` as JSON, empty on failure.
         #[qinvokable]
         #[cxx_name = "fillFollowers"]
         fn fill_followers(self: Pin<&mut Vfx>, take_id: &QString, field: &QString) -> QString;
-        /// Takes that back on the takes of the list, where the value still stands.
+        /// Takes back what `fillFollowers` gave, on the takes where that value still stands.
         #[qinvokable]
-        fn unfill(
-            self: Pin<&mut Vfx>,
-            take_id: &QString,
-            field: &QString,
-            filled_json: &QString,
-        ) -> bool;
+        fn unfill(self: Pin<&mut Vfx>, field: &QString, filled_json: &QString) -> bool;
         /// The focal length in a lens name as JSON (mm), `null` without one.
         #[qinvokable]
         #[cxx_name = "focalIn"]

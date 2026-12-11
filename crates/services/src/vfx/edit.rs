@@ -6,6 +6,7 @@ use klappe_datenblatt::{
     Settings, Sheet, ShotRef, Slate, SplatEdit, Stamp, Time, TrashKind, Value as CoreValue, Values,
     VfxError,
 };
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
@@ -24,6 +25,13 @@ const NOW: &str = "now";
 const YEAR_LEN: usize = 4;
 /// ∞ as a page sends it for a distance.
 const INFINITE: &str = "inf";
+
+/// What `fill_followers` did: the takes it filled and the value it gave them, for `unfill`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Filled {
+    pub takes: Vec<Uuid>,
+    pub value: Option<Value>,
+}
 
 /// A time from a page, always with its date: `now`, full ISO 8601 with offset, or
 /// `2026-12-03 21:30` / `03.12.2026 21:30` read in `offset`. A bare `21:30` is an error: nothing
@@ -398,32 +406,37 @@ impl Session {
     }
 
     /// Copies the value of `field` on `take` into the takes `gap_followers` names, in one
-    /// step; the takes it filled, for `unfill`.
-    pub fn fill_followers(&mut self, take: Uuid, field: &str) -> Result<Vec<Uuid>, ServiceError> {
+    /// step.
+    pub fn fill_followers(&mut self, take: Uuid, field: &str) -> Result<Filled, ServiceError> {
         let field = FieldId::new(field);
 
         self.edit(|sheet, now| {
-            let followers = sheet.gap_followers(take, &field)?;
             let Some(value) = take_value(sheet, take, &field)? else {
-                return Ok(Vec::new());
+                return Ok(Filled {
+                    takes: Vec::new(),
+                    value: None,
+                });
             };
-            for id in &followers {
+            let takes = sheet.gap_followers(take, &field)?;
+            for id in &takes {
                 sheet.set_value(EntityKind::Take, *id, &field, &value, now)?;
             }
 
-            Ok(followers)
+            Ok(Filled {
+                takes,
+                value: Some(value),
+            })
         })
     }
 
-    /// Takes a `fill_followers` from `take` back (QA Q4-06): empties `field` on the `filled`
-    /// takes that still have its value; one changed since keeps what it has.
-    pub fn unfill(&mut self, take: Uuid, field: &str, filled: &[Uuid]) -> Result<(), ServiceError> {
+    /// Takes a `fill_followers` back (QA Q4-06): empties `field` on the takes that still have
+    /// the value it gave them; one changed since keeps what it has.
+    pub fn unfill(&mut self, field: &str, filled: &Filled) -> Result<(), ServiceError> {
         let field = FieldId::new(field);
 
         self.edit(|sheet, now| {
-            let value = take_value(sheet, take, &field)?;
-            for id in filled {
-                if take_value(sheet, *id, &field)? == value {
+            for id in &filled.takes {
+                if take_value(sheet, *id, &field)? == filled.value {
                     sheet.set_value(EntityKind::Take, *id, &field, &Value::Null, now)?;
                 }
             }

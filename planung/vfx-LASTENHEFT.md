@@ -52,8 +52,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 - **LF-04 Muss** Startseite des Moduls (die App öffnet sie direkt, solange es nur dieses Modul gibt): oben „Weiter: <Projekt> · <Drehtag>“ (zuletzt benutzt) mit
   einer Kachel je Modul, die Takes und offene Punkte des Drehtags zeigt und ihn mit einem Tipp öffnet;
   unten die Daumenleiste für denselben Drehtag (Eigentümer 09.12.2026): „Take“ öffnet die Takes, „Foto“
-  und „Notiz“ beginnen gleich die Kamera oder die Sprachnotiz am neuesten Take (ohne Take öffnet sich
-  das Blatt „Neue Einstellung“; ohne Mikrofon fehlt „Notiz“); unter den Kacheln die Projekte (zuletzt benutzt zuerst) und „Neues Projekt“; ein Projekt antippen
+  und „Sprachnotiz“ beginnen gleich die Kamera oder die Sprachnotiz am neuesten Take (ohne Take öffnet sich
+  das Blatt „Neue Einstellung“; ohne Mikrofon fehlt „Sprachnotiz“); unter den Kacheln die Projekte (zuletzt benutzt zuerst) und „Neues Projekt“; ein Projekt antippen
   zeigt seine Drehtage (neuester zuerst) und „Neuer Drehtag“. Ein neues Projekt bekommt die
   Standardvorlage. Projekt umbenennen und löschen (LF-63). Später: aus einem Klappe-Projekt anlegen.
   Projekte und Drehtage haben zufällige IDs (6.3); Umbenennen ändert nur den Namen. Einen Namen, den
@@ -328,8 +328,8 @@ jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie z
   Sicherung und keinem Export.
 - **LF-76 Soll** Tagesabschluss: Im Export-Reiter des Drehtags führt ein Knopf „Tag abschließen“ in
   einem Zug durch das Ende des Tages, Schritt für Schritt mit Stand in Worten (erledigt,
-  übersprungen, fehlgeschlagen): 1. die offenen Punkte des Tages (LF-51), mit Sprung dorthin; sie
-  halten nicht auf. 2. Abgleich mit Klappe (LF-72), wenn das Projekt verknüpft ist und ein Konto
+  übersprungen, fehlgeschlagen): 1. die offenen Punkte des Tages (LF-51), mit Sprung dorthin; sind
+  welche da, steht „! n offen“ statt „erledigt“, sie halten aber nicht auf. 2. Abgleich mit Klappe (LF-72), wenn das Projekt verknüpft ist und ein Konto
   besteht, sonst übersprungen mit Hinweis; ein fehlgeschlagener Abgleich hält nicht auf. 3. ZIP des
   Drehtags (LF-60) und Sicherung (LF-61) schreiben. 4. ZIP und Sicherung teilen oder in einen
   Ordner speichern. 5. den Tag mit der Uhrzeit als abgeschlossen markieren („Tag abgeschlossen

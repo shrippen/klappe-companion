@@ -4,6 +4,7 @@ use klappe_datenblatt::{Entity, MediaKind};
 use serde::Serialize;
 use uuid::Uuid;
 
+use super::media::file_name;
 use crate::error::ServiceError;
 use crate::i18n::fill;
 use crate::session::Session;
@@ -11,6 +12,7 @@ use crate::session::Session;
 const SEPARATOR: &str = ", ";
 const NO_MEDIA_KEY: &str = "ui.without.media";
 const NO_LIGHT_KEY: &str = "ui.without.light";
+const LACKING_KEY: &str = "ui.without.lacking";
 
 /// A countable thing.
 #[derive(Debug, Clone, Copy)]
@@ -49,7 +51,7 @@ impl Thing {
 /// Every key this file names, for the catalogue tests.
 #[cfg(test)]
 pub(crate) fn keys() -> Vec<&'static str> {
-    let mut keys = vec![NO_MEDIA_KEY, NO_LIGHT_KEY];
+    let mut keys = vec![NO_MEDIA_KEY, NO_LIGHT_KEY, LACKING_KEY];
     keys.extend(Thing::ALL.iter().flat_map(|t| t.keys()));
 
     keys
@@ -111,19 +113,24 @@ impl Session {
         }
     }
 
-    /// What the day's ZIP holds: its takes and splats and their photos and voice notes. The
-    /// light module's measurements are not in it.
+    /// What the day's ZIP holds: its takes and splats and their photos and voice notes, as far as
+    /// this device has the files. The light module's measurements are not in it.
     pub(crate) fn day_contents(&self, day: Uuid) -> Result<Contents, ServiceError> {
         let sheet = self.sheet();
         sheet.day(day)?;
 
         let mut counts = Counts::default();
+        let mut lacking = 0_usize;
         let owners = sheet
             .takes_of(day)
             .map(|t| t.id)
             .chain(sheet.splats_of(day).map(|s| s.id));
         for owner in owners {
             for medium in sheet.media_of(owner) {
+                if self.store().media_path(&file_name(medium))?.is_none() {
+                    lacking += 1;
+                    continue;
+                }
                 match medium.kind {
                     MediaKind::Photo => counts.photos += 1,
                     MediaKind::Voice => counts.voices += 1,
@@ -133,9 +140,14 @@ impl Session {
         counts.takes = sheet.takes_of(day).count();
         counts.splats = sheet.splats_of(day).count();
 
+        let mut without = vec![self.text(NO_LIGHT_KEY).to_string()];
+        if lacking > 0 {
+            without.push(fill(self.text(LACKING_KEY), &[&lacking.to_string()]));
+        }
+
         Ok(Contents {
             has: self.count_line(&counts),
-            without: vec![self.text(NO_LIGHT_KEY).to_string()],
+            without,
         })
     }
 

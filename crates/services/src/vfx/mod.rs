@@ -29,6 +29,7 @@ pub use close::{CloseState, DayClose};
 pub use contents::Contents;
 pub(crate) use days::{day_tile, days_newest_first, size_of};
 pub use days::{DayTile, Size};
+pub use edit::Filled;
 pub use export::Export;
 pub use kinds::Group;
 pub use klappe::ShotChoice;

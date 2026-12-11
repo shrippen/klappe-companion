@@ -39,7 +39,7 @@ TestCase {
 
     function cleanup() {
         Vfx.followers = 0
-        Vfx.filledTakes = "[]"
+        Vfx.filledTakes = JSON.stringify({ takes: [] })
         Vfx.takenBack = []
         Vfx.takeViewJson = "null"
         Shell.templates = {}
@@ -61,9 +61,42 @@ TestCase {
         verify(bottomOf(pane.fillOffer) <= tabs.mapToItem(null, 0, 0).y, bottomOf(pane.fillOffer))
     }
 
+    // Review of #155: the offer comes as the field is left, while the keyboard still hides the
+    // tabs; they come back and lift the main buttons under it.
+    function test_the_fill_offer_stays_above_the_main_buttons_after_typing() {
+        Vfx.followers = 3
+        const pane = findChild(day, "takePane")
+        const bar = findChild(day, "mainBar")
+        day.typing = true
+        wait(200)
+        pane.offerFill("wb", "t1")
+        wait(300)
+
+        day.typing = false
+        wait(500)
+
+        verify(pane.fillOffer.shown)
+        const top = bar.mapToItem(null, 0, 0).y
+        verify(bottomOf(pane.fillOffer) <= top, bottomOf(pane.fillOffer) + " over " + top)
+    }
+
+    // Review of #155: it lay over the next page for up to 10 s.
+    function test_what_the_fill_did_goes_with_the_page() {
+        Vfx.followers = 3
+        Vfx.filledTakes = JSON.stringify({ takes: ["t2"], value: 25 })
+        const pane = findChild(day, "takePane")
+        pane.offerFill("wb", "t1")
+        pane.fillOffer.actionTriggered()
+        verify(pane.fillNote.shown)
+
+        win.pageStack.pop()
+
+        tryVerify(() => !pane.fillNote.shown, 1000)
+    }
+
     function test_a_fill_is_told_and_taken_back() {
         Vfx.followers = 3
-        Vfx.filledTakes = JSON.stringify(["t2", "t3", "t4"])
+        Vfx.filledTakes = JSON.stringify({ takes: ["t2", "t3", "t4"], value: 25 })
         Shell.templates = { "ui.take.filled": "In %1 Takes eingetragen" }
         const pane = findChild(day, "takePane")
         pane.offerFill("wb", "t1")
@@ -74,7 +107,7 @@ TestCase {
         verify(told && told.shown, "what the fill did")
         compare(told.text, "In 3 Takes eingetragen")
         told.actionTriggered()
-        compare(Vfx.takenBack, ["t1", "wb", JSON.stringify(["t2", "t3", "t4"])])
+        compare(Vfx.takenBack, ["wb", Vfx.filledTakes])
     }
 
     // Seen on the Pixel 4: the toasts slid through the page as it opened and got its width.

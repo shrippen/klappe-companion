@@ -2,9 +2,8 @@
 
 use core::pin::Pin;
 
-use companion_services::vfx::{media_kind, Saved};
+use companion_services::vfx::{media_kind, Filled, Saved};
 use cxx_qt_lib::QString;
-use uuid::Uuid;
 
 use crate::call::{uuid, Call, Outcome, Reports};
 use crate::vfx::qobject::Vfx;
@@ -186,22 +185,17 @@ impl Vfx {
         field: &QString,
     ) -> QString {
         let filled = self.change(|s| {
-            let takes = s.fill_followers(uuid(take_id)?, &field.to_string())?;
-            Ok(serde_json::to_string(&takes)?)
+            let filled = s.fill_followers(uuid(take_id)?, &field.to_string())?;
+            Ok(serde_json::to_string(&filled)?)
         });
 
         QString::from(&filled.unwrap_or_default())
     }
 
-    pub(super) fn unfill(
-        self: Pin<&mut Self>,
-        take_id: &QString,
-        field: &QString,
-        filled_json: &QString,
-    ) -> bool {
+    pub(super) fn unfill(self: Pin<&mut Self>, field: &QString, filled_json: &QString) -> bool {
         self.alter(|s| {
-            let filled: Vec<Uuid> = serde_json::from_str(&filled_json.to_string())?;
-            Ok(s.unfill(uuid(take_id)?, &field.to_string(), &filled)?)
+            let filled: Filled = serde_json::from_str(&filled_json.to_string())?;
+            Ok(s.unfill(&field.to_string(), &filled)?)
         })
     }
 

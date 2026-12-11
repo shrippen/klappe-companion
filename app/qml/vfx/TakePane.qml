@@ -85,12 +85,11 @@ Item {
     // The fill, then what it did with the way back (QA Q4-06).
     function fill() {
         const filled = Vfx.fillFollowers(fillToast.target, fillToast.field)
-        const count = (Data.parse(filled) ?? []).length
+        const count = (Data.parse(filled)?.takes ?? []).length
         if (count === 0) {
             return
         }
         filledToast.field = fillToast.field
-        filledToast.target = fillToast.target
         filledToast.filled = filled
         filledToast.text = Data.fill(Texts.t(count === 1 ? "ui.take.filled_one" : "ui.take.filled"), [count])
         filledToast.parent = fillToast.parent
@@ -98,10 +97,14 @@ Item {
     }
 
     // How far above the window's bottom a toast stands: over the main buttons and the tabs, so
-    // that a tap meant for those never meets it (QA Q4-06).
-    function toastLift(overlay) {
-        const bottom = overlay ? pane.mapToItem(overlay, 0, pane.height).y : 0
-        return overlay ? overlay.height - bottom + mainBar.height + KanteStyle.unit(8) : 0
+    // that a tap meant for those never meets it (QA Q4-06). The heights are given, so that a
+    // binding follows: the tabs come back once the keyboard goes.
+    function toastLift(overlay, paneHeight, barHeight) {
+        if (!overlay) {
+            return 0
+        }
+
+        return overlay.height - pane.mapToItem(overlay, 0, paneHeight).y + barHeight + KanteStyle.unit(8)
     }
 
     // A photo or a voice note (media.js) of the take shown, as by its button. The strip that shows
@@ -598,6 +601,7 @@ Item {
         BottomBar {
             id: mainBar
 
+            objectName: "mainBar"
             Layout.fillWidth: true
 
             KanteButton {
@@ -679,7 +683,7 @@ Item {
         target: pane.Window.window ? pane.Window.window.pageStack : null
         function onPageRemoved(page) {
             if (Data.within(pane, page)) {
-                fillToast.hide()
+                pane.hideToasts()
             }
         }
     }
@@ -695,29 +699,28 @@ Item {
 
         anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
         anchors.bottom: parent ? parent.bottom : undefined
+        anchors.bottomMargin: pane.toastLift(parent, pane.height, mainBar.height)
         width: parent ? Math.min(implicitWidth, parent.width - 2 * KanteStyle.unit(16)) : implicitWidth
         // As the undo toast: on set the hands are often busy.
         life: 10000
         actionText: Texts.t("ui.take.fill")
-        onShownChanged: if (shown) { anchors.bottomMargin = pane.toastLift(parent) }
         onActionTriggered: pane.fill()
     }
     readonly property KanteToast fillNote: KanteToast {
         id: filledToast
 
         property string field: ""
-        property string target: ""
-        // The takes filled, as `Vfx.fillFollowers` gave them.
+        // What was filled, as `Vfx.fillFollowers` gave them.
         property string filled: ""
 
         objectName: "filledToast"
         anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
         anchors.bottom: parent ? parent.bottom : undefined
+        anchors.bottomMargin: pane.toastLift(parent, pane.height, mainBar.height)
         width: parent ? Math.min(implicitWidth, parent.width - 2 * KanteStyle.unit(16)) : implicitWidth
         kind: KanteToast.Kind.Ok
         life: 10000
         actionText: Texts.t("ui.trash.undo")
-        onShownChanged: if (shown) { anchors.bottomMargin = pane.toastLift(parent) }
-        onActionTriggered: Vfx.unfill(filledToast.target, filledToast.field, filledToast.filled)
+        onActionTriggered: Vfx.unfill(filledToast.field, filledToast.filled)
     }
 }
