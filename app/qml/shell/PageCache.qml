@@ -203,10 +203,12 @@ QtObject {
             stack.pop(stack.currentItem)
         }
         // The kept page is on top already: a second tap before its page was drawn changes
-        // nothing; another entry (a project opened from a project's page) is shown in place.
+        // nothing; another entry (a project opened from a project's page) is shown in place,
+        // as if the page was closed and opened again.
         const top = cache.items[name]
         if (cache.inUse[name] && stack.currentItem === top) {
             if (Object.keys(props).some(key => top[key] !== props[key])) {
+                top.released?.()
                 cache.give(top, props)
             }
             return

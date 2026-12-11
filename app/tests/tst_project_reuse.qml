@@ -127,11 +127,14 @@ TestCase {
         const kept = win.pages.items["vfx/ProjectPage"]
         win.openProject("p2")
         tryCompare(win.pageStack, "depth", 2, 2000)
+        const offers = joinOffers(kept)
+        offers.note = "Zusammengelegt."
 
         win.openProject("p1")
 
         compare(win.pageStack.currentItem, kept)
         compare(kept.projectId, "p1")
         compare(kept.project.id, "p1")
+        compare(offers.note, "", "p2's join note is not shown on p1")
     }
 }
