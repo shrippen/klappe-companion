@@ -17,6 +17,12 @@ Connections {
             Vfx.keepPhoto(id, file, meta)
         }
     }
+    // Told on whatever page shows by now: it may be another take's.
+    function onPhotoLost(owner) {
+        if (Media.ownerId(owner) !== "") {
+            Vfx.failed("ui.error.photo_lost")
+        }
+    }
     function onVoiceTaken(file, owner) {
         const id = Media.ownerId(owner)
         if (id !== "") {

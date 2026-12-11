@@ -6,8 +6,7 @@
 // camera ends whatever it records. So the camera goes first, then the note begins; and the camera
 // goes only once the photo just taken is there.
 //
-//   photoAsked ─► close ─► noteAsked (waits) ─► photoKept ─► { stopCamera, beginNote }
-//                                           └─► photoLost ─► { stopCamera }
+//   photoAsked ─► close ─► noteAsked (waits) ─► photoDone ─► { stopCamera, beginNote }
 //
 // Only the order, no device: `Capture` does what the answers say.
 class CameraTurn
@@ -23,16 +22,10 @@ public:
     void started() { m_running = true; }
 
     void photoAsked() { m_photo = true; }
-    Act photoKept()
+    // It is there, or will not come any more.
+    Act photoDone()
     {
         m_photo = false;
-        return settle();
-    }
-    // It will not come any more. The failure is told, which ends the waiting note as well.
-    Act photoLost()
-    {
-        m_photo = false;
-        m_note = false;
         return settle();
     }
 
@@ -49,7 +42,6 @@ public:
         return !m_note;
     }
     void noteDropped() { m_note = false; }
-    bool noteWaits() const { return m_note; }
 
 private:
     Act settle()

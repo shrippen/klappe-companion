@@ -406,21 +406,70 @@ TestCase {
         settle(win)
     }
 
-    // Review of #157: a photo that never came (the phone locked right after the shutter) was lost
-    // without a word once its page was gone.
-    function test_a_lost_photo_is_told_where_it_was_asked() {
+    // Review of #157: a photo that never came (the phone locked right after the shutter) is told
+    // whatever page shows by now, and by name: "the camera reports an error" said nothing of it.
+    function test_a_lost_photo_is_told_on_every_page() {
         const win = mainWindow()
         settle(win)
-        const depth = win.pageStack.depth
-        const strip = createTemporaryObject(Qt.createComponent("../qml/vfx/MediaStrip.qml"), win.pageStack.currentItem, { owner: "t1", width: 420 })
-        strip.takePhoto()
-        tryCompare(win.pageStack, "depth", depth + 1, 2000)
+        const depth = openCamera(win)
+        const page = win.pageStack.currentItem
+        page.request = Capture.takePhoto()
+        page.busy = true
         win.pageStack.pop()
+        tryCompare(win.pageStack, "depth", depth, 2000)
 
-        Capture.failed("ui.error.camera_failed")
+        Capture.photoLost("vfx:t1")
 
-        compare(strip.note, Texts.t("ui.error.camera_failed"))
+        compare(win.failKey, "ui.error.photo_lost")
+        win.failKey = ""
         settle(win)
+    }
+
+    function test_after_a_lost_photo_the_shutter_is_back() {
+        const win = mainWindow()
+        settle(win)
+        openCamera(win)
+        const page = win.pageStack.currentItem
+        page.busy = true
+
+        Capture.photoLost("vfx:t1")
+
+        compare(page.busy, false)
+        settle(win)
+    }
+
+    // The note waited for that photo and begins now: leaving must still stop it.
+    function test_a_lost_photo_leaves_the_waiting_note() {
+        const strip = make({ voice: true })
+        Capture.starting = true
+        strip.startVoice()
+
+        Capture.photoLost("vfx:t1")
+
+        verify(strip.voiceAsked)
+        compare(strip.note, "")
+        Capture.starting = false
+    }
+
+    // Android's back hid the page at once and the one below came 1.3 s later (Pixel 4, the camera
+    // was closing): an empty screen. The page's own back button keeps it until then.
+    function test_the_systems_back_keeps_the_page_until_the_next_shows() {
+        const win = mainWindow()
+        settle(win)
+        // From the day, as on the phone: above the start page the change is at once.
+        win.pages.open("vfx/StartPage", { projectId: "p1", dayId: "d1" })
+        wait(800)
+        win.pages.open("vfx/CameraPage", { owner: "t1", ownerName: "" })
+        wait(800)
+        const page = win.pageStack.currentItem
+        compare(page.objectName, "cameraPage")
+
+        win.pageStack.goBack()
+        wait(60)
+
+        verify(page.visible)
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        wait(800)
     }
 
     // Review of #157: two clicks before the page came made a second camera page, thrown away after.

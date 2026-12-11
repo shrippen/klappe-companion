@@ -124,7 +124,7 @@ Capture::Capture(QObject *parent)
 {
     m_photoWait.setInterval(kPhotoWaitMs);
     m_photoWait.setSingleShot(true);
-    connect(&m_photoWait, &QTimer::timeout, this, &Capture::photoLost);
+    connect(&m_photoWait, &QTimer::timeout, this, [this] { losePhoto(m_photoRequest); });
     m_clock.setInterval(kSecond);
     connect(&m_clock, &QTimer::timeout, this, [this] {
         ++m_seconds;
@@ -263,10 +263,18 @@ void Capture::startCamera()
         connect(m_camera.get(), &QCamera::activeChanged, this, [this] {
             m_ready = m_camera->isActive();
             Q_EMIT cameraReadyChanged();
+            // Closed while the app was away: Qt starts the camera again as it comes back.
+            if (m_ready && !m_wanted) {
+                QTimer::singleShot(0, this, [this] {
+                    if (!m_wanted) {
+                        m_camera->stop();
+                    }
+                });
+            }
         });
         connect(m_image.get(), &QImageCapture::errorOccurred, this, [this](int id) {
+            losePhoto(id);
             m_captureOwners.remove(id);
-            photoLost();
         });
         connect(m_image.get(), &QImageCapture::imageSaved, this,
                 [this](int id, const QString &path) {
@@ -278,7 +286,7 @@ void Capture::startCamera()
                     Q_EMIT photoTaken(QFileInfo(path).fileName(),
                                       QString::fromUtf8(QJsonDocument(meta).toJson(QJsonDocument::Compact)),
                                       m_captureOwners.take(id), id);
-                    follow(m_turn.photoKept());
+                    follow(m_turn.photoDone());
                 });
     }
     m_meta = deviceMeta();
@@ -304,14 +312,12 @@ void Capture::follow(CameraTurn::Act act)
     }
 }
 
-void Capture::photoLost()
+// Its owner stays noted: a photo that comes after all is still kept for the right take.
+void Capture::losePhoto(int request)
 {
     m_photoWait.stop();
-    if (m_turn.noteWaits()) {
-        m_voiceWanted = false;
-    }
-    cameraFailed(kKeyCameraFailed);
-    follow(m_turn.photoLost());
+    Q_EMIT photoLost(m_captureOwners.value(request));
+    follow(m_turn.photoDone());
 }
 
 int Capture::takePhoto()
@@ -324,6 +330,7 @@ int Capture::takePhoto()
     m_photoWait.start();
     const int id = m_image->captureToFile(outboxFolder() + QLatin1Char('/') + name);
     m_captureOwners.insert(id, m_photoOwner);
+    m_photoRequest = id;
     return id;
 }
 

@@ -48,6 +48,12 @@ ShellPage {
         page.request = -1
         page.file = ""
     }
+    // The system's back as the page's own: else Kirigami hides the page at once and shows nothing
+    // until the one below has come.
+    onBackRequested: event => {
+        event.accepted = true
+        page.leave()
+    }
     Component.onDestruction: Capture.closeCamera()
 
     // Stopping the camera holds the app for 0.7 s (Pixel 4), so only once the page is out of
@@ -91,6 +97,7 @@ ShellPage {
             }
         }
         function onFailed(key) { page.busy = false }
+        function onPhotoLost(owner) { page.busy = false }
     }
 
     Item {
