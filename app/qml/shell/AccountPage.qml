@@ -17,19 +17,15 @@ import "data.js" as Data
 //   Shell.checkAccount / Shell.syncKlappe(password, Platform.certificates()) ◄────────┘
 //   ◄─ Shell.accountChecked(key) / Shell.klappeSynced({key, report})
 //
-// Nextcloud's browser login: this page saves address and user from the grant; the app
-// password comes once, goes to the keystore, and is then checked like a typed one.
+// Nextcloud's browser login: its card (`NextcloudLogin`) takes the grant and saves address and
+// user; the app password comes here once, goes to the keystore, and is then checked like a
+// typed one.
 //
-//   Shell.startNextcloudLogin(server, Platform.certificates())
-//   ◄─ Shell.nextcloudLoginPage(url) ─► openLink(url)         (https:// only)
-//   ◄─ Shell.nextcloudLoginGranted(url, user, password) ─► Shell.setAccount ─► reload
-//      ─► Platform.writeSecret ─► check
-//   ◄─ Shell.nextcloudLoginFailed(key)           Shell.cancelNextcloudLogin() ends the wait
+//   NextcloudLogin.accepted(password) ─► reload ─► Platform.writeSecret ─► check
 ShellPage {
     id: page
 
     property var view: ({ url: "", user: "", secret_key: "", certificates: "roots", debug: false, offers: [] })
-    property var klappe: ({ folder: "", shots: 0 })
     // The keystore reads of this page: the password for a check or sync, and the one of the
     // account that is taken over.
     Secret {
@@ -41,7 +37,7 @@ ShellPage {
             if (key !== (Data.parse(Shell.accountView()) ?? page.view).secret_key) {
                 // Nothing runs for the dropped read: the answer it waited for does not come.
                 page.result = page.result === "checking" ? "" : page.result
-                page.synced = page.synced === "syncing" ? "" : page.synced
+                klappeSync.drop()
                 return
             }
             page.connectWith(password)
@@ -76,34 +72,15 @@ ShellPage {
     // The keystore was asked for or given the password, and has not answered yet. The folder
     // picker on top asks for the same entry; its answer is not this page's.
     property bool waiting: false
-    // The answer of the last sync: "" none yet, "syncing", "ok", or the key of a failure.
-    property string synced: ""
-    // What the last sync found: {devices, refused, klappe, upload}; null before.
-    property var report: null
     // One at a time: a second start would answer the first one's password. A sync started on
     // an earlier page still runs in the bridge (`Shell.syncing`), which refuses a second one.
-    readonly property bool busy: page.result === "checking" || page.synced === "syncing"
-        || Shell.syncing || page.waiting || page.nextcloud === "waiting"
-    // The state of the Nextcloud login: "" none, "waiting" for the browser, "ok" granted, or
-    // the key of a failure.
-    property string nextcloud: ""
-    // The page the person confirms the access on.
-    property string nextcloudLink: ""
-    // Opens the link in the browser; the tests replace it.
-    property var openLink: url => Qt.openUrlExternally(url)
+    readonly property bool busy: page.result === "checking" || klappeSync.running
+        || Shell.syncing || page.waiting || nextcloudLogin.waiting
 
     title: Texts.t("ui.account")
 
     // The answer stands at its button, in sight (QA Q4-09).
     onResultChanged: if (page.result !== "") { page.show(resultLabel) }
-    onSyncedChanged: if (page.synced !== "") { page.show(syncLabel) }
-
-    // A login nobody waits for any more must not save an account.
-    Component.onDestruction: {
-        if (page.nextcloud === "waiting") {
-            Shell.cancelNextcloudLogin()
-        }
-    }
 
     onReload: {
         const last = page.view
@@ -113,12 +90,7 @@ ShellPage {
         if (page.view.url !== last.url || page.view.user !== last.user) {
             page.fillAccount()
         }
-        // A typed folder stays until the link changes: saving the account reloads the page.
-        const before = page.klappe.folder
-        page.klappe = Data.parse(Shell.klappeView()) ?? page.klappe
-        if (page.klappe.folder !== before || folder.text === "") {
-            folder.text = page.klappe.folder
-        }
+        klappeSync.reload()
     }
 
     // The saved account into the fields; what was typed goes.
@@ -136,7 +108,16 @@ ShellPage {
 
     // The folder is saved as the open project's link before the sync starts.
     function sync() {
-        page.withPassword("sync", folder.text)
+        page.withPassword("sync", klappeSync.folderText())
+    }
+
+    // The answer of a check, or of a sync, which its card keeps.
+    function answer(action, key) {
+        if (action === "sync") {
+            klappeSync.fail(key)
+            return
+        }
+        page.result = key
     }
 
     function withPassword(action, link) {
@@ -144,12 +125,11 @@ ShellPage {
             return
         }
         const typed = password.text
-        const answer = action === "sync" ? "synced" : "result"
         if (action === "sync") {
-            page.report = null
+            klappeSync.forget()
         }
         if (!Shell.setAccount(address.text, user.text)) {
-            page[answer] = Shell.error
+            page.answer(action, Shell.error)
             return
         }
         // Read again here: the entry belongs to the address and user just saved. Another
@@ -160,12 +140,14 @@ ShellPage {
         }
         page.secretKey = key
         if (link !== "" && !Shell.linkKlappe(link)) {
-            page[answer] = Shell.error
+            page.answer(action, Shell.error)
             return
         }
         page.action = action
-        if (action !== "pick") {
-            page[answer] = action === "check" ? "checking" : "syncing"
+        if (action === "sync") {
+            klappeSync.begin()
+        } else if (action === "check") {
+            page.result = "checking"
         }
         password.text = ""
         if (typed !== "") {
@@ -226,8 +208,7 @@ ShellPage {
             return
         }
         page.result = ""
-        page.synced = ""
-        page.report = null
+        klappeSync.clear()
         page.deleting = key
         Platform.deleteSecret(key)
     }
@@ -240,7 +221,7 @@ ShellPage {
     function openFolders() {
         page.push("FolderPage", {
             secretKey: page.secretKey,
-            choose: path => { folder.text = path }
+            choose: path => klappeSync.choose(path)
         })
     }
 
@@ -256,31 +237,9 @@ ShellPage {
         Shell.checkAccount(secret, Platform.certificates())
     }
 
-    function startNextcloud() {
-        if (page.busy || nextcloudServer.text.trim() === "") {
-            return
-        }
-        page.nextcloud = "waiting"
-        page.nextcloudLink = ""
-        Shell.startNextcloudLogin(nextcloudServer.text.trim(), Platform.certificates())
-    }
-
-    function cancelNextcloud() {
-        Shell.cancelNextcloudLogin()
-        page.nextcloud = ""
-        page.nextcloudLink = ""
-    }
-
-    // This page takes the grant: it saves address and user, the password goes to the keystore
-    // and is checked once, as a typed one.
-    function takeNextcloud(url, user, secret) {
-        if (!Shell.setAccount(url, user)) {
-            page.nextcloud = Shell.error
-            page.nextcloudLink = ""
-            return
-        }
-        page.nextcloud = "ok"
-        page.nextcloudLink = ""
+    // The login has saved address and user: the password goes to the keystore and is checked
+    // once, as a typed one.
+    function takeNextcloud(secret) {
         page.reload()
         // Also for the account of before: a password typed earlier must not follow the new one.
         page.fillAccount()
@@ -294,42 +253,7 @@ ShellPage {
 
     // A keystore failure ends what waited for the password.
     function keystoreFailed(key) {
-        if (page.action === "sync") {
-            page.synced = key
-            return
-        }
-        page.result = key
-    }
-
-    // How the result reads: running, good, up but with a warning (`partly`, as the session
-    // decided), or failed.
-    function syncTone() {
-        if (page.synced === "syncing" || Shell.syncing) {
-            return "busy"
-        }
-        if (page.synced !== "ok") {
-            return "failed"
-        }
-        return page.report && page.report.partly ? "partly" : "ok"
-    }
-
-    // The failure, if any, then what the sync read: "Abgeglichen. Daten anderer Geräte: 2."
-    // and what was left alone. A failed upload still read and saved the others' data.
-    function syncText() {
-        if (page.synced === "syncing" || Shell.syncing) {
-            return Texts.t("ui.klappe.syncing")
-        }
-        let lines = page.synced === "ok" ? [] : [Texts.t(page.synced)]
-        if (page.report) {
-            lines.push(Data.fill(Texts.t("ui.klappe.synced"), [page.report.devices]))
-            if (page.report.klappe !== "") {
-                lines.push(Texts.t(page.report.klappe))
-            }
-            if (page.report.refused.length > 0) {
-                lines.push(Data.fill(Texts.t("ui.klappe.refused"), [page.report.refused.join(", ")]))
-            }
-        }
-        return lines.join("\n")
+        page.answer(page.action, key)
     }
 
     Connections {
@@ -364,39 +288,8 @@ ShellPage {
     Connections {
         target: Shell
 
-        function onNextcloudLoginPage(url) {
-            if (page.nextcloud !== "waiting") {
-                return
-            }
-            page.nextcloudLink = url
-            if (url.startsWith("https://")) {
-                page.openLink(url)
-            }
-        }
-
-        function onNextcloudLoginGranted(url, user, secret) {
-            if (page.nextcloud === "waiting") {
-                page.takeNextcloud(url, user, secret)
-            }
-        }
-
-        function onNextcloudLoginFailed(key) {
-            if (page.nextcloud !== "waiting") {
-                return
-            }
-            page.nextcloud = key
-            page.nextcloudLink = ""
-        }
-
         function onAccountChecked(key) {
             page.result = key === "" ? "ok" : key
-        }
-
-        function onKlappeSynced(answer) {
-            const parsed = Data.parse(answer) ?? { key: "ui.error.server", report: null }
-            page.report = parsed.report
-            page.synced = parsed.key === "" ? "ok" : parsed.key
-            page.klappe = Data.parse(Shell.klappeView()) ?? page.klappe
         }
     }
 
@@ -436,87 +329,12 @@ ShellPage {
             }
         }
 
-        SectionCard {
-            title: Texts.t("ui.account.nextcloud")
+        NextcloudLogin {
+            id: nextcloudLogin
 
-            QQC2.Label {
-                Layout.fillWidth: true
-                text: Texts.t("ui.account.nextcloud_hint")
-                color: KanteStyle.mutedTextColor
-                wrapMode: Text.Wrap
-            }
-            QQC2.Label {
-                text: Texts.t("ui.account.nextcloud_server")
-                color: KanteStyle.mutedTextColor
-                font: KanteStyle.labelFont()
-            }
-            KanteTextField {
-                id: nextcloudServer
-
-                objectName: "nextcloudServer"
-                Layout.fillWidth: true
-                enabled: page.nextcloud !== "waiting"
-                inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase
-                placeholderText: Texts.t("ui.account.nextcloud_server_hint")
-            }
-            KanteButton {
-                visible: page.nextcloud !== "waiting"
-                Layout.fillWidth: true
-                size: KanteButton.Size.Large
-                emphasis: KanteButton.Emphasis.Primary
-                enabled: !page.busy && nextcloudServer.text.trim() !== ""
-                text: Texts.t("ui.account.nextcloud_start")
-                onClicked: page.startNextcloud()
-            }
-            QQC2.Label {
-                visible: page.nextcloud === "waiting"
-                Layout.fillWidth: true
-                text: Texts.t("ui.account.nextcloud_wait")
-                color: KanteStyle.mutedTextColor
-                wrapMode: Text.Wrap
-            }
-            QQC2.Label {
-                visible: page.nextcloud === "waiting" && page.nextcloudLink !== ""
-                Layout.fillWidth: true
-                text: Texts.t("ui.account.nextcloud_link")
-                color: KanteStyle.mutedTextColor
-                wrapMode: Text.Wrap
-            }
-            KanteTextField {
-                id: nextcloudLink
-
-                objectName: "nextcloudLink"
-                visible: page.nextcloud === "waiting" && page.nextcloudLink !== ""
-                Layout.fillWidth: true
-                readOnly: true
-                text: page.nextcloudLink
-            }
-            KanteButton {
-                visible: nextcloudLink.visible
-                Layout.fillWidth: true
-                size: KanteButton.Size.Large
-                text: Texts.t("ui.account.nextcloud_copy")
-                onClicked: {
-                    nextcloudLink.selectAll()
-                    nextcloudLink.copy()
-                }
-            }
-            KanteButton {
-                visible: page.nextcloud === "waiting"
-                Layout.fillWidth: true
-                size: KanteButton.Size.Large
-                text: Texts.t("ui.account.nextcloud_cancel")
-                onClicked: page.cancelNextcloud()
-            }
-            QQC2.Label {
-                visible: page.nextcloud !== "" && page.nextcloud !== "waiting"
-                Layout.fillWidth: true
-                text: page.nextcloud === "ok" ? Texts.t("ui.account.nextcloud_done")
-                    : Texts.t(page.nextcloud)
-                color: page.nextcloud === "ok" ? KanteStyle.positiveTextColor
-                    : KanteStyle.negativeTextColor
-                wrapMode: Text.Wrap
-            }
+            objectName: "nextcloudLogin"
+            blocked: page.busy
+            onAccepted: password => page.takeNextcloud(password)
         }
 
         SectionCard {
@@ -612,63 +430,15 @@ ShellPage {
             }
         }
 
-        SectionCard {
-            title: Texts.t("ui.klappe")
+        KlappeSync {
+            id: klappeSync
 
-            QQC2.Label {
-                Layout.fillWidth: true
-                text: Texts.t("ui.klappe.hint")
-                color: KanteStyle.mutedTextColor
-                wrapMode: Text.Wrap
-            }
-            QQC2.Label {
-                text: Texts.t("ui.klappe.folder")
-                color: KanteStyle.mutedTextColor
-                font: KanteStyle.labelFont()
-            }
-            KanteTextField {
-                id: folder
-
-                Layout.fillWidth: true
-                inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
-                placeholderText: Texts.t("ui.klappe.folder_hint")
-            }
-            QQC2.Label {
-                visible: page.klappe.folder !== ""
-                Layout.fillWidth: true
-                text: Data.fill(Texts.t("ui.klappe.shots"), [page.klappe.shots])
-                color: KanteStyle.mutedTextColor
-                wrapMode: Text.Wrap
-            }
-            KanteButton {
-                Layout.fillWidth: true
-                size: KanteButton.Size.Large
-                enabled: !page.busy && page.view.url !== ""
-                text: Texts.t("ui.klappe.pick")
-                onClicked: page.pick()
-            }
-            KanteButton {
-                Layout.fillWidth: true
-                size: KanteButton.Size.Large
-                emphasis: KanteButton.Emphasis.Primary
-                enabled: !page.busy && folder.text.trim() !== ""
-                text: Texts.t("ui.klappe.sync")
-                onClicked: page.sync()
-            }
-            QQC2.Label {
-                id: syncLabel
-
-                visible: page.synced !== "" || Shell.syncing
-                Layout.fillWidth: true
-                text: page.syncText()
-                color: ({
-                    busy: KanteStyle.mutedTextColor,
-                    ok: KanteStyle.positiveTextColor,
-                    partly: KanteStyle.neutralTextColor,
-                    failed: KanteStyle.negativeTextColor
-                })[page.syncTone()]
-                wrapMode: Text.Wrap
-            }
+            objectName: "klappeSync"
+            blocked: page.busy
+            canPick: page.view.url !== ""
+            onSyncRequested: page.sync()
+            onPickRequested: page.pick()
+            onAnswered: label => page.show(label)
         }
     }
 }
