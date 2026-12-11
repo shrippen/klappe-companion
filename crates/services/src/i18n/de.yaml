@@ -149,7 +149,7 @@ ui.folder.no_project: "Hier liegt kein Klappe-Projekt. Öffne den Ordner, in dem
 ui.folder.pick_hint: "Tippe auf ein Projekt, um es zu wählen."
 ui.folder.pick_here: "Dieses Projekt wählen"
 ui.folder.is_project: "Dieser Ordner ist ein Klappe-Projekt."
-ui.folder.root_project: "Die Adresse des Kontos führt schon in das Klappe-Projekt. Lass dort den letzten Ordner weg, dann lässt es sich hier wählen."
+ui.folder.root_project: "Die WebDAV-Adresse des Kontos führt schon in das Klappe-Projekt. Nimm beim Konto den letzten Ordner aus der Adresse, dann lässt es sich hier wählen."
 ui.folder.here: "Ordner: %1"
 ui.about.text: "Die VFX-Klappe für den Dreh: je Take die Klappe und wenige Werte, ohne Netz. Der Export geht an Klecks."
 ui.back: "Zurück"
