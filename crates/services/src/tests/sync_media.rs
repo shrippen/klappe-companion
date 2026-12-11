@@ -275,12 +275,14 @@ fn file_of_another_device_comes_down_once_it_is_there() {
     let early = put_of(&mut session, vec![file.clone()]).finished(&server);
 
     assert_eq!(report(&early), (0, 1), "404 means later");
+    assert_eq!(early.media_came, 0);
     assert!(session.store().media_path(&name).unwrap().is_none());
 
     server.files.borrow_mut().insert(path, PHOTO.to_vec());
     let late = put_of(&mut session, vec![file]).finished(&server);
 
     assert_eq!(report(&late), (0, 0));
+    assert_eq!(late.media_came, 1, "the pages must read again");
     let kept = session.store().read_media(&name).unwrap();
     assert_eq!(kept, Some(PHOTO.to_vec()));
 }
