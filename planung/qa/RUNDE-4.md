@@ -2,8 +2,9 @@
 
 Drei Personas nacheinander auf einem echten Telefon (Pixel 4, auf Wunsch des Eigentümers), in der
 getrennten App „Companion Messung“ mit demselben Stand. Die echte App und ihre Daten blieben
-unberührt: Das Bedienwerkzeug sah und tippte nur, solange die Test-App vorn war. Vor der Kamera lag
-grünes Papier. Die Testpersonen liefen als eigene Sitzungen außerhalb des Repos.
+unberührt: Das Bedienwerkzeug sah und tippte nur, solange die Test-App vorn war, bis auf einen Tipp
+(„Vorfälle“). Vor der Kamera lag grünes Papier. Die Testpersonen liefen als eigene Sitzungen
+außerhalb des Repos.
 
 ## Kurz
 
@@ -21,7 +22,8 @@ finden und zu deuten ist.
 5. Q4-05 (mittel) Verglichen wird mit einer alten Graukarte, ohne es beim Messen zu sagen.
 6. Q4-06 (mittel) Die Frage „Auch in die folgenden Takes eintragen?“ liegt über den Reitern.
 7. Q4-07 (mittel) Das Bildfeld hängt an: aus 12 und „14“ wird 1214.
-8. Q4-08 (mittel) Weder Export noch Sicherung sagen, was darin fehlt (Fotos, Lichtmessungen).
+8. Q4-08 (mittel) Der Sicherung fehlen Fotos und Lichtmessungen, der ZIP die Lichtmessungen; keine
+   von beiden sagt es.
 9. Q4-09 (mittel) Die Tastatur verdeckt das Feld, in das man schreibt.
 10. Q4-10 (mittel) „Offene Punkte ✓ erledigt“, darunter „Offen: 6“.
 
@@ -47,6 +49,7 @@ finden und zu deuten ist.
 | A14 Tag abschließen | P3 | erreicht |
 | A11 Sicherung | P3 | erreicht (bis zum Teilen-Fenster) |
 | Steckt die Wandmessung in der Weitergabe? | P3 | nicht gefunden: sie steckt nicht darin, und nichts sagt es (Q4-08) |
+| Würde ich dem Programm meine Daten anvertrauen? | P3 | nur teilweise: Eingabe überstand den Neustart, Papierkorb offen (Abbruch, „Vorfälle“) |
 
 ## Funde
 
@@ -58,7 +61,7 @@ finden und zu deuten ist.
 | Wo | P1, Foto zum Take (p1, shot-028 bis -035) |
 | Getan / Gesehen / Erwartet | Dreimal FOTO im Take getippt: zweimal fragte Android nach dem Standort, dann stand wieder der Take da, ohne Kamera und ohne Meldung. Erwartet: die Kamera (LF-79). |
 | Nachgeprüft | ja, 16 von 16 Versuchen nach einem Neustart über „TAKE“ |
-| Einordnung | Die Seite wird nicht geöffnet, weil der Knopf den Seitenstapel nicht findet (`PageCache.qml:188`, seit `fbb29c0` vom 10.12.). Die Kamera läuft dabei schon und bleibt an. Über FOTO auf der Startseite geht es. |
+| Einordnung | Die Seite wird nicht geöffnet, weil der Knopf den Seitenstapel nicht findet (`PageCache.qml:188` meldet es). Vermutlich seit die Tagesseite vorab gebaut wird (`6ecac2d`, 08.12.); am Gerät nicht geprüft. Die Kamera läuft dabei schon und bleibt an. Über FOTO auf der Startseite geht es. |
 | Status | offen |
 
 ### Q4-02 Nach einem Foto stürzt die App manchmal ab
@@ -135,7 +138,7 @@ finden und zu deuten ist.
 | Wo | P3 (p3, shot-005, -009, -016 bis -018) |
 | Getan / Gesehen / Erwartet | Piet fand keine Angabe, was in ZIP und Sicherung steckt. Zwei ZIPs hießen `Nachtfalter_DT01.zip` und `Nachtfalter_DT01-2.zip`. „Sicherung importieren“ sagt vorher nicht, ob sie ersetzt oder ergänzt. |
 | Nachgeprüft | ja |
-| Einordnung | Nach `ARCHITECTURE.md` enthält die Sicherung keine Fotos und Sprachnotizen, und Lichtmessungen stecken weder in ihr noch in der ZIP. Dass der Import alles ersetzt, fragt die App erst nach der Dateiwahl. |
+| Einordnung | Nach `ARCHITECTURE.md` enthält die Sicherung keine Fotos und Sprachnotizen, und Lichtmessungen stecken weder in ihr noch in der ZIP. Der Import bietet „Zusammenführen“ und „Ersetzen“ mit Erklärung an, aber erst nach der Dateiwahl. |
 | Status | offen |
 
 ### Q4-09 Tastatur verdeckt das Feld, Meldung außer Sicht
@@ -234,6 +237,6 @@ finden und zu deuten ist.
 - Ein Tipp auf ein Foto öffnete die Fotos-App des Telefons. Die Sperre machte davon kein Bild; die
   erste Sitzung von P1 endete dort, der Rest lief in einer zweiten.
 - Während P3 blendete Android die Vorschau der Zwischenablage ein. Ein Tipp traf sie und öffnete
-  deren Textfenster. Niemand sah den Inhalt; das Fenster wurde mit „Zurück“ geschlossen, das
-  Werkzeug wartet solche Einblendungen jetzt ab.
+  deren Textfenster; die Sitzung von P3 endete dort. Niemand sah den Inhalt; das Fenster wurde mit
+  „Zurück“ geschlossen, das Werkzeug wartet solche Einblendungen jetzt ab.
 - In der Test-App liegen jetzt „Nachtfalter“ mit Testwerten, Testfotos und erfundenen Zugangsdaten.
