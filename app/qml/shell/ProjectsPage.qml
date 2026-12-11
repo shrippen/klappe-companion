@@ -40,7 +40,7 @@ Kirigami.Page {
         const opened = Shell.openDay(projectId, dayId)
         home.Window.window.timing?.lap(what, "bridge")
         if (opened) {
-            home.Window.window.pages.open(home, home.module.dayPage, { dayId: dayId, projectId: projectId, wish: wish ?? "" })
+            home.Window.window.pages.open(home.module.dayPage, { dayId: dayId, projectId: projectId, wish: wish ?? "" })
             return
         }
         home.Window.window.timing?.cancel(what)
@@ -56,7 +56,7 @@ Kirigami.Page {
         const opened = Shell.openProject(projectId)
         home.Window.window.timing?.lap(what, "bridge")
         if (opened) {
-            home.Window.window.pages.open(home, home.module.projectPage, { projectId: projectId })
+            home.Window.window.pages.open(home.module.projectPage, { projectId: projectId })
             return
         }
         home.Window.window.timing?.cancel(what)

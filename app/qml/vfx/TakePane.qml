@@ -539,6 +539,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.topMargin: KanteStyle.unit(4)
                     owner: pane.takeId
+                    ownerName: pane.view?.slate.label ?? ""
                     media: pane.view ? pane.view.media : []
                     voice: true
                 }

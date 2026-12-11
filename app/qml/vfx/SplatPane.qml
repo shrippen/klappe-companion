@@ -204,6 +204,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.topMargin: KanteStyle.unit(4)
                     owner: pane.splatId
+                    ownerName: pane.view?.label ?? ""
                     media: pane.view ? pane.view.media : []
                 }
             }

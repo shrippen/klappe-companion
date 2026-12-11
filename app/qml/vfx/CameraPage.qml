@@ -18,6 +18,7 @@ ShellPage {
 
     // The take or splat the photo belongs to.
     property string owner: ""
+    property string ownerName: ""
     // The shutter was pressed and the photo is being made ready (on a thread); no second one meanwhile.
     property bool busy: false
     // The capture this page asked for, and its file once the platform has written it: only its
@@ -28,7 +29,7 @@ ShellPage {
 
     folder: "vfx/"
     padding: 0
-    title: Texts.t("ui.capture.title")
+    title: page.ownerName !== "" ? Texts.t("ui.media.photo") + " · " + page.ownerName : Texts.t("ui.capture.title")
 
     Connections {
         target: page.Kirigami.PageStack.pageStack

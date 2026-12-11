@@ -115,7 +115,7 @@ Kirigami.ApplicationWindow {
     // On top of the current page, so back returns to where the person came from.
     function showPage(name, props) {
         drawer.close()
-        root.pages.open(root.pageStack.lastItem, name, props)
+        root.pages.open(name, props)
     }
 
     // Hands PageCache the pages every module keeps ready.
@@ -133,7 +133,7 @@ Kirigami.ApplicationWindow {
         drawer.close()
         if (entry.homePage) {
             root.pageStack.pop(root.pageStack.get(0))
-            root.pages.open(root.pageStack.get(0), entry.homePage, {})
+            root.pages.open(entry.homePage, {})
             return
         }
         root.pageStack.pop(root.pageStack.get(0))
@@ -175,7 +175,7 @@ Kirigami.ApplicationWindow {
         }
     }
     // The heavy pages, made once in the idle time after the start (NF-08).
-    readonly property PageCache pages: PageCache { pool: pool; timing: root.timing }
+    readonly property PageCache pages: PageCache { pool: pool; timing: root.timing; stack: root.pageStack }
     // NF-08: what a tap costs, in the log (Timing.qml); the start from main.cpp's first line.
     property real startEpochMs: Date.now()
     readonly property Timing timing: Timing { window: root }

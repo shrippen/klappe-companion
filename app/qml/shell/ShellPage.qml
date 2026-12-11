@@ -66,7 +66,7 @@ Kirigami.ScrollablePage {
     // Another page above this one: a kept one if there is (PageCache), else made from its file.
     function push(name, props) {
         const path = name.includes("/") ? name : page.folder + name
-        page.Window.window.pages.open(page, path, props)
+        page.Window.window.pages.open(path, props)
     }
 
     // A kept page is shown again: its data is read again, from the top. A subclass resets its

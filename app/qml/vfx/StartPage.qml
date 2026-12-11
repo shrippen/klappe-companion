@@ -194,7 +194,7 @@ Kirigami.Page {
     }
 
     function openDay() {
-        start.Window.window.pages.open(start, "vfx/DayPage", { start: start })
+        start.Window.window.pages.open("vfx/DayPage", { start: start })
     }
 
     title: day ? day.name : Texts.t("ui.vfx.title")
@@ -265,7 +265,7 @@ Kirigami.Page {
             KanteMenuItem {
                 text: Texts.t("ui.take.all")
                 visible: start.tab === 0 && start.shownTake !== ""
-                onTriggered: start.Window.window.pages.open(start, "vfx/TakeListPage", { start: start })
+                onTriggered: start.Window.window.pages.open("vfx/TakeListPage", { start: start })
             }
             KanteMenuItem {
                 text: Texts.t("ui.take.delete")

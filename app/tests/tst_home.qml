@@ -270,6 +270,36 @@ TestCase {
         compare(win.pageStack.depth, 2)
     }
 
+    // QA Q4-01: the strip of a day page made ahead in the pool had no page stack.
+    function test_the_photo_button_of_the_kept_day_opens_the_camera() {
+        dayWith(takes)
+        longTake()
+        start(resume(0))
+        mouseClick(button("ui.home.take"))
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        wait(700)
+
+        findChild(win.pageStack.currentItem, "mediaStrip").takePhoto()
+
+        tryCompare(win.pageStack, "depth", 3, 2000, "the camera page")
+        compare(win.pageStack.lastItem.objectName, "cameraPage")
+        compare(win.pageStack.lastItem.title, Texts.t("ui.media.photo") + " · 12/1 T2", "what the photo is for")
+    }
+
+    function test_back_from_the_kept_day_ends_its_note() {
+        dayWith(takes)
+        start(resume(0))
+        mouseClick(button("ui.home.take"))
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        wait(700)
+        findChild(win.pageStack.currentItem, "mediaStrip").startVoice()
+        tryVerify(() => Capture.recording, 2000)
+
+        win.pageStack.pop()
+
+        tryVerify(() => !Capture.recording, 2000, "nothing records unseen")
+    }
+
     function test_photo_again_after_the_systems_back_has_its_camera() {
         dayWith(takes)
         start(resume(0))
