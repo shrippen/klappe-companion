@@ -102,17 +102,16 @@ ShellPage {
                     value: page.deviceName
                     restoreMode: Binding.RestoreNone
                 }
-                onTextEdited: nameTimer.restart()
+                onTextEdited: typing.typed()
                 onEditingFinished: {
-                    nameTimer.stop()
+                    typing.settle()
                     Shell.setDeviceName(text)
                 }
                 // NF-02: saved 0.5 s after the last key, like the cells of the module.
-                Timer {
-                    id: nameTimer
+                SaveWhileTyping {
+                    id: typing
 
-                    interval: Data.SAVE_DELAY_MS
-                    onTriggered: Shell.setDeviceName(nameField.text)
+                    onDue: Shell.setDeviceName(nameField.text)
                 }
             }
         }
