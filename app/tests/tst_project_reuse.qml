@@ -119,4 +119,22 @@ TestCase {
         compare(kept.visible, true)
         compare(kept.project.id, "p2")
     }
+
+    // A rename onto the name of p1, taken on the open page of p2: the page shows p1. The kept page
+    // is already on top, so it was left on p2 and a new day went into p1.
+    function test_opening_another_project_from_its_page_shows_it() {
+        start([project("p1"), project("p2")])
+        const kept = win.pages.items["vfx/ProjectPage"]
+        win.openProject("p2")
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        const offers = joinOffers(kept)
+        offers.note = "Zusammengelegt."
+
+        win.openProject("p1")
+
+        compare(win.pageStack.currentItem, kept)
+        compare(kept.projectId, "p1")
+        compare(kept.project.id, "p1")
+        compare(offers.note, "", "p2's join note is not shown on p1")
+    }
 }
