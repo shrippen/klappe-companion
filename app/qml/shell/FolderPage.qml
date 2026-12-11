@@ -152,14 +152,19 @@ ShellPage {
             color: KanteStyle.mutedTextColor
             wrapMode: Text.Wrap
         }
-        // The root cannot be linked: a link names a folder.
-        KanteButton {
-            visible: page.state_ === "ok" && page.here && page.path !== ""
+        // The root cannot be linked: a link names a folder. Made only when shown, so the page's
+        // first push stays small (tst_page_budget).
+        Loader {
+            active: page.state_ === "ok" && page.here && page.path !== ""
+            visible: active
             Layout.fillWidth: true
-            size: KanteButton.Size.Large
-            emphasis: KanteButton.Emphasis.Primary
-            text: Texts.t("ui.folder.pick_here")
-            onClicked: page.pick(page.path)
+
+            sourceComponent: KanteButton {
+                size: KanteButton.Size.Large
+                emphasis: KanteButton.Emphasis.Primary
+                text: Texts.t("ui.folder.pick_here")
+                onClicked: page.pick(page.path)
+            }
         }
         Repeater {
             model: page.folders
