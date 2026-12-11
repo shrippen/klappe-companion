@@ -148,10 +148,6 @@ impl Vfx {
         self.alter(|s| Ok(s.set_splat_time(uuid(splat_id)?, &time.to_string())?))
     }
 
-    pub(super) fn splat_now(self: Pin<&mut Self>, splat_id: &QString) -> bool {
-        self.alter(|s| Ok(s.splat_now(uuid(splat_id)?)?))
-    }
-
     pub(super) fn set_value(
         self: Pin<&mut Self>,
         kind: &QString,

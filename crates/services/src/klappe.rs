@@ -151,18 +151,6 @@ impl Session {
         Ok(Some(klappe_store::load(&dir)?))
     }
 
-    /// The stored projects that have a link, by their own id.
-    pub(crate) fn linked_projects(&self) -> Result<Vec<Uuid>, ServiceError> {
-        let links = self.links()?;
-
-        Ok(self
-            .stored()
-            .iter()
-            .map(|s| s.id)
-            .filter(|id| links.projects.contains_key(id))
-            .collect())
-    }
-
     fn links(&self) -> Result<Links, ServiceError> {
         Ok(self.store().load(DOC)?.unwrap_or_default())
     }

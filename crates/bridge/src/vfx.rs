@@ -201,9 +201,6 @@ pub(crate) mod qobject {
         #[cxx_name = "setSplatTime"]
         fn set_splat_time(self: Pin<&mut Vfx>, splat_id: &QString, time: &QString) -> bool;
         #[qinvokable]
-        #[cxx_name = "splatNow"]
-        fn splat_now(self: Pin<&mut Vfx>, splat_id: &QString) -> bool;
-        #[qinvokable]
         fn remove(self: Pin<&mut Vfx>, kind: &QString, id: &QString) -> bool;
         /// Attaches the outbox file as a photo or voice note; the new id, empty on failure.
         #[qinvokable]

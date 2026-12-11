@@ -20,8 +20,7 @@ mod trash;
 pub mod vfx;
 
 pub use account::{
-    Account, AccountMove, AccountOffer, AccountView, Connection, FolderEntry, Granted,
-    NextcloudLogin,
+    Account, AccountOffer, AccountView, Connection, FolderEntry, Granted, NextcloudLogin,
 };
 pub use clock::{stamp_at, Clock};
 pub(crate) use copy::AutoCopy;

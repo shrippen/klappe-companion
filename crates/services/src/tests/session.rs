@@ -107,18 +107,16 @@ fn time_and_slate_edits_work_and_bad_times_are_errors() {
 }
 
 #[test]
-fn splat_edits_and_the_now_button() {
+fn splat_edits() {
     let dir = TempDir::new().unwrap();
     let (mut session, day, _) = with_take(&dir);
     let splat = session.add_splat(day).unwrap();
 
     session.set_splat_room(splat, "Salon").unwrap();
     session.set_splat_light(splat, "Nacht").unwrap();
-    session.splat_now(splat).unwrap();
 
     let s = session.sheet().splat(splat).unwrap();
     assert_eq!((s.room.v.as_str(), s.light.v.as_str()), ("Salon", "Nacht"));
-    assert_eq!(s.time.v, Some(at(NOW)));
     session
         .set_splat_time(splat, "2026-12-03T20:00:00+01:00")
         .unwrap();

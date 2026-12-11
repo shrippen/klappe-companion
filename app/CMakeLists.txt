@@ -70,7 +70,6 @@ qt_add_qml_module(companion
     QML_FILES
         qml/Main.qml
         qml/shell/AboutPage.qml
-        qml/shell/AccountMover.qml
         qml/shell/AccountPage.qml
         qml/shell/AddDialog.qml
         qml/shell/BottomBar.qml

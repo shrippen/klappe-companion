@@ -285,9 +285,7 @@ jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie z
   „Abmelden“ löscht nur das Konto und das Passwort dieses Projekts. Ein Projekt ohne Konto bietet
   „Konto von … übernehmen“ mit dem Konto eines anderen Projekts an: Adresse und Benutzer werden
   kopiert, das Passwort legt die App für das neue Projekt im Schlüsselspeicher an. Die Seite
-  „Einstellungen“ im Menü behält nur, was für die ganze App gilt. Das Konto der Version vor dem
-  Konto je Projekt bekommen beim ersten Start nur Projekte mit Klappe-Ordner; danach entfallen das
-  alte Konto und sein Passwort. Verbunden wird nur über HTTPS mit
+  „Einstellungen“ im Menü behält nur, was für die ganze App gilt. Verbunden wird nur über HTTPS mit
   einem Zertifikat, dem das System vertraut; selbst installierte Zertifikate gelten nicht, weil
   jemand mit einem solchen das Passwort mitlesen könnte. Das Passwort liegt nur im
   Schlüsselspeicher des Systems (Android Keystore, auf dem Desktop Secret Service oder KWallet), je

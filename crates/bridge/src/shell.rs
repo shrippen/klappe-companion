@@ -143,14 +143,6 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "clearAccount"]
         fn clear_account(self: Pin<&mut Shell>) -> bool;
-        /// The passwords of the old single account to copy: JSON `[{from, to: [keys]}]`.
-        #[qinvokable]
-        #[cxx_name = "accountMoves"]
-        fn account_moves(self: Pin<&mut Shell>) -> QString;
-        /// The page copied them and deleted the old entry.
-        #[qinvokable]
-        #[cxx_name = "finishAccountMoves"]
-        fn finish_account_moves(self: Pin<&mut Shell>) -> bool;
         /// Logs in beside the pages; `accountChecked` brings the answer.
         #[qinvokable]
         #[cxx_name = "checkAccount"]
@@ -180,7 +172,7 @@ pub(crate) mod qobject {
         fn folders_listed(self: Pin<&mut Shell>, answer: QString);
 
         /// Begins Nextcloud's browser login at `server` (`cloud.example`) beside the pages,
-        /// with the platform's certificates (PEM). Ignored while a login runs.
+        /// with the platform's certificates (PEM). Cancels one that runs.
         #[qinvokable]
         #[cxx_name = "startNextcloudLogin"]
         fn start_nextcloud_login(self: Pin<&mut Shell>, server: &QString, certificates: &QString);
@@ -193,7 +185,7 @@ pub(crate) mod qobject {
         #[qsignal]
         #[cxx_name = "nextcloudLoginPage"]
         fn nextcloud_login_page(self: Pin<&mut Shell>, url: QString);
-        /// Access was granted: the page that takes it saves address and user (`setAccount`),
+        /// Access was granted: the login's card saves address and user (`setAccount`), its page
         /// puts the app password in the keystore and forgets it. Nothing is saved before.
         #[qsignal]
         #[cxx_name = "nextcloudLoginGranted"]

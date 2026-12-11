@@ -40,14 +40,6 @@ impl Shell {
         self.alter(|s| Ok(s.clear_account()?))
     }
 
-    pub(super) fn account_moves(self: Pin<&mut Self>) -> QString {
-        self.answer(|s| Ok(s.account_moves()?))
-    }
-
-    pub(super) fn finish_account_moves(self: Pin<&mut Self>) -> bool {
-        self.alter(|s| Ok(s.finish_account_moves()?))
-    }
-
     /// Connects with the saved account here, logs in on a thread of its own, and answers with
     /// `accountChecked` on the Qt thread, so no page waits for the network.
     pub(super) fn check_account(

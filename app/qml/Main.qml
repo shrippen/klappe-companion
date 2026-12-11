@@ -321,13 +321,6 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    // The move to one account per project, before the first sync.
-    AccountMover {
-        id: mover
-
-        onFinished: root.syncAtStart()
-    }
-
     // The door of the pages to the sync: syncs now with the password from the keystore; a refusal
     // comes as `syncRefused`.
     function requestSync() {
@@ -337,7 +330,7 @@ Kirigami.ApplicationWindow {
     // Syncs with the password from the keystore: at start, by a tap on the status (LF-75) and
     // when the network returns. The read is one at a time; a running sync is not doubled.
     function syncNow() {
-        if (!Shell.ready || !mover.done || Shell.syncing || root.startKey !== "") {
+        if (!Shell.ready || Shell.syncing || root.startKey !== "") {
             return
         }
         const key = Shell.startSyncKey()
@@ -349,7 +342,7 @@ Kirigami.ApplicationWindow {
     }
 
     function syncAtStart() {
-        if (root.startSynced || !Shell.ready || !mover.done || Shell.syncing) {
+        if (root.startSynced || !Shell.ready || Shell.syncing) {
             return
         }
         root.startSynced = true
@@ -377,7 +370,7 @@ Kirigami.ApplicationWindow {
         target: Shell
         function onReadyChanged() {
             if (Shell.ready) {
-                mover.run()
+                root.syncAtStart()
             }
         }
         // A failed sync at start tells; a good one is silent, the pages read again.
@@ -521,7 +514,7 @@ Kirigami.ApplicationWindow {
         Shell.open(Platform.dataDir, Platform.outboxDir, Platform.language)
         root.loadPrefs()
         if (Shell.ready) {
-            mover.run()
+            root.syncAtStart()
         }
     }
 }

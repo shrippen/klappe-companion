@@ -15,7 +15,6 @@
     <cloud-backup>
         <exclude domain="file" path="data/device.yaml" />
         <exclude domain="file" path="keystore.ini" />
-        <exclude domain="file" path="data/konto.yaml" />
         <exclude domain="file" path="data/konten.yaml" />
         <exclude domain="file" path="data/klappe.yaml" />
         <exclude domain="file" path="data/klappe/" />
@@ -30,7 +29,6 @@
     <device-transfer>
         <exclude domain="file" path="data/device.yaml" />
         <exclude domain="file" path="keystore.ini" />
-        <exclude domain="file" path="data/konto.yaml" />
         <exclude domain="file" path="data/konten.yaml" />
         <exclude domain="file" path="data/klappe.yaml" />
         <exclude domain="file" path="data/klappe/" />

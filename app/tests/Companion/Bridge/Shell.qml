@@ -151,16 +151,6 @@ QtObject {
         shell.revision++
         return true
     }
-    // The passwords of the old single account to copy, `[{from, to: [keys]}]`, and how often the
-    // page said it had copied them.
-    property var accountMoveList: []
-    property int movesFinished: 0
-    function accountMoves() { return JSON.stringify(shell.accountMoveList) }
-    function finishAccountMoves() {
-        shell.movesFinished++
-        shell.accountMoveList = []
-        return true
-    }
     // The key of the password a sync at start needs; empty: none is due.
     property string startKey: ""
     function startSyncKey() { return shell.startKey }

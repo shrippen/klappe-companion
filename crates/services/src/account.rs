@@ -20,8 +20,6 @@ use crate::session::Session;
 
 /// Name of the accounts' document in the data folder.
 const DOC: &str = "konten";
-/// The one account of before the account per project (`konto.yaml`), until it has moved.
-const OLD_DOC: &str = "konto";
 const HTTPS: &str = "https://";
 /// A Klappe project is a folder named `<name>.klappe` (Klappe's `FORMAT.md`).
 const PROJECT_SUFFIX: &str = ".klappe";
@@ -67,14 +65,6 @@ pub struct AccountOffer {
     pub user: String,
     /// The keystore entry of its password, which the page copies for this project.
     pub secret_key: String,
-}
-
-/// The password of the one account of before, to be copied for each project that got the
-/// account, then the old entry goes (`Session::account_moves`).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct AccountMove {
-    pub from: String,
-    pub to: Vec<String>,
 }
 
 /// The account as the page shows it, with the name of its password in the keystore.
@@ -304,44 +294,6 @@ impl Session {
         Ok(())
     }
 
-    /// The move of the one account of before the account per project, once. Each project
-    /// linked to a Klappe folder gets that account; the others start without one. Returns
-    /// the password entries to copy, until `finish_account_moves` says they were: a start that
-    /// ended half way offers the same again.
-    pub fn account_moves(&mut self) -> Result<Vec<AccountMove>, ServiceError> {
-        let Some(old) = self.store().load::<Account>(OLD_DOC)? else {
-            return Ok(Vec::new());
-        };
-        if old.url.is_empty() {
-            self.store().remove(OLD_DOC)?;
-            return Ok(Vec::new());
-        }
-
-        let mut accounts = self.accounts()?;
-        let mut to = Vec::new();
-        for project in self.linked_projects()? {
-            let given = accounts
-                .projects
-                .entry(project)
-                .or_insert_with(|| old.clone());
-            if given.url == old.url && given.user == old.user {
-                to.push(secret_key(project, given));
-            }
-        }
-        self.store().save(DOC, &accounts)?;
-
-        Ok(vec![AccountMove {
-            from: secret_key_old(&old),
-            to,
-        }])
-    }
-
-    /// The old account is gone, and its password entry with it.
-    pub fn finish_account_moves(&mut self) -> Result<(), ServiceError> {
-        self.store().remove(OLD_DOC)?;
-        Ok(())
-    }
-
     /// A connection with the saved account, the password from the keystore and the
     /// certificates the platform trusts (PEM).
     pub fn connect(&self, password: &str, roots_pem: &[u8]) -> Result<Connection, ServiceError> {
@@ -354,11 +306,6 @@ impl Session {
         let client = Client::new(&login, roots_pem, trust(account.certificates))?;
         Ok(Connection { client })
     }
-}
-
-/// The entry of the one account of before: bound to address and user only.
-fn secret_key_old(account: &Account) -> String {
-    format!("webdav {} {}", account.user, account.url)
 }
 
 /// What the client accepts: off only counts in a debug build.

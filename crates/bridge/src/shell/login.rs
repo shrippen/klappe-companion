@@ -6,7 +6,7 @@
 //!                                     poll every 2 s ...
 //! page ─cancelNextcloudLogin─▶ flag ─▶ thread ends, a late answer is dropped
 //!                                     granted ─▶ nextcloudLoginGranted(url, user, password)
-//!                                                the page saves the account, then the password
+//!                                                the card saves the account, its page the password
 //!                                     else    ─▶ nextcloudLoginFailed(key)
 //! ```
 
@@ -176,8 +176,8 @@ impl Shell {
         cancel();
     }
 
-    /// Hands the grant to the page, which saves the account, then puts the password in the
-    /// keystore; else names the failure. Nothing is saved here.
+    /// Hands the grant to the login's card, which saves the account; its page puts the
+    /// password in the keystore; else names the failure. Nothing is saved here.
     fn login_ended(mut self: Pin<&mut Self>, token: &Token, result: Result<Granted, &str>) {
         if !answered(token) {
             return;

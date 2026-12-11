@@ -337,18 +337,6 @@ impl Session {
         })
     }
 
-    /// The "jetzt" button (LF-30).
-    pub fn splat_now(&mut self, splat: Uuid) -> Result<(), ServiceError> {
-        self.edit(|sheet, now| {
-            let edit = SplatEdit {
-                time: Some(Some(now.stamp)),
-                ..SplatEdit::default()
-            };
-
-            Ok(sheet.edit_splat(splat, edit, now)?)
-        })
-    }
-
     /// Deletes the entity; a day takes its takes and splats along. What went to the trash,
     /// for "Rückgängig"; nothing for the answers of a setup, which are only emptied.
     pub fn delete(&mut self, kind: &str, id: Uuid) -> Result<Option<Removed>, ServiceError> {

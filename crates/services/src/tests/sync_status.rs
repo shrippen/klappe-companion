@@ -208,7 +208,6 @@ fn android_rules_keep_the_device_files_out() {
         let text = std::fs::read_to_string(xml.join(file)).unwrap();
         for kept in [
             "device",
-            "konto",
             "konten",
             "klappe",
             "abgleich",

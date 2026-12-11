@@ -5,7 +5,7 @@ import Companion.Platform
 
 // One account per project and the settings of a project: the project page opens its own
 // settings page (module section and sync); the menu's settings keep what holds for the app; a
-// project without an account may take over another's; the old single account moves once.
+// project without an account may take over another's.
 // Runs the app's own Main.qml against the test double of the bridge (app/tests/Companion).
 TestCase {
     name: "ProjectSettings"
@@ -29,8 +29,6 @@ TestCase {
         Shell.account = { url: "", user: "", certificates: "roots" }
         Shell.accountOffers = []
         Shell.adopted = []
-        Shell.accountMoveList = []
-        Shell.movesFinished = 0
         Shell.checkedPassword = ""
         Shell.syncedPassword = ""
         Shell.syncing = false
@@ -253,67 +251,5 @@ TestCase {
 
         wait(300)
         compare(Shell.checkedPassword, "")
-    }
-
-    function test_the_old_password_moves_to_each_project_and_goes_once() {
-        Shell.accountMoveList = [{ from: "webdav anna x", to: ["webdav p1 anna x", "webdav p2 anna x"] }]
-        Platform.secrets = { "webdav anna x": "geheim" }
-        start()
-
-        tryCompare(Shell, "movesFinished", 1)
-        compare(Platform.secrets["webdav p1 anna x"], "geheim")
-        compare(Platform.secrets["webdav p2 anna x"], "geheim")
-        compare(Platform.secrets["webdav anna x"], undefined)
-        compare(Platform.deleted, ["webdav anna x"])
-    }
-
-    // The second start finds nothing to move, and so touches no password.
-    function test_a_second_start_moves_nothing() {
-        Shell.accountMoveList = [{ from: "webdav anna x", to: ["webdav p1 anna x"] }]
-        Platform.secrets = { "webdav anna x": "geheim" }
-        start()
-        tryCompare(Shell, "movesFinished", 1)
-        win.destroy()
-        Platform.deleted = []
-        Platform.secrets = { "webdav p1 anna x": "geheim" }
-
-        start()
-
-        wait(300)
-        compare(Shell.movesFinished, 1)
-        compare(Platform.deleted, [])
-        compare(Platform.secrets["webdav p1 anna x"], "geheim")
-    }
-
-    function test_a_broken_keystore_stops_the_move_for_the_next_start() {
-        Shell.accountMoveList = [{ from: "webdav anna x", to: ["webdav p1 anna x"] }]
-        Platform.secrets = { "webdav anna x": "geheim" }
-        Platform.broken = true
-        start()
-
-        wait(300)
-        compare(Shell.movesFinished, 0)
-        compare(Shell.accountMoveList.length, 1)
-        compare(Platform.secrets["webdav anna x"], "geheim")
-    }
-
-    // The old password was never saved: nothing to copy, the move still ends.
-    function test_a_move_without_a_saved_password_ends() {
-        Shell.accountMoveList = [{ from: "webdav anna x", to: ["webdav p1 anna x"] }]
-        start()
-
-        tryCompare(Shell, "movesFinished", 1)
-        compare(Platform.secrets["webdav p1 anna x"], undefined)
-    }
-
-    // The sync at start waits for the move: its password entry is the new one.
-    function test_the_sync_at_start_follows_the_move() {
-        Shell.accountMoveList = [{ from: "webdav anna x", to: ["webdav p1 anna x"] }]
-        Shell.startKey = "webdav p1 anna x"
-        Platform.secrets = { "webdav anna x": "geheim" }
-        start()
-
-        tryCompare(Shell, "syncedPassword", "geheim")
-        compare(Shell.movesFinished, 1)
     }
 }
