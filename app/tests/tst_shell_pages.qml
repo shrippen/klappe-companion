@@ -50,7 +50,7 @@ TestCase {
     }
 
     function test_a_project_opens_the_modules_page() {
-        win.pageStack.get(0).openProject("p1")
+        win.openProject("p1")
 
         tryCompare(win.pageStack, "depth", 2, 2000)
         verify(isPage("ProjectPage"))
@@ -58,7 +58,7 @@ TestCase {
     }
 
     function test_a_day_opens_the_modules_page() {
-        win.pageStack.get(0).openDay("p1", "d1")
+        win.openDay("p1", "d1")
 
         tryCompare(win.pageStack, "depth", 2, 2000)
         verify(isPage("StartPage"))
@@ -140,7 +140,7 @@ TestCase {
             older_size: { days: 0, takes: 1 }, younger_size: { days: 0, takes: 2 }
         }])
         Vfx.joined = []
-        win.pageStack.get(0).openProject("p1")
+        win.openProject("p1")
         tryCompare(win.pageStack, "depth", 2, 2000)
         const page = win.pageStack.currentItem
         const button = findButton(page, "ui.join.offer")

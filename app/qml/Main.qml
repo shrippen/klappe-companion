@@ -120,6 +120,36 @@ Kirigami.ApplicationWindow {
         root.pages.open(name, props)
     }
 
+    // Opens a project's page (the first module's, as the project list does): the session switches
+    // to the project, then the page. Measured from the tap (NF-08); a refusal leaves nothing.
+    function openProject(projectId) {
+        const page = root.modules[0].projectPage
+        const what = "push:" + page
+        root.timing.begin(what)
+        const opened = Shell.openProject(projectId)
+        root.timing.lap(what, "bridge")
+        if (opened) {
+            root.pages.open(page, { projectId: projectId })
+            return
+        }
+        root.timing.cancel(what)
+    }
+
+    // The same for a day of a project, on the take screen. `wish`: what the page does then (an
+    // action of the module), "" for nothing more.
+    function openDay(projectId, dayId, wish) {
+        const page = root.modules[0].dayPage
+        const what = "push:" + page
+        root.timing.begin(what)
+        const opened = Shell.openDay(projectId, dayId)
+        root.timing.lap(what, "bridge")
+        if (opened) {
+            root.pages.open(page, { dayId: dayId, projectId: projectId, wish: wish ?? "" })
+            return
+        }
+        root.timing.cancel(what)
+    }
+
     // The id of the module the pages belong to: the one whose own first page is open, else the
     // first, as the project list is its start page.
     function openModule() {

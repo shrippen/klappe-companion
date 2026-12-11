@@ -94,7 +94,7 @@ TestCase {
 
     function test_the_project_page_opens_the_settings_of_the_project() {
         start()
-        win.pageStack.get(0).openProject("p1")
+        win.openProject("p1")
         tryCompare(win.pageStack, "depth", 2, 2000)
 
         const open = byName(win.pageStack.currentItem, "projectSettings")
@@ -129,7 +129,7 @@ TestCase {
 
     function test_the_settings_have_no_name_field() {
         start()
-        win.pageStack.get(0).openProject("p1")
+        win.openProject("p1")
         tryCompare(win.pageStack, "depth", 2, 2000)
         byName(win.pageStack.currentItem, "projectSettings").clicked()
         tryCompare(win.pageStack, "depth", 3, 2000)

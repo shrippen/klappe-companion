@@ -31,8 +31,10 @@ QtObject {
     function homeView() { return JSON.stringify({ resume: shell.homeResume, projects: shell.homeProjects, unreadable: [] }) }
     // A test's function called with ("project"|"day", id) as the bridge is entered.
     property var openHook: null
-    function openProject(id) { shell.openHook?.("project", id); return true }
-    function openDay(projectId, dayId) { shell.openHook?.("day", dayId); return true }
+    // False: the session refuses to open.
+    property bool openAnswer: true
+    function openProject(id) { shell.openHook?.("project", id); return shell.openAnswer }
+    function openDay(projectId, dayId) { shell.openHook?.("day", dayId); return shell.openAnswer }
     // The join offers and the answer to a rename (`{id, existing}`), set by a test.
     property string joinOffersJson: "[]"
     property string renameAnswer: ""

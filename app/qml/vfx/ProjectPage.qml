@@ -45,25 +45,13 @@ VfxPage {
         page.reload()
     }
 
-    function openDay(dayId) {
-        const what = "push:vfx/StartPage"
-        page.Window.window.timing?.begin(what)
-        const opened = Shell.openDay(page.projectId, dayId)
-        page.Window.window.timing?.lap(what, "bridge")
-        if (opened) {
-            page.push("StartPage", { dayId: dayId, projectId: page.projectId })
-            return
-        }
-        page.Window.window.timing?.cancel(what)
-    }
-
     AddDialog {
         id: dayAdd
 
         label: Texts.t("ui.day.name")
         propose: () => Vfx.dayProposal()
         add: name => Vfx.addDay(name)
-        onDone: id => page.openDay(id)
+        onDone: id => page.Window.window.openDay(page.projectId, id)
     }
     // A name that another project has is not taken: that one is offered, as on creating.
     AddDialog {
@@ -76,15 +64,7 @@ VfxPage {
             if (id === page.projectId) {
                 return
             }
-            const what = "push:vfx/ProjectPage"
-            page.Window.window.timing?.begin(what)
-            const opened = Shell.openProject(id)
-            page.Window.window.timing?.lap(what, "bridge")
-            if (opened) {
-                page.push("ProjectPage", { projectId: id })
-                return
-            }
-            page.Window.window.timing?.cancel(what)
+            page.Window.window.openProject(id)
         }
     }
     ConfirmDialog {
@@ -121,7 +101,7 @@ VfxPage {
                 Layout.fillWidth: true
                 implicitHeight: KanteStyle.unit(56)
                 accessibleName: modelData.name
-                onClicked: page.openDay(modelData.id)
+                onClicked: page.Window.window.openDay(page.projectId, modelData.id)
 
                 RowLayout {
                     anchors.fill: parent

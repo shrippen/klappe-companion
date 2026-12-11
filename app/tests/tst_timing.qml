@@ -50,7 +50,7 @@ TestCase {
 
     // The tap counts from before the bridge call, which may write files and bump the revision.
     function test_opening_a_project_is_measured_from_the_tap() {
-        Shell.homeProjects = [{ id: "p", name: "P", days: [] }]
+        Shell.homeProjects = [{ id: "p", name: "P", days: [{ id: "d", name: "DT01", date: "2026-12-10", close: { state: "never", text: "" } }] }]
         const comp = Qt.createComponent("../qml/Main.qml")
         compare(comp.status, Component.Ready, comp.errorString())
         const win = createTemporaryObject(comp, null)
@@ -61,12 +61,96 @@ TestCase {
         const seen = []
         Shell.openHook = (kind, id) => seen.push(kind + ":" + ("push:vfx/ProjectPage" in win.timing.pending))
 
-        win.pageStack.currentItem.openProject("p")
+        win.openProject("p")
 
         Shell.openHook = null
         compare(seen, ["project:true"], "the measurement runs while the bridge is entered")
         tryVerify(() => win.pages.cool.running, 5000)
         tryVerify(() => !win.pages.cool.running, 15000)
+    }
+
+    function findItem(item, test) {
+        if (test(item)) {
+            return item
+        }
+        for (const child of item.children) {
+            const found = findItem(child, test)
+            if (found) {
+                return found
+            }
+        }
+        return null
+    }
+
+    // A window on the project list, with one project.
+    function listWindow() {
+        Shell.homeProjects = [{ id: "p", name: "P", days: [{ id: "d", name: "DT01", date: "2026-12-10", close: { state: "never", text: "" } }] }]
+        const comp = Qt.createComponent("../qml/Main.qml")
+        compare(comp.status, Component.Ready, comp.errorString())
+        const win = createTemporaryObject(comp, null)
+        win.show()
+        tryVerify(() => win.visible, 2000)
+        win.pageStack.push(Qt.resolvedUrl("../qml/shell/ProjectsPage.qml"), {})
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        return win
+    }
+
+    function test_opening_a_day_is_measured_from_the_tap() {
+        const win = listWindow()
+        const seen = []
+        Shell.openHook = (kind, id) => seen.push(kind + ":" + ("push:vfx/StartPage" in win.timing.pending))
+
+        win.openDay("p", "d")
+
+        Shell.openHook = null
+        compare(seen, ["day:true"], "the measurement runs while the bridge is entered")
+        tryCompare(win.pageStack, "depth", 3, 2000)
+        compare(String(win.pageStack.currentItem).indexOf("StartPage"), 0)
+        tryVerify(() => !win.pages.cool.running, 15000)
+    }
+
+    // The session says no: no page, no measurement left running.
+    function test_a_refused_project_or_day_opens_nothing() {
+        const win = listWindow()
+        Shell.openAnswer = false
+
+        win.openProject("p")
+        win.openDay("p", "d")
+
+        Shell.openAnswer = true
+        compare(win.pageStack.depth, 2)
+        verify(!("push:vfx/ProjectPage" in win.timing.pending))
+        verify(!("push:vfx/StartPage" in win.timing.pending))
+    }
+
+    // The project page opens its days.
+    function test_the_project_page_opens_a_day_measured() {
+        const win = listWindow()
+        win.openProject("p")
+        tryCompare(win.pageStack, "depth", 3, 2000)
+        const page = win.pageStack.currentItem
+        const seen = []
+        Shell.openHook = (kind, id) => seen.push(kind + ":" + ("push:vfx/StartPage" in win.timing.pending))
+
+        findItem(page, it => it.accessibleName === "DT01" && typeof it.clicked === "function").clicked()
+
+        Shell.openHook = null
+        compare(seen, ["day:true"])
+        tryCompare(win.pageStack, "depth", 4, 2000)
+        compare(String(win.pageStack.currentItem).indexOf("StartPage"), 0)
+    }
+
+    function test_a_refused_day_of_the_project_page_opens_nothing() {
+        const win = listWindow()
+        win.openProject("p")
+        tryCompare(win.pageStack, "depth", 3, 2000)
+        Shell.openAnswer = false
+
+        findItem(win.pageStack.currentItem, it => it.accessibleName === "DT01" && typeof it.clicked === "function").clicked()
+
+        Shell.openAnswer = true
+        compare(win.pageStack.depth, 3)
+        verify(!("push:vfx/StartPage" in win.timing.pending))
     }
 
     function test_a_lap_needs_a_running_measurement() {

@@ -19,10 +19,9 @@ Kirigami.Page {
     property var offers: []
     readonly property var resume: home.view.resume
     readonly property bool empty: home.view.projects.length === 0
-    // The module that opens a project and a day: its entry in the window's module list (one so
-    // far; its `projectPage` and `dayPage` are pages under app/qml).
-    // Empty until the page has a window.
-    readonly property var module: home.Window.window ? home.Window.window.modules[0] : ({ title: "", projectPage: "", dayPage: "" })
+    // The module of the projects: its entry in the window's module list (one so far). Empty until
+    // the page has a window.
+    readonly property var module: home.Window.window ? home.Window.window.modules[0] : ({ title: "" })
 
     // The modules that need no project: a tile each, also before the first project.
     readonly property var tools: (home.Window.window?.modules ?? []).filter(m => m.homePage)
@@ -32,34 +31,8 @@ Kirigami.Page {
         home.offers = Data.parse(Shell.joinOffers()) ?? []
     }
 
-    // The days of a project open on the take screen, which belongs to the current project.
-    // `wish`: what the page does then (an action of the module), "" for nothing more.
-    function openDay(projectId, dayId, wish) {
-        const what = "push:" + home.module.dayPage
-        home.Window.window.timing?.begin(what)
-        const opened = Shell.openDay(projectId, dayId)
-        home.Window.window.timing?.lap(what, "bridge")
-        if (opened) {
-            home.Window.window.pages.open(home.module.dayPage, { dayId: dayId, projectId: projectId, wish: wish ?? "" })
-            return
-        }
-        home.Window.window.timing?.cancel(what)
-    }
-
     function resumeDay(wish) {
-        home.openDay(home.resume.project_id, home.resume.day_id, wish)
-    }
-
-    function openProject(projectId) {
-        const what = "push:" + home.module.projectPage
-        home.Window.window.timing?.begin(what)
-        const opened = Shell.openProject(projectId)
-        home.Window.window.timing?.lap(what, "bridge")
-        if (opened) {
-            home.Window.window.pages.open(home.module.projectPage, { projectId: projectId })
-            return
-        }
-        home.Window.window.timing?.cancel(what)
+        home.Window.window.openDay(home.resume.project_id, home.resume.day_id, wish)
     }
 
     title: Texts.t(home.module.title)
@@ -81,7 +54,7 @@ Kirigami.Page {
 
         label: Texts.t("ui.project.name")
         add: name => Shell.addProject(name)
-        onDone: id => home.openProject(id)
+        onDone: id => home.Window.window.openProject(id)
     }
 
     component ToolTiles: KanteBento {
@@ -271,7 +244,7 @@ Kirigami.Page {
                         Layout.fillWidth: true
                         implicitHeight: KanteStyle.unit(56)
                         accessibleName: modelData.name
-                        onClicked: home.openProject(modelData.id)
+                        onClicked: home.Window.window.openProject(modelData.id)
 
                         RowLayout {
                             anchors.fill: parent
