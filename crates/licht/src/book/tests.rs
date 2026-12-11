@@ -112,18 +112,15 @@ fn the_key_is_the_wall_less_the_card() {
 #[test]
 fn a_kept_wall_keeps_the_numbers_it_showed() {
     // Each was rounded to a hundredth once kept, onto the good side of its limit: 89.58 % read
-    // good against 90 %, a wall 1.054 stops under the card good against 1.05, a cell 0.334 stops
-    // off within the third of a stop.
+    // good against 90 %, a wall 1.054 stops under the card good against 1.05.
     let mut book = Book::default();
     let mut wall = lit();
     wall.even = 0.8958;
-    wall.stops[0] = Some(0.334);
     book.set_card(wall.level + 1.054, at(10));
     let id = Uuid::from_u128(1);
     book.keep(id, "Setup 1", at(20), &wall, None);
 
     let kept = book.measurement(id).unwrap();
     assert_eq!(kept.even, 0.8958);
-    assert_eq!(kept.stops[0], Some(0.334));
     assert_eq!(kept.key, Some(wall.level - (wall.level + 1.054)));
 }

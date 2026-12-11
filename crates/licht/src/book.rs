@@ -79,7 +79,8 @@ pub struct Measurement {
     pub distance_cm: Option<u32>,
     pub checks: Vec<String>,
     pub columns: usize,
-    /// Per cell the stops from the middle; null: not wall.
+    /// Per cell the stops from the middle, to a hundredth as the measuring page shows them; null:
+    /// not wall.
     pub stops: Vec<Option<f64>>,
     /// The numbers may be better than the wall was (`Wall::unsure`).
     #[serde(default)]
@@ -108,6 +109,11 @@ impl Default for Book {
             measurements: Vec::new(),
         }
     }
+}
+
+/// Cells as the measuring page shows them, so a kept wall is coloured the same.
+fn hundredth(value: f64) -> f64 {
+    (value * 100.0).round() / 100.0
 }
 
 impl Book {
@@ -176,7 +182,7 @@ impl Book {
             distance_cm: self.setup.distance_cm,
             checks: self.setup.checks.clone(),
             columns: wall.columns,
-            stops: wall.stops.clone(),
+            stops: wall.stops.iter().map(|s| s.map(hundredth)).collect(),
             unsure: wall.unsure,
             picture,
         });
