@@ -15,7 +15,7 @@ TestCase {
     property var win: null
 
     function measured(notes) {
-        return JSON.stringify({ stops: Array(768).fill(0.1), columns: 32, profile: Array(32).fill({ low: -0.4, mid: 0, high: 0.3 }),
+        return JSON.stringify({ stops: Array(768).fill(0.1), columns: 32, tolerance: 1 / 3, profile: Array(32).fill({ low: -0.4, mid: 0, high: 0.3 }),
             even: "84 %", even_tier: "check", low: "−0,9", high: "+0,4", key: "−0,7", key_tier: "good", notes: notes })
     }
 
@@ -97,6 +97,7 @@ TestCase {
         FixedCamera.frame("f1")
         verify(!find("meterNote").visible)
         verify(find("wallColor").visible)
+        compare(find("wallColor").tolerance, 1 / 3)
         compare(texts("wallNote").join(), "! Links 0,9 Blenden zu dunkel")
 
         find("keepButton").clicked()
@@ -110,6 +111,8 @@ TestCase {
         FixedCamera.frame("f1")
         find("meterViews").activated(1)
         verify(find("wallWave").visible && !find("wallColor").visible)
+        compare(find("wallWave").bandTo, 1 / 3)
+        compare(find("wallWave").bandFrom, -1 / 3)
         find("meterViews").activated(2)
         verify(!find("wallWave").visible && !find("wallColor").visible)
     }
@@ -245,5 +248,6 @@ TestCase {
         tryVerify(() => win.pageStack.currentItem === win.pages.items["licht/MeasurementPage"], 2000)
         compare(win.pageStack.currentItem.title, "Setup 1")
         compare(find("wallColor").values.length, 768)
+        compare(find("wallColor").tolerance, 1 / 3)
     }
 }

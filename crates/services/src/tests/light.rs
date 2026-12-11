@@ -32,6 +32,10 @@ fn a_frame_is_measured_and_worded() {
     let view = session.light_frame(&even_wall()).unwrap().unwrap();
     assert_eq!(view.even, "100 %");
     assert_eq!(view.even_tier, Tier::Good);
+    assert!(
+        (view.tolerance - 1.0 / 3.0).abs() < 1e-9,
+        "a third of a stop"
+    );
     assert!(view.notes.is_empty(), "{:?}", view.notes);
     assert_eq!(view.key, "", "no card yet");
 
@@ -150,6 +154,7 @@ fn a_measurement_is_kept_with_its_picture() {
     assert_eq!(view.even, "100 %");
     assert_eq!(view.distance, "2,4 m");
     assert_eq!(view.distance_tier, Tier::Good);
+    assert!((view.tolerance - 1.0 / 3.0).abs() < 1e-9);
     assert_eq!(view.stops.len(), 32 * 24);
     assert_eq!(view.checks.iter().filter(|c| c.done).count(), 1);
     let file = view.picture.unwrap();

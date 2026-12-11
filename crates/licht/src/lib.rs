@@ -14,9 +14,9 @@ mod book;
 mod frame;
 mod wall;
 
-pub use book::{Book, Card, LightError, Measurement, Setup, CHECKS, MIN_DISTANCE_CM, SCHEMA};
+pub use book::{too_near, Book, Card, LightError, Measurement, Setup, CHECKS, SCHEMA};
 pub use frame::{Frame, Screen};
 pub use wall::{
-    card, key_state, response, wall, CardFault, Column, KeyState, Response, Spot, Wall, KEY_FROM,
-    KEY_TO, TOLERANCE,
+    card, is_clipped, is_even, key_state, response, wall, CardFault, Column, KeyState, Response,
+    Spot, Wall, KEY_FROM, KEY_TO, TOLERANCE,
 };

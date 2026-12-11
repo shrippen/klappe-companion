@@ -1,7 +1,7 @@
 //! What the light pages show, worded.
 
 use companion_licht::{
-    self as licht, KeyState, Measurement, Response, Spot, Wall, CHECKS, MIN_DISTANCE_CM,
+    self as licht, KeyState, Measurement, Response, Spot, Wall, CHECKS, TOLERANCE,
 };
 use serde::Serialize;
 use uuid::Uuid;
@@ -13,8 +13,6 @@ use crate::session::Session;
 
 use super::CM_PER_M;
 
-/// This much of the wall within the tolerance is good.
-const EVEN_GOOD: f64 = 0.9;
 /// Names of the thirds of the picture, row by row.
 const SPOT_KEYS: [&str; 9] = [
     "ui.light.said.spot.top_left",
@@ -61,6 +59,8 @@ pub struct LightView {
     /// Per cell the stops from the middle of the wall; null: not wall.
     pub stops: Vec<Option<f64>>,
     pub columns: usize,
+    /// Within this of the middle, in stops, the wall is even.
+    pub tolerance: f64,
     /// Per column `{low, mid, high}` or null.
     pub profile: Vec<Option<licht::Column>>,
     /// `84 %`.
@@ -124,6 +124,8 @@ pub struct MeasurementView {
     pub time_text: String,
     pub stops: Vec<Option<f64>>,
     pub columns: usize,
+    /// Within this of the middle, in stops, the wall is even.
+    pub tolerance: f64,
     pub even: String,
     pub even_tier: Tier,
     pub low: String,
@@ -177,7 +179,7 @@ fn tier(good: bool) -> Tier {
 
 /// An unsure number is never called good.
 fn even_tier(even: f64, unsure: bool) -> Tier {
-    tier(even >= EVEN_GOOD && !unsure)
+    tier(licht::is_even(even, unsure))
 }
 
 fn hundredth(value: f64) -> f64 {
@@ -246,7 +248,7 @@ impl Session {
     }
 
     pub(super) fn light_view(&self, wall: &Wall) -> LightView {
-        let key = self.light.book.setup.card.map(|c| wall.level - c.level);
+        let key = self.light.book.setup.card.map(|c| c.key(wall));
         let (key_tier, key_note) = key.map_or((Tier::Check, String::new()), |k| self.key_note(k));
 
         let mut notes = Vec::new();
@@ -254,7 +256,7 @@ impl Session {
             notes.push(self.text(NO_SCREEN_KEY).to_string());
         }
         // One clipped cell may be a pin or a reflection.
-        if wall.clipped > 0.01 {
+        if licht::is_clipped(wall.clipped) {
             notes.push(self.text(CLIPPED_KEY).to_string());
         }
         let dark = wall.dark_spot.map(|s| (s, TOO_DARK_KEY));
@@ -274,6 +276,7 @@ impl Session {
         LightView {
             stops: wall.stops.iter().map(|s| s.map(hundredth)).collect(),
             columns: wall.columns,
+            tolerance: TOLERANCE,
             profile: wall.profile.clone(),
             even: Self::share_text(wall.even),
             even_tier: even_tier(wall.even, wall.unsure),
@@ -315,7 +318,7 @@ impl Session {
 
     pub fn light_home(&self) -> LightHome {
         let setup = &self.light.book.setup;
-        let near = setup.distance_cm.is_some_and(|cm| cm < MIN_DISTANCE_CM);
+        let near = setup.distance_cm.is_some_and(licht::too_near);
         let item = |m: &Measurement| LightItem {
             id: m.id,
             name: m.name.clone(),
@@ -372,6 +375,7 @@ impl Session {
             time_text: self.light_time(m.at.as_second()),
             stops: m.stops.clone(),
             columns: m.columns,
+            tolerance: TOLERANCE,
             even: Self::share_text(m.even),
             even_tier: even_tier(m.even, m.unsure),
             low: self.stops_text(m.low),
@@ -388,7 +392,7 @@ impl Session {
                 .distance_cm
                 .map(|cm| fill(self.text(METRES_KEY), &[&self.metres_text(cm)]))
                 .unwrap_or_default(),
-            distance_tier: tier(m.distance_cm.is_none_or(|cm| cm >= MIN_DISTANCE_CM)),
+            distance_tier: tier(!m.distance_cm.is_some_and(licht::too_near)),
             checks: self.check_views(&m.checks),
             picture: picture.map(|p| p.to_string_lossy().into_owned()),
         })

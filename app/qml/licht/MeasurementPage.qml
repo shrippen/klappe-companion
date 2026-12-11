@@ -15,7 +15,7 @@ ShellPage {
     property var view: page.blank()
 
     function blank() {
-        return { name: "", time_text: "", stops: Stops.blank(), columns: Stops.COLUMNS, even: "", even_tier: "good",
+        return { name: "", time_text: "", stops: Stops.blank(), columns: Stops.COLUMNS, tolerance: 0, even: "", even_tier: "good",
             low: "", high: "", key: "", key_tier: "good", key_note: "", unsure_note: "", distance: "", distance_tier: "good", checks: [] }
     }
 
@@ -73,6 +73,7 @@ ShellPage {
                 visible: views.currentIndex === 0
                 values: page.view.stops
                 columns: page.view.columns
+                tolerance: page.view.tolerance
             }
         }
         RowLayout {

@@ -2,8 +2,7 @@
 
 // What the false colour and the waveform of the light pages share.
 
-// Good within a third of a stop, far off from one stop on.
-var TOLERANCE = 1 / 3
+// Far off from one stop on; what is good (the tolerance) comes with the view.
 var LIMIT = 1
 var SCALE = ["< −1", "−1 … −1/3", "±1/3", "+1/3 … +1", "> +1"]
 // The camera's grid: a kept page makes its cells before the first measurement.
