@@ -34,6 +34,9 @@ constexpr int kVoiceSampleRate = 22050;
 constexpr int kVoiceChannels = 1;
 constexpr int kSecond = 1000;
 constexpr int kNoRequest = -1;
+// A photo comes within a second; the app locked or left right after the shutter loses it, and Qt
+// tells neither a photo nor an error then.
+constexpr int kPhotoWaitMs = 5000;
 constexpr auto kPhotoStem = "photo";
 constexpr auto kVoiceStem = "voice";
 constexpr auto kPhotoExt = "jpg";
@@ -119,6 +122,9 @@ QCameraDevice backCamera()
 Capture::Capture(QObject *parent)
     : QObject(parent)
 {
+    m_photoWait.setInterval(kPhotoWaitMs);
+    m_photoWait.setSingleShot(true);
+    connect(&m_photoWait, &QTimer::timeout, this, &Capture::photoLost);
     m_clock.setInterval(kSecond);
     connect(&m_clock, &QTimer::timeout, this, [this] {
         ++m_seconds;
@@ -215,7 +221,7 @@ void Capture::openCamera(const QString &owner)
     m_error.clear();
     m_photoOwner = owner;
     m_wanted = true;
-    m_closeAfter = false;
+    m_turn.wanted();
     Q_EMIT errorChanged();
 
     // Back and open again while asking: only the newest request's answer counts.
@@ -260,9 +266,7 @@ void Capture::startCamera()
         });
         connect(m_image.get(), &QImageCapture::errorOccurred, this, [this](int id) {
             m_captureOwners.remove(id);
-            m_capturing = false;
-            cameraFailed(kKeyCameraFailed);
-            finishClose();
+            photoLost();
         });
         connect(m_image.get(), &QImageCapture::imageSaved, this,
                 [this](int id, const QString &path) {
@@ -270,15 +274,15 @@ void Capture::startCamera()
 #ifdef Q_OS_ANDROID
                     addFix(meta);
 #endif
-                    m_capturing = false;
+                    m_photoWait.stop();
                     Q_EMIT photoTaken(QFileInfo(path).fileName(),
                                       QString::fromUtf8(QJsonDocument(meta).toJson(QJsonDocument::Compact)),
                                       m_captureOwners.take(id), id);
-                    finishClose();
+                    follow(m_turn.photoKept());
                 });
     }
     m_meta = deviceMeta();
-    m_started = true;
+    m_turn.started();
     m_camera->start();
 }
 
@@ -287,23 +291,27 @@ void Capture::startCamera()
 void Capture::closeCamera()
 {
     m_wanted = false;
-    m_closeAfter = true;
-    finishClose();
+    follow(m_turn.close());
 }
 
-void Capture::finishClose()
+void Capture::follow(CameraTurn::Act act)
 {
-    if (m_capturing || !m_closeAfter) {
-        return;
-    }
-    m_closeAfter = false;
-    // Once only: stopping the camera ends whatever the session records.
-    if (std::exchange(m_started, false)) {
+    if (act.stopCamera) {
         m_camera->stop();
     }
-    if (std::exchange(m_voiceHeld, false) && m_voiceWanted) {
+    if (act.beginNote) {
         beginVoice();
     }
+}
+
+void Capture::photoLost()
+{
+    m_photoWait.stop();
+    if (m_turn.noteWaits()) {
+        m_voiceWanted = false;
+    }
+    cameraFailed(kKeyCameraFailed);
+    follow(m_turn.photoLost());
 }
 
 int Capture::takePhoto()
@@ -312,7 +320,8 @@ int Capture::takePhoto()
         return kNoRequest;
     }
     const QString name = newFile(kPhotoStem, kPhotoExt);
-    m_capturing = true;
+    m_turn.photoAsked();
+    m_photoWait.start();
     const int id = m_image->captureToFile(outboxFolder() + QLatin1Char('/') + name);
     m_captureOwners.insert(id, m_photoOwner);
     return id;
@@ -324,7 +333,6 @@ void Capture::startVoice(const QString &owner)
         return;
     }
     m_voiceWanted = true;
-    m_voiceHeld = false;
     m_voiceAsked = owner;
 
     // Stop and start again while asking: only the newest request's answer counts.
@@ -345,10 +353,7 @@ void Capture::startVoice(const QString &owner)
 
 void Capture::beginVoice()
 {
-    // The camera stays until the photo just taken is written and shares the session: a note
-    // begun now would end with it.
-    if (m_closeAfter) {
-        m_voiceHeld = true;
+    if (!m_turn.noteAsked()) {
         return;
     }
 
@@ -398,6 +403,7 @@ void Capture::beginVoice()
 void Capture::stopVoice()
 {
     m_voiceWanted = false;
+    m_turn.noteDropped();
     if (!recording()) {
         return;
     }

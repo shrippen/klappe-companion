@@ -389,6 +389,40 @@ TestCase {
         settle(win)
     }
 
+    // Review of #157: a note waiting for the camera to close began after the next photo, long
+    // after it was asked for.
+    function test_the_next_photo_drops_a_waiting_note() {
+        const win = mainWindow()
+        settle(win)
+        const strip = createTemporaryObject(Qt.createComponent("../qml/vfx/MediaStrip.qml"), win.pageStack.currentItem, { owner: "t1", width: 420, voice: true })
+        Capture.starting = true
+        strip.startVoice()
+        Capture.calls = []
+
+        strip.takePhoto()
+
+        compare(Capture.calls, ["stopVoice", "openCamera:vfx:t1"])
+        Capture.starting = false
+        settle(win)
+    }
+
+    // Review of #157: a photo that never came (the phone locked right after the shutter) was lost
+    // without a word once its page was gone.
+    function test_a_lost_photo_is_told_where_it_was_asked() {
+        const win = mainWindow()
+        settle(win)
+        const depth = win.pageStack.depth
+        const strip = createTemporaryObject(Qt.createComponent("../qml/vfx/MediaStrip.qml"), win.pageStack.currentItem, { owner: "t1", width: 420 })
+        strip.takePhoto()
+        tryCompare(win.pageStack, "depth", depth + 1, 2000)
+        win.pageStack.pop()
+
+        Capture.failed("ui.error.camera_failed")
+
+        compare(strip.note, Texts.t("ui.error.camera_failed"))
+        settle(win)
+    }
+
     // Review of #157: two clicks before the page came made a second camera page, thrown away after.
     function test_two_clicks_open_one_camera_page() {
         const win = mainWindow()

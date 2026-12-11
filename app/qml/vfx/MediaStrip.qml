@@ -36,6 +36,8 @@ ColumnLayout {
     property bool voiceAsked: false
     // The take or splat it was asked for.
     property string askedFor: ""
+    // The take or splat a photo is on its way for; empty for none.
+    property string photoFor: ""
     property string note: ""
     // The person did not allow the microphone: their choice, no error (QA Q4-13).
     property bool refused: false
@@ -65,6 +67,9 @@ ColumnLayout {
             picker.open()
             return
         }
+        // A note still waiting (for the permission, or for the camera to close) is not wanted now.
+        strip.endNote()
+        strip.photoFor = strip.owner
         // Asked here, not in the page: Qt refuses a permission request made while a page is made
         // if an accessibility service is on.
         Capture.openCamera(strip.ownerKey)
@@ -155,8 +160,12 @@ ColumnLayout {
     // The strip that asked tells a failure; a note that ended well is the keeper's.
     Connections {
         target: Capture
-        enabled: strip.canVoice
 
+        function onPhotoTaken(file, meta, owner) {
+            if (owner === strip.ownerKey) {
+                strip.photoFor = ""
+            }
+        }
         function onVoiceTaken(file, owner) {
             if (owner === strip.ownerKey) {
                 strip.voiceAsked = false
@@ -167,6 +176,12 @@ ColumnLayout {
                 strip.voiceAsked = false
                 strip.note = Texts.t(key)
                 strip.refused = key === strip.micDenied
+                return
+            }
+            // Its page may be gone: the lost photo is told here.
+            if (strip.photoFor !== "" && strip.photoFor === strip.owner) {
+                strip.photoFor = ""
+                strip.note = Texts.t(key)
             }
         }
     }
