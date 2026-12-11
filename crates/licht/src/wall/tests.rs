@@ -121,6 +121,27 @@ fn slivers_of_screen_do_not_leave_nothing() {
 }
 
 #[test]
+fn a_few_cells_of_screen_colour_are_no_wall() {
+    // A bluish cable and blue glints on a table (Pixel 4, 11.12.2026): enough bluish cells, but
+    // only one of them has screen on every side.
+    let blue = |r: usize, c: usize| (r < 3 && c < 3) || (r + c) % 8 == 7;
+    let wall = wall(
+        &frame(2000.0, |r, c| {
+            if blue(r, c) {
+                ycc(15.0, 35.0, 90.0)
+            } else {
+                grey(60.0)
+            }
+        }),
+        Response::PLAIN,
+    )
+    .unwrap();
+
+    assert_eq!(wall.screen, None);
+    assert!(wall.stops.iter().all(Option::is_some));
+}
+
+#[test]
 fn black_gives_no_wall() {
     assert!(wall(&frame(2000.0, |_, _| grey(0.0)), Response::PLAIN).is_none());
 }

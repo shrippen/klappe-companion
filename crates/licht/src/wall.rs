@@ -196,8 +196,9 @@ pub fn wall(frame: &Frame, camera: Response) -> Option<Wall> {
     let columns = frame.columns;
     let mut screen = screen_of(&cells);
     let mut on = wall_cells(&cells, columns, screen);
-    // Only slivers of screen: nothing is left without their edges.
-    if !on.contains(&true) {
+    // Only slivers and specks of its colour: too little is left without their edges.
+    let left = on.iter().filter(|on| **on).count();
+    if (left as f64) < SCREEN_SHARE * cells.len() as f64 {
         screen = None;
         on = wall_cells(&cells, columns, None);
     }
