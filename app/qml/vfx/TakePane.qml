@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import Kante
 import Companion.Bridge
@@ -91,6 +90,8 @@ Item {
         filledToast.field = fillToast.field
         filledToast.filled = filled
         filledToast.text = Data.fill(Texts.t(count === 1 ? "ui.take.filled_one" : "ui.take.filled"), [count])
+        // In its place: the question still counts as shown while its tap is handled.
+        fillToast.hide()
         filledToast.tell()
     }
 
