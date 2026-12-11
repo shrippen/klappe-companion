@@ -23,6 +23,8 @@ const DOC: &str = "konten";
 const HTTPS: &str = "https://";
 /// A Klappe project is a folder named `<name>.klappe` (Klappe's `FORMAT.md`).
 const PROJECT_SUFFIX: &str = ".klappe";
+/// The file every Klappe project holds, whatever its folder is called (Klappe's `FORMAT.md`).
+const PROJECT_FILE: &str = "projekt.toml";
 /// A debug build may turn the certificate check off; a release build never.
 const DEBUG_BUILD: bool = cfg!(debug_assertions);
 
@@ -89,6 +91,14 @@ pub struct FolderEntry {
     /// Relative to the account, `/`-separated: what the Klappe link takes.
     pub path: String,
     /// A Klappe project (`<name>.klappe`), to be picked rather than opened.
+    pub project: bool,
+}
+
+/// A folder of the account as the folder picker shows it: its subfolders, and whether it is a
+/// Klappe project itself (it holds `projekt.toml`), to be picked as it is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Listing {
+    pub folders: Vec<FolderEntry>,
     pub project: bool,
 }
 
@@ -375,14 +385,14 @@ impl Connection {
     }
 
     /// The subfolders of `path` (relative to the account, empty for its root), by name.
-    pub fn folders(&self, path: &str) -> Result<Vec<FolderEntry>, ServiceError> {
+    pub fn folders(&self, path: &str) -> Result<Listing, ServiceError> {
         let listed = self.client.list(path.trim_matches('/'))?;
         folders_of(path, listed)
     }
 
     /// `folders` as the page needs it: a failure as the key of its text; the detail goes to
     /// the log.
-    pub fn folders_key(&self, path: &str) -> Result<Vec<FolderEntry>, &'static str> {
+    pub fn folders_key(&self, path: &str) -> Result<Listing, &'static str> {
         self.folders(path).map_err(|e| {
             eprintln!("listing folders failed: {e}");
             e.key()
@@ -390,13 +400,16 @@ impl Connection {
     }
 }
 
-/// The subfolders among the `listed` entries of the folder `parent`, by name; `None`: the
-/// server has no such folder.
+/// The subfolders among the `listed` entries of the folder `parent`, by name, and whether
+/// `parent` is a project; `None`: the server has no such folder.
 pub(crate) fn folders_of(
     parent: &str,
     listed: Option<Vec<Entry>>,
-) -> Result<Vec<FolderEntry>, ServiceError> {
+) -> Result<Listing, ServiceError> {
     let entries = listed.ok_or(ServiceError::NoFolder)?;
+    let project = entries
+        .iter()
+        .any(|e| e.kind == EntryKind::File && e.name == PROJECT_FILE);
     let parent = parent.trim_matches('/');
     let mut folders: Vec<FolderEntry> = entries
         .into_iter()
@@ -412,7 +425,7 @@ pub(crate) fn folders_of(
         })
         .collect();
     folders.sort_by_key(|f| reading_key(&f.name));
-    Ok(folders)
+    Ok(Listing { folders, project })
 }
 
 /// How a reader orders names: case aside, an umlaut with its vowel (`Übungen` beside `Uhr`,

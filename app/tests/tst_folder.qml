@@ -23,6 +23,7 @@ TestCase {
         Shell.listedPaths = []
         Shell.listedPassword = ""
         Shell.folderError = ""
+        Shell.projectFolders = []
         Shell.tree = {
             "": [{ name: "Filme", path: "Filme", project: false }],
             "Filme": [
@@ -198,6 +199,56 @@ TestCase {
 
         folders.tap(folders.folders[1])
         verify(shown(folders, "ui.folder.no_project"), "Archiv is empty")
+    }
+
+    // The visible button below `item` that reads `text`, null if none.
+    function button(item, text) {
+        for (let i = 0; i < item.children.length; i++) {
+            const child = item.children[i]
+            if (!child.visible) {
+                continue
+            }
+            if (child.text === text && typeof child.clicked === "function") {
+                return child
+            }
+            const found = button(child, text)
+            if (found) {
+                return found
+            }
+        }
+        return null
+    }
+
+    // Klappe saved the owner's project into a folder named `klappe`: its `projekt.toml` makes it
+    // a project, and the folder shown is picked as it is.
+    function test_a_folder_holding_a_project_is_picked_as_it_is() {
+        savedAccount()
+        Shell.tree["klappe"] = [{ name: "szenen", path: "klappe/szenen", project: false }]
+        Shell.tree[""] = Shell.tree[""].concat([{ name: "klappe", path: "klappe", project: false }])
+        Shell.projectFolders = ["klappe"]
+        const account = openAccount()
+        const folders = openFolders(account)
+        verify(!button(folders, "ui.folder.pick_here"), "the root is no project")
+
+        folders.tap(folders.folders[1])
+        verify(shown(folders, "ui.folder.is_project"), "klappe is a project")
+        button(folders, "ui.folder.pick_here").clicked()
+
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        const fields = []
+        collect(account, fields)
+        compare(fields[3].text, "klappe")
+    }
+
+    // The account's address leads into the project: its root cannot be linked, and says why.
+    function test_a_root_that_is_a_project_says_why_it_is_not_picked() {
+        savedAccount()
+        Shell.projectFolders = [""]
+
+        const folders = openFolders(openAccount())
+
+        verify(!button(folders, "ui.folder.pick_here"), "the root is not linked")
+        verify(shown(folders, "ui.folder.root_project"), "and the page says why")
     }
 
     // The text fields below `item`, in the order shown.

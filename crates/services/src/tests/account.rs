@@ -211,7 +211,9 @@ fn folders_are_the_subfolders_by_name() {
         entry("a", Folder),
     ];
 
-    let folders = crate::account::folders_of("Filme", Some(entries)).unwrap();
+    let folders = crate::account::folders_of("Filme", Some(entries))
+        .unwrap()
+        .folders;
 
     let named: Vec<(&str, &str)> = folders
         .iter()
@@ -229,7 +231,9 @@ fn folders_sort_as_a_reader_reads_names() {
         entry("Übungen", Folder),
     ];
 
-    let folders = crate::account::folders_of("", Some(entries)).unwrap();
+    let folders = crate::account::folders_of("", Some(entries))
+        .unwrap()
+        .folders;
 
     let names: Vec<&str> = folders.iter().map(|f| f.name.as_str()).collect();
     assert_eq!(names, ["archiv", "Übungen", "Zeug"]);
@@ -239,7 +243,9 @@ fn folders_sort_as_a_reader_reads_names() {
 fn folder_at_the_root_has_a_plain_path() {
     use klappe_remote::EntryKind::Folder;
 
-    let folders = crate::account::folders_of("", Some(vec![entry("Filme", Folder)])).unwrap();
+    let folders = crate::account::folders_of("", Some(vec![entry("Filme", Folder)]))
+        .unwrap()
+        .folders;
 
     assert_eq!(folders[0].path, "Filme");
 }
@@ -249,7 +255,9 @@ fn klappe_suffix_marks_a_project() {
     use klappe_remote::EntryKind::Folder;
     let entries = vec![entry("Wartburg.klappe", Folder), entry("Archiv", Folder)];
 
-    let folders = crate::account::folders_of("/Filme/", Some(entries)).unwrap();
+    let folders = crate::account::folders_of("/Filme/", Some(entries))
+        .unwrap()
+        .folders;
 
     assert!(!folders[0].project, "Archiv");
     assert!(folders[1].project, "Wartburg.klappe");
@@ -394,4 +402,20 @@ fn adopting_from_a_project_without_account_is_refused() {
 
     assert!(session.adopt_account(first).is_err());
     assert!(session.adopt_account(Uuid::new_v4()).is_err());
+}
+
+/// Klappe saves a project into any folder the person names, `klappe` as well: its
+/// `projekt.toml` marks it, and the folder shown can then be picked.
+#[test]
+fn a_project_file_marks_the_folder_shown() {
+    use klappe_remote::EntryKind::{File, Folder};
+    let project = vec![entry("projekt.toml", File), entry("szenen", Folder)];
+    let plain = vec![entry("notes.txt", File), entry("projekt.toml", Folder)];
+
+    let listing = crate::account::folders_of("klappe", Some(project)).unwrap();
+    assert!(listing.project, "klappe holds projekt.toml");
+    assert_eq!(listing.folders.len(), 1);
+
+    let listing = crate::account::folders_of("Filme", Some(plain)).unwrap();
+    assert!(!listing.project, "a folder of that name is no project file");
 }
