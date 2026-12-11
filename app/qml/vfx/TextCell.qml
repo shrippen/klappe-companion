@@ -2,28 +2,18 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import Kante
-import "../shell"
 
 // A text: label above, the field in a tile. Saved while typing (at most 0.5 s after the last
 // key) and when left (NF-02). The field is shown from the view only while it has no focus,
 // so a re-read never moves the cursor.
-CutButton {
+CellFrame {
     id: cell
 
-    property var row: ({})
-    property bool big: false
     readonly property string value: row.value ?? ""
     // The value as written in the language (a shutter has a decimal sign).
     readonly property string shown: row.shown ?? value
-    readonly property bool focused: field.activeFocus
-
-    // Who the value is for, as the field's list names it.
-    property string owner: ""
 
     signal commit(var value, string owner)
-
-    // Saved while typing (unless `live` is false) and when the field is left.
-    property bool live: true
 
     function save() {
         const owner = typing.settle()
@@ -39,56 +29,28 @@ CutButton {
         field.focus = false
     }
 
-    implicitHeight: KanteStyle.unit(big ? 72 : 52)
-    tappable: false
-    edge: row.gap ? KanteStyle.warningColor : (row.changed ? KanteStyle.focusColor : "transparent")
-    mark: row.changed ? "Δ" : ""
+    editor: field
+    shownText: shown
+    onDue: cell.save()
 
-    ColumnLayout {
-        anchors.fill: parent
-        anchors.leftMargin: KanteStyle.unit(10)
-        anchors.rightMargin: KanteStyle.unit(10)
-        spacing: 0
+    QQC2.TextField {
+        id: field
 
-        Text {
-            Layout.fillWidth: true
-            Layout.topMargin: KanteStyle.unit(6)
-            text: cell.row.short ?? cell.row.label ?? ""
-            elide: Text.ElideRight
-            color: cell.row.gap ? KanteStyle.warningColor : KanteStyle.mutedTextColor
-            font: KanteStyle.labelFont()
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        leftPadding: 0
+        background: null
+        color: KanteStyle.strongTextColor
+        font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, false)
+        Accessible.name: cell.row.label ?? ""
+        EnterKey.type: Qt.EnterKeyDone
+        onTextEdited: {
+            cell.typing.typed()
         }
-        QQC2.TextField {
-            id: field
-
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            leftPadding: 0
-            background: null
-            color: KanteStyle.strongTextColor
-            font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, false)
-            Accessible.name: cell.row.label ?? ""
-            EnterKey.type: Qt.EnterKeyDone
-            Binding on text {
-                when: !field.activeFocus
-                value: cell.shown
-                restoreMode: Binding.RestoreNone
-            }
-            onTextEdited: {
-                typing.typed()
-            }
-            onEditingFinished: cell.save()
-            onAccepted: {
-                field.focus = false
-                Qt.inputMethod.hide()
-            }
+        onEditingFinished: cell.save()
+        onAccepted: {
+            field.focus = false
+            Qt.inputMethod.hide()
         }
-    }
-    SaveWhileTyping {
-        id: typing
-
-        owner: cell.owner
-        live: cell.live
-        onDue: cell.save()
     }
 }

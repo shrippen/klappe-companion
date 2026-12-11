@@ -91,3 +91,20 @@ fn a_later_document_is_refused() {
     assert_eq!(book.check(), Err(LightError::Newer(SCHEMA + 1)));
     assert!(Book::default().check().is_ok());
 }
+
+#[test]
+fn two_metres_are_far_enough() {
+    assert!(!too_near(200));
+    assert!(too_near(199));
+}
+
+#[test]
+fn the_key_is_the_wall_less_the_card() {
+    let wall = lit();
+    let card = Card {
+        level: wall.level + 1.0,
+        at: at(0),
+    };
+
+    assert!((card.key(&wall) + 1.0).abs() < 1e-9);
+}

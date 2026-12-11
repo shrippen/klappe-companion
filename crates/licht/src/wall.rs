@@ -6,6 +6,10 @@ use crate::frame::{Cell, Frame, Screen, DARK};
 
 /// Even is within this of the middle, in stops.
 pub const TOLERANCE: f64 = 1.0 / 3.0;
+/// This much of the wall within the tolerance is good.
+const EVEN_GOOD: f64 = 0.9;
+/// More of the wall clipped than this is worth a note: one cell may be a pin or a reflection.
+const CLIPPED_NOTE: f64 = 0.01;
 /// The wall against the grey card, in stops: from a stop below it to the same.
 pub const KEY_FROM: f64 = -1.0;
 pub const KEY_TO: f64 = 0.0;
@@ -354,6 +358,16 @@ pub fn card(frame: &Frame, camera: Response) -> Result<f64, CardFault> {
     }
 
     Ok(mid - frame.exposure.log2())
+}
+
+/// Whether `even` (a share of the wall within `TOLERANCE`) is good; a number that is unsure never.
+pub fn is_even(even: f64, unsure: bool) -> bool {
+    even >= EVEN_GOOD && !unsure
+}
+
+/// Whether a share of the wall clipped (`Wall::clipped`) is to be told.
+pub fn is_clipped(share: f64) -> bool {
+    share > CLIPPED_NOTE
 }
 
 /// `stops`: the wall's level less the card's.

@@ -204,6 +204,7 @@ ShellPage {
                         visible: !page.carding && page.view !== null && page.shown === MeasurePage.View.Color
                         values: page.view?.stops ?? []
                         columns: page.view?.columns ?? Stops.COLUMNS
+                        tolerance: page.view?.tolerance ?? 0
                     }
                     KanteWaveform {
                         id: wave
@@ -212,8 +213,8 @@ ShellPage {
                         anchors.fill: parent
                         visible: !page.carding && page.view !== null && page.shown === MeasurePage.View.Wave
                         model: visible ? page.view.profile : []
-                        bandFrom: -Stops.TOLERANCE
-                        bandTo: Stops.TOLERANCE
+                        bandFrom: -(page.view?.tolerance ?? 0)
+                        bandTo: page.view?.tolerance ?? 0
                         yTitle: Texts.t("ui.light.wave_y")
                         xTitle: Texts.t("ui.light.wave_x")
                     }

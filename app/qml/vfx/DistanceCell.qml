@@ -4,17 +4,14 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 import "../shell/data.js" as Data
-import "../shell"
 
 // A distance (focus, LF-14): a number with its unit beside it, or ∞ by its button. The unit is
 // the value's own, else the one the project sets for new input; the bridge adds it. An empty
 // field clears the value; text that is no number is marked and not saved. Old focus text that
 // is no distance (LF-18: "Wand") is shown as it is, muted, until a distance replaces it.
-CutButton {
+CellFrame {
     id: cell
 
-    property var row: ({})
-    property bool big: false
     // `{reach: 2.4, unit: "m", unit_text: "m"}`, `reach: "inf"` for ∞, old text as a string,
     // or null.
     readonly property var value: row.value ?? null
@@ -26,10 +23,7 @@ CutButton {
     readonly property string unit: reach !== null && !typed ? value.unit : projectUnit
     readonly property string projectUnitText: row.kind && row.kind.unit_text ? row.kind.unit_text : ""
     readonly property string unitText: reach !== null && !typed ? value.unit_text : projectUnitText
-    readonly property bool focused: field.activeFocus
 
-    // Who the value is for, as the field's list names it.
-    property string owner: ""
     // Something was typed since the last save (not only focus in and out).
     property bool typed: false
 
@@ -77,81 +71,53 @@ CutButton {
         field.focus = false
     }
 
-    implicitHeight: KanteStyle.unit(big ? 72 : 52)
-    tappable: false
-    edge: row.gap ? KanteStyle.warningColor : (row.changed ? KanteStyle.focusColor : "transparent")
-    // "=": carried over from the take before, not typed here yet (QA Q4-12).
-    mark: row.changed ? "Δ" : (row.carried === true ? "=" : "")
-    markColor: row.changed ? KanteStyle.focusColor : KanteStyle.mutedTextColor
+    editor: field
+    shownText: cell.oldText !== "" ? cell.oldText : cell.shown(cell.reach)
+    labelName: "cellLabel"
+    showCarried: true
+    onDue: cell.save()
 
-    ColumnLayout {
-        anchors.fill: parent
-        anchors.leftMargin: KanteStyle.unit(10)
-        anchors.rightMargin: KanteStyle.unit(10)
-        spacing: 0
+    RowLayout {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        spacing: KanteStyle.unit(4)
 
-        Text {
-            objectName: "cellLabel"
-            Layout.fillWidth: true
-            Layout.topMargin: KanteStyle.unit(6)
-            text: cell.row.short ?? cell.row.label ?? ""
-            elide: Text.ElideRight
-            color: cell.row.gap ? KanteStyle.warningColor : KanteStyle.mutedTextColor
-            font: KanteStyle.labelFont()
-        }
-        RowLayout {
+        QQC2.TextField {
+            id: field
+
+            objectName: "valueField"
+            property bool invalid: false
+
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: KanteStyle.unit(4)
-
-            QQC2.TextField {
-                id: field
-
-                objectName: "valueField"
-                property bool invalid: false
-
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                leftPadding: 0
-                background: null
-                color: invalid ? KanteStyle.negativeTextColor : ((cell.oldText !== "" || cell.row.carried === true) && !activeFocus ? KanteStyle.mutedTextColor : KanteStyle.strongTextColor)
-                font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, false)
-                inputMethodHints: Qt.ImhFormattedNumbersOnly
-                EnterKey.type: Qt.EnterKeyDone
-                Accessible.name: cell.row.label ?? ""
-                Binding on text {
-                    when: !field.activeFocus
-                    value: cell.oldText !== "" ? cell.oldText : cell.shown(cell.reach)
-                    restoreMode: Binding.RestoreNone
-                }
-                onTextEdited: {
-                    cell.typed = true
-                    typing.typed()
-                }
-                onEditingFinished: cell.save()
-                onAccepted: {
-                    field.focus = false
-                    Qt.inputMethod.hide()
-                }
+            leftPadding: 0
+            background: null
+            color: invalid ? KanteStyle.negativeTextColor : ((cell.oldText !== "" || cell.row.carried === true) && !activeFocus ? KanteStyle.mutedTextColor : KanteStyle.strongTextColor)
+            font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, false)
+            inputMethodHints: Qt.ImhFormattedNumbersOnly
+            EnterKey.type: Qt.EnterKeyDone
+            Accessible.name: cell.row.label ?? ""
+            onTextEdited: {
+                cell.typed = true
+                cell.typing.typed()
             }
-            Text {
-                visible: cell.unit !== "" && (cell.typed || (cell.reach !== Data.INFINITE && cell.oldText === ""))
-                text: cell.unitText
-                color: KanteStyle.mutedTextColor
-                font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
-            }
-            KanteButton {
-                size: KanteButton.Size.Small
-                text: Data.INFINITE_SIGN
-                Accessible.name: Texts.t("ui.focus.infinite")
-                onClicked: cell.infinite()
+            onEditingFinished: cell.save()
+            onAccepted: {
+                field.focus = false
+                Qt.inputMethod.hide()
             }
         }
-    }
-    SaveWhileTyping {
-        id: typing
-
-        owner: cell.owner
-        onDue: cell.save()
+        Text {
+            visible: cell.unit !== "" && (cell.typed || (cell.reach !== Data.INFINITE && cell.oldText === ""))
+            text: cell.unitText
+            color: KanteStyle.mutedTextColor
+            font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
+        }
+        KanteButton {
+            size: KanteButton.Size.Small
+            text: Data.INFINITE_SIGN
+            Accessible.name: Texts.t("ui.focus.infinite")
+            onClicked: cell.infinite()
+        }
     }
 }
