@@ -34,9 +34,10 @@ const DOUBT_BLUE: f64 = -2.5;
 /// What a straight camera may cut off the bottom, of 255 (the Pixel 4: 2.7); a curve bends the
 /// other way or asks for more.
 const BLACK: (f64, f64) = (-1.0, 6.0);
-/// How far the light of the two exposures may be from what was asked, as a share (the Pixel 4: up
-/// to 0.11). A tone curve with a power below 0.8 is further off.
-const RATIO_SLACK: f64 = 0.15;
+/// How far the light of the two exposures may be from what was asked, as a share. The Pixel 4 over a
+/// desk with a monitor (11.12.2026): 0.03 in 46 checks, 0.11 in the worst of 9 earlier ones. A
+/// tone curve with a power of 0.8 is 0.13 off.
+const RATIO_SLACK: f64 = 0.12;
 /// The bright third of the cells must be this much brighter than the dark one to tell the cut.
 const CUT_SPREAD: f64 = 1.5;
 /// A stop that reads outside this range means the picture is worked on (HDR).

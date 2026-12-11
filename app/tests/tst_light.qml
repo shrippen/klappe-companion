@@ -134,29 +134,43 @@ TestCase {
         compare(Light.calls.join(), "card:f2,card:f2")
     }
 
-    // The check fails now and then while the light or the phone moves (Pixel 4, 11.12.2026).
-    function test_a_failed_check_is_tried_again() {
-        openMeter()
-        const relocks = () => FixedCamera.calls.filter(c => c === "relock").length
-        Light.responseJson = JSON.stringify({ usable: false, note: "unsicher" })
-        for (let i = 1; i <= 2; ++i) {
-            FixedCamera.response("{}", "{}")
-            tryVerify(() => relocks() === i, 1000, "relocks: " + relocks())
-        }
+    function relocks() {
+        return FixedCamera.calls.filter(c => c === "relock").length
+    }
+
+    // The camera's check answers `json`; true if the camera is set anew for it.
+    function checked(json) {
+        const before = relocks()
+        Light.responseJson = JSON.stringify(json)
         FixedCamera.response("{}", "{}")
         wait(50)
-        compare(relocks(), 2, "then it is said")
+        return relocks() > before
+    }
+
+    // Light or phone that move during the check spoil it, and it may look like a curve then.
+    function test_a_failed_check_is_tried_again() {
+        openMeter()
+        verify(checked({ usable: false, note: "unsicher" }), "first")
+        verify(checked({ usable: true, note: "Kurve" }), "second")
+        verify(!checked({ usable: false, note: "unsicher" }), "then it is said")
+        FixedCamera.locked = true
         FixedCamera.frame("f1")
         compare(texts("wallNote").join(), "! unsicher")
     }
 
-    function test_a_camera_that_bends_says_so() {
+    function test_a_good_check_gives_new_tries() {
         openMeter()
-        Light.responseJson = JSON.stringify({ usable: true, note: "unsicher" })
-        FixedCamera.response("{}", "{}")
-        FixedCamera.locked = true
-        FixedCamera.frame("f1")
-        compare(texts("wallNote").join(), "! unsicher")
+        verify(checked({ usable: false, note: "unsicher" }))
+        verify(checked({ usable: false, note: "unsicher" }))
+        verify(!checked({ usable: true, note: "" }))
+        // The phone was off and on: the camera sets itself anew.
+        verify(checked({ usable: false, note: "unsicher" }), "after a good one")
+    }
+
+    function test_in_the_dark_it_is_not_tried_again() {
+        openMeter()
+        Light.measureJson = "null"
+        verify(!checked({ usable: false, note: "unsicher" }))
     }
 
     function test_no_light_and_no_camera_are_named() {

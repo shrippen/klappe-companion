@@ -92,10 +92,13 @@ ShellPage {
         }
     }
 
-    // The camera says whether it can be measured with; a moment's movement is no reason to ask the person.
+    // Whether the camera can be measured with. Light or phone that moved meanwhile spoil the answer,
+    // also to a curve: so it is asked again before the person is. Not in the dark: that stays.
     function check(full, half) {
-        const answer = Data.parse(Light.response(full, half))
-        if (answer?.usable === false && page.tries < page.triesMax) {
+        const note = Data.parse(Light.response(full, half))?.note ?? ""
+        if (note === "") {
+            page.tries = 0
+        } else if (page.tries < page.triesMax && Data.parse(Light.measure(full)) !== null) {
             ++page.tries
             // Later: the camera is still telling.
             Qt.callLater(() => {
@@ -105,7 +108,7 @@ ShellPage {
             })
             return
         }
-        page.cameraNote = answer?.note ?? ""
+        page.cameraNote = note
     }
 
     function relock() {

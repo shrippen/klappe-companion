@@ -283,8 +283,8 @@ fn what_the_camera_cuts_off_the_bottom_is_put_back() {
     assert!((wall.low + 2.0).abs() < 0.05, "{}", wall.low);
 }
 
-/// The Pixel 4 gave 1.94 to 2.22 times the light for twice the exposure within minutes, always with
-/// 2.8 to 3.5 cut off (11.12.2026, 46 checks).
+/// The Pixel 4 gave 1.94 to 2.06 times the light for twice the exposure in 46 checks and up to 2.22
+/// in 9 earlier ones, always with about 3 cut off (11.12.2026).
 #[test]
 fn an_exposure_that_is_not_quite_half_is_no_fault() {
     const CUT: f64 = 2.8;
@@ -309,6 +309,21 @@ fn an_exposure_that_is_not_quite_half_is_no_fault() {
             "an even wall, {times}: {even:?}"
         );
     }
+}
+
+#[test]
+fn a_mild_tone_curve_is_still_one() {
+    let curve = |light: f64| 255.0 * (light / 255.0).powf(0.8);
+    let light = |c: usize| 20.0 + 2.0 * c as f64;
+    let got = response(
+        &frame(2000.0, |_, c| grey(curve(light(c)))),
+        &frame(1000.0, |_, c| grey(curve(light(c) / 2.0))),
+    );
+
+    assert!(
+        matches!(got, Response::Bent { slope } if near(slope, 0.8)),
+        "{got:?}"
+    );
 }
 
 #[test]
