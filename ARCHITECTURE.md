@@ -156,10 +156,9 @@ below means a PR in Klappe, then its revision here.
 
 ## Known deviations
 
-- Licht belongs to no project yet: `licht.yaml` and its pictures are in no backup, export or sync,
-  a removed measurement is gone for good (the page asks first), and its crate lives here, not in
-  Klappe. When a measurement hangs on a shot of the project (owner, 10.12.2026) it moves to
-  `unterwegs/licht/` and the crate to Klappe.
+- Licht belongs to no project: it only serves to set the light on set (owner, 11.12.2026), so
+  `licht.yaml` and its pictures are in no backup, export or sync, a removed measurement is gone
+  for good (the page asks first), and its crate lives here, not in Klappe.
 - `app/qml/licht/MeasurePage.qml` has no head: its content is turned with the device, so its back
   button is in its panel.
 - `app/qml/vfx/StartPage.qml` does not inherit `ShellPage`: its tabs do not fit the scrolling
