@@ -120,6 +120,13 @@ Kirigami.ApplicationWindow {
         root.pages.open(name, props)
     }
 
+    // The id of the module the pages belong to: the one whose own first page is open, else the
+    // first, as the project list is its start page.
+    function openModule() {
+        const open = root.modules.find(m => m.homePage && root.pages.inUse[m.homePage])
+        return (open ?? root.modules[0]).id
+    }
+
     // A module's own first page; the others share the project list as their start page, which shows
     // the project in the module that opens it.
     function showModule(entry) {
@@ -434,46 +441,14 @@ Kirigami.ApplicationWindow {
         drawer.close()
     }
 
-    globalDrawer: Kirigami.GlobalDrawer {
+    globalDrawer: SideMenu {
         id: drawer
 
-        modal: true
-        title: "Klappe Companion"
-
-        KanteScope {
-            target: drawer.contentItem
-            popup: drawer
-        }
-
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
-
-            Repeater {
-                model: root.modules
-
-                KanteListRow {
-                    required property var modelData
-
-                    Layout.fillWidth: true
-                    density: KanteListRow.Density.Comfortable
-                    text: Texts.t(modelData.title)
-                    onClicked: root.showModule(modelData)
-                }
-            }
-            KanteListRow {
-                Layout.fillWidth: true
-                density: KanteListRow.Density.Comfortable
-                text: Texts.t("ui.settings")
-                onClicked: root.showPage("shell/SettingsPage", { app: root })
-            }
-            KanteListRow {
-                Layout.fillWidth: true
-                density: KanteListRow.Density.Comfortable
-                text: Texts.t("ui.about")
-                onClicked: root.showPage("shell/AboutPage", {})
-            }
-        }
+        modules: root.modules
+        onAboutToShow: drawer.currentId = root.openModule()
+        onModuleChosen: entry => root.showModule(entry)
+        onSettingsChosen: root.showPage("shell/SettingsPage", { app: root })
+        onAboutChosen: root.showPage("shell/AboutPage", {})
     }
 
     // A failed command: the catalogue text of its kind; the English detail goes to the log.

@@ -1,0 +1,89 @@
+import QtQuick
+import QtTest
+import Companion.Bridge
+
+// The side menu (owner, 11.12.2026): Kante like the pages, the modules under the head with a bar
+// at the open one, settings and about at the bottom under the thumb.
+// Runs the app's own Main.qml against the test double of the bridge (app/tests/Companion).
+TestCase {
+    name: "SideMenu"
+    when: windowShown
+
+    function mainWindow() {
+        const comp = Qt.createComponent("../qml/Main.qml")
+        compare(comp.status, Component.Ready, comp.errorString())
+        const win = createTemporaryObject(comp, null, { width: 393, height: 830 })
+        win.show()
+        tryVerify(() => win.visible, 2000)
+        // PageCache has finished its async preload; torn down earlier it calls into a dead window.
+        tryVerify(() => win.pages.settled, 15000)
+
+        return win
+    }
+
+    function openMenu(win) {
+        win.globalDrawer.open()
+        tryVerify(() => win.globalDrawer.opened, 2000)
+        wait(300)
+    }
+
+    function entry(win, id) {
+        const found = findChild(win.globalDrawer.contentItem, "menu-" + id)
+        verify(found, "menu-" + id)
+
+        return found
+    }
+
+    function yOf(win, item) {
+        return item.mapToItem(win.globalDrawer.contentItem, 0, 0).y
+    }
+
+    function test_modules_at_the_top_settings_at_the_bottom() {
+        const win = mainWindow()
+        openMenu(win)
+        const height = win.globalDrawer.contentItem.height
+
+        verify(yOf(win, entry(win, "vfx")) < height / 4, "right under the head")
+        verify(yOf(win, entry(win, "light")) > yOf(win, entry(win, "vfx")))
+        verify(yOf(win, entry(win, "settings")) > height * 3 / 4, "under the thumb")
+        const about = entry(win, "about")
+        verify(yOf(win, about) + about.height <= height, "inside the menu")
+        for (const id of ["vfx", "light", "settings", "about"]) {
+            verify(entry(win, id).height >= 56, id + ": for gloves")
+        }
+    }
+
+    function test_wide_enough_and_the_page_still_shows() {
+        const win = mainWindow()
+        openMenu(win)
+
+        const width = win.globalDrawer.contentItem.width
+        verify(width >= 300, "room for the entries: " + width)
+        verify(width <= win.width - 48, "room to tap it away: " + width)
+    }
+
+    function test_the_open_module_is_marked() {
+        const win = mainWindow()
+        openMenu(win)
+        compare(entry(win, "vfx").current, true)
+        compare(entry(win, "light").current, false)
+
+        entry(win, "light").clicked()
+
+        tryVerify(() => !win.globalDrawer.drawerOpen, 2000, "the menu closes")
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        openMenu(win)
+        compare(entry(win, "light").current, true)
+        compare(entry(win, "vfx").current, false)
+    }
+
+    function test_settings_open_on_top() {
+        const win = mainWindow()
+        openMenu(win)
+
+        entry(win, "settings").clicked()
+
+        tryVerify(() => !win.globalDrawer.drawerOpen, 2000, "the menu closes")
+        tryCompare(win.pageStack, "depth", 2, 2000)
+    }
+}
