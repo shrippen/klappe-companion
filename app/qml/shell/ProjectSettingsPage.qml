@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 
-// The settings of the open project (opened from its page): the module's section (name, light
+// The settings of the open project (opened from its page): the module's section (light
 // warning, focus, day names, template, lenses, filters) and the sync with Klappe (account and
 // folder). What holds for the whole app is on the settings page of the menu.
 ShellPage {
