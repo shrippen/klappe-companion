@@ -13,6 +13,11 @@ pub(crate) const DARK: f64 = 1.5;
 /// How far the screen's channel is above the others for a cell to be screen: lit grey and skin
 /// are below 1.2, a green or blue cloth above 1.5, also in a bad white balance.
 const SCREEN_RATIO: f64 = 1.3;
+/// A pale or yellowish green is this far above the next channel and that far above the weakest.
+/// Grey in green light is not: its weakest is close behind. Blue has no such rule, as grey in cold
+/// light looks the same.
+const PALE_RATIO: f64 = 1.1;
+const PALE_DEPTH: f64 = 2.0;
 
 /// What the camera gave: means of an evenly divided picture, row by row, each `Y, Cb, Cr`
 /// (0 to 255, full range, BT.601) of a picture with a straight tone curve.
@@ -65,7 +70,9 @@ impl Cell {
     pub(crate) fn screen(&self) -> Option<Screen> {
         // A negative channel is a saturated colour; one unit keeps the ratio sane in the dark.
         let over = |channel: f64, a: f64, b: f64| channel > SCREEN_RATIO * a.max(b).max(1.0);
-        if over(self.green, self.red, self.blue) {
+        let pale = self.green > PALE_RATIO * self.red.max(self.blue).max(1.0)
+            && self.green > PALE_DEPTH * self.red.min(self.blue).max(1.0);
+        if pale || over(self.green, self.red, self.blue) {
             return Some(Screen::Green);
         }
         if over(self.blue, self.red, self.green) {
