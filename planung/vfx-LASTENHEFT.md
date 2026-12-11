@@ -279,7 +279,7 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 Die Daten fließen in das Klappe-Projekt zurück (Klappe `FORMAT.md`, Abschnitt `unterwegs/`):
 jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie zusammen wie in LF-61.
 
-- **LF-70 Muss** Konto je Projekt, auf der Seite „Abgleich“ der Einstellungen des Projekts
+- **LF-70 Muss** Konto je Projekt, auf der Seite „Server und Abgleich“ der Einstellungen des Projekts
   (Projektseite, „Einstellungen des Projekts“): WebDAV-Adresse (z. B. Nextcloud), Benutzer,
   App-Passwort; „Prüfen“ meldet, ob die Verbindung steht. Jedes Projekt hat sein eigenes Konto;
   „Abmelden“ löscht nur das Konto und das Passwort dieses Projekts. Ein Projekt ohne Konto bietet
@@ -333,7 +333,8 @@ jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie z
   besteht, sonst übersprungen mit Hinweis; ein fehlgeschlagener Abgleich hält nicht auf. 3. ZIP des
   Drehtags (LF-60) und Sicherung (LF-61) schreiben. 4. ZIP und Sicherung teilen oder in einen
   Ordner speichern. 5. den Tag mit der Uhrzeit als abgeschlossen markieren („Tag abgeschlossen
-  21:40“), nur wenn ZIP und Sicherung da sind. Die Marke steht im Export-Reiter und in der Tagesliste
+  21:40“), nur wenn ZIP und Sicherung da sind; bis das ZIP geteilt oder gespeichert ist, steht dort
+  „ZIP noch nicht geteilt“ (nach dem Öffnen des Teilen-Fensters gilt es als geteilt). Die Marke steht im Export-Reiter und in der Tagesliste
   des Projekts; wird der Tag danach geändert (auch durch einen Abgleich), steht dort „danach
   geändert“. Der Ablauf lässt sich beliebig oft wiederholen. Die Marke liegt nur auf dem Gerät, in
   keiner Sicherung und keinem Export, und geht an kein anderes Gerät.

@@ -153,7 +153,6 @@ impl Session {
         let sheet = self.sheet();
 
         SettingsView {
-            project: sheet.project.v.clone(),
             scan_gap_h: sheet.settings.v.scan_gap_h,
             day_start: sheet.settings.v.day_start.strftime(TIME_FORMAT).to_string(),
             day_end: sheet.settings.v.day_end.strftime(TIME_FORMAT).to_string(),

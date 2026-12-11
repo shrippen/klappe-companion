@@ -64,7 +64,7 @@ fn a_replacing_import_keeps_the_data_it_replaces() {
     let (mut session, _, _) = with_take(&dir);
     let name = session.backup().unwrap();
     let name = name.file_name().unwrap().to_str().unwrap().to_string();
-    session.set_project("Neu").unwrap();
+    rename(&mut session, "Neu");
     let before = copies(&dir).len();
 
     session.import(&name, "replace").unwrap();

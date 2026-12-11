@@ -28,7 +28,7 @@ fn an_edit_survives_a_reopen() {
     set(&mut session, "take", take, "aperture", json!(2.8));
     set(&mut session, "take", take, "lens", json!(lens.to_string()));
     set(&mut session, "day", day, "after_backup", json!(true));
-    session.set_project("Mythos").unwrap();
+    rename(&mut session, "Mythos");
     drop(session);
 
     let again = open(&dir);
@@ -210,7 +210,7 @@ fn bad_settings_change_nothing() {
 fn an_unreadable_project_is_skipped_kept_and_named_on_the_home_page() {
     let dir = TempDir::new().unwrap();
     let (mut first, _, _) = with_take(&dir);
-    first.set_project("Mythos").unwrap();
+    rename(&mut first, "Mythos");
     drop(first);
     let data = dir.path().join("data");
     let broken = [

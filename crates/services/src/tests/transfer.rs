@@ -116,7 +116,7 @@ fn replacing_keeps_the_device_id() {
     let (mut elsewhere, _, _) = with_take(&other);
     let id = device_of(&dir);
     hand_over(&elsewhere, &other, &dir, "theirs.json");
-    elsewhere.set_project("Anderswo").unwrap();
+    rename(&mut elsewhere, "Anderswo");
 
     session.import("theirs.json", "replace").unwrap();
 
@@ -142,7 +142,7 @@ fn two_devices_merge_each_into_the_other_and_hold_the_same_data() {
     set(&mut b, "take", take_b, "fps", json!(25));
     let splat_a = a.add_splat(day_a).unwrap();
     let splat_b = b.add_splat(day_b).unwrap();
-    a.set_project("Mythos").unwrap();
+    rename(&mut a, "Mythos");
     hand_over(&a, &dir_a, &dir_b, "from-a.json");
     hand_over(&b, &dir_b, &dir_a, "from-b.json");
 

@@ -194,8 +194,8 @@ TestCase {
         compare(Shell.klappeFolder, "Filme/Wartburg.klappe")
         compare(Shell.syncedPassword, "alt")
         compare(Shell.checkedPassword, "", "a sync is no check")
-        compare(page.synced, "ok")
-        compare(page.syncText(), "ui.klappe.synced")
+        compare(klappe(page).synced, "ok")
+        compare(klappe(page).syncText(), "ui.klappe.synced")
         compare(fields[3].text, "Filme/Wartburg.klappe")
     }
 
@@ -213,7 +213,7 @@ TestCase {
         page.sync()
 
         // The double's texts are their keys, without the place for the names.
-        compare(page.syncText().split("\n"),
+        compare(klappe(page).syncText().split("\n"),
                 ["ui.klappe.synced", "ui.error.klappe_newer", "ui.klappe.refused"])
     }
 
@@ -230,7 +230,7 @@ TestCase {
 
         page.sync()
 
-        compare(page.syncTone(), "partly")
+        compare(klappe(page).syncTone(), "partly")
     }
 
     function test_failed_sync_shows_its_text() {
@@ -244,8 +244,8 @@ TestCase {
 
         page.sync()
 
-        compare(page.synced, "ui.error.network")
-        compare(page.syncText(), "ui.error.network")
+        compare(klappe(page).synced, "ui.error.network")
+        compare(klappe(page).syncText(), "ui.error.network")
     }
 
     function test_sync_without_kept_password_is_named() {
@@ -257,7 +257,7 @@ TestCase {
         page.sync()
 
         compare(Shell.syncedPassword, "")
-        compare(page.synced, "ui.account.no_password")
+        compare(klappe(page).synced, "ui.account.no_password")
         compare(page.result, "", "the check's answer stays untouched")
     }
 
@@ -270,13 +270,13 @@ TestCase {
         collect(page, fields)
         fields[3].text = "Filme/Wartburg.klappe"
         page.sync()
-        compare(page.synced, "syncing")
+        compare(klappe(page).synced, "syncing")
 
         page.check()
         page.sync()
 
         compare(Shell.checkedPassword, "", "no check while the sync runs")
-        compare(page.synced, "syncing")
+        compare(klappe(page).synced, "syncing")
         compare(page.action, "sync")
     }
 
@@ -292,7 +292,7 @@ TestCase {
 
         page.sync()
 
-        compare(page.synced, "ok")
+        compare(klappe(page).synced, "ok")
         compare(page.result, "ok")
     }
 
@@ -345,7 +345,7 @@ TestCase {
         page.sync()
 
         compare(Shell.syncedPassword, "")
-        compare(page.syncText(), "ui.klappe.syncing")
+        compare(klappe(page).syncText(), "ui.klappe.syncing")
     }
 
     function test_failed_upload_still_shows_what_was_read() {
@@ -361,7 +361,7 @@ TestCase {
 
         page.sync()
 
-        compare(page.syncText().split("\n"), ["ui.error.network", "ui.klappe.synced"])
+        compare(klappe(page).syncText().split("\n"), ["ui.error.network", "ui.klappe.synced"])
     }
 
     function test_changed_account_drops_the_old_checks_answer() {
@@ -410,8 +410,8 @@ TestCase {
 
         page.sync()
 
-        compare(page.synced, "ui.error.klappe_not_uploaded")
-        compare(page.syncText().split("\n"),
+        compare(klappe(page).synced, "ui.error.klappe_not_uploaded")
+        compare(klappe(page).syncText().split("\n"),
                 ["ui.error.klappe_not_uploaded", "ui.klappe.synced", "ui.klappe.refused"])
     }
 
@@ -423,12 +423,12 @@ TestCase {
         collect(page, fields)
         fields[3].text = "Filme/Wartburg.klappe"
         page.sync()
-        verify(page.report !== null)
+        verify(klappe(page).report !== null)
         fields[0].text = "http://kein-https.example/"
 
         page.sync()
 
-        compare(page.report, null)
+        compare(klappe(page).report, null)
     }
 
     // The child of `item` named `name`.
@@ -445,6 +445,14 @@ TestCase {
         return null
     }
 
+    function login(page) {
+        return findChild(page, "nextcloudLogin")
+    }
+
+    function klappe(page) {
+        return findChild(page, "klappeSync")
+    }
+
     function serverField(page) {
         return named(page, "nextcloudServer")
     }
@@ -452,23 +460,23 @@ TestCase {
     // A login in progress: the page waits and holds the replaceable opener's calls.
     function startLogin(page) {
         opened = []
-        page.openLink = url => { opened.push(url) }
+        login(page).openLink = url => { opened.push(url) }
         serverField(page).text = " cloud.example "
-        page.startNextcloud()
+        login(page).start()
     }
 
     function test_nextcloud_login_waits_and_opens_the_https_page() {
         const page = openPage()
         startLogin(page)
 
-        compare(page.nextcloud, "waiting")
+        compare(login(page).status, "waiting")
         compare(Shell.loginServer, "cloud.example")
         compare(Shell.loginCertificates, "PEM")
         verify(page.busy, "no check or second login meanwhile")
 
         Shell.nextcloudLoginPage("https://cloud.example/login/flow/abc")
 
-        compare(page.nextcloudLink, "https://cloud.example/login/flow/abc")
+        compare(login(page).link, "https://cloud.example/login/flow/abc")
         compare(opened, ["https://cloud.example/login/flow/abc"])
     }
 
@@ -495,7 +503,7 @@ TestCase {
                 "app-pass-word")
         compare(Shell.checkedPassword, "app-pass-word")
         compare(page.result, "ok")
-        compare(page.nextcloud, "ok")
+        compare(login(page).status, "ok")
         compare(page.typed, "", "the page forgets the password")
         const fields = []
         collect(page, fields)
@@ -524,12 +532,12 @@ TestCase {
         const page = openPage()
         startLogin(page)
 
-        page.cancelNextcloud()
+        login(page).cancel()
         Shell.nextcloudLoginGranted("https://cloud.example/dav/", "anna", "app-pass-word")
 
         compare(Platform.secrets, {})
         compare(Shell.checkedPassword, "")
-        compare(page.nextcloud, "")
+        compare(login(page).status, "")
     }
 
     function test_leaving_the_page_while_waiting_cancels_the_login() {
@@ -568,7 +576,7 @@ TestCase {
 
         Shell.nextcloudLoginGranted("http://cloud.example/dav/", "anna", "app-pass-word")
 
-        compare(page.nextcloud, "ui.error.account_address")
+        compare(login(page).status, "ui.error.account_address")
         compare(Platform.secrets, {})
         compare(Shell.checkedPassword, "")
     }
@@ -577,10 +585,10 @@ TestCase {
         const page = openPage()
         startLogin(page)
 
-        page.cancelNextcloud()
+        login(page).cancel()
 
         compare(Shell.loginsCancelled, 1)
-        compare(page.nextcloud, "")
+        compare(login(page).status, "")
         verify(!page.busy)
     }
 
@@ -590,7 +598,7 @@ TestCase {
 
         Shell.nextcloudLoginFailed("ui.error.network")
 
-        compare(page.nextcloud, "ui.error.network")
+        compare(login(page).status, "ui.error.network")
         verify(!page.busy)
     }
 
@@ -599,7 +607,7 @@ TestCase {
         startLogin(page)
         Shell.loginServer = ""
 
-        page.startNextcloud()
+        login(page).start()
 
         compare(Shell.loginServer, "", "one login at a time")
     }

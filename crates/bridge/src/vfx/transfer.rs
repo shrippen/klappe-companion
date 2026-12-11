@@ -26,4 +26,9 @@ impl Vfx {
 
         self.answer(|s| Ok(s.close_day(uuid(day_id)?, zip.as_ref(), backup.as_ref())?))
     }
+
+    /// `{"state": ..., "text": ...}`; empty on failure.
+    pub(super) fn day_shared(self: Pin<&mut Self>, day_id: &QString) -> QString {
+        self.answer(|s| Ok(s.day_shared(uuid(day_id)?)?))
+    }
 }

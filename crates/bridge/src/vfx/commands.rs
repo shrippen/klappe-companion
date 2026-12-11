@@ -223,10 +223,6 @@ impl Vfx {
         self.alter(|s| Ok(s.move_field(&field_id.to_string(), &step.to_string())?))
     }
 
-    pub(super) fn set_project(self: Pin<&mut Self>, name: &QString) -> bool {
-        self.alter(|s| Ok(s.set_project(&name.to_string())?))
-    }
-
     pub(super) fn set_settings(
         self: Pin<&mut Self>,
         scan_gap_h: f64,

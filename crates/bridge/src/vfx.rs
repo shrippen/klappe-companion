@@ -268,9 +268,6 @@ pub(crate) mod qobject {
         #[cxx_name = "removeField"]
         fn remove_field(self: Pin<&mut Vfx>, field_id: &QString) -> bool;
         #[qinvokable]
-        #[cxx_name = "setProject"]
-        fn set_project(self: Pin<&mut Vfx>, name: &QString) -> bool;
-        #[qinvokable]
         #[cxx_name = "setSettings"]
         fn set_settings(
             self: Pin<&mut Vfx>,
@@ -308,6 +305,11 @@ pub(crate) mod qobject {
             zip: &QString,
             backup: &QString,
         ) -> QString;
+
+        /// The day's ZIP was shared or saved: `{"state", "text"}` as the day shows it now.
+        #[qinvokable]
+        #[cxx_name = "dayShared"]
+        fn day_shared(self: Pin<&mut Vfx>, day_id: &QString) -> QString;
 
         // The shots of the linked Klappe project (E-19 to E-23).
         /// The row that asks the setup's shot (LF-73) as JSON, `null` without a link; `takeId`

@@ -589,6 +589,7 @@ Item {
                     ownerName: pane.view?.slate.label ?? ""
                     media: pane.view ? pane.view.media : []
                     voice: true
+                    above: mainBar
                 }
             }
         }
@@ -653,6 +654,8 @@ Item {
             takeId: pane.takeId
             open: pane.sheetOpen
             onClosed: pane.sheetOpen = false
+            // Its first take starts at the top: there is what changed.
+            onMade: pane.toTop()
         }
     }
 

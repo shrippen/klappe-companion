@@ -218,6 +218,22 @@ finden und zu deuten ist.
 | Einordnung | Anzeige und Texte |
 | Status | behoben (#155) |
 
+## Nachtest am 11.12.2026
+
+Nach den Behebungen spielte eine neue Testperson sechs Aufgaben am Telefon, alle erreicht. Der
+Eigentümer wählte A bis F; behoben im PR „Nachtest A bis F“.
+
+| Id | Gesehen | Jetzt |
+|---|---|---|
+| A | Nach „Neue Einstellung“ beginnt der Take mitten in der Seite, das geänderte Objektiv ist nicht zu sehen. | Der neue Take beginnt oben. |
+| B | Nach einem Foto sagt nichts im Bild, dass es am Take hängt. | Kurze Meldung „Foto gespeichert“ über den Knöpfen. |
+| C | „Tag abgeschlossen“ ist grün, obwohl nichts geteilt wurde. | „ZIP noch nicht geteilt“, grün erst nach dem Teilen oder Speichern. Ob jemand das Teilen-Fenster ohne Auswahl schließt, erfährt die App nicht. |
+| D | Der Tagesabschluss sagt nicht, dass Fotos in der Sicherung fehlen. | Derselbe Hinweis wie in den Einstellungen. |
+| E | Der Server-Zugang heißt nur „Abgleich“. | „Server und Abgleich“. |
+| F | „Kein Klappe-Projekt verknüpft oder kein Konto“ nennt nicht, was gilt. | Nennt den einen Grund. |
+
+Nicht geändert: die HDRI-Frage bei jeder neuen Einstellung und die Lichtmessung ohne Film.
+
 ## Nicht bestätigt
 
 - „Ein nachgetragener Wert ändert still andere Takes“ (P1): Die App fragte, siehe Q4-06.
