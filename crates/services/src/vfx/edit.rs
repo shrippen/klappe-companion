@@ -527,10 +527,6 @@ impl Session {
         Ok(self.removed(TrashKind::Field, field.to_string()))
     }
 
-    pub fn set_project(&mut self, name: &str) -> Result<(), ServiceError> {
-        self.edit(|sheet, now| Ok(sheet.rename(name, now)?))
-    }
-
     /// The name of the project's first shooting day (`DT01`, `Tag 01`, …); it must end in a
     /// number, so the next days count on. A project setting: every device offers the same name,
     /// and days of one name are joined.

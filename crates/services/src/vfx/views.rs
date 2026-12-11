@@ -342,7 +342,6 @@ pub struct LensRow {
 
 #[derive(Debug, Serialize)]
 pub struct SettingsView {
-    pub project: String,
     pub scan_gap_h: f64,
     /// `HH:MM`.
     pub day_start: String,
