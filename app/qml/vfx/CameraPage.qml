@@ -36,18 +36,30 @@ ShellPage {
     padding: 0
     title: page.ownerName !== "" ? Texts.t("ui.media.photo") + " · " + page.ownerName : Texts.t("ui.capture.title")
 
-    // Off the stack (PageCache): the camera goes, and nothing of this photo is left for the next.
+    // Off the stack (PageCache): nothing of this photo is left for the next, and the camera goes.
     onOpenedChanged: {
         if (page.opened) {
+            closing.stop()
             return
         }
-        Capture.closeCamera()
-        preview.item?.clearOutput()
+        closing.start()
         page.busy = false
         page.request = -1
         page.file = ""
     }
     Component.onDestruction: Capture.closeCamera()
+
+    // Stopping the camera holds the app for 0.7 s (Pixel 4), so only once the page is out of
+    // sight: as long as PageCache waits before it parks the page.
+    Timer {
+        id: closing
+
+        interval: 600
+        onTriggered: {
+            Capture.closeCamera()
+            preview.item?.clearOutput()
+        }
+    }
 
     // The photo is the keeper's (MediaKeeper, so back right after the shutter loses nothing); the
     // page shows "busy" until it is kept, then it closes.

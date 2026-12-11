@@ -336,6 +336,36 @@ TestCase {
         compare(win.pageStack.currentItem, first)
     }
 
+    // Closing the camera takes 0.7 s on the Pixel 4: done while the page was still to be seen, it
+    // stood there empty with "Kamera startet" after every photo.
+    function test_the_camera_stops_once_the_page_is_out_of_sight() {
+        const win = mainWindow()
+        settle(win)
+        openCamera(win)
+        Capture.calls = []
+
+        win.pageStack.pop()
+        wait(300)
+        compare(Capture.calls, [], "the page may still be seen")
+
+        tryCompare(Capture, "calls", ["closeCamera"], 2000)
+    }
+
+    // Back and open again at once: the camera opened for the second time is not stopped.
+    function test_a_camera_opened_again_at_once_stays_open() {
+        const win = mainWindow()
+        settle(win)
+        const depth = openCamera(win)
+        win.pageStack.pop()
+        tryCompare(win.pageStack, "depth", depth, 2000)
+        Capture.calls = []
+
+        openCamera(win)
+        wait(1000)
+
+        verify(!Capture.calls.includes("closeCamera"))
+    }
+
     // The kept preview holds the last picture of the photo before (seen on the Pixel 4): it shows
     // only while the camera runs.
     function test_no_old_picture_while_the_camera_starts() {
