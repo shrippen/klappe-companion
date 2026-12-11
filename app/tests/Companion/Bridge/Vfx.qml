@@ -92,6 +92,12 @@ QtObject {
         }
         return vfx.closeJson
     }
+    property var sharedDays: []
+    property string sharedJson: JSON.stringify({ state: "closed", text: "Tag abgeschlossen 21:40" })
+    function dayShared(day) {
+        vfx.sharedDays = vfx.sharedDays.concat([day])
+        return vfx.sharedJson
+    }
     // The VFX shots of the day (LF-77): `{ note, shots }`.
     property string dayShotsJson: "{\"note\":null,\"shots\":[]}"
     function dayShots(day) { return dayShotsJson }
@@ -126,6 +132,10 @@ QtObject {
     }
     function setupProposal(day, picture) { return JSON.stringify("1") }
     function dayProposal() { return JSON.stringify("DT06") }
+    function newSetup(takeId, picture, setup, answers) {
+        vfx.madeWith = JSON.parse(answers)
+        return "t2"
+    }
     function firstTake(day, picture, setup, answers) {
         vfx.madeWith = JSON.parse(answers)
         return "take-1"

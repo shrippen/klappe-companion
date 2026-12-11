@@ -45,6 +45,7 @@ TestCase {
         })
         Vfx.exported = 0
         Vfx.closedDays = []
+        Vfx.sharedDays = []
         Vfx.error = ""
         Vfx.exportJson = JSON.stringify({ path: "/out/P_DT01.zip", gaps: [] })
         Vfx.openViewJson = JSON.stringify({ items: [{ kind: "take", id: "t1", place: "12/4 T1", missing: [], warnings: [] }] })
@@ -158,7 +159,7 @@ TestCase {
         page.run()
 
         compare(page.states.sync, "skipped")
-        compare(page.notes.sync, "ui.close.sync_none")
+        compare(page.notes.sync, "ui.close.no_account")
         compare(Shell.syncedPassword, "")
         compare(page.states.zip, "done")
         compare(page.states.backup, "done")
@@ -172,7 +173,20 @@ TestCase {
         page.run()
 
         compare(page.states.sync, "skipped")
+        compare(page.notes.sync, "ui.close.no_account")
         compare(page.states.mark, "done")
+    }
+
+    function test_an_account_without_a_link_names_the_link() {
+        const before = Shell.account
+        Shell.account = { url: "https://cloud.example/", user: "anna" }
+        const page = openPage()
+
+        page.run()
+
+        compare(page.states.sync, "skipped")
+        compare(page.notes.sync, "ui.close.not_linked")
+        Shell.account = before
     }
 
     function test_a_failed_sync_does_not_stop_zip_and_backup() {
@@ -309,6 +323,30 @@ TestCase {
 
         findNamed(page, "backupShare").finished()
         compare(page.states.share, "done")
+    }
+
+    // The recheck of QA round 4: "closed" was green with the ZIP still on the phone.
+    function test_the_mark_warns_until_the_zip_was_shared() {
+        Vfx.closeJson = JSON.stringify({ state: "unshared", text: "Tag abgeschlossen 21:40, ZIP noch nicht geteilt" })
+        const page = openPage()
+        page.run()
+        compare(findNamed(page, "closeMark").kind, KanteCallout.Kind.Warn)
+
+        findNamed(page, "zipShare").finished()
+
+        compare(Vfx.sharedDays, ["day-1"])
+        compare(findNamed(page, "closeMark").kind, KanteCallout.Kind.Ok)
+        compare(page.closeMark.text, "Tag abgeschlossen 21:40")
+        Vfx.closeJson = JSON.stringify({ state: "closed", text: "Tag abgeschlossen 21:40" })
+    }
+
+    // The recheck of QA round 4: "backup done" did not say that the photos are not in it.
+    function test_the_backup_says_what_it_lacks() {
+        const page = openPage()
+
+        page.run()
+
+        compare(findNamed(page, "closeBackupWithout0").text, "Ohne Fotos und Sprachnotizen")
     }
 
     function test_the_open_button_is_hidden_while_the_flow_runs() {

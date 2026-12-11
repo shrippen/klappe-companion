@@ -33,6 +33,8 @@ VfxPage {
     property int openCount: 0
     property string zipPath: ""
     property string backupPath: ""
+    // What the backup holds and lacks (`Contents`).
+    property var backupContents: null
     // The person shared or saved the file.
     property bool zipShared: false
     property bool backupShared: false
@@ -100,7 +102,8 @@ VfxPage {
     function syncStep() {
         const status = Data.parse(Shell.syncStatus())
         if (!status || !status.linked || Shell.startSyncKey() === "") {
-            page.mark("sync", "skipped", Texts.t("ui.close.sync_none"))
+            const account = (Data.parse(Shell.accountView())?.url ?? "") !== ""
+            page.mark("sync", "skipped", Texts.t(account ? "ui.close.not_linked" : "ui.close.no_account"))
             page.files()
             return
         }
@@ -131,6 +134,7 @@ VfxPage {
         const saved = Shell.backup()
         if (saved !== "") {
             page.backupPath = saved
+            page.backupContents = Data.parse(Shell.backupContents())
             page.mark("backup", "done", Data.baseName(saved))
         } else {
             page.mark("backup", "failed", page.failText())
@@ -150,6 +154,12 @@ VfxPage {
             page.mark("mark", "failed", page.failText())
         }
         page.running = false
+    }
+
+    function zipOut() {
+        page.zipShared = true
+        page.closeMark = page.closeMark ? Data.parse(Vfx.dayShared(page.start.shownDay)) ?? page.closeMark : null
+        page.sharedOne()
     }
 
     // The share step is done once every file there is was shared or saved.
@@ -235,9 +245,10 @@ VfxPage {
             onClicked: page.run()
         }
         KanteCallout {
+            objectName: "closeMark"
             visible: page.closeMark !== null
             Layout.fillWidth: true
-            kind: KanteCallout.Kind.Ok
+            kind: page.closeMark?.state === "closed" ? KanteCallout.Kind.Ok : KanteCallout.Kind.Warn
             autoHide: false
             text: page.closeMark ? page.closeMark.text : ""
         }
@@ -298,10 +309,7 @@ VfxPage {
         ShareActions {
             objectName: "zipShare"
             visible: page.zipPath !== ""
-            onFinished: {
-                page.zipShared = true
-                page.sharedOne()
-            }
+            onFinished: page.zipOut()
             path: page.zipPath
             fileName: page.zipPath !== "" ? Data.baseName(page.zipPath) : ""
             mime: "application/zip"
@@ -313,6 +321,12 @@ VfxPage {
             Layout.topMargin: KanteStyle.unit(8)
             text: Texts.t("ui.close.step.backup")
             rule: true
+        }
+        ContentsLines {
+            visible: page.backupPath !== ""
+            Layout.fillWidth: true
+            contents: page.backupContents
+            prefix: "closeBackup"
         }
         ShareActions {
             objectName: "backupShare"

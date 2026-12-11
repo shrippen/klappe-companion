@@ -54,6 +54,7 @@ pub(crate) fn named_keys() -> Vec<&'static str> {
         OPEN_SPLAT_KEY,
         super::close::CLOSED_KEY,
         super::close::CHANGED_KEY,
+        super::close::UNSHARED_KEY,
     ];
     keys.extend(SHOTS_KEYS);
     keys.extend(TRASH_KINDS.map(trash_kind_key));

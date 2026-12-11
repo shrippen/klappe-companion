@@ -41,8 +41,13 @@ ColumnLayout {
     property bool refused: false
     readonly property string micDenied: "ui.error.mic_denied"
 
-    // The toast that takes a delete back.
+    // The toasts stand above this item (the page's main buttons), so that a tap meant for those
+    // never meets one.
+    property Item above: null
+
+    // The toast that takes a delete back, and the one that tells a kept photo.
     readonly property alias undo: undoToast
+    readonly property alias kept: keptToast
     readonly property bool canVoice: strip.voice && Capture.canCapture
     // The running recording is for the take or splat shown here, not for another.
     readonly property bool recordingHere: strip.canVoice && Capture.recording && Capture.voiceOwner === strip.ownerKey
@@ -137,7 +142,16 @@ ColumnLayout {
         undoToast.media = item.id
         const kind = item.kind === Media.VOICE ? "ui.media.voice" : "ui.media.photo"
         undoToast.text = Data.fill(Texts.t("ui.media.deleted"), [Texts.t(kind)])
-        undoToast.show()
+        strip.tell(undoToast)
+    }
+
+    // Placed in the window's overlay as it shows: earlier there may be no window, and the page
+    // stands still then.
+    function tell(toast) {
+        toast.parent = strip.QQC2.Overlay.overlay
+        const top = strip.above ? toast.parent.height - strip.above.mapToItem(toast.parent, 0, 0).y : 0
+        toast.anchors.bottomMargin = top + KanteStyle.unit(8)
+        toast.show()
     }
 
     FileDialog {
@@ -150,6 +164,17 @@ ColumnLayout {
             const name = Platform.copyIn(picker.selectedFile)
             if (name !== "") {
                 Vfx.keepPhoto(strip.owner, name, "{}")
+            }
+        }
+    }
+
+    // The chip of a photo may lie out of sight (QA round 4, recheck).
+    Connections {
+        target: Vfx
+
+        function onPhotoKept(ownerId, file, id) {
+            if (id !== "" && ownerId === strip.owner) {
+                strip.tell(keptToast)
             }
         }
     }
@@ -286,6 +311,7 @@ ColumnLayout {
             if (Data.within(strip, page)) {
                 strip.endNote()
                 undoToast.hide()
+                keptToast.hide()
             }
         }
     }
@@ -305,16 +331,21 @@ ColumnLayout {
 
             property string media: ""
 
-            // The window's overlay: `QQC2.Overlay.overlay` of the toast itself is null on the phone, where
-            // the toast is made before the page is in a window.
-            parent: strip.Window.window && strip.Window.window.overlay ? strip.Window.window.overlay : null
             anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
             anchors.bottom: parent ? parent.bottom : undefined
-            anchors.bottomMargin: KanteStyle.unit(16)
             width: parent ? Math.min(implicitWidth, parent.width - 2 * KanteStyle.unit(16)) : implicitWidth
             life: 10000
             actionText: Texts.t("ui.trash.undo")
             onActionTriggered: Vfx.restoreMedia(undoToast.media)
+        }
+        KanteToast {
+            id: keptToast
+
+            anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
+            anchors.bottom: parent ? parent.bottom : undefined
+            width: parent ? Math.min(implicitWidth, parent.width - 2 * KanteStyle.unit(16)) : implicitWidth
+            kind: KanteToast.Kind.Ok
+            text: Texts.t("ui.media.kept")
         }
     }
 }

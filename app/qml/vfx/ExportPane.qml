@@ -62,7 +62,7 @@ Item {
                 objectName: "closeMark"
                 visible: pane.close !== null && pane.close.state !== "never"
                 Layout.fillWidth: true
-                kind: pane.close !== null && pane.close.state === "changed" ? KanteCallout.Kind.Warn : KanteCallout.Kind.Ok
+                kind: pane.close?.state === "closed" ? KanteCallout.Kind.Ok : KanteCallout.Kind.Warn
                 autoHide: false
                 text: pane.close ? pane.close.text : ""
             }
@@ -138,6 +138,7 @@ Item {
                 mime: "application/zip"
                 make: pane.make
                 shareText: Texts.t("ui.export.share")
+                onFinished: Vfx.dayShared(pane.start.shownDay)
             }
             KanteButton {
                 objectName: "closeStart"

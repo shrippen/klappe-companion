@@ -206,6 +206,7 @@ Item {
                     owner: pane.splatId
                     ownerName: pane.view?.label ?? ""
                     media: pane.view ? pane.view.media : []
+                    above: mainBar
                 }
             }
         }
@@ -218,6 +219,8 @@ Item {
         }
 
         BottomBar {
+            id: mainBar
+
             Layout.fillWidth: true
 
             KanteButton {
