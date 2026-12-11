@@ -72,8 +72,8 @@ finden und zu deuten ist.
 | Wo | P1 (p1, shot-037, -038), Nachprüfung 11:31 |
 | Getan / Gesehen / Erwartet | AUSLÖSEN getippt, kurz darauf der Startbildschirm des Telefons. Lenas Foto war gespeichert. |
 | Nachgeprüft | ja: 2 Abstürze bei rund 33 Fotos, beide ein bis zwei Sekunden nach dem Schließen der Kamera. Wandmessung: 0 bei 15. |
-| Einordnung | Der Absturz (SIGBUS) liegt in Androids Grafikteil (`libgui`, `onTransactionCompleted`), der nach dem Schließen der Vorschau noch etwas zurückruft. Ursache noch offen. |
-| Status | gewählt |
+| Einordnung | Der Absturz (SIGBUS) liegt in Androids Grafikteil (`libgui`, `onTransactionCompleted`), der nach dem Schließen der Vorschau noch etwas zurückruft. Mit Androids Speicherprüfung gefunden: Qt benutzt die gelöschte Vorschau weiter. Dass die zwei Abstürze der Runde daher kommen, ist naheliegend, nicht bewiesen. |
+| Status | behoben (#157) |
 
 ### Q4-03 Eine Wandmessung gehört zu nichts
 | Feld | Inhalt |
