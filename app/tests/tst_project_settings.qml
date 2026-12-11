@@ -113,6 +113,33 @@ TestCase {
         verify(isPage("AccountPage"))
     }
 
+    // The project is renamed on its own page only; the settings carry no name field.
+    function hasLabel(item, label) {
+        if (item.row && item.row.label === label) {
+            return true
+        }
+        const kids = item.contentItem && item.contentItem !== item ? item.contentItem.children : item.children
+        for (let i = 0; i < kids.length; i++) {
+            if (hasLabel(kids[i], label)) {
+                return true
+            }
+        }
+        return false
+    }
+
+    function test_the_settings_have_no_name_field() {
+        start()
+        win.pageStack.get(0).openProject("p1")
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        byName(win.pageStack.currentItem, "projectSettings").clicked()
+        tryCompare(win.pageStack, "depth", 3, 2000)
+        const page = win.pageStack.currentItem
+        tryVerify(() => button(page, "ui.template") !== null, 2000)
+
+        verify(hasLabel(page, "ui.project.span"), "the section is loaded")
+        verify(!hasLabel(page, "ui.project.name"), "no name field")
+    }
+
     function test_the_app_settings_hold_nothing_of_a_project() {
         start()
         win.showPage("shell/SettingsPage", { app: win })
