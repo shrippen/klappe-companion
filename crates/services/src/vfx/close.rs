@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 use crate::error::ServiceError;
 use crate::i18n::fill;
-use crate::session::Session;
+use crate::session::{load_or_default, Session};
 
 /// Name of the record's document in the data folder.
 const DOC: &str = "tagesabschluss";
@@ -162,12 +162,10 @@ impl Session {
 
     /// The record as kept; one that cannot be read counts as empty: it is only a note.
     pub(crate) fn close_record(&self) -> CloseRecord {
-        self.store()
-            .load(DOC)
-            .unwrap_or_else(|e| {
-                eprintln!("day close record unreadable, starting over: {e}");
-                None
-            })
-            .unwrap_or_default()
+        load_or_default(
+            self.store(),
+            DOC,
+            "day close record unreadable, starting over",
+        )
     }
 }
