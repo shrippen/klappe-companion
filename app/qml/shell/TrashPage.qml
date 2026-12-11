@@ -13,6 +13,8 @@ ShellPage {
     property var copies: []
     // The note after a merge of a safety copy: done, and which fields a key clash switched off.
     property string note: ""
+    // What was taken back last, e.g. "12/1 T2 wiederhergestellt".
+    property string restored: ""
 
     title: Texts.t("ui.trash")
 
@@ -26,6 +28,14 @@ ShellPage {
     function details(item) {
         const place = [item.kind_text, item.project, item.day ?? ""]
         return place.filter(t => t !== "").join(" · ") + " · " + item.deleted_text
+    }
+
+    function restore(item) {
+        if (!Shell.restore(item.project_id, item.kind, item.key)) {
+            return
+        }
+        page.restored = Data.fill(Texts.t("ui.trash.restored"), [item.label])
+        page.show(restoredLabel)
     }
 
     function mergeNote(result) {
@@ -43,6 +53,17 @@ ShellPage {
             Layout.fillWidth: true
             text: Texts.t("ui.trash.hint")
             color: KanteStyle.mutedTextColor
+            font: KanteStyle.defaultFont
+            wrapMode: Text.Wrap
+        }
+        Text {
+            id: restoredLabel
+
+            objectName: "restored"
+            visible: page.restored !== ""
+            Layout.fillWidth: true
+            text: page.restored
+            color: KanteStyle.positiveTextColor
             font: KanteStyle.defaultFont
             wrapMode: Text.Wrap
         }
@@ -96,7 +117,7 @@ ShellPage {
                     KanteButton {
                         Layout.alignment: Qt.AlignVCenter
                         text: Texts.t("ui.trash.restore")
-                        onClicked: Shell.restore(entry.modelData.project_id, entry.modelData.kind, entry.modelData.key)
+                        onClicked: page.restore(entry.modelData)
                     }
                 }
             }

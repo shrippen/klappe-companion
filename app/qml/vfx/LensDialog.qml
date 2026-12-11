@@ -7,7 +7,8 @@ import "../shell/data.js" as Data
 import "../shell"
 
 // Makes a lens (QA Q2-06): the name is required; focal length and optics may stay empty and
-// are what the lens page edits later. Nothing is read from the name.
+// are what the lens page edits later. "35mm" in the name proposes the focal length until the
+// person types one (QA Q4-15).
 // The dialog is made at its first `open()`, not with the page (NF-08).
 Item {
     id: root
@@ -43,6 +44,7 @@ Item {
             ]
             property alias name: nameField.text
             property var optics: null
+            property bool focalTyped: false
             readonly property var focal: Data.toNumber(focalField.text)
             readonly property var squeeze: Data.toNumber(squeezeField.text)
 
@@ -61,6 +63,14 @@ Item {
                 return part
             }
 
+            function proposeFocal() {
+                if (dialog.focalTyped) {
+                    return
+                }
+                const focal = Data.parse(Vfx.focalIn(nameField.text))
+                focalField.text = focal === null ? "" : Texts.number(focal)
+            }
+
             parent: QQC2.Overlay.overlay
             anchors.centerIn: parent
             modal: true
@@ -76,6 +86,7 @@ Item {
                 nameField.text = ""
                 focalField.text = ""
                 squeezeField.text = ""
+                dialog.focalTyped = false
                 dialog.optics = null
                 nameField.forceActiveFocus()
             }
@@ -97,6 +108,7 @@ Item {
 
                     Layout.fillWidth: true
                     Accessible.name: Texts.t("ui.lens.name")
+                    onTextEdited: dialog.proposeFocal()
                     // Enter takes the same check as OK.
                     onAccepted: {
                         if (dialog.acceptEnabled) {
@@ -114,6 +126,7 @@ Item {
 
                     Layout.fillWidth: true
                     inputMethodHints: Qt.ImhFormattedNumbersOnly
+                    onTextEdited: dialog.focalTyped = true
                     Accessible.name: Texts.t("ui.lens.focal")
                 }
                 ChoiceCell {

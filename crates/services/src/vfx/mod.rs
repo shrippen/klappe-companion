@@ -11,6 +11,7 @@ pub use edit::Saved;
 mod join;
 mod kinds;
 mod klappe;
+mod lens_name;
 mod media;
 mod names;
 mod parse;
@@ -33,6 +34,7 @@ pub use klappe_datenblatt::{
     Added, EntityKind, FieldEdit, FilterEdit, Kind, LensEdit, Level, MediaKind, Optics, Step,
     TrashKind,
 };
+pub use lens_name::focal_in;
 pub use media::MediaView;
 pub(crate) use media::MEDIA_MAX_BYTES;
 #[cfg(test)]

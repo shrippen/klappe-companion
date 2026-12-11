@@ -65,12 +65,17 @@ impl Session {
             return self.no_shots(NONE_KEY);
         }
 
-        DayShotsView { note: None, shots }
+        DayShotsView {
+            note: None,
+            linkable: false,
+            shots,
+        }
     }
 
     fn no_shots(&self, key: &str) -> DayShotsView {
         DayShotsView {
             note: Some(self.text(key).to_string()),
+            linkable: key == NO_LINK_KEY,
             shots: Vec::new(),
         }
     }

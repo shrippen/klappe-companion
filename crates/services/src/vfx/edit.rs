@@ -398,20 +398,37 @@ impl Session {
     }
 
     /// Copies the value of `field` on `take` into the takes `gap_followers` names, in one
-    /// step; how many it filled.
-    pub fn fill_followers(&mut self, take: Uuid, field: &str) -> Result<usize, ServiceError> {
+    /// step; the takes it filled, for `unfill`.
+    pub fn fill_followers(&mut self, take: Uuid, field: &str) -> Result<Vec<Uuid>, ServiceError> {
         let field = FieldId::new(field);
 
         self.edit(|sheet, now| {
             let followers = sheet.gap_followers(take, &field)?;
             let Some(value) = take_value(sheet, take, &field)? else {
-                return Ok(0);
+                return Ok(Vec::new());
             };
             for id in &followers {
                 sheet.set_value(EntityKind::Take, *id, &field, &value, now)?;
             }
 
-            Ok(followers.len())
+            Ok(followers)
+        })
+    }
+
+    /// Takes a `fill_followers` from `take` back (QA Q4-06): empties `field` on the `filled`
+    /// takes that still have its value; one changed since keeps what it has.
+    pub fn unfill(&mut self, take: Uuid, field: &str, filled: &[Uuid]) -> Result<(), ServiceError> {
+        let field = FieldId::new(field);
+
+        self.edit(|sheet, now| {
+            let value = take_value(sheet, take, &field)?;
+            for id in filled {
+                if take_value(sheet, *id, &field)? == value {
+                    sheet.set_value(EntityKind::Take, *id, &field, &Value::Null, now)?;
+                }
+            }
+
+            Ok(())
         })
     }
 

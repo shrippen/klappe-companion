@@ -199,4 +199,25 @@ TestCase {
         verify(field, "the name field")
         tryVerify(() => field.activeFocus, 2000, "the name field has the focus")
     }
+
+    // QA Q4-15: "35mm" in the name proposes the focal length until one is typed.
+    function test_the_name_proposes_the_focal_length() {
+        const comp = Qt.createComponent("../qml/vfx/LensCell.qml")
+        const cell = createTemporaryObject(comp, stage.contentItem, {
+            width: 400, row: { label: "Objektiv", value: null, kind: { lenses: [] } }
+        })
+        const dialog = opened(cell)
+        const [name, focal] = fields(dialog.contentItem, [])
+        Vfx.focal = "35"
+        name.textEdited()
+        compare(Number(focal.text), 35)
+
+        focal.text = "32"
+        focal.textEdited()
+        name.textEdited()
+
+        compare(focal.text, "32", "the typed one stays")
+        dialog.close()
+        Vfx.focal = "null"
+    }
 }

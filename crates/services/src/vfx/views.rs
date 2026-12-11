@@ -265,6 +265,8 @@ pub struct DayShot {
 #[derive(Debug, Serialize)]
 pub struct DayShotsView {
     pub note: Option<String>,
+    /// No Klappe project is linked: the page offers to do it.
+    pub linkable: bool,
     pub shots: Vec<DayShot>,
 }
 

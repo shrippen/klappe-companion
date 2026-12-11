@@ -576,4 +576,22 @@ TestCase {
             collect(child, out)
         }
     }
+
+    // QA Q4-09: the answer stood below the visible part of the page.
+    function test_the_checks_answer_is_in_sight() {
+        Shell.account = { url: "https://cloud.example/dav/", user: "ayla", certificates: "roots" }
+        win.height = 480
+        const page = openPage()
+        page.flickable.contentY = 0
+
+        page.result = "ui.error.server"
+
+        // The label's place is known only once the page is laid out.
+        wait(300)
+        const label = findChild(page, "accountResult")
+        tryVerify(() => {
+            const y = label.mapToItem(page.flickable, 0, 0).y
+            return y >= 0 && y + label.height <= page.flickable.height
+        }, 2000, "in sight")
+    }
 }

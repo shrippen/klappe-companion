@@ -63,9 +63,6 @@ Item {
 
     // A gap filled in on an earlier take: offer it to the later takes that copied the gap
     // (QA Q3-05).
-    // The offer sits in the window's overlay, not among the pane's items.
-    readonly property alias fillOffer: fillToast
-
     function offerFill(field, target) {
         const count = Vfx.gapFollowers(target, field)
         if (count === 0) {
@@ -78,6 +75,33 @@ Item {
         // window's overlay now, when the offer is shown.
         fillToast.parent = pane.QQC2.Overlay.overlay
         fillToast.show()
+    }
+
+    function hideToasts() {
+        fillToast.hide()
+        filledToast.hide()
+    }
+
+    // The fill, then what it did with the way back (QA Q4-06).
+    function fill() {
+        const filled = Vfx.fillFollowers(fillToast.target, fillToast.field)
+        const count = (Data.parse(filled) ?? []).length
+        if (count === 0) {
+            return
+        }
+        filledToast.field = fillToast.field
+        filledToast.target = fillToast.target
+        filledToast.filled = filled
+        filledToast.text = Data.fill(Texts.t(count === 1 ? "ui.take.filled_one" : "ui.take.filled"), [count])
+        filledToast.parent = fillToast.parent
+        filledToast.show()
+    }
+
+    // How far above the window's bottom a toast stands: over the main buttons and the tabs, so
+    // that a tap meant for those never meets it (QA Q4-06).
+    function toastLift(overlay) {
+        const bottom = overlay ? pane.mapToItem(overlay, 0, pane.height).y : 0
+        return overlay ? overlay.height - bottom + mainBar.height + KanteStyle.unit(8) : 0
     }
 
     // A photo or a voice note (media.js) of the take shown, as by its button. The strip that shows
@@ -292,8 +316,8 @@ Item {
                                     anchors.centerIn: parent
                                     opacity: parent.tappable ? 1 : 0.4
                                     text: "‹"
-                                    color: KanteStyle.textColor
-                                    font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 1.4)
+                                    color: parent.tappable ? KanteStyle.focusColor : KanteStyle.textColor
+                                    font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 2)
                                 }
                             }
                             Text {
@@ -329,8 +353,8 @@ Item {
                                     anchors.centerIn: parent
                                     opacity: parent.tappable ? 1 : 0.4
                                     text: "›"
-                                    color: KanteStyle.textColor
-                                    font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 1.4)
+                                    color: parent.tappable ? KanteStyle.focusColor : KanteStyle.textColor
+                                    font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 2)
                                 }
                             }
                         }
@@ -342,7 +366,7 @@ Item {
         // An earlier take looks like the current one: the strip says so and leads to the last.
         CutButton {
             objectName: "earlierStrip"
-            visible: pane.view !== null && pane.view.last !== null
+            visible: pane.view !== null && pane.view.last !== null && !pane.start.typing
             Layout.fillWidth: true
             Layout.leftMargin: KanteStyle.unit(12)
             Layout.rightMargin: KanteStyle.unit(12)
@@ -363,6 +387,8 @@ Item {
 
         // The time, what the take is like, what changed (LF-12, LF-13).
         RowLayout {
+            objectName: "takeHead"
+            visible: !pane.start.typing
             Layout.fillWidth: true
             Layout.leftMargin: KanteStyle.unit(12)
             Layout.rightMargin: KanteStyle.unit(12)
@@ -407,7 +433,13 @@ Item {
             Layout.fillWidth: true
             Layout.leftMargin: KanteStyle.unit(12)
             Layout.rightMargin: KanteStyle.unit(12)
-            line: pane.view ? pane.view.changed_by ?? "" : ""
+            line: pane.view && !pane.start.typing ? pane.view.changed_by ?? "" : ""
+        }
+        // The fields scroll under this edge (QA Q4-15).
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: fieldsView.contentY > 0 ? KanteStyle.frameColor : "transparent"
         }
 
         // The fields: a take fits one screen with the standard template (LF-15); more scrolls.
@@ -555,6 +587,8 @@ Item {
 
         // The main actions at the bottom, within reach of one thumb (NF-04, NF-05).
         BottomBar {
+            id: mainBar
+
             Layout.fillWidth: true
 
             KanteButton {
@@ -642,7 +676,9 @@ Item {
     }
 
     // "Auch in 2 folgende Takes eintragen?" after a gap was filled in (QA Q3-05).
-    KanteToast {
+    // The toasts sit in the window's overlay once shown and in no page before: a toast slides
+    // whenever its width changes, so among the pane's items it slid through the opening page.
+    readonly property KanteToast fillOffer: KanteToast {
         id: fillToast
 
         property string field: ""
@@ -650,11 +686,29 @@ Item {
 
         anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
         anchors.bottom: parent ? parent.bottom : undefined
-        anchors.bottomMargin: KanteStyle.unit(16)
         width: parent ? Math.min(implicitWidth, parent.width - 2 * KanteStyle.unit(16)) : implicitWidth
         // As the undo toast: on set the hands are often busy.
         life: 10000
         actionText: Texts.t("ui.take.fill")
-        onActionTriggered: Vfx.fillFollowers(fillToast.target, fillToast.field)
+        onShownChanged: if (shown) { anchors.bottomMargin = pane.toastLift(parent) }
+        onActionTriggered: pane.fill()
+    }
+    readonly property KanteToast fillNote: KanteToast {
+        id: filledToast
+
+        property string field: ""
+        property string target: ""
+        // The takes filled, as `Vfx.fillFollowers` gave them.
+        property string filled: ""
+
+        objectName: "filledToast"
+        anchors.horizontalCenter: parent ? parent.horizontalCenter : undefined
+        anchors.bottom: parent ? parent.bottom : undefined
+        width: parent ? Math.min(implicitWidth, parent.width - 2 * KanteStyle.unit(16)) : implicitWidth
+        kind: KanteToast.Kind.Ok
+        life: 10000
+        actionText: Texts.t("ui.trash.undo")
+        onShownChanged: if (shown) { anchors.bottomMargin = pane.toastLift(parent) }
+        onActionTriggered: Vfx.unfill(filledToast.target, filledToast.field, filledToast.filled)
     }
 }

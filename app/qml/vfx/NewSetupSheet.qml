@@ -89,6 +89,14 @@ Item {
         setup.text = Data.parse(Vfx.setupProposal(sheet.start.shownDay, picture.text))
     }
 
+    // A tap marks the old number, so the first digit replaces it (QA Q4-07). Later: the tap that
+    // gave the focus still sets the cursor.
+    function markAll(field) {
+        if (field.activeFocus) {
+            Qt.callLater(field.selectAll)
+        }
+    }
+
     function typedPicture() {
         sheet.propose()
         sheet.readShot()
@@ -259,6 +267,7 @@ Item {
                             validator: RegularExpressionValidator { regularExpression: /^[A-Za-z0-9]*$/ }
                             EnterKey.type: Qt.EnterKeyNext
                             onTextEdited: sheet.typedPicture()
+                            onActiveFocusChanged: sheet.markAll(picture)
                             onAccepted: setup.forceActiveFocus()
                             Accessible.name: Texts.t("ui.slate.picture")
                         }
@@ -287,6 +296,7 @@ Item {
                             inputMethodHints: Qt.ImhDigitsOnly
                             validator: RegularExpressionValidator { regularExpression: /^[0-9]*$/ }
                             onTextEdited: sheet.typedSetup()
+                            onActiveFocusChanged: sheet.markAll(setup)
                             EnterKey.type: Qt.EnterKeyDone
                             onAccepted: {
                                 setup.focus = false

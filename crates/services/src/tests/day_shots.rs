@@ -196,6 +196,7 @@ fn without_a_link_the_list_says_it_needs_one() {
         view.note.as_deref(),
         Some(session.text("ui.shots.note.no_link"))
     );
+    assert!(view.linkable, "the page offers the link");
 }
 
 #[test]
@@ -212,6 +213,7 @@ fn before_the_first_sync_the_list_says_so() {
         view.note.as_deref(),
         Some(session.text("ui.shots.note.no_copy"))
     );
+    assert!(!view.linkable);
 }
 
 #[test]

@@ -98,4 +98,13 @@ TestCase {
         verify(all.includes("Verknüpfe das Klappe-Projekt."))
         verify(all.includes("ui.open.none"))
     }
+
+    // QA Q4-15: the note named a place nobody found; the way there is a button.
+    function test_a_project_without_link_offers_it() {
+        Vfx.dayShotsJson = JSON.stringify({ note: "Noch keines verknüpft.", linkable: true, shots: [] })
+        verify(findChild(makePane(), "linkKlappe").visible)
+
+        Vfx.dayShotsJson = JSON.stringify({ note: "Keine Shots.", linkable: false, shots: [] })
+        verify(!findChild(makePane(), "linkKlappe").visible)
+    }
 }

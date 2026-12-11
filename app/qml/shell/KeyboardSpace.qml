@@ -24,7 +24,11 @@ QtObject {
     }
 
     function reveal() {
-        const item = space.focusItem
+        space.show(space.focusItem)
+    }
+
+    // Scrolls `item` (the input, a message) into sight.
+    function show(item) {
         const view = space.flickable
         if (!item || !view || !view.contentItem) {
             return

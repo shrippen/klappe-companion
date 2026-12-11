@@ -118,4 +118,18 @@ TestCase {
 
         compare(Vfx.shotSetFor, "t1")
     }
+
+    // QA Q4-07: "14" typed into the picture "12" gave "1214".
+    function test_a_digit_replaces_the_marked_picture() {
+        const sheet = makeSheet()
+        const picture = itemWith(sheet, "cursorPosition")
+        picture.text = "12"
+
+        mouseClick(picture)
+        wait(50)
+        keyClick("1")
+        keyClick("4")
+
+        compare(picture.text, "14")
+    }
 }

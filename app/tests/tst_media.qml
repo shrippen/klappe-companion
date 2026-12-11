@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Window
 import QtTest
+import Kante
 import Companion.Bridge
 import Companion.Platform
 
@@ -442,5 +443,17 @@ TestCase {
 
         compare(one(win.pageStack.currentItem, "cameraNote").text, "ui.error.camera_denied")
         tryVerify(() => win.pages.settled, 15000)
+    }
+
+    // QA Q4-13: going back from the question about the microphone is no error.
+    function test_a_refused_microphone_is_no_red_error() {
+        const strip = make({ voice: true })
+        one(strip, "voiceButton").clicked()
+
+        Capture.failed("ui.error.mic_denied")
+
+        const note = one(strip, "mediaNote")
+        compare(note.text, "ui.error.mic_denied")
+        verify(Qt.colorEqual(note.color, KanteStyle.mutedTextColor), note.color)
     }
 }
