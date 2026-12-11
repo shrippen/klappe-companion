@@ -92,6 +92,32 @@ void aClippedPictureGetsLessLight()
     check(act.full.cells[0] > 60 && act.full.cells[0] < 106, "within 0.4 stops of 80");
 }
 
+// Within 0.4 stops of 80 it stays: each other exposure costs time.
+void nearEnoughStays()
+{
+    Scene near35;
+    near35.bright = 80 * std::exp2(-0.35) / near35.automatic;
+    near35.begin();
+    check(near(near35.next(60).full.light, 400), "0.35 stops off: it stays");
+
+    Scene off45;
+    off45.bright = 80 * std::exp2(-0.45) / off45.automatic;
+    off45.begin();
+    check(near(off45.next(60).full.light, 400 * std::exp2(0.45)), "0.45 stops off: it corrects");
+}
+
+// Above 240 the picture no longer says how bright it is: a quarter, not the 80 / 245 it shows.
+void nearlyWhiteIsClipped()
+{
+    Scene s;
+    s.bright = 245 / s.automatic;
+    s.begin();
+    for (int i = 0; i < 23; ++i) {
+        s.picture();
+    }
+    check(near(s.light, 100), "245 counts as clipped");
+}
+
 // One blown channel is enough: a green wall clips in green while its brightness looks fine.
 void theBrightestChannelCounts()
 {
@@ -134,6 +160,10 @@ void itTriesSixTimes()
     s.begin();
     check(s.next(120).kind == Kind::Checked, "it goes on");
     check(s.asks == 1 + 5 + 2, "the first, five better ones, half and back");
+
+    s.bright = 0.1;
+    s.begin();
+    check(near(s.next(60).full.light, 800), "begun anew it has its tries again");
 }
 
 void aSensorAtItsEndIsTaken()
@@ -195,6 +225,7 @@ void aLatePictureDoesNotCount()
         s.picture();
     }
     s.flow.take({255, 128, 128, 255, 128, 128}, {10, 80, true}, 33 * ++s.pictures);
+    s.flow.take({255, 128, 128, 255, 128, 128}, {10, 40 * std::exp2(0.2), true}, 33 * ++s.pictures);
     const auto act = s.next(40);
     check(act.kind == Kind::Checked && near(act.full.cells[0], 80), "it is left out of the mean");
 }
@@ -228,6 +259,8 @@ int main()
 {
     aDarkPictureGetsMoreLight();
     aClippedPictureGetsLessLight();
+    nearEnoughStays();
+    nearlyWhiteIsClipped();
     theBrightestChannelCounts();
     aLampIsLeftOut();
     itTriesSixTimes();
