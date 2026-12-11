@@ -44,7 +44,7 @@ Item {
     // Without an account there is nothing to sync: the tap opens the sync page.
     function sync() {
         if (Shell.startSyncKey() === "") {
-            status.Window.window.pages.open(status.page, "shell/AccountPage", {})
+            status.Window.window.pages.open("shell/AccountPage", {})
             return
         }
         status.Window.window.requestSync()

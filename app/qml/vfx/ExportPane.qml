@@ -140,7 +140,7 @@ Item {
                 Layout.topMargin: KanteStyle.unit(8)
                 size: KanteButton.Size.Large
                 text: Texts.t("ui.close.start")
-                onClicked: pane.Window.window.pages.open(pane, "vfx/ClosePage", { start: pane.start })
+                onClicked: pane.Window.window.pages.open("vfx/ClosePage", { start: pane.start })
             }
         }
     }

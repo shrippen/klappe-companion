@@ -48,7 +48,7 @@ TestCase {
         start([project("p1"), project("p2")])
         const kept = win.pages.items["vfx/ProjectPage"]
 
-        win.pages.open(win.pageStack.currentItem, "vfx/ProjectPage", { projectId: "p2" })
+        win.pages.open("vfx/ProjectPage", { projectId: "p2" })
         tryCompare(win.pageStack, "depth", 2, 2000)
 
         compare(win.pageStack.currentItem, kept)
@@ -80,7 +80,7 @@ TestCase {
     function test_the_join_note_does_not_reach_the_next_project() {
         start([project("p1"), project("p2")])
         const kept = win.pages.items["vfx/ProjectPage"]
-        win.pages.open(win.pageStack.currentItem, "vfx/ProjectPage", { projectId: "p1" })
+        win.pages.open("vfx/ProjectPage", { projectId: "p1" })
         tryCompare(win.pageStack, "depth", 2, 2000)
         const offers = joinOffers(kept)
         verify(offers, "the page has its join offers")
@@ -89,7 +89,7 @@ TestCase {
 
         win.pageStack.pop()
         tryCompare(win.pageStack, "depth", 1, 2000)
-        win.pages.open(win.pageStack.currentItem, "vfx/ProjectPage", { projectId: "p2" })
+        win.pages.open("vfx/ProjectPage", { projectId: "p2" })
         tryCompare(win.pageStack, "depth", 2, 2000)
 
         compare(offers.note, "")
@@ -101,7 +101,7 @@ TestCase {
     function test_a_popped_page_goes_back_to_the_pool() {
         start([project("p1"), project("p2")])
         const kept = win.pages.items["vfx/ProjectPage"]
-        win.pages.open(win.pageStack.currentItem, "vfx/ProjectPage", { projectId: "p1" })
+        win.pages.open("vfx/ProjectPage", { projectId: "p1" })
         tryCompare(win.pageStack, "depth", 2, 2000)
         compare(kept.visible, true)
         // Past the slide in.
@@ -113,7 +113,7 @@ TestCase {
         tryVerify(() => kept.parent === win.pages.pool, 3000, "back in the pool")
         compare(kept.visible, false)
 
-        win.pages.open(win.pageStack.currentItem, "vfx/ProjectPage", { projectId: "p2" })
+        win.pages.open("vfx/ProjectPage", { projectId: "p2" })
         tryCompare(win.pageStack, "depth", 2, 2000)
         compare(win.pageStack.currentItem, kept)
         compare(kept.visible, true)

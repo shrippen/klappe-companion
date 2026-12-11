@@ -1,5 +1,4 @@
 import QtQuick
-import org.kde.kirigami as Kirigami
 
 // The heavy pages, made once after the start and pushed again and again (NF-08): making a page
 // of 30 to 100 items on a tap took 0.3 s on the desktop and seconds on a phone. They are
@@ -12,7 +11,7 @@ import org.kde.kirigami as Kirigami
 // The project page is kept and warmed the same way.
 //
 //   start  ──► [mod/StartPage] ─► [mod/ProjectPage] ─► [mod/TemplatePage] ─► [mod/FieldPage]   (one each, in pool)
-//   open(from, name, props): props set on the page, page.reuse() reads its data, push the item
+//   open(name, props): props set on the page, page.reuse() reads its data, push the item
 //
 // A page is named by its path under app/qml ("mod/TemplatePage"). Each module's entry in
 // Main.qml lists the pages to keep (`preload`: name, props, and `warm` for the first draw).
@@ -23,6 +22,9 @@ QtObject {
     required property Item pool
     // Measures a push from the call to the first frame (NF-08).
     required property Timing timing
+    // The window's pages. Not asked of an item in a page: a part made in the pool keeps the missing
+    // stack it found there (QA Q4-01).
+    required property var stack
 
     readonly property var items: ({})
     readonly property var inUse: ({})
@@ -175,7 +177,7 @@ QtObject {
     }
 
     // Pushes the page after `from` (kept one if there is, else made from its file).
-    function open(from, name, props) {
+    function open(name, props) {
         const what = "push:" + name
         // The caller may have begun before its bridge call.
         if (!(what in cache.timing.pending)) {
@@ -184,7 +186,7 @@ QtObject {
         // A page after the current one (side by side in a wide window, or just closed by the
         // system's back) goes first, as the push would do anyway: else a kept page counts as in
         // use and is made anew.
-        const stack = from.Kirigami.PageStack.pageStack
+        const stack = cache.stack
         if (stack.currentIndex < stack.depth - 1) {
             stack.pop(stack.currentItem)
         }

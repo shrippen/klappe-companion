@@ -74,7 +74,7 @@ TestCase {
         tryVerify(() => !win.pages.cool.running, 5000)
         const kept = win.pages.items["vfx/StartPage"]
 
-        win.pages.open(win.pageStack.currentItem, "vfx/StartPage", { projectId: "p", dayId: "day-1" })
+        win.pages.open("vfx/StartPage", { projectId: "p", dayId: "day-1" })
         tryCompare(win.pageStack, "depth", 2, 2000)
         compare(win.pageStack.currentItem, kept, "kept page pushed")
         compare(kept.shownDay, "day-1")
@@ -88,7 +88,7 @@ TestCase {
         win.pageStack.pop()
         tryCompare(win.pageStack, "depth", 1, 2000)
 
-        win.pages.open(win.pageStack.currentItem, "vfx/StartPage", { projectId: "p", dayId: "day-2" })
+        win.pages.open("vfx/StartPage", { projectId: "p", dayId: "day-2" })
         tryCompare(win.pageStack, "depth", 2, 2000)
         compare(win.pageStack.currentItem, kept, "same page again")
         compare(kept.shownDay, "day-2")
@@ -161,7 +161,7 @@ TestCase {
         tryVerify(() => firstCell(kept) !== null, 5000)
         const before = firstCell(kept)
 
-        win.pages.open(win.pageStack.currentItem, "vfx/StartPage", { projectId: "p", dayId: "day-1" })
+        win.pages.open("vfx/StartPage", { projectId: "p", dayId: "day-1" })
         tryCompare(win.pageStack, "depth", 2, 2000)
 
         compare(win.pageStack.currentItem, kept)
@@ -183,7 +183,7 @@ TestCase {
         tryVerify(() => win.pages.items["vfx/StartPage"] !== undefined, 15000)
         tryVerify(() => !win.pages.cool.running, 5000)
         const kept = win.pages.items["vfx/StartPage"]
-        win.pages.open(win.pageStack.currentItem, "vfx/StartPage", { projectId: "p", dayId: "day-1" })
+        win.pages.open("vfx/StartPage", { projectId: "p", dayId: "day-1" })
         tryCompare(win.pageStack, "depth", 2, 2000)
         const pane = findItem(kept, it => it.sheetOpen !== undefined && it.fillOffer !== undefined)
         const strip = findItem(kept, it => it.undo !== undefined && it.owner !== undefined)

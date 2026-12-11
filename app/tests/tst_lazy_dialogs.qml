@@ -125,7 +125,7 @@ TestCase {
         const win = openPage("../qml/vfx/StartPage.qml", { dayId: "day-1", projectId: "p1" })
         const start = win.pageStack.currentItem
         tryVerify(() => start.day !== null, 2000)
-        win.pages.open(start, "vfx/DayPage", { start: start })
+        win.pages.open("vfx/DayPage", { start: start })
         tryCompare(win.pageStack, "depth", 3, 2000)
         const page = win.pageStack.currentItem
         compare(made(page, []).length, 0, "no dialog before it is opened")

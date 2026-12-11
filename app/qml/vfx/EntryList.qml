@@ -38,7 +38,7 @@ ColumnLayout {
     function open(id) {
         const props = {}
         props[list.idName] = id
-        list.Window.window.pages.open(list, list.page, props)
+        list.Window.window.pages.open(list.page, props)
     }
 
     spacing: KanteStyle.unit(6)

@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
 import Kante
 import Companion.Bridge
 import Companion.Platform
@@ -27,6 +26,8 @@ ColumnLayout {
 
     // The take or splat the media belong to.
     property string owner: ""
+    // As the page shows it, e.g. "12/1 T4": the camera says what the photo is for.
+    property string ownerName: ""
     // `media` of its view: [{ id, kind, file, time }].
     property var media: []
     // A voice note is allowed (a take, not a splat).
@@ -64,7 +65,7 @@ ColumnLayout {
         // Asked here, not in the page: Qt refuses a permission request made while a page is made
         // if an accessibility service is on.
         Capture.openCamera(strip.ownerKey)
-        strip.Window.window.pages.open(strip, "vfx/CameraPage", { owner: strip.owner })
+        strip.Window.window.pages.open("vfx/CameraPage", { owner: strip.owner, ownerName: strip.ownerName })
     }
 
     function startVoice() {
@@ -101,7 +102,7 @@ ColumnLayout {
     // The page with the strip is popped (it stays made, and visible, for good: the page cache and
     // the stack keep it).
     Connections {
-        target: strip.Kirigami.PageStack.pageStack
+        target: strip.Window.window?.pageStack ?? null
 
         function onPageRemoved(page) {
             for (let up = strip; up; up = up.parent) {

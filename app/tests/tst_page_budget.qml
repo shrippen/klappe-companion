@@ -113,7 +113,7 @@ TestCase {
             compare(made(kept).filter(isPopup).length, 0, name + " makes no dialog, menu or sheet before it is opened")
 
             const depth = win.pageStack.depth
-            win.pages.open(win.pageStack.lastItem, name, row[1])
+            win.pages.open(name, row[1])
             tryCompare(win.pageStack, "depth", depth + 1, 2000)
             verify(win.pageStack.currentItem === kept, name + " is pushed as the kept object")
             win.pageStack.pop()
@@ -128,11 +128,11 @@ TestCase {
 
     function test_pages_from_file_stay_small() {
         const start = win.pages.items["vfx/StartPage"]
-        win.pages.open(win.pageStack.lastItem, "vfx/StartPage", { projectId: "p1", dayId: "day-1" })
+        win.pages.open("vfx/StartPage", { projectId: "p1", dayId: "day-1" })
         tryVerify(() => win.pageStack.currentItem === start, 2000)
         for (const name in bounds) {
             const props = ({ start: { start: start }, app: { app: win }, lens: { lensId: "l1" }, filter: { filterId: "f1" } })[bounds[name].props] ?? {}
-            win.pages.open(win.pageStack.lastItem, name, props)
+            win.pages.open(name, props)
             tryVerify(() => String(win.pageStack.currentItem).indexOf(name.split("/")[1]) === 0, 2000)
             const items = count(win.pageStack.currentItem)
             verify(items <= bounds[name].bound, name + " made " + items + " items, bound " + bounds[name].bound)
