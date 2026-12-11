@@ -44,9 +44,14 @@ qt_add_qml_module(companion_platform
     URI Companion.Platform
     VERSION 1.0
     STATIC
-    SOURCES platform/platform.h platform/platform.cpp platform/capture.h platform/capture.cpp platform/paths.h)
+    SOURCES platform/platform.h platform/platform.cpp platform/capture.h platform/capture.cpp
+        platform/fixed_camera.h platform/fixed_camera.cpp platform/paths.h platform/permission.h)
 target_include_directories(companion_platform PRIVATE platform)   # the generated registration includes <platform.h>
 target_link_libraries(companion_platform PRIVATE Qt6::Core Qt6::Qml Qt6Keychain::Qt6Keychain Qt6::Network Qt6::Multimedia)
+if(ANDROID)
+    # The system's camera, held at a fixed exposure (fixed_camera.cpp).
+    target_link_libraries(companion_platform PRIVATE camera2ndk mediandk)
+endif()
 
 qt_add_executable(companion main.cpp)
 qt_add_qml_module(companion
@@ -80,6 +85,12 @@ qt_add_qml_module(companion
         qml/shell/SyncStatus.qml
         qml/shell/Timing.qml
         qml/shell/TrashPage.qml
+        qml/licht/HomePage.qml
+        qml/licht/MeasurementPage.qml
+        qml/licht/MeasurePage.qml
+        qml/licht/stops.js
+        qml/licht/WallColor.qml
+        qml/licht/WallValues.qml
         qml/vfx/CameraPage.qml
         qml/vfx/CheckCell.qml
         qml/vfx/ChoiceCell.qml

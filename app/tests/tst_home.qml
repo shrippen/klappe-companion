@@ -74,7 +74,7 @@ TestCase {
         win = createTemporaryObject(comp, null)
         win.show()
         tryVerify(() => win.visible, 2000)
-        tryVerify(() => win.pages.items["vfx/FieldPage"] !== undefined && !win.pages.cool.running, 45000)
+        tryVerify(() => win.pages.settled, 45000)
         home = win.pageStack.get(0)
         Capture.calls = []
     }

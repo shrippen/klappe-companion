@@ -35,6 +35,8 @@ KanteDiffText 1.0 KanteDiffText.qml
 KanteDropZone 1.0 KanteDropZone.qml
 KanteEdgeGrip 1.0 KanteEdgeGrip.qml
 KanteEmptyState 1.0 KanteEmptyState.qml
+KanteFalseColor 1.0 KanteFalseColor.qml
+KanteFalseColorScale 1.0 KanteFalseColorScale.qml
 KanteFieldSkin 1.0 KanteFieldSkin.qml
 KanteFileDrop 1.0 KanteFileDrop.qml
 KanteFloatingCard 1.0 KanteFloatingCard.qml
@@ -140,6 +142,7 @@ KanteTransportBar 1.0 KanteTransportBar.qml
 KanteTube 1.0 KanteTube.qml
 KanteTunerGauge 1.0 KanteTunerGauge.qml
 KanteUpdateCheck 1.0 KanteUpdateCheck.qml
+KanteWaveform 1.0 KanteWaveform.qml
 KanteWeekTimeline 1.0 KanteWeekTimeline.qml
 KanteWeekView 1.0 KanteWeekView.qml
 KanteWindowScope 1.0 KanteWindowScope.qml

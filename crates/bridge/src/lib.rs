@@ -4,6 +4,7 @@ mod app_info;
 mod call;
 #[cfg(test)]
 mod exposed;
+mod light;
 mod qt_clock;
 mod session;
 mod shell;

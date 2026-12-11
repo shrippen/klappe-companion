@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 klappe-remote.workspace = true
+companion-licht.workspace = true
 companion-store.workspace = true
 klappe-datenblatt.workspace = true
 klappe-export.workspace = true

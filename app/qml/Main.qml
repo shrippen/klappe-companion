@@ -20,7 +20,8 @@ Kirigami.ApplicationWindow {
     // module reports; `object` is its bridge object (`changed`, `failed`, `error`, `detail`,
     // `removed`); `projectPage` and `dayPage` open a project and a day (pages under app/qml),
     // `actions` the buttons of the start page's thumb bar, `settingsSection` the module's section of the settings (a card), `keeper` a non-visual component
-    // made once, `joinDays` joins two days.
+    // made once, `joinDays` joins two days. A module that needs no project has a `homePage` in
+    // place of these: its tile on the start page and its row in the menu open it.
     readonly property var modules: [
         {
             id: "vfx",
@@ -45,6 +46,16 @@ Kirigami.ApplicationWindow {
                 { name: "vfx/ProjectPage", props: { projectId: "", opened: false }, warm: true },
                 { name: "vfx/TemplatePage", props: {}, warm: true },
                 { name: "vfx/FieldPage", props: { fieldId: "" } }
+            ]
+        },
+        {
+            id: "light",
+            title: "ui.light.title",
+            object: Light,
+            homePage: "licht/HomePage",
+            preload: [
+                { name: "licht/HomePage", props: { opened: false }, warm: true },
+                { name: "licht/MeasurementPage", props: { measurementId: "", opened: false }, warm: true }
             ]
         }
     ]
@@ -116,10 +127,15 @@ Kirigami.ApplicationWindow {
         root.pages.preload(specs)
     }
 
-    // The modules share the project list as their start page, which shows the project in the
-    // module that opens it.
+    // A module's own first page; the others share the project list as their start page, which shows
+    // the project in the module that opens it.
     function showModule(entry) {
         drawer.close()
+        if (entry.homePage) {
+            root.pageStack.pop(root.pageStack.get(0))
+            root.pages.open(root.pageStack.get(0), entry.homePage, {})
+            return
+        }
         root.pageStack.pop(root.pageStack.get(0))
     }
 
@@ -145,8 +161,8 @@ Kirigami.ApplicationWindow {
     pageStack.onPageRemoved: page => root.pages.release(page)
     // The system's back only steps to the page before: the one it closed stays on the stack, out of
     // sight, and a note went on recording there. It goes as with "‹". In a wide window
-    // (desktop, tablet) pages stand side by side: as many stay after the current one as the window
-    // has columns for, until it gets narrow.
+    // (desktop, tablet) pages stand side by side: as many stay, the current one included, as the
+    // window has columns for, until it gets narrow.
     pageStack.onCurrentIndexChanged: Qt.callLater(root.dropClosed)
     pageStack.onWidthChanged: Qt.callLater(root.dropClosed)
 

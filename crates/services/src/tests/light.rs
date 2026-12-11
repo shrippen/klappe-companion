@@ -1,0 +1,351 @@
+//! The light module through the session: measuring, the card, keeping, the setup.
+
+use super::*;
+use crate::licht::Tier;
+use crate::ServiceError;
+
+/// Y, Cb, Cr of a green and a grey with the light `y`.
+fn green(y: f64) -> [f64; 3] {
+    [y, 128.0 - y * 0.29, 128.0 - y * 0.41]
+}
+
+fn grey(y: f64) -> [f64; 3] {
+    [y, 128.0, 128.0]
+}
+
+/// A frame of 32 by 24 cells as the platform sends it.
+fn frame(exposure: f64, paint: impl Fn(usize, usize) -> [f64; 3]) -> String {
+    let cells: Vec<f64> = (0..32 * 24).flat_map(|i| paint(i / 32, i % 32)).collect();
+
+    json!({ "columns": 32, "exposure": exposure, "cells": cells }).to_string()
+}
+
+fn even_wall() -> String {
+    frame(2000.0, |_, _| green(60.0))
+}
+
+#[test]
+fn a_frame_is_measured_and_worded() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+
+    let view = session.light_frame(&even_wall()).unwrap().unwrap();
+    assert_eq!(view.even, "100 %");
+    assert_eq!(view.even_tier, Tier::Good);
+    assert!(view.notes.is_empty(), "{:?}", view.notes);
+    assert_eq!(view.key, "", "no card yet");
+
+    // Bottom left a stop down.
+    let uneven = frame(2000.0, |r, c| {
+        green(if r > 15 && c < 10 { 30.0 } else { 60.0 })
+    });
+    let view = session.light_frame(&uneven).unwrap().unwrap();
+    assert_eq!(view.even_tier, Tier::Check);
+    assert_eq!(view.low, "−1,0");
+    assert_eq!(view.high, "0,0");
+    assert_eq!(view.notes, ["Unten links 1,0 Blenden zu dunkel"]);
+
+    let plain = frame(2000.0, |_, _| grey(60.0));
+    let view = session.light_frame(&plain).unwrap().unwrap();
+    assert_eq!(
+        view.notes,
+        ["Kein Grün oder Blau erkannt: das ganze Bild zählt."]
+    );
+
+    assert!(session
+        .light_frame(&frame(2000.0, |_, _| grey(0.0)))
+        .unwrap()
+        .is_none());
+    assert!(session.light_frame("{").is_err());
+}
+
+#[test]
+fn the_wall_is_compared_with_the_card() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+
+    // The card has twice the wall's light; measured at half the exposure.
+    session
+        .light_card(&frame(1000.0, |_, _| grey(60.0)))
+        .unwrap();
+    let view = session.light_frame(&even_wall()).unwrap().unwrap();
+    assert_eq!(view.key, "−1,0");
+    assert_eq!(view.key_tier, Tier::Good);
+
+    session
+        .light_card(&frame(1000.0, |_, _| grey(20.0)))
+        .unwrap();
+    let view = session.light_frame(&even_wall()).unwrap().unwrap();
+    assert_eq!(view.key, "+0,6");
+    assert_eq!(view.key_tier, Tier::Check);
+    assert_eq!(view.notes, ["Wand heller als das Licht der Person"]);
+
+    // The card survives a restart.
+    let session = open_bare(dir.path(), NOW);
+    assert_eq!(session.light_home().card, "Graukarte gemessen 21:30");
+}
+
+#[test]
+fn a_wrong_card_is_named_and_changes_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+
+    let key = |r: Result<(), ServiceError>| r.unwrap_err().key();
+    assert_eq!(
+        key(session.light_card(&even_wall())),
+        "ui.error.card_screen"
+    );
+    let bright = frame(2000.0, |_, _| grey(252.0));
+    assert_eq!(key(session.light_card(&bright)), "ui.error.card_range");
+    let half = frame(2000.0, |_, c| grey(if c < 16 { 90.0 } else { 30.0 }));
+    assert_eq!(key(session.light_card(&half)), "ui.error.card_uneven");
+    assert_eq!(session.light_home().card, "");
+}
+
+#[test]
+fn the_cameras_answer_corrects_later_frames() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let straight = session
+        .light_response(&even_wall(), &frame(1000.0, |_, _| green(30.0)))
+        .unwrap();
+    assert!(straight.usable && straight.note.is_empty());
+
+    // A stop reads as 0.7.
+    let less = 60.0 * 0.5_f64.powf(0.7);
+    let bent = session
+        .light_response(&even_wall(), &frame(1000.0, |_, _| green(less)))
+        .unwrap();
+    assert!(bent.usable && !bent.note.is_empty());
+    let uneven = frame(2000.0, |_, c| green(if c < 8 { less } else { 60.0 }));
+    assert_eq!(session.light_frame(&uneven).unwrap().unwrap().low, "−1,0");
+
+    let useless = session
+        .light_response(&even_wall(), &frame(1000.0, |_, _| green(59.0)))
+        .unwrap();
+    assert!(!useless.usable && !useless.note.is_empty());
+}
+
+#[test]
+fn a_measurement_is_kept_with_its_picture() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    assert_eq!(
+        session.light_keep("").unwrap_err().key(),
+        "ui.error.light_none"
+    );
+
+    let picture = dir.path().join("out/wall.jpg");
+    std::fs::write(&picture, b"jpeg").unwrap();
+    session.set_light_distance("2,4").unwrap();
+    session.toggle_light_check("folds").unwrap();
+    session.light_frame(&even_wall()).unwrap();
+    let id = session.light_keep("wall.jpg").unwrap();
+    assert!(!picture.exists(), "taken from the outbox");
+
+    // All of it is there after a restart.
+    let mut session = open_bare(dir.path(), NOW);
+    let view = session.light_measurement(id).unwrap();
+    assert_eq!(view.name, "Setup 1");
+    assert_eq!(view.even, "100 %");
+    assert_eq!(view.distance, "2,4 m");
+    assert_eq!(view.distance_tier, Tier::Good);
+    assert_eq!(view.stops.len(), 32 * 24);
+    assert_eq!(view.checks.iter().filter(|c| c.done).count(), 1);
+    let file = view.picture.unwrap();
+    assert_eq!(std::fs::read(&file).unwrap(), b"jpeg");
+
+    session.rename_light(id, "Küche").unwrap();
+    let home = session.light_home();
+    assert_eq!(home.items.len(), 1);
+    assert_eq!(
+        (
+            home.items[0].name.as_str(),
+            home.items[0].time_text.as_str()
+        ),
+        ("Küche", "21:30")
+    );
+
+    session.remove_light(id).unwrap();
+    assert!(!Path::new(&file).exists());
+    assert!(session.light_home().items.is_empty());
+    assert_eq!(
+        session.light_measurement(id).unwrap_err().key(),
+        "ui.error.gone"
+    );
+}
+
+#[test]
+fn a_picture_that_is_not_there_keeps_nothing() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    session.light_frame(&even_wall()).unwrap();
+
+    assert!(session.light_keep("gone.jpg").is_err());
+    assert!(session.light_home().items.is_empty());
+}
+
+#[test]
+fn a_name_is_not_given_twice() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    session.light_frame(&even_wall()).unwrap();
+    let first = session.light_keep("").unwrap();
+    session.light_keep("").unwrap();
+    session.remove_light(first).unwrap();
+    session.light_keep("").unwrap();
+
+    let names: Vec<String> = session
+        .light_home()
+        .items
+        .into_iter()
+        .map(|i| i.name)
+        .collect();
+    assert_eq!(names, ["Setup 3", "Setup 2"], "the newest first");
+}
+
+#[test]
+fn the_setup_is_saved_and_begun_anew() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    session.set_light_distance("1.5").unwrap();
+    session.toggle_light_check("floor").unwrap();
+    assert!(session.toggle_light_check("x").is_err());
+    for wrong in ["0", "-2", "x", "500"] {
+        let refused = session.set_light_distance(wrong).unwrap_err();
+        assert_eq!(refused.key(), "ui.error.light_distance", "{wrong}");
+    }
+
+    let mut session = open_bare(dir.path(), NOW);
+    let home = session.light_home();
+    assert_eq!(home.distance, "1,5");
+    assert!(!home.distance_note.is_empty(), "under 2 m");
+    assert_eq!((home.done, home.checks.len()), (1, 7));
+
+    session.set_light_distance("").unwrap();
+    assert_eq!(session.light_home().distance, "");
+    session.next_light_setup().unwrap();
+    assert_eq!(session.light_home().done, 0);
+}
+
+#[test]
+fn an_unreadable_book_is_set_aside() {
+    for text in ["{{", "schema: 99\nmeasurements: []\n"] {
+        let dir = TempDir::new().unwrap();
+        std::fs::create_dir_all(dir.path().join("data")).unwrap();
+        std::fs::write(dir.path().join("data/licht.yaml"), text).unwrap();
+
+        let mut session = open_bare(dir.path(), NOW);
+        session.toggle_light_check("floor").unwrap();
+
+        let auto: Vec<_> = std::fs::read_dir(dir.path().join("data/auto"))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        assert_eq!(auto.len(), 1);
+        assert_eq!(std::fs::read_to_string(&auto[0]).unwrap(), text);
+    }
+}
+
+/// A wall reading `wall`, its corner bottom left so dark that the camera cuts it to nothing.
+fn dark_corner(wall: f64) -> String {
+    frame(2000.0, |r, c| {
+        if r > 15 && c < 11 {
+            grey(0.0)
+        } else {
+            green(wall)
+        }
+    })
+}
+
+/// A camera that cuts 2.7 off the bottom, as the Pixel 4.
+fn check_pixel(session: &mut Session) {
+    let full = frame(2000.0, |_, _| green(60.0 - 2.7));
+    let half = frame(1000.0, |_, _| green(30.0 - 2.7));
+    assert!(session.light_response(&full, &half).unwrap().usable);
+}
+
+#[test]
+fn a_corner_too_dark_to_see_is_no_even_wall() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    check_pixel(&mut session);
+
+    // 2.2 stops down at least: it may well be wall.
+    let view = session.light_frame(&dark_corner(16.0)).unwrap().unwrap();
+    assert_eq!(
+        view.notes,
+        ["Unten links: nichts messbar, mindestens 2,2 Blenden dunkler. Ist das Wand?"]
+    );
+    assert_eq!(view.even_tier, Tier::Check);
+    let id = session.light_keep("").unwrap();
+    let kept = session.light_measurement(id).unwrap();
+    assert_eq!(kept.even_tier, Tier::Check, "also once it is kept");
+    assert_eq!(session.light_home().items[0].tier, Tier::Check);
+
+    // Four stops down beside a well lit wall: the studio, more likely; it is named all the same.
+    let view = session.light_frame(&dark_corner(60.0)).unwrap().unwrap();
+    assert_eq!(view.notes.len(), 1, "{:?}", view.notes);
+    assert_eq!(view.even_tier, Tier::Good);
+}
+
+#[test]
+fn a_camera_that_cannot_be_trusted_takes_no_card() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let same = frame(1000.0, |_, _| green(59.0));
+    assert!(!session.light_response(&even_wall(), &same).unwrap().usable);
+
+    let card = session.light_card(&frame(1000.0, |_, _| grey(60.0)));
+    assert_eq!(card.unwrap_err().key(), "ui.error.camera_unsure");
+    assert_eq!(session.light_home().card, "");
+
+    // A measurement is kept, but never as a good one.
+    let view = session.light_frame(&even_wall()).unwrap().unwrap();
+    assert_eq!(view.even_tier, Tier::Check);
+    let id = session.light_keep("").unwrap();
+    let kept = session.light_measurement(id).unwrap();
+    assert_eq!(kept.even_tier, Tier::Check);
+}
+
+#[test]
+fn an_unreadable_book_that_cannot_be_set_aside_is_not_written_over() {
+    let dir = TempDir::new().unwrap();
+    let data = dir.path().join("data");
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(data.join("licht.yaml"), "{{").unwrap();
+    // A file in the place of the folder: no copy can be made.
+    std::fs::write(data.join("auto"), "").unwrap();
+
+    let mut session = open_bare(dir.path(), NOW);
+    assert!(session.toggle_light_check("floor").is_err());
+    assert_eq!(
+        std::fs::read_to_string(data.join("licht.yaml")).unwrap(),
+        "{{"
+    );
+
+    std::fs::remove_file(data.join("auto")).unwrap();
+    session.toggle_light_check("floor").unwrap();
+    assert_eq!(std::fs::read_dir(data.join("auto")).unwrap().count(), 1);
+}
+
+#[test]
+fn every_part_too_dark_to_see_is_named() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+
+    // The studio on the right must not hide the corner of the wall on the left.
+    let both = frame(2000.0, |r, c| {
+        let dark = c > 20 || (r > 15 && c < 8);
+        if dark {
+            grey(0.0)
+        } else {
+            green(60.0)
+        }
+    });
+    let view = session.light_frame(&both).unwrap().unwrap();
+    assert_eq!(view.notes.len(), 1);
+    for place in ["Unten links", "Oben rechts", "Rechts", "Unten rechts"] {
+        assert!(view.notes[0].contains(place), "{place}: {:?}", view.notes);
+    }
+}

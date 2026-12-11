@@ -39,7 +39,7 @@ TestCase {
     }
 
     function cleanup() {
-        tryVerify(() => win.pages.items["vfx/FieldPage"] !== undefined && !win.pages.cool.running, 15000)
+        tryVerify(() => win.pages.settled, 15000)
     }
 
     function openAccount() {

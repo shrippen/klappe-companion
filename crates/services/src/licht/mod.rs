@@ -1,0 +1,194 @@
+//! The light module's part of the session: the greenscreen being lit and the measurements kept.
+//! It belongs to no project; its document is `<data>/licht.yaml`.
+//!
+//! ```text
+//! page: frame (JSON, several a second) ──► light_frame ──► LightView   nothing is saved
+//!       frame of the grey card         ──► light_card  ──► setup, saved
+//!       picture in the outbox          ──► light_keep  ──► measurement, saved
+//! ```
+
+mod show;
+
+use companion_licht as licht;
+use companion_licht::{Book, Frame, Response, Wall};
+use companion_store::Store;
+use uuid::Uuid;
+
+use crate::error::ServiceError;
+use crate::session::Session;
+
+#[cfg(test)]
+pub(crate) use show::named_keys;
+pub use show::{CheckView, LightHome, LightItem, LightView, MeasurementView, ResponseView, Tier};
+
+/// Name of the document; in no backup yet (ARCHITECTURE.md, known deviations).
+const DOC: &str = "licht";
+const PICTURE_EXT: &str = "jpg";
+const CM_PER_M: f64 = 100.0;
+
+/// What the module holds while the app runs.
+#[derive(Debug, Default)]
+pub(crate) struct Light {
+    book: Book,
+    /// How this camera answers to the exposure, as last checked.
+    response: Option<Response>,
+    /// The wall of the last frame: what `light_keep` keeps.
+    last: Option<Wall>,
+    /// The name a document that cannot be read still has to be set aside under: until then
+    /// nothing is written over it.
+    aside: Option<String>,
+}
+
+impl Light {
+    /// Reads the document. One that cannot be read is set aside in `auto/` and the module starts
+    /// empty: the meter must work on set whatever its notes look like.
+    pub(crate) fn load(store: &Store, now_secs: i64) -> Self {
+        let read = match store.load::<Book>(DOC) {
+            Ok(book) => {
+                let book = book.unwrap_or_default();
+                book.check().map(|()| book).map_err(|e| e.to_string())
+            }
+            Err(e) => Err(e.to_string()),
+        };
+
+        let mut light = Self::default();
+        match read {
+            Ok(book) => light.book = book,
+            Err(e) => {
+                eprintln!("{DOC}.yaml unreadable, set aside: {e}");
+                let name = format!("{DOC}-{now_secs}.yaml");
+                if let Err(e) = store.copy_to_auto(DOC, &name) {
+                    eprintln!("{DOC}.yaml not set aside: {e}");
+                    light.aside = Some(name);
+                }
+            }
+        }
+
+        light
+    }
+
+    fn camera(&self) -> Response {
+        self.response.unwrap_or(Response::PLAIN)
+    }
+}
+
+impl Session {
+    /// Runs `change` on a copy of the book and keeps it only once it is saved.
+    fn edit_light<T>(
+        &mut self,
+        change: impl FnOnce(&mut Book) -> Result<T, licht::LightError>,
+    ) -> Result<T, ServiceError> {
+        if let Some(name) = &self.light.aside {
+            self.store().copy_to_auto(DOC, name)?;
+            self.light.aside = None;
+        }
+        let mut next = self.light.book.clone();
+        let out = change(&mut next)?;
+        self.store().save(DOC, &next)?;
+        self.light.book = next;
+
+        Ok(out)
+    }
+
+    /// Two frames of the same picture, the second with less exposure: what a stop reads as.
+    /// Later frames are corrected by it.
+    pub fn light_response(&mut self, full: &str, half: &str) -> Result<ResponseView, ServiceError> {
+        let (full, half): (Frame, Frame) =
+            (serde_json::from_str(full)?, serde_json::from_str(half)?);
+        let response = licht::response(&full, &half);
+        self.light.response = Some(response);
+
+        Ok(self.response_view(response))
+    }
+
+    /// Measures one frame; none when there is no light in it. Saves nothing.
+    pub fn light_frame(&mut self, frame: &str) -> Result<Option<LightView>, ServiceError> {
+        let frame: Frame = serde_json::from_str(frame)?;
+        self.light.last = licht::wall(&frame, self.light.camera());
+
+        Ok(self.light.last.as_ref().map(|wall| self.light_view(wall)))
+    }
+
+    /// Takes the grey card in the middle of the frame as the light on the person.
+    pub fn light_card(&mut self, frame: &str) -> Result<(), ServiceError> {
+        let frame: Frame = serde_json::from_str(frame)?;
+        // A wrong card would shift every later comparison.
+        if self.light.camera() == Response::Useless {
+            return Err(ServiceError::CameraUnsure);
+        }
+        let level = licht::card(&frame, self.light.camera())?;
+        let at = self.now().timestamp();
+
+        self.edit_light(|book| {
+            book.set_card(level, at);
+            Ok(())
+        })
+    }
+
+    /// Keeps the wall of the last frame with the setup. `picture` is a JPEG in the outbox, or
+    /// empty; it goes into the media files first, so no measurement names a file never kept.
+    pub fn light_keep(&mut self, picture: &str) -> Result<Uuid, ServiceError> {
+        let wall = self.light.last.clone().ok_or(ServiceError::NoLight)?;
+        let id = Uuid::new_v4();
+        let file = (!picture.is_empty()).then(|| format!("{id}.{PICTURE_EXT}"));
+        if let Some(file) = &file {
+            self.store().keep_media(picture, file)?;
+        }
+
+        let name = self.next_light_name();
+        let at = self.now().timestamp();
+        let kept = self.edit_light(|book| {
+            book.keep(id, &name, at, &wall, file.clone());
+            Ok(id)
+        });
+        if let (Err(_), Some(file)) = (&kept, &file) {
+            let _ = self.store().forget_media(file);
+        }
+        // The measurement is saved: a file that stays in the outbox is harmless.
+        if kept.is_ok() && !picture.is_empty() {
+            let _ = self.store().drop_outbox(picture);
+        }
+
+        kept
+    }
+
+    /// The distance from the person to the wall in metres as typed (`2,4`); empty takes it away.
+    pub fn set_light_distance(&mut self, metres: &str) -> Result<(), ServiceError> {
+        let cm = match metres.trim().replace(',', ".").as_str() {
+            "" => None,
+            // A number out of range becomes one the book refuses.
+            text => Some((text.parse::<f64>().unwrap_or(0.0) * CM_PER_M).round() as u32),
+        };
+
+        self.edit_light(|book| book.set_distance(cm))
+    }
+
+    /// Ticks a check of the setup, or takes the tick away.
+    pub fn toggle_light_check(&mut self, check: &str) -> Result<(), ServiceError> {
+        self.edit_light(|book| book.toggle(check))
+    }
+
+    /// Starts the next setup; the measurements stay.
+    pub fn next_light_setup(&mut self) -> Result<(), ServiceError> {
+        self.edit_light(|book| {
+            book.next_setup();
+            Ok(())
+        })
+    }
+
+    pub fn rename_light(&mut self, id: Uuid, name: &str) -> Result<(), ServiceError> {
+        self.edit_light(|book| book.rename(id, name))
+    }
+
+    /// Removes a measurement and its picture for good; the page asks first.
+    pub fn remove_light(&mut self, id: Uuid) -> Result<(), ServiceError> {
+        let gone = self.edit_light(|book| book.remove(id))?;
+        if let Some(file) = gone.picture {
+            if let Err(e) = self.store().forget_media(&file) {
+                eprintln!("picture {file} not removed: {e}");
+            }
+        }
+
+        Ok(())
+    }
+}

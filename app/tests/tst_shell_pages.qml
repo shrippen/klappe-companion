@@ -26,7 +26,7 @@ TestCase {
     function cleanup() {
         Shell.homeProjects = []
         // PageCache has finished its async preload; torn down earlier it calls into a dead window.
-        tryVerify(() => win.pages.items["vfx/FieldPage"] !== undefined && !win.pages.cool.running, 15000)
+        tryVerify(() => win.pages.settled, 15000)
     }
 
     // The first object below `item` with the property `prop` of `value` that can be clicked.

@@ -26,7 +26,7 @@ TestCase {
         win = createTemporaryObject(comp, null)
         win.show()
         tryVerify(() => win.visible, 2000)
-        tryVerify(() => win.pages.items["vfx/FieldPage"] !== undefined && !win.pages.cool.running, 15000)
+        tryVerify(() => win.pages.settled, 15000)
     }
 
     function cleanup() {

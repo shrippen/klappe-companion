@@ -1,5 +1,6 @@
 #!/bin/sh
-# The signs before the states of the day close (ClosePage.qml) are drawn in Kante's label font,
+# The signs before the states of the day close (ClosePage.qml) and the scale of the light meter
+# (licht/stops.js, "±⅓" on 11.12.2026) are drawn in Kante's label font,
 # JetBrains Mono. A sign it lacks shows as an empty box on Android (Pixel 4, 06.12.2026:
 # "✗ fehlgeschlagen"). The check mark is the one exception: the font lacks it, but Android and
 # every desktop draw it from their own fonts (seen on the Pixel 4). Needs fontconfig (fc-query),
@@ -9,6 +10,7 @@ cd "$(dirname "$0")/.."
 
 FONT=app/qml/Kante/fonts/JetBrainsMono-400.ttf
 PAGE=app/qml/vfx/ClosePage.qml
+SCALE=app/qml/licht/stops.js
 
 # Drawn by the system's fonts, not this one.
 ALLOWED=2713
@@ -23,8 +25,14 @@ if [ "$(echo "$signs" | wc -w)" -lt 3 ]; then
     exit 1
 fi
 
+scale=$(sed -n 's/^var SCALE = //p' "$SCALE" | grep -o '[^ -~]' | sort -u)
+if [ -z "$scale" ]; then
+    echo "no signs found in $SCALE"
+    exit 1
+fi
+
 missing=0
-for sign in $signs; do
+for sign in $signs $scale; do
     point=$(printf '%s' "$sign" | iconv -f UTF-8 -t UTF-32BE | od -An -tx1 | tr -d ' \n' | sed 's/^0*//')
     if [ "$point" = "$ALLOWED" ]; then
         continue
@@ -34,7 +42,7 @@ for sign in $signs; do
         { split($0, r, "-"); lo = strtonum("0x" r[1]); hi = (r[2] == "") ? lo : strtonum("0x" r[2]) }
         lo <= n && n <= hi { found = 1 }
         END { exit !found }'; then
-        echo "not in $FONT: $sign (U+$point) in $PAGE"
+        echo "not in $FONT: $sign (U+$point)"
         missing=1
     fi
 done

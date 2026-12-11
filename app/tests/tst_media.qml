@@ -252,7 +252,7 @@ TestCase {
 
     // PageCache has finished its async preload; torn down earlier it calls into a dead window.
     function settle(win) {
-        tryVerify(() => win.pages.items["vfx/FieldPage"] !== undefined && !win.pages.cool.running, 15000)
+        tryVerify(() => win.pages.settled, 15000)
     }
 
     function test_a_photo_goes_through_the_camera_page() {
@@ -441,6 +441,6 @@ TestCase {
         tryCompare(win.pageStack, "depth", 2, 2000)
 
         compare(one(win.pageStack.currentItem, "cameraNote").text, "ui.error.camera_denied")
-        tryVerify(() => win.pages.items["vfx/FieldPage"] !== undefined && !win.pages.cool.running, 15000)
+        tryVerify(() => win.pages.settled, 15000)
     }
 }

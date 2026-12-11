@@ -19,6 +19,7 @@ use uuid::Uuid;
 use crate::clock::Clock;
 use crate::error::ServiceError;
 use crate::i18n::{Catalogue, Language};
+use crate::licht::Light;
 use crate::prefs::{self, Prefs};
 use crate::trash::Seen;
 use crate::vfx::Sheets;
@@ -53,6 +54,8 @@ pub struct Session {
     pub(crate) prefs: Prefs,
     /// When this device saw each deletion (`papierkorb.yaml`).
     pub(crate) seen: Seen,
+    /// The light module (`licht.yaml`); it belongs to no project.
+    pub(crate) light: Light,
 }
 
 impl Session {
@@ -79,6 +82,7 @@ impl Session {
             .unwrap_or_default();
         let catalogue = Catalogue::new(Language::pick(&prefs.language, device_lang))?;
         let seen = Seen::load(&store);
+        let light = Light::load(&store, clock.now().timestamp().as_second());
 
         let mut session = Self {
             store,
@@ -91,6 +95,7 @@ impl Session {
             catalogue,
             prefs,
             seen,
+            light,
         };
         session.current = session.ordered().first().map(|s| s.id);
         // A failed safety copy is no reason to refuse the data.
