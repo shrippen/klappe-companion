@@ -717,3 +717,43 @@ fn a_lens_name_proposes_its_focal_length() {
         assert_eq!(crate::vfx::focal_in(name), focal, "{name}");
     }
 }
+
+#[test]
+fn a_take_names_where_its_values_come_from() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, first) = with_take(&dir);
+    let same = session.next_take(first).unwrap();
+    let other = session.open_setup(same, "14", "1", &json!({})).unwrap();
+
+    assert_eq!(session.take_view(first).unwrap().like, "");
+    assert_eq!(session.take_view(same).unwrap().like, "Wie Take 1");
+    assert_eq!(session.take_view(other).unwrap().like, "Wie 12/4 T2");
+}
+
+#[test]
+fn carried_numbers_of_a_new_picture_are_marked_until_typed() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, first) = with_take(&dir);
+    set(&mut session, "take", first, "iso", json!(800));
+    let same = session.next_take(first).unwrap();
+    let other = session.open_setup(same, "14", "1", &json!({})).unwrap();
+
+    // Not the first take of a picture: the value is carried but not marked.
+    assert!(!row(&session.take_view(same).unwrap().fields, "iso").carried);
+    let setup = session.open_setup(other, "14", "2", &json!({})).unwrap();
+    assert!(!row(&session.take_view(setup).unwrap().fields, "iso").carried);
+    let view = session.take_view(other).unwrap();
+    assert_eq!(row(&view.fields, "iso").value, Some(json!(800.0)));
+    assert!(row(&view.fields, "iso").carried);
+    // Empty values and fields other than numbers are not marked.
+    assert!(!row(&view.fields, "kelvin").carried);
+    assert!(view
+        .fields
+        .iter()
+        .filter(|f| f.carried)
+        .all(|f| f.value.is_some()));
+
+    set(&mut session, "take", other, "iso", json!(400));
+
+    assert!(!row(&session.take_view(other).unwrap().fields, "iso").carried);
+}

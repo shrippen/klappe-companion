@@ -97,6 +97,9 @@ pub struct FieldRow {
     /// decimal sign), the clock for a time (`21:30`).
     pub shown: Option<String>,
     /// The field shown in the same row (focus from, to; LF-14); it has no row of its own.
+    /// The value was carried over from the previous take into the first take of another
+    /// picture and is not typed in here yet.
+    pub carried: bool,
     pub pair: Option<Box<FieldRow>>,
 }
 
@@ -157,6 +160,9 @@ pub struct TakeView {
     /// The take made right after this one on the same day; none for the last.
     pub next: Option<Uuid>,
     /// The day's last take; none when this is it.
+    /// What the take is like, "Wie Take 4", or with the whole slate when the previous take is
+    /// of another picture or setup, "Wie 12/1 T4"; empty for the first take of a day.
+    pub like: String,
     pub last: Option<Uuid>,
     /// The answers record of the setup; the id for `set_value` of `EntityKind::Setup`.
     pub setup_id: Option<Uuid>,

@@ -111,8 +111,12 @@ impl Session {
         let warnings = self.warning_texts(Target::Take(id))?;
         let order: Vec<Uuid> = sheet.takes_of(take.day_id).map(|t| t.id).collect();
         let at = order.iter().position(|t| *t == id);
+        let before = sheet.previous_take(id)?;
         let next = at.and_then(|i| order.get(i + 1)).copied();
         let last = order.last().copied().filter(|l| *l != id);
+
+        let mut fields = self.rows(Level::Take, &take.values, (&changed, &gaps), take_date);
+        self.mark_carried(take, before, &mut fields);
 
         Ok(TakeView {
             id,
@@ -120,11 +124,12 @@ impl Session {
             slate: self.slate_view(&take.slate.v),
             time: take.time.v.to_string(),
             time_text: self.when(&take.time.v.to_string()),
-            previous: sheet.previous_take(id)?.map(|t| t.id),
+            previous: before.map(|t| t.id),
+            like: self.like_text(take, before),
             next,
             last,
             setup_id: answers.map(|s| s.id),
-            fields: self.rows(Level::Take, &take.values, (&changed, &gaps), take_date),
+            fields,
             setup_fields: self.rows(Level::NewSetup, setup_values, (&[], &gaps), day_date),
             shot: self.shot_row(&take.slate.v.picture, &take.slate.v.setup, Some(id))?,
             splat: self.splat_row(id)?,
@@ -240,6 +245,7 @@ impl Session {
                 })
                 .collect(),
             shown: None,
+            carried: false,
             pair: None,
         }))
     }
@@ -289,6 +295,7 @@ impl Session {
             required: false,
             suggestions: Vec::new(),
             shown: None,
+            carried: false,
             pair: None,
         }))
     }

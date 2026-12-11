@@ -61,13 +61,26 @@ CutButton {
         anchors.rightMargin: KanteStyle.unit(10)
         spacing: 0
 
-        Text {
+        RowLayout {
             Layout.fillWidth: true
             Layout.topMargin: KanteStyle.unit(6)
-            text: cell.row.short ?? cell.row.label ?? ""
-            elide: Text.ElideRight
-            color: cell.row.gap ? KanteStyle.warningColor : KanteStyle.mutedTextColor
-            font: KanteStyle.labelFont()
+            spacing: KanteStyle.unit(4)
+
+            Text {
+                Layout.fillWidth: true
+                text: cell.row.short ?? cell.row.label ?? ""
+                elide: Text.ElideRight
+                color: cell.row.gap ? KanteStyle.warningColor : KanteStyle.mutedTextColor
+                font: KanteStyle.labelFont()
+            }
+            // Carried over from the take before, not typed here yet.
+            Text {
+                objectName: "carriedMark"
+                visible: cell.row.carried === true
+                text: Texts.t("ui.take.carried")
+                color: KanteStyle.mutedTextColor
+                font: KanteStyle.smallFont
+            }
         }
         RowLayout {
             Layout.fillWidth: true
@@ -83,13 +96,15 @@ CutButton {
             QQC2.TextField {
                 id: field
 
+                objectName: "valueField"
                 property bool invalid: false
 
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 leftPadding: 0
                 background: null
-                color: invalid ? KanteStyle.negativeTextColor : KanteStyle.strongTextColor
+                // A carried value is paler until it is typed in.
+                color: invalid ? KanteStyle.negativeTextColor : (cell.row.carried === true && !activeFocus ? KanteStyle.mutedTextColor : KanteStyle.strongTextColor)
                 font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, false)
                 inputMethodHints: Qt.ImhFormattedNumbersOnly
                 EnterKey.type: Qt.EnterKeyDone

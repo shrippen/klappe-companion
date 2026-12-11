@@ -124,13 +124,6 @@ Item {
         fieldsView.contentY = 0
     }
 
-    // The take number of the take before, for "Wie Take 2".
-    function previousNumber() {
-        const takes = pane.start.day ? pane.start.day.takes : []
-        const before = takes.find(t => pane.view && t.id === pane.view.previous)
-        return before ? before.slate.take : 0
-    }
-
     // ‹ and ›, the strip: shows another take of the day.
     function openTake(id) {
         if (!id) {
@@ -412,10 +405,12 @@ Item {
                 }
             }
             Text {
+                objectName: "takeLike"
                 Layout.fillWidth: true
                 elide: Text.ElideRight
+                // "Wie Take 4", or "Wie 12/1 T4" from another picture or setup: as the session words it.
                 text: pane.view && pane.view.previous
-                    ? Texts.t("ui.take.like").replace("%1", pane.previousNumber())
+                    ? pane.view.like
                     : Texts.t("ui.take.first")
                 color: KanteStyle.mutedTextColor
                 font: KanteStyle.labelFont()
@@ -430,12 +425,17 @@ Item {
             }
         }
         WhoLine {
+            Layout.fillWidth: true
+            Layout.leftMargin: KanteStyle.unit(12)
+            Layout.rightMargin: KanteStyle.unit(12)
+            line: pane.view && !pane.start.typing ? pane.view.changed_by ?? "" : ""
+        }
         // The day was closed and the data changed since (LF-76): said where the change is made.
         Text {
             objectName: "closedChanged"
             readonly property var close: pane.start.day ? pane.start.day.close : null
 
-            visible: close !== null && close.state === "changed"
+            visible: close !== null && close.state === "changed" && !pane.start.typing
             Layout.fillWidth: true
             Layout.leftMargin: KanteStyle.unit(12)
             Layout.rightMargin: KanteStyle.unit(12)
@@ -443,11 +443,6 @@ Item {
             text: close ? close.text : ""
             color: KanteStyle.warningColor
             font: KanteStyle.smallFont
-        }
-            Layout.fillWidth: true
-            Layout.leftMargin: KanteStyle.unit(12)
-            Layout.rightMargin: KanteStyle.unit(12)
-            line: pane.view && !pane.start.typing ? pane.view.changed_by ?? "" : ""
         }
         // The fields scroll under this edge (QA Q4-15).
         Rectangle {

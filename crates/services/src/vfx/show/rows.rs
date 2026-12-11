@@ -191,6 +191,7 @@ impl Session {
             required: field.required,
             suggestions: self.suggestion_views(field),
             shown: self.shown_text(field, values),
+            carried: false,
             pair: None,
         }
     }
