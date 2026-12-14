@@ -36,6 +36,8 @@ public:
 
     // A camera this can hold: on a phone.
     static bool available();
+    // Android's importance of this app's process now (ActivityManager.RunningAppProcessInfo).
+    static int importance();
     // Nobody touches the phone while the lamps are moved; it must not go dark.
     static void keepScreenOn(bool on);
 

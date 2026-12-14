@@ -373,7 +373,8 @@ ShellPage {
                     objectName: "relockButton"
                     Layout.fillWidth: true
                     Layout.preferredHeight: KanteStyle.unit(48)
-                    enabled: FixedCamera.locked
+                    // Also after a failure: it opens a camera that was lost.
+                    enabled: FixedCamera.locked || FixedCamera.error !== ""
                     text: Texts.t("ui.light.relock")
                     onClicked: {
                         page.tries = 0

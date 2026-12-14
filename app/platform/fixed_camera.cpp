@@ -37,14 +37,8 @@ FixedCamera::FixedCamera(QObject *parent)
     , m_flow([this](double light) { return m_device->fix(light); })
 {
     // The system takes the camera from an app out of sight; it starts again when the app is back.
-    connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
-        if (state == Qt::ApplicationActive && m_wanted && m_granted && !m_device) {
-            start();
-        }
-        if (state == Qt::ApplicationSuspended || state == Qt::ApplicationHidden) {
-            stop();
-        }
-    });
+    // A signal only asks where the app is now: Qt's come late and out of order (camera_hold.h).
+    connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this] { hold(); });
 }
 
 FixedCamera::~FixedCamera() = default;
@@ -93,7 +87,7 @@ void FixedCamera::open()
             fail(kKeyDenied);
             return;
         }
-        start();
+        hold();
     });
 }
 
@@ -103,27 +97,51 @@ void FixedCamera::close()
     stop();
 }
 
+void FixedCamera::hold()
+{
+    const auto wish = m_wanted && m_granted ? CameraHold::Wish::Camera : CameraHold::Wish::None;
+    const auto device = m_device ? CameraHold::Device::Open : CameraHold::Device::Closed;
+    switch (CameraHold::next(CameraHold::place(CameraDevice::importance()), wish, device)) {
+    case CameraHold::Act::Start:
+        start();
+        return;
+    case CameraHold::Act::Stop:
+        stop();
+        return;
+    case CameraHold::Act::None:
+        return;
+    }
+}
+
 void FixedCamera::start()
 {
     const int run = ++m_run;
-    // From the system's threads to this one; what an earlier run still sends is dropped.
-    const auto post = [this, run](auto work) {
-        QMetaObject::invokeMethod(this, [this, run, work = std::move(work)]() mutable {
+    // From the system's threads to this one; what an earlier run still sends is dropped. A backlog
+    // drops what would pile up while Qt's event loop stands still.
+    const auto post = [this, run](CameraHold::Backlog *backlog, auto work) {
+        if (backlog && !backlog->enter()) {
+            return;
+        }
+        QMetaObject::invokeMethod(this, [this, run, backlog, work = std::move(work)]() mutable {
+            if (backlog) {
+                backlog->leave();
+            }
             if (run == m_run) {
                 work();
             }
         }, Qt::QueuedConnection);
     };
 
+    m_seen = false;
     m_device = std::make_unique<CameraDevice>();
     const char *key = m_device->open(
         [this, post](qint64 time, CameraDevice::Picture picture) {
-            post([this, time, picture = std::move(picture)]() mutable { onPicture(time, std::move(picture)); });
+            post(&m_pictureBacklog, [this, time, picture = std::move(picture)]() mutable { onPicture(time, std::move(picture)); });
         },
         [this, post](qint64 time, MeterFlow::Exposure exposure) {
-            post([this, time, exposure] { onExposure(time, exposure); });
+            post(&m_exposureBacklog, [this, time, exposure] { onExposure(time, exposure); });
         },
-        [this, post] { post([this] { lose(); }); });
+        [this, post] { post(nullptr, [this] { lose(); }); });
     if (key) {
         fail(key);
         return;
@@ -160,10 +178,18 @@ void FixedCamera::fail(const char *key)
 }
 
 // Another app took the camera, which Android may say before it says that this one is out of sight:
-// it starts again when the app is back.
+// it starts again when the app is back. Asleep Android takes it too and says so only on waking: a
+// camera that ran starts once more at once if the app is in front.
 void FixedCamera::lose()
 {
+    const bool ran = m_seen;
     stop();
+    if (ran) {
+        hold();
+    }
+    if (m_device) {
+        return;
+    }
     m_error = QLatin1String(CameraDevice::KeyFailed);
     Q_EMIT errorChanged();
 }
@@ -179,7 +205,10 @@ void FixedCamera::setLocked(bool locked)
 
 void FixedCamera::relock()
 {
+    // Lost and not back: the person asks for it again.
     if (!m_device) {
+        m_wanted = false;
+        open();
         return;
     }
     setLocked(false);
@@ -200,6 +229,7 @@ QString FixedCamera::takePicture()
 
 void FixedCamera::onPicture(qint64 time, CameraDevice::Picture picture)
 {
+    m_seen = true;
     m_last = picture.image;
     if (m_sink) {
         m_sink->setVideoFrame(QVideoFrame(picture.image));

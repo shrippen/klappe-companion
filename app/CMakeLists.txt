@@ -45,6 +45,7 @@ qt_add_qml_module(companion_platform
     VERSION 1.0
     STATIC
     SOURCES platform/platform.h platform/platform.cpp platform/capture.h platform/capture.cpp platform/camera_turn.h
+        platform/camera_hold.h
         platform/fixed_camera.h platform/fixed_camera.cpp platform/camera_device.h platform/camera_device.cpp
         platform/meter_flow.h platform/meter_flow.cpp platform/paths.h platform/permission.h)
 target_include_directories(companion_platform PRIVATE platform)   # the generated registration includes <platform.h>
@@ -61,6 +62,10 @@ else()
     add_executable(meter_flow_test tests/meter_flow_test.cpp platform/meter_flow.cpp)
     target_include_directories(meter_flow_test PRIVATE platform)
     add_custom_command(TARGET meter_flow_test POST_BUILD COMMAND meter_flow_test)
+    # And when the light meter's camera runs.
+    add_executable(camera_hold_test tests/camera_hold_test.cpp)
+    target_include_directories(camera_hold_test PRIVATE platform)
+    add_custom_command(TARGET camera_hold_test POST_BUILD COMMAND camera_hold_test)
 endif()
 
 qt_add_executable(companion main.cpp)
