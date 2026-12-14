@@ -2,6 +2,7 @@
 
 #include "paths.h"
 #include "permission.h"
+#include "trace_provider.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -28,6 +29,35 @@ QString json(const MeterFlow::Reading &reading)
     text += "]}";
 
     return QString::fromLatin1(text);
+}
+
+constexpr QSize kWaveSize{256, 128};
+constexpr int kScopeSize = 256;
+constexpr int kDoubleGain = 2;
+
+QColor colorOf(const QVariantMap &colors, const char *key, const QColor &fallback)
+{
+    const QColor color = colors.value(QLatin1String(key)).value<QColor>();
+
+    return color.isValid() ? color : fallback;
+}
+
+Traces::WaveMode waveMode(const QString &name)
+{
+    if (name == QLatin1String("parade")) {
+        return Traces::WaveMode::Parade;
+    }
+    if (name == QLatin1String("red")) {
+        return Traces::WaveMode::Red;
+    }
+    if (name == QLatin1String("green")) {
+        return Traces::WaveMode::Green;
+    }
+    if (name == QLatin1String("blue")) {
+        return Traces::WaveMode::Blue;
+    }
+
+    return Traces::WaveMode::Luma;
 }
 
 } // namespace
@@ -231,6 +261,7 @@ void FixedCamera::onPicture(qint64 time, CameraDevice::Picture picture)
 {
     m_seen = true;
     m_last = picture.image;
+    drawTraces(picture.image);
     if (m_sink) {
         m_sink->setVideoFrame(QVideoFrame(picture.image));
     }
@@ -279,4 +310,39 @@ void FixedCamera::tell(const MeterFlow::Act &act)
     case MeterFlow::Act::Kind::Disobeyed:
         fail(CameraDevice::KeyFixed);
     }
+}
+
+int FixedCamera::traceNumber() const
+{
+    return m_traceNumber;
+}
+
+void FixedCamera::setTraces(const QVariantMap &settings)
+{
+    m_traces = settings;
+}
+
+// Runs on the thread that delivers the pictures; the sample step keeps it short (see traces.cpp).
+void FixedCamera::drawTraces(const QImage &picture)
+{
+    const QString wave = m_traces.value(QStringLiteral("wave")).toString();
+    const bool scope = m_traces.value(QStringLiteral("scope")).toBool();
+    if (wave.isEmpty() && !scope) {
+        return;
+    }
+    const QVariantMap map = m_traces.value(QStringLiteral("colors")).toMap();
+    const Traces::TraceColors colors{colorOf(map, "luma", Qt::white), colorOf(map, "red", Qt::red),
+        colorOf(map, "green", Qt::green), colorOf(map, "blue", Qt::blue)};
+
+    if (!wave.isEmpty()) {
+        const Traces::WaveMode mode = waveMode(wave);
+        TraceStore::instance().put(TraceStore::Kind::Wave, Traces::waveform(picture, mode, colors, kWaveSize));
+    }
+    if (scope) {
+        const int gain = m_traces.value(QStringLiteral("gain")).toInt() >= kDoubleGain ? kDoubleGain : 1;
+        const auto bright = m_traces.value(QStringLiteral("bright")).toBool() ? Traces::Bright::Double : Traces::Bright::Normal;
+        TraceStore::instance().put(TraceStore::Kind::Scope, Traces::vectorscope(picture, colors, kScopeSize, gain, bright));
+    }
+    ++m_traceNumber;
+    Q_EMIT tracesChanged();
 }

@@ -3,11 +3,13 @@
 #include "camera_device.h"
 #include "camera_hold.h"
 #include "meter_flow.h"
+#include "traces.h"
 
 #include <QImage>
 #include <QObject>
 #include <QPointer>
 #include <QString>
+#include <QVariantMap>
 #include <QVideoSink>
 #include <QtQml/qqmlregistration.h>
 #include <map>
@@ -36,6 +38,7 @@ class FixedCamera : public QObject
     Q_PROPERTY(bool locked READ locked NOTIFY lockedChanged)
     Q_PROPERTY(QVideoSink *videoSink READ videoSink WRITE setVideoSink)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
+    Q_PROPERTY(int traceNumber READ traceNumber NOTIFY tracesChanged)
 
 public:
     explicit FixedCamera(QObject *parent = nullptr);
@@ -58,6 +61,12 @@ public:
     Q_INVOKABLE void relock();
     // Writes the last picture as a JPEG into the outbox; its name, empty without a picture.
     Q_INVOKABLE QString takePicture();
+    // Which traces to draw for each picture (served as image://traces/wave/<n>, scope/<n>):
+    // `wave` "luma"|"parade"|"red"|"green"|"blue"|"" (none), `scope` bool, `gain` 1|2, `bright` bool,
+    // `colors` {luma, red, green, blue}. Only what is asked for is drawn.
+    Q_INVOKABLE void setTraces(const QVariantMap &settings);
+    // Counts the traces drawn; the image ids carry it so QML loads them again.
+    int traceNumber() const;
 
 Q_SIGNALS:
     // JSON {columns, exposure, cells}: `exposure` in ms times ISO, `cells` the means of an even
@@ -67,6 +76,7 @@ Q_SIGNALS:
     void response(const QString &full, const QString &half);
     void lockedChanged();
     void errorChanged();
+    void tracesChanged();
 
 private:
     void hold();
@@ -78,6 +88,7 @@ private:
     void onPicture(qint64 time, CameraDevice::Picture picture);
     void onExposure(qint64 time, MeterFlow::Exposure exposure);
     void join(qint64 time);
+    void drawTraces(const QImage &picture);
     void tell(const MeterFlow::Act &act);
 
     std::unique_ptr<CameraDevice> m_device;
@@ -85,6 +96,8 @@ private:
     QPointer<QVideoSink> m_sink;
     QImage m_last;
     QString m_error;
+    QVariantMap m_traces;
+    int m_traceNumber = 0;
     // Counts the starts: what an earlier camera still sends is dropped.
     int m_run = 0;
     bool m_wanted = false;
