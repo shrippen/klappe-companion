@@ -271,6 +271,25 @@ QtObject {
     }
     /** Text on any of them. */
     readonly property color falseColorInk: KantePalette.dark.onState
+    /**
+     * Colours of the analysis views (vectorscope targets, RGB parade, waveform band), the same in
+     * every theme as they lie on a picture: "R", "Mg", "B", "Cy", "G", "Yl", "skin" (the skin
+     * tone line) and "band" (a target band); any other name: the stage's text colour.
+     */
+    function scopeColor(name) {
+        const dark = KantePalette.dark
+        switch (name) {
+        case "R": return dark.negative
+        case "Mg": return dark.tag
+        case "B": return dark.revisionBlue
+        case "Cy": return dark.info
+        case "G": return dark.revisionGreen
+        case "Yl": return dark.revisionYellow
+        case "skin": return dark.revisionBuff
+        case "band": return dark.positive
+        default: return stageTextColor
+        }
+    }
     // Map and entity roles, as on the web (--map-marker, --map-route, --entity-fallback).
     /** Pins and markers on a map (cyan). */
     readonly property color mapMarkerColor: focusColor
