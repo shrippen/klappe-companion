@@ -96,7 +96,10 @@ impl Session {
             seen,
             light,
         };
-        session.current = session.ordered().first().map(|s| s.id);
+        // The project used last is open again, unless "Kein Projekt" was chosen.
+        if !session.prefs.none {
+            session.current = session.ordered().first().map(|s| s.id);
+        }
         // A failed safety copy is no reason to refuse the data.
         if let Err(e) = session.auto_backup(AutoCopy::Daily) {
             eprintln!("safety copy not written: {e}");

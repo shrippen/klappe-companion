@@ -108,6 +108,8 @@ TestCase {
         }
         Shell.homeProjects = []
         Shell.homeResume = null
+        Shell.homeOpen = undefined
+        Shell.closed = 0
         Vfx.dayListJson = "[]"
         Vfx.dayViewJson = "null"
         Vfx.takeViewJson = "null"
@@ -126,6 +128,49 @@ TestCase {
         compare(win.pageStack.currentItem.shownTake, "t2")
         wait(50)
         compare(Capture.calls.length, 0, "nothing is captured")
+    }
+
+    // One project for every module: the start page names it, "Wechseln" picks another or none.
+    function test_the_open_project_is_named_and_can_be_left() {
+        dayWith(takes)
+        start(resume(0))
+        compare(findChild(home, "openProject").accessibleName, "Nachtfalter")
+
+        mouseClick(findChild(home, "changeProject"))
+        tryVerify(() => win.pageStack.currentItem?.objectName === "projectChoicePage", 2000)
+        findChild(win.pageStack.currentItem, "noProjectChoice").clicked()
+
+        compare(Shell.closed, 1)
+        tryCompare(win.pageStack, "depth", 1, 2000)
+        Shell.homeResume = null
+        Shell.bump()
+        tryCompare(findChild(home, "openProject"), "accessibleName", "ui.project.no_project", 2000)
+        compare(findChild(home, "moduleTile").hint, "ui.home.choose_project")
+    }
+
+    function test_without_a_project_the_tile_asks_for_one() {
+        start(null)
+        Shell.homeOpen = null
+        Shell.bump()
+        tryCompare(findChild(home, "moduleTile"), "hint", "ui.home.choose_project", 2000)
+
+        mouseClick(findChild(home, "moduleTile"))
+
+        tryVerify(() => win.pageStack.currentItem?.objectName === "projectChoicePage", 2000)
+        const choices = []
+        const walk = item => {
+            for (const child of item.children) {
+                if (child.objectName === "projectChoice" && child.visible) {
+                    choices.push(child)
+                }
+                walk(child)
+            }
+        }
+        walk(win.pageStack.currentItem)
+        compare(choices.length, 1)
+        choices[0].clicked()
+        compare(Shell.homeOpen, "p1", "chosen for every module")
+        tryCompare(win.pageStack, "depth", 1, 2000)
     }
 
     function test_a_day_without_open_points_has_no_hint() {
@@ -477,6 +522,6 @@ TestCase {
     function test_no_bar_without_a_day() {
         start(null)
         verify(!findChild(win, "thumbBar").visible)
-        verify(!findChild(home, "moduleTile").visible)
+        compare(findChild(home, "moduleTile").hint, "ui.home.no_day", "the tile opens the project's days")
     }
 }

@@ -24,6 +24,13 @@ impl Shell {
         self.alter(|s| Ok(s.open_project(uuid(id)?)?))
     }
 
+    pub(super) fn close_project(self: Pin<&mut Self>) -> bool {
+        self.alter(|s| {
+            s.close_project();
+            Ok(())
+        })
+    }
+
     pub(super) fn open_day(self: Pin<&mut Self>, project_id: &QString, day_id: &QString) -> bool {
         self.alter(|s| Ok(s.open_day(uuid(project_id)?, uuid(day_id)?)?))
     }

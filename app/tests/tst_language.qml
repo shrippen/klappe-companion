@@ -32,7 +32,7 @@ TestCase {
     function test_page_title_follows_data() {
         return [
             { tag: "StartPage", page: "vfx/StartPage.qml", props: { projectId: "p" }, key: "ui.vfx.title" },
-            { tag: "ProjectsPage", page: "shell/ProjectsPage.qml", props: {}, key: "ui.vfx.title" },
+            { tag: "ProjectChoicePage", page: "shell/ProjectChoicePage.qml", props: {}, key: "ui.project.choose" },
             { tag: "AboutPage", page: "shell/AboutPage.qml", props: {}, key: "ui.about" }
         ]
     }

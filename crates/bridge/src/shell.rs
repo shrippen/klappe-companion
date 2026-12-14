@@ -239,6 +239,10 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "openProject"]
         fn open_project(self: Pin<&mut Shell>, project_id: &QString) -> bool;
+        /// "Kein Projekt": no project open for any module.
+        #[qinvokable]
+        #[cxx_name = "closeProject"]
+        fn close_project(self: Pin<&mut Shell>) -> bool;
         #[qinvokable]
         #[cxx_name = "openDay"]
         fn open_day(self: Pin<&mut Shell>, project_id: &QString, day_id: &QString) -> bool;

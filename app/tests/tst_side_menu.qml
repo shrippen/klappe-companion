@@ -51,6 +51,30 @@ TestCase {
         compare(menu.contentItem.height, menu.height - 40 - 48)
     }
 
+    // One project for every module (owner, 14.12.2026): always named at the top.
+    function test_names_the_open_project_and_opens_the_choice() {
+        Shell.homeProjects = [{ id: "p1", name: "Nachtfalter", days: [], takes: 0 }]
+        const win = mainWindow()
+        openMenu(win)
+
+        const project = entry(win, "project")
+        compare(project.text, "Nachtfalter")
+        verify(yOf(win, project) < yOf(win, entry(win, "vfx")))
+        mouseClick(project)
+
+        tryVerify(() => win.pageStack.currentItem?.objectName === "projectChoicePage", 2000)
+        Shell.homeProjects = []
+    }
+
+    function test_without_a_project_says_so() {
+        Shell.homeOpen = null
+        const win = mainWindow()
+        openMenu(win)
+
+        compare(entry(win, "project").text, "ui.project.no_project")
+        Shell.homeOpen = undefined
+    }
+
     function test_modules_at_the_top_settings_at_the_bottom() {
         const win = mainWindow()
         openMenu(win)

@@ -6,19 +6,30 @@ import Kante
 import Companion.Bridge
 import "data.js" as Data
 
-// LF-04: the start page of the app. On top "Weiter: <Projekt> · <Drehtag>" with the module's tile
-// (one tap opens that day's takes), below the projects (last used first) and "Neues Projekt"; at
-// the bottom the thumb bar with the module's actions for the same day. A project opens its
-// module's page of it. A device without a project shows only "Neues Projekt". It has its own head with the menu, so it does not inherit ShellPage.
+// LF-04: the start page of the app. On top the project every module works in (a tap opens its
+// page, "Wechseln" the choice, "Kein Projekt" too), under it the modules' tiles: the VFX tile opens
+// the open project's day used last, the tools open their own page; at the bottom the thumb bar
+// with the module's actions for the same day. A device without a project shows only
+// "Neues Projekt". It has its own head with the menu, so it does not inherit ShellPage.
+//
+//   ┌─────────────────────────┐
+//   │ ≡  KLAPPE COMPANION     │
+//   │ PROJEKT                 │
+//   │ Nachtfalter  [Wechseln] │
+//   │ ┌─────────┐ ┌─────────┐ │
+//   │ │ VFX  12 │ │ Licht   │ │
+//   │ └─────────┘ └─────────┘ │
+//   │ [Foto] [Take] [Notiz]   │
+//   └─────────────────────────┘
 Kirigami.Page {
     id: home
 
     // What the bridge's `homeView` gave: `{resume, projects}`.
-    property var view: ({ resume: null, projects: [], unreadable: [] })
-    // The projects of one name that can be joined (LF-05).
-    property var offers: []
+    property var view: ({ open: null, resume: null, projects: [], unreadable: [] })
     readonly property var resume: home.view.resume
     readonly property bool empty: home.view.projects.length === 0
+    // The open project's entry of the list, null for "Kein Projekt".
+    readonly property var open: home.view.projects.find(p => p.id === home.view.open) ?? null
     // The module of the projects: its entry in the window's module list (one so far). Empty until
     // the page has a window.
     readonly property var module: home.Window.window ? home.Window.window.modules[0] : ({ title: "" })
@@ -27,15 +38,29 @@ Kirigami.Page {
     readonly property var tools: (home.Window.window?.modules ?? []).filter(m => m.homePage)
 
     function refresh() {
-        home.view = Data.parse(Shell.homeView()) ?? { resume: null, projects: [], unreadable: [] }
-        home.offers = Data.parse(Shell.joinOffers()) ?? []
+        home.view = Data.parse(Shell.homeView()) ?? { open: null, resume: null, projects: [], unreadable: [] }
+    }
+
+    function choose() {
+        home.Window.window.showPage("shell/ProjectChoicePage", {})
+    }
+
+    // The module's tile: the day used last, else the project's days, else the choice.
+    function openModule() {
+        if (home.resume) {
+            home.resumeDay("")
+        } else if (home.open) {
+            home.Window.window.openProject(home.open.id)
+        } else {
+            home.choose()
+        }
     }
 
     function resumeDay(wish) {
         home.Window.window.openDay(home.resume.project_id, home.resume.day_id, wish)
     }
 
-    title: Texts.t(home.module.title)
+    title: "Klappe Companion"
     padding: 0
     globalToolBarStyle: Kirigami.ApplicationHeaderStyle.None
     background: Rectangle { color: KanteStyle.backgroundColor }
@@ -134,7 +159,7 @@ Kirigami.Page {
                     Layout.fillWidth: true
                     Layout.leftMargin: KanteStyle.unit(10)
                     elide: Text.ElideRight
-                    text: Texts.t(home.module.title)
+                    text: home.title
                     color: KanteStyle.strongTextColor
                     font: KanteStyle.labelFont()
                 }
@@ -200,16 +225,57 @@ Kirigami.Page {
                 width: parent.width - 2 * KanteStyle.unit(16)
                 spacing: KanteStyle.unit(8)
 
-                // "Weiter": the project and the day used last, one tile per module.
+                KanteSectionLabel {
+                    Layout.fillWidth: true
+                    text: Texts.t("ui.home.project")
+                    rule: true
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: KanteStyle.unit(8)
+
+                    CutButton {
+                        id: project
+
+                        objectName: "openProject"
+                        Layout.fillWidth: true
+                        implicitHeight: KanteStyle.unit(56)
+                        accessibleName: name.text
+                        onClicked: home.open ? home.Window.window.openProject(home.open.id) : home.choose()
+
+                        Text {
+                            id: name
+
+                            anchors.fill: parent
+                            anchors.leftMargin: KanteStyle.unit(14)
+                            anchors.rightMargin: KanteStyle.unit(14)
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                            text: home.open ? home.open.name : Texts.t("ui.project.no_project")
+                            color: home.open ? KanteStyle.strongTextColor : KanteStyle.mutedTextColor
+                            font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.1)
+                        }
+                    }
+                    KanteButton {
+                        objectName: "changeProject"
+                        Layout.preferredHeight: KanteStyle.unit(56)
+                        emphasis: KanteButton.Emphasis.Quiet
+                        text: Texts.t("ui.project.change")
+                        onClicked: home.choose()
+                    }
+                }
+
+                // "Weiter": the open project's day used last, one tile per module.
                 KanteSectionLabel {
                     objectName: "resumeLabel"
                     visible: home.resume !== null
                     Layout.fillWidth: true
+                    Layout.topMargin: KanteStyle.unit(8)
                     text: home.resume ? Data.fill(Texts.t("ui.home.resume"), [home.resume.project, home.resume.day]) : ""
                 }
                 KanteBento {
-                    visible: home.resume !== null
                     Layout.fillWidth: true
+                    Layout.topMargin: home.resume ? 0 : KanteStyle.unit(8)
 
                     KanteBentoTile {
                         objectName: "moduleTile"
@@ -219,68 +285,18 @@ Kirigami.Page {
                         readonly property var counts: home.resume?.tile ?? null
                         figure: counts ? String(counts.takes) : ""
                         unit: counts ? Texts.t("ui.home.takes") : ""
-                        hint: counts && counts.open > 0 ? Data.fill(Texts.t("ui.home.open"), [counts.open]) : ""
-                        tier: hint !== "" ? KanteBentoTile.Tier.Check : KanteBentoTile.Tier.None
-                        onClicked: home.resumeDay("")
+                        hint: {
+                            if (counts) {
+                                return counts.open > 0 ? Data.fill(Texts.t("ui.home.open"), [counts.open]) : ""
+                            }
+                            return home.open ? (home.resume ? "" : Texts.t("ui.home.no_day")) : Texts.t("ui.home.choose_project")
+                        }
+                        tier: counts && counts.open > 0 ? KanteBentoTile.Tier.Check : KanteBentoTile.Tier.None
+                        onClicked: home.openModule()
                     }
                 }
 
                 ToolTiles { Layout.fillWidth: true }
-
-                KanteSectionLabel {
-                    Layout.fillWidth: true
-                    Layout.topMargin: KanteStyle.unit(8)
-                    text: Texts.t("ui.home.projects")
-                    rule: true
-                }
-                Repeater {
-                    model: home.view.projects
-
-                    CutButton {
-                        id: item
-
-                        required property var modelData
-
-                        Layout.fillWidth: true
-                        implicitHeight: KanteStyle.unit(56)
-                        accessibleName: modelData.name
-                        onClicked: home.Window.window.openProject(modelData.id)
-
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: KanteStyle.unit(14)
-                            anchors.rightMargin: KanteStyle.unit(14)
-
-                            Text {
-                                Layout.fillWidth: true
-                                elide: Text.ElideRight
-                                text: item.modelData.name
-                                color: KanteStyle.strongTextColor
-                                font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.1)
-                            }
-                            Text {
-                                text: item.modelData.days.length > 0 ? item.modelData.days[0].name : ""
-                                color: KanteStyle.mutedTextColor
-                                font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, false)
-                            }
-                        }
-                    }
-                }
-                KanteButton {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: KanteStyle.unit(52)
-                    size: KanteButton.Size.Large
-                    // One main action: the thumb bar's, if it is there.
-                    emphasis: home.resume ? KanteButton.Emphasis.Quiet : KanteButton.Emphasis.Primary
-                    text: "+ " + Texts.t("ui.project.add")
-                    onClicked: projectAdd.ask()
-                }
-                JoinOffers {
-                    Layout.fillWidth: true
-                    kind: "project"
-                    offers: home.offers
-                    candidates: home.view.projects.map(p => ({ id: p.id, label: p.name + " · " + Data.fill(Texts.t("ui.join.size"), [p.days.length, p.takes]) }))
-                }
             }
         }
     }

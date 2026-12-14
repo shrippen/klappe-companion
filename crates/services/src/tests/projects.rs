@@ -181,8 +181,6 @@ fn the_tile_of_weiter_counts_as_the_day_view() {
     session.add_splat(day).unwrap();
     let view = session.day_view(day).unwrap();
 
-    // Another project, without a day, is the current one.
-    session.add_project("Leer").unwrap();
     let resume = session.home_view().resume.unwrap();
 
     let tile = resume.tile.unwrap();
@@ -193,18 +191,39 @@ fn the_tile_of_weiter_counts_as_the_day_view() {
 }
 
 #[test]
-fn a_project_without_days_is_skipped_by_weiter() {
+fn weiter_belongs_to_the_open_project_only() {
     let dir = TempDir::new().unwrap();
     let mut session = open_bare(dir.path(), NOW);
     session.add_project("A").unwrap();
-    let day = session.add_day("DT01").unwrap().id();
-    session.add_project("Leer").unwrap();
+    session.add_day("DT01").unwrap();
+    let empty = session.add_project("Leer").unwrap().id();
 
-    let resume = session.home_view().resume.unwrap();
+    let home = session.home_view();
 
-    assert_eq!(resume.project, "A");
-    assert_eq!(resume.day_id, day);
+    assert_eq!(home.open, Some(empty));
+    assert!(home.resume.is_none(), "A's day is not offered for Leer");
     assert_eq!(names(&session), ["Leer", "A"]);
+}
+
+#[test]
+fn no_project_is_open_after_kein_projekt_also_after_a_restart() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let a = session.add_project("A").unwrap().id();
+    session.add_day("DT01").unwrap();
+
+    session.close_project();
+    let home = session.home_view();
+    drop(session);
+    let mut again = open_bare(dir.path(), NOW);
+
+    assert_eq!((home.open, home.resume.is_none()), (None, true));
+    assert_eq!(again.home_view().open, None);
+    assert_eq!(names(&again), ["A"], "the projects stay");
+
+    again.open_project(a).unwrap();
+    drop(again);
+    assert_eq!(open_bare(dir.path(), NOW).home_view().open, Some(a));
 }
 
 #[test]

@@ -480,7 +480,12 @@ Kirigami.ApplicationWindow {
         id: drawer
 
         modules: root.modules
-        onAboutToShow: drawer.currentId = root.openModule()
+        onAboutToShow: {
+            drawer.currentId = root.openModule()
+            const view = Data.parse(Shell.homeView())
+            drawer.projectName = view?.projects.find(p => p.id === view.open)?.name ?? ""
+        }
+        onProjectChosen: root.showPage("shell/ProjectChoicePage", {})
         onModuleChosen: entry => root.showModule(entry)
         onSettingsChosen: root.showPage("shell/SettingsPage", { app: root })
         onAboutChosen: root.showPage("shell/AboutPage", {})
