@@ -449,7 +449,7 @@ ShellPage {
                 target: null
                 onActiveChanged: {
                     if (!active && activeScale < 1 / page.pinchStep) {
-                        page.change("focus", "")
+                        page.change("focus", null)
                     }
                 }
             }
@@ -470,8 +470,9 @@ ShellPage {
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.margins: KanteStyle.unit(8)
+                implicitHeight: KanteStyle.unit(48)
                 text: Texts.t("ui.light.all")
-                onClicked: page.change("focus", "")
+                onClicked: page.change("focus", null)
             }
             Text {
                 visible: page.answer !== ""
@@ -484,6 +485,7 @@ ShellPage {
             }
             KanteOverlayButton {
                 objectName: "focusKeep"
+                implicitHeight: KanteStyle.unit(48)
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 anchors.margins: KanteStyle.unit(8)

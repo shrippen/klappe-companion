@@ -20,10 +20,8 @@ QtObject {
     property var calls: []
     property int looks: 0
     property var lookValue: ({
-        frame_on: true, frame_ratio: 2.39, lut_on: false, legend: true, false_template: "wall",
-        wave_opacity: 1.0, wave_mode: "luma", scope_gain: false, scope_bright: false,
-        scope_skin: true, scope_targets: true, mono: "luma", top_view: "false_color",
-        bottom_view: "wave", focus: ""
+        frame_on: true, frame_ratio: 2.39, legend: true, wave_opacity: 1.0, top_view: "false_color",
+        bottom_view: "wave", focus: null
     })
 
     function run(call) {
@@ -47,10 +45,9 @@ QtObject {
     function remove(id) { return light.run("remove:" + id) }
     function look() { return JSON.stringify(light.lookValue) }
     function setLook(json) { light.lookValue = JSON.parse(json); ++light.looks; return true }
-    function frameRatio(w, h) {
-        const r = Number(String(w).replace(",", ".")) / Number(String(h).replace(",", "."))
-        return r >= 0.2 && r <= 10 ? r : 0
-    }
+    // What `frameRatio` answers, whatever was typed; the tests set it.
+    property real ratioAnswer: 16 / 9
+    function frameRatio(w, h) { return light.ratioAnswer }
     function homeView() { return light.homeJson }
     function measurementView(id) { return light.measurements[id] ?? "" }
 }

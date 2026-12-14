@@ -39,7 +39,7 @@ KantePopover {
 
                 objectName: "framePreset"
                 Layout.fillWidth: true
-                Layout.preferredHeight: KanteStyle.unit(44)
+                Layout.preferredHeight: KanteStyle.unit(48)
                 emphasis: Math.abs(modelData - menu.ratio) < 0.005 ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Quiet
                 text: menu.offer(modelData)
                 onClicked: menu.chosen(modelData)
@@ -77,7 +77,7 @@ KantePopover {
             }
             KanteButton {
                 objectName: "frameTake"
-                Layout.preferredHeight: KanteStyle.unit(44)
+                Layout.preferredHeight: KanteStyle.unit(48)
                 text: "✓"
                 Accessible.name: Texts.t("ui.light.frame.take")
                 onClicked: menu.take()

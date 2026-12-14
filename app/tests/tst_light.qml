@@ -36,9 +36,8 @@ TestCase {
         FixedCamera.locked = false
         FixedCamera.error = ""
         FixedCamera.available = true
-        Light.lookValue = { frame_on: true, frame_ratio: 2.39, lut_on: false, legend: true, false_template: "wall", wave_opacity: 1,
-            wave_mode: "luma", scope_gain: false, scope_bright: false, scope_skin: true, scope_targets: true, mono: "luma",
-            top_view: "false_color", bottom_view: "wave", focus: "" }
+        Light.lookValue = { frame_on: true, frame_ratio: 2.39, legend: true, wave_opacity: 1, top_view: "false_color",
+            bottom_view: "wave", focus: null }
         Light.looks = 0
         win = null
         const comp = Qt.createComponent("../qml/Main.qml")
@@ -174,7 +173,7 @@ TestCase {
         compare(find("focusedView").viewId, "picture")
 
         mouseClick(find("allViews"))
-        compare(Light.lookValue.focus, "")
+        compare(Light.lookValue.focus, null)
         tryCompare(visibleNamed("tile"), "length", 3, 2000)
     }
 
@@ -294,8 +293,18 @@ TestCase {
     // NF-04: 48 dp at least.
     function test_the_meter_is_easy_to_hit() {
         openMeter()
-        for (const name of ["cardButton", "relockButton", "keepButton"]) {
+        for (const name of ["cardButton", "relockButton", "keepButton", "legendSwitch"]) {
             verify(find(name).height >= KanteStyle.unit(48), name + ": " + find(name).height)
+        }
+        find("topDots").activated(1)
+        tryVerify(() => find("frameSwitch"), 2000)
+        for (const name of ["frameSwitch", "frameMenu"]) {
+            verify(find(name).height >= KanteStyle.unit(48), name + ": " + find(name).height)
+        }
+        find("frameMenu").clicked()
+        tryVerify(() => findChild(win.Overlay.overlay, "frameTake"), 2000)
+        for (const name of ["framePreset", "frameTake"]) {
+            verify(findChild(win.Overlay.overlay, name).height >= KanteStyle.unit(48), name)
         }
     }
 

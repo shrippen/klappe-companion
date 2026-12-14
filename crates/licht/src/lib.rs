@@ -17,7 +17,7 @@ mod wall;
 
 pub use book::{too_near, Book, Card, LightError, Measurement, Setup, CHECKS, SCHEMA};
 pub use frame::{Frame, Screen};
-pub use look::{ratio_of, Look};
+pub use look::{ratio_of, Look, View};
 pub use wall::{
     card, is_clipped, is_even, key_state, response, wall, CardFault, Column, KeyState, Response,
     Spot, Wall, KEY_FROM, KEY_TO, TOLERANCE,

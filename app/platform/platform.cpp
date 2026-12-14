@@ -325,8 +325,10 @@ bool Platform::share(const QString &path, const QString &mimeType)
 void Platform::setTurning(Platform::Turning turning)
 {
 #ifdef Q_OS_ANDROID
-    // ActivityInfo: SCREEN_ORIENTATION_PORTRAIT, SCREEN_ORIENTATION_FULL_SENSOR.
-    const jint orientation = turning == Turning::Free ? 10 : 1;
+    // android.content.pm.ActivityInfo
+    constexpr jint kScreenOrientationPortrait = 1;
+    constexpr jint kScreenOrientationFullSensor = 10;
+    const jint orientation = turning == Turning::Free ? kScreenOrientationFullSensor : kScreenOrientationPortrait;
     // Only on Android's main thread; it turns the window, Qt follows.
     QNativeInterface::QAndroidApplication::runOnAndroidMainThread([orientation] {
         QJniObject activity = QNativeInterface::QAndroidApplication::context();
