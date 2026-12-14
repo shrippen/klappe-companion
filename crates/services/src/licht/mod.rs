@@ -181,6 +181,11 @@ impl Session {
         self.light.book.look.clone()
     }
 
+    /// The bands of the chosen false colour template, darkest first; none for the wall's own.
+    pub fn light_bands(&self) -> &'static [licht::Band] {
+        licht::bands(self.light.book.look.false_template)
+    }
+
     /// The ratio of a width and a height as typed; none if they make no ratio.
     pub fn light_ratio(&self, width: &str, height: &str) -> Option<f64> {
         licht::ratio_of(width, height)

@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::book::LightError;
+use crate::templates::Template;
 
 /// The frames the person may set, width to height: from a narrow column to a wide strip.
 const RATIO_RANGE: core::ops::RangeInclusive<f64> = 0.2..=10.0;
@@ -14,7 +15,34 @@ const OPACITY_RANGE: core::ops::RangeInclusive<f64> = 0.0..=1.0;
 pub enum View {
     Picture,
     FalseColor,
+    Mono,
     Wave,
+    Scope,
+}
+
+/// What the waveform draws: Klappe's own (the wall in stops against its middle, on the coarse
+/// grid), the luma of every pixel, the three channels side by side, or one channel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum WaveMode {
+    #[default]
+    Wall,
+    Luma,
+    Parade,
+    Red,
+    Green,
+    Blue,
+}
+
+/// Which signal the black-and-white view shows: the luma or one channel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Mono {
+    #[default]
+    Luma,
+    Red,
+    Green,
+    Blue,
 }
 
 /// How the analysis views are set. A view that is not known fails to read.
@@ -24,7 +52,15 @@ pub struct Look {
     pub frame_on: bool,
     pub frame_ratio: f64,
     pub legend: bool,
+    pub false_template: Template,
     pub wave_opacity: f64,
+    pub wave_mode: WaveMode,
+    /// The vectorscope: twice the reach, twice the brightness, the skin line, the targets.
+    pub scope_gain: bool,
+    pub scope_bright: bool,
+    pub scope_skin: bool,
+    pub scope_targets: bool,
+    pub mono: Mono,
     /// The views of the two areas of the upright phone.
     pub top_view: View,
     pub bottom_view: View,
@@ -38,7 +74,14 @@ impl Default for Look {
             frame_on: true,
             frame_ratio: 2.39,
             legend: true,
+            false_template: Template::Wall,
             wave_opacity: 1.0,
+            wave_mode: WaveMode::Wall,
+            scope_gain: false,
+            scope_bright: false,
+            scope_skin: true,
+            scope_targets: true,
+            mono: Mono::Luma,
             top_view: View::FalseColor,
             bottom_view: View::Wave,
             focus: None,
@@ -91,8 +134,11 @@ mod tests {
     fn a_book_without_a_look_reads() {
         let book: crate::Book = serde_norway::from_str("schema: 1\n").unwrap();
         assert_eq!(book.look, Look::default());
-        let part: Look = serde_norway::from_str("focus: wave\n").unwrap();
-        assert_eq!((part.focus, part.legend), (Some(View::Wave), true));
+        let part: Look = serde_norway::from_str("focus: scope\nwave_mode: parade\n").unwrap();
+        assert_eq!(
+            (part.focus, part.wave_mode, part.legend),
+            (Some(View::Scope), WaveMode::Parade, true)
+        );
     }
 
     // Review #177: a look an earlier build wrote (`focus: ""`) set the whole book aside, with its
@@ -107,7 +153,8 @@ mod tests {
 
     #[test]
     fn an_unknown_view_does_not_read() {
-        assert!(serde_norway::from_str::<Look>("focus: scope\n").is_err());
+        assert!(serde_norway::from_str::<Look>("focus: vectorscope\n").is_err());
+        assert!(serde_norway::from_str::<Look>("false_template: sony\n").is_err());
         assert!(serde_norway::from_str::<Look>("top_view: \"\"\n").is_err());
     }
 

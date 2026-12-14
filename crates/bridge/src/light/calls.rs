@@ -62,6 +62,10 @@ impl Light {
         self.alter(|s| Ok(s.set_light_look(serde_json::from_str(&json.to_string())?)?))
     }
 
+    pub(super) fn bands(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.light_bands()))
+    }
+
     pub(super) fn frame_ratio(self: Pin<&mut Self>, width: &QString, height: &QString) -> f64 {
         let ratio = self.attempt(Call::View, |s| {
             Ok(s.light_ratio(&width.to_string(), &height.to_string()))

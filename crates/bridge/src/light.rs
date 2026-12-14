@@ -87,6 +87,10 @@ pub(crate) mod qobject {
         #[qinvokable]
         fn remove(self: Pin<&mut Light>, id: &QString) -> bool;
 
+        /// The bands of the chosen false colour template as JSON, `[{from, to, color}]`: levels
+        /// 0 to 1 of the picture's luma, colours as Kante names them; `[]` for the wall's own.
+        #[qinvokable]
+        fn bands(self: Pin<&mut Light>) -> QString;
         /// The settings of the analysis views as JSON; empty on failure.
         #[qinvokable]
         #[cxx_name = "look"]
