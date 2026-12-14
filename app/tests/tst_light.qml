@@ -352,4 +352,29 @@ TestCase {
         compare(find("wallColor").values.length, 768)
         compare(find("wallColor").tolerance, 1 / 3)
     }
+    // On the Pixel 4 the picture showed above and below an opaque waveform (15.12.2026).
+    function test_the_waveform_hides_its_picture_unless_seen_through() {
+        const comp = Qt.createComponent("../qml/licht/AnalysisView.qml")
+        compare(comp.status, Component.Ready, comp.errorString())
+        const stand = createTemporaryQmlObject("import QtQuick; Rectangle { width: 64; height: 48 }", win.contentItem)
+        const wave = createTemporaryObject(comp, win.contentItem, { viewId: "wave", video: stand, width: 400, height: 200 })
+        verify(!findChild(wave, "livePicture").visible)
+        wave.look = { wave_opacity: 0.5 }
+        verify(findChild(wave, "livePicture").visible)
+    }
+
+    // On the Pixel 4 on its side the frame menu ran off the screen: the free ratio was cut.
+    function test_the_frame_menu_fits_a_phone_on_its_side() {
+        // The Pixel 4 on its side, below the status bar: 829 × 338 dp.
+        win.width = 829
+        win.height = 338
+        Light.lookValue = Object.assign(Light.lookValue, { focus: "picture" })
+        measuring()
+        tryVerify(() => find("frameMenu"), 2000)
+        find("frameMenu").clicked()
+        const menu = win.Overlay.overlay
+        tryVerify(() => findChild(menu, "frameTake"), 2000)
+        const take = findChild(menu, "frameTake")
+        tryVerify(() => take.mapToItem(win.contentItem, 0, take.height).y <= win.height, 2000, "the free ratio is on the screen")
+    }
 }

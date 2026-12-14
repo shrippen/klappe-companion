@@ -31,18 +31,26 @@ KantePopover {
     ColumnLayout {
         spacing: KanteStyle.unit(4)
 
-        Repeater {
-            model: Views.FRAMES
+        // Three a row: the menu fits a phone on its side.
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 3
+            columnSpacing: KanteStyle.unit(4)
+            rowSpacing: KanteStyle.unit(4)
 
-            KanteButton {
-                required property real modelData
+            Repeater {
+                model: Views.FRAMES
 
-                objectName: "framePreset"
-                Layout.fillWidth: true
-                Layout.preferredHeight: KanteStyle.unit(48)
-                emphasis: Math.abs(modelData - menu.ratio) < 0.005 ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Quiet
-                text: menu.offer(modelData)
-                onClicked: menu.chosen(modelData)
+                KanteButton {
+                    required property var modelData
+
+                    objectName: "framePreset"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: KanteStyle.unit(48)
+                    emphasis: Math.abs(modelData.ratio - menu.ratio) < 0.005 ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Quiet
+                    text: modelData.name !== "" ? modelData.name : menu.offer(modelData.ratio)
+                    onClicked: menu.chosen(modelData.ratio)
+                }
             }
         }
         KanteSectionLabel {

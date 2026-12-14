@@ -53,9 +53,11 @@ Rectangle {
             height: one.turned ? parent.width : parent.height
             rotation: one.turn
 
+            // Behind the waveform only when it is seen through.
             ShaderEffectSource {
+                objectName: "livePicture"
                 anchors.fill: parent
-                visible: one.video !== null
+                visible: one.video !== null && (one.viewId !== "wave" || (one.look.wave_opacity ?? 1) < 1)
                 sourceItem: one.video
                 live: true
             }
