@@ -1,5 +1,7 @@
 #include "camera_device.h"
 
+#include "camera_hold.h"
+
 #ifdef Q_OS_ANDROID
 
 #include <QCoreApplication>
@@ -358,6 +360,14 @@ bool CameraDevice::available()
     return true;
 }
 
+int CameraDevice::importance()
+{
+    const QJniObject info("android/app/ActivityManager$RunningAppProcessInfo");
+    QJniObject::callStaticMethod<void>("android/app/ActivityManager", "getMyMemoryState",
+                                       "(Landroid/app/ActivityManager$RunningAppProcessInfo;)V", info.object());
+    return info.getField<jint>("importance");
+}
+
 void CameraDevice::keepScreenOn(bool on)
 {
     static constexpr jint kFlagKeepScreenOn = 0x80;     // WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
@@ -396,6 +406,12 @@ class CameraDevice::System
 bool CameraDevice::available()
 {
     return false;
+}
+
+// Always in front: there is no camera to hold anyway.
+int CameraDevice::importance()
+{
+    return CameraHold::Foreground;
 }
 
 void CameraDevice::keepScreenOn(bool) { }

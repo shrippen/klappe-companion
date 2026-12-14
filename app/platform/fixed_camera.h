@@ -1,6 +1,7 @@
 #pragma once
 
 #include "camera_device.h"
+#include "camera_hold.h"
 #include "meter_flow.h"
 
 #include <QImage>
@@ -53,7 +54,7 @@ public:
     // the page (see Capture::openCamera). The screen stays on until close().
     Q_INVOKABLE void open();
     Q_INVOKABLE void close();
-    // Finds the exposure again, for another picture or other light.
+    // Finds the exposure again, for another picture or other light; opens a camera that was lost.
     Q_INVOKABLE void relock();
     // Writes the last picture as a JPEG into the outbox; its name, empty without a picture.
     Q_INVOKABLE QString takePicture();
@@ -68,6 +69,7 @@ Q_SIGNALS:
     void errorChanged();
 
 private:
+    void hold();
     void start();
     void stop();
     void fail(const char *key);
@@ -88,6 +90,10 @@ private:
     bool m_wanted = false;
     bool m_locked = false;
     bool m_granted = false;
+    // A picture came since the start.
+    bool m_seen = false;
+    CameraHold::Backlog m_pictureBacklog;
+    CameraHold::Backlog m_exposureBacklog;
     // A picture and what the sensor did for it come apart, in either order, under one time.
     std::map<qint64, CameraDevice::Picture> m_pictures;
     std::map<qint64, MeterFlow::Exposure> m_exposures;

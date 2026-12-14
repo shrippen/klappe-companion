@@ -105,6 +105,15 @@ TestCase {
         verify(find("meterAnswer").visible)
     }
 
+    // The camera was lost (asleep, or another app): the page asks for it again without being left.
+    function test_a_lost_camera_can_be_asked_again() {
+        openMeter()
+        FixedCamera.error = "ui.error.camera_failed"
+        tryVerify(() => find("relockButton").enabled, 2000, "a lost camera can be asked for again")
+        find("relockButton").clicked()
+        compare(FixedCamera.calls.join(), "open,relock")
+    }
+
     function test_the_views_show_one_thing_each() {
         openMeter()
         FixedCamera.locked = true
