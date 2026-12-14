@@ -22,6 +22,11 @@ TestCase {
         return win
     }
 
+    function cleanup() {
+        Shell.homeProjects = []
+        Shell.homeOpen = undefined
+    }
+
     function openMenu(win) {
         win.globalDrawer.open()
         tryVerify(() => win.globalDrawer.opened, 2000)
@@ -49,6 +54,49 @@ TestCase {
 
         compare(menu.contentItem.mapToItem(null, 0, 0).y, 40)
         compare(menu.contentItem.height, menu.height - 40 - 48)
+    }
+
+    // One project for every module (owner, 14.12.2026): always named at the top.
+    function test_names_the_open_project_and_opens_the_choice() {
+        Shell.homeProjects = [{ id: "p1", name: "Nachtfalter", days: [], takes: 0 }]
+        const win = mainWindow()
+        openMenu(win)
+
+        const project = entry(win, "project")
+        compare(project.text, "Nachtfalter")
+        verify(yOf(win, project) < yOf(win, entry(win, "vfx")))
+        mouseClick(project)
+
+        tryVerify(() => win.pageStack.currentItem?.objectName === "projectChoicePage", 2000)
+        Shell.homeProjects = []
+    }
+
+    // Review of #176: a choice from the menu over another project's pages goes back to the start
+    // page, so no page of the old project writes into the new one.
+    function test_a_choice_over_other_pages_returns_to_the_start() {
+        Shell.homeProjects = [{ id: "p1", name: "Nachtfalter", days: [], takes: 0 }, { id: "p2", name: "Wartburg", days: [], takes: 0 }]
+        const win = mainWindow()
+        win.showPage("shell/AboutPage", {})
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        openMenu(win)
+        mouseClick(entry(win, "project"))
+        tryVerify(() => win.pageStack.currentItem?.objectName === "projectChoicePage", 2000)
+
+        win.pageStack.currentItem.choose("p2")
+
+        tryCompare(win.pageStack, "depth", 1, 2000)
+        compare(Shell.homeOpen, "p2")
+        Shell.homeProjects = []
+        Shell.homeOpen = undefined
+    }
+
+    function test_without_a_project_says_so() {
+        Shell.homeOpen = null
+        const win = mainWindow()
+        openMenu(win)
+
+        compare(entry(win, "project").text, "ui.project.no_project")
+        Shell.homeOpen = undefined
     }
 
     function test_modules_at_the_top_settings_at_the_bottom() {

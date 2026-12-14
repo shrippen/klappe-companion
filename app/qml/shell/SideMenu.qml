@@ -4,11 +4,13 @@ import org.kde.kirigami as Kirigami
 import Kante
 import Companion.Bridge
 
-// The side menu: the head as on the pages, the modules under it, a bar at the open one, and at
-// the bottom, under the thumb, settings and about.
+// The side menu: the head as on the pages, the open project (a tap chooses another), the modules
+// under it, a bar at the open one, and at the bottom, under the thumb, settings and about.
 //
 //   ┌──────────────┐
 //   │ KLAPPE COMP… │
+//   │ PROJEKT      │
+//   │ Nachtfalter  │
 //   │ WERKZEUGE    │
 //   │▌VFX-Datenbl… │  ◄ open
 //   │ Licht        │
@@ -22,10 +24,13 @@ Kirigami.OverlayDrawer {
     // The entries of the module list (`id`, `title`) and the id of the open one.
     required property var modules
     property string currentId: ""
+    // The open project's name, "" for "Kein Projekt".
+    property string projectName: ""
 
     // How much of the page it covers at most: the rest is there to tap it away.
     readonly property real widestShare: 0.85
 
+    signal projectChosen()
     signal moduleChosen(var entry)
     signal settingsChosen()
     signal aboutChosen()
@@ -104,6 +109,18 @@ Kirigami.OverlayDrawer {
 
             KanteSectionLabel {
                 Layout.fillWidth: true
+                text: Texts.t("ui.home.project")
+                rule: true
+            }
+            Entry {
+                objectName: "menu-project"
+                text: menu.projectName !== "" ? menu.projectName : Texts.t("ui.project.no_project")
+                meta: Texts.t("ui.project.change")
+                onClicked: menu.projectChosen()
+            }
+            KanteSectionLabel {
+                Layout.fillWidth: true
+                Layout.topMargin: KanteStyle.unit(8)
                 text: Texts.t("ui.menu.modules")
                 rule: true
             }

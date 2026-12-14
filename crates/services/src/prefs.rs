@@ -45,6 +45,8 @@ pub struct Prefs {
     pub recent: Vec<Uuid>,
     /// The day used last, per project.
     pub days: BTreeMap<Uuid, Uuid>,
+    /// "Kein Projekt" was chosen: the app starts without an open project.
+    pub none: bool,
 }
 
 /// The languages to choose from.

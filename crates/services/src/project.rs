@@ -44,6 +44,8 @@ pub struct Resume {
 /// The start page of the module.
 #[derive(Debug, Serialize)]
 pub struct HomeView {
+    /// The project open for every module, none for "Kein Projekt".
+    pub open: Option<Uuid>,
     pub resume: Option<Resume>,
     /// The projects, the one used last first.
     pub projects: Vec<ProjectItem>,
@@ -106,8 +108,8 @@ impl Session {
             .ok_or(ServiceError::NoProject)
     }
 
-    /// The projects with their days, and what "Weiter" opens: the project used last that has
-    /// a day, with the day used last in it (else its newest).
+    /// The projects with their days, the open one, and what "Weiter" opens: the open project's
+    /// day used last (else its newest); none without an open project or without a day.
     pub fn home_view(&self) -> HomeView {
         let projects: Vec<ProjectItem> = self
             .ordered()
@@ -120,24 +122,29 @@ impl Session {
             })
             .collect();
 
-        let resume = projects.iter().find_map(|p| {
-            let used = self.prefs.days.get(&p.id);
-            let day = p.days.iter().find(|d| Some(&d.id) == used);
-            let day = day.or(p.days.first())?;
-            let sheet = self.sheet_of(p.id)?;
+        let open = self.current();
+        let resume = projects
+            .iter()
+            .filter(|p| Some(p.id) == open)
+            .find_map(|p| {
+                let used = self.prefs.days.get(&p.id);
+                let day = p.days.iter().find(|d| Some(&d.id) == used);
+                let day = day.or(p.days.first())?;
+                let sheet = self.sheet_of(p.id)?;
 
-            Some(Resume {
-                project_id: p.id,
-                project: p.name.clone(),
-                day_id: day.id,
-                day: day.name.clone(),
-                tile: day_tile(sheet, day.id)
-                    .inspect_err(|e| eprintln!("the day's tile: {e}"))
-                    .ok(),
-            })
-        });
+                Some(Resume {
+                    project_id: p.id,
+                    project: p.name.clone(),
+                    day_id: day.id,
+                    day: day.name.clone(),
+                    tile: day_tile(sheet, day.id)
+                        .inspect_err(|e| eprintln!("the day's tile: {e}"))
+                        .ok(),
+                })
+            });
 
         HomeView {
+            open,
             resume,
             projects,
             unreadable: self.unreadable().to_vec(),
@@ -279,6 +286,19 @@ impl Session {
         Ok(())
     }
 
+    /// "Kein Projekt": no project is open, also after a restart, until one is opened.
+    pub fn close_project(&mut self) {
+        self.set_current(None);
+        let mut next = self.prefs.clone();
+        next.none = true;
+        if next == self.prefs {
+            return;
+        }
+        if let Err(e) = self.save_prefs(next) {
+            eprintln!("prefs.yaml not written: {e}");
+        }
+    }
+
     /// `open_project`, and the day is the one used last in it.
     pub fn open_day(&mut self, project: Uuid, day: Uuid) -> Result<(), ServiceError> {
         self.shown_project(project)?.day(day)?;
@@ -299,6 +319,7 @@ impl Session {
     /// Notes `project` as used last, and `day` as its day used last. Writes only a change.
     pub(crate) fn touch(&mut self, project: Uuid, day: Option<Uuid>) -> Result<(), ServiceError> {
         let mut next: Prefs = self.prefs.clone();
+        next.none = false;
         next.recent.retain(|p| *p != project);
         next.recent.insert(0, project);
         if let Some(day) = day {

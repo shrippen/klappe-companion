@@ -28,12 +28,30 @@ QtObject {
     property var homeProjects: []
     // "Weiter" of the home view: `{project_id, project, day_id, day, tile: {takes, open}}`.
     property var homeResume: null
-    function homeView() { return JSON.stringify({ resume: shell.homeResume, projects: shell.homeProjects, unreadable: [] }) }
+    // The open project's id, null for "Kein Projekt"; the first project unless a test sets it.
+    property var homeOpen: undefined
+    function homeView() {
+        const open = shell.homeOpen !== undefined ? shell.homeOpen : (shell.homeProjects[0]?.id ?? null)
+        return JSON.stringify({ open: open, resume: shell.homeResume, projects: shell.homeProjects, unreadable: [] })
+    }
+    // "Kein Projekt" was chosen.
+    property int closed: 0
+    function closeProject() {
+        shell.closed++
+        shell.homeOpen = null
+        return true
+    }
     // A test's function called with ("project"|"day", id) as the bridge is entered.
     property var openHook: null
     // False: the session refuses to open.
     property bool openAnswer: true
-    function openProject(id) { shell.openHook?.("project", id); return shell.openAnswer }
+    function openProject(id) {
+        shell.openHook?.("project", id)
+        if (shell.openAnswer) {
+            shell.homeOpen = id
+        }
+        return shell.openAnswer
+    }
     function openDay(projectId, dayId) { shell.openHook?.("day", dayId); return shell.openAnswer }
     // The join offers and the answer to a rename (`{id, existing}`), set by a test.
     property string joinOffersJson: "[]"

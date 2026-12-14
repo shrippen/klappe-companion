@@ -96,7 +96,10 @@ impl Session {
             seen,
             light,
         };
-        session.current = session.ordered().first().map(|s| s.id);
+        // The project used last is open again, unless "Kein Projekt" was chosen.
+        if !session.prefs.none {
+            session.current = session.ordered().first().map(|s| s.id);
+        }
         // A failed safety copy is no reason to refuse the data.
         if let Err(e) = session.auto_backup(AutoCopy::Daily) {
             eprintln!("safety copy not written: {e}");
@@ -198,7 +201,9 @@ impl Session {
         let high = sheets.iter().map(Sheet::high).max().unwrap_or(Mark::ZERO);
         self.save_and_take(sheets, high, stale)?;
         self.follow_roots();
-        if self.current.is_none_or(|id| !self.is_shown(id)) {
+        // "Kein Projekt" stays: the import opens nothing the person did not choose.
+        let lost = self.current.is_some_and(|id| !self.is_shown(id));
+        if lost || (self.current.is_none() && !self.prefs.none) {
             self.current = self.ordered().first().map(|s| s.id);
         }
 
