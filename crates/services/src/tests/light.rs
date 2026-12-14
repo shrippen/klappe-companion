@@ -439,3 +439,24 @@ fn a_kept_wall_shows_the_cells_it_showed() {
 
     assert_eq!(session.light_measurement(id).unwrap().stops, live);
 }
+
+#[test]
+fn the_look_is_saved_and_a_wrong_one_refused() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    assert_eq!(session.light_look(), companion_licht::Look::default());
+
+    let mut look = session.light_look();
+    look.mono = "red".into();
+    look.focus = "scope".into();
+    session.set_light_look(look.clone()).unwrap();
+
+    let mut wrong = look.clone();
+    wrong.frame_ratio = 99.0;
+    let refused = session.set_light_look(wrong).unwrap_err();
+    assert_eq!(refused.key(), "ui.error.light_look");
+    assert_eq!(session.light_look(), look, "the stored look stays");
+
+    let session = open_bare(dir.path(), NOW);
+    assert_eq!(session.light_look(), look, "read after reopening");
+}

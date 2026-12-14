@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::frame::Screen;
+use crate::look::Look;
 use crate::wall::Wall;
 
 /// The version of the document.
@@ -36,6 +37,8 @@ pub enum LightError {
     Distance(u32),
     #[error("a measurement needs a name")]
     NoName,
+    #[error("the view setting {0} is not possible")]
+    Look(&'static str),
 }
 
 /// The setup being lit: what was entered for it so far.
@@ -99,6 +102,9 @@ pub struct Book {
     /// The oldest first.
     #[serde(default)]
     pub measurements: Vec<Measurement>,
+    /// The settings of the analysis views.
+    #[serde(default)]
+    pub look: Look,
 }
 
 impl Default for Book {
@@ -107,6 +113,7 @@ impl Default for Book {
             schema: SCHEMA,
             setup: Setup::default(),
             measurements: Vec::new(),
+            look: Look::default(),
         }
     }
 }

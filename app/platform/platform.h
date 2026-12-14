@@ -24,6 +24,11 @@ public:
     enum class SecretStatus { Ok, Missing, Failed };
     Q_ENUM(SecretStatus)
 
+    // How the window follows the device: upright only (the app), or every way the device is held
+    // (the light meter, whose views differ held upright and on its side).
+    enum class Turning { Upright, Free };
+    Q_ENUM(Turning)
+
     explicit Platform(QObject *parent = nullptr);
 
     QString dataDir() const;
@@ -43,6 +48,9 @@ public:
     // Opens a kept file (a photo, a voice note) in the app that shows it. On Android through the
     // FileProvider (res/xml/share_paths.xml); on the desktop in the default program. False if none.
     Q_INVOKABLE bool open(const QString &path, const QString &mimeType);
+
+    // Lets the window turn with the device or holds it upright. On the desktop nothing.
+    Q_INVOKABLE void setTurning(Platform::Turning turning);
 
     // Copies a file to a URL chosen in a save dialog (content:// on Android).
     Q_INVOKABLE bool copyOut(const QString &path, const QUrl &targetUrl);

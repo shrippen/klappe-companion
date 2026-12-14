@@ -106,10 +106,15 @@ qt_add_qml_module(companion
         qml/shell/SyncStatus.qml
         qml/shell/Timing.qml
         qml/shell/TrashPage.qml
+        qml/licht/AnalysisView.qml
+        qml/licht/FrameMenu.qml
         qml/licht/HomePage.qml
         qml/licht/MeasurementPage.qml
         qml/licht/MeasurePage.qml
+        qml/licht/MeasurePanel.qml
         qml/licht/stops.js
+        qml/licht/ViewTools.qml
+        qml/licht/views.js
         qml/licht/WallColor.qml
         qml/licht/WallValues.qml
         qml/vfx/CameraPage.qml

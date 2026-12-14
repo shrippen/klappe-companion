@@ -16,7 +16,7 @@ TestCase {
     // Items made at the first push of a page built from file, counted on 08.12.2026, plus about
     // 10 %: Day 99, Close 248, TakeList 47, FilterList 58, ProjectSettings 207, Settings 307,
     // Trash 45, Account 284, Filter 80, LensList 58,
-    // Lens 119, Folder 51, About 49; Measure 154 on 11.12.2026. A new page over the bound makes the push slow: build less
+    // Lens 119, Folder 51, About 49; Measure 185 on 15.12.2026. A new page over the bound makes the push slow: build less
     // up front or keep the page.
     readonly property var bounds: ({
         "vfx/DayPage": { bound: 110, props: "start" },
@@ -32,7 +32,7 @@ TestCase {
         "vfx/LensPage": { bound: 131, props: "lens" },
         "shell/FolderPage": { bound: 56, props: "" },
         "shell/AboutPage": { bound: 54, props: "" },
-        "licht/MeasurePage": { bound: 170, props: "" }
+        "licht/MeasurePage": { bound: 204, props: "" }
     })
 
     property var win: null

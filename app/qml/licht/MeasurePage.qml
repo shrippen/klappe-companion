@@ -8,28 +8,34 @@ import Companion.Platform
 import "../shell"
 import "../shell/data.js" as Data
 import "stops.js" as Stops
+import "views.js" as Views
 
-// The meter: the wall in the camera's picture in false colour, the numbers and what is wrong
-// beside it. The platform's camera holds its exposure and sends a frame five times a second; the
-// session measures it.
+// The meter: the camera's picture in its analysis views (false colour, picture with frame lines,
+// waveform), the numbers and what is wrong beside them. The platform's camera holds its exposure and
+// sends a frame five times a second; the session measures it. The window turns with the phone here.
 //
-//   ┌───────────────────────┬──────┬───────────┐   The phone lies on its left side, as the sensor
-//   │ picture, false colour │scale │ numbers   │   does: the content is turned with the device,
-//   │ or the waveform       │      │ notes     │   whatever the window does.
-//   │                       │      │ buttons   │
-//   └───────────────────────┴──────┴───────────┘
+//   on its side: all views, one tapped (or       upright: swipe the picture's views above,
+//   pinched open) fills the screen                the waveform's below
+//   ┌───────┬───────┬───────┐  ┌───────────────┐  ┌─────────────┐
+//   │colour │picture│‹      │  │ ▣ ⋯     [Alle]│  │ ‹ Wand      │
+//   ├───────┴───────┤numbers│  │   one view    │  │ colour ◂ ▸  │
+//   │ wave          │buttons│  │ ▣             │  │ wave        │
+//   │               │       │  │      [Festh.] │  │ numbers     │
+//   └───────────────┴───────┘  └───────────────┘  │ buttons     │
+//                                                 └─────────────┘
 ShellPage {
     id: page
 
     objectName: "measurePage"
 
-    enum View { Color, Wave, Picture }
-
+    // The whole window, also where pages stand side by side (`Main.qml`).
+    readonly property bool alone: true
     readonly property int keptMs: 2000
     // So often a failed check of the camera is repeated before it is told.
     readonly property int triesMax: 2
+    // A pinch that grows or shrinks the view by this much opens or closes it.
+    readonly property real pinchStep: 1.25
 
-    property int shown: MeasurePage.View.Color
     // The grey card is being measured: a frame to fill, no colours.
     property bool carding: false
     // The last frame, as the bridge takes it, and what it measured (`Light.measure`), null for none.
@@ -43,6 +49,8 @@ ShellPage {
     // What a command answered, for a moment or until the next.
     property string answer: ""
     property bool answerBad: false
+    // How the views look (`Light.look`): kept on the phone.
+    property var look: Data.parse(Light.look()) ?? ({})
 
     readonly property string note: {
         if (FixedCamera.error !== "") {
@@ -53,21 +61,39 @@ ShellPage {
         }
         return !page.carding && page.frame !== "" && page.view === null ? Texts.t("ui.light.no_light") : ""
     }
-    // Content that stands still on the device: 90° in a portrait window, 180° in a landscape one
-    // turned the other way.
-    readonly property bool upright: page.Window.height > page.Window.width
-    readonly property int turn: upright ? 90 : (Screen.orientation === Qt.InvertedLandscapeOrientation ? 180 : 0)
+    readonly property bool lying: page.Window.width > page.Window.height
+    // How far the sensor's picture is turned for the person: the sensor lies as the phone does on
+    // its left side.
+    readonly property int turn: {
+        const o = Screen.orientation
+        if (page.lying) {
+            return o === Qt.InvertedLandscapeOrientation ? 180 : 0
+        }
+        return o === Qt.InvertedPortraitOrientation ? 270 : 90
+    }
 
     folder: "licht/"
     title: Texts.t("ui.light.measure")
     header: null
     padding: 0
 
+    Component.onCompleted: Platform.setTurning(Platform.Turning.Free)
+
     // Once: the page is destroyed after it was left, and by then the camera may be another's.
     function letGo() {
         if (page.holding) {
             page.holding = false
             FixedCamera.close()
+            Platform.setTurning(Platform.Turning.Upright)
+        }
+    }
+
+    // One setting of the views changed: saved at once, shown if the session took it.
+    function change(key, value) {
+        const next = Object.assign({}, page.look)
+        next[key] = value
+        if (Light.setLook(JSON.stringify(next))) {
+            page.look = next
         }
     }
 
@@ -77,6 +103,11 @@ ShellPage {
         if (!bad) {
             fade.restart()
         }
+    }
+
+    function card() {
+        page.answer = ""
+        page.carding = !page.carding
     }
 
     function takeCard() {
@@ -90,6 +121,11 @@ ShellPage {
         if (Light.keep(FixedCamera.takePicture()) !== "") {
             page.tell("✓ " + Texts.t("ui.light.kept_now"), false)
         }
+    }
+
+    function restart() {
+        page.tries = 0
+        page.relock()
     }
 
     // Whether the camera can be measured with. Light or phone that moved meanwhile spoil the answer,
@@ -162,235 +198,319 @@ ShellPage {
     Item {
         implicitHeight: page.Window.height
 
+        // The one live picture: every view shows it through its own ShaderEffectSource. Qt
+        // Multimedia's VideoOutput hangs in the offscreen tests: no preview there.
+        Loader {
+            id: preview
+
+            width: KanteStyle.unit(640)
+            height: width / Stops.RATIO
+            active: FixedCamera.hasPreview
+            onLoaded: FixedCamera.videoSink = item.videoSink
+
+            sourceComponent: VideoOutput { fillMode: VideoOutput.Stretch }
+        }
+        // Over the preview, which only the views show.
         Rectangle {
             anchors.fill: parent
             color: KanteStyle.backgroundColor
         }
-        RowLayout {
-            objectName: "meter"
+        Loader {
+            objectName: page.lying ? "lyingMeter" : "uprightMeter"
+            anchors.fill: parent
+            sourceComponent: page.lying ? (page.look.focus ?? "") === "" ? grid : focused : upright
+        }
+        Rectangle {
+            visible: page.note !== ""
             anchors.centerIn: parent
-            width: page.upright ? parent.height : parent.width
-            height: page.upright ? parent.width : parent.height
-            rotation: page.turn
-            spacing: 0
+            width: noteText.width + 2 * KanteStyle.unit(16)
+            height: noteText.height + 2 * KanteStyle.unit(12)
+            color: KanteStyle.stageColor
 
-            Rectangle {
-                id: stage
+            Text {
+                id: noteText
 
-                // All the height, but the panel keeps its room.
-                readonly property real pictureWidth: Math.min(parent.width - panel.minimum - scale.implicitWidth - 3 * KanteStyle.unit(10), parent.height * Stops.RATIO)
+                objectName: "meterNote"
+                anchors.centerIn: parent
+                width: Math.min(implicitWidth, page.width - 4 * KanteStyle.unit(16))
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                text: page.note
+                color: KanteStyle.stageTextColor
+                font: KanteStyle.defaultFont
+            }
+        }
+    }
 
-                Layout.fillHeight: true
-                Layout.preferredWidth: pictureWidth
-                color: KanteStyle.stageColor
+    // A view of the meter's state.
+    component View: AnalysisView {
+        look: page.look
+        view: page.view
+        video: preview.item
+        turn: page.turn
+        carding: page.carding
+        name: Texts.t(Views.named(viewId).key)
+    }
 
-                Item {
-                    anchors.centerIn: parent
-                    width: stage.pictureWidth
-                    height: width / Stops.RATIO
+    // The back button, on the views' ground or the page's.
+    component Back: CutButton {
+        implicitWidth: KanteStyle.unit(48)
+        implicitHeight: KanteStyle.unit(48)
+        color: "transparent"
+        accessibleName: Texts.t("ui.back")
+        onClicked: page.Kirigami.PageStack.pop()
 
-                    // Qt Multimedia's VideoOutput hangs in the offscreen tests: no preview there.
-                    Loader {
-                        anchors.fill: parent
-                        active: FixedCamera.hasPreview
-                        visible: wave.visible === false
-                        onLoaded: FixedCamera.videoSink = item.videoSink
+        Text {
+            anchors.centerIn: parent
+            text: "‹"
+            color: KanteStyle.textColor
+            font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.8)
+        }
+    }
 
-                        sourceComponent: VideoOutput { fillMode: VideoOutput.Stretch }
-                    }
-                    WallColor {
-                        objectName: "wallColor"
-                        anchors.fill: parent
-                        visible: !page.carding && page.view !== null && page.shown === MeasurePage.View.Color
-                        values: page.view?.stops ?? []
-                        columns: page.view?.columns ?? Stops.COLUMNS
-                        tolerance: page.view?.tolerance ?? 0
-                    }
-                    KanteWaveform {
-                        id: wave
+    // One of the areas of the upright phone: its views side by side, swiped one at a time, their
+    // switches and the dots over them.
+    component Swiped: Item {
+        id: area
 
-                        objectName: "wallWave"
-                        anchors.fill: parent
-                        visible: !page.carding && page.view !== null && page.shown === MeasurePage.View.Wave
-                        model: visible ? page.view.profile : []
-                        bandFrom: -(page.view?.tolerance ?? 0)
-                        bandTo: page.view?.tolerance ?? 0
-                        yTitle: Texts.t("ui.light.wave_y")
-                        xTitle: Texts.t("ui.light.wave_x")
-                    }
-                    // The middle third each way: what the session takes as the card.
-                    Rectangle {
-                        objectName: "cardFrame"
-                        visible: page.carding
-                        anchors.centerIn: parent
-                        width: parent.width / 3
-                        height: parent.height / 3
-                        color: "transparent"
-                        border.width: KanteStyle.unit(3)
-                        border.color: KanteStyle.accentColor
-                    }
-                }
-                Rectangle {
-                    visible: page.note !== ""
-                    anchors.centerIn: parent
-                    width: noteText.width + 2 * KanteStyle.unit(16)
-                    height: noteText.height + 2 * KanteStyle.unit(12)
-                    color: KanteStyle.stageColor
+        required property bool image
+        readonly property var views: Views.area(area.image)
+        readonly property string lookKey: area.image ? "top_view" : "bottom_view"
+        readonly property int current: Math.max(0, area.views.findIndex(v => v.id === page.look[area.lookKey]))
 
-                    Text {
-                        id: noteText
+        ListView {
+            id: strip
 
-                        objectName: "meterNote"
-                        anchors.centerIn: parent
-                        width: Math.min(implicitWidth, stage.width - 4 * KanteStyle.unit(16))
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
-                        text: page.note
-                        color: KanteStyle.stageTextColor
-                        font: KanteStyle.defaultFont
-                    }
+            objectName: area.image ? "topStrip" : "bottomStrip"
+            anchors.fill: parent
+            orientation: ListView.Horizontal
+            snapMode: ListView.SnapOneItem
+            highlightRangeMode: ListView.StrictlyEnforceRange
+            boundsBehavior: Flickable.StopAtBounds
+            interactive: area.views.length > 1
+            // Only the view shown is made: the next one comes with the swipe.
+            cacheBuffer: 0
+            clip: true
+            model: area.views
+            currentIndex: area.current
+            onMovementEnded: page.change(area.lookKey, area.views[strip.currentIndex].id)
+
+            delegate: View {
+                required property var modelData
+
+                width: strip.width
+                height: strip.height
+                viewId: modelData.id
+            }
+        }
+        ViewTools {
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            anchors.margins: KanteStyle.unit(8)
+            viewId: area.views[area.current].id
+            look: page.look
+            onSwitched: (key, value) => page.change(key, value)
+            onMenu: at => frameMenu.show(at)
+        }
+        // Only where there is something to swipe to.
+        Loader {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            active: area.views.length > 1
+
+            sourceComponent: KantePageDots {
+                objectName: area.image ? "topDots" : "bottomDots"
+                count: area.views.length
+                currentIndex: area.current
+                names: area.views.map(v => Texts.t(v.key))
+                onActivated: index => page.change(area.lookKey, area.views[index].id)
+            }
+        }
+    }
+
+    Component {
+        id: upright
+
+        ColumnLayout {
+            spacing: KanteStyle.unit(6)
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 0
+
+                Back {}
+                KanteSectionLabel {
+                    Layout.fillWidth: true
+                    text: page.carding ? Texts.t("ui.light.card") : page.title
                 }
             }
-
-            KanteFalseColorScale {
-                id: scale
-
-                Layout.leftMargin: KanteStyle.unit(10)
-                Layout.alignment: Qt.AlignVCenter
-                labels: Stops.SCALE
-                title: Texts.t("ui.light.stops")
-            }
-
-            ColumnLayout {
-                id: panel
-
-                readonly property real minimum: KanteStyle.unit(250)
-
+            Swiped {
+                objectName: "topArea"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.preferredHeight: 3
+                image: true
+            }
+            Swiped {
+                objectName: "bottomArea"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.preferredHeight: 1
+                image: false
+            }
+            MeasurePanel {
+                Layout.fillWidth: true
                 Layout.leftMargin: KanteStyle.unit(10)
                 Layout.rightMargin: KanteStyle.unit(10)
                 Layout.bottomMargin: KanteStyle.unit(10)
-                spacing: KanteStyle.unit(8)
+                Layout.maximumHeight: implicitHeight
+                meter: page
+            }
+        }
+    }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
+    // On its side, all views and the panel beside them; a tap or a pinch opens one. The waveform
+    // lies under the two pictures, as wide as both.
+    Component {
+        id: grid
 
-                    CutButton {
-                        implicitWidth: KanteStyle.unit(48)
-                        color: "transparent"
-                        accessibleName: Texts.t("ui.back")
-                        onClicked: page.Kirigami.PageStack.pop()
+        RowLayout {
+            spacing: KanteStyle.unit(2)
 
-                        Text {
-                            anchors.centerIn: parent
-                            text: "‹"
-                            color: KanteStyle.textColor
-                            font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.8)
-                        }
-                    }
-                    KanteSegmented {
-                        objectName: "meterViews"
+            GridLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                columns: 2
+                rowSpacing: KanteStyle.unit(2)
+                columnSpacing: KanteStyle.unit(2)
+
+                Repeater {
+                    model: Views.ALL
+
+                    View {
+                        id: tile
+
+                        required property var modelData
+
+                        objectName: "tile"
                         Layout.fillWidth: true
-                        Layout.preferredHeight: KanteStyle.unit(48)
-                        visible: !page.carding
-                        model: [Texts.t("ui.light.view.color"), Texts.t("ui.light.view.wave"), Texts.t("ui.light.view.picture")]
-                        currentIndex: page.shown
-                        onActivated: index => page.shown = index
-                    }
-                    KanteSectionLabel {
-                        Layout.fillWidth: true
-                        visible: page.carding
-                        text: Texts.t("ui.light.card")
-                    }
-                }
-                Text {
-                    visible: page.carding
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    text: Texts.t("ui.light.card_hint")
-                    color: KanteStyle.textColor
-                    font: KanteStyle.defaultFont
-                }
-                // Made with the first measurement.
-                Loader {
-                    Layout.fillWidth: true
-                    active: page.view !== null
-                    visible: active && !page.carding
+                        Layout.fillHeight: true
+                        Layout.columnSpan: tile.modelData.image ? 1 : 2
+                        Layout.preferredWidth: 1
+                        Layout.preferredHeight: 1
+                        viewId: modelData.id
+                        named: true
 
-                    sourceComponent: WallValues { view: page.view }
-                }
-                // The worst first; what does not fit scrolls.
-                Flickable {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    contentHeight: notes.implicitHeight
-                    clip: true
-
-                    Column {
-                        id: notes
-
-                        width: parent.width
-                        spacing: KanteStyle.unit(4)
-
-                        Text {
-                            objectName: "meterAnswer"
-                            visible: page.answer !== ""
-                            width: parent.width
-                            wrapMode: Text.Wrap
-                            text: page.answer
-                            color: page.answerBad ? KanteStyle.warningColor : KanteStyle.positiveTextColor
-                            font: KanteStyle.defaultFont
+                        TapHandler {
+                            onTapped: page.change("focus", tile.viewId)
                         }
-                        Repeater {
-                            model: [page.cameraNote].concat(page.carding ? [] : (page.view?.notes ?? [])).filter(n => n !== "")
-
-                            Text {
-                                required property string modelData
-
-                                objectName: "wallNote"
-                                width: notes.width
-                                wrapMode: Text.Wrap
-                                text: "! " + modelData
-                                color: KanteStyle.textColor
-                                font: KanteStyle.defaultFont
+                        PinchHandler {
+                            target: null
+                            onActiveChanged: {
+                                if (!active && activeScale > page.pinchStep) {
+                                    page.change("focus", tile.viewId)
+                                }
                             }
                         }
                     }
                 }
-                KanteButton {
-                    objectName: "cardButton"
+            }
+            ColumnLayout {
+                Layout.preferredWidth: KanteStyle.unit(350)
+                Layout.maximumWidth: KanteStyle.unit(350)
+                Layout.fillHeight: true
+                spacing: 0
+
+                Back {}
+                MeasurePanel {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: KanteStyle.unit(48)
-                    text: page.carding ? Texts.t("ui.cancel") : Texts.t("ui.light.card")
-                    onClicked: {
-                        page.answer = ""
-                        page.carding = !page.carding
+                    Layout.fillHeight: true
+                    Layout.leftMargin: KanteStyle.unit(10)
+                    Layout.rightMargin: KanteStyle.unit(10)
+                    Layout.bottomMargin: KanteStyle.unit(10)
+                    meter: page
+                }
+            }
+        }
+    }
+
+    // On its side, one view as large as the screen; its switches float on it (owner, 14.12.2026).
+    Component {
+        id: focused
+
+        View {
+            id: big
+
+            objectName: "focusedView"
+            viewId: page.look.focus
+            inset: tools.width + KanteStyle.unit(16)
+
+            PinchHandler {
+                target: null
+                onActiveChanged: {
+                    if (!active && activeScale < 1 / page.pinchStep) {
+                        page.change("focus", "")
                     }
                 }
-                KanteButton {
-                    objectName: "relockButton"
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: KanteStyle.unit(48)
-                    // Also after a failure: it opens a camera that was lost.
-                    enabled: FixedCamera.locked || FixedCamera.error !== ""
-                    text: Texts.t("ui.light.relock")
-                    onClicked: {
-                        page.tries = 0
-                        page.relock()
-                    }
-                }
-                KanteButton {
-                    objectName: "keepButton"
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: KanteStyle.unit(56)
-                    size: KanteButton.Size.Large
-                    emphasis: KanteButton.Emphasis.Primary
-                    enabled: FixedCamera.locked && (page.carding ? page.frame !== "" : page.view !== null)
-                    text: page.carding ? Texts.t("ui.light.card_take") : Texts.t("ui.light.keep")
-                    onClicked: page.carding ? page.takeCard() : page.keep()
-                }
+            }
+            ViewTools {
+                id: tools
+
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.margins: KanteStyle.unit(8)
+                columns: 1
+                viewId: big.viewId
+                look: page.look
+                onSwitched: (key, value) => page.change(key, value)
+                onMenu: at => frameMenu.show(at)
+            }
+            KanteOverlayButton {
+                objectName: "allViews"
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: KanteStyle.unit(8)
+                text: Texts.t("ui.light.all")
+                onClicked: page.change("focus", "")
+            }
+            Text {
+                visible: page.answer !== ""
+                anchors.left: parent.left
+                anchors.bottom: parent.bottom
+                anchors.margins: KanteStyle.unit(12)
+                text: page.answer
+                color: page.answerBad ? KanteStyle.warningColor : KanteStyle.positiveTextColor
+                font: KanteStyle.defaultFont
+            }
+            KanteOverlayButton {
+                objectName: "focusKeep"
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: KanteStyle.unit(8)
+                enabled: FixedCamera.locked && (page.carding ? page.frame !== "" : page.view !== null)
+                text: page.carding ? Texts.t("ui.light.card_take") : Texts.t("ui.light.keep")
+                onClicked: page.carding ? page.takeCard() : page.keep()
+            }
+        }
+    }
+
+    // Made at the first "⋯".
+    Loader {
+        id: frameMenu
+
+        function show(at) {
+            frameMenu.active = true
+            frameMenu.item.ratio = page.look.frame_ratio ?? 0
+            frameMenu.item.openAt(at)
+        }
+
+        active: false
+
+        sourceComponent: FrameMenu {
+            onChosen: r => {
+                page.change("frame_ratio", r)
+                page.change("frame_on", true)
+                close()
             }
         }
     }

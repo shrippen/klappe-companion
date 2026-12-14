@@ -7,6 +7,7 @@ QtObject {
     id: platform
 
     enum SecretStatus { Ok, Missing, Failed }
+    enum Turning { Upright, Free }
 
     readonly property string dataDir: ""
     readonly property string outboxDir: ""
@@ -36,6 +37,10 @@ QtObject {
     function copyIn(url) { return "import-1.json" }
 
     function certificates() { return "PEM" }
+
+    // How the window may turn, as the pages last asked.
+    property int turning: Platform.Turning.Upright
+    function setTurning(turning) { platform.turning = turning }
 
     function readSecret(key) {
         if (platform.slow) {
