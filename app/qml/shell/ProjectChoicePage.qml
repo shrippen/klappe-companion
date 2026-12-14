@@ -5,7 +5,8 @@ import Companion.Bridge
 import "data.js" as Data
 
 // The project every module works in, or "Kein Projekt": opened from the start page and the side
-// menu. A tap opens it for all modules and goes back; it stays open after a restart.
+// menu. A tap opens it for all modules and goes back to the start page; it stays open after a
+// restart.
 //
 //   ┌──────────────────────┐
 //   │ ‹ Projekt wählen     │
@@ -32,8 +33,10 @@ ShellPage {
 
     function choose(projectId) {
         const done = projectId === "" ? Shell.closeProject() : Shell.openProject(projectId)
+        // Back to the start page: a page of the project left would write into the new one.
         if (done) {
-            page.Window.window.pageStack.pop()
+            const stack = page.Window.window.pageStack
+            stack.pop(stack.get(0))
         }
     }
 

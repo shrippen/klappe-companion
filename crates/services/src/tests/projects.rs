@@ -379,6 +379,19 @@ fn a_merge_import_keeps_all_projects_of_both() {
     assert_eq!(b.view(), before);
 }
 
+// Review of #176: an import does not open a project the person did not choose.
+#[test]
+fn an_import_keeps_kein_projekt() {
+    let (_dir_a, dir_b, a, mut b) = two_devices();
+    hand_over(&a, &dir_b, "a.json");
+    b.close_project();
+
+    b.import("a.json", "merge").unwrap();
+    b.import("a.json", "replace").unwrap();
+
+    assert_eq!(b.home_view().open, None);
+}
+
 #[test]
 fn a_replace_import_leaves_only_the_projects_of_the_backup() {
     let (_dir_a, dir_b, a, mut b) = two_devices();

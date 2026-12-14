@@ -22,6 +22,11 @@ TestCase {
         return win
     }
 
+    function cleanup() {
+        Shell.homeProjects = []
+        Shell.homeOpen = undefined
+    }
+
     function openMenu(win) {
         win.globalDrawer.open()
         tryVerify(() => win.globalDrawer.opened, 2000)
@@ -64,6 +69,25 @@ TestCase {
 
         tryVerify(() => win.pageStack.currentItem?.objectName === "projectChoicePage", 2000)
         Shell.homeProjects = []
+    }
+
+    // Review of #176: a choice from the menu over another project's pages goes back to the start
+    // page, so no page of the old project writes into the new one.
+    function test_a_choice_over_other_pages_returns_to_the_start() {
+        Shell.homeProjects = [{ id: "p1", name: "Nachtfalter", days: [], takes: 0 }, { id: "p2", name: "Wartburg", days: [], takes: 0 }]
+        const win = mainWindow()
+        win.showPage("shell/AboutPage", {})
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        openMenu(win)
+        mouseClick(entry(win, "project"))
+        tryVerify(() => win.pageStack.currentItem?.objectName === "projectChoicePage", 2000)
+
+        win.pageStack.currentItem.choose("p2")
+
+        tryCompare(win.pageStack, "depth", 1, 2000)
+        compare(Shell.homeOpen, "p2")
+        Shell.homeProjects = []
+        Shell.homeOpen = undefined
     }
 
     function test_without_a_project_says_so() {

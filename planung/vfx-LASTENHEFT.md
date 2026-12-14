@@ -49,11 +49,14 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 
 - **LF-01 Muss** Hierarchie: Projekt → Drehtag → Takes und Splats. Kein Durchlauf. Mehrere Projekte
   auf dem Gerät, in der App angelegt; jedes mit eigener Feldvorlage, Objektivliste und Drehtagen.
-- **LF-04 Muss** Startseite des Moduls (die App öffnet sie direkt, solange es nur dieses Modul gibt): oben „Weiter: <Projekt> · <Drehtag>“ (zuletzt benutzt) mit
+- **LF-04 Muss** Startseite der App: oben das offene Projekt, das für alle Module gilt, mit „Wechseln“
+  (Eigentümer 14.12.2026: Projekte, „Kein Projekt“, „Neues Projekt“ und Zusammenführen auf einer eigenen
+  Seite; das zuletzt geöffnete gilt beim nächsten Start; das Seitenmenü nennt es oben); darunter
+  „Weiter: <Projekt> · <Drehtag>“ (der zuletzt benutzte Drehtag des offenen Projekts) mit
   einer Kachel je Modul, die Takes und offene Punkte des Drehtags zeigt und ihn mit einem Tipp öffnet;
   unten die Daumenleiste für denselben Drehtag (Eigentümer 09.12.2026): „Take“ öffnet die Takes, „Foto“
   und „Sprachnotiz“ beginnen gleich die Kamera oder die Sprachnotiz am neuesten Take (ohne Take öffnet sich
-  das Blatt „Neue Einstellung“; ohne Mikrofon fehlt „Sprachnotiz“); unter den Kacheln die Projekte (zuletzt benutzt zuerst) und „Neues Projekt“; ein Projekt antippen
+  das Blatt „Neue Einstellung“; ohne Mikrofon fehlt „Sprachnotiz“); in der Projektwahl die Projekte (zuletzt benutzt zuerst) und „Neues Projekt“; das offene Projekt antippen
   zeigt seine Drehtage (neuester zuerst) und „Neuer Drehtag“. Ein neues Projekt bekommt die
   Standardvorlage. Projekt umbenennen und löschen (LF-63). Später: aus einem Klappe-Projekt anlegen.
   Projekte und Drehtage haben zufällige IDs (6.3); Umbenennen ändert nur den Namen. Einen Namen, den
@@ -505,7 +508,7 @@ sie dient dem Import (LF-61).
   Neustart aus dem Papierkorb wiederherstellbar.
 - „ZIP teilen“ öffnet das Teilen-Menü; das geteilte ZIP lässt sich entpacken und hat die Struktur aus
   LF-60.
-- Zwei Projekte mit eigener Vorlage; Wechsel über die Startseite.
+- Zwei Projekte mit eigener Vorlage; Wechsel über „Wechseln“ auf der Startseite oder im Seitenmenü.
 - Zwei Geräte mit demselben Drehtag: A setzt eine Blende, B leert ein anderes Feld, A löscht einen Take,
   den B kannte; gegenseitig zusammengeführt sind beide Geräte gleich, in beiden Reihenfolgen und bei
   Wiederholung; der gelöschte Take bleibt gelöscht, bis er aus dem Papierkorb kommt.

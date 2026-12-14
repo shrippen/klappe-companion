@@ -10,8 +10,9 @@ pre-production suite, for work on location and on set. It is a shell that holds 
 first is the VFX data sheet (per shooting day the takes by their slate and the splats, each with
 the fields the project's template asks, and an export for the VFX pipeline); the second is Licht
 (is a greenscreen lit evenly, measured with the phone's camera); Sucher, Begehung
-and Drehtag follow. Everything it records flows back into the Klappe project: each device writes
-its own file into the project's `unterwegs/` folder over WebDAV and reads everyone else's
+and Drehtag follow. One project is open for every module at once, or none ("Kein Projekt"); the
+choice holds after a restart, and the start page and the side menu name it. Everything it
+records flows back into the Klappe project: each device writes its own file into the project's `unterwegs/` folder over WebDAV and reads everyone else's
 (Klappe's `FORMAT.md`, decisions E-19 to E-23 in its `planung/KONZEPT.md`); Klappe sets the
 template there too.
 
@@ -63,9 +64,7 @@ template there too.
 - QML never reads or writes a file, never calls Android and holds no rule: what is open,
   complete, pre-filled or warned about is decided in the module crate and shown as given.
 - The bridge calls `services/` only: never a module crate, `store/` or the platform.
-- The shell owns project, account, Klappe link, sync, trash, safety copy and import. One project is
-  open for every module at once, or none ("Kein Projekt"); the session keeps the choice after a
-  restart, and the start page and the side menu name it. Only its
+- The shell owns project, account, Klappe link, sync, trash, safety copy and import. Only its
   part in `services/` calls each module's part there, for the module's share; a module's part
   never calls another module's. The bridge's `Shell` calls only the shell's part in
   `services/`, and the shell's pages show what it gives. Every module works in the project the
