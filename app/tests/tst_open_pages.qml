@@ -79,14 +79,18 @@ TestCase {
         compare(opened("DayPage").start, host)
     }
 
-    function test_the_more_menu_opens_the_take_list() {
-        // The menu is made when first opened.
-        findItem(host, it => it.accessibleName === Texts.t("ui.more")).clicked()
-        const found = findItem(host, it => it.text === Texts.t("ui.take.all") && typeof it.triggered === "function")
-        verify(found, "menu item")
-        found.triggered()
+    function test_the_head_opens_the_take_list() {
+        findItem(host, it => it.objectName === "allTakes").clicked()
 
         compare(opened("TakeListPage").start, host)
+    }
+
+    // Owner, 15.12.2026: the gear holds settings only, and opens those of its module.
+    function test_the_gear_opens_the_modules_settings() {
+        Shell.homeProjects = [{ id: "p", name: "Nachtwache", days: [], takes: 0 }]
+        findItem(host, it => it.objectName === "gearButton").clicked()
+
+        compare(opened("ProjectSettingsPage").module.id, "vfx")
     }
 
     function test_a_lens_row_opens_the_lens_page() {

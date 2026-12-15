@@ -260,36 +260,11 @@ Kirigami.Page {
         })
     }
 
-    // The day's "more" menu in Kante's look (the platform drew it white on Android).
-    // Made when first opened, not with the page (NF-08).
-    Loader {
-        id: more
-
-        active: false
-
-        sourceComponent: QQC2.Menu {
-            id: menu
-
-            objectName: "moreMenu"
-            KantePopupSkin { popup: menu }
-
-            KanteMenuItem {
-                text: Texts.t("ui.take.all")
-                visible: start.tab === 0 && start.shownTake !== ""
-                onTriggered: start.Window.window.pages.open("vfx/TakeListPage", { start: start })
-            }
-            KanteMenuItem {
-                text: Texts.t("ui.day.fields")
-                onTriggered: start.openDay()
-            }
-        }
-    }
-
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
 
-        // The head: the menu, the day (a tap opens its fields), more.
+        // The head: the menu, the day (a tap opens its fields), all its takes, the settings.
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: KanteStyle.unit(48)
@@ -352,30 +327,34 @@ Kirigami.Page {
                         font: KanteStyle.labelFont()
                     }
                 }
+                // Short, so the day keeps its date on a phone.
                 CutButton {
-                    id: moreButton
+                    objectName: "allTakes"
+                    visible: start.tab === 0 && start.shownTake !== ""
+                    implicitWidth: Math.max(KanteStyle.unit(48), allLabel.implicitWidth + KanteStyle.unit(20))
+                    Layout.fillHeight: true
+                    color: KanteStyle.tint1Color
+                    accessibleName: Texts.t("ui.take.all")
+                    onClicked: start.Window.window.pages.open("vfx/TakeListPage", { start: start })
 
-                    objectName: "moreButton"
-                    visible: start.day !== null
+                    Text {
+                        id: allLabel
+
+                        anchors.centerIn: parent
+                        text: Texts.t("ui.take.list")
+                        color: KanteStyle.textColor
+                        font: KanteStyle.labelFont()
+                    }
+                }
+                CutButton {
+                    objectName: "gearButton"
                     implicitWidth: KanteStyle.unit(48)
                     Layout.fillHeight: true
                     color: "transparent"
-                    accessibleName: Texts.t("ui.more")
-                    onClicked: {
-                        more.active = true
-                        more.item.popup(moreButton, moreButton.width - more.item.width, moreButton.height)
-                    }
+                    accessibleName: Texts.t("ui.settings")
+                    onClicked: start.Window.window.pages.open("shell/ProjectSettingsPage", { section: "vfx" })
 
-                    Row {
-                        anchors.centerIn: parent
-                        spacing: KanteStyle.unit(4)
-
-                        Repeater {
-                            model: 3
-
-                            Rectangle { width: KanteStyle.unit(4); height: KanteStyle.unit(4); color: KanteStyle.textColor }
-                        }
-                    }
+                    KanteGear { anchors.centerIn: parent }
                 }
             }
         }

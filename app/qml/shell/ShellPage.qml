@@ -105,9 +105,13 @@ Kirigami.ScrollablePage {
 
     // Another page in place of this one: back from it goes where back from here does.
     function swap(name, props) {
-        const pages = page.Window.window.pages
+        const win = page.Window.window
+        const pages = win.pages
         page.close()
-        pages.open(page.folder + name, props)
+        pages.open(name.includes("/") ? name : page.folder + name, props)
+        // Kirigami's column, not laid out again yet, takes the new page for out of sight and steps to
+        // the first one: the swap closed it at once (a camera on its side over a location).
+        win.pageStack.currentIndex = win.pageStack.depth - 1
     }
 
     // Closes the page first, so that nothing reads an entity that is about to go.

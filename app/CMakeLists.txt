@@ -147,7 +147,9 @@ qt_add_qml_module(companion
         qml/licht/ListPage.qml
         qml/licht/MeasurementPage.qml
         qml/licht/PicturePage.qml
+        qml/licht/LightSettings.qml
         qml/licht/MeasurePage.qml
+        qml/licht/ModeChoice.qml
         qml/licht/stops.js
         qml/licht/ViewSheet.qml
         qml/licht/ViewTools.qml
@@ -156,6 +158,9 @@ qt_add_qml_module(companion
         qml/licht/WallLine.qml
         qml/licht/WallValues.qml
         qml/sucher/FinderPage.qml
+        qml/sucher/FinderSettings.qml
+        qml/sucher/FootChoice.qml
+        qml/sucher/FormatChoice.qml
         qml/sucher/ListPage.qml
         qml/sucher/PlacePage.qml
         qml/sucher/StillPage.qml

@@ -33,9 +33,6 @@ ShellPage {
     readonly property int keptMs: 2000
     property bool hasProject: false
     property var format: ({ name: "", width_mm: 0, height_mm: 0 })
-    property var formats: []
-    // What the line under a still can say, `[{key, name, shown}]`.
-    property var fields: []
     property var look: ({})
     // The colour chain (`Light.chain`), null while no LUT is shown.
     property var chain: null
@@ -65,8 +62,6 @@ ShellPage {
 
     function read() {
         page.hasProject = Sucher.hasProject()
-        page.formats = Data.parse(Sucher.formats()) ?? []
-        page.fields = Data.parse(Sucher.footFields()) ?? []
         page.format = Data.parse(Sucher.format()) ?? page.format
         page.look = Data.parse(Light.look()) ?? ({})
         page.chain = (page.look.lut_on ?? false) ? (Data.parse(Light.chain()) ?? null) : null
@@ -133,19 +128,6 @@ ShellPage {
 
         interval: page.keptMs * (page.answerBad ? 3 : 1)
         onTriggered: page.answer = ""
-    }
-
-    function setFormat(name) {
-        const f = page.formats.find(one => one.name === name)
-        Sucher.setFormat(f.name, f.width_mm, f.height_mm)
-        page.read()
-    }
-
-    function toggle(key) {
-        const next = page.fields.filter(f => f.shown !== (f.key === key)).map(f => f.key)
-        if (Sucher.setFootFields(JSON.stringify(next))) {
-            page.read()
-        }
     }
 
     // Opened from a location's page ("Ohne Drehort" too), its stills are the page below.
@@ -382,40 +364,18 @@ ShellPage {
         more: ({ format: { name: "ui.sucher.format", body: formatChoice }, foot: { name: "ui.sucher.foot", body: fieldChoice } })
         onLutChanged: page.read()
         canChart: false
+        // In place of the camera, which stops meanwhile; back opens it again.
+        onAllAsked: frame.whenWritten(() => page.swap("shell/ProjectSettingsPage", { section: "sucher", returnTo: { name: "sucher/FinderPage", props: { place: page.place, placeName: page.placeName } } }))
         onChanged: (key, value) => page.change(key, value)
     }
-    // The project's camera format.
     Component {
         id: formatChoice
 
-        ChoiceList {
-            wide: true
-            choices: page.formats.map(f => ({ value: f.name, text: f.name }))
-            current: page.format.name
-            onChosen: value => page.setFormat(value)
-        }
+        FormatChoice { onChanged: page.read() }
     }
-    // What the line under a still says.
     Component {
         id: fieldChoice
 
-        Flow {
-            spacing: KanteStyle.unit(6)
-
-            Repeater {
-                model: page.fields
-
-                KanteChip {
-                    required property var modelData
-
-                    objectName: "foot_" + modelData.key
-                    height: KanteStyle.unit(48)
-                    checkable: true
-                    checked: modelData.shown
-                    text: modelData.name
-                    onClicked: page.toggle(modelData.key)
-                }
-            }
-        }
+        FootChoice { onChanged: page.read() }
     }
 }

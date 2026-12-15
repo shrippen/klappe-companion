@@ -15,6 +15,7 @@ import "views.js" as Views
 //   │        ▔▔▔▔▔▔▔▔▔▔▔                   │
 //   │ [ARRI]   [RED]   [Blackmagic]        │
 //   │ [SmallHD]                            │
+//   │         Alle Einstellungen ›         │
 //   └──────────────────────────────────────┘
 Item {
     id: root
@@ -33,6 +34,8 @@ Item {
     // The LUT shown changed: the page reads the look again.
     signal lutChanged()
     signal modeAsked(bool greenscreen)
+    // The settings page with all of it.
+    signal allAsked()
 
     readonly property var names: ({ mode: "ui.light.mode", false_color: "ui.light.view.color", picture: "ui.light.frame.title", lut: "ui.light.tool.lut" })
 
@@ -47,29 +50,11 @@ Item {
     Component {
         id: modes
 
-        GridLayout {
-            columns: width < KanteStyle.unit(420) ? 1 : 2
-            columnSpacing: KanteStyle.unit(8)
-            rowSpacing: KanteStyle.unit(8)
-
-            Repeater {
-                model: ["monitor", "greenscreen"]
-
-                KanteOptionTile {
-                    required property string modelData
-                    readonly property bool green: modelData === "greenscreen"
-
-                    objectName: "mode_" + modelData
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    checked: green === (root.look.greenscreen ?? false)
-                    text: Texts.t("ui.light.mode." + modelData)
-                    hint: Texts.t("ui.light.mode_hint." + modelData)
-                    onClicked: {
-                        dialog.item.close()
-                        root.modeAsked(green)
-                    }
-                }
+        ModeChoice {
+            greenscreen: root.look.greenscreen ?? false
+            onChosen: green => {
+                dialog.item.close()
+                root.modeAsked(green)
             }
         }
     }
@@ -166,8 +151,8 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     // As high as the highest tab: the sheet stays still from tab to tab.
-                    implicitHeight: Math.max(content.implicitHeight, root.sections.length === 1 ? 0 : KanteStyle.unit(width < KanteStyle.unit(420) ? 300 : 132))
-                    contentHeight: content.implicitHeight
+                    implicitHeight: Math.max(contentHeight, root.sections.length === 1 ? 0 : KanteStyle.unit(width < KanteStyle.unit(420) ? 300 : 132))
+                    contentHeight: all.y + all.height
                     clip: true
 
                     Loader {
@@ -176,6 +161,20 @@ Item {
                         width: scroll.width
                         sourceComponent: ({ mode: modes, false_color: colors, picture: frames, lut: luts })[root.sections[sheet.section]]
                             ?? root.more[root.sections[sheet.section]].body
+                    }
+                    KanteButton {
+                        id: all
+
+                        objectName: "allSettings"
+                        y: Math.max(content.implicitHeight + KanteStyle.unit(8), scroll.height - height)
+                        width: scroll.width
+                        height: KanteStyle.unit(48)
+                        emphasis: KanteButton.Emphasis.Quiet
+                        text: Texts.t("ui.camera.all_settings") + " ›"
+                        onClicked: {
+                            sheet.close()
+                            root.allAsked()
+                        }
                     }
                 }
             }

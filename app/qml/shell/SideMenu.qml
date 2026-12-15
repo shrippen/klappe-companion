@@ -139,7 +139,7 @@ Kirigami.OverlayDrawer {
             Item { Layout.fillHeight: true }
             Entry {
                 objectName: "menu-settings"
-                text: Texts.t("ui.settings")
+                text: Texts.t("ui.settings.app")
                 onClicked: menu.settingsChosen()
             }
             Entry {
