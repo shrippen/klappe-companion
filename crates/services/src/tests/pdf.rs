@@ -88,3 +88,40 @@ fn a_hidden_field_is_empty_like_in_take_yaml() {
 
     assert_eq!(takes.rows[0][column.unwrap()], "");
 }
+
+/// The cell of a take's field in the takes' table.
+fn cell(session: &Session, day: Uuid, head: &str) -> String {
+    let tables = session.day_tables(day).unwrap();
+    let column = tables[0].head.iter().position(|h| h == head).unwrap();
+
+    tables[0].rows[0][column].clone()
+}
+
+#[test]
+fn infinity_is_a_word_in_the_pdf() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, take) = with_take(&dir);
+    set(&mut session, "take", take, "focus_start", json!("inf"));
+    set(&mut session, "take", take, "focus_end", json!(3));
+    let start = session.text("ui.focus.infinite").to_string();
+
+    let from = cell(&session, day, "Fokus Start");
+    let to = cell(&session, day, "Fokus Ende");
+
+    assert_eq!(from, start);
+    assert!(!from.contains('∞'));
+    assert!(to.contains('3'), "{to}");
+    assert!(!to.contains(&start), "{to}");
+}
+
+#[test]
+fn infinity_as_the_second_half_is_a_word_too() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, day, take) = with_take(&dir);
+    set(&mut session, "take", take, "focus_start", json!(2.4));
+    set(&mut session, "take", take, "focus_end", json!("inf"));
+
+    let to = cell(&session, day, "Fokus Ende");
+
+    assert_eq!(to, session.text("ui.focus.infinite"));
+}
