@@ -471,6 +471,7 @@ ui.date.day_month: "%1.%2."
 # Licht: Greenscreen ausleuchten. `ui.light.said.*` nennt die Sitzung, nicht eine Seite.
 ui.light.title: "Licht"
 ui.light.measure: "Wand messen"
+ui.light.finder: "Sucher"
 ui.light.setup: "Setup"
 ui.light.next: "Nächstes Setup"
 ui.light.next_ask: "Graukarte, Abstand und Haken beginnen leer. Was du festgehalten hast, bleibt."

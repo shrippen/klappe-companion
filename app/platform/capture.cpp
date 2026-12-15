@@ -3,6 +3,7 @@
 #include "paths.h"
 #include "permission.h"
 
+#include <algorithm>
 #include <QAudioInput>
 #include <QCamera>
 #include <QCoreApplication>
@@ -174,6 +175,30 @@ void Capture::setVideoSink(QVideoSink *sink)
     }
 }
 
+double Capture::zoom() const
+{
+    return m_camera ? m_camera->zoomFactor() : 1;
+}
+
+double Capture::zoomMin() const
+{
+    return m_camera ? m_camera->minimumZoomFactor() : 1;
+}
+
+double Capture::zoomMax() const
+{
+    return m_camera ? m_camera->maximumZoomFactor() : 1;
+}
+
+void Capture::setZoom(double zoom)
+{
+    m_zoom = zoom;
+    if (m_camera) {
+        m_camera->setZoomFactor(std::clamp(zoom, zoomMin(), std::max(zoomMin(), zoomMax())));
+    }
+    Q_EMIT zoomChanged();
+}
+
 QString Capture::newFile(const char *stem, const char *ext)
 {
     QDir().mkpath(outboxFolder());
@@ -218,6 +243,17 @@ int Capture::voiceMaxSeconds() const
 
 void Capture::openCamera(const QString &owner)
 {
+    open(owner, Position::Ask);
+}
+
+void Capture::openFinder()
+{
+    open(QString(), Position::Skip);
+}
+
+void Capture::open(const QString &owner, Position position)
+{
+    setZoom(1);
     m_error.clear();
     m_photoOwner = owner;
     m_wanted = true;
@@ -226,7 +262,7 @@ void Capture::openCamera(const QString &owner)
 
     // Back and open again while asking: only the newest request's answer counts.
     const int asked = ++m_cameraAsks;
-    ask(this, QCameraPermission{}, [this, asked](bool granted) {
+    ask(this, QCameraPermission{}, [this, asked, position](bool granted) {
         // Back before the answer came (the request may be asked again for a while): no camera.
         if (!m_wanted || asked != m_cameraAsks) {
             return;
@@ -240,7 +276,7 @@ void Capture::openCamera(const QString &owner)
         // The position is for the EXIF only: its refusal is no failure. Asked after the camera,
         // one request at a time, and once a run: each request takes the app to the back for a
         // moment, even one Android refuses by itself, and Qt restarts the camera then.
-        if (std::exchange(m_whereAsked, true)) {
+        if (position == Position::Skip || std::exchange(m_whereAsked, true)) {
             return;
         }
         QLocationPermission where;
@@ -260,8 +296,14 @@ void Capture::startCamera()
 
         connect(m_camera.get(), &QCamera::errorOccurred, this,
                 [this] { cameraFailed(kKeyCameraFailed); });
+        // The range is known once the camera runs: the zoom asked for is set then.
+        connect(m_camera.get(), &QCamera::zoomFactorChanged, this, &Capture::zoomChanged);
+        connect(m_camera.get(), &QCamera::maximumZoomFactorChanged, this, [this] { setZoom(m_zoom); });
         connect(m_camera.get(), &QCamera::activeChanged, this, [this] {
             m_ready = m_camera->isActive();
+            if (m_ready) {
+                setZoom(m_zoom);
+            }
             Q_EMIT cameraReadyChanged();
             // Closed while the app was away: Qt starts the camera again as it comes back.
             if (m_ready && !m_wanted) {

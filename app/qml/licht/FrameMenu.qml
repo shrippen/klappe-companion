@@ -10,6 +10,8 @@ KantePopover {
     id: menu
 
     property real ratio: 0
+    // "Farbtafel einsenden" is offered (the meter's camera takes the chart; the viewfinder's not).
+    property bool canChart: true
 
     // A frame was chosen, width to height.
     signal chosen(real ratio)
@@ -96,6 +98,7 @@ KantePopover {
         // A chart photo teaches the app this phone's colours (owner, 14.12.2026).
         KanteButton {
             objectName: "sendChart"
+            visible: menu.canChart
             Layout.fillWidth: true
             Layout.preferredHeight: KanteStyle.unit(48)
             text: Texts.t("ui.light.chart_send")

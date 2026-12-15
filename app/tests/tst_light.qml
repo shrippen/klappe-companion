@@ -43,6 +43,11 @@ TestCase {
         Light.lutsValue = []
         Light.chainValue = null
         FixedCamera.traces = ({})
+        Capture.calls = []
+        Capture.canCapture = true
+        Capture.zoom = 1
+        Capture.zoomMin = 1
+        Capture.zoomMax = 1
         Light.looks = 0
         win = null
         const comp = Qt.createComponent("../qml/Main.qml")
@@ -495,5 +500,57 @@ TestCase {
         compare(Platform.shared.join(), "wall-1.jpg")
         verify(opened.startsWith(page.chartForm), opened)
         verify(opened.endsWith("&model=Test%20Phone"), opened)
+    }
+
+    function openFinder() {
+        openHome()
+        win.pageStack.currentItem.find()
+        tryCompare(win.pageStack.currentItem, "objectName", "viewfinderPage", 2000)
+        waitForRendering(win.contentItem)
+    }
+
+    // The viewfinder takes the photo's camera, turns with the phone and lets both go as it is left.
+    function test_the_finder_opens_the_camera_and_turns() {
+        openFinder()
+        compare(Capture.calls[Capture.calls.length - 1], "openFinder")
+        compare(Platform.turning, Platform.Turning.Free)
+        win.pageStack.pop()
+        tryCompare(Platform, "turning", Platform.Turning.Upright, 2000)
+        tryVerify(() => Capture.calls.includes("closeCamera"), 2000)
+    }
+
+    function test_no_finder_without_a_camera() {
+        Capture.canCapture = false
+        openHome()
+        compare(findChild(win.pageStack.currentItem, "lightBar").startAction, null)
+    }
+
+    // The steps the camera reaches, and a tap zooms there.
+    function test_the_finder_zooms_by_steps() {
+        Capture.zoomMin = 0.5
+        Capture.zoomMax = 4
+        openFinder()
+        verify(find("zoom_0.5"))
+        verify(find("zoom_3"))
+        verify(!find("zoom_5"))
+        find("zoom_2").clicked()
+        compare(Capture.zoom, 2)
+        compare(find("finderZoom").text, "2×")
+        verify(find("zoom_2").checked)
+    }
+
+    // Frame and LUT as the meter has them; the chart is the meter's.
+    function test_the_finder_shows_frame_and_lut() {
+        Light.lutsValue = [{ id: "a", name: "Show", input: "logc3" }]
+        Light.lookValue = Object.assign(Light.lookValue, { lut: "a", lut_on: true })
+        openFinder()
+        compare(find("finderFrame").ratio, 2.39)
+        find("lutSwitch").clicked()
+        compare(Light.lookValue.lut_on, false)
+        find("frameSwitch").clicked()
+        compare(find("finderFrame").ratio, 0)
+        find("viewMenu").clicked()
+        tryVerify(() => findChild(win, "sendChart") !== null, 2000)
+        verify(!findChild(win, "sendChart").visible)
     }
 }

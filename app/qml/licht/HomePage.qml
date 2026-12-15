@@ -8,7 +8,7 @@ import "../shell"
 import "../shell/data.js" as Data
 
 // The light module's first page: the greenscreen being set up (distance, grey card, checks) and
-// the measurements kept. "Wand messen" in the thumb bar opens the meter.
+// the measurements kept. "Wand messen" in the thumb bar opens the meter, "Sucher" the viewfinder.
 ShellPage {
     id: page
 
@@ -36,13 +36,28 @@ ShellPage {
         page.push("MeasurePage", {})
     }
 
+    // The same for the viewfinder's camera.
+    function find() {
+        distance.save()
+        Capture.openFinder()
+        page.push("ViewfinderPage", {})
+    }
+
     footer: KanteThumbBar {
         objectName: "lightBar"
+        startAction: Capture.canCapture ? finder : null
         mainAction: QQC2.Action {
             text: Texts.t("ui.light.measure")
             enabled: FixedCamera.available
             onTriggered: page.measure()
         }
+    }
+
+    QQC2.Action {
+        id: finder
+
+        text: Texts.t("ui.light.finder")
+        onTriggered: page.find()
     }
 
     ConfirmDialog {

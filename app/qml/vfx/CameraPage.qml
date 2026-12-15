@@ -47,6 +47,10 @@ ShellPage {
         page.busy = false
         page.request = -1
         page.file = ""
+        // The viewfinder (`licht/ViewfinderPage`) may have had the camera's picture.
+        if (preview.item) {
+            Capture.videoSink = preview.item.videoSink
+        }
     }
     // The system's back as the page's own: else Kirigami hides the page at once and shows nothing
     // until the one below has come.

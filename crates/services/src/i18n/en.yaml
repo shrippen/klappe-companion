@@ -471,6 +471,7 @@ ui.date.day_month: "%2-%1"
 # Light: lighting a greenscreen. `ui.light.said.*` is named by the session, not by a page.
 ui.light.title: "Light"
 ui.light.measure: "Measure the wall"
+ui.light.finder: "Viewfinder"
 ui.light.setup: "Setup"
 ui.light.next: "Next setup"
 ui.light.next_ask: "Grey card, distance and ticks start empty. What you kept stays."

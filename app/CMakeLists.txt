@@ -119,6 +119,7 @@ qt_add_qml_module(companion
         qml/licht/HomePage.qml
         qml/licht/MeasurementPage.qml
         qml/licht/MeasurePage.qml
+        qml/licht/ViewfinderPage.qml
         qml/licht/MeasurePanel.qml
         qml/licht/stops.js
         qml/licht/ViewTools.qml

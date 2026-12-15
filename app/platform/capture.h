@@ -41,6 +41,9 @@ class Capture : public QObject
     Q_PROPERTY(bool cameraReady READ cameraReady NOTIFY cameraReadyChanged)
     Q_PROPERTY(QVideoSink *videoSink READ videoSink WRITE setVideoSink)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
+    Q_PROPERTY(double zoom READ zoom NOTIFY zoomChanged)
+    Q_PROPERTY(double zoomMin READ zoomMin NOTIFY zoomChanged)
+    Q_PROPERTY(double zoomMax READ zoomMax NOTIFY zoomChanged)
 
 public:
     explicit Capture(QObject *parent = nullptr);
@@ -63,6 +66,14 @@ public:
     QString error() const;
 
     QVideoSink *videoSink() const;
+
+    // The zoom of the running camera (1: the main lens as it is) and what it allows; on a phone
+    // with several back lenses Android picks the lens for the zoom. 1 until the camera runs.
+    double zoom() const;
+    double zoomMin() const;
+    double zoomMax() const;
+    // Kept for this opening of the camera; openCamera() starts again at 1.
+    Q_INVOKABLE void setZoom(double zoom);
     void setVideoSink(QVideoSink *sink);
 
     // Asks for the camera (and the position, for the EXIF), then starts the preview. Called by
@@ -70,6 +81,8 @@ public:
     // is refused when an accessibility service is on (Qt's deadlock guard).
     // `owner` (opaque, a take or splat) comes back with the photo.
     Q_INVOKABLE void openCamera(const QString &owner);
+    // The same for the viewfinder: no photo, so no position is asked.
+    Q_INVOKABLE void openFinder();
     Q_INVOKABLE void closeCamera();
 
     // Takes the photo into the outbox, for the owner given to openCamera() now; answers with
@@ -96,8 +109,13 @@ Q_SIGNALS:
     void secondsChanged();
     void cameraReadyChanged();
     void errorChanged();
+    void zoomChanged();
 
 private:
+    // Whether the position is asked for the photo's EXIF.
+    enum class Position { Ask, Skip };
+
+    void open(const QString &owner, Position position);
     void ensureSession();
     void cameraFailed(const char *key);
     void startCamera();
@@ -135,4 +153,5 @@ private:
     int m_seconds = 0;
     int m_count = 0;
     bool m_ready = false;
+    double m_zoom = 1;
 };
