@@ -96,7 +96,8 @@ QtObject {
         const text = JSON.parse(json)
         const share = n => Number(n.replace(",", ".")) / 100
         const bands = text.bands.map(b => Object.assign({ low: share(b.from), high: share(b.to) }, b)).sort((a, b) => a.low - b.low)
-        if (bands.some(b => !(b.low < b.high))) {
+        // As the session: none empty, none over another.
+        if (bands.some((b, i) => !(b.low < b.high) || i > 0 && bands[i - 1].high > b.low)) {
             return false
         }
         light.ownTemplates = Object.assign({}, light.ownTemplates, { [id]: { name: text.name, bands: bands } })
