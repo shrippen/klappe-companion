@@ -84,8 +84,7 @@ pub struct Measurement {
     pub key: Option<f64>,
     pub distance_cm: Option<u32>,
     pub checks: Vec<String>,
-    /// The list as it was then; empty: the standard one.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /// The whole list as it was then, the standard one too: that may change later.
     pub check_list: Vec<Check>,
     pub columns: usize,
     /// Per cell the stops from the middle, to a hundredth as the measuring page shows them; null:
@@ -224,11 +223,6 @@ impl Book {
         wall: &Wall,
         picture: Option<String>,
     ) {
-        let check_list = if self.has_own_checks(project) {
-            self.checks(project)
-        } else {
-            Vec::new()
-        };
         self.measurements.push(Measurement {
             id,
             name: name.to_string(),
@@ -240,7 +234,7 @@ impl Book {
             key: self.setup.card.map(|c| c.key(wall)),
             distance_cm: self.setup.distance_cm,
             checks: self.setup.checks.clone(),
-            check_list,
+            check_list: self.checks(project),
             columns: wall.columns,
             stops: wall.stops.iter().map(|s| s.map(hundredth)).collect(),
             unsure: wall.unsure,

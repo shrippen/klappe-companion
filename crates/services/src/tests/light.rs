@@ -20,7 +20,7 @@ fn frame(exposure: f64, paint: impl Fn(usize, usize) -> [f64; 3]) -> String {
     json!({ "columns": 32, "exposure": exposure, "cells": cells }).to_string()
 }
 
-fn even_wall() -> String {
+pub(super) fn even_wall() -> String {
     frame(2000.0, |_, _| green(60.0))
 }
 

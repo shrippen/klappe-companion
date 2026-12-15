@@ -194,7 +194,7 @@ fn a_project_changes_its_checks() {
     // A wall kept names them as they were.
     book.keep(project, Uuid::from_u128(2), "Setup 2", at(20), &lit(), None);
     book.reset_checks(project);
-    assert!(book.measurements[0].check_list.is_empty());
+    assert_eq!(book.measurements[0].check_list, standard_checks());
     assert_eq!(book.measurements[1].check_list.len(), 7);
     assert_eq!(book.checks(project), standard_checks());
 }

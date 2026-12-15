@@ -187,15 +187,6 @@ pub(crate) fn named_keys() -> Vec<String> {
         .collect()
 }
 
-/// The checks as they were when the wall was kept.
-fn kept_list(wall: &Measurement) -> Vec<Check> {
-    if wall.check_list.is_empty() {
-        return licht::standard_checks();
-    }
-
-    wall.check_list.clone()
-}
-
 fn tier(good: bool) -> Tier {
     if good {
         Tier::Good
@@ -444,7 +435,7 @@ impl Session {
                 .map(|cm| self.wall_distance(cm))
                 .unwrap_or_default(),
             distance_tier: tier(!m.distance_cm.is_some_and(licht::too_near)),
-            checks: self.check_views(kept_list(m), &m.checks),
+            checks: self.check_views(m.check_list.clone(), &m.checks),
             picture: picture.map(|p| p.to_string_lossy().into_owned()),
         })
     }
