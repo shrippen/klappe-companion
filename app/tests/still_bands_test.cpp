@@ -60,6 +60,17 @@ void testTextShows()
     check(ink, "the line is written in the band");
 }
 
+// A grab of the screen carries its pixel ratio (2.75 on a Pixel 4): the bands are measured in
+// the picture's pixels all the same, so the bottom one stays inside it.
+void testScreenRatio()
+{
+    QImage picture = plain();
+    picture.setDevicePixelRatio(2.75);
+    const QImage still = StillBands::draw(picture, "50 mm", "Rittersaal", kLook);
+    check(darker(still.pixelColor(399, 297)), "a band at the bottom of a grab");
+    check(still.pixelColor(399, 40) == kPicture, "the top band as high as without the ratio");
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -70,6 +81,7 @@ int main(int argc, char **argv)
     testBoth();
     testOnlyTop();
     testTextShows();
+    testScreenRatio();
 
     return failures == 0 ? 0 : 1;
 }

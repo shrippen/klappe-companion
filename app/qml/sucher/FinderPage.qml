@@ -94,13 +94,14 @@ ShellPage {
         }
     }
 
-    // The frame's inside as a share of the picture: what the still keeps.
+    // What the still keeps, as a share of `view`: the frame's inside, or the whole picture.
     function crop() {
-        if (page.frameRatio <= 0 || picture.width <= 0 || picture.height <= 0) {
+        if (view.width <= 0 || view.height <= 0) {
             return Qt.rect(0, 0, 1, 1)
         }
-        const f = guide.frame
-        return Qt.rect(f.x / picture.width, f.y / picture.height, f.width / picture.width, f.height / picture.height)
+        const f = page.frameRatio > 0 ? guide.frame : Qt.rect(0, 0, picture.width, picture.height)
+        return Qt.rect((picture.x + f.x) / view.width, (picture.y + f.y) / view.height,
+                       f.width / view.width, f.height / view.height)
     }
 
     // The picture as seen (LUT included, frame lines not), cut to the frame, with its bands.
@@ -109,7 +110,7 @@ ShellPage {
         const focal = Finder.focal
         const bands = Data.parse(Sucher.bands(focal, page.frameRatio, page.frameRatio > 0 ? 1 : 0,
                                               page.lutName, page.place, NaN, NaN)) ?? ({ top: "", bottom: "" })
-        const done = picture.grabToImage(result => {
+        const done = view.grabToImage(result => {
             const file = Finder.keep(result.image, page.crop(), bands.top, bands.bottom, {
                 family: KanteStyle.defaultFont.family,
                 ink: KanteStyle.stageTextColor,
@@ -131,57 +132,64 @@ ShellPage {
         implicitHeight: page.Window.height
         color: KanteStyle.stageColor
 
-        // Qt Multimedia's VideoOutput hangs in the offscreen tests: the test double has no preview.
-        Loader {
-            id: preview
-
-            objectName: "finderPreview"
-            anchors.fill: parent
-            visible: Finder.ready
-            active: Finder.hasPreview
-
-            sourceComponent: VideoOutput {
-                fillMode: VideoOutput.PreserveAspectFit
-            }
-        }
-        // Where the picture is, as seen: the LUT lies on it. What the shutter keeps.
+        // The preview and the LUT on it, nothing over them: what the shutter grabs.
         Item {
-            id: picture
+            id: view
 
-            readonly property rect at: preview.item?.contentRect ?? Qt.rect(0, 0, parent.width, parent.height)
+            anchors.fill: parent
 
-            x: at.x
-            y: at.y
-            width: at.width
-            height: at.height
-
-            // With a LUT the picture is drawn through it: the preview hides, its copy goes in.
-            ShaderEffectSource {
-                id: live
-
-                anchors.fill: parent
-                visible: lut.active
-                sourceItem: lut.active ? preview.item : null
-                sourceRect: picture.at
-                live: true
-                hideSource: true
-            }
+            // Qt Multimedia's VideoOutput hangs in the offscreen tests: the test double has no preview.
             Loader {
-                id: lut
+                id: preview
 
+                objectName: "finderPreview"
                 anchors.fill: parent
-                active: page.chain !== null && preview.item !== null
+                visible: Finder.ready
+                active: Finder.hasPreview
 
-                sourceComponent: KanteLutLayer {
-                    objectName: "finderLut"
-                    source: live
-                    decode: "srgb"
-                    matrix: page.chain.matrix
-                    encode: page.chain.encode
-                    lutSource: "file://" + page.chain.strip
-                    lutSize: page.chain.size
+                sourceComponent: VideoOutput {
+                    fillMode: VideoOutput.PreserveAspectFit
                 }
             }
+            // Where the picture is, as seen: the LUT lies on it. What the shutter keeps.
+            Item {
+                id: picture
+
+                readonly property rect at: preview.item?.contentRect ?? Qt.rect(0, 0, parent.width, parent.height)
+
+                x: at.x
+                y: at.y
+                width: at.width
+                height: at.height
+
+                // With a LUT the picture is drawn through it: the preview hides, its copy goes in.
+                ShaderEffectSource {
+                    id: live
+
+                    anchors.fill: parent
+                    visible: lut.active
+                    sourceItem: lut.active ? preview.item : null
+                    sourceRect: picture.at
+                    live: true
+                    hideSource: true
+                }
+                Loader {
+                    id: lut
+
+                    anchors.fill: parent
+                    active: page.chain !== null && preview.item !== null
+
+                    sourceComponent: KanteLutLayer {
+                        objectName: "finderLut"
+                        source: live
+                        decode: "srgb"
+                        matrix: page.chain.matrix
+                        encode: page.chain.encode
+                        lutSource: "file://" + page.chain.strip
+                        lutSize: page.chain.size
+                    }
+                }
+        }
         }
         // Over the picture, not in it: the still keeps the frame's inside without its lines.
         KanteFrameGuide {
