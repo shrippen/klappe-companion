@@ -152,6 +152,7 @@ TestCase {
         const sheet = openSheet(3)
         const chip = name => findChild(sheet.contentItem, name)
         tryVerify(() => chip("foot_place") !== null, 2000)
+        verify(chip("foot_place").height >= KanteStyle.unit(48), "high enough for a finger")
         chip("foot_place").clicked()
         compare(Sucher.calls.join(), 'fields:["format","place"]')
         tryVerify(() => chip("foot_format") !== null, 2000)
@@ -164,6 +165,24 @@ TestCase {
         verify(Finder.calls.includes("open"))
         compare(find("finderSaid").text, "Burghof")
         compare(Finder.format.width, 24.89)
+    }
+
+    // "ARRI Alexa Mini LF Open Gate" was cut on the Pixel 4, on its side and upright (15.12.2026).
+    function test_the_camera_formats_are_whole() {
+        Sucher.formatsValue = [{ name: "Super 35", width_mm: 24.89, height_mm: 18.66 }, { name: "ARRI Alexa Mini LF Open Gate", width_mm: 36.7, height_mm: 25.54 }]
+        for (const size of [[829, 338], [392, 774]]) {
+            win.width = size[0]
+            win.height = size[1]
+            openCamera()
+            const sheet = openSheet(2)
+            const choice = () => findChild(sheet.contentItem, "choice_ARRI Alexa Mini LF Open Gate")
+            tryVerify(() => choice() !== null, 2000)
+            tryVerify(() => choice().width >= choice().implicitWidth, 2000, size + ": " + choice().width + " of " + choice().implicitWidth)
+            sheet.close()
+            find("backButton").clicked()
+            tryCompare(win.pageStack, "depth", 1, 2000)
+            wait(700)
+        }
     }
 
     // Owner, 15.12.2026: the focal length is set on Licht's wheel.

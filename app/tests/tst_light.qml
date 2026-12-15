@@ -87,6 +87,8 @@ LightCase {
         const card = findChild(win, "stillCard")
         verify(card, "the card is made")
         compare(findChild(card, "stillTitle").text, "84 %")
+        // "in ±⅓ Blende": the mono font has no third, the Pixel 4 drew a box in the kept picture.
+        compare(findChild(card, "stillSub").font.family, KanteStyle.defaultFont.family)
         verify(findChild(card, "keptPlain").visible)
         verify(findChild(findChild(card, "keptSeen"), "wallColor").visible)
         Light.measureJson = measured([])

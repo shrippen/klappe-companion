@@ -72,7 +72,10 @@ Rectangle {
         minimumPointSize: KanteStyle.defaultFont.pointSize * 0.6
         elide: Text.ElideRight
         color: KanteStyle.stageTextColor
-        font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
+        // Not the mono font: it lacks the third of "±⅓ Blende".
+        font.family: KanteStyle.defaultFont.family
+        font.pointSize: KanteStyle.defaultFont.pointSize
+        font.bold: true
     }
     component Aside: Word {
         color: Qt.alpha(KanteStyle.stageTextColor, 0.7)

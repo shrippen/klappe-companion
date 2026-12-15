@@ -362,6 +362,7 @@ ShellPage {
         id: formatChoice
 
         ChoiceList {
+            wide: true
             choices: page.formats.map(f => ({ value: f.name, text: f.name }))
             current: page.format.name
             onChosen: value => page.setFormat(value)
@@ -381,6 +382,7 @@ ShellPage {
                     required property var modelData
 
                     objectName: "foot_" + modelData.key
+                    height: KanteStyle.unit(48)
                     checkable: true
                     checked: modelData.shown
                     text: modelData.name
