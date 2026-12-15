@@ -39,6 +39,8 @@ ShellPage {
     readonly property int step: Finder.wanted > 0 ? Lenses.nearest(page.lenses.set, Finder.wanted) : 0
     // The phone's lens is being matched with a film camera's.
     property bool tuning: false
+    // The match as last read: `scale` is the one being made while `tuning`.
+    property real keptScale: 1
     property real scale: 1
     // The exposure by hand: thirds of a stop from the camera's own choice, whether that stands
     // still, and whether the wheel sets it now. They hold until the app is closed.
@@ -85,14 +87,20 @@ ShellPage {
 
     // Turned, by wheel or fingers: as the project's lens can stand.
     function turn(mm) {
+        page.begun = true
         Finder.setFocal(Lenses.held(page.lenses, mm))
     }
-    // The camera began at its own focal length, or the project has other lenses now.
+    // False until the first picture, which tells what the phone reaches, or a choice by hand.
+    property bool begun: false
+
+    // The camera began at its own focal length: one near it that the phone can show whole. Later
+    // only where the project has other lenses now.
     function holdLens() {
-        if (Finder.wanted <= 0) {
+        if (Finder.wanted <= 0 || !page.begun && !Finder.ready) {
             return
         }
-        const mm = Lenses.held(page.lenses, Finder.wanted)
+        const mm = page.begun ? Lenses.held(page.lenses, Finder.wanted) : Lenses.first(page.lenses, Finder.wanted, Finder.widest)
+        page.begun = true
         if (mm !== Finder.wanted) {
             Finder.setFocal(mm)
         }
@@ -102,7 +110,7 @@ ShellPage {
         Finder.setExposure(page.thirds / 3, page.held ? Finder.Held : Finder.Automatic)
     }
     function tune(scale) {
-        page.scale = Math.max(0.6, Math.min(1.6, scale))
+        page.scale = Math.max(Lenses.SCALE_MIN, Math.min(Lenses.SCALE_MAX, scale))
         Finder.setScale(page.scale)
     }
     // Kept for this phone, or back to what was.
@@ -125,7 +133,12 @@ ShellPage {
         page.chain = lut && look.lut_on ? Data.parse(Light.chainOf(lut.id)) : null
         page.lutName = page.chain ? lut.name : ""
         page.lenses = Data.parse(Sucher.lenses()) ?? page.lenses
-        page.scale = Sucher.scale()
+        // A match that is running goes on, unless the one kept was put back meanwhile.
+        const kept = Sucher.scale()
+        if (!page.tuning || kept !== page.keptScale) {
+            page.scale = kept
+        }
+        page.keptScale = kept
         Finder.setFormat(page.format.width_mm, page.format.height_mm)
         Finder.setFrame(page.frameRatio)
         Finder.setScale(page.scale)

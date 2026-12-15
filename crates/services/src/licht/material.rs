@@ -47,7 +47,8 @@ impl Session {
     }
 
     /// The open project gets the material of `from` as entries of its own, the LUTs with their
-    /// files; answers the new ids by the old ones. A LUT whose file is not here stays out.
+    /// files; answers the new ids by the old ones. A LUT whose file is not here stays out; its
+    /// strip is made when it is first shown, so it may be missing.
     pub(super) fn copy_material(&mut self, from: Uuid) -> BTreeMap<Uuid, Uuid> {
         let mut ids = BTreeMap::new();
         let Ok(source) = self.project_file::<Material>(from) else {
@@ -55,10 +56,8 @@ impl Session {
         };
         for lut in source.living::<LutSpec>() {
             let id = Uuid::new_v4();
-            let copied = [CUBE_EXT, STRIP_EXT]
-                .iter()
-                .all(|ext| self.copy_media(lut.id, id, ext));
-            if copied {
+            if self.copy_media(lut.id, id, CUBE_EXT) {
+                self.copy_media(lut.id, id, STRIP_EXT);
                 ids.insert(lut.id, id);
             }
         }

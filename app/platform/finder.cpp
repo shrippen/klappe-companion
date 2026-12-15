@@ -60,6 +60,11 @@ double Finder::share() const
     return m_share;
 }
 
+double Finder::widest() const
+{
+    return LensChoice::widest(m_cameras, filmed());
+}
+
 int Finder::reach() const
 {
     return m_reach;
@@ -168,6 +173,7 @@ void Finder::setFocal(double mm)
         return;
     }
     m_wanted = mm;
+    m_chosen = true;
     aim();
 }
 
@@ -287,19 +293,23 @@ void Finder::aim()
 // The picture turned as the screen stands, so it is upright however the phone is held.
 void Finder::show(QVideoFrame frame)
 {
+    frame.setRotation(QtVideo::Rotation(uprightTurn(int(frame.rotation()))));
+    const int run = m_run;
+    learn(frame);
+    if (run != m_run) {
+        return;     // its shape chose another camera: this picture is the old one's
+    }
     if (m_pictures < kMetered && ++m_pictures == kMetered) {
         expose();
     }
+    // After `learn`: who waits for the first picture asks how far the phone reaches.
     if (!m_ready) {
         m_ready = true;
         Q_EMIT readyChanged();
     }
-    if (!m_sink) {
-        return;
+    if (m_sink) {
+        m_sink->setVideoFrame(frame);
     }
-    frame.setRotation(QtVideo::Rotation(uprightTurn(int(frame.rotation()))));
-    learn(frame);
-    m_sink->setVideoFrame(frame);
 }
 
 // How the picture stands and its shape decide what the frame lines hold.
@@ -318,6 +328,9 @@ void Finder::learn(const QVideoFrame &frame)
     }
     m_held = held;
     m_pictureRatio = ratio;
+    if (!m_chosen && !m_cameras.empty()) {
+        m_wanted = LensChoice::focalAt(m_cameras.front(), filmed(), 1);
+    }
     aim();
 }
 
