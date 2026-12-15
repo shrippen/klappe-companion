@@ -117,6 +117,45 @@ fn a_newer_own_file_is_named_and_not_written_over() {
     assert!(upload.unwrap().material().is_none());
 }
 
+// CodeRabbit, #202: the sheet went up, the frame did not, and the status said all was synced.
+#[test]
+fn material_left_out_still_waits() {
+    let dir = TempDir::new().unwrap();
+    let mut session = with_account(&dir);
+    session.light_add_frame("2", "1").unwrap();
+    let server = Memory::default();
+    let newer = Fetched {
+        path: device_file(session.device()),
+        bytes: b"schema: 2\n".to_vec(),
+    };
+
+    let outcome = sync(&mut session, vec![newer], &server);
+    session.sync_done(&outcome);
+    assert!(session.sync_status().unwrap().waiting);
+
+    let outcome = sync(&mut session, vec![], &server);
+    session.sync_done(&outcome);
+    assert!(!session.sync_status().unwrap().waiting);
+}
+
+// A document that cannot be read is no reason to call the sync done.
+#[test]
+fn material_that_cannot_be_read_is_named() {
+    let dir = TempDir::new().unwrap();
+    let mut session = with_account(&dir);
+    let job = job(&session);
+    let doc = dir
+        .path()
+        .join(format!("data/material-{}.yaml", job.link().project));
+    std::fs::write(&doc, "luts: [").unwrap();
+
+    let fetched = fetch(&job, example(), vec![]);
+    let (report, upload) = session.take_sync(fetched).unwrap();
+
+    assert_eq!(report.refused.len(), 1, "{:?}", report.refused);
+    assert!(upload.unwrap().material().is_none());
+}
+
 // The project of another phone may be the older one: the material follows it.
 #[test]
 fn material_stays_when_the_project_joins_an_older_one() {

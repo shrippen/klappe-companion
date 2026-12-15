@@ -57,8 +57,9 @@ impl FalseColor {
         let middle = (from + to) / 2.0;
         let mut more = self.clone();
         more.bands.push(Band {
-            from: middle - half,
-            to: middle + half,
+            // Rounding must not reach into a neighbour.
+            from: (middle - half).max(from),
+            to: (middle + half).min(to),
             color,
         });
         more.bands.sort_by(|a, b| a.from.total_cmp(&b.from));
@@ -70,8 +71,10 @@ impl FalseColor {
     fn widest_gap(&self) -> (f64, f64) {
         let mut edge = 0.0;
         let mut widest = (0.0, 0.0);
-        let starts = self.bands.iter().map(|b| (b.from, b.to));
-        for (from, to) in starts.chain([(1.0, 1.0)]) {
+        // A file may hold them in any order.
+        let mut bands: Vec<(f64, f64)> = self.bands.iter().map(|b| (b.from, b.to)).collect();
+        bands.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (from, to) in bands.into_iter().chain([(1.0, 1.0)]) {
             if from - edge > widest.1 - widest.0 {
                 widest = (edge, from);
             }
@@ -137,6 +140,25 @@ mod tests {
         assert!((new.from - 0.675).abs() < 1e-9 && (new.to - 0.725).abs() < 1e-9);
         assert_eq!(new.color, Exposure::Blue);
         assert!(two.is_valid());
+
+        // Beside its neighbours also where the halves do not round to the gap (CodeRabbit, #202).
+        let typed = [
+            at("0", "0,3", Exposure::Purple),
+            at("0,8", "100", Exposure::Red),
+        ];
+        let narrow = FalseColor::from_typed("", &typed).unwrap();
+        assert!(narrow.with_band().is_none_or(|t| t.is_valid()));
+
+        // A file may hold them in any order.
+        let mut mixed = FalseColor::from_typed("", &typed).unwrap();
+        mixed.bands = [(0.8, 1.0), (0.4, 0.6), (0.0, 0.2)]
+            .map(|(from, to)| Band {
+                from,
+                to,
+                color: Exposure::Red,
+            })
+            .to_vec();
+        assert!(mixed.with_band().unwrap().is_valid());
 
         let full = FalseColor::from_typed("", &[at("0", "100", Exposure::Red)]).unwrap();
         assert_eq!(full.with_band(), None);

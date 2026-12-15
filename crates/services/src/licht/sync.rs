@@ -12,8 +12,9 @@ use crate::session::Session;
 use crate::shared_file::{folder, SharedFile, Taken};
 use crate::sync_media::{MediaPlan, MediaRef};
 
-/// A `.cube` with 65 steps per axis, the most there are, has about 11 MB.
-const LUT_MAX_BYTES: u64 = 16 * 1024 * 1024;
+/// A `.cube` with 65 steps per axis, the most there are, has about 11 MB, with every digit a
+/// program can write 19 MB.
+const LUT_MAX_BYTES: u64 = 32 * 1024 * 1024;
 
 impl SharedFile for Material {
     const FOLDER: &'static str = DEVICE_FOLDER;
