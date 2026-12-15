@@ -27,7 +27,7 @@ ShellPage {
     readonly property string projectTab: "project"
     readonly property bool hasProject: (Data.parse(Shell.homeView())?.open ?? null) !== null
     // The modules with something to set here; without a project only those that need none.
-    readonly property var modules: (page.Window.window?.modules ?? []).filter(m => m.settingsSection && (page.hasProject || !m.settingsNeedProject))
+    readonly property var modules: (page.Window.window?.modules ?? []).filter(m => m.settingsSection && (page.hasProject || !m.needsProject))
     readonly property var tabs: page.modules.map(m => ({ id: m.id, title: m.title })).concat(page.hasProject ? [{ id: page.projectTab, title: "ui.project" }] : [])
     readonly property int tab: Math.max(0, page.tabs.findIndex(t => t.id === page.section))
     readonly property var module: page.modules.find(m => m.id === page.tabs[page.tab]?.id) ?? null

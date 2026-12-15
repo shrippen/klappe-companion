@@ -141,7 +141,9 @@ QtObject {
     function languagesView() {
         return JSON.stringify([{ value: "de", text: "Deutsch" }, { value: "en", text: "English" }])
     }
-    function prefsView() { return "{}" }
+    property string lastModule: ""
+    function prefsView() { return JSON.stringify({ module: shell.lastModule }) }
+    function noteModule(id) { shell.lastModule = id }
     function setPrefs(theme, language) { return false }
     function accountView() {
         const a = shell.account

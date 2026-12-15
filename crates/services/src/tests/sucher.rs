@@ -128,6 +128,23 @@ fn places_come_by_name() {
 }
 
 #[test]
+fn the_last_location_is_that_of_the_newest_still_with_one() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, hof, saal) = with_places(&dir);
+    assert!(session.sucher_last_place().unwrap().is_none());
+    keep(&mut session, &dir, Some(saal));
+    drop(session);
+
+    let mut session = open_at(dir.path(), LATER);
+    let newest = keep(&mut session, &dir, Some(hof));
+    keep(&mut session, &dir, None);
+    assert_eq!(session.sucher_last_place().unwrap().unwrap().id, hof);
+
+    session.sucher_remove(newest).unwrap();
+    assert_eq!(session.sucher_last_place().unwrap().unwrap().id, saal);
+}
+
+#[test]
 fn a_still_moves_to_another_location_and_back() {
     let dir = TempDir::new().unwrap();
     let (mut session, hof, saal) = with_places(&dir);

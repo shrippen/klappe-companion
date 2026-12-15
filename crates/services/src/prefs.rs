@@ -48,6 +48,8 @@ pub struct Prefs {
     pub days: BTreeMap<Uuid, Uuid>,
     /// "Kein Projekt" was chosen: the app starts without an open project.
     pub none: bool,
+    /// The id of the module used last; its actions stand in the start page's thumb bar.
+    pub module: String,
     /// What the line under a Sucher's still shows.
     pub(crate) foot: FootFields,
 }
@@ -110,6 +112,22 @@ impl Session {
 
         self.save_prefs(next)?;
         self.follow_prefs()
+    }
+
+    /// Notes the module used last. Writes only a change; a failed write is logged, not an error: the
+    /// module opens all the same.
+    pub fn note_module(&mut self, id: &str) {
+        if self.prefs.module == id {
+            return;
+        }
+
+        let next = Prefs {
+            module: id.to_string(),
+            ..self.prefs.clone()
+        };
+        if let Err(e) = self.save_prefs(next) {
+            eprintln!("prefs.yaml not written: {e}");
+        }
     }
 
     /// Writes `next` and keeps it only when that worked.

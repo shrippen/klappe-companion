@@ -36,4 +36,12 @@ impl Shell {
     pub(super) fn set_prefs(self: Pin<&mut Self>, theme: &QString, language: &QString) -> bool {
         self.alter(|s| Ok(s.set_prefs(&theme.to_string(), &language.to_string())?))
     }
+
+    pub(super) fn note_module(self: Pin<&mut Self>, id: &QString) {
+        session::with(|session| {
+            if let Some(s) = session {
+                s.note_module(&id.to_string());
+            }
+        });
+    }
 }

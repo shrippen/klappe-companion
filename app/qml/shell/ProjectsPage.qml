@@ -9,7 +9,7 @@ import "data.js" as Data
 // LF-04: the start page of the app. On top the project every module works in (a tap opens its
 // page, "Wechseln" the choice, "Kein Projekt" too), under it the modules' tiles: the VFX tile opens
 // the open project's day used last, the tools open their own page; at the bottom the thumb bar
-// with the module's actions for the same day. A device without a project shows only
+// with the actions of the module used last (VFX: for the same day). A device without a project shows only
 // "Neues Projekt". It has its own head with the menu, so it does not inherit ShellPage.
 //
 //   ┌─────────────────────────┐
@@ -33,6 +33,12 @@ Kirigami.Page {
     // The module of the projects: its entry in the window's module list (one so far). Empty until
     // the page has a window.
     readonly property var module: home.Window.window ? home.Window.window.modules[0] : ({ title: "" })
+
+    // The thumb bar's: the module used last, or the first while there is nothing to do in that one.
+    readonly property var barModule: {
+        const last = (home.Window.window?.modules ?? []).find(m => m.id === home.Window.window.lastModule)
+        return last && (home.open || !last.needsProject) ? last : home.module
+    }
 
     // The modules that need no project: a tile each, also before the first project.
     readonly property var tools: (home.Window.window?.modules ?? []).filter(m => m.homePage)
@@ -102,20 +108,24 @@ Kirigami.Page {
         }
     }
 
-    // An action of the module's entry, null for none.
+    // An action of the module's entry, null for none or while not offered (asked again with `view`).
+    function offered(action) {
+        return home.view && action && (action.offered?.() ?? true) ? action : null
+    }
     component ThumbAction: QQC2.Action {
         required property var entry
 
         text: entry ? Texts.t(entry.text) : ""
-        onTriggered: home.resumeDay(entry.wish)
+        onTriggered: entry.page ? home.Window.window.runAction(home.barModule, entry) : home.resumeDay(entry.wish)
     }
-    ThumbAction { id: startAction; entry: home.module.actions?.start ?? null }
-    ThumbAction { id: mainAction; entry: home.module.actions?.main ?? null }
-    ThumbAction { id: endAction; entry: home.module.actions?.end ?? null }
+    ThumbAction { id: startAction; entry: home.offered(home.barModule.actions?.start) }
+    ThumbAction { id: mainAction; entry: home.offered(home.barModule.actions?.main) }
+    ThumbAction { id: endAction; entry: home.offered(home.barModule.actions?.end) }
 
     footer: KanteThumbBar {
         objectName: "thumbBar"
-        visible: home.resume !== null
+        // VFX needs a day to go on with.
+        visible: home.resume !== null || (home.barModule.homePage ?? "") !== ""
         startAction: startAction.entry ? startAction : null
         mainAction: mainAction.entry ? mainAction : null
         endAction: endAction.entry ? endAction : null
