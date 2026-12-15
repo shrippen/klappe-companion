@@ -6,7 +6,7 @@ import "."
  * A button for floating over a live camera picture (a tool of Klappe Companion's monitor): a
  * translucent dark stage ground, so the picture shows a little through, in every theme. Cut
  * corner and fonts as KanteButton. `checkable` and `checked` make it a toggle: checked, it is
- * filled with the primary colour and its text is dark. At least 44 px high.
+ * filled with the primary colour and its text is dark. `minHeight` high (default max(44, unit(44))).
  *
  *   text   the label
  *
@@ -16,7 +16,7 @@ import "."
 T.AbstractButton {
     id: control
 
-    readonly property real minHeight: Math.max(44, KanteStyle.unit(44))
+    property real minHeight: Math.max(44, KanteStyle.unit(44))
     readonly property color ink: checked ? KanteStyle.primaryTextColor : KanteStyle.stageTextColor
 
     implicitWidth: Math.max(minHeight, label.implicitWidth + 2 * KanteStyle.unit(12))

@@ -1,7 +1,7 @@
 #version 440
 
 // False colour by luma bands (KanteFalseColorLayer). Compile: tools/build-shaders.sh.
-// Up to six bands: range = (from, to, 0, 0) in Rec. 709 luma, tone = (r, g, b, 1).
+// Up to ten bands: range = (from, to, 0, 0) in Rec. 709 luma, tone = (r, g, b, 1).
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
 
@@ -15,12 +15,20 @@ layout(std140, binding = 0) uniform buf {
     vec4 range3;
     vec4 range4;
     vec4 range5;
+    vec4 range6;
+    vec4 range7;
+    vec4 range8;
+    vec4 range9;
     vec4 tone0;
     vec4 tone1;
     vec4 tone2;
     vec4 tone3;
     vec4 tone4;
     vec4 tone5;
+    vec4 tone6;
+    vec4 tone7;
+    vec4 tone8;
+    vec4 tone9;
 };
 
 layout(binding = 1) uniform sampler2D picture;
@@ -47,6 +55,14 @@ void main() {
         shown = tone4.rgb;
     } else if (inside(range5, luma)) {
         shown = tone5.rgb;
+    } else if (inside(range6, luma)) {
+        shown = tone6.rgb;
+    } else if (inside(range7, luma)) {
+        shown = tone7.rgb;
+    } else if (inside(range8, luma)) {
+        shown = tone8.rgb;
+    } else if (inside(range9, luma)) {
+        shown = tone9.rgb;
     }
 
     fragColor = vec4(mix(pixel.rgb, shown, strength), pixel.a) * qt_Opacity;

@@ -320,6 +320,8 @@ ShellPage {
 
             sourceComponent: KantePageDots {
                 objectName: area.image ? "topDots" : "bottomDots"
+                // NF-04: 48 dp.
+                touchSize: Math.max(48, KanteStyle.unit(48))
                 count: area.views.length
                 currentIndex: area.current
                 names: area.views.map(v => Texts.t(v.key))

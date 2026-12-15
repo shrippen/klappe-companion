@@ -17,8 +17,9 @@ import "."
  * the six targets has its own angle and radius, worked out from the 75 % bars: R 103°, Mg 50°,
  * B 355°, Cy 283°, G 230°, Yl 175°; the outer circle is Cb/Cr 0.5.
  *
- *   traceSource   url of the trace image, drawn over the circle's square; empty: no trace
+ *   traceSource   url of the trace image, drawn over the circle's square (side 2 × radius100, centred: the picture's edge circle is the outer circle, chroma 0.5); empty: no trace
  *   skinLine      the line of skin tones at 123°
+ *   barsShown     false hides the six 75 % targets (the person's switch); own `targets` stay
  *   targets       extra targets of the app: { name, angle, radius, color }, drawn as dashed boxes
  *                 with their name; radius is a part of the circle at gain 1
  *   gain          1 or 2: the radii are enlarged; a target that then leaves the circle is hidden,
@@ -34,6 +35,7 @@ Rectangle {
 
     property url traceSource: ""
     property bool skinLine: false
+    property bool barsShown: true
     property var targets: []
     property int gain: 1
     property string title: "Vektorskop"
@@ -64,7 +66,7 @@ Rectangle {
     readonly property color _ink: KanteStyle.stageTextColor
     readonly property real _gain: gain >= 2 ? 2 : 1
     readonly property var _targets: (targets ?? []).filter(t => t.radius * _gain <= 1)
-    readonly property var _bars: bars.filter(b => b.radius * _gain <= 1)
+    readonly property var _bars: barsShown ? bars.filter(b => b.radius * _gain <= 1) : []
 
     /** Where a target of `angle` degrees and `radius` (a part of the circle at gain 1) lies. */
     function pointOf(angle, radius) {

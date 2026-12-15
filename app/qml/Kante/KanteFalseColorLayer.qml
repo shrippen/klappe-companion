@@ -13,8 +13,8 @@ import QtQuick
  *              picture was
  *   bands      { from, to, color }: from and to are 0 to 1 of the picture's Rec. 709 luma
  *              (0.2126 R + 0.7152 G + 0.0722 B of the picture as shown, gamma included), the
- *              first band that holds a pixel colours it; at most six, more are ignored. A pixel
- *              in no band shows as grey luma
+ *              first band that holds a pixel colours it; at most ten (RED's video mode uses nine),
+ *              more are ignored. A pixel in no band shows as grey luma
  *   strength   0 to 1: how much of the false colour is mixed into the picture (1: all)
  *
  * Name the colours, such as KanteStyle.falseColor(level), and put a legend beside it (a
@@ -38,7 +38,7 @@ ShaderEffect {
         visible: false
     }
 
-    readonly property int maxBands: 6
+    readonly property int maxBands: 10
     readonly property var _bands: (bands ?? []).slice(0, maxBands)
 
     /** The colour of a pixel of `luma` (0 to 1), as the shader gives it at strength 1: the band's, else grey. */
@@ -69,12 +69,20 @@ ShaderEffect {
     property vector4d range3: _range(3)
     property vector4d range4: _range(4)
     property vector4d range5: _range(5)
+    property vector4d range6: _range(6)
+    property vector4d range7: _range(7)
+    property vector4d range8: _range(8)
+    property vector4d range9: _range(9)
     property vector4d tone0: _tone(0)
     property vector4d tone1: _tone(1)
     property vector4d tone2: _tone(2)
     property vector4d tone3: _tone(3)
     property vector4d tone4: _tone(4)
     property vector4d tone5: _tone(5)
+    property vector4d tone6: _tone(6)
+    property vector4d tone7: _tone(7)
+    property vector4d tone8: _tone(8)
+    property vector4d tone9: _tone(9)
 
     fragmentShader: Qt.resolvedUrl("KanteFalseColorLayer.frag.qsb")
     Accessible.role: Accessible.Graphic

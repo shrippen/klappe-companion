@@ -296,6 +296,7 @@ TestCase {
         for (const name of ["cardButton", "relockButton", "keepButton", "legendSwitch"]) {
             verify(find(name).height >= KanteStyle.unit(48), name + ": " + find(name).height)
         }
+        verify(find("topDots").touchSize >= KanteStyle.unit(48), "dots: " + find("topDots").touchSize)
         find("topDots").activated(1)
         tryVerify(() => find("frameSwitch"), 2000)
         for (const name of ["frameSwitch", "frameMenu"]) {
