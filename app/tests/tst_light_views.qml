@@ -4,6 +4,7 @@ import QtQuick.Controls
 import Companion.Bridge
 import Companion.Platform
 import Kante
+import "../qml/licht"
 
 // The light module's views: what is chosen and set beside them, the settings sheet, and that nothing
 // lies on anything, upright and on its side.
@@ -209,6 +210,26 @@ LightCase {
         tryVerify(() => Platform.kept !== null, 3000)
         tryCompare(Light, "calls", ["picture:still-1.jpg"], 2000)
         tryVerify(() => visibleNamed("meterAnswer").length === 1, 2000, "said")
+    }
+
+    // Upright on the Pixel 4 the vectorscope's switches stood one below another (15.12.2026): the
+    // page is made in the background, and the row was measured before its switches were there.
+    Component {
+        id: switchRow
+
+        Loader {
+            asynchronous: true
+            sourceComponent: ViewTools {
+                viewId: "scope"
+                room: 2000
+            }
+        }
+    }
+    function test_switches_made_in_the_background_stand_in_a_row() {
+        const loader = createTemporaryObject(switchRow, win.contentItem)
+        tryVerify(() => loader.item !== null, 2000)
+        const names = ["gainSwitch", "brightSwitch", "skinSwitch", "targetSwitch"]
+        tryVerify(() => names.every(name => findChild(loader.item, name)?.y === 0), 2000, "the row is " + loader.item.width + " wide")
     }
 
     // A full phone is told, and the shutter is free again.

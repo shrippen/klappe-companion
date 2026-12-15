@@ -58,11 +58,9 @@ Flow {
 
     // The row as long as its switches, so it stands in the middle.
     readonly property real line: {
-        let sum = -spacing
-        for (let i = 0; i < made.count; ++i) {
-            sum += (made.itemAt(i)?.implicitWidth ?? 0) + spacing
-        }
-        return Math.max(0, sum)
+        // Over `children`, which says when a switch is made; `itemAt()` does not.
+        const buttons = Array.from(tools.children).filter(child => child !== made)
+        return Math.max(0, buttons.reduce((sum, one) => sum + one.implicitWidth + spacing, -spacing))
     }
 
     flow: upright ? Flow.TopToBottom : Flow.LeftToRight
