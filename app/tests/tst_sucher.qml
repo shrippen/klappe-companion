@@ -244,6 +244,21 @@ TestCase {
         }
     }
 
+    // A full phone: who was leaving stays and reads it (review of #187).
+    function test_left_at_once_a_lost_still_is_told() {
+        openFinder()
+        Finder.ready = true
+        Platform.still = ""
+        find("shutter").clicked()
+        find("backButton").clicked()
+        tryVerify(() => Platform.kept !== null, 3000)
+        wait(300)
+        compare(win.pageStack.currentItem.objectName, "finderPage")
+        verify(find("finderSaid").text.startsWith("!"), find("finderSaid").text)
+        find("backButton").clicked()
+        tryVerify(() => win.pageStack.currentItem === win.pages.items["sucher/PlacePage"], 2000)
+    }
+
     // Opened from the stills without a location, "BILDER" leads back to them.
     function test_the_stills_without_a_location_are_one_tap_back() {
         openHome()

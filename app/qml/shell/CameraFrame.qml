@@ -73,6 +73,10 @@ Item {
         }
         what()
     }
+    // The picture was lost: whoever was leaving stays and reads it.
+    function stay() {
+        frame.next = null
+    }
     onBusyChanged: {
         const what = frame.next
         if (frame.busy || what === null) {

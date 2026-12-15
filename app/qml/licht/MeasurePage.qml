@@ -198,11 +198,11 @@ ShellPage {
         if (file === "") {
             page.tell("! " + Texts.t("ui.sucher.not_kept"), true)
         }
-        if (file !== "" || page.greenscreen) {
-            const id = page.greenscreen ? Light.keep(file) : Light.keepPicture(file)
-            if (id !== "" && file !== "") {
-                page.tell("✓ " + Texts.t("ui.light.kept_now"), false)
-            }
+        const id = page.greenscreen ? Light.keep(file) : file !== "" ? Light.keepPicture(file) : ""
+        if (id !== "" && file !== "") {
+            page.tell("✓ " + Texts.t("ui.light.kept_now"), false)
+        } else {
+            frame.stay()
         }
         // Last: whoever waited to leave goes now.
         page.busy = false
