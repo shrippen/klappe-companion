@@ -91,6 +91,18 @@ TestCase {
         compare([Light.ownTemplates.t0.bands[1].from, Light.ownTemplates.t0.bands[1].to], ["50", "60"])
     }
 
+    // Found on the phone, 15.12.2026: no band lay on the scale, and the × had no room beside the
+    // style's padding.
+    function test_the_bands_lie_on_the_scale() {
+        made()
+        const scale = find("templateScale")
+        const green = fields("scaleBand")[1]
+        verify(Math.abs(green.x - 0.38 * scale.width) < 1, "at " + green.x)
+        verify(Math.abs(green.width - 0.04 * scale.width) < 1, "wide " + green.width)
+        const cross = fields("bandRemove")[0]
+        verify(cross.leftPadding + cross.rightPadding <= cross.width / 2, "room for the sign")
+    }
+
     function test_bands_come_and_go() {
         const page = made()
         find("bandAdd").clicked()
