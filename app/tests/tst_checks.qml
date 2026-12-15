@@ -116,6 +116,15 @@ TestCase {
         compare(Light.ownChecks.map(c => c.name), ["Boden hell"])
     }
 
+    // Found on the phone, 15.12.2026: a long name showed its end, the rows stood in from the edge.
+    function test_a_long_name_shows_its_beginning() {
+        Light.ownChecks = [{ id: "a", name: "Wandlicht getrennt vom Licht der Person und ohne jeden Schatten", done: false }]
+        const page = opened()
+        const field = fields("checkName")[0]
+        compare(field.cursorPosition, 0)
+        compare(field.mapToItem(page, 0, 0).x, find("checkNew").mapToItem(page, 0, 0).x)
+    }
+
     function test_what_is_tapped_is_large_enough() {
         const page = opened()
         for (const name of ["checkName", "checkRemove", "checkNew", "checkAdd"]) {

@@ -79,6 +79,8 @@ ShellPage {
                 SaveWhileTyping {
                     id: saver
 
+                    // Takes no room in the row.
+                    visible: false
                     owner: line.check.id
                     onDue: line.save()
                 }
@@ -93,13 +95,19 @@ ShellPage {
                     Accessible.name: Texts.t("ui.light.checks.name")
                     onKeptChanged: {
                         if (!field.activeFocus) {
-                            field.text = field.kept
+                            field.show()
                         }
                     }
                     onTextEdited: saver.typed()
                     onEditingFinished: {
                         line.save()
+                        field.show()
+                    }
+
+                    // From its beginning, also where it is longer than the field.
+                    function show() {
                         field.text = field.kept
+                        field.cursorPosition = 0
                     }
                 }
                 KanteButton {
