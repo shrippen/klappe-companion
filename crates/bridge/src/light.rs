@@ -41,8 +41,7 @@ pub(crate) mod qobject {
         #[qsignal]
         fn failed(self: Pin<&mut Light>, key: QString);
 
-        /// Never sent: the module has no trash (a measurement is asked for before it goes). The
-        /// window listens to it on every module.
+        /// A measurement or a picture went to the trash; the window offers "Rückgängig".
         #[qsignal]
         fn removed(
             self: Pin<&mut Light>,

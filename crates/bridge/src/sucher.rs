@@ -43,7 +43,7 @@ pub(crate) mod qobject {
         #[qsignal]
         fn failed(self: Pin<&mut Sucher>, key: QString);
 
-        /// Never sent yet: the module has no trash. The window listens to it on every module.
+        /// A still went to the trash; the window offers "Rückgängig".
         #[qsignal]
         fn removed(
             self: Pin<&mut Sucher>,

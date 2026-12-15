@@ -17,6 +17,7 @@ mod picture;
 mod show;
 pub(crate) mod sync;
 mod templates;
+mod trash;
 
 use std::collections::BTreeMap;
 
@@ -27,6 +28,8 @@ use uuid::Uuid;
 
 use crate::error::ServiceError;
 use crate::session::Session;
+use crate::trash::Removed;
+use trash::kind_of;
 
 pub use checks::CheckList;
 pub use frames::FrameView;
@@ -34,10 +37,9 @@ pub use lut::{ChainView, LutView};
 pub use picture::PictureView;
 #[cfg(test)]
 pub(crate) use show::named_keys;
-pub use show::{
-    CheckView, Kept, LightHome, LightItem, LightView, MeasurementView, ResponseView, Tier,
-};
+pub use show::{CheckView, LightHome, LightItem, LightView, MeasurementView, ResponseView, Tier};
 pub use templates::{OwnTemplateView, TemplateView, TypedTemplate};
+pub use trash::Kind;
 
 /// Name of the document; in no backup yet (ARCHITECTURE.md, known deviations).
 const DOC: &str = "licht";
@@ -255,15 +257,18 @@ impl Session {
         self.edit_light(|book| book.rename(id, name))
     }
 
-    /// Removes a measurement or a picture, and its file, for good; the page asks first.
-    pub fn remove_light(&mut self, id: Uuid) -> Result<(), ServiceError> {
-        let gone = self.edit_light(|book| book.remove(id))?;
-        if let Some(file) = gone {
-            if let Err(e) = self.store().forget_media(&file) {
-                eprintln!("picture {file} not removed: {e}");
-            }
-        }
+    /// Moves a measurement or a picture to the trash; its file stays until the trash lets it go.
+    pub fn remove_light(&mut self, id: Uuid) -> Result<Removed, ServiceError> {
+        let now = self.next_now();
+        self.edit_light(|book| book.remove(id, now.mark))?;
+        self.note_mark(now.mark);
+        self.record_deletions();
 
-        Ok(())
+        let kind = self.light.book.gone.last().map(|g| kind_of(&g.what));
+        Ok(Removed {
+            project: Uuid::nil(),
+            kind: kind.unwrap_or(Kind::Wall).into(),
+            key: id.to_string(),
+        })
     }
 }

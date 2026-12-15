@@ -391,7 +391,7 @@ TestCase {
         const never = { state: "never", text: "" }
         Vfx.dayListJson = JSON.stringify([{ id: "day-1", name: "DT01", date: "2026-12-01", close: never }])
         Vfx.dayViewJson = JSON.stringify({ id: "day-1", name: "DT01", date: "2026-12-01", take_count: 0,
-            splat_count: 0, open_count: 0, incomplete: false, takes: [], splats: [], close: never })
+            open_count: 0, incomplete: false, takes: [], splats: [], close: never })
         win.pageStack.push(Qt.resolvedUrl("../qml/vfx/StartPage.qml"), { projectId: "p", dayId: "day-1" })
         tryCompare(win.pageStack, "depth", 2, 2000)
         const startPage = win.pageStack.currentItem
@@ -438,7 +438,7 @@ TestCase {
         const unshared = { state: "unshared", text: "Tag abgeschlossen 21:40, ZIP noch nicht geteilt" }
         Vfx.dayListJson = JSON.stringify([{ id: "day-1", name: "DT01", date: "2026-12-01", close: unshared }])
         Vfx.dayViewJson = JSON.stringify({ id: "day-1", name: "DT01", date: "2026-12-01", take_count: 0,
-            splat_count: 0, open_count: 0, incomplete: false, takes: [], splats: [], close: unshared })
+            open_count: 0, incomplete: false, takes: [], splats: [], close: unshared })
         win.pageStack.push(Qt.resolvedUrl("../qml/vfx/StartPage.qml"), { projectId: "p", dayId: "day-1" })
         tryCompare(win.pageStack, "depth", 2, 2000)
         const startPage = win.pageStack.currentItem

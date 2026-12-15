@@ -214,7 +214,7 @@ fn the_day_view_has_rows_and_counts() {
     let view = session.day_view(day).unwrap();
 
     assert_eq!(
-        (view.take_count, view.splat_count, view.open_count),
+        (view.take_count, view.splats.len(), view.open_count),
         (2, 1, 2)
     );
     assert_eq!(view.takes[0].id, first);

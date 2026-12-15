@@ -86,8 +86,12 @@ impl Light {
         self.alter(|s| Ok(s.rename_light(uuid(id)?, &name.to_string())?))
     }
 
-    pub(super) fn remove(self: Pin<&mut Self>, id: &QString) -> bool {
-        self.alter(|s| Ok(s.remove_light(uuid(id)?)?))
+    pub(super) fn remove(mut self: Pin<&mut Self>, id: &QString) -> bool {
+        let done = self
+            .as_mut()
+            .change(|s| Ok(Some(s.remove_light(uuid(id)?)?)));
+
+        self.announce_removed(done)
     }
 
     pub(super) fn add_lut(self: Pin<&mut Self>, file: &QString, name: &QString) -> QString {

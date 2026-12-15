@@ -94,8 +94,6 @@ impl Session {
             name: shot.name.clone(),
             effect: shot.effect.clone(),
             points: shot.points.clone(),
-            takes_today: seen.today,
-            takes_total: seen.total,
             takes_text: fill(self.text(TAKES_KEY), &[&counts[0], &counts[1]]),
             state,
             state_text: self.text(key).to_string(),

@@ -9,7 +9,7 @@ use crate::Removed;
 fn removed(session: &Session, kind: TrashKind, key: impl ToString) -> Removed {
     Removed {
         project: session.sheet().id,
-        kind,
+        kind: kind.into(),
         key: key.to_string(),
     }
 }
@@ -31,7 +31,7 @@ fn a_delete_says_what_it_took_and_the_page_lists_it_until_restored() {
     let item = &view.items[0];
     assert_eq!(
         (item.kind, item.label.as_str()),
-        (TrashKind::Take, "12/4 T1")
+        (TrashKind::Take.into(), "12/4 T1")
     );
     assert_eq!(item.day.as_deref(), Some("DT05"));
     assert_eq!(item.project, "P");
@@ -97,7 +97,7 @@ fn a_deleted_project_is_listed_and_comes_back_with_its_days_and_becomes_current(
         what,
         Removed {
             project,
-            kind: TrashKind::Project,
+            kind: TrashKind::Project.into(),
             key: project.to_string()
         }
     );

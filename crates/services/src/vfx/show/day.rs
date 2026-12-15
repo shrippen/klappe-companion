@@ -78,7 +78,6 @@ impl Session {
             date: record.date.v.to_string(),
             incomplete: day_open,
             take_count: takes.len(),
-            splat_count: splats.len(),
             takes,
             splats,
             open_count,

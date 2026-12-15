@@ -26,7 +26,7 @@ const TRASH_KINDS: [TrashKind; 7] = [
 #[cfg(test)]
 const UNITS: [Unit; 2] = [Unit::M, Unit::Ft];
 
-fn trash_kind_key(kind: TrashKind) -> &'static str {
+pub(crate) fn trash_kind_key(kind: TrashKind) -> &'static str {
     match kind {
         TrashKind::Project => "ui.trash.kind.project",
         TrashKind::Day => "ui.trash.kind.day",
@@ -66,11 +66,6 @@ pub(crate) fn named_keys() -> Vec<&'static str> {
 }
 
 impl Session {
-    /// The text of what a trash entry is: "Take", "Objektiv".
-    pub fn trash_kind_text(&self, kind: TrashKind) -> String {
-        self.text(trash_kind_key(kind)).to_string()
-    }
-
     pub(super) fn unit_text(&self, unit: Unit) -> String {
         self.text(unit_key(unit)).to_string()
     }

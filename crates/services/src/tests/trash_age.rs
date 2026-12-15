@@ -175,7 +175,9 @@ fn a_restore_drops_the_record_and_a_second_delete_starts_14_new_days() {
 
     set_clock(&fx.clock, t0() + 5 * DAY);
     let key = fx.take.to_string();
-    fx.session.restore(project, TrashKind::Take, &key).unwrap();
+    fx.session
+        .restore(project, TrashKind::Take.into(), &key)
+        .unwrap();
     assert!(!record(&dir).contains(&key), "{}", record(&dir));
 
     set_clock(&fx.clock, t0() + 6 * DAY);
@@ -381,7 +383,7 @@ fn restoring_the_day_before_the_purge_keeps_the_file() {
 
     let (mut s, _) = reopen(&dir, fx.session, KEEP_DAYS, 0);
     assert!(record(&dir).contains("due:"));
-    s.restore(project, TrashKind::Day, &fx.day.to_string())
+    s.restore(project, TrashKind::Day.into(), &fx.day.to_string())
         .unwrap();
     assert!(!record(&dir).contains(&format!("media/{}", fx.medium)));
 
@@ -555,4 +557,66 @@ fn the_file_of_another_devices_medium_goes_as_it_came_from_the_server() {
     drop(b);
 
     assert!(!file_of(&dir_b, a.medium).exists());
+}
+
+// Licht is on this phone only: once the 14 days are over, the file and the entry go.
+#[test]
+fn a_deleted_wall_comes_back_and_goes_after_14_days() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _) = start(dir.path(), t0());
+    std::fs::write(dir.path().join("out/a.jpg"), PHOTO).unwrap();
+    session.light_frame(&super::light::even_wall()).unwrap();
+    let id = session.light_keep("a.jpg").unwrap();
+
+    let gone = session.remove_light(id).unwrap();
+    let item = &session.trash_view().items[0];
+    assert_eq!(
+        (item.kind_text.as_str(), item.label.as_str()),
+        ("Messung", "Setup 1")
+    );
+    session.restore(gone.project, gone.kind, &gone.key).unwrap();
+    assert_eq!(listed(&session), 0);
+    assert!(session.light_measurement(id).unwrap().picture.is_some());
+
+    session.remove_light(id).unwrap();
+    let (session, _) = reopen(&dir, session, KEEP_DAYS, 0);
+    assert_eq!(listed(&session), 0);
+    assert!(file_of(&dir, id).exists(), "the first start only notes it");
+    let (session, _) = reopen(&dir, session, KEEP_DAYS + 1, 0);
+    assert!(!file_of(&dir, id).exists());
+    drop(session);
+    let text = std::fs::read_to_string(dir.path().join("data/licht.yaml")).unwrap();
+    assert!(!text.contains(&id.to_string()));
+}
+
+// A still is in the trash of its project; its file is the only copy, so it stays.
+#[test]
+fn a_deleted_still_comes_back_to_its_project() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _) = start_p(dir.path(), t0());
+    std::fs::write(dir.path().join("out/a.jpg"), PHOTO).unwrap();
+    let nowhere = (f64::NAN, f64::NAN);
+    let shot = crate::Shot::from_parts(50.0, (0.0, 0.0), "", "", nowhere);
+    let id = session.sucher_keep("a.jpg", shot).unwrap();
+
+    let gone = session.sucher_remove(id).unwrap();
+    session.add_project("Q").unwrap();
+    let item = &session.trash_view().items[0];
+    assert_eq!((item.project.as_str(), item.label.as_str()), ("P", "50 mm"));
+    let (session, _) = reopen(&dir, session, KEEP_DAYS, 0);
+    assert_eq!(listed(&session), 0);
+    let (mut session, _) = reopen(&dir, session, KEEP_DAYS + 1, 0);
+    assert!(file_of(&dir, id).exists());
+
+    session.restore(gone.project, gone.kind, &gone.key).unwrap();
+    session.open_project(gone.project).unwrap();
+    assert_eq!(session.sucher_stills(None).unwrap().len(), 1);
+}
+
+#[test]
+fn every_kind_is_found_by_its_name() {
+    for name in ["project", "take", "field", "still", "wall", "picture"] {
+        assert_eq!(crate::trash_kind(name).unwrap().name(), name);
+    }
+    assert!(crate::trash_kind("colour").is_err());
 }

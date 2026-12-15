@@ -74,15 +74,7 @@ pub(crate) fn uuid(text: &QString) -> Outcome<Uuid> {
     Ok(Uuid::parse_str(&text.to_string())?)
 }
 
-/// The name of a trash kind as QML knows it (`take`, `field`, ...).
-fn kind_name(removed: &Removed) -> String {
-    let name = serde_json::to_value(removed.kind).ok();
-
-    name.and_then(|n| n.as_str().map(str::to_string))
-        .unwrap_or_default()
-}
-
-/// What `Shell` and `Vfx` share: run a call on the session and report its failure through the
+/// What the bridge's objects share: run a call on the session and report its failure through the
 /// object's `error`, `detail` and `failed`.
 pub(crate) trait Reports: Sized {
     fn error_now(&self) -> String;
@@ -102,7 +94,7 @@ pub(crate) trait Reports: Sized {
         let Some(what) = removed else {
             return true;
         };
-        let (project, kind) = (what.project.to_string(), kind_name(&what));
+        let (project, kind) = (what.project.to_string(), what.kind.name());
         let text = self
             .as_mut()
             .attempt(Call::View, |s| Ok(s.trash_kind_text(what.kind)))

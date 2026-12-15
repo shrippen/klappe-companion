@@ -23,7 +23,7 @@ TestCase {
         Vfx.dayListJson = JSON.stringify([{ id: "d1", name: "DT01" }])
         Vfx.dayViewJson = JSON.stringify({
             id: "d1", name: "DT01", date: "2026-12-10", incomplete: false, takes: takes, splats: [],
-            take_count: takes.length, splat_count: 0, open_count: 0, close: neverClosed
+            take_count: takes.length, open_count: 0, close: neverClosed
         })
     }
 
