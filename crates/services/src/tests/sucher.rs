@@ -341,6 +341,29 @@ fn the_settings_belong_to_the_open_project() {
     assert_eq!(set(&session), (1.85, 1.85, 1));
 }
 
+// Owner, 15.12.2026: own focal lengths per project; the match of the phone's lens holds for all.
+#[test]
+fn the_lenses_are_the_projects_and_the_match_the_phones() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let json = r#"{"kind":"zoom","set":[32,21],"zoom_min":24,"zoom_max":70}"#;
+    session.sucher_set_lenses(json).unwrap();
+    session.sucher_set_scale(1.03).unwrap();
+    assert!(session.sucher_set_lenses(r#"{"set":[]}"#).is_err());
+    assert!(session.sucher_set_scale(0.0).is_err());
+    drop(session);
+
+    let mut session = open_at(dir.path(), LATER);
+    assert_eq!(session.sucher_lenses().set, [21.0, 32.0]);
+    assert_eq!(session.sucher_scale(), 1.03);
+    let first = session.current();
+    session.add_project("Zweiter Film").unwrap();
+    assert_eq!(session.sucher_lenses(), crate::FinderLenses::default());
+    assert_eq!(session.sucher_scale(), 1.03);
+    session.add_project_like("Teil 2", first).unwrap();
+    assert_eq!(session.sucher_lenses().zoom_max, 70.0);
+}
+
 // Owner, 15.12.2026: a new project may take the settings of another, as a copy.
 #[test]
 fn a_new_project_takes_the_settings_of_another_as_a_copy() {

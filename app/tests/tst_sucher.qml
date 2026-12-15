@@ -26,6 +26,11 @@ TestCase {
         Finder.ready = false
         Finder.focal = 35
         Finder.reach = 0
+        Finder.share = 1
+        Finder.scale = 1
+        Finder.widest = 0
+        Sucher.lensesValue = { kind: "set", set: [18, 25, 35, 50, 85, 135], zoom_min: 18, zoom_max: 135 }
+        Sucher.scaleValue = 1
         Finder.error = ""
         Finder.available = true
         Platform.kept = null
@@ -103,7 +108,7 @@ TestCase {
     function test_all_settings_go_back_to_the_camera() {
         Shell.homeProjects = [{ id: "p1", name: "Nachtwache", days: [], takes: 0 }]
         openFinder()
-        const sheet = openSheet(0)
+        const sheet = openSheet(1)
         findChild(sheet.contentItem, "allSettings").clicked()
         tryVerify(() => win.pageStack.currentItem.section === "sucher", 2000)
         const page = win.pageStack.currentItem
@@ -124,7 +129,7 @@ TestCase {
         win.width = 829
         win.height = 392
         wait(1000)
-        findChild(openSheet(0).contentItem, "allSettings").clicked()
+        findChild(openSheet(1).contentItem, "allSettings").clicked()
         wait(1000)
         compare(win.pageStack.currentItem.section, "sucher")
 
@@ -146,7 +151,7 @@ TestCase {
     function test_left_by_the_menu_the_settings_stop_turning() {
         Shell.homeProjects = [{ id: "p1", name: "Nachtwache", days: [], takes: 0 }]
         openFinder()
-        findChild(openSheet(0).contentItem, "allSettings").clicked()
+        findChild(openSheet(1).contentItem, "allSettings").clicked()
         tryVerify(() => win.pageStack.currentItem.section === "sucher", 2000)
         compare(Platform.turning, Platform.Turning.Free)
 
@@ -207,7 +212,7 @@ TestCase {
     // What the line under a still says is chosen field by field.
     function test_a_field_of_the_line_is_turned_on_and_off() {
         openCamera()
-        const sheet = openSheet(3)
+        const sheet = openSheet(4)
         const chip = name => findChild(sheet.contentItem, name)
         tryVerify(() => chip("foot_place") !== null, 2000)
         verify(chip("foot_place").height >= KanteStyle.unit(48), "high enough for a finger")
@@ -232,7 +237,7 @@ TestCase {
             win.width = size[0]
             win.height = size[1]
             openCamera()
-            const sheet = openSheet(2)
+            const sheet = openSheet(3)
             const choice = () => findChild(sheet.contentItem, "choice_ARRI Alexa Mini LF Open Gate")
             tryVerify(() => choice() !== null, 2000)
             tryVerify(() => choice().width >= choice().implicitWidth, 2000, size + ": " + choice().width + " of " + choice().implicitWidth)
@@ -264,6 +269,219 @@ TestCase {
         Shell.templates = {}
     }
 
+    // CodeRabbit on #199: the sheet kept the set it was opened with, and the next change here
+    // brought back a focal length taken out in the settings meanwhile.
+    function test_a_lens_taken_out_elsewhere_stays_out() {
+        Sucher.lensesValue = { kind: "set", set: [18, 35, 50], zoom_min: 24, zoom_max: 70 }
+        openFinder()
+        const sheet = openSheet(0).contentItem
+        Sucher.lensesValue = { kind: "set", set: [35, 50], zoom_min: 24, zoom_max: 70 }
+        findChild(sheet, "lensKind").activated(1)
+        compare(Sucher.lensesValue.set.join(), "35,50")
+    }
+
+    // Review of #199: adding and taking out wrote the old set back too.
+    function test_adding_a_lens_keeps_what_changed_elsewhere() {
+        Sucher.lensesValue = { kind: "set", set: [18, 35, 50], zoom_min: 24, zoom_max: 70 }
+        openFinder()
+        const sheet = openSheet(0).contentItem
+        Sucher.lensesValue = { kind: "set", set: [35, 50], zoom_min: 24, zoom_max: 70 }
+        findChild(sheet, "lensOwn").text = "75"
+        findChild(sheet, "lensAdd").clicked()
+        compare(Sucher.lensesValue.set.join(), "35,50,75")
+
+        Sucher.lensesValue = { kind: "set", set: [21, 50], zoom_min: 24, zoom_max: 70 }
+        findChild(sheet, "lens_50").clicked()
+        compare(Sucher.lensesValue.set.join(), "21")
+    }
+
+    // Review of #199: the sheet is kept, and another project's lenses did not reach it.
+    function test_the_sheet_follows_the_projects_lenses() {
+        openFinder()
+        const sheet = openSheet(0)
+        sheet.close()
+        tryVerify(() => !sheet.visible, 2000)
+        Sucher.lensesValue = { kind: "set", set: [21, 40], zoom_min: 24, zoom_max: 70 }
+        Shell.bump()
+        openSheet(0)
+        tryVerify(() => findChild(sheet.contentItem, "lens_21") !== null, 2000)
+        compare(findChild(sheet.contentItem, "lens_18"), null)
+    }
+
+    // Review of #199: upright a Pixel 4 reaches 26,5 mm, and the page opened at 18 mm, made
+    // smaller and hatched, though nobody had turned that far.
+    function test_it_opens_with_a_lens_the_phone_can_show() {
+        Finder.focal = 19.9
+        Finder.widest = 26.5
+        openFinder()
+        Finder.ready = true
+        compare(Finder.focal, 35)
+
+        win.pageStack.currentItem.turn(18)
+        compare(Finder.focal, 18, "further by hand")
+        win.pageStack.currentItem.read()
+        compare(Finder.focal, 18)
+    }
+
+    function test_a_set_wider_than_the_phone_opens_all_the_same() {
+        Sucher.lensesValue = { kind: "set", set: [12, 18], zoom_min: 10, zoom_max: 20 }
+        Finder.focal = 19.9
+        Finder.widest = 26.5
+        openFinder()
+        Finder.ready = true
+        compare(Finder.focal, 18)
+    }
+
+    // Second review of #199: rounded down to tenths, a zoom stood a hair below what the phone shows,
+    // and the page opened with the warning for it.
+    function test_a_zoom_opens_not_wider_than_the_phone_data() {
+        return [{ widest: 38.316, at: 38.4 }, { widest: 28.737, at: 28.8 }, { widest: 26.415, at: 26.5 }, { widest: 26.5, at: 26.5 }]
+    }
+    function test_a_zoom_opens_not_wider_than_the_phone(data) {
+        Sucher.lensesValue = { kind: "zoom", set: [35], zoom_min: 18, zoom_max: 135 }
+        Finder.focal = 19.9
+        Finder.widest = data.widest
+        openFinder()
+        Finder.ready = true
+        compare(Finder.focal, data.at)
+    }
+
+    function test_a_lens_chosen_before_the_first_picture_stays() {
+        Finder.focal = 19.9
+        Finder.widest = 26.5
+        openFinder()
+        win.pageStack.currentItem.turn(25)
+        const chosen = Finder.focal
+        Finder.ready = true
+        compare(Finder.focal, chosen)
+    }
+
+    function test_a_change_elsewhere_leaves_what_is_typed() {
+        Sucher.lensesValue = { kind: "zoom", set: [35], zoom_min: 18, zoom_max: 135 }
+        openFinder()
+        const sheet = openSheet(0).contentItem
+        const least = findChild(sheet, "zoomMin")
+        least.forceActiveFocus()
+        least.selectAll()
+        keyClick(Qt.Key_2)
+        keyClick(Qt.Key_4)
+        compare(least.text, "24")
+        Shell.bump()
+        compare(least.text, "24")
+    }
+
+    function test_the_match_can_be_reset_while_it_runs() {
+        Finder.ready = true
+        Sucher.setScale(0.9)
+        openFinder()
+        findChild(openSheet(0).contentItem, "matchStart").clicked()
+        find("matchLarger").clicked()
+        findChild(openSheet(0).contentItem, "matchReset").clicked()
+        compare(Finder.scale, 1)
+        win.pageStack.currentItem.endTuning(true)
+        compare(Sucher.scale(), 1)
+    }
+
+    // Review of #199: a change of the view put the running match back without a word.
+    function test_the_match_goes_on_when_the_view_changes() {
+        openFinder()
+        Finder.ready = true
+        findChild(openSheet(0).contentItem, "matchStart").clicked()
+        find("matchLarger").clicked()
+        const scale = Finder.scale
+        win.pageStack.currentItem.change("fill", true)
+        compare(Finder.scale, scale)
+    }
+
+    // Owner, 15.12.2026: a set of one's own, or a zoom turned freely between its ends.
+    function test_the_projects_lenses_are_on_the_wheel() {
+        Sucher.lensesValue = { kind: "set", set: [21, 40, 75], zoom_min: 24, zoom_max: 70 }
+        openFinder()
+        Finder.ready = true
+        compare(find("wheel").names.join(), "21,40,75")
+        compare(Finder.focal, 40, "35 is no lens of the set")
+
+        const sheet = openSheet(0).contentItem
+        findChild(sheet, "lensOwn").text = "32,5"
+        findChild(sheet, "lensAdd").clicked()
+        compare(find("wheel").names.join(), "21,32,5,40,75", "in order after the session sorted it")
+        findChild(sheet, "lens_21").clicked()
+        compare(Sucher.lensesValue.set.includes(21), false)
+        findChild(sheet, "lensOwn").text = "weit"
+        findChild(sheet, "lensAdd").clicked()
+        verify(findChild(sheet, "lensOwn").invalid)
+
+        findChild(sheet, "lensKind").activated(1)
+        compare(find("wheel").visible, false)
+        const zoom = find("zoomWheel")
+        compare([zoom.from, zoom.to], [24, 70])
+        compare(zoom.marks.join(), "24,35,50,70")
+        zoom.turnTo(zoom.place(42.04))
+        compare(Finder.focal, 42, "in tenths")
+        zoom.turnTo(9)
+        compare(Finder.focal, 70)
+
+        findChild(sheet, "zoomMax").text = "20"
+        findChild(sheet, "zoomTake").clicked()
+        verify(findChild(sheet, "zoomMax").invalid, "shorter than the shortest")
+        compare(Sucher.lensesValue.zoom_max, 70)
+        findChild(sheet, "zoomMax").text = "50"
+        findChild(sheet, "zoomTake").clicked()
+        compare(Finder.focal, 50, "the lens cannot stand beyond its end")
+    }
+
+    // Wider than the phone: the picture shrinks in the middle, the frame and the still keep the
+    // whole view, the rest is hatched (owner, 15.12.2026).
+    function test_wider_than_the_phone_the_missing_part_is_shown() {
+        openFinder()
+        const page = win.pageStack.currentItem
+        Finder.ready = true
+        page.contentRect = Qt.rect((find("stage").width - 400) / 2, (find("stage").height - 300) / 2, 400, 300)
+        const whole = page.crop()
+        verify(!find("missingView").visible)
+        Finder.reach = 1
+        Finder.share = 0.8
+        compare(page.crop(), whole)
+        compare(page.pictureRect.width, 320)
+        fuzzyCompare(page.pictureRect.x + page.pictureRect.width / 2, page.wholeRect.x + page.wholeRect.width / 2, 0.01)
+        fuzzyCompare(page.pictureRect.y + page.pictureRect.height / 2, page.wholeRect.y + page.wholeRect.height / 2, 0.01)
+        verify(find("missingView").visible)
+        // Slanted by half, the stripes reach the corners only from beyond them (Pixel 4, 15.12.2026).
+        const stripes = find("missingStripes")
+        compare([stripes.x, stripes.width], [-150, 700])
+        compare(find("finderFrame").width, 400)
+        compare(find("missingView").parent, find("finderPreview").parent.parent, "in the still too")
+    }
+
+    // Owner, 15.12.2026: the phone's lens is matched by hand with a film camera's.
+    function test_the_phones_lens_is_matched() {
+        openFinder()
+        Finder.ready = true
+        const focal = Finder.focal
+        findChild(openSheet(0).contentItem, "matchStart").clicked()
+        const page = win.pageStack.currentItem
+        verify(page.tuning)
+        verify(!find("shutter").enabled)
+        for (let i = 0; i < 4; i++) {
+            find("matchLarger").clicked()
+        }
+        fuzzyCompare(Finder.scale, 1 / 1.02, 0.0001)
+        compare(Finder.focal, focal, "the lens on the wheel stays")
+        find("matchCancel").clicked()
+        compare(Finder.scale, 1)
+        compare(Sucher.scaleValue, 1)
+
+        page.tuning = true
+        find("matchSmaller").clicked()
+        find("matchDone").clicked()
+        verify(!page.tuning)
+        fuzzyCompare(Sucher.scaleValue, 1 / 0.995, 0.0001)
+        compare(Finder.scale, Sucher.scaleValue)
+        const sheet = openSheet(0).contentItem
+        findChild(sheet, "matchReset").clicked()
+        compare(Finder.scale, 1)
+    }
+
     // On the Pixel 4 on its side the line lay on the picture (15.12.2026): shown whole, nothing may.
     function test_on_its_side_the_words_stand_beside_the_picture() {
         openFinder()
@@ -290,7 +508,7 @@ TestCase {
             openFinder()
             Finder.ready = true
             Sucher.calls = []
-            const all = leave === ways[3] ? findChild(openSheet(0).contentItem, "allSettings") : null
+            const all = leave === ways[3] ? findChild(openSheet(1).contentItem, "allSettings") : null
             find("shutter").clicked()
             leave(all)
             tryVerify(() => Sucher.calls.length > 0, 3000)
@@ -361,7 +579,7 @@ TestCase {
         const light = JSON.stringify(Light.lookValue)
         Shell.homeProjects = [{ id: "p1", name: "Nachtwache", days: [], takes: 0 }]
         openFinder()
-        findChild(openSheet(1).contentItem, "lutItem").clicked()
+        findChild(openSheet(2).contentItem, "lutItem").clicked()
         compare(Sucher.lookValue.lut, "l1")
         compare(win.pageStack.currentItem.lutName, "Show")
 

@@ -7,6 +7,7 @@
 
 #include <QGuiApplication>
 #include <QScreen>
+#include <algorithm>
 
 namespace {
 
@@ -45,6 +46,21 @@ bool Finder::available() const
 double Finder::focal() const
 {
     return m_focal;
+}
+
+double Finder::wanted() const
+{
+    return m_wanted;
+}
+
+double Finder::share() const
+{
+    return m_share;
+}
+
+double Finder::widest() const
+{
+    return LensChoice::widest(m_cameras, filmed());
 }
 
 int Finder::reach() const
@@ -109,12 +125,31 @@ void Finder::setFormat(double widthMm, double heightMm)
     aim();
 }
 
+void Finder::setFrame(double ratio)
+{
+    m_frame = std::max(0.0, ratio);
+    aim();
+}
+
+void Finder::setScale(double scale)
+{
+    if (scale <= 0 || scale == m_scale) {
+        return;
+    }
+    for (LensChoice::Camera &camera : m_cameras) {
+        camera.focalMm *= scale / m_scale;
+    }
+    m_scale = scale;
+    aim();
+}
+
 void Finder::setFocal(double mm)
 {
     if (mm <= 0) {
         return;
     }
     m_wanted = mm;
+    m_chosen = true;
     aim();
 }
 
@@ -142,13 +177,16 @@ void Finder::start()
         fail(kKeyNone);
         return;
     }
+    for (LensChoice::Camera &camera : m_cameras) {
+        camera.focalMm *= m_scale;
+    }
     m_running = true;
     m_open.clear();
     CameraDevice::keepScreenOn(true);
 
     // At first the main lens as it is: the focal length it shows on the format.
     if (m_wanted <= 0) {
-        m_wanted = LensChoice::focalAt(m_cameras.front(), m_format, 1);
+        m_wanted = LensChoice::focalAt(m_cameras.front(), filmed(), 1);
     }
     aim();
 }
@@ -192,7 +230,7 @@ void Finder::aim()
     if (!m_running) {
         return;
     }
-    const LensChoice::Choice choice = LensChoice::choose(m_cameras, m_format, m_wanted);
+    const LensChoice::Choice choice = LensChoice::choose(m_cameras, filmed(), m_wanted);
     if (choice.id != m_open) {
         const int run = ++m_run;
         const char *key = m_device->open(
@@ -218,9 +256,10 @@ void Finder::aim()
     m_device->zoom(choice.zoom);
 
     const LensChoice::Camera *open = camera(choice.id);
-    m_focal = choice.reach == LensChoice::Choice::Reach::Within || !open
+    m_focal = choice.reach != LensChoice::Choice::Reach::TooLong || !open
         ? m_wanted
-        : LensChoice::focalAt(*open, m_format, choice.zoom);
+        : LensChoice::focalAt(*open, filmed(), choice.zoom);
+    m_share = choice.share;
     m_reach = Reach(choice.reach);
     Q_EMIT focalChanged();
 }
@@ -228,15 +267,48 @@ void Finder::aim()
 // The picture turned as the screen stands, so it is upright however the phone is held.
 void Finder::show(QVideoFrame frame)
 {
+    frame.setRotation(QtVideo::Rotation(uprightTurn(int(frame.rotation()))));
+    const int run = m_run;
+    learn(frame);
+    if (run != m_run) {
+        return;     // its shape chose another camera: this picture is the old one's
+    }
+    // After `learn`: who waits for the first picture asks how far the phone reaches.
     if (!m_ready) {
         m_ready = true;
         Q_EMIT readyChanged();
     }
-    if (!m_sink) {
+    if (m_sink) {
+        m_sink->setVideoFrame(frame);
+    }
+}
+
+// How the picture stands and its shape decide what the frame lines hold.
+void Finder::learn(const QVideoFrame &frame)
+{
+    const QSize size = frame.size();
+    if (size.isEmpty()) {
         return;
     }
-    frame.setRotation(QtVideo::Rotation(uprightTurn(int(frame.rotation()))));
-    m_sink->setVideoFrame(frame);
+    const bool turned = int(frame.rotation()) % 180 != 0;
+    const bool upright = (size.height() > size.width()) != turned;
+    const LensChoice::Held held = upright ? LensChoice::Held::Upright : LensChoice::Held::Lying;
+    const double ratio = double(std::max(size.width(), size.height())) / std::min(size.width(), size.height());
+    if (held == m_held && ratio == m_pictureRatio) {
+        return;
+    }
+    m_held = held;
+    m_pictureRatio = ratio;
+    if (!m_chosen && !m_cameras.empty()) {
+        m_wanted = LensChoice::focalAt(m_cameras.front(), filmed(), 1);
+    }
+    aim();
+}
+
+// The format as the phone's whole picture stands for it.
+LensChoice::Format Finder::filmed() const
+{
+    return {LensChoice::span(m_format, m_frame, m_held, m_pictureRatio), m_format.heightMm};
 }
 
 const LensChoice::Camera *Finder::camera(const std::string &id) const

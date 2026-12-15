@@ -5,7 +5,7 @@
 
 use core::pin::Pin;
 
-use companion_services::Shot;
+use companion_services::{parse_focal, Shot};
 use cxx_qt_lib::QString;
 
 use super::qobject::Sucher;
@@ -89,6 +89,19 @@ impl Sucher {
         self.show(Call::View, |s| Ok(s.sucher_look()))
     }
 
+    pub(super) fn lenses(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.sucher_lenses()))
+    }
+
+    pub(super) fn focal(&self, text: &QString) -> f64 {
+        parse_focal(&text.to_string()).unwrap_or(0.0)
+    }
+
+    pub(super) fn scale(self: Pin<&mut Self>) -> f64 {
+        self.attempt(Call::View, |s| Ok(s.sucher_scale()))
+            .unwrap_or(1.0)
+    }
+
     pub(super) fn keep(
         self: Pin<&mut Self>,
         file: &QString,
@@ -128,6 +141,14 @@ impl Sucher {
 
     pub(super) fn set_look(self: Pin<&mut Self>, json: &QString) -> bool {
         self.alter(|s| Ok(s.sucher_set_look(&json.to_string())?))
+    }
+
+    pub(super) fn set_lenses(self: Pin<&mut Self>, json: &QString) -> bool {
+        self.alter(|s| Ok(s.sucher_set_lenses(&json.to_string())?))
+    }
+
+    pub(super) fn set_scale(self: Pin<&mut Self>, scale: f64) -> bool {
+        self.alter(|s| Ok(s.sucher_set_scale(scale)?))
     }
 
     pub(super) fn set_place(self: Pin<&mut Self>, id: &QString, place: &QString) -> bool {

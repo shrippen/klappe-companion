@@ -26,6 +26,9 @@ Item {
     property var names: []
     property var spoken: names
     property int currentIndex: 0
+    // Or a wheel that turns freely, as a zoom lens: `{ from, to, marks }`, and where it stands.
+    property var zoom: null
+    property real zoomValue: 0
     property bool filled: false
     // What the shutter does, for a screen reader.
     property string shutterText: ""
@@ -57,6 +60,7 @@ Item {
     readonly property real shutterTop: height - shutter.height - 2 * gap
 
     signal turned(int index)
+    signal zoomed(real value)
     signal shot()
     signal leaveAsked()
     signal settings()
@@ -120,25 +124,51 @@ Item {
         Accessible.name: Texts.t("ui.back")
         onClicked: frame.whenWritten(frame.leaveAsked)
     }
-    KanteDetentWheel {
+    // The room of the wheel, whichever is in it.
+    Item {
         id: wheel
 
-        objectName: "wheel"
         x: frame.lying ? frame.gap : (frame.width - width) / 2
         y: frame.lying ? back.y + back.height + frame.gap : frame.shutterTop - frame.gap - height
-        width: frame.lying ? implicitWidth : Math.min(implicitWidth, frame.width - 2 * frame.gap)
-        height: frame.lying ? frame.height - back.height - fill.height - 4 * frame.gap : implicitHeight
-        orientation: frame.lying ? Qt.Vertical : Qt.Horizontal
-        // Upright five options lie side by side, as far as the window lets them.
-        stepSize: frame.lying ? Math.max(48, KanteStyle.unit(48)) : KanteStyle.unit(72)
-        names: frame.names
-        spoken: frame.spoken
-        // Not a plain binding: turned, the wheel sets it itself, and two fingers change it too.
-        Binding on currentIndex { value: frame.currentIndex }
-        onActivated: index => frame.turned(index)
-        onGrain: Platform.feel(Platform.Touch.Grain)
-        onDetent: Platform.feel(Platform.Touch.Detent)
-        onStopped: Platform.feel(Platform.Touch.Stop)
+        width: frame.lying ? detents.implicitWidth : Math.min(detents.implicitWidth, frame.width - 2 * frame.gap)
+        height: frame.lying ? frame.height - back.height - fill.height - 4 * frame.gap : detents.implicitHeight
+
+        KanteDetentWheel {
+            id: detents
+
+            objectName: "wheel"
+            anchors.fill: parent
+            visible: frame.zoom === null
+            orientation: frame.lying ? Qt.Vertical : Qt.Horizontal
+            // Upright five options lie side by side, as far as the window lets them.
+            stepSize: frame.lying ? Math.max(48, KanteStyle.unit(48)) : KanteStyle.unit(72)
+            names: frame.names
+            spoken: frame.spoken
+            // Not a plain binding: turned, the wheel sets it itself, and two fingers change it too.
+            Binding on currentIndex { value: frame.currentIndex }
+            onActivated: index => frame.turned(index)
+            onGrain: Platform.feel(Platform.Touch.Grain)
+            onDetent: Platform.feel(Platform.Touch.Detent)
+            onStopped: Platform.feel(Platform.Touch.Stop)
+        }
+        Loader {
+            anchors.fill: parent
+            active: frame.zoom !== null
+
+            sourceComponent: KanteZoomWheel {
+                objectName: "zoomWheel"
+                orientation: frame.lying ? Qt.Vertical : Qt.Horizontal
+                from: frame.zoom?.from ?? 1
+                to: frame.zoom?.to ?? 2
+                marks: frame.zoom?.marks ?? []
+                format: v => Texts.number(Math.round(v * 10) / 10)
+                Binding on value { value: frame.zoomValue }
+                onMoved: value => frame.zoomed(value)
+                onGrain: Platform.feel(Platform.Touch.Grain)
+                onDetent: Platform.feel(Platform.Touch.Detent)
+                onStopped: Platform.feel(Platform.Touch.Stop)
+            }
+        }
     }
     KanteOverlayButton {
         id: fill

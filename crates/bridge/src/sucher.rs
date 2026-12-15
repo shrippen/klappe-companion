@@ -108,6 +108,15 @@ pub(crate) mod qobject {
         /// The frame lines and the LUT over the picture, `{frame_on, frame_ratio, lut, lut_on, fill}`.
         #[qinvokable]
         fn look(self: Pin<&mut Sucher>) -> QString;
+        /// The focal lengths offered, `{kind: "set"|"zoom", set: [mm], zoom_min, zoom_max}`.
+        #[qinvokable]
+        fn lenses(self: Pin<&mut Sucher>) -> QString;
+        /// A focal length as typed, in mm; 0 for what is none.
+        #[qinvokable]
+        fn focal(self: &Sucher, text: &QString) -> f64;
+        /// This phone's true focal length over the one it tells; 1 until matched.
+        #[qinvokable]
+        fn scale(self: Pin<&mut Sucher>) -> f64;
 
         // Commands.
 
@@ -141,6 +150,14 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "setLook"]
         fn set_look(self: Pin<&mut Sucher>, json: &QString) -> bool;
+        /// Keeps the focal lengths given as `lenses` reads them.
+        #[qinvokable]
+        #[cxx_name = "setLenses"]
+        fn set_lenses(self: Pin<&mut Sucher>, json: &QString) -> bool;
+        /// Keeps the match of this phone's lenses, for every project.
+        #[qinvokable]
+        #[cxx_name = "setScale"]
+        fn set_scale(self: Pin<&mut Sucher>, scale: f64) -> bool;
         /// Assigns a still to a location; empty takes it away.
         #[qinvokable]
         #[cxx_name = "setPlace"]

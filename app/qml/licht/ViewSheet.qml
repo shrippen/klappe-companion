@@ -43,6 +43,9 @@ Item {
 
     visible: false
 
+    function close() {
+        dialog.item?.close()
+    }
     function open() {
         dialog.active = true
         dialog.item.section = Math.max(0, root.sections.indexOf(root.viewId))

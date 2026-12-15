@@ -6,7 +6,7 @@ import "../licht"
 import "../shell"
 import "../shell/data.js" as Data
 
-// The module's section of the settings: the project's camera, the frame lines and the LUT over the
+// The module's section of the settings: the project's camera and lenses, the frame lines and the LUT over the
 // picture (the Sucher's own, apart from Licht's), and what the line under a still says.
 SectionCard {
     id: section
@@ -23,6 +23,12 @@ SectionCard {
     }
 
     FormatChoice { Layout.fillWidth: true }
+    KanteSectionLabel {
+        Layout.fillWidth: true
+        text: Texts.t("ui.sucher.lens")
+        rule: true
+    }
+    LensChoice { Layout.fillWidth: true }
     KanteSectionLabel {
         Layout.fillWidth: true
         text: Texts.t("ui.light.frame.title")
