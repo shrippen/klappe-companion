@@ -148,9 +148,10 @@ Item {
                     }
                     KanteButton {
                         objectName: "sheetClose"
-                        Layout.preferredWidth: KanteStyle.unit(48)
+                        // As wide as it asks: the phone's style pads so much that 48 units left no
+                        // room for the sign.
+                        Layout.minimumWidth: Math.max(implicitWidth, KanteStyle.unit(48))
                         Layout.preferredHeight: KanteStyle.unit(48)
-                        // Not "✕": the phone's fonts lack it.
                         text: "×"
                         font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.4)
                         Accessible.name: Texts.t("ui.done")
