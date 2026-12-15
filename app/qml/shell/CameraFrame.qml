@@ -102,7 +102,7 @@ Item {
         height: frame.lying ? frame.height - back.height - fill.height - 4 * frame.gap : implicitHeight
         orientation: frame.lying ? Qt.Vertical : Qt.Horizontal
         // Upright five options lie side by side, as far as the window lets them.
-        stepSize: frame.lying ? Math.max(44, KanteStyle.unit(44)) : KanteStyle.unit(72)
+        stepSize: frame.lying ? Math.max(48, KanteStyle.unit(48)) : KanteStyle.unit(72)
         names: frame.names
         spoken: frame.spoken
         currentIndex: frame.currentIndex

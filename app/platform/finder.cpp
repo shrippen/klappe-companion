@@ -5,8 +5,6 @@
 #include "permission.h"
 #include "picture_turn.h"
 
-#include <QDateTime>
-#include <QDir>
 #include <QGuiApplication>
 #include <QScreen>
 
@@ -17,7 +15,6 @@ constexpr auto kKeyNone = "ui.error.camera_failed";
 // Super 35 until the page sets the project's format (FORMAT.md, `unterwegs/sucher/`).
 constexpr LensChoice::Format kSuper35{24.89, 18.66};
 
-// How far the screen is turned from the way the device holds it upright, in degrees.
 // The degrees the sensor's picture is turned for the person, as the screen stands now.
 int uprightTurn(int sensor)
 {

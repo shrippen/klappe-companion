@@ -6,8 +6,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Das Foto kommt aus der App (Licht, Bildansicht, ⋯, „Farbtafel einsenden“): ohne Ort, mit fester Belichtung. Bitte unten anhängen.
-        The photo comes from the app (Light, picture view, ⋯, "Send a colour chart"): no location, exposure held. Please attach it below.
+        Das Foto kommt aus der App (Licht, Zahnrad, „Rahmen“, „Farbtafel einsenden“): ohne Ort, mit fester Belichtung. Bitte unten anhängen.
+        The photo comes from the app (Light, gear, "Frame", "Send a colour chart"): no location, exposure held. Please attach it below.
   - type: input
     id: model
     attributes:

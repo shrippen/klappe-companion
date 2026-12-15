@@ -57,7 +57,7 @@ fn wave_key(wave: WaveMode) -> String {
 
 impl Session {
     /// How the view is set: `Falschfarbe · ARRI`, `Bild · Wartburg · 2,39 : 1`.
-    pub(super) fn look_text(&self, look: &Look) -> String {
+    fn look_text(&self, look: &Look) -> String {
         self.look_parts(look).join(SEPARATOR)
     }
 
@@ -72,7 +72,7 @@ impl Session {
             let named = self.light.book.luts.iter().find(|l| Some(l.id) == lut);
             parts.extend(named.map(|l| l.name.clone()));
             if look.frame_on {
-                parts.push(format!("{} : 1", self.number_text(look.frame_ratio)));
+                parts.push(self.ratio_text(look.frame_ratio, 1.0));
             }
         }
 
@@ -128,10 +128,15 @@ impl Session {
         let media = format!("{id}.{PICTURE_EXT}");
         self.store().keep_media(file, &media)?;
 
-        let name = self.next_picture_name();
-        let at = self.now().timestamp();
+        let picture = Picture {
+            id,
+            name: self.next_picture_name(),
+            at: self.now().timestamp(),
+            said: self.look_text(&self.light.book.look),
+            file: media.clone(),
+        };
         let kept = self.edit_light(|book| {
-            book.keep_picture(id, &name, at, media.clone());
+            book.keep_picture(picture);
             Ok(id)
         });
         // Saved: a file that stays in the outbox is harmless.
@@ -143,7 +148,7 @@ impl Session {
         kept
     }
 
-    /// "Bild 3" after two; a number is not used twice.
+    /// "Bild 3" after two; never a name another picture has.
     fn next_picture_name(&self) -> String {
         let pictures = &self.light.book.pictures;
         let named = |number: usize| fill(self.text(NAME_KEY), &[&number.to_string()]);
@@ -158,7 +163,7 @@ impl Session {
         let Picture {
             name,
             at,
-            look,
+            said,
             file,
             ..
         } = self.light.book.picture(id)?;
@@ -168,7 +173,7 @@ impl Session {
             id,
             name: name.clone(),
             time_text: self.light_time(at.as_second()),
-            said: self.look_text(look),
+            said: said.clone(),
             picture: path.map(|p| p.to_string_lossy().into_owned()),
         })
     }
