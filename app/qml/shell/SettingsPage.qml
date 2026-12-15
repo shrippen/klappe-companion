@@ -24,7 +24,7 @@ ShellPage {
     // The languages to choose from, each by its own name.
     property var languages: []
 
-    title: Texts.t("ui.settings")
+    title: Texts.t("ui.settings.app")
 
     onReload: {
         page.languages = Data.parse(Shell.languagesView()) ?? []

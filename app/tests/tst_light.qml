@@ -186,6 +186,20 @@ LightCase {
         }
     }
 
+    // Review of #191: left at once by the sheet, the camera waits for its picture as with "‹".
+    function test_all_settings_wait_for_the_picture() {
+        openMeter()
+        find("gearButton").clicked()
+        tryVerify(() => findChild(win, "viewSheet")?.opened === true, 2000)
+        const meter = win.pageStack.currentItem
+        meter.busy = true
+        findChild(findChild(win, "viewSheet").contentItem, "allSettings").clicked()
+        compare(win.pageStack.currentItem, meter)
+
+        meter.busy = false
+        tryVerify(() => win.pageStack.currentItem.module?.id === "light", 2000)
+    }
+
     // Owner, 15.12.2026: the checks come once in a setup, after a wall is kept.
     function test_the_checks_are_asked_at_the_first_wall() {
         const sheet = () => findChild(win, "checkSheet")

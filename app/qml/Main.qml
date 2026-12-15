@@ -216,6 +216,8 @@ Kirigami.ApplicationWindow {
         // side, lay over the list below.
         if (page.alone ?? false) {
             page.visible = false
+            // Only such a page turns with the phone, however it was left (the next one says it anew).
+            Platform.setTurning(Platform.Turning.Upright)
         }
         root.pages.release(page)
     }
@@ -274,7 +276,9 @@ Kirigami.ApplicationWindow {
             }
         }
 
-        const columns = Math.max(1, Math.floor(stack.width / stack.defaultColumnWidth))
+        // Nor does one stay beside a page that has it alone now: "‹" would close that one instead.
+        const alone = stack.currentItem?.alone ?? false
+        const columns = alone ? 1 : Math.max(1, Math.floor(stack.width / stack.defaultColumnWidth))
         const inSight = stack.currentIndex + columns
         if (inSight < stack.depth) {
             stack.pop(stack.get(inSight - 1))

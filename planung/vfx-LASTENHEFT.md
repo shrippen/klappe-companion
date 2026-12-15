@@ -283,12 +283,12 @@ Die Daten fließen in das Klappe-Projekt zurück (Klappe `FORMAT.md`, Abschnitt 
 jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie zusammen wie in LF-61.
 
 - **LF-70 Muss** Konto je Projekt, auf der Seite „Server und Abgleich“ der Einstellungen des Projekts
-  (Projektseite, „Einstellungen des Projekts“): WebDAV-Adresse (z. B. Nextcloud), Benutzer,
-  App-Passwort; „Prüfen“ meldet, ob die Verbindung steht. Jedes Projekt hat sein eigenes Konto;
+  (Reiter „Projekt“; Weg dorthin: Zahnrad eines Moduls oder Projektseite): WebDAV-Adresse
+  (z. B. Nextcloud), Benutzer, App-Passwort; „Prüfen“ meldet, ob die Verbindung steht. Jedes Projekt hat sein eigenes Konto;
   „Abmelden“ löscht nur das Konto und das Passwort dieses Projekts. Ein Projekt ohne Konto bietet
   „Konto von … übernehmen“ mit dem Konto eines anderen Projekts an: Adresse und Benutzer werden
   kopiert, das Passwort legt die App für das neue Projekt im Schlüsselspeicher an. Die Seite
-  „Einstellungen“ im Menü behält nur, was für die ganze App gilt. Verbunden wird nur über HTTPS mit
+  „Einstellungen der App“ im Menü behält nur, was für die ganze App gilt. Verbunden wird nur über HTTPS mit
   einem Zertifikat, dem das System vertraut; selbst installierte Zertifikate gelten nicht, weil
   jemand mit einem solchen das Passwort mitlesen könnte. Das Passwort liegt nur im
   Schlüsselspeicher des Systems (Android Keystore, auf dem Desktop Secret Service oder KWallet), je

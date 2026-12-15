@@ -331,9 +331,8 @@ Kirigami.Page {
                 CutButton {
                     objectName: "allTakes"
                     visible: start.tab === 0 && start.shownTake !== ""
-                    implicitWidth: allLabel.implicitWidth + KanteStyle.unit(20)
+                    implicitWidth: Math.max(KanteStyle.unit(48), allLabel.implicitWidth + KanteStyle.unit(20))
                     Layout.fillHeight: true
-                    Layout.margins: KanteStyle.unit(4)
                     color: KanteStyle.tint1Color
                     accessibleName: Texts.t("ui.take.all")
                     onClicked: start.Window.window.pages.open("vfx/TakeListPage", { start: start })

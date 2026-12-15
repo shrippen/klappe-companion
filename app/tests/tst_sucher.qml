@@ -115,6 +115,45 @@ TestCase {
         compare(win.pageStack.currentItem.place, "a-hof")
     }
 
+    // Review of #191: on its side, with the pages below hidden (600 ms after the camera came), the
+    // settings closed again at once and the start page stood there.
+    function test_on_its_side_all_settings_open_from_a_location() {
+        Shell.homeProjects = [{ id: "p1", name: "Nachtwache", days: [], takes: 0 }]
+        openFinder()
+        win.width = 829
+        win.height = 392
+        wait(1000)
+        findChild(openSheet(0).contentItem, "allSettings").clicked()
+        wait(1000)
+        compare(win.pageStack.currentItem.module?.id, "sucher")
+
+        // A page beside the settings goes too, with the system's back as with the button.
+        win.pageStack.currentItem.push("shell/AccountPage", {})
+        wait(1000)
+        win.pageStack.goBack()
+        wait(1000)
+        win.pageStack.currentItem.back()
+        wait(1000)
+        compare(win.pageStack.currentItem.objectName, "finderPage")
+        compare(win.pageStack.currentItem.place, "a-hof")
+        win.pageStack.currentItem.close()
+        wait(1000)
+        verify(win.pageStack.currentItem === win.pages.items["sucher/PlacePage"], "the camera was over its location")
+    }
+
+    // Review of #191: left by the menu, every page turned with the phone from then on.
+    function test_left_by_the_menu_the_settings_stop_turning() {
+        Shell.homeProjects = [{ id: "p1", name: "Nachtwache", days: [], takes: 0 }]
+        openFinder()
+        findChild(openSheet(0).contentItem, "allSettings").clicked()
+        tryVerify(() => win.pageStack.currentItem.module?.id === "sucher", 2000)
+        compare(Platform.turning, Platform.Turning.Free)
+
+        win.pageStack.pop(win.pageStack.get(0))
+
+        tryCompare(Platform, "turning", Platform.Turning.Upright, 2000)
+    }
+
     function test_without_a_project_it_says_so() {
         Sucher.project = false
         Finder.calls = []
@@ -245,16 +284,17 @@ TestCase {
     // Left right after the shutter, by any way, the still is kept where it was taken: the location
     // was forgotten before the card was written (review of #186).
     function test_left_at_once_the_still_keeps_its_location() {
-        const ways = [() => find("backButton").clicked(), () => find("keptButton").clicked(), () => win.pageStack.goBack()]
+        const ways = [() => find("backButton").clicked(), () => find("keptButton").clicked(), () => win.pageStack.goBack(), all => all.clicked()]
         for (const leave of ways) {
             openFinder()
             Finder.ready = true
             Sucher.calls = []
+            const all = leave === ways[3] ? findChild(openSheet(0).contentItem, "allSettings") : null
             find("shutter").clicked()
-            leave()
+            leave(all)
             tryVerify(() => Sucher.calls.length > 0, 3000)
             compare(Sucher.calls.join(), "keep:still-1.jpg:a-hof")
-            tryVerify(() => win.pageStack.currentItem === win.pages.items["sucher/PlacePage"], 2000)
+            tryVerify(() => win.pageStack.currentItem?.objectName !== "finderPage", 2000)
             while (win.pageStack.depth > 1) {
                 win.pageStack.pop()
             }

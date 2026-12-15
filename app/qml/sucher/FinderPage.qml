@@ -365,7 +365,7 @@ ShellPage {
         onLutChanged: page.read()
         canChart: false
         // In place of the camera, which stops meanwhile; back opens it again.
-        onAllAsked: page.swap("shell/ProjectSettingsPage", { section: "sucher", returnTo: { name: "sucher/FinderPage", props: { place: page.place, placeName: page.placeName } } })
+        onAllAsked: frame.whenWritten(() => page.swap("shell/ProjectSettingsPage", { section: "sucher", returnTo: { name: "sucher/FinderPage", props: { place: page.place, placeName: page.placeName } } }))
         onChanged: (key, value) => page.change(key, value)
     }
     Component {
