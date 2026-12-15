@@ -14,6 +14,7 @@ mod lut;
 mod material;
 mod picture;
 mod show;
+pub(crate) mod sync;
 
 use std::collections::BTreeMap;
 

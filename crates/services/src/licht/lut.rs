@@ -7,8 +7,10 @@
 //! light_chain ──► { strip, size, matrix, encode }  the picture view's KanteLutLayer
 //! ```
 
+use std::path::PathBuf;
+
 use companion_licht as licht;
-use companion_licht::{Item, Lut, LutInput, LutSpec, MaterialError};
+use companion_licht::{Item, Lut, LutInput, LutSpec, Material, MaterialError};
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -25,6 +27,8 @@ pub struct LutView {
     pub id: Uuid,
     pub name: String,
     pub input: LutInput,
+    /// Its file is on this device; before, it comes with a sync.
+    pub here: bool,
 }
 
 /// What the picture view runs: decode sRGB, the matrix, encode for the LUT, the LUT's strip.
@@ -44,11 +48,7 @@ impl Session {
         let bytes = self.store().read_outbox(outbox_file)?;
         let lut = Lut::parse(&String::from_utf8_lossy(&bytes))?;
         let id = Uuid::new_v4();
-        let strip_file = format!("{id}.{STRIP_EXT}");
-        self.store().put_media(
-            &strip_file,
-            &ppm(lut.size * lut.size, lut.size, &lut.strip()),
-        )?;
+        self.keep_strip(id, &lut)?;
         self.store()
             .keep_media(outbox_file, &format!("{id}.{CUBE_EXT}"))?;
 
@@ -78,6 +78,7 @@ impl Session {
                 id: l.id,
                 name: l.spec.v.name.clone(),
                 input: l.spec.v.input,
+                here: self.has_cube(l.id),
             })
             .collect()
     }
@@ -95,13 +96,53 @@ impl Session {
     /// Takes a LUT out of the project, on every device; its files here go.
     pub fn remove_light_lut(&mut self, id: Uuid) -> Result<(), ServiceError> {
         self.edit_material(|m, now| m.delete::<LutSpec>(id, now))?;
+        self.drop_lut_files(id);
+
+        Ok(())
+    }
+
+    /// Removes the files of the LUTs another device took out of the project.
+    pub(super) fn drop_deleted_luts(&self, material: &Material) {
+        for lut in material.luts.iter().filter(|l| !l.is_living()) {
+            self.drop_lut_files(lut.id);
+        }
+    }
+
+    fn drop_lut_files(&self, id: Uuid) {
         for ext in [CUBE_EXT, STRIP_EXT] {
             if let Err(e) = self.store().forget_media(&format!("{id}.{ext}")) {
                 eprintln!("LUT file {id}.{ext} not removed: {e}");
             }
         }
+    }
 
-        Ok(())
+    fn has_cube(&self, id: Uuid) -> bool {
+        let path = self.store().media_path(&format!("{id}.{CUBE_EXT}"));
+
+        matches!(path, Ok(Some(_)))
+    }
+
+    /// The strip of a LUT; made here when only its `.cube` came with a sync. None while that is
+    /// not here yet.
+    fn lut_strip(&self, id: Uuid) -> Result<Option<PathBuf>, ServiceError> {
+        let file = format!("{id}.{STRIP_EXT}");
+        if let Some(path) = self.store().media_path(&file)? {
+            return Ok(Some(path));
+        }
+        let Some(cube) = self.store().read_media(&format!("{id}.{CUBE_EXT}"))? else {
+            return Ok(None);
+        };
+        self.keep_strip(id, &Lut::parse(&String::from_utf8_lossy(&cube))?)?;
+
+        Ok(self.store().media_path(&file)?)
+    }
+
+    fn keep_strip(&self, id: Uuid, lut: &Lut) -> Result<(), ServiceError> {
+        let strip = ppm(lut.size * lut.size, lut.size, &lut.strip());
+
+        Ok(self
+            .store()
+            .put_media(&format!("{id}.{STRIP_EXT}"), &strip)?)
     }
 
     /// The LUT, while it is in the project.
@@ -130,10 +171,7 @@ impl Session {
         let Some(entry) = self.lut_entry(id) else {
             return Ok(None);
         };
-        let Some(path) = self
-            .store()
-            .media_path(&format!("{}.{STRIP_EXT}", entry.id))?
-        else {
+        let Some(path) = self.lut_strip(id)? else {
             return Ok(None);
         };
         let encode = match entry.spec.v.input {

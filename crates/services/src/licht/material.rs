@@ -32,8 +32,16 @@ impl Session {
             })
     }
 
-    fn material_of(&self, project: Uuid) -> Result<Material, ServiceError> {
+    pub(super) fn material_of(&self, project: Uuid) -> Result<Material, ServiceError> {
         Ok(self.store().load(&doc(project))?.unwrap_or_default())
+    }
+
+    pub(super) fn save_material(
+        &self,
+        project: Uuid,
+        material: &Material,
+    ) -> Result<(), ServiceError> {
+        Ok(self.store().save(&doc(project), material)?)
     }
 
     /// Runs `change` on the open project's material and saves it; nothing is kept when it fails.
@@ -47,7 +55,7 @@ impl Session {
         self.note_mark(material.high());
         let now = self.next_now();
         let out = change(&mut material, now)?;
-        self.store().save(&doc(project), &material)?;
+        self.save_material(project, &material)?;
         self.note_mark(now.mark);
 
         Ok(out)
@@ -105,7 +113,7 @@ impl Session {
 
     fn join_material(&self, from: Uuid, into: Uuid) -> Result<(), ServiceError> {
         let both = merge(&[self.material_of(from)?, self.material_of(into)?]);
-        self.store().save(&doc(into), &both)?;
+        self.save_material(into, &both)?;
 
         Ok(self.store().remove(&doc(from))?)
     }

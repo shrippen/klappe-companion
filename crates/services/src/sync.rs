@@ -17,11 +17,13 @@
 use klappe_datenblatt::Mark;
 use klappe_remote::{Condition, Fetched};
 use serde::Serialize;
+use uuid::Uuid;
 
 use crate::account::Connection;
 use crate::devices;
 use crate::error::ServiceError;
 use crate::klappe::{KlappeFiles, KlappeLink};
+use crate::licht;
 use crate::session::Session;
 use crate::sync_media::{MediaRemote, MediaStep};
 use crate::sync_status::SyncDone;
@@ -29,6 +31,12 @@ use crate::vfx;
 
 const NOT_UPLOADED_KEY: &str = "ui.error.klappe_not_uploaded";
 const NO_COPY_KEY: &str = "ui.error.klappe_no_copy";
+const DEVICE_EXT: &str = ".yaml";
+
+/// Whether a path below `unterwegs/<module>/` is no device file: only `*.yaml` right there count.
+fn skipped(path: &str) -> bool {
+    path.contains('/') || !path.ends_with(DEVICE_EXT)
+}
 
 /// How a sync ended: the key of the text of a failure (empty for none) and what it found.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -109,6 +117,8 @@ pub struct SyncFetch {
     job: SyncJob,
     klappe: KlappeFiles,
     devices: Vec<Fetched>,
+    /// The files of `unterwegs/licht/`: the monitor's material.
+    light: Vec<Fetched>,
     /// The files of `unterwegs/geraete/`: the names of the devices (`devices.rs`).
     names: Vec<Fetched>,
 }
@@ -118,6 +128,9 @@ pub struct SyncFetch {
 pub struct SyncUpload {
     job: SyncJob,
     bytes: Vec<u8>,
+    /// This device's file for `unterwegs/licht/`; none while there is nothing to share, or when
+    /// the one on the server was left alone.
+    light: Option<Vec<u8>>,
     /// This device's file for `unterwegs/geraete/`.
     name: Vec<u8>,
     /// The project's highest mark in `bytes`.
@@ -221,6 +234,7 @@ impl Session {
             job,
             klappe,
             devices,
+            light,
             names,
         } = fetch;
         if !self.link_holds(&job.link)? {
@@ -239,6 +253,8 @@ impl Session {
         report.devices = incoming.devices;
         report.refused = incoming.refused;
         self.take_in(job.link.project, incoming.sheets)?;
+        let light = self.take_light(job.link.project, light, &job.own);
+        report.refused.extend(light.refused);
 
         // A folder never read as a Klappe project (mistyped) gets no `unterwegs/` of ours.
         let dir = self.store().klappe_dir(&job.link.project.to_string())?;
@@ -253,9 +269,8 @@ impl Session {
         let high = self.group_high(job.link.project);
         let media = MediaStep {
             store: self.store().clone(),
-            link: job.link.clone(),
             device: self.device(),
-            plan: self.media_plan(job.link.project),
+            plans: vec![self.media_plan(&job.link), self.light_media_plan(&job.link)],
         };
 
         Ok((
@@ -263,11 +278,19 @@ impl Session {
             Some(SyncUpload {
                 job,
                 bytes,
+                light: light.own,
                 name,
                 high,
                 media,
             }),
         ))
+    }
+}
+
+impl Session {
+    /// The highest mark of what `project` shares, every module's: what files made now hold at most.
+    pub(crate) fn group_high(&self, project: Uuid) -> Mark {
+        self.sheets_high(project).max(self.light_high(project))
     }
 }
 
@@ -331,7 +354,11 @@ impl Connection {
         // Only the files right in the folder; none while no device wrote one.
         let devices = self
             .client()
-            .fetch_tree(&folder, vfx::sync::skipped)?
+            .fetch_tree(&folder, skipped)?
+            .unwrap_or_default();
+        let light = self
+            .client()
+            .fetch_tree(&licht::sync::folder(&job.link), skipped)?
             .unwrap_or_default();
 
         let names = self.fetch_names(&job.link);
@@ -340,6 +367,7 @@ impl Connection {
             job,
             klappe,
             devices,
+            light,
             names,
         })
     }
@@ -360,15 +388,24 @@ impl Connection {
 
     /// Writes this device's file, and the folders above it where missing.
     pub(crate) fn put_sync(&self, upload: &SyncUpload) -> Result<(), ServiceError> {
-        let folder = vfx::sync::folder(&upload.job.link);
-        self.client().make_folder(&folder)?;
+        let link = &upload.job.link;
+        self.put_own(&vfx::sync::folder(link), upload, &upload.bytes)?;
+        if let Some(bytes) = &upload.light {
+            self.put_own(&licht::sync::folder(link), upload, bytes)?;
+        }
+        self.put_name(upload);
+
+        Ok(())
+    }
+
+    fn put_own(&self, folder: &str, upload: &SyncUpload, bytes: &[u8]) -> Result<(), ServiceError> {
+        self.client().make_folder(folder)?;
         // The device's own file: nobody else writes it, so no condition.
         self.client().put(
             &format!("{folder}/{}", upload.job.own),
-            &upload.bytes,
+            bytes,
             Condition::Any,
         )?;
-        self.put_name(upload);
 
         Ok(())
     }
@@ -406,8 +443,13 @@ impl SyncFetch {
             job,
             klappe,
             devices,
+            light: Vec::new(),
             names: Vec::new(),
         }
+    }
+
+    pub(crate) fn with_light(self, light: Vec<Fetched>) -> Self {
+        Self { light, ..self }
     }
 
     pub(crate) fn with_names(self, names: Vec<Fetched>) -> Self {
@@ -457,5 +499,27 @@ impl SyncUpload {
 
     pub(crate) fn name(&self) -> &[u8] {
         &self.name
+    }
+
+    pub(crate) fn light(&self) -> Option<&[u8]> {
+        self.light.as_deref()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_device_files_right_in_the_folder_are_fetched() {
+        assert!(!skipped("0000beef.yaml"));
+        for path in [
+            "notiz.txt",
+            "alt",
+            "alt/0000beef.yaml",
+            "x.yaml/0000beef.yaml",
+        ] {
+            assert!(skipped(path), "{path}");
+        }
     }
 }

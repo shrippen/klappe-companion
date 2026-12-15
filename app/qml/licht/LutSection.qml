@@ -70,7 +70,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.preferredHeight: KanteStyle.unit(48)
             emphasis: modelData.id === section.shown ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Quiet
-            text: modelData.name + " · " + Texts.t("ui.light.lut_input." + modelData.input)
+            text: modelData.name + " · " + Texts.t(modelData.here === false ? "ui.light.lut_waits" : "ui.light.lut_input." + modelData.input)
             onClicked: section.show(modelData.id)
         }
     }
