@@ -285,7 +285,7 @@ ShellPage {
             text: Texts.t("ui.light.template.band_add")
             onClicked: {
                 page.finish()
-                if (Light.addBand(page.templateId)) {
+                if (!page.wrong && Light.addBand(page.templateId)) {
                     page.read()
                 }
             }

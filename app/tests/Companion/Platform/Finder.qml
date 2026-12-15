@@ -19,6 +19,7 @@ QtObject {
     // Asked for: the focal length shown, until the test says otherwise.
     property real wanted: finder.focal
     property int reach: 0
+    property real widest: 0
     property real share: 1
     property real frame: 0
     property real scale: 1
