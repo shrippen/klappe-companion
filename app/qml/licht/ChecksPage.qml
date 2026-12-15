@@ -106,6 +106,9 @@ ShellPage {
                     objectName: "checkRemove"
                     Layout.preferredWidth: KanteStyle.unit(48)
                     Layout.preferredHeight: KanteStyle.unit(48)
+                    // The phone's style pads so much that the sign had no room.
+                    leftPadding: KanteStyle.unit(8)
+                    rightPadding: KanteStyle.unit(8)
                     text: "×"
                     Accessible.name: Data.fill(Texts.t("ui.light.checks.remove"), [line.check.name])
                     onClicked: page.drop(line.check.id)
