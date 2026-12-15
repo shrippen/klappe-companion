@@ -3,8 +3,8 @@
 //!
 //!   phone picture ──sRGB decode──► linear Rec.709 ──matrix──► camera gamut ──encode──► LUT ──► seen
 //!
-//! The phone's processed output is Rec.709 primaries with the sRGB curve (the camera is held to a
-//! straight tone curve). A correction per phone model from the charts sent (`Farbtafel einsenden`)
+//! The phone's processed output is Rec.709 primaries with about the sRGB curve (the camera is held
+//! to a gamma of 2.2). A correction per phone model from the charts sent (`Farbtafel einsenden`)
 //! comes once there are charts; until then the chain takes the phone as Rec.709.
 //! A LUT is parsed from Adobe's `.cube` text and handed on as a strip: N tiles of N × N side by
 //! side, blue picks the tile, red runs along x, green along y.

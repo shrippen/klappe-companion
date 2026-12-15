@@ -17,9 +17,9 @@
 #include <memory>
 
 // The back camera as a light meter: exposure, gain and white balance stand still and the tone curve
-// is straight, so twice the light is twice the number. Qt Multimedia cannot hold them on Android, so
-// this has the system's camera (`CameraDevice`) do it. It knows no module: a page gets a coarse
-// grid of each picture and hands it to the bridge.
+// is known and undone for the grid, so twice the light is twice the number. Qt Multimedia cannot
+// hold them on Android, so this has the system's camera (`CameraDevice`) do it. It knows no module:
+// a page gets a coarse grid of each picture and hands it to the bridge.
 //
 //   CameraDevice ── picture, exposure ─► FixedCamera ─► MeterFlow (finds the exposure, checks it)
 //        ▲                                                  │
