@@ -126,7 +126,7 @@ impl Session {
         Ok(Some(ChainView {
             strip: path.to_string_lossy().into_owned(),
             size: entry.size,
-            matrix: licht::matrix_for(entry.input, licht::correction_of("")),
+            matrix: licht::matrix_for(entry.input),
             encode,
         }))
     }

@@ -434,7 +434,7 @@ TestCase {
         compare(Light.lookValue.wave_mode, "parade")
         compare(FixedCamera.traces.wave, "parade")
         tryVerify(() => visibleNamed("pixelWave").length === 1, 2000)
-        compare(visibleNamed("pixelWave")[0].panes.join(), "R,G,B")
+        compare(visibleNamed("pixelWave")[0].panes.join(), "ui.light.mono.red,ui.light.mono.green,ui.light.mono.blue", "the panes are named from the catalogue")
         compare(FixedCamera.traces.turn % 180, 0, "on its side the waveform follows the sensor")
     }
 

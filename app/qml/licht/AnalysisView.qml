@@ -185,7 +185,7 @@ Rectangle {
             ticks: [0, 50, 100]
             formatter: value => String(value)
             traceSource: one.video !== null ? "image://traces/wave/" + one.traces : ""
-            panes: one.look.wave_mode === "parade" ? ["R", "G", "B"] : []
+            panes: one.look.wave_mode === "parade" ? [Texts.t("ui.light.mono.red"), Texts.t("ui.light.mono.green"), Texts.t("ui.light.mono.blue")] : []
             yTitle: Texts.t("ui.light.wave_signal")
             xTitle: Texts.t("ui.light.wave_x")
         }

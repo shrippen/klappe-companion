@@ -2,10 +2,10 @@
 //! look LUT expects, then the LUT.
 //!
 //!   phone picture ──sRGB decode──► linear Rec.709 ──matrix──► camera gamut ──encode──► LUT ──► seen
-//!                                                  (× the phone model's correction)
 //!
 //! The phone's processed output is Rec.709 primaries with the sRGB curve (the camera is held to a
-//! straight tone curve); a model's correction from a chart refines it, identity until one is known.
+//! straight tone curve). A correction per phone model from the charts sent (`Farbtafel einsenden`)
+//! comes once there are charts; until then the chain takes the phone as Rec.709.
 //! A LUT is parsed from Adobe's `.cube` text and handed on as a strip: N tiles of N × N side by
 //! side, blue picks the tile, red runs along x, green along y.
 
@@ -56,33 +56,13 @@ const REC709_TO_AP1: Matrix = [
     0.869_814_7,
 ];
 
-/// The matrix from the phone's linear Rec.709 to the LUT's gamut, with the phone model's
-/// correction applied first.
-pub fn matrix_for(input: LutInput, correction: Option<Matrix>) -> Matrix {
-    let gamut = match input {
+/// The matrix from the phone's linear Rec.709 to the LUT's gamut.
+pub fn matrix_for(input: LutInput) -> Matrix {
+    match input {
         LutInput::LogC3 => REC709_TO_AWG3,
         LutInput::AcesCct => REC709_TO_AP1,
         LutInput::Rec709 => IDENTITY,
-    };
-
-    multiply(&gamut, &correction.unwrap_or(IDENTITY))
-}
-
-fn multiply(a: &Matrix, b: &Matrix) -> Matrix {
-    let mut out = [0.0; 9];
-    for row in 0..3 {
-        for col in 0..3 {
-            out[row * 3 + col] = (0..3).map(|k| a[row * 3 + k] * b[k * 3 + col]).sum();
-        }
     }
-
-    out
-}
-
-/// The corrections known for phone models, from charts the community sent (`Farbtafel
-/// einsenden`); by the model as Android names it. None yet.
-pub fn correction_of(_model: &str) -> Option<Matrix> {
-    None
 }
 
 /// What a `.cube` file can be refused for.
@@ -99,7 +79,7 @@ pub enum LutError {
 }
 
 /// The largest LUT taken: 65 is the largest in common use.
-pub const MAX_SIZE: usize = 65;
+const MAX_SIZE: usize = 65;
 
 /// A 3D LUT: `size` steps each way, values red fastest, as in the file.
 #[derive(Debug, Clone, PartialEq)]
@@ -223,20 +203,11 @@ mod tests {
     #[test]
     fn white_stays_white_in_every_gamut() {
         for input in [LutInput::LogC3, LutInput::AcesCct, LutInput::Rec709] {
-            let m = matrix_for(input, None);
+            let m = matrix_for(input);
             for row in 0..3 {
                 let sum: f64 = m[row * 3..row * 3 + 3].iter().sum();
                 assert!((sum - 1.0).abs() < 1e-3, "{input:?} row {row}: {sum}");
             }
         }
-    }
-
-    #[test]
-    fn a_correction_comes_before_the_gamut() {
-        let swap = [0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0];
-        let m = matrix_for(LutInput::Rec709, Some(swap));
-        assert_eq!(m, swap);
-        let m = matrix_for(LutInput::AcesCct, Some(swap));
-        assert!((m[0] - REC709_TO_AP1[1]).abs() < 1e-9);
     }
 }

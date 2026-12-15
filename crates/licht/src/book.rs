@@ -44,7 +44,7 @@ pub enum LightError {
     NoLut(Uuid),
 }
 
-/// A look LUT the person loaded: its file is the media file `<id>.cube`, its strip `<id>.png`.
+/// A look LUT the person loaded: its file is the media file `<id>.cube`, its strip `<id>.ppm`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LutEntry {
     pub id: Uuid,
@@ -244,7 +244,6 @@ impl Book {
         Ok(())
     }
 
-    /// Takes a measurement out of the book.
     /// Keeps the settings of the analysis views; a LUT they name must be loaded.
     pub fn set_look(&mut self, look: Look) -> Result<(), LightError> {
         look.check()?;
@@ -289,6 +288,7 @@ impl Book {
         Ok(self.luts.remove(at))
     }
 
+    /// Takes a measurement out of the book.
     pub fn remove(&mut self, id: Uuid) -> Result<Measurement, LightError> {
         let at = self.measurements.iter().position(|m| m.id == id);
 
