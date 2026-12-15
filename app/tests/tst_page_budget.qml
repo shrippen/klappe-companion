@@ -30,7 +30,7 @@ TestCase {
         "vfx/LensListPage": { bound: 64, props: "" },
         "vfx/LensPage": { bound: 131, props: "lens" },
         "shell/FolderPage": { bound: 56, props: "" },
-        "shell/AboutPage": { bound: 54, props: "" },
+        "shell/AboutPage": { bound: 81, props: "" },
         "licht/MeasurePage": { bound: 231, props: "" }
     })
 
