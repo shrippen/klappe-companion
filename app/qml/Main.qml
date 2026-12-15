@@ -19,7 +19,8 @@ Kirigami.ApplicationWindow {
     // The modules: one entry each, the one place that names a module. `id` marks what the
     // module reports; `object` is its bridge object (`changed`, `failed`, `error`, `detail`,
     // `removed`); `projectPage` and `dayPage` open a project and a day (pages under app/qml),
-    // `actions` the buttons of the start page's thumb bar, `settingsSection` the module's section of the settings (a card), `keeper` a non-visual component
+    // `actions` the buttons of the start page's thumb bar, `settingsSection` the module's section of the settings (a
+    // card; `settingsNeedProject`: not without a project), `keeper` a non-visual component
     // made once, `joinDays` joins two days. A module that needs no project has a `homePage` in
     // place of these: its tile on the start page and its row in the menu open it.
     readonly property var modules: [
@@ -30,6 +31,7 @@ Kirigami.ApplicationWindow {
             projectPage: "vfx/ProjectPage",
             dayPage: "vfx/StartPage",
             settingsSection: "vfx/ProjectSettings",
+            settingsNeedProject: true,
             // The thumb bar of the start page: each opens the day used last, `wish` is what its
             // page does then ("": nothing more). No voice note without a microphone.
             actions: {
@@ -55,6 +57,7 @@ Kirigami.ApplicationWindow {
             title: "ui.light.title",
             object: Light,
             homePage: "licht/MeasurePage",
+            settingsSection: "licht/LightSettings",
             preload: [
                 { name: "licht/MeasurePage", props: { opened: false } },
                 { name: "licht/ListPage", props: { opened: false }, warm: true },
@@ -67,6 +70,8 @@ Kirigami.ApplicationWindow {
             title: "ui.sucher.title",
             object: Sucher,
             homePage: "sucher/FinderPage",
+            settingsSection: "sucher/FinderSettings",
+            settingsNeedProject: true,
             preload: [
                 { name: "sucher/ListPage", props: { opened: false }, warm: true },
                 { name: "sucher/PlacePage", props: { place: "", placeName: "", opened: false }, warm: true },

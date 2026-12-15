@@ -17,7 +17,7 @@ SectionCard {
     // Told under the first day's name when the session refused one.
     property string dayNote: ""
 
-    title: Texts.t("ui.project")
+    title: Texts.t("ui.vfx.title")
 
     function reload() {
         page.view = Data.parse(Vfx.settingsView()) ?? page.view

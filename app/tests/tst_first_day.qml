@@ -9,6 +9,7 @@ TestCase {
     when: windowShown
 
     function init() {
+        Shell.homeProjects = [{ id: "p1", name: "Nachtwache", days: [], takes: 0 }]
         Vfx.firstDaySet = []
         Vfx.firstDayTaken = true
         Vfx.settingsViewJson = JSON.stringify({
@@ -19,6 +20,7 @@ TestCase {
 
     function cleanup() {
         Vfx.settingsViewJson = "null"
+        Shell.homeProjects = []
     }
 
     // The first item below `item` whose `prop` is `value`.

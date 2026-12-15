@@ -107,7 +107,7 @@ Kirigami.ScrollablePage {
     function swap(name, props) {
         const pages = page.Window.window.pages
         page.close()
-        pages.open(page.folder + name, props)
+        pages.open(name.includes("/") ? name : page.folder + name, props)
     }
 
     // Closes the page first, so that nothing reads an entity that is about to go.

@@ -156,6 +156,36 @@ LightCase {
         Platform.still = "still-1.jpg"
     }
 
+    // Owner, 15.12.2026: all that can be set, in one place, from the gear; back by the button and by
+    // the system leads to the camera.
+    function test_all_settings_go_back_to_the_camera() {
+        openMeter()
+        win.width = 829
+        win.height = 392
+        for (const back of [() => win.pageStack.currentItem.back(), () => win.pageStack.goBack()]) {
+            find("gearButton").clicked()
+            tryVerify(() => findChild(win, "viewSheet")?.opened === true, 2000)
+            findChild(findChild(win, "viewSheet").contentItem, "allSettings").clicked()
+            tryVerify(() => win.pageStack.currentItem.module?.id === "light", 2000)
+            compare(win.pageStack.depth, 2, "in place of the camera")
+            verify(FixedCamera.calls.includes("close"), "the camera stops")
+            const page = win.pageStack.currentItem
+            wait(700)
+            compare(Platform.turning, Platform.Turning.Free, "the phone stays on its side")
+            verify(page.width >= win.width, "the whole window: " + page.width)
+            tryVerify(() => findChild(page, "choice_red") !== null, 3000)
+            findChild(page, "mode_monitor").clicked()
+            findChild(page, "choice_red").clicked()
+            compare(Light.lookValue.false_template, "red")
+            findChild(page, "framePreset").clicked()
+            compare(Light.lookValue.false_template, "red", "one choice keeps the others")
+            back()
+            tryCompare(win.pageStack.currentItem, "objectName", "measurePage", 2000)
+            compare(win.pageStack.currentItem.look.false_template, "red")
+            wait(700)
+        }
+    }
+
     // Owner, 15.12.2026: the checks come once in a setup, after a wall is kept.
     function test_the_checks_are_asked_at_the_first_wall() {
         const sheet = () => findChild(win, "checkSheet")

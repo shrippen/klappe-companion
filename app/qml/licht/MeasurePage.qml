@@ -442,5 +442,7 @@ ShellPage {
         onChart: page.sendChart()
         onLutChanged: page.readLook()
         onModeAsked: green => page.turnGreen(green)
+        // In place of the camera, which stops meanwhile; back opens it again.
+        onAllAsked: page.swap("shell/ProjectSettingsPage", { section: "light", returnTo: { name: "licht/MeasurePage", props: {} } })
     }
 }

@@ -71,8 +71,12 @@ TestCase {
         win.showPage("shell/ProjectSettingsPage", {})
         tryCompare(win.pageStack, "depth", 2, 2000)
         const page = win.pageStack.currentItem
+        tryVerify(() => findButton(page, "ui.template") !== null, 2000, "the template button")
+
+        // Made beside the page: until it can be used it is not shown, else a tap went nowhere.
         const button = findButton(page, "ui.template")
-        verify(button, "the template button")
+        verify(!button.visible || findByName(page, "settingsSection").item?.owner, "shown, but a tap does nothing yet")
+        tryVerify(() => button.visible, 2000)
 
         button.clicked()
 

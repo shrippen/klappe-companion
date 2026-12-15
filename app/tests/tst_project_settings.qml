@@ -106,9 +106,29 @@ TestCase {
         tryVerify(() => button(page, "ui.template") !== null, 2000)
         verify(button(page, "ui.lens.list"), "lenses")
         verify(button(page, "ui.filter.list"), "filters")
+        byName(page, "settingsTabs").activated(3)
         byName(page, "syncPage").clicked()
         tryCompare(win.pageStack, "depth", 4, 2000)
         verify(isPage("AccountPage"))
+    }
+
+    // One tab for each module and one for the project; without a project only what needs none.
+    function test_without_a_project_only_licht_is_set() {
+        start()
+        win.showPage("shell/ProjectSettingsPage", {})
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        compare(win.pageStack.currentItem.tabs.map(t => t.id).join(), "vfx,light,sucher,project")
+        win.pageStack.pop()
+        tryCompare(win.pageStack, "depth", 1, 2000)
+
+        Shell.homeOpen = null
+        win.showPage("shell/ProjectSettingsPage", { section: "vfx" })
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        const page = win.pageStack.currentItem
+        compare(page.tabs.map(t => t.id).join(), "light")
+        compare(page.module.id, "light")
+        verify(!byName(page, "syncPage")?.visible)
+        Shell.homeOpen = undefined
     }
 
     // The project is renamed on its own page only; the settings carry no name field.

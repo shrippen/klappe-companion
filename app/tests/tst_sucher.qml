@@ -97,6 +97,24 @@ TestCase {
         return sheet()
     }
 
+    // Owner, 15.12.2026: the gear leads to the module's settings, and back from there to the camera
+    // at its location.
+    function test_all_settings_go_back_to_the_camera() {
+        Shell.homeProjects = [{ id: "p1", name: "Nachtwache", days: [], takes: 0 }]
+        openFinder()
+        const sheet = openSheet(0)
+        findChild(sheet.contentItem, "allSettings").clicked()
+        tryVerify(() => win.pageStack.currentItem.module?.id === "sucher", 2000)
+        const page = win.pageStack.currentItem
+        tryVerify(() => findChild(page, "foot_place") !== null, 3000)
+        findChild(page, "foot_place").clicked()
+        compare(Sucher.calls[Sucher.calls.length - 1], 'fields:["format","place"]')
+
+        page.back()
+        tryCompare(win.pageStack.currentItem, "objectName", "finderPage", 2000)
+        compare(win.pageStack.currentItem.place, "a-hof")
+    }
+
     function test_without_a_project_it_says_so() {
         Sucher.project = false
         Finder.calls = []

@@ -128,27 +128,13 @@ TestCase {
         verify(!seen)
     }
 
-    // Q4-11: the menu opened at the left, over the title.
-    function test_the_menu_opens_below_its_button() {
-        const button = findChild(day, "moreButton")
-
-        button.clicked()
-
-        const menu = findChild(win, "moreMenu") ?? findMenu(day)
-        tryVerify(() => menu.opened, 2000)
-        const at = menu.contentItem.mapToItem(null, 0, 0)
-        verify(at.y >= bottomOf(button) - 1, "below: " + at.y)
-        verify(at.x + menu.width > win.width - button.width, "at the right: " + at.x)
-        menu.close()
-    }
-
-    function findMenu(item) {
-        for (const child of item.resources.concat(Array.from(item.data))) {
-            if (child.item?.objectName === "moreMenu") {
-                return child.item
-            }
-        }
-        return null
+    // Owner, 15.12.2026: the gear holds settings only; all takes are one tap away, on their tab.
+    function test_the_head_offers_the_takes_on_their_tab() {
+        const takes = findChild(day, "allTakes")
+        verify(takes.visible)
+        day.openTab(1)
+        verify(!takes.visible, "not over the splats")
+        verify(findChild(day, "gearButton").visible)
     }
 
     // Q4-09: of the page above the keyboard only a strip of the field was left.
