@@ -4,9 +4,9 @@ import QtTest
 import Companion.Bridge
 import Companion.Platform
 
-// One account per project and the settings of a project: the project page opens its own
-// settings page (module section and sync); the menu's settings keep what holds for the app; a
-// project without an account may take over another's.
+// One account per project and the settings of a project: the project page and the menu open the
+// same settings page, the sync is in its tab "App"; a project without an account may take over
+// another's.
 // Runs the app's own Main.qml against the test double of the bridge (app/tests/Companion).
 TestCase {
     name: "ProjectSettings"

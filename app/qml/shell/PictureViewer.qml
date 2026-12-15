@@ -16,8 +16,10 @@ Item {
 
     // The person went to another one.
     signal moved(string id)
-    // Hands the one shown to the share dialog.
+    // Hands on the one shown, `current` by then.
     signal shareAsked()
+    // What became of it: the page says it under the viewer, where nobody reads it.
+    property string note: ""
 
     // Takes no place in a layout; the viewer shows on the overlay.
     visible: false
@@ -36,6 +38,16 @@ Item {
             id: viewer
 
             property bool bare: false
+            // The note is of the picture shown.
+            property bool noted: false
+
+            // Also while the list still glides: the person sees this one already.
+            function settle() {
+                const seen = list.model[list.currentIndex].id
+                if (seen !== root.current) {
+                    root.moved(seen)
+                }
+            }
 
             objectName: "pictureViewer"
             parent: QQC2.Overlay.overlay
@@ -53,6 +65,7 @@ Item {
 
             onAboutToShow: {
                 viewer.bare = false
+                viewer.noted = false
                 list.model = root.pictures
                 list.currentIndex = Math.max(0, root.pictures.findIndex(p => p.id === root.current))
                 list.positionViewAtIndex(list.currentIndex, ListView.SnapPosition)
@@ -83,7 +96,8 @@ Item {
                     cacheBuffer: Math.max(0, width)
                     interactive: !(currentItem?.zoomed ?? false)
                     focus: true
-                    onMovementEnded: root.moved(model[currentIndex].id)
+                    onCurrentIndexChanged: viewer.noted = false
+                    onMovementEnded: viewer.settle()
                     onWidthChanged: positionViewAtIndex(currentIndex, ListView.SnapPosition)
 
                     delegate: ZoomPicture {
@@ -113,14 +127,38 @@ Item {
                 }
                 KanteOverlayButton {
                     objectName: "viewerShare"
-                    visible: !viewer.bare && Platform.canShare
+                    visible: !viewer.bare
                     anchors.right: parent.right
                     anchors.top: parent.top
                     anchors.rightMargin: KanteStyle.unit(12) + (room.bars?.right ?? 0)
                     anchors.topMargin: KanteStyle.unit(12) + (room.bars?.top ?? 0)
                     minHeight: KanteStyle.unit(48)
-                    text: Texts.t("ui.share")
-                    onClicked: root.shareAsked()
+                    text: Texts.t(Platform.canShare ? "ui.share" : "ui.save.folder")
+                    onClicked: {
+                        viewer.settle()
+                        viewer.noted = true
+                        root.shareAsked()
+                    }
+                }
+                Rectangle {
+                    visible: note.visible
+                    anchors.fill: note
+                    anchors.margins: -KanteStyle.unit(12)
+                    color: Qt.alpha(KanteStyle.stageColor, 0.75)
+                }
+                Text {
+                    id: note
+
+                    objectName: "viewerNote"
+                    visible: viewer.noted && root.note !== ""
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: KanteStyle.unit(32) + (room.bars?.bottom ?? 0)
+                    width: Math.min(implicitWidth, parent.width - KanteStyle.unit(48))
+                    wrapMode: Text.Wrap
+                    text: root.note
+                    color: KanteStyle.stageTextColor
+                    font: KanteStyle.defaultFont
                 }
             }
         }

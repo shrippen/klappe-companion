@@ -776,4 +776,40 @@ fn an_own_template_is_made_changed_and_removed() {
     session.light_remove_template(id).unwrap();
     assert_eq!(session.light_look().false_own, None);
     assert_eq!(session.light_bands().len(), 6, "the maker's again");
+// Owner, 15.12.2026: a picture is handed on under a name that says what it is.
+#[test]
+fn a_kept_picture_is_handed_on_by_its_name() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    session.add_project("Wartburg").unwrap();
+    let shoot = |session: &mut crate::Session, wall: bool| {
+        std::fs::write(dir.path().join("out/still.jpg"), b"jpeg").unwrap();
+        if wall {
+            session.light_frame(&even_wall()).unwrap();
+            session.light_keep("still.jpg").unwrap()
+        } else {
+            session.light_keep_picture("still.jpg").unwrap()
+        }
+    };
+    let picture = shoot(&mut session, false);
+    let wall = shoot(&mut session, true);
+    session.rename_light(picture, "Tor Süd").unwrap();
+    session.rename_light(wall, "Setup 3").unwrap();
+
+    for (id, name) in [
+        (picture, "Wartburg_Licht_Tor-Süd.jpg"),
+        (wall, "Wartburg_Licht_Setup-3.jpg"),
+    ] {
+        let path = session.light_share(id).unwrap();
+        assert_eq!(path.file_name().unwrap().to_str(), Some(name));
+        assert_eq!(std::fs::read(path).unwrap(), b"jpeg");
+    }
+
+    session.light_frame(&even_wall()).unwrap();
+    let bare = session.light_keep("").unwrap();
+    assert_eq!(
+        session.light_share(bare).unwrap_err().key(),
+        ServiceError::NoPicture.key()
+    );
+    assert!(session.light_share(uuid::Uuid::nil()).is_err());
 }

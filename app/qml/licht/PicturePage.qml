@@ -39,6 +39,7 @@ ShellPage {
 
         pictures: page.siblings
         current: page.pictureId
+        note: hand.note
         onMoved: id => page.pictureId = id
         onShareAsked: hand.handOn()
     }
@@ -66,6 +67,8 @@ ShellPage {
         spacing: KanteStyle.unit(12)
 
         PictureStrip {
+            id: strip
+
             visible: page.view.picture !== null
             Layout.fillWidth: true
             pictures: page.siblings
@@ -99,7 +102,10 @@ ShellPage {
 
             objectName: "pictureShare"
             visible: page.view.picture !== null
-            make: () => Data.parse(Light.share(page.pictureId)) ?? ""
+            make: () => {
+                strip.settle()
+                return Data.parse(Light.share(page.pictureId)) ?? ""
+            }
             fileName: Data.baseName(hand.target)
             mime: "image/jpeg"
         }

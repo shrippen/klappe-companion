@@ -82,8 +82,8 @@ ShellPage {
                     objectName: "placeStill"
                     Layout.fillWidth: true
                     file: modelData.file
-                    title: modelData.name !== "" ? modelData.name : modelData.time
-                    meta: modelData.focal
+                    name: modelData.name !== "" ? modelData.name : modelData.time
+                    figure: modelData.focal
                     onClicked: page.push("StillPage", { stillId: modelData.id })
                 }
             }

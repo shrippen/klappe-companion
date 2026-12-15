@@ -12,7 +12,7 @@ import "."
  *                the pointer or the keyboard on the cyan tint with a 3 px cyan edge (not
  *                colour alone), the chosen row in the strong text colour and medium
  *                weight. 40 px high like a text field; a box made higher (48 for a finger) has
- *                rows as high.
+ *                rows as high, up to max(48, unit(48)).
  *   Kante Light  the platform's combo box, as every control there.
  * Same API as QQC2.ComboBox (model, textRole, currentIndex, activated()). Set your own
  * `delegate` and the rows are yours (the box and the card stay Kante).
