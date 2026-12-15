@@ -27,7 +27,7 @@ Kirigami.ScrollablePage {
                 Layout.fillHeight: true
                 color: "transparent"
                 accessibleName: Texts.t("ui.back")
-                onClicked: page.Kirigami.PageStack.pop()
+                onClicked: page.close()
 
                 Text {
                     anchors.centerIn: parent
@@ -86,10 +86,22 @@ Kirigami.ScrollablePage {
         page.opened = false
     }
 
+    // Shown over the page stack instead of in it (PageLayer).
+    property bool inLayer: false
+
+    // Back to the page below.
+    function close() {
+        if (page.inLayer) {
+            page.Window.window.pageLayer.close()
+            return
+        }
+        page.Kirigami.PageStack.pop()
+    }
+
     // Closes the page first, so that nothing reads an entity that is about to go.
     function leave() {
         page.gone = true
-        page.Kirigami.PageStack.pop()
+        page.close()
     }
 
     function refresh() {

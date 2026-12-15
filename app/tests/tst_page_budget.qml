@@ -113,6 +113,12 @@ TestCase {
 
             const depth = win.pageStack.depth
             win.pages.open(name, row[1])
+            if (kept.inLayer) {
+                tryCompare(win.pageLayer, "page", kept, 2000)
+                win.pageLayer.close()
+                tryVerify(() => !win.pages.inUse[name], 2000)
+                continue
+            }
             tryCompare(win.pageStack, "depth", depth + 1, 2000)
             verify(win.pageStack.currentItem === kept, name + " is pushed as the kept object")
             win.pageStack.pop()

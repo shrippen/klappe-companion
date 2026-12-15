@@ -113,6 +113,7 @@ qt_add_qml_module(companion
         qml/shell/KeyboardSpace.qml
         qml/shell/NameDialog.qml
         qml/shell/PageCache.qml
+        qml/shell/PageLayer.qml
         qml/shell/PageToast.qml
         qml/shell/ProjectChoicePage.qml
         qml/shell/ProjectsPage.qml

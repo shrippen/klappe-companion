@@ -9,6 +9,7 @@
 #include <QGuiApplication>
 #include <memory>
 #include <QDateTime>
+#include <QDebug>
 #include <QDir>
 #include <QFileInfo>
 #include <QImageCapture>
@@ -291,7 +292,12 @@ void Capture::startCamera()
     }
     m_meta = deviceMeta();
     m_turn.started();
+
+    // How long the system holds the Qt thread to start the camera (NF-08, logcat).
+    QElapsedTimer start;
+    start.start();
     m_camera->start();
+    qInfo().noquote() << "timing camera:start" << start.elapsed();
 }
 
 // Back from the camera page: the camera stops, but not before a photo that was just taken is
@@ -345,6 +351,7 @@ void Capture::startVoice(const QString &owner)
     }
     m_voiceWanted = true;
     m_voiceAsked = owner;
+    m_voiceStart.start();
 
     // Stop and start again while asking: only the newest request's answer counts.
     const int asked = ++m_voiceAsks;
@@ -395,6 +402,10 @@ void Capture::beginVoice()
         });
         connect(m_recorder.get(), &QMediaRecorder::recorderStateChanged, this,
                 [this](QMediaRecorder::RecorderState state) {
+                    if (state == QMediaRecorder::RecordingState && m_voiceStart.isValid()) {
+                        qInfo().noquote() << "timing voice:start" << m_voiceStart.elapsed();
+                        m_voiceStart.invalidate();
+                    }
                     Q_EMIT recordingChanged();
                     if (state == QMediaRecorder::StoppedState) {
                         endVoice();
