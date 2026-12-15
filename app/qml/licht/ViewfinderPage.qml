@@ -8,7 +8,7 @@ import "../shell/data.js" as Data
 
 // The viewfinder (owner, 14.12.2026): the back camera's picture over the whole screen, with the
 // frame lines and the look LUT of the meter (`Light.look`, `Light.chain`) and nothing else. The
-// zoom picks the lens: on a phone with several back lenses Android takes the one for it.
+// zoom crops the main lens (`Capture.zoom`).
 //
 //   ┌─────────────────────────────────┐
 //   │ ‹                   [Rahmen][LUT][⋯]
@@ -30,6 +30,9 @@ ShellPage {
     readonly property bool alone: true
     // The zoom steps offered, where the camera reaches them.
     readonly property var steps: [0.5, 1, 2, 3, 5]
+    // A step the camera reaches within this, and the step shown as chosen within that.
+    readonly property real reach: 0.01
+    readonly property real near: 0.05
     property var look: ({})
     // The colour chain (`Light.chain`), null while no LUT is shown.
     property var chain: null
@@ -193,14 +196,14 @@ ShellPage {
             spacing: KanteStyle.unit(6)
 
             Repeater {
-                model: page.steps.filter(s => s >= Capture.zoomMin - 0.01 && s <= Capture.zoomMax + 0.01)
+                model: page.steps.filter(s => s >= Capture.zoomMin - page.reach && s <= Capture.zoomMax + page.reach)
 
                 KanteOverlayButton {
                     required property real modelData
 
                     objectName: "zoom_" + modelData
                     implicitHeight: KanteStyle.unit(48)
-                    checked: Math.abs(Capture.zoom - modelData) < 0.05
+                    checked: Math.abs(Capture.zoom - modelData) < page.near
                     text: Texts.number(modelData) + "×"
                     onClicked: Capture.setZoom(modelData)
                 }

@@ -25,7 +25,7 @@ public:
     Q_ENUM(SecretStatus)
 
     // How the window follows the device: upright only (the app), or every way the device is held
-    // (the light meter, whose views differ held upright and on its side).
+    // (the light meter, whose views differ held upright and on its side, and the viewfinder).
     enum class Turning { Upright, Free };
     Q_ENUM(Turning)
 

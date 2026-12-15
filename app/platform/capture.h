@@ -67,8 +67,9 @@ public:
 
     QVideoSink *videoSink() const;
 
-    // The zoom of the running camera (1: the main lens as it is) and what it allows; on a phone
-    // with several back lenses Android picks the lens for the zoom. 1 until the camera runs.
+    // The zoom of the running camera (1: the main lens as it is) and what it allows. A crop of the
+    // main lens: Qt sets the crop, not Android's zoom ratio, so a tele lens is not used. 1 until
+    // the camera runs.
     double zoom() const;
     double zoomMin() const;
     double zoomMax() const;
