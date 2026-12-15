@@ -59,7 +59,6 @@ struct Last {
     /// Own media files that were not on the server then.
     media: usize,
     /// A module's part did not go up then.
-    #[serde(default)]
     left_out: bool,
 }
 

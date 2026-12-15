@@ -146,7 +146,7 @@ fn material_that_cannot_be_read_is_named() {
     let job = job(&session);
     let doc = dir
         .path()
-        .join(format!("data/licht-{}.yaml", job.link().project));
+        .join(format!("data/material-{}.yaml", job.link().project));
     std::fs::write(&doc, "luts: [").unwrap();
 
     let fetched = fetch(&job, example(), vec![]);

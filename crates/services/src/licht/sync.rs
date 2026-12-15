@@ -52,7 +52,7 @@ impl Session {
         let joined = self.join_light(project, incoming);
         if let Err(e) = &joined {
             eprintln!("light material not synced: {e}");
-            refused.push(format!("licht/{own}"));
+            refused.push(format!("material/{own}"));
         }
         let left_out = joined.is_err() || !own_ok;
 
