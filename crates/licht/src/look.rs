@@ -157,6 +157,14 @@ mod tests {
         assert_eq!(book.look, Look::default());
     }
 
+    // Review #177: a look with a wrong number read, and every later setLook was refused.
+    #[test]
+    fn a_book_with_wrong_numbers_in_its_look_reads_the_defaults() {
+        let book: crate::Book =
+            serde_norway::from_str("schema: 1\nlook:\n  frame_ratio: 50\n").unwrap();
+        assert_eq!(book.look, Look::default());
+    }
+
     #[test]
     fn an_unknown_view_does_not_read() {
         assert!(serde_norway::from_str::<Look>("focus: vectorscope\n").is_err());

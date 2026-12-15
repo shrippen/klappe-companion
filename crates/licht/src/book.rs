@@ -135,7 +135,7 @@ impl Default for Book {
     }
 }
 
-/// A look as written, or the defaults for one this app cannot read.
+/// A look as written, or the defaults for one this app cannot read or would refuse.
 fn look_or_default<'de, D: serde::Deserializer<'de>>(reader: D) -> Result<Look, D::Error> {
     #[derive(Deserialize)]
     #[serde(untagged)]
@@ -145,8 +145,8 @@ fn look_or_default<'de, D: serde::Deserializer<'de>>(reader: D) -> Result<Look, 
     }
 
     Ok(match Written::deserialize(reader)? {
-        Written::Known(look) => look,
-        Written::Other(_) => Look::default(),
+        Written::Known(look) if look.check().is_ok() => look,
+        Written::Known(_) | Written::Other(_) => Look::default(),
     })
 }
 
