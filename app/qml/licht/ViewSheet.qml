@@ -5,45 +5,79 @@ import Kante
 import Companion.Bridge
 import "views.js" as Views
 
-// What the gear opens, in the middle of the window (owner, 15.12.2026): the settings of the view
-// shown first, then those of the others. A choice holds at once and closes the sheet. Made at its
-// first `open()`, not with the page (NF-08).
+// What the gear opens, in the middle of the window (owner, 15.12.2026): one tab for each thing to
+// set, that of the view shown first. No title and no foot: on a phone on its side they took half
+// the height. A choice holds at once and closes the sheet. Made at its first `open()`, not with the
+// page (NF-08).
 //
-//   ┌ Einstellungen der Ansicht ─┐
-//   │ FALSCHFARBE                │   the view shown
-//   │ [Wand][ARRI][RED]…         │
-//   │ RAHMEN                     │   then the rest, in the wheel's order
-//   │ [2,39 : 1]…                │
-//   └────────────────────────────┘
+//   ┌──────────────────────────────────────┐
+//   │ Modus  FALSCHFARBE  Rahmen  Welle   ✕│
+//   │        ▔▔▔▔▔▔▔▔▔▔▔                   │
+//   │ [ARRI]   [RED]   [Blackmagic]        │
+//   │ [SmallHD]                            │
+//   └──────────────────────────────────────┘
 Item {
     id: root
 
     property var look: ({})
-    // The view shown: its section stands first.
+    // The view shown: the sheet opens with its section, or with the first where it has none.
     property string viewId: ""
     // The sections offered: the Sucher has the frame only.
-    property var sections: ["false_color", "picture", "wave"]
+    property var sections: ["mode", "false_color", "picture", "wave"]
     property bool canChart: true
 
     signal changed(string key, var value)
     signal chart()
+    signal modeAsked(bool greenscreen)
+
+    readonly property var names: ({ mode: "ui.light.mode", false_color: "ui.light.view.color", picture: "ui.light.frame.title", wave: "ui.light.view.wave" })
 
     visible: false
 
     function open() {
         dialog.active = true
+        dialog.item.section = Math.max(0, root.sections.indexOf(root.viewId))
         dialog.item.open()
     }
 
     Component {
+        id: modes
+
+        GridLayout {
+            columns: width < KanteStyle.unit(420) ? 1 : 2
+            columnSpacing: KanteStyle.unit(8)
+            rowSpacing: KanteStyle.unit(8)
+
+            Repeater {
+                model: ["monitor", "greenscreen"]
+
+                KanteOptionTile {
+                    required property string modelData
+                    readonly property bool green: modelData === "greenscreen"
+
+                    objectName: "mode_" + modelData
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    checked: green === (root.look.greenscreen ?? false)
+                    text: Texts.t("ui.light.mode." + modelData)
+                    hint: Texts.t("ui.light.mode_hint." + modelData)
+                    onClicked: {
+                        dialog.item.close()
+                        root.modeAsked(green)
+                    }
+                }
+            }
+        }
+    }
+    Component {
         id: colors
 
         ChoiceList {
-            choices: Views.TEMPLATES.map(v => ({ value: v, text: Texts.t("ui.light.template." + v) }))
-            current: root.look.false_template ?? Views.TEMPLATES[0]
+            choices: Views.offered(Views.TEMPLATES, root.look).map(v => ({ value: v, text: Texts.t("ui.light.template." + v) }))
+            current: root.look[Views.templateKey(root.look)] ?? ""
             onChosen: value => {
                 dialog.item.close()
-                root.changed("false_template", value)
+                root.changed(Views.templateKey(root.look), value)
             }
         }
     }
@@ -51,11 +85,11 @@ Item {
         id: waves
 
         ChoiceList {
-            choices: Views.WAVE_MODES.map(v => ({ value: v, text: Texts.t("ui.light.wave_mode." + v) }))
-            current: root.look.wave_mode ?? Views.WAVE_MODES[0]
+            choices: Views.offered(Views.WAVE_MODES, root.look).map(v => ({ value: v, text: Texts.t("ui.light.wave_mode." + v) }))
+            current: root.look[Views.waveKey(root.look)] ?? ""
             onChosen: value => {
                 dialog.item.close()
-                root.changed("wave_mode", value)
+                root.changed(Views.waveKey(root.look), value)
             }
         }
     }
@@ -83,50 +117,61 @@ Item {
         active: false
 
         sourceComponent: KanteDialog {
+            id: sheet
+
+            property int section: 0
+
             objectName: "viewSheet"
             parent: QQC2.Overlay.overlay
             anchors.centerIn: parent
             modal: true
-            size: KanteDialog.Size.Medium
-            title: Texts.t("ui.camera.settings")
-            standardButtons: QQC2.Dialog.Close
-            rejectText: Texts.t("ui.done")
-            onAboutToShow: scroll.contentY = 0
+            size: KanteDialog.Size.Large
+            onSectionChanged: scroll.contentY = 0
 
-            Flickable {
-                id: scroll
-
+            ColumnLayout {
                 anchors.fill: parent
-                implicitHeight: list.implicitHeight
-                contentHeight: list.implicitHeight
-                clip: true
+                spacing: KanteStyle.unit(14)
 
-                ColumnLayout {
-                    id: list
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: KanteStyle.unit(8)
 
-                    width: scroll.width
-                    spacing: KanteStyle.unit(10)
+                    KanteTabBar {
+                        objectName: "sheetTabs"
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: KanteStyle.unit(48)
+                        look: KanteTabBar.Look.Underline
+                        accessibleName: Texts.t("ui.camera.settings")
+                        model: root.sections.map(s => Texts.t(root.names[s]))
+                        currentIndex: sheet.section
+                        onActivated: index => sheet.section = index
+                    }
+                    KanteButton {
+                        objectName: "sheetClose"
+                        Layout.preferredWidth: KanteStyle.unit(48)
+                        Layout.preferredHeight: KanteStyle.unit(48)
+                        emphasis: KanteButton.Emphasis.Quiet
+                        text: "✕"
+                        Accessible.name: Texts.t("ui.done")
+                        onClicked: sheet.close()
+                    }
+                }
+                Flickable {
+                    id: scroll
 
-                    Repeater {
-                        model: root.sections.filter(s => s === root.viewId).concat(root.sections.filter(s => s !== root.viewId))
+                    objectName: "sheetScroll"
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    // As high as the highest tab: the sheet stays still from tab to tab.
+                    implicitHeight: Math.max(content.implicitHeight, root.sections.length === 1 ? 0 : KanteStyle.unit(width < KanteStyle.unit(420) ? 300 : 132))
+                    contentHeight: content.implicitHeight
+                    clip: true
 
-                        ColumnLayout {
-                            id: section
+                    Loader {
+                        id: content
 
-                            required property string modelData
-
-                            Layout.fillWidth: true
-                            spacing: KanteStyle.unit(4)
-
-                            KanteSectionLabel {
-                                Layout.fillWidth: true
-                                text: section.modelData === "picture" ? Texts.t("ui.light.frame.title") : Texts.t(Views.named(section.modelData).key)
-                            }
-                            Loader {
-                                Layout.fillWidth: true
-                                sourceComponent: ({ false_color: colors, picture: frames, wave: waves })[section.modelData]
-                            }
-                        }
+                        width: scroll.width
+                        sourceComponent: ({ mode: modes, false_color: colors, picture: frames, wave: waves })[root.sections[sheet.section]]
                     }
                 }
             }

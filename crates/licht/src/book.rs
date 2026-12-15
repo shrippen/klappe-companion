@@ -144,9 +144,15 @@ fn look_or_default<'de, D: serde::Deserializer<'de>>(reader: D) -> Result<Look, 
         Other(serde::de::IgnoredAny),
     }
 
-    Ok(match Written::deserialize(reader)? {
-        Written::Known(look) if look.check().is_ok() => look,
-        Written::Known(_) | Written::Other(_) => Look::default(),
+    let look = match Written::deserialize(reader)? {
+        Written::Known(look) => look.mended(),
+        Written::Other(_) => return Ok(Look::default()),
+    };
+
+    Ok(if look.check().is_ok() {
+        look
+    } else {
+        Look::default()
     })
 }
 

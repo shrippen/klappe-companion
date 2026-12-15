@@ -29,9 +29,9 @@ public:
     enum class Turning { Upright, Free };
     Q_ENUM(Turning)
 
-    // What a hand feels of a control: a wheel clicks into an option, is turned against its end, a
-    // picture is taken.
-    enum class Touch { Detent, Stop, Shutter };
+    // What a hand feels of a control: a wheel runs between two options, clicks into one, is turned
+    // against its end; a picture is taken.
+    enum class Touch { Grain, Detent, Stop, Shutter };
     Q_ENUM(Touch)
 
     explicit Platform(QObject *parent = nullptr);

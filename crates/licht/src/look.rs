@@ -50,12 +50,19 @@ pub enum Mono {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Look {
+    /// Measures a greenscreen: the wall's numbers and warnings, the grey card. Without it the page
+    /// is a plain monitor (owner, 15.12.2026).
+    pub greenscreen: bool,
     pub frame_on: bool,
     pub frame_ratio: f64,
     pub legend: bool,
+    /// The false colour of the monitor, and of the greenscreen: only there is a wall to show.
     pub false_template: Template,
+    pub green_template: Template,
     pub wave_opacity: f64,
+    /// The waveform of the monitor, and of the greenscreen.
     pub wave_mode: WaveMode,
+    pub green_wave: WaveMode,
     /// The vectorscope: twice the reach, twice the brightness, the skin line, the targets.
     pub scope_gain: bool,
     pub scope_bright: bool,
@@ -74,12 +81,15 @@ pub struct Look {
 impl Default for Look {
     fn default() -> Self {
         Self {
+            greenscreen: false,
             frame_on: true,
             frame_ratio: 2.39,
             legend: true,
-            false_template: Template::Wall,
+            false_template: Template::Arri,
+            green_template: Template::Wall,
             wave_opacity: 1.0,
-            wave_mode: WaveMode::Wall,
+            wave_mode: WaveMode::Luma,
+            green_wave: WaveMode::Wall,
             scope_gain: false,
             scope_bright: false,
             scope_skin: true,
@@ -110,13 +120,42 @@ pub fn ratio_of(width: &str, height: &str) -> Option<f64> {
 }
 
 impl Look {
-    /// Refuses a frame or an opacity no view can show.
+    /// The false colour of the mode shown.
+    pub fn template(&self) -> Template {
+        if self.greenscreen {
+            self.green_template
+        } else {
+            self.false_template
+        }
+    }
+
+    /// A look from before the two modes: the wall's own views moved to the greenscreen, the monitor
+    /// takes its defaults in their place.
+    pub(crate) fn mended(mut self) -> Self {
+        let fresh = Self::default();
+        if self.false_template == Template::Wall {
+            self.false_template = fresh.false_template;
+        }
+        if self.wave_mode == WaveMode::Wall {
+            self.wave_mode = fresh.wave_mode;
+        }
+
+        self
+    }
+
+    /// Refuses what no view can show: a frame, an opacity, the wall without a greenscreen.
     pub fn check(&self) -> Result<(), LightError> {
         if !RATIO_RANGE.contains(&self.frame_ratio) {
             return Err(LightError::Look("frame_ratio"));
         }
         if !OPACITY_RANGE.contains(&self.wave_opacity) {
             return Err(LightError::Look("wave_opacity"));
+        }
+        if self.false_template == Template::Wall {
+            return Err(LightError::Look("false_template"));
+        }
+        if self.wave_mode == WaveMode::Wall {
+            return Err(LightError::Look("wave_mode"));
         }
 
         Ok(())
@@ -135,6 +174,32 @@ mod tests {
             (look.frame_ratio, look.view, look.fill),
             (2.39, View::FalseColor, false)
         );
+    }
+
+    // The monitor has no wall to show (owner, 15.12.2026); each mode keeps its own choice.
+    #[test]
+    fn each_mode_has_its_own_false_colour() {
+        let monitor = Look {
+            false_template: Template::Red,
+            ..Look::default()
+        };
+        assert_eq!(monitor.template(), Template::Red);
+        let green = Look {
+            greenscreen: true,
+            ..monitor
+        };
+        assert_eq!(green.template(), Template::Wall);
+    }
+
+    #[test]
+    fn a_look_from_before_the_modes_keeps_the_rest() {
+        let text = "schema: 1\nlook:\n  false_template: wall\n  wave_mode: wall\n  mono: green\n";
+        let book: crate::Book = serde_norway::from_str(text).unwrap();
+        let expected = Look {
+            mono: Mono::Green,
+            ..Look::default()
+        };
+        assert_eq!(book.look, expected);
     }
 
     #[test]
@@ -200,6 +265,20 @@ mod tests {
                 "wave_opacity",
                 Look {
                     wave_opacity: -0.1,
+                    ..Look::default()
+                },
+            ),
+            (
+                "false_template",
+                Look {
+                    false_template: Template::Wall,
+                    ..Look::default()
+                },
+            ),
+            (
+                "wave_mode",
+                Look {
+                    wave_mode: WaveMode::Wall,
                     ..Look::default()
                 },
             ),

@@ -24,6 +24,111 @@
 
 namespace {
 
+#ifdef Q_OS_ANDROID
+// One stroke of the motor: which (android.os.VibrationEffect.Composition), how strong (0 to 1) and
+// how long after the one before.
+struct Stroke {
+    jint primitive;
+    jfloat scale;
+    jint delayMs;
+};
+constexpr jint kClick = 1;
+constexpr jint kTick = 7;
+constexpr jint kLowTick = 8;
+
+// How each touch feels, like a machine's ring (owner, 15.12.2026):
+//
+//   Grain    ·      the ring runs: barely there
+//   Detent   |      it falls into an option: one crisp click
+//   Stop     ▌▖     it hits its end: a dull knock that bounces once
+//   Shutter  | ·    the release, and the shutter falling shut
+QList<Stroke> strokes(Platform::Touch touch)
+{
+    switch (touch) {
+    case Platform::Touch::Grain:
+        return {{kTick, 0.35F, 0}};
+    case Platform::Touch::Detent:
+        return {{kClick, 0.8F, 0}};
+    case Platform::Touch::Stop:
+        return {{kLowTick, 1.0F, 0}, {kLowTick, 0.5F, 45}};
+    case Platform::Touch::Shutter:
+        return {{kClick, 1.0F, 0}, {kTick, 0.6F, 60}};
+    }
+    return {};
+}
+
+// Plays the strokes on the motor itself; false where it cannot (an older Android, a simple motor).
+// Marked as touch feedback, so the person's setting for it holds.
+bool strike(Platform::Touch touch)
+{
+    constexpr int kSinceAndroid13 = 33;    // VibrationAttributes.createForUsage
+    constexpr jint kUsageTouch = 18;
+    if (QNativeInterface::QAndroidApplication::sdkVersion() < kSinceAndroid13) {
+        return false;
+    }
+
+    const QJniObject context = QNativeInterface::QAndroidApplication::context();
+    const QJniObject motor = context.callObjectMethod("getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;",
+                                                      QJniObject::fromString(QStringLiteral("vibrator")).object<jstring>());
+    const QJniObject composition = QJniObject::callStaticObjectMethod(
+        "android/os/VibrationEffect", "startComposition", "()Landroid/os/VibrationEffect$Composition;");
+    if (!motor.isValid() || !composition.isValid()) {
+        return false;
+    }
+
+    QJniEnvironment env;
+    for (const Stroke &stroke : strokes(touch)) {
+        const jintArray one = env->NewIntArray(1);
+        env->SetIntArrayRegion(one, 0, 1, &stroke.primitive);
+        const bool can = motor.callMethod<jboolean>("areAllPrimitivesSupported", "([I)Z", one);
+        env->DeleteLocalRef(one);
+        if (!can) {
+            return false;
+        }
+        composition.callObjectMethod("addPrimitive", "(IFI)Landroid/os/VibrationEffect$Composition;",
+                                     stroke.primitive, stroke.scale, stroke.delayMs);
+    }
+
+    const QJniObject effect = composition.callObjectMethod("compose", "()Landroid/os/VibrationEffect;");
+    const QJniObject usage = QJniObject::callStaticObjectMethod(
+        "android/os/VibrationAttributes", "createForUsage", "(I)Landroid/os/VibrationAttributes;", kUsageTouch);
+    motor.callMethod<void>("vibrate", "(Landroid/os/VibrationEffect;Landroid/os/VibrationAttributes;)V",
+                           effect.object(), usage.object());
+
+    return !env.checkAndClearExceptions();
+}
+
+// The phone's own tick of a view, where the motor takes no strokes. No grain: it would be as strong
+// as a click.
+void tickView(Platform::Touch touch)
+{
+    // android.view.HapticFeedbackConstants
+    constexpr jint kLongPress = 0;
+    constexpr jint kClockTick = 4;
+    constexpr jint kConfirm = 16;    // since Android 11
+    constexpr jint kReject = 17;     // since Android 11
+    if (touch == Platform::Touch::Grain) {
+        return;
+    }
+
+    const QJniObject activity = QNativeInterface::QAndroidApplication::context();
+    const QJniObject window = activity.callObjectMethod("getWindow", "()Landroid/view/Window;");
+    if (!window.isValid()) {
+        return;
+    }
+
+    const jint kind = touch == Platform::Touch::Detent ? kClockTick : touch == Platform::Touch::Stop ? kReject : kConfirm;
+    const QJniObject view = window.callObjectMethod("getDecorView", "()Landroid/view/View;");
+    const auto tick = [&view](jint constant) {
+        return view.callMethod<jboolean>("performHapticFeedback", "(I)Z", constant);
+    };
+    // An older Android does not know the newer ones.
+    if (view.isValid() && !tick(kind) && kind != kClockTick) {
+        tick(kLongPress);
+    }
+}
+#endif
+
 constexpr auto kDataSub = "/data";
 constexpr auto kOutboxSub = "/outbox";     // <cache-path> in android/res/xml/share_paths.xml
 constexpr int kLanguageLetters = 2;
@@ -343,28 +448,9 @@ void Platform::setTurning(Platform::Turning turning)
 void Platform::feel(Platform::Touch touch)
 {
 #ifdef Q_OS_ANDROID
-    // android.view.HapticFeedbackConstants: each phone's own tuned ticks, no permission needed.
-    constexpr jint kLongPress = 0;
-    constexpr jint kClockTick = 4;
-    constexpr jint kConfirm = 16;    // since Android 11
-    constexpr jint kReject = 17;     // since Android 11
-    const jint kind = touch == Touch::Detent ? kClockTick : touch == Touch::Stop ? kReject : kConfirm;
-
-    // A view gives the feedback, on Android's main thread.
-    QNativeInterface::QAndroidApplication::runOnAndroidMainThread([kind] {
-        const QJniObject activity = QNativeInterface::QAndroidApplication::context();
-        const QJniObject window = activity.callObjectMethod("getWindow", "()Landroid/view/Window;");
-        if (!window.isValid()) {
-            return;
-        }
-
-        const QJniObject view = window.callObjectMethod("getDecorView", "()Landroid/view/View;");
-        const auto tick = [&view](jint constant) {
-            return view.callMethod<jboolean>("performHapticFeedback", "(I)Z", constant);
-        };
-        // An older Android does not know the newer ones.
-        if (view.isValid() && !tick(kind) && kind != kClockTick) {
-            tick(kLongPress);
+    QNativeInterface::QAndroidApplication::runOnAndroidMainThread([touch] {
+        if (!strike(touch)) {
+            tickView(touch);
         }
     });
 #else

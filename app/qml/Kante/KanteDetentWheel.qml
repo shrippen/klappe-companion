@@ -18,6 +18,8 @@ import "."
  *
  *   activated(index)  the person chose another option
  *   detent()          it clicked into an option: the app lets the device tick (Kante reaches no motor)
+ *   grain()           dragged, it ran a quarter of the way to the next option: a fine tick, so the
+ *                     hand feels the wheel run and not only arrive
  *   stopped()         it was turned against its end: a firmer, double tick
  */
 // A Control for its visualFocus: the ring shows for Tab, not for a touch.
@@ -39,6 +41,7 @@ T.Control {
 
     signal activated(int index)
     signal detent()
+    signal grain()
     signal stopped()
 
     /** Turns to an option as the person does; past an end it stays and says so. */
@@ -225,6 +228,10 @@ T.Control {
         readonly property real reach: 0.6
         readonly property real endHit: 0.35
         readonly property real endFree: 0.2
+        // Grains from one option to the next, the option itself among them.
+        readonly property int grains: 4
+        // The grain felt last. The next counts from 0.7 of the way on: a trembling finger feels none.
+        property int felt: 0
         property bool turning: false
         property bool atEnd: false
         property real from: 0
@@ -232,6 +239,17 @@ T.Control {
         property real angle: 0
 
         function along(mouse) { return wheel.upright ? mouse.y : mouse.x }
+
+        /** A grain where the finger passed one; none at an option (it clicks) or with a click. */
+        function run(at, clicked) {
+            if (Math.abs(at * grains - felt) < 0.7) {
+                return
+            }
+            felt = Math.round(at * grains)
+            if (!clicked && felt % grains !== 0) {
+                wheel.grain()
+            }
+        }
 
         function finish() {
             if (turning) {
@@ -250,6 +268,7 @@ T.Control {
             wheel.focusReason = Qt.MouseFocusReason
             start = along(mouse)
             from = wheel.loose(reel.at)
+            felt = Math.round(from * grains)
             atEnd = false
         }
         onPositionChanged: mouse => {
@@ -262,9 +281,11 @@ T.Control {
             const asked = from - way / wheel.stepSize
             const inside = Math.max(0, Math.min(wheel.last, asked))
             const over = asked - inside
-            if (Math.abs(inside - wheel.chosen) > reach) {
+            const clicks = Math.abs(inside - wheel.chosen) > reach
+            if (clicks) {
                 wheel.choose(Math.round(inside))
             }
+            run(inside, clicks)
             // It gives a little past its end, never to the next option.
             reel.at = wheel.clung(inside) + Math.max(-0.18, Math.min(0.18, over * 0.2))
 

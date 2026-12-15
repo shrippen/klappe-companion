@@ -6,15 +6,15 @@ import Companion.Platform
 // What every page with a live picture has around it, set like a machine (owner, 15.12.2026): a
 // wheel that clicks from view to view (Licht) or lens to lens (Sucher), a round shutter, the gear,
 // and whether the picture is shown whole (open gate) or cropped to the screen's edge. The picture
-// goes inside as children; the page fills `tools`, `status`, `before` and `after`.
+// goes inside as children; the page fills `tools`, `status`, `before`, `after` and `mode`.
 //
 //   on its side (the usual way)                  upright
 //   ┌────┬─────────────────────┬─────┐           ┌───────────────┐
-//   │ ‹  │tools                │  ⚙  │           │ ‹  OPEN     ⚙ │
+//   │ ‹  │tools                │  ⚙  │           │ ‹ OPEN  mode ⚙│
 //   │╔══╗│      picture        │before           │    picture    │
 //   │║▸ ║│                     │ (◉) │           │     tools     │
 //   │╚══╝│                     │after│           │     status    │
-//   │OPEN│       status        │     │           │   ═══ ▴ ═══   │
+//   │OPEN│       status        │mode │           │   ═══ ▴ ═══   │
 //   └────┴─────────────────────┴─────┘           │before (◉) after
 //                                                └───────────────┘
 // Filled, the picture takes the whole window and the same controls lie on it.
@@ -26,6 +26,7 @@ Item {
     property var spoken: names
     property int currentIndex: 0
     property bool filled: false
+    // What the shutter does; "" for nothing to take: no shutter.
     property string shutterText: ""
     property bool shutterEnabled: true
     property color shutterTone: KanteStyle.stageTextColor
@@ -33,6 +34,7 @@ Item {
     property Component status: null
     property Component before: null
     property Component after: null
+    property Component mode: null
     default property alias picture: stage.data
 
     readonly property bool lying: width > height
@@ -44,7 +46,7 @@ Item {
     readonly property real insetBottom: frame.lying ? frame.over(statusSlot.height) : frame.filled ? frame.bottomBar : 0
 
     readonly property real leftBar: wheel.width + 2 * gap
-    readonly property real rightBar: Math.max(shutter.width, beforeSlot.width, afterSlot.width) + 2 * gap
+    readonly property real rightBar: Math.max(shutter.width, beforeSlot.width, afterSlot.width, modeSlot.width) + 2 * gap
     readonly property real topBar: back.height + 2 * gap
     readonly property real bottomBar: height - shutterTop + over(wheel.height) + over(statusSlot.height) + over(toolsSlot.height) + gap
     readonly property real shutterTop: height - shutter.height - 2 * gap
@@ -103,6 +105,7 @@ Item {
         spoken: frame.spoken
         currentIndex: frame.currentIndex
         onActivated: index => frame.turned(index)
+        onGrain: Platform.feel(Platform.Touch.Grain)
         onDetent: Platform.feel(Platform.Touch.Detent)
         onStopped: Platform.feel(Platform.Touch.Stop)
     }
@@ -135,6 +138,7 @@ Item {
         objectName: "shutter"
         x: frame.lying ? frame.width - frame.rightBar / 2 - width / 2 : (frame.width - width) / 2
         y: frame.lying ? (frame.height - height) / 2 : frame.shutterTop
+        visible: text !== ""
         text: frame.shutterText
         enabled: frame.shutterEnabled
         tone: frame.shutterTone
@@ -156,6 +160,13 @@ Item {
         x: frame.lying ? shutter.x + (shutter.width - width) / 2 : (frame.width + shutter.x + shutter.width - width) / 2
         y: frame.lying ? shutter.y + shutter.height + frame.gap : shutter.y + (shutter.height - height) / 2
         sourceComponent: frame.after
+    }
+    Loader {
+        id: modeSlot
+
+        x: frame.lying ? shutter.x + (shutter.width - width) / 2 : gear.x - frame.gap - width
+        y: frame.lying ? frame.height - height - frame.gap : frame.gap
+        sourceComponent: frame.mode
     }
     Loader {
         id: toolsSlot

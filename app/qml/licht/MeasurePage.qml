@@ -9,9 +9,10 @@ import "../shell/data.js" as Data
 import "stops.js" as Stops
 import "views.js" as Views
 
-// The meter: the camera's picture in one analysis view (false colour, picture with frame lines, S/W,
-// waveform, vectorscope), chosen on the wheel of `CameraFrame`, the numbers and what is wrong on one
-// line. The platform's camera holds its exposure and sends a frame five times a second; the session
+// The monitor: the camera's picture in one analysis view (false colour, picture with frame lines,
+// S/W, waveform, vectorscope), chosen on the wheel of `CameraFrame`. One button makes it a meter for
+// a greenscreen: the wall's numbers and what is wrong on one line, the grey card, a green shutter
+// (owner, 15.12.2026: elsewhere the numbers say nothing). The platform's camera holds its exposure and sends a frame five times a second; the session
 // measures it. The window turns with the phone here.
 ShellPage {
     id: page
@@ -46,13 +47,14 @@ ShellPage {
     property var bands: Data.parse(Light.bands()) ?? []
     // The picture view's colour chain (`Light.chain`), null while no LUT is shown.
     property var chain: Data.parse(Light.chain()) ?? null
+    readonly property bool greenscreen: page.look.greenscreen ?? false
     // The view shown: the one used last.
     readonly property string viewId: Views.named(page.look.view) ? page.look.view : Views.ALL[0].id
     readonly property var traces: {
         const look = page.look
-        const wave = page.viewId === "wave" && (look.wave_mode ?? "wall") !== "wall"
+        const mode = look[Views.waveKey(look)] ?? ""
         return {
-            wave: wave ? look.wave_mode : "",
+            wave: page.viewId === "wave" && mode !== "wall" ? mode : "",
             scope: page.viewId === "scope",
             gain: (look.scope_gain ?? false) ? 2 : 1,
             bright: look.scope_bright ?? false,
@@ -68,7 +70,7 @@ ShellPage {
         if (!FixedCamera.locked) {
             return Texts.t("ui.light.locking")
         }
-        return !page.carding && page.frame !== "" && page.view === null ? Texts.t("ui.light.no_light") : ""
+        return page.greenscreen && !page.carding && page.frame !== "" && page.view === null ? Texts.t("ui.light.no_light") : ""
     }
     readonly property bool lying: page.Window.width > page.Window.height
     // How far the sensor's picture is turned for the person: the sensor lies as the phone does on
@@ -106,6 +108,21 @@ ShellPage {
             page.look = next
             page.bands = Data.parse(Light.bands()) ?? []
             page.chain = Data.parse(Light.chain()) ?? null
+        }
+    }
+
+    function turnGreen(on) {
+        page.carding = false
+        page.answer = ""
+        page.view = null
+        page.change("greenscreen", on)
+        page.measure()
+    }
+
+    // The wall in the last frame; nothing to say of a plain picture.
+    function measure() {
+        if (page.greenscreen && !page.carding && page.frame !== "") {
+            page.view = Data.parse(Light.measure(page.frame))
         }
     }
 
@@ -205,9 +222,7 @@ ShellPage {
         }
         function onFrame(json) {
             page.frame = json
-            if (!page.carding) {
-                page.view = Data.parse(Light.measure(json))
-            }
+            page.measure()
         }
     }
     Connections {
@@ -246,9 +261,9 @@ ShellPage {
             spoken: Views.ALL.map(v => Texts.t(v.key))
             currentIndex: Views.ALL.findIndex(v => v.id === page.viewId)
             filled: page.look.fill ?? false
-            shutterText: page.carding ? Texts.t("ui.light.card_take") : Texts.t("ui.light.keep")
+            shutterText: !page.greenscreen ? "" : page.carding ? Texts.t("ui.light.card_take") : Texts.t("ui.light.keep")
             shutterEnabled: FixedCamera.locked && (page.carding ? page.frame !== "" : page.view !== null)
-            shutterTone: page.carding ? KanteStyle.accentColor : KanteStyle.stageTextColor
+            shutterTone: page.carding ? KanteStyle.accentColor : KanteStyle.readable(KanteStyle.positiveTextColor, KanteStyle.stageColor)
             onTurned: index => page.change("view", Views.ALL[index].id)
             onFillAsked: filled => page.change("fill", filled)
             onSettings: sheet.open()
@@ -263,14 +278,16 @@ ShellPage {
                 onSwitched: (key, value) => page.change(key, value)
             }
             status: WallLine {
+                measuring: page.greenscreen
                 view: page.carding ? null : page.view
                 answer: page.answer
                 hint: page.carding ? Texts.t("ui.light.card_hint") : ""
                 answerBad: page.answerBad
-                notes: [page.cameraNote].concat(page.carding ? [] : (page.view?.notes ?? [])).filter(n => n !== "")
+                notes: !page.greenscreen ? [] : [page.cameraNote].concat(page.carding ? [] : (page.view?.notes ?? [])).filter(n => n !== "")
             }
             before: KanteOverlayButton {
                 objectName: "cardButton"
+                visible: page.greenscreen
                 minHeight: KanteStyle.unit(48)
                 checked: page.carding
                 text: Texts.t("ui.light.short.card")
@@ -285,6 +302,15 @@ ShellPage {
                 text: Texts.t("ui.light.short.relock")
                 Accessible.name: Texts.t("ui.light.relock")
                 onClicked: page.restart()
+            }
+
+            mode: KanteOverlayButton {
+                objectName: "greenButton"
+                minHeight: KanteStyle.unit(48)
+                checked: page.greenscreen
+                text: Texts.t("ui.light.short.greenscreen")
+                Accessible.name: Texts.t("ui.light.greenscreen")
+                onClicked: page.turnGreen(!page.greenscreen)
             }
 
             AnalysisView {
@@ -335,5 +361,6 @@ ShellPage {
         viewId: page.viewId
         onChanged: (key, value) => page.change(key, value)
         onChart: page.sendChart()
+        onModeAsked: green => page.turnGreen(green)
     }
 }

@@ -3,10 +3,10 @@ import Kante
 import Companion.Bridge
 import "../shell/data.js" as Data
 
-// What the meter says, in one line over or under the picture: how even the wall is, its range, the
+// What the meter says of a greenscreen, in one line over or under the picture: how even the wall is, its range, the
 // wall against the grey card; below it what is wrong, the worst first. A tap shows the rest.
 // It is as high as that without a warning too, so the picture above it stays still; opened, it grows
-// upwards over what is there.
+// upwards over what is there. Without a greenscreen only an answer comes up, for a moment.
 //
 //   ✓ 84 % in ±⅓ Blende   −0,9 … +0,4   ! −1,7 Wand gegen Graukarte
 //   ! Links 0,9 Blenden zu dunkel (+2)
@@ -15,6 +15,8 @@ Rectangle {
 
     objectName: "wallLine"
 
+    // A greenscreen is measured: the line keeps its room.
+    property bool measuring: true
     // The last measurement (`Light.measure`), null for none.
     property var view: null
     // What to say in place of the numbers ("Graukarte gemessen"), "" for nothing.
@@ -28,8 +30,9 @@ Rectangle {
 
     readonly property real pad: KanteStyle.unit(8)
 
+    visible: line.measuring || line.answer !== ""
     // At rest: the numbers and one warning.
-    implicitHeight: Math.max(figures.height, oneLine.height) + column.spacing + oneLine.height + 2 * line.pad
+    implicitHeight: !line.measuring ? 0 : Math.max(figures.height, oneLine.height) + column.spacing + oneLine.height + 2 * line.pad
     height: Math.max(line.implicitHeight, column.height + 2 * line.pad)
     y: line.implicitHeight - line.height
     color: Qt.alpha(KanteStyle.stageColor, line.height > line.implicitHeight ? 0.95 : 0.75)

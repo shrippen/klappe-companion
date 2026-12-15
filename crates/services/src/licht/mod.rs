@@ -185,7 +185,7 @@ impl Session {
 
     /// The bands of the chosen false colour template, darkest first; none for the wall's own.
     pub fn light_bands(&self) -> &'static [licht::Band] {
-        licht::bands(self.light.book.look.false_template)
+        licht::bands(self.light.book.look.template())
     }
 
     /// The ratio of a width and a height as typed; none if they make no ratio.

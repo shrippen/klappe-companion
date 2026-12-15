@@ -50,7 +50,8 @@ Rectangle {
     readonly property bool measured: !carding && view !== null
     readonly property real frameRatio: (look.frame_on ?? true) ? (look.frame_ratio ?? 0) : 0
     readonly property bool wall: viewId === "false_color" && bands.length === 0
-    readonly property bool wallWave: (look.wave_mode ?? "wall") === "wall"
+    readonly property string waveMode: look[Views.waveKey(look)] ?? ""
+    readonly property bool wallWave: waveMode === "wall"
     readonly property bool hasPicture: viewId !== "scope" && (viewId !== "wave" || (look.wave_opacity ?? 1) < 1)
     readonly property var legend: bands.map(b => ({
         color: KanteStyle.exposureColor(b.color),
@@ -194,7 +195,7 @@ Rectangle {
             ticks: [0, 50, 100]
             formatter: value => String(value)
             traceSource: one.video !== null ? "image://traces/wave/" + one.traces : ""
-            panes: one.look.wave_mode === "parade" ? [Texts.t("ui.light.mono.red"), Texts.t("ui.light.mono.green"), Texts.t("ui.light.mono.blue")] : []
+            panes: one.waveMode === "parade" ? [Texts.t("ui.light.mono.red"), Texts.t("ui.light.mono.green"), Texts.t("ui.light.mono.blue")] : []
             yTitle: Texts.t("ui.light.wave_signal")
             xTitle: Texts.t("ui.light.wave_x")
         }

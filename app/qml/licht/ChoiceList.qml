@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import Kante
 
 // One choice of a few, the chosen one marked: the false colour's maker scale, the waveform's mode.
-// Three a row on a phone on its side, so the sheet stays low; two upright, so the words fit.
+// Three a row on a phone on its side, two upright, so the words fit.
 GridLayout {
     id: list
 
@@ -14,8 +14,8 @@ GridLayout {
     signal chosen(string value)
 
     columns: width < KanteStyle.unit(420) ? 2 : 3
-    columnSpacing: KanteStyle.unit(4)
-    rowSpacing: KanteStyle.unit(4)
+    columnSpacing: KanteStyle.unit(8)
+    rowSpacing: KanteStyle.unit(8)
 
     Repeater {
         model: list.choices
@@ -27,7 +27,7 @@ GridLayout {
             Layout.fillWidth: true
             Layout.preferredWidth: 1
             Layout.preferredHeight: KanteStyle.unit(48)
-            emphasis: modelData.value === list.current ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Quiet
+            emphasis: modelData.value === list.current ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Normal
             text: modelData.text
             onClicked: list.chosen(modelData.value)
         }

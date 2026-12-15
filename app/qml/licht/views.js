@@ -11,8 +11,19 @@ var ALL = [
 ]
 
 // The choices of the views' menus: the look's key and its values, each with its text.
+// "wall" only where a greenscreen is measured, which keeps its own choice of both.
 var TEMPLATES = ["wall", "arri", "red", "blackmagic", "smallhd"]
 var WAVE_MODES = ["wall", "luma", "parade", "red", "green", "blue"]
+
+function templateKey(look) {
+    return look.greenscreen ? "green_template" : "false_template"
+}
+function waveKey(look) {
+    return look.greenscreen ? "green_wave" : "wave_mode"
+}
+function offered(choices, look) {
+    return choices.filter(c => look.greenscreen || c !== "wall")
+}
 var MONOS = ["luma", "red", "green", "blue"]
 
 // S/W from one signal: the weights of red, green and blue (Rec.709 luma or one channel).

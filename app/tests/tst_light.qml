@@ -36,8 +36,8 @@ TestCase {
         FixedCamera.locked = false
         FixedCamera.error = ""
         FixedCamera.available = true
-        Light.lookValue = { frame_on: true, frame_ratio: 2.39, legend: true, wave_opacity: 1, view: "false_color",
-            fill: false, false_template: "wall", wave_mode: "wall", scope_gain: false,
+        Light.lookValue = { greenscreen: true, frame_on: true, frame_ratio: 2.39, legend: true, wave_opacity: 1, view: "false_color",
+            fill: false, false_template: "arri", green_template: "wall", wave_mode: "luma", green_wave: "wall", scope_gain: false,
             scope_bright: false, scope_skin: true, scope_targets: true, mono: "luma" }
         Light.bandsValue = []
         Light.lutsValue = []
@@ -69,7 +69,14 @@ TestCase {
     }
 
     function openHome() {
-        mouseClick(findChild(win.pageStack.get(0), "toolTile"))
+        const tile = findChild(win.pageStack.get(0), "toolTile")
+        // The start page has slid back in and stands.
+        tryVerify(() => {
+            const left = win.pageStack.get(0).mapToItem(null, 0, 0).x
+            wait(30)
+            return left === 0 && win.pageStack.get(0).mapToItem(null, 0, 0).x === 0
+        }, 3000)
+        mouseClick(tile)
         tryVerify(() => win.pageStack.currentItem === win.pages.items["licht/HomePage"], 2000)
     }
 
@@ -182,7 +189,8 @@ TestCase {
         "ui.light.short.wave": "WVFRM",
         "ui.light.short.scope": "VCTSCP",
         "ui.light.short.card": "Karte",
-        "ui.light.short.relock": "Neu"
+        "ui.light.short.relock": "Neu",
+        "ui.light.short.greenscreen": "GRNSCR"
     })
 
     function sizes() {
@@ -228,7 +236,7 @@ TestCase {
 
     function test_no_control_lies_on_another(data) {
         Light.measureJson = measured(["Links 0,9 Blenden zu dunkel", "Rechts 0,5 Blenden zu hell"])
-        const names = ["backButton", "wheel", "fillButton", "gearButton", "shutter", "cardButton", "relockButton", "evenFigure", "wallNote"]
+        const names = ["backButton", "wheel", "fillButton", "gearButton", "shutter", "cardButton", "relockButton", "greenButton", "evenFigure", "wallNote"]
         for (const view of ["false_color", "mono", "scope"]) {
             Light.lookValue = Object.assign(Light.lookValue, { view: view })
             cleanup()
@@ -284,7 +292,7 @@ TestCase {
             hold(data)
             const picture = find("picturePlace")
             const free = () => {
-                for (const name of ["legend", "wallLine", "backButton", "wheel", "fillButton", "gearButton", "shutter", "cardButton", "relockButton",
+                for (const name of ["legend", "wallLine", "backButton", "wheel", "fillButton", "gearButton", "shutter", "cardButton", "relockButton", "greenButton",
                                     "legendSwitch", "frameSwitch", "mono_luma"]) {
                     const item = visibleNamed(name)[0]
                     verify(!item || !over(item, picture), view + ", " + bands + " bands: " + name + " lies on the picture")
@@ -302,6 +310,55 @@ TestCase {
             compare(picture.mapToItem(null, 0, 0), before, "it does not jump")
             compare(picture.width, width)
         }
+    }
+
+    // Without a greenscreen the numbers say nothing (owner, 15.12.2026): a plain monitor, with more
+    // room for the picture; each mode keeps its own false colour.
+    function test_only_a_greenscreen_is_measured_data() {
+        return sizes()
+    }
+
+    function test_only_a_greenscreen_is_measured(data) {
+        Light.measureJson = measured(["Links 0,9 Blenden zu dunkel"])
+        Light.responseJson = JSON.stringify({ usable: true, note: "unsicher" })
+        hold(data)
+        for (const name of ["wallLine", "cardButton", "shutter", "evenFigure", "wallNote"]) {
+            compare(visibleNamed(name).length, 1, name)
+        }
+        const small = find("picturePlace").height * find("picturePlace").width
+
+        find("cardButton").clicked()
+        find("greenButton").clicked()
+        compare(Light.lookValue.greenscreen, false)
+        verify(!win.pageStack.currentItem.carding, "the card goes with it")
+        FixedCamera.frame("f2")
+        waitForRendering(win.contentItem)
+        for (const name of ["wallLine", "cardButton", "shutter", "evenFigure", "wallNote", "meterNote"]) {
+            compare(visibleNamed(name).length, 0, name)
+        }
+        const large = find("picturePlace").height * find("picturePlace").width
+        verify(large >= small, large + " from " + small)
+
+        find("gearButton").clicked()
+        const sheet = findChild(win, "viewSheet")
+        tryVerify(() => sheet.opened, 2000)
+        verify(!findChild(sheet.contentItem, "choice_wall"), "no wall to show")
+        // The sheet says what the two are, and turns them too.
+        findChild(sheet.contentItem, "sheetTabs").activated(0)
+        waitForRendering(win.contentItem)
+        findChild(sheet.contentItem, "mode_greenscreen").clicked()
+        tryVerify(() => !sheet.visible, 2000)
+        waitForRendering(win.contentItem)
+        compare(visibleNamed("evenFigure").length, 1, "at once, from the last frame")
+    }
+
+    // What went wrong is told there too.
+    function test_the_monitor_tells_a_failure() {
+        Light.lookValue = Object.assign(Light.lookValue, { greenscreen: false })
+        measuring()
+        compare(visibleNamed("wallLine").length, 0)
+        Light.failed("ui.error.save")
+        compare(visibleNamed("meterAnswer").length, 1)
     }
 
     // All warnings on a tap, and back.
@@ -337,7 +394,7 @@ TestCase {
 
     function openSheet() {
         find("gearButton").clicked()
-        tryVerify(() => findChild(win.Overlay.overlay, "frameTake"), 2000)
+        tryVerify(() => findChild(win.Overlay.overlay, "sheetTabs"), 2000)
         waitForRendering(win.contentItem)
         return win.Overlay.overlay
     }
@@ -366,7 +423,7 @@ TestCase {
     }
 
     function test_the_sheet_opens_in_the_middle(data) {
-        for (const [view, first] of [["wave", "choice_parade"], ["picture", "framePreset"], ["false_color", "choice_arri"]]) {
+        for (const [view, first] of [["wave", "choice_parade"], ["picture", "framePreset"], ["false_color", "choice_arri"], ["scope", "mode_greenscreen"]]) {
             Light.lookValue = Object.assign(Light.lookValue, { view: view })
             cleanup()
             hold(data)
@@ -383,10 +440,18 @@ TestCase {
             }
             tryVerify(() => Math.abs(sheet.x + sheet.width / 2 - data.width / 2) < 2 && Math.abs(sheet.y + sheet.height / 2 - data.height / 2) < 2, 2000)
             verify(sheet.width <= data.width && sheet.height <= data.height)
-            const longest = findChild(menu, "choice_wall")
-            verify(longest.width >= longest.implicitWidth, "the longest choice is not cut")
+            // Owner, 15.12.2026: the sheet was cut off on the Pixel 4 on its side. Each tab shows whole.
+            const tabs = findChild(menu, "sheetTabs")
+            for (let i = 0; i < tabs.model.length; ++i) {
+                tabs.activated(i)
+                waitForRendering(win.contentItem)
+                const scroll = findChild(menu, "sheetScroll")
+                verify(scroll.contentHeight <= scroll.height + 1, tabs.model[i] + " is cut: " + scroll.contentHeight + " in " + scroll.height)
+                const longest = findChild(menu, "choice_wall")
+                verify(!longest || longest.width >= longest.implicitWidth, "the longest choice is not cut")
+            }
             keyClick(Qt.Key_Escape)
-            tryVerify(() => !item.visible, 2000)
+            tryVerify(() => !findChild(win, "viewSheet").visible, 2000)
         }
     }
 
@@ -490,8 +555,12 @@ TestCase {
             verify(find(name).height >= KanteStyle.unit(48), name + ": " + find(name).height)
         }
         const menu = openSheet()
-        for (const name of ["framePreset", "frameTake", "choice_arri"]) {
-            verify(findChild(menu, name).height >= KanteStyle.unit(48), name)
+        for (const [tab, names] of [[0, ["mode_monitor", "sheetClose"]], [1, ["choice_arri"]], [2, ["framePreset", "frameTake"]]]) {
+            findChild(menu, "sheetTabs").activated(tab)
+            waitForRendering(win.contentItem)
+            for (const name of names) {
+                verify(findChild(menu, name).height >= KanteStyle.unit(48), name)
+            }
         }
     }
 
@@ -571,7 +640,7 @@ TestCase {
         const menu = openSheet()
         Light.bandsValue = [{ from: 0.38, to: 0.42, color: "green" }]
         findChild(menu, "choice_arri").clicked()
-        compare(Light.lookValue.false_template, "arri")
+        compare(Light.lookValue.green_template, "arri")
         tryVerify(() => visibleNamed("legend").length === 1, 2000)
         const legend = visibleNamed("legend")[0]
         compare(legend.entries.length, 1)
@@ -626,7 +695,7 @@ TestCase {
         measuring()
         const menu = openSheet()
         findChild(menu, "choice_parade").clicked()
-        compare(Light.lookValue.wave_mode, "parade")
+        compare(Light.lookValue.green_wave, "parade")
         compare(FixedCamera.traces.wave, "parade")
         tryVerify(() => visibleNamed("pixelWave").length === 1, 2000)
         compare(visibleNamed("pixelWave")[0].panes.join(), "ui.light.mono.red,ui.light.mono.green,ui.light.mono.blue", "the panes are named from the catalogue")
