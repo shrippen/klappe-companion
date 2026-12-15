@@ -119,7 +119,7 @@ fn photo(dir: &TempDir, session: &mut Session, take: Uuid, name: &str) -> Uuid {
 fn device_fetched(session: &Session) -> Fetched {
     Fetched {
         path: device_file(session.device()),
-        bytes: device_yaml(session.stored()).unwrap().into_bytes(),
+        bytes: device_yaml(&session.stored()).unwrap().into_bytes(),
     }
 }
 

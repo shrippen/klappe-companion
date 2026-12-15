@@ -1,6 +1,6 @@
 //! What a backup or a day's ZIP holds and what it lacks, as lines to show before it is shared.
 
-use klappe_datenblatt::{Entity, MediaKind};
+use klappe_datenblatt::MediaKind;
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -23,16 +23,18 @@ enum Thing {
     Splat,
     Photo,
     Voice,
+    Still,
 }
 
 impl Thing {
-    const ALL: [Thing; 6] = [
+    const ALL: [Thing; 7] = [
         Thing::Project,
         Thing::Day,
         Thing::Take,
         Thing::Splat,
         Thing::Photo,
         Thing::Voice,
+        Thing::Still,
     ];
 
     /// The texts of one and of several: "%1 Take", "%1 Takes".
@@ -44,6 +46,7 @@ impl Thing {
             Thing::Splat => ["ui.count.splat.one", "ui.count.splat.other"],
             Thing::Photo => ["ui.count.photo.one", "ui.count.photo.other"],
             Thing::Voice => ["ui.count.voice.one", "ui.count.voice.other"],
+            Thing::Still => ["ui.count.still.one", "ui.count.still.other"],
         }
     }
 }
@@ -75,6 +78,7 @@ struct Counts {
     splats: usize,
     photos: usize,
     voices: usize,
+    stills: usize,
 }
 
 impl Counts {
@@ -86,17 +90,19 @@ impl Counts {
             Thing::Splat => self.splats,
             Thing::Photo => self.photos,
             Thing::Voice => self.voices,
+            Thing::Still => self.stills,
         }
     }
 }
 
 impl Session {
-    /// What a backup holds: the projects as shown, with their days, takes and splats. The
-    /// media files and the light module's measurements are not in it.
+    /// What a backup holds: the projects as shown, with their days, takes, splats and the
+    /// Sucher's stills. The media files and the light module's measurements are not in it.
     pub fn backup_contents(&self) -> Contents {
         let mut counts = Counts::default();
-        for sheet in self.view().iter().filter(|s| !s.is_deleted()) {
+        for (project, sheet) in self.living() {
             counts.projects += 1;
+            counts.stills += self.still_count(project.id);
             for day in sheet.live_days() {
                 counts.days += 1;
                 counts.takes += sheet.takes_of(day.id).count();

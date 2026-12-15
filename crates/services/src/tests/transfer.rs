@@ -156,7 +156,8 @@ fn two_devices_merge_each_into_the_other_and_hold_the_same_data() {
     assert_eq!(sheet.live_days().len(), 1);
     assert_eq!(sheet.takes.len(), 2);
     assert_eq!(sheet.splats.len(), 2);
-    assert_eq!(sheet.project.v, "Mythos");
+    assert_eq!(a.project_name(), "Mythos");
+    assert_eq!(b.project_name(), "Mythos");
     assert_eq!(sheet.splat(splat_a).unwrap().number, 1);
     assert_eq!(sheet.splat(splat_b).unwrap().number, 1);
     // Both splats are S1: warned, and the export has both.
@@ -271,7 +272,7 @@ fn the_zip_is_named_after_project_and_day_so_equal_days_do_not_collide() {
     session.open_project(other).unwrap();
 
     let a = session.export_day(second).unwrap().path;
-    session.open_project(session.stored()[0].id).unwrap();
+    session.open_project(session.view()[0].id).unwrap();
     let b = session.export_day(first).unwrap().path;
 
     assert_eq!(a, dir.path().join("out/Zweites_ Projekt_DT05_2130.zip"));
@@ -298,7 +299,7 @@ fn with_broken_twin() -> (TempDir, Session, &'static str, String) {
     let (from, _, _) = with_take(&from_dir);
     let to_dir = TempDir::new().unwrap();
     let broken = "schema: [unclosed";
-    let doc = format!("project-{}", from.sheet().id);
+    let doc = format!("vfx-{}", from.sheet().id);
     std::fs::create_dir_all(to_dir.path().join("data")).unwrap();
     std::fs::write(
         to_dir.path().join("data").join(format!("{doc}.yaml")),
@@ -371,7 +372,10 @@ fn the_backup_says_what_it_holds_and_what_it_lacks() {
     assert_eq!(one.has, "1 Projekt, 1 Drehtag, 1 Take");
     assert_eq!(
         one.without,
-        ["Ohne Fotos und Sprachnotizen", "Ohne Lichtmessungen"]
+        [
+            "Ohne die Dateien der Fotos, Sucherbilder und Sprachnotizen",
+            "Ohne Lichtmessungen"
+        ]
     );
 
     session.add_project("Zweites").unwrap();

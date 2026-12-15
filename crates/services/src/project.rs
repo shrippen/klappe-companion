@@ -8,13 +8,12 @@
 
 use std::collections::BTreeSet;
 
-use klappe_datenblatt::{
-    clean_name, find_project, join_projects, project_offers, Added, Sheet, TrashKind,
-};
+use klappe_datenblatt::{clean_name, Added, Reg, Sheet};
 use serde::Serialize;
 use uuid::Uuid;
 
 use crate::error::ServiceError;
+use crate::head::{Kind, Project};
 use crate::prefs::Prefs;
 use crate::session::Session;
 use crate::trash::Removed;
@@ -87,25 +86,26 @@ pub struct JoinNotes {
 impl Session {
     /// The shown projects, the one used last first; the ones never used after them, the
     /// newest first.
-    pub(crate) fn ordered(&self) -> Vec<&Sheet> {
-        let rank = |s: &Sheet| {
-            let used = self.prefs.recent.iter().position(|p| *p == s.id);
+    pub(crate) fn ordered(&self) -> Vec<&Project> {
+        let rank = |p: &Project| {
+            let used = self.prefs.recent.iter().position(|id| *id == p.id);
             used.unwrap_or(usize::MAX)
         };
-        let mut sheets: Vec<&Sheet> = self.view().iter().filter(|s| s.shown()).collect();
-        sheets.sort_by_key(|s| (rank(s), std::cmp::Reverse(s.born), s.id));
+        let mut projects: Vec<&Project> = self.living().map(|(p, _)| p).collect();
+        projects.sort_by_key(|p| (rank(p), std::cmp::Reverse(p.born), p.id));
 
-        sheets
+        projects
     }
 
     pub(crate) fn is_shown(&self, id: Uuid) -> bool {
-        self.sheet_of(id).is_some_and(Sheet::shown)
+        self.living().any(|(p, _)| p.id == id)
     }
 
     fn shown_project(&self, id: Uuid) -> Result<&Sheet, ServiceError> {
-        self.sheet_of(id)
-            .filter(|s| s.shown())
-            .ok_or(ServiceError::NoProject)
+        let mut living = self.living();
+        let found = living.find(|(p, _)| p.id == id);
+
+        found.map(|(_, sheet)| sheet).ok_or(ServiceError::NoProject)
     }
 
     /// The projects with their days, the open one, and what "Weiter" opens: the open project's
@@ -114,11 +114,15 @@ impl Session {
         let projects: Vec<ProjectItem> = self
             .ordered()
             .into_iter()
-            .map(|s| ProjectItem {
-                id: s.id,
-                name: s.project.v.clone(),
-                days: days_newest_first(self, s),
-                takes: size_of(s).takes,
+            .filter_map(|p| {
+                let sheet = self.sheet_of(p.id)?;
+
+                Some(ProjectItem {
+                    id: p.id,
+                    name: p.name.v.clone(),
+                    days: days_newest_first(self, sheet),
+                    takes: size_of(sheet).takes,
+                })
             })
             .collect();
 
@@ -147,7 +151,7 @@ impl Session {
             open,
             resume,
             projects,
-            unreadable: self.unreadable().to_vec(),
+            unreadable: self.unreadable(),
         }
     }
 
@@ -165,17 +169,18 @@ impl Session {
         from: Option<Uuid>,
     ) -> Result<Added, ServiceError> {
         let name = clean_name(name)?;
-        if let Some(sheet) = find_project(self.view(), &name) {
-            return Ok(Added::Existing(sheet.id));
+        if let Some(project) = self.heads().find(&name) {
+            return Ok(Added::Existing(project.id));
         }
 
         let now = self.next_now();
-        let mut sheet = Sheet::new(&name, now);
+        let head = Project::new(&name, now)?;
+        let mut sheet = Sheet::new(now);
         if let Some(from) = from {
             copy_settings(self.shown_project(from)?, &mut sheet);
         }
-        let id = sheet.id;
-        self.push_sheet(sheet, now)?;
+        let id = head.id;
+        self.push_project(head, sheet, now)?;
         self.set_current(Some(id));
         self.note_use(id, None);
         if let Some(from) = from {
@@ -196,23 +201,23 @@ impl Session {
     pub fn rename_project(&mut self, id: Uuid, name: &str) -> Result<Added, ServiceError> {
         self.shown_project(id)?;
 
-        let taken = find_project(self.view(), &clean_name(name)?).map(|s| s.id);
+        let name = clean_name(name)?;
+        let taken = self.heads().find(&name).map(|p| p.id);
         if let Some(other) = taken.filter(|other| *other != id) {
             return Ok(Added::Existing(other));
         }
 
-        self.edit_in(id, |sheet, now| Ok(sheet.rename(name, now)?))?;
+        self.edit_head(id, |head, now| head.name = Reg::new(name, now.mark))?;
 
         Ok(Added::New(id))
     }
 
-    /// Deletes the project with its days; it stays in the data, hidden (LF-63).
+    /// Deletes the project from this device's list; it stays in the data, hidden with all the
+    /// modules keep of it (LF-63). No other device hears of it.
     pub fn remove_project(&mut self, id: Uuid) -> Result<Removed, ServiceError> {
         self.shown_project(id)?;
-        self.edit_in(id, |sheet, now| {
-            sheet.remove_project(now);
-
-            Ok(())
+        self.edit_head(id, |head, now| {
+            head.deleted = Reg::new(Some(now.mark), now.mark);
         })?;
 
         if self.current() == Some(id) {
@@ -229,7 +234,7 @@ impl Session {
 
         Ok(Removed {
             project: id,
-            kind: TrashKind::Project.into(),
+            kind: Kind::Project.into(),
             key: id.to_string(),
         })
     }
@@ -237,11 +242,13 @@ impl Session {
     /// The projects, and in each project the days, that share a name (LF-05).
     pub fn join_offers(&self) -> Vec<Offer> {
         let name = |id: Uuid| {
-            let sheet = self.sheet_of(id);
-            sheet.map(|s| s.project.v.clone()).unwrap_or_default()
+            let head = self.heads().of(id);
+            head.map(|p| p.name.v.clone()).unwrap_or_default()
         };
         let size = |id: Uuid| self.sheet_of(id).map(size_of).unwrap_or_default();
-        let projects = project_offers(self.view())
+        let projects = self
+            .heads()
+            .offers()
             .into_iter()
             .map(|(older, younger)| Offer {
                 kind: OfferKind::Project,
@@ -258,18 +265,14 @@ impl Session {
 
     /// Joins two shown projects; the joined one becomes the current. Cannot be undone.
     pub fn join_projects(&mut self, a: Uuid, b: Uuid) -> Result<JoinNotes, ServiceError> {
-        self.sheet_of(a)
-            .zip(self.sheet_of(b))
-            .filter(|(x, y)| x.shown() && y.shown())
-            .ok_or(ServiceError::NoProject)?;
+        self.shown_project(a)?;
+        self.shown_project(b)?;
         let (off_a, lenses_a) = self.apart_in(a);
         let (off_b, lenses_b) = self.apart_in(b);
 
-        self.change_stored(|sheets, now| Ok(join_projects(sheets, a, b, now)?))?;
+        self.join_heads(a, b)?;
 
-        // Of the two ids only the older is still a project of its own.
-        let joined = self.view().iter().find(|s| s.id == a || s.id == b);
-        let id = joined.map(|s| s.id).ok_or(ServiceError::NoProject)?;
+        let id = self.heads().root(a);
         self.set_current(Some(id));
         self.note_use(id, None);
 

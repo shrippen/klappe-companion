@@ -28,7 +28,7 @@ impl Session {
     /// A project whose stills cannot be read has none here; its document stays as it is.
     pub(crate) fn sucher_trash(&self) -> Vec<Trashed> {
         let mut out = Vec::new();
-        for project in self.view().iter().filter(|s| s.deleted.v.is_none()) {
+        for project in self.heads().living() {
             let Ok(sheet) = self.project_file::<Sheet>(project.id) else {
                 continue;
             };
@@ -42,7 +42,7 @@ impl Session {
                 };
                 out.push(Trashed {
                     project: project.id,
-                    project_name: project.project.v.clone(),
+                    project_name: project.name.v.clone(),
                     kind: TrashKind::Sucher(Kind::Still),
                     key: still.id.to_string(),
                     label,

@@ -1,6 +1,6 @@
 //! The Sucher's part of the session: the stills of a project and its camera format. Each project
 //! has its own document (`sucher-<project id>.yaml`); Klappe's `klappe-sucher` holds the data and
-//! its rules. Every device of the project gets them through the sync; no backup holds them yet.
+//! its rules. Every device of the project gets them through the sync; a backup holds their entries.
 //!
 //! ```text
 //! page ─ file in the outbox ─► sucher_keep ─► <data>/medien/<id>.jpg  (store)

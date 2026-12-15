@@ -5,10 +5,11 @@ use std::path::PathBuf;
 
 use serde::Serialize;
 
+use crate::backup::Backup;
 use crate::error::ServiceError;
 use crate::project::Offer;
-use crate::session::{Session, Stale};
-use crate::vfx::{backup_text, import_mode, joined, off_fields, read_backup, replaced};
+use crate::session::Session;
+use crate::vfx::{import_mode, off_fields};
 
 const BACKUP_PREFIX: &str = "klappe-companion-backup-";
 const BACKUP_EXT: &str = "json";
@@ -62,7 +63,7 @@ impl Session {
     /// Writes all projects as one JSON file into the outbox (LF-61), named with date and
     /// time; a second one in the same minute does not replace the first.
     pub fn backup(&self) -> Result<PathBuf, ServiceError> {
-        let json = backup_text(self.stored())?;
+        let json = self.backup_text()?;
         let at = self.now().local();
         let name = format!(
             "{BACKUP_PREFIX}{}-{:02}{:02}.{BACKUP_EXT}",
@@ -78,7 +79,7 @@ impl Session {
     /// as the backup, not shared) and deletes all but the newest `AUTO_KEEP`. `Daily` does
     /// nothing if today has a copy; a device without a project has nothing to copy.
     pub(crate) fn auto_backup(&self, when: AutoCopy) -> Result<(), ServiceError> {
-        if self.stored().is_empty() {
+        if self.heads().stored().is_empty() {
             return Ok(());
         }
 
@@ -97,7 +98,7 @@ impl Session {
             at.second()
         );
         self.store()
-            .put_auto(&name, backup_text(self.stored())?.as_bytes())?;
+            .put_auto(&name, self.backup_text()?.as_bytes())?;
         if !names.contains(&name) {
             names.push(name.clone());
         }
@@ -149,18 +150,13 @@ impl Session {
     /// now because their export key clashes with an earlier field's; named by the current
     /// project's template, so a field only another project has is not named.
     fn join_backup(&mut self, text: &str, mode: ImportMode) -> Result<Vec<String>, ServiceError> {
-        let backup = read_backup(text)?;
+        let backup = Backup::read(text)?;
         if mode == ImportMode::Replace {
             self.auto_backup(AutoCopy::BeforeReplace)?;
         }
-        let (next, stale) = match mode {
-            ImportMode::Replace => (replaced(self.stored(), backup), Stale::Remove),
-            ImportMode::Merge => (joined(self.stored(), &backup), Stale::Keep),
-        };
-        let off = off_fields(&next);
-        self.replace_sheets(next, stale)?;
+        self.take_backup(backup, mode)?;
 
-        let ids: Vec<String> = off.into_iter().map(|id| id.0).collect();
+        let ids: Vec<String> = off_fields(self).into_iter().map(|id| id.0).collect();
 
         Ok(self.field_labels(&ids))
     }

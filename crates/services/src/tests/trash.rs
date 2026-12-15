@@ -97,7 +97,7 @@ fn a_deleted_project_is_listed_and_comes_back_with_its_days_and_becomes_current(
         what,
         Removed {
             project,
-            kind: TrashKind::Project.into(),
+            kind: crate::head::Kind::Project.into(),
             key: project.to_string()
         }
     );

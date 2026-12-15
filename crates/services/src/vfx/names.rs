@@ -14,8 +14,7 @@ pub(super) const OPEN_TAKE_KEY: &str = "ui.kind.take";
 pub(super) const OPEN_SPLAT_KEY: &str = "ui.kind.splat";
 
 #[cfg(test)]
-const TRASH_KINDS: [TrashKind; 7] = [
-    TrashKind::Project,
+const TRASH_KINDS: [TrashKind; 6] = [
     TrashKind::Day,
     TrashKind::Take,
     TrashKind::Splat,
@@ -28,7 +27,6 @@ const UNITS: [Unit; 2] = [Unit::M, Unit::Ft];
 
 pub(crate) fn trash_kind_key(kind: TrashKind) -> &'static str {
     match kind {
-        TrashKind::Project => "ui.trash.kind.project",
         TrashKind::Day => "ui.trash.kind.day",
         TrashKind::Take => "ui.trash.kind.take",
         TrashKind::Splat => "ui.trash.kind.splat",

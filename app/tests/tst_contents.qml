@@ -59,14 +59,14 @@ TestCase {
     }
 
     function test_the_settings_say_what_a_backup_holds_and_lacks() {
-        Shell.contents = { has: "2 Projekte, 1 Drehtag, 6 Takes", without: ["Ohne Fotos und Sprachnotizen", "Ohne Lichtmessungen"] }
+        Shell.contents = { has: "2 Projekte, 1 Drehtag, 6 Takes", without: ["Ohne die Dateien der Fotos, Sucherbilder und Sprachnotizen", "Ohne Lichtmessungen"] }
         win.showPage("shell/SettingsPage", {})
         tryCompare(win.pageStack, "depth", 2, 2000)
         const page = win.pageStack.currentItem
 
         tryVerify(() => named(page, "backupHas")?.visible, 2000)
         tryCompare(named(page, "backupHas"), "text", "2 Projekte, 1 Drehtag, 6 Takes")
-        compare(named(page, "backupWithout0").text, "Ohne Fotos und Sprachnotizen")
+        compare(named(page, "backupWithout0").text, "Ohne die Dateien der Fotos, Sucherbilder und Sprachnotizen")
         compare(named(page, "backupWithout1").text, "Ohne Lichtmessungen")
     }
 

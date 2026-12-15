@@ -155,7 +155,7 @@ fn stills_stay_when_the_sync_joins_the_project_into_an_older_one() {
     other.add_project("Q").unwrap();
     let sheet = Fetched {
         path: device_file(other.device()),
-        bytes: device_yaml(other.stored()).unwrap().into_bytes(),
+        bytes: device_yaml(&other.stored()).unwrap().into_bytes(),
     };
 
     let upload = take(&mut session, vec![sheet], vec![]);

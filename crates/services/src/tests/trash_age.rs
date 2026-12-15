@@ -10,7 +10,7 @@ use klappe_datenblatt::{device_yaml, MediaKind, TrashKind};
 use super::transfer::hand_over;
 use super::*;
 use crate::clock::stamp_at;
-use crate::vfx::backup_text;
+use crate::vfx::VfxDoc;
 
 const DAY: i64 = 24 * 60 * 60;
 const HOUR: i64 = 60 * 60;
@@ -257,8 +257,8 @@ fn the_file_goes_at_a_second_start_a_day_after_due_and_the_data_stays_byte_ident
     let mut fx = with_photo(&dir, t0());
     hold(&dir, fx.medium);
     fx.session.delete("take", fx.take).unwrap();
-    let device = device_yaml(fx.session.stored()).unwrap();
-    let backup = backup_text(fx.session.stored()).unwrap();
+    let device = device_yaml(&fx.session.stored()).unwrap();
+    let backup = fx.session.backup_text().unwrap();
 
     let (s, _) = reopen(&dir, fx.session, KEEP_DAYS, 0);
     assert!(
@@ -272,8 +272,8 @@ fn the_file_goes_at_a_second_start_a_day_after_due_and_the_data_stays_byte_ident
 
     let (s, _) = reopen(&dir, s, KEEP_DAYS, 24 * HOUR);
     assert!(!file_of(&dir, fx.medium).exists());
-    assert_eq!(device_yaml(s.stored()).unwrap(), device);
-    assert_eq!(backup_text(s.stored()).unwrap(), backup);
+    assert_eq!(device_yaml(&s.stored()).unwrap(), device);
+    assert_eq!(s.backup_text().unwrap(), backup);
     // The entry stays in the sheet: only the file left.
     assert_eq!(s.stored()[0].media.len(), 1);
 }
@@ -294,16 +294,18 @@ fn a_medium_of_a_living_take_is_never_due_even_when_its_project_is_joined() {
     b.import("from-a.json", "merge").unwrap();
     let _ = take;
 
-    // Both projects are one now. Move the medium into the other stored project: its owner
-    // lives in a project joined into this one, and only the view knows both.
-    b.change_stored(|sheets, _| {
-        let from = sheets.iter().position(|s| !s.media.is_empty()).unwrap();
-        let to = (from + 1) % sheets.len();
-        let moved = sheets[from].media.remove(0);
-        sheets[to].media.push(moved);
-        Ok(())
-    })
-    .unwrap();
+    // Both projects become one. Move the medium into the other stored sheet: its owner lives in
+    // the first, and only the view knows both.
+    let offer = b.join_offers().remove(0);
+    b.join_projects(offer.older, offer.younger).unwrap();
+    let mut sheets = b.parts(offer.older).to_vec();
+    assert_eq!(sheets.len(), 2);
+    let from = sheets.iter().position(|s| !s.media.is_empty()).unwrap();
+    let moved = sheets[from].media.remove(0);
+    sheets[1 - from].media.push(moved);
+    let doc = VfxDoc::new(sheets);
+    let high = doc.high();
+    b.save_sheets(offer.older, doc, high).unwrap();
 
     let (s, _) = reopen(&dir_b, b, 40, 0);
     let (s, _) = reopen(&dir_b, s, 41, 0);
@@ -408,12 +410,12 @@ fn a_filter_deleted_long_ago_is_still_named_by_a_living_take() {
     let value = json!([{"filter": nd.to_string(), "strength": "0.6"}]);
     set(&mut session, "take", take, "filter", value);
     session.delete("filter", nd).unwrap();
-    let device = device_yaml(session.stored()).unwrap();
+    let device = device_yaml(&session.stored()).unwrap();
 
     let (s, _) = reopen(&dir, session, 30, 0);
     let (s, _) = reopen(&dir, s, 31, 0);
 
-    assert_eq!(device_yaml(s.stored()).unwrap(), device);
+    assert_eq!(device_yaml(&s.stored()).unwrap(), device);
     let view = s.take_view(take).unwrap();
     let row = view.fields.iter().find(|f| f.id == "filter").unwrap();
     assert_eq!(row.value.as_ref().unwrap()[0]["name"], json!("ND"));
@@ -451,10 +453,7 @@ fn the_record_is_in_no_backup_safety_copy_or_device_file() {
     assert!(record(&dir).contains("seen:"));
     let (s, _) = reopen(&dir, fx.session, 1, 0);
 
-    let mut texts = vec![
-        backup_text(s.stored()).unwrap(),
-        device_yaml(s.stored()).unwrap(),
-    ];
+    let mut texts = vec![s.backup_text().unwrap(), device_yaml(&s.stored()).unwrap()];
     for name in s.store().auto_names().unwrap() {
         let bytes = s.store().read_auto(&name).unwrap();
         texts.push(String::from_utf8(bytes).unwrap());

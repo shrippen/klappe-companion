@@ -3,17 +3,21 @@
 //! and holds the texts. The bridge calls this crate only.
 
 mod account;
+mod backup;
 mod clock;
 mod copy;
 mod devices;
+mod docs;
 mod error;
 mod foot;
 mod handout;
+mod head;
 mod i18n;
 mod keep;
 mod klappe;
 pub mod licht;
 mod memo;
+mod old;
 mod prefs;
 mod project;
 mod project_file;

@@ -2,6 +2,7 @@
 
 use klappe_datenblatt::{Entity, VfxError, MIN_SCHEMA, SCHEMA};
 
+use super::old::as_old;
 use super::*;
 use crate::vfx::{LensEdit, Optics};
 use crate::ServiceError;
@@ -34,7 +35,7 @@ fn an_edit_survives_a_reopen() {
     let again = open(&dir);
 
     let sheet = again.sheet();
-    assert_eq!(sheet.project.v, "Mythos");
+    assert_eq!(again.project_name(), "Mythos");
     assert_eq!(sheet.take(take).unwrap().values.len(), 2);
     assert_eq!(sheet.lens(lens).unwrap().spec.v.name, "Nikkor 35");
     assert_eq!(sheet.day(day).unwrap().values.len(), 1);
@@ -220,20 +221,20 @@ fn an_unreadable_project_is_skipped_kept_and_named_on_the_home_page() {
         ("older", "schema: 1\n".to_string()),
     ];
     for (name, text) in &broken {
-        std::fs::write(data.join(format!("project-{name}.yaml")), text).unwrap();
+        std::fs::write(data.join(format!("vfx-{name}.yaml")), text).unwrap();
     }
 
     let mut session = open(&dir);
 
-    assert_eq!(session.sheet().project.v, "Mythos");
+    assert_eq!(session.project_name(), "Mythos");
     assert_eq!(session.home_view().projects.len(), 1);
     assert_eq!(
         session.home_view().unreadable,
-        ["project-garbage", "project-newer", "project-older"]
+        ["vfx-garbage", "vfx-newer", "vfx-older"]
     );
     session.add_day("DT06").unwrap();
     for (name, text) in &broken {
-        let kept = std::fs::read_to_string(data.join(format!("project-{name}.yaml"))).unwrap();
+        let kept = std::fs::read_to_string(data.join(format!("vfx-{name}.yaml"))).unwrap();
         assert_eq!(&kept, text, "{name}");
     }
 }
@@ -261,29 +262,16 @@ fn a_project_of_the_older_schema_is_read_and_written_as_the_current() {
     let dir = TempDir::new().unwrap();
     let (first, _, take) = with_take(&dir);
     drop(first);
-    let file = std::fs::read_dir(dir.path().join("data"))
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .find(|p| {
-            p.file_name()
-                .unwrap()
-                .to_str()
-                .unwrap()
-                .starts_with("project-")
-        })
-        .unwrap();
     // As schema 4 wrote it: the number, and no `shot` anywhere.
-    let text = std::fs::read_to_string(&file).unwrap();
-    let mut doc: serde_norway::Value = serde_norway::from_str(&text).unwrap();
-    doc["schema"] = MIN_SCHEMA.into();
-    assert!(drop_key(&mut doc, "shot"), "the setup had a shot to drop");
-    std::fs::write(&file, serde_norway::to_string(&doc).unwrap()).unwrap();
+    as_old(&dir, MIN_SCHEMA, |doc| {
+        assert!(drop_key(doc, "shot"), "the setup had a shot to drop");
+    });
 
     let mut session = open(&dir);
     session.add_day("DT06").unwrap();
 
     assert!(session.take_view(take).is_ok(), "the take is still there");
-    let saved = std::fs::read_to_string(&file).unwrap();
+    let saved = std::fs::read_to_string(project_file(&dir)).unwrap();
     assert!(saved.contains(&format!("schema: {SCHEMA}\n")), "{saved}");
 }
 

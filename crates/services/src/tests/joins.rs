@@ -139,14 +139,10 @@ fn two_projects_of_a_name_are_offered_after_the_import() {
 }
 
 #[test]
-fn joining_projects_shows_one_project_and_leaves_the_files_of_the_older_alone() {
+fn joining_projects_shows_one_project_and_loses_no_sheet() {
     let (da, _db, mut a, _b) = two_projects();
     let offer = a.join_offers().remove(0);
-    let old_file = da
-        .path()
-        .join("data")
-        .join(format!("project-{}.yaml", offer.older));
-    let before = std::fs::read(&old_file).unwrap();
+    let before = a.stored();
 
     let notes = a.join_projects(offer.younger, offer.older).unwrap();
 
@@ -157,9 +153,11 @@ fn joining_projects_shows_one_project_and_leaves_the_files_of_the_older_alone() 
     assert_eq!(home.projects[0].days.len(), 2);
     assert_eq!(a.sheet().id, offer.older);
     assert!(a.join_offers().is_empty());
-    assert_eq!(std::fs::read(&old_file).unwrap(), before);
-    assert_eq!(project_files(&da).len(), 2);
-    // The backup keeps both projects apart.
+    let mut after = a.stored();
+    after.sort_by_key(|s| before.iter().position(|b| b.id == s.id));
+    assert_eq!(after, before);
+    assert_eq!(project_files(&da).len(), 1);
+    // The backup keeps both heads apart.
     let text = std::fs::read_to_string(a.backup().unwrap()).unwrap();
     assert!(text.matches("\"belongs\"").count() >= 2);
     let reopened = open_at(da.path(), NOW);
@@ -174,10 +172,12 @@ fn a_new_day_in_a_joined_project_is_stored_in_the_older() {
 
     let day = a.add_day("DT09").unwrap().id();
 
-    let old = a.stored().iter().find(|s| s.id == offer.older).unwrap();
-    let young = a.stored().iter().find(|s| s.id == offer.younger).unwrap();
-    assert!(old.days.iter().any(|d| d.id == day));
-    assert_eq!(young.days.len(), 1);
+    // Both sheets lie in the older's document; the new day went into the older sheet.
+    let parts = a.parts(offer.older);
+    assert_eq!(parts.len(), 2);
+    let holds = |id| parts.iter().position(|s| s.days.iter().any(|d| d.id == id));
+    assert_eq!(holds(day), Some(0));
+    assert_eq!(a.parts(offer.younger), parts);
 }
 
 #[test]
@@ -302,7 +302,7 @@ fn a_project_that_gains_an_older_member_stays_the_current_one() {
     a.import("d.json", "merge").unwrap();
 
     assert_eq!(a.sheet().id, p0);
-    assert_eq!(a.sheet().project.v, "Mythos");
+    assert_eq!(a.project_name(), "Mythos");
     assert_eq!(a.prefs().recent[0], p0);
     assert_eq!(a.prefs().days.get(&p0), Some(&day));
     assert!(!a.prefs().recent.contains(&p1));

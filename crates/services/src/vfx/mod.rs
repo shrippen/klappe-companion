@@ -25,7 +25,7 @@ pub(crate) mod sync;
 mod trash;
 mod views;
 
-pub(crate) use backup::{backup_text, joined, off_fields, read_backup, replaced};
+pub(crate) use backup::off_fields;
 pub use close::{CloseState, DayClose};
 pub use contents::Contents;
 pub(crate) use copy::copy_settings;
@@ -50,7 +50,7 @@ pub use parse::media_kind;
 #[cfg(test)]
 pub(crate) use parse::{entity_kind, field_kind, level};
 pub use photo::{PhotoJob, PhotoMeta};
-pub(crate) use sheets::Sheets;
+pub(crate) use sheets::{SheetMap, Sheets, VfxDoc};
 #[cfg(test)]
 pub(crate) use show::{NO_SPLAT_KEY, ONLY_WITH_KEY, SHOT_LABEL_KEY, SLATE_KEY, SPLAT_LABEL_KEY};
 pub use views::{

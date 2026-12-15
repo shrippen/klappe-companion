@@ -7,7 +7,7 @@ Testperson bekommt nur die Spalte „Aufgabe“. Ausgang je Aufgabe: **erreicht*
 leerer Datenordner wie auf einem neuen Handy). Berichte: `qa/RUNDE-<n>.md`.
 
 Prüfbar heißt: der Overseer liest den Endzustand im Datenordner der Sitzung
-(`sandbox/…/data/project-*.yaml`), im Ausgang (`…/outbox/`) oder nach einem Neustart der Sitzung.
+(`sandbox/…/data/{kopf,vfx}-*.yaml`), im Ausgang (`…/outbox/`) oder nach einem Neustart der Sitzung.
 
 ## Abdeckung
 

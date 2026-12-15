@@ -6,6 +6,8 @@ use std::time::{Duration, Instant};
 use klappe_datenblatt::{Added, DeviceId, Mark, Now, Sheet, Slate};
 
 use super::*;
+use crate::head::Project;
+use crate::vfx::VfxDoc;
 use crate::ServiceError;
 
 /// The start page must come up inside this (NF-08: 1.5 s on a Pixel 4; the build here is a
@@ -58,10 +60,10 @@ fn a_new_project_is_saved_alone_and_becomes_the_current_one() {
 
     assert!(added.is_new());
     assert_eq!(session.sheet().id, added.id());
-    assert_eq!(session.sheet().project.v, "Mythos");
+    assert_eq!(session.project_name(), "Mythos");
     assert_eq!(
         project_file(&dir).file_name().unwrap().to_str().unwrap(),
-        format!("project-{}.yaml", added.id())
+        format!("vfx-{}.yaml", added.id())
     );
     assert_eq!(
         session.sheet().template,
@@ -305,15 +307,21 @@ fn an_edit_writes_only_the_project_it_changed() {
     let mut session = open_bare(dir.path(), NOW);
     let a = session.add_project("A").unwrap().id();
     let b = session.add_project("B").unwrap().id();
-    let file = |id: Uuid| dir.path().join(format!("data/project-{id}.yaml"));
+    let file = |what: &str, id: Uuid| dir.path().join(format!("data/{what}-{id}.yaml"));
     let sentinel = "# not touched\n";
-    std::fs::write(file(a), sentinel).unwrap();
+    for what in ["kopf", "vfx"] {
+        std::fs::write(file(what, a), sentinel).unwrap();
+    }
 
     session.add_day("DT01").unwrap();
     session.rename_project(b, "B2").unwrap();
 
-    assert_eq!(std::fs::read_to_string(file(a)).unwrap(), sentinel);
-    assert!(std::fs::read_to_string(file(b)).unwrap().contains("B2"));
+    for what in ["kopf", "vfx"] {
+        assert_eq!(std::fs::read_to_string(file(what, a)).unwrap(), sentinel);
+    }
+    let read = |what| std::fs::read_to_string(file(what, b)).unwrap();
+    assert!(read("kopf").contains("B2"));
+    assert!(read("vfx").contains("DT01") && !read("vfx").contains("B2"));
 }
 
 #[test]
@@ -403,7 +411,7 @@ fn a_replace_import_leaves_only_the_projects_of_the_backup() {
     got.sort();
     assert_eq!(got, ["Gemeinsam", "Nur A"]);
     assert_eq!(project_files(&dir_b).len(), 2);
-    assert!(b.sheet().project.v == "Gemeinsam" || b.sheet().project.v == "Nur A");
+    assert!(b.project_name() == "Gemeinsam" || b.project_name() == "Nur A");
     drop(b);
     assert_eq!(open_bare(dir_b.path(), NOW).view().len(), 2);
 }
@@ -413,7 +421,7 @@ fn a_merge_writes_only_the_projects_that_changed() {
     let (_dir_a, dir_b, a, mut b) = two_devices();
     let own = project_id(&b, "Nur B");
     let sentinel = "# not touched\n";
-    let file = dir_b.path().join(format!("data/project-{own}.yaml"));
+    let file = dir_b.path().join(format!("data/vfx-{own}.yaml"));
     std::fs::write(&file, sentinel).unwrap();
     hand_over(&a, &dir_b, "a.json");
 
@@ -444,7 +452,8 @@ fn the_start_page_comes_up_fast_with_many_projects_and_takes() {
         mark: Mark::new(1, 0, DeviceId::new(1)),
     };
     for p in 0..5 {
-        let mut sheet = Sheet::new(&format!("Projekt {p}"), now);
+        let head = Project::new(&format!("Projekt {p}"), now).unwrap();
+        let mut sheet = Sheet::new(now);
         for d in 0..5 {
             let day = sheet.add_day(&format!("DT{d:02}"), now).unwrap().id();
             for t in 1..=40 {
@@ -456,9 +465,9 @@ fn the_start_page_comes_up_fast_with_many_projects_and_takes() {
                 sheet.add_take(day, slate, now).unwrap();
             }
         }
-        store
-            .save(&format!("project-{}", sheet.id), &sheet)
-            .unwrap();
+        store.save(&format!("kopf-{}", head.id), &head).unwrap();
+        let doc = VfxDoc::new(vec![sheet]);
+        store.save(&format!("vfx-{}", head.id), &doc).unwrap();
     }
 
     let started = Instant::now();

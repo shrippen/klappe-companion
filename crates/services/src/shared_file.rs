@@ -13,7 +13,7 @@ use uuid::Uuid;
 use crate::error::ServiceError;
 use crate::klappe::KlappeLink;
 use crate::project_file::ProjectFile;
-use crate::session::{shown_ids, Session};
+use crate::session::Session;
 
 pub(crate) trait SharedFile: ProjectFile + Clone + PartialEq {
     /// The folder of the device files inside a Klappe project: `unterwegs/sucher`.
@@ -101,7 +101,7 @@ impl Session {
 
     /// The project shown for `project`, whose id its documents carry.
     pub(crate) fn project_root(&self, project: Uuid) -> Uuid {
-        shown_ids(self.stored())(project)
+        self.heads().root(project)
     }
 }
 

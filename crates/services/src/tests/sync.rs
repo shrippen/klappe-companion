@@ -19,7 +19,7 @@ fn other_device(dir: &TempDir) -> (Session, Fetched) {
     other.add_day("DT01").unwrap();
     let file = Fetched {
         path: device_file(other.device()),
-        bytes: device_yaml(other.stored()).unwrap().into_bytes(),
+        bytes: device_yaml(&other.stored()).unwrap().into_bytes(),
     };
 
     (other, file)
@@ -68,12 +68,13 @@ fn other_devices_project_is_joined_into_the_linked_one() {
     assert_eq!(serde_json::to_value(&report).unwrap()["partly"], false);
     assert_eq!(session.view().len(), 1, "one project, the other joined in");
     assert_eq!(day_names(&session), ["DT01"]);
-    // The older project of the other device is shown now; the link follows it.
-    assert_ne!(session.view()[0].id, job.link().project);
+    // The folder is the project: it keeps its id and name, whoever began first.
+    assert_eq!(session.view()[0].id, job.link().project);
+    assert_eq!(session.project_name(), "P");
     assert_eq!(session.klappe_link().unwrap().as_ref(), Some(job.link()));
     assert_eq!(session.shot_choices().unwrap().len(), 5);
     let written = read_device(std::str::from_utf8(upload.unwrap().bytes()).unwrap()).unwrap();
-    assert_eq!(written.len(), 2, "both projects go into this device's file");
+    assert_eq!(written.len(), 2, "both sheets go into this device's file");
 }
 
 #[test]
@@ -84,7 +85,7 @@ fn second_sync_with_the_same_files_changes_nothing() {
     session
         .take_sync(fetch(&job(&session), example(), vec![file.clone()]))
         .unwrap();
-    let stored = session.stored().to_vec();
+    let stored = session.stored();
 
     session
         .take_sync(fetch(&job(&session), example(), vec![file]))
@@ -249,7 +250,7 @@ fn a_third_device_after_the_first_join_is_joined_too() {
     c.add_day("DT02").unwrap();
     let c_file = Fetched {
         path: device_file(c.device()),
-        bytes: device_yaml(c.stored()).unwrap().into_bytes(),
+        bytes: device_yaml(&c.stored()).unwrap().into_bytes(),
     };
 
     let (report, _) = session
@@ -352,7 +353,7 @@ fn take_of_a_failed_fetch_ends_with_its_key_and_changes_nothing() {
     let dir = TempDir::new().unwrap();
     let mut session = with_account(&dir);
     let connection = session.connect("secret", b"").unwrap();
-    let stored = session.stored().to_vec();
+    let stored = session.stored();
     let failed = SyncFetched::new(connection, Err(ServiceError::NoFolder));
 
     let taken = session.sync_take(failed);

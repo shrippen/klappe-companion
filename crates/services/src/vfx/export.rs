@@ -29,8 +29,8 @@ impl Session {
             self.store().read_media(&name).ok().flatten()
         };
         let pdf = self.day_pdf(day)?;
-        let zip = day_zip(sheet, day, &read, Some(&pdf))?;
-        let stem = day_zip_stem(&sheet.project.v, sheet.day(day)?);
+        let zip = day_zip(self.project_name(), sheet, day, &read, Some(&pdf))?;
+        let stem = day_zip_stem(self.project_name(), sheet.day(day)?);
         let at = self.now().local();
         let name = format!("{stem}_{:02}{:02}.{ZIP_EXT}", at.hour(), at.minute());
         let path = self.store().put_outbox_new(&name, &zip.bytes)?;
