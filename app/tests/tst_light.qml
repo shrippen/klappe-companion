@@ -30,6 +30,42 @@ LightCase {
         verify(win.pageStack.currentItem.view.checks.length === 1)
     }
 
+    // Owner, 15.12.2026: the camera comes first; the list of what was kept is behind it, and both
+    // ways back from there lead to the camera.
+    function test_the_tile_opens_the_camera_and_the_list_goes_back_to_it() {
+        openCamera()
+        compare(win.pageStack.depth, 2)
+        compare(FixedCamera.calls.join(), "open")
+        for (const back of [() => win.pageStack.currentItem.back(), () => win.pageStack.goBack()]) {
+            FixedCamera.calls = []
+            find("keptButton").clicked()
+            tryVerify(() => win.pageStack.currentItem === win.pages.items["licht/ListPage"], 2000)
+            compare(win.pageStack.depth, 2, "in place of the camera")
+            compare(FixedCamera.calls.join(), "close", "no camera behind a list")
+            back()
+            tryCompare(win.pageStack.currentItem, "objectName", "measurePage", 2000)
+            compare(win.pageStack.depth, 2)
+            compare(FixedCamera.calls.join(), "close,open")
+            wait(700)
+        }
+        find("backButton").clicked()
+        tryCompare(win.pageStack, "depth", 1, 2000)
+    }
+
+    // Kept for the whole run, it must open as if it were new.
+    function test_the_camera_page_starts_anew() {
+        measuring()
+        find("cardButton").clicked()
+        win.pageStack.currentItem.tell("! x", true)
+        find("backButton").clicked()
+        tryCompare(win.pageStack, "depth", 1, 2000)
+        FixedCamera.frame("late")
+        wait(700)
+        openCamera()
+        const page = win.pageStack.currentItem
+        compare([page.carding, page.answer, page.frame, page.view, page.busy].join(), "false,,,,false")
+    }
+
     function test_the_meter_measures_and_keeps() {
         openMeter()
         compare(FixedCamera.calls.join(), "open")
@@ -209,18 +245,18 @@ LightCase {
         hold(data)
         win.pageStack.goBack()
         tryVerify(() => FixedCamera.calls.includes("close"), 2000)
-        tryCompare(win.pageStack, "depth", 2, 2000)
+        tryCompare(win.pageStack, "depth", 1, 2000)
         compare(Platform.turning, Platform.Turning.Upright)
     }
 
-    // The page left is destroyed later: it must not close the camera its successor opened.
+    // The page left is put away later: it must not close the camera it opened anew.
     function test_reopened_at_once_the_camera_stays_open() {
         for (const pause of [0, 50, 300]) {
             FixedCamera.calls = []
             openMeter()
             win.pageStack.pop()
             wait(pause)
-            win.pageStack.currentItem.measure()
+            win.showModule(win.modules.find(m => m.homePage === "licht/MeasurePage"))
             wait(1000)
             compare(FixedCamera.calls.join(), "open,close,open", "after " + pause + " ms")
             win.pageStack.pop(win.pageStack.get(0))

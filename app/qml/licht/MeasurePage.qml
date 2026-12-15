@@ -1,6 +1,5 @@
 import QtQuick
 import QtMultimedia
-import org.kde.kirigami as Kirigami
 import Kante
 import Companion.Bridge
 import Companion.Platform
@@ -16,6 +15,8 @@ import "views.js" as Views
 // camera's picture beside the view (`KeptView`), with a greenscreen beside the wall's colours. The
 // platform's camera holds its exposure and sends a frame five times a second; the session measures
 // it. The window turns with the phone here.
+// The module's first page; "BILDER" opens the list of what was kept. Kept by PageCache: each opening
+// starts anew (`start`).
 ShellPage {
     id: page
 
@@ -38,8 +39,8 @@ ShellPage {
     // What the check of the exposure says about the camera (`Light.response`).
     property string cameraNote: ""
     property int tries: 0
-    // The camera is this page's, opened by the tap that opened the page.
-    property bool holding: true
+    // The camera is this page's: from `start` to `letGo`, never while it waits in PageCache.
+    property bool holding: false
     // What a command answered, for a moment or until the next.
     property string answer: ""
     property bool answerBad: false
@@ -68,6 +69,9 @@ ShellPage {
     }
 
     readonly property string note: {
+        if (!FixedCamera.available) {
+            return Texts.t("ui.light.no_camera")
+        }
         if (FixedCamera.error !== "") {
             return Texts.t(FixedCamera.error)
         }
@@ -92,10 +96,29 @@ ShellPage {
     header: null
     padding: 0
 
-    Component.onCompleted: Platform.setTurning(Platform.Turning.Free)
-    onTracesChanged: FixedCamera.setTraces(page.traces)
+    onTracesChanged: page.trace()
+    onOpenedChanged: page.opened ? page.start() : page.letGo()
+    Component.onDestruction: page.letGo()
 
-    // Once: the page is destroyed after it was left, and by then the camera may be another's.
+    // The camera starts with the tap that opens the page; its permission is asked then.
+    function start() {
+        page.holding = true
+        page.carding = false
+        page.busy = false
+        page.answer = ""
+        page.cameraNote = ""
+        page.tries = 0
+        page.frame = ""
+        page.view = null
+        page.readLook()
+        Platform.setTurning(Platform.Turning.Free)
+        if (preview.item) {
+            FixedCamera.videoSink = preview.item.videoSink
+        }
+        FixedCamera.open()
+        page.trace()
+    }
+
     function letGo() {
         if (page.holding) {
             page.holding = false
@@ -104,14 +127,24 @@ ShellPage {
         }
     }
 
+    function trace() {
+        if (page.opened) {
+            FixedCamera.setTraces(page.traces)
+        }
+    }
+
+    function readLook() {
+        page.look = Data.parse(Light.look()) ?? ({})
+        page.bands = Data.parse(Light.bands()) ?? []
+        page.chain = Data.parse(Light.chain()) ?? null
+    }
+
     // One setting of the views changed: saved at once, shown if the session took it.
     function change(key, value) {
         const next = Object.assign({}, page.look)
         next[key] = value
         if (Light.setLook(JSON.stringify(next))) {
-            page.look = next
-            page.bands = Data.parse(Light.bands()) ?? []
-            page.chain = Data.parse(Light.chain()) ?? null
+            page.readLook()
         }
     }
 
@@ -219,18 +252,8 @@ ShellPage {
         onTriggered: page.answer = ""
     }
     Connections {
-        target: page.Kirigami.PageStack.pageStack
-
-        function onPageRemoved(removed) {
-            if (removed === page) {
-                page.letGo()
-            }
-        }
-    }
-    Component.onDestruction: page.letGo()
-
-    Connections {
         target: FixedCamera
+        enabled: page.opened
 
         function onResponse(full, half) {
             page.check(full, half)
@@ -242,6 +265,7 @@ ShellPage {
     }
     Connections {
         target: Light
+        enabled: page.opened
 
         // Told here, upright for the person; the window's bar would lie on its side.
         function onFailed(key) {
@@ -262,7 +286,6 @@ ShellPage {
             height: Math.min(page.Window.width, page.Window.height)
             width: height * Stops.RATIO
             active: FixedCamera.hasPreview
-            onLoaded: FixedCamera.videoSink = item.videoSink
 
             sourceComponent: VideoOutput { fillMode: VideoOutput.Stretch }
         }
@@ -302,7 +325,8 @@ ShellPage {
             onTurned: index => page.change("view", Views.ALL[index].id)
             onFillAsked: filled => page.change("fill", filled)
             onSettings: sheet.open()
-            onLeaveAsked: page.Kirigami.PageStack.pop()
+            onLeaveAsked: page.close()
+            onKeptAsked: page.swap("ListPage", {})
             onShot: page.carding ? page.takeCard() : page.busy = true
 
             tools: ViewTools {
@@ -310,7 +334,10 @@ ShellPage {
                 room: frame.toolsRoom
                 viewId: page.viewId
                 look: page.look
-                onSwitched: (key, value) => page.change(key, value)
+                // The grey card is the greenscreen's, whatever the view.
+                ahead: !page.greenscreen ? [] : [{ name: "cardButton", key: "card", text: "ui.light.short.card",
+                    spoken: page.carding ? "ui.cancel" : "ui.light.card", on: page.carding, next: !page.carding }]
+                onSwitched: (key, value) => key === "card" ? page.card() : page.change(key, value)
             }
             // The slot takes the line's room at rest, not its height: opened, it lies over the rest.
             status: Item {
@@ -327,15 +354,6 @@ ShellPage {
                     answerBad: page.answerBad
                     notes: !page.greenscreen ? [] : [page.cameraNote].concat(page.carding ? [] : (page.view?.notes ?? [])).filter(n => n !== "")
                 }
-            }
-            before: KanteOverlayButton {
-                objectName: "cardButton"
-                visible: page.greenscreen
-                minHeight: KanteStyle.unit(48)
-                checked: page.carding
-                text: Texts.t("ui.light.short.card")
-                Accessible.name: page.carding ? Texts.t("ui.cancel") : Texts.t("ui.light.card")
-                onClicked: page.card()
             }
             after: KanteOverlayButton {
                 objectName: "relockButton"
@@ -406,6 +424,7 @@ ShellPage {
         viewId: page.viewId
         onChanged: (key, value) => page.change(key, value)
         onChart: page.sendChart()
+        onLutChanged: page.readLook()
         onModeAsked: green => page.turnGreen(green)
     }
 }

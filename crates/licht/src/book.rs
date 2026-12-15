@@ -262,7 +262,7 @@ impl Book {
         found.ok_or(LightError::NoMeasurement(id))
     }
 
-    /// Keeps a picture of the monitor with the views' settings as they are now.
+    /// Keeps a picture of the monitor.
     pub fn keep_picture(&mut self, picture: Picture) {
         self.pictures.push(picture);
     }

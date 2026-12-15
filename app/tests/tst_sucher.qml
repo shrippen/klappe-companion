@@ -55,7 +55,7 @@ TestCase {
     }
 
     // The start page's tile of the Sucher.
-    function openHome() {
+    function openCamera() {
         const tiles = []
         const walk = item => {
             for (let i = 0; i < item.children.length; i++) {
@@ -69,21 +69,74 @@ TestCase {
         walk(win.pageStack.get(0))
         verify(tiles.length > 0, "the start page has the Sucher's tile")
         mouseClick(tiles[0])
-        tryVerify(() => win.pageStack.currentItem === win.pages.items["sucher/HomePage"], 2000)
+        tryCompare(win.pageStack.currentItem, "objectName", "finderPage", 2000)
     }
 
+    // The stills by location, behind the button beside the shutter.
+    function openHome() {
+        openCamera()
+        find("keptButton").clicked()
+        tryVerify(() => win.pageStack.currentItem === win.pages.items["sucher/ListPage"], 2000)
+    }
+
+    // The viewfinder at a location, from the location's page.
     function openFinder() {
         openHome()
-        win.pageStack.currentItem.find("a-hof", "Burghof")
+        win.pageStack.currentItem.push("PlacePage", { place: "a-hof", placeName: "Burghof" })
+        tryVerify(() => win.pageStack.currentItem === win.pages.items["sucher/PlacePage"], 2000)
+        win.pageStack.currentItem.footer.mainAction.trigger()
         tryCompare(win.pageStack.currentItem, "objectName", "finderPage", 2000)
         waitForRendering(win.contentItem)
     }
 
+    function openSheet(tab) {
+        find("gearButton").clicked()
+        const sheet = () => findChild(win, "viewSheet")
+        tryVerify(() => sheet() && sheet().opened, 2000)
+        findChild(sheet().contentItem, "sheetTabs").activated(tab)
+        return sheet()
+    }
+
     function test_without_a_project_it_says_so() {
         Sucher.project = false
-        openHome()
-        verify(find("sucherNoProject").visible)
-        verify(!win.pageStack.currentItem.footer.mainAction.enabled, "no viewfinder without a project")
+        Finder.calls = []
+        openCamera()
+        verify(find("finderNote").visible)
+        Finder.ready = true
+        verify(!find("shutter").enabled, "nothing to keep without a project")
+        verify(!Finder.calls.includes("open"))
+        find("keptButton").clicked()
+        tryVerify(() => find("sucherNoProject")?.visible === true, 2000)
+    }
+
+    // Owner, 15.12.2026: the camera comes first; the stills are behind it, and both ways back from
+    // there lead to the camera, without a location.
+    function test_the_tile_opens_the_camera_and_the_list_goes_back_to_it() {
+        Finder.calls = []
+        openCamera()
+        verify(Finder.calls.includes("open"))
+        for (const back of [() => win.pageStack.currentItem.back(), () => win.pageStack.goBack()]) {
+            find("keptButton").clicked()
+            tryVerify(() => win.pageStack.currentItem === win.pages.items["sucher/ListPage"], 2000)
+            compare(win.pageStack.depth, 2, "in place of the camera")
+            back()
+            tryCompare(win.pageStack.currentItem, "objectName", "finderPage", 2000)
+            compare(win.pageStack.depth, 2)
+            wait(700)
+        }
+        find("backButton").clicked()
+        tryCompare(win.pageStack, "depth", 1, 2000)
+    }
+
+    // From a location the stills are the page below; the next opening has none.
+    function test_the_location_is_left_with_the_viewfinder() {
+        openFinder()
+        find("keptButton").clicked()
+        tryVerify(() => win.pageStack.currentItem === win.pages.items["sucher/PlacePage"], 2000)
+        win.pageStack.pop(win.pageStack.get(0))
+        wait(700)
+        openCamera()
+        compare(win.pageStack.currentItem.place, "")
     }
 
     function test_the_locations_and_their_counts_show() {
@@ -95,48 +148,60 @@ TestCase {
 
     // What the line under a still says is chosen field by field.
     function test_a_field_of_the_line_is_turned_on_and_off() {
-        openHome()
-        tryVerify(() => find("foot_place") !== null, 2000)
-        find("foot_place").clicked()
+        openCamera()
+        const sheet = openSheet(3)
+        const chip = name => findChild(sheet.contentItem, name)
+        tryVerify(() => chip("foot_place") !== null, 2000)
+        chip("foot_place").clicked()
         compare(Sucher.calls.join(), 'fields:["format","place"]')
-        find("foot_format").clicked()
+        tryVerify(() => chip("foot_format") !== null, 2000)
+        chip("foot_format").clicked()
         compare(Sucher.fieldsValue.filter(f => f.shown).map(f => f.key).join(), "place")
     }
 
     function test_the_finder_opens_the_camera_at_the_place() {
         openFinder()
         verify(Finder.calls.includes("open"))
-        compare(find("finderPlace").text, "Burghof")
+        compare(find("finderSaid").text, "Burghof")
         compare(Finder.format.width, 24.89)
     }
 
-    function test_a_focal_step_sets_the_focal_length() {
+    // Owner, 15.12.2026: the focal length is set on Licht's wheel.
+    function test_the_wheel_sets_the_focal_length() {
         Shell.templates = { "ui.sucher.focal": "%1 mm · %2" }
         openFinder()
-        find("focal_85").clicked()
+        const wheel = find("wheel")
+        compare(wheel.names.join(), "18,25,35,50,85,135")
+        compare(wheel.currentIndex, 2)
+        wheel.turnTo(4)
         compare(Finder.focal, 85)
-        verify(find("focal_85").checked)
+        compare(wheel.currentIndex, 4)
         compare(find("finderFocal").text.indexOf("85 mm") === 0, true)
 
         // In tenths, as the still's band says it.
+        // Set by two fingers, the wheel goes along to the nearest.
         Finder.focal = 35.44
+        compare(wheel.currentIndex, 2)
+        compare(Finder.focal, 35.44, "without turning it there")
         compare(find("finderFocal").text.indexOf("35,4 mm") === 0, true, find("finderFocal").text)
         Shell.templates = {}
     }
 
     function test_out_of_reach_is_said() {
         openFinder()
-        verify(!find("finderReach").visible)
+        const before = find("finderSaid").text
         Finder.reach = 2
-        verify(find("finderReach").visible)
+        verify(find("finderSaid").text.startsWith("! "))
+        Finder.reach = 0
+        compare(find("finderSaid").text, before)
     }
 
     // The shutter keeps the frame's inside with a line under it, at the place.
     function test_the_shutter_keeps_the_frame_at_the_place() {
         openFinder()
-        verify(!find("finderShutter").enabled, "no shutter before a picture")
+        verify(!find("shutter").enabled, "no shutter before a picture")
         Finder.ready = true
-        find("finderShutter").clicked()
+        find("shutter").clicked()
         const card = findChild(win, "stillCard")
         verify(card, "the card is made")
         const cut = findChild(card, "stillCut")
@@ -147,7 +212,7 @@ TestCase {
         verify(findChild(card, "stillLine").y >= cut.height, "nothing lies on the picture")
         tryVerify(() => Sucher.calls.indexOf("keep:still-1.jpg:a-hof") >= 0, 3000)
         tryVerify(() => findChild(win, "stillCard") === null, 2000, "the card is gone")
-        verify(find("finderShutter").enabled)
+        verify(find("shutter").enabled)
     }
 
     // A still the phone could not write is said, not lost silently (review #181).
@@ -155,9 +220,9 @@ TestCase {
         openFinder()
         Finder.ready = true
         Platform.still = ""
-        find("finderShutter").clicked()
+        find("shutter").clicked()
         tryVerify(() => Platform.kept !== null, 2000)
-        tryVerify(() => win.pageStack.currentItem.lost?.shown === true, 2000, "the warning shows")
+        tryVerify(() => find("finderSaid").text.startsWith("!"), 2000, "the warning shows")
         verify(Sucher.calls.every(c => !c.startsWith("keep:")), "nothing kept")
     }
 

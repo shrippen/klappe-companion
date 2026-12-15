@@ -22,15 +22,19 @@ Item {
     property var look: ({})
     // The view shown: the sheet opens with its section, or with the first where it has none.
     property string viewId: ""
-    // The sections offered: the Sucher has the frame only.
-    property var sections: ["mode", "false_color", "picture"]
+    // The sections offered, in order; `more` has the page's own: `{ name, body }` by section, the key
+    // of its tab and what it shows.
+    property var sections: ["mode", "false_color", "picture", "lut"]
+    property var more: ({})
     property bool canChart: true
 
     signal changed(string key, var value)
     signal chart()
+    // The LUT shown changed: the page reads the look again.
+    signal lutChanged()
     signal modeAsked(bool greenscreen)
 
-    readonly property var names: ({ mode: "ui.light.mode", false_color: "ui.light.view.color", picture: "ui.light.frame.title" })
+    readonly property var names: ({ mode: "ui.light.mode", false_color: "ui.light.view.color", picture: "ui.light.frame.title", lut: "ui.light.tool.lut" })
 
     visible: false
 
@@ -99,6 +103,12 @@ Item {
         }
     }
 
+    Component {
+        id: luts
+
+        LutSection { onChanged: root.lutChanged() }
+    }
+
     Loader {
         id: dialog
 
@@ -111,7 +121,10 @@ Item {
 
             objectName: "viewSheet"
             parent: QQC2.Overlay.overlay
-            anchors.centerIn: parent
+            // Not `anchors.centerIn`: Qt centres by the size scaled while the dialog grows in, and opened
+            // again it stayed up to 7 px beside the middle.
+            x: (parent.width - width) / 2
+            y: (parent.height - height) / 2
             modal: true
             size: KanteDialog.Size.Large
             onSectionChanged: scroll.contentY = 0
@@ -130,7 +143,7 @@ Item {
                         Layout.preferredHeight: KanteStyle.unit(48)
                         look: KanteTabBar.Look.Underline
                         accessibleName: Texts.t("ui.camera.settings")
-                        model: root.sections.map(s => Texts.t(root.names[s]))
+                        model: root.sections.map(s => Texts.t(root.names[s] ?? root.more[s].name))
                         currentIndex: sheet.section
                         onActivated: index => sheet.section = index
                     }
@@ -161,7 +174,8 @@ Item {
                         id: content
 
                         width: scroll.width
-                        sourceComponent: ({ mode: modes, false_color: colors, picture: frames })[root.sections[sheet.section]]
+                        sourceComponent: ({ mode: modes, false_color: colors, picture: frames, lut: luts })[root.sections[sheet.section]]
+                            ?? root.more[root.sections[sheet.section]].body
                     }
                 }
             }

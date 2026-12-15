@@ -7,8 +7,8 @@ import Companion.Platform
 import "../shell"
 import "../shell/data.js" as Data
 
-// The light module's first page: the greenscreen being set up (distance, grey card, checks) and
-// the measurements kept. "Monitor" in the thumb bar opens the camera.
+// What the monitor kept, opened from its camera page: the greenscreen being set up (distance, grey
+// card, checks), the measurements and the pictures. Back goes to the camera.
 ShellPage {
     id: page
 
@@ -26,14 +26,17 @@ ShellPage {
 
     function read() {
         page.view = Data.parse(Light.homeView()) ?? page.view
-        luts.read()
     }
 
-    // The camera starts with the tap, its permission is asked there.
-    function measure() {
+    function back() {
         distance.save()
-        FixedCamera.open()
-        page.push("MeasurePage", {})
+        page.swap("MeasurePage", {})
+    }
+
+    // The system's back too.
+    onBackRequested: event => {
+        event.accepted = true
+        page.back()
     }
 
     footer: KanteThumbBar {
@@ -41,7 +44,7 @@ ShellPage {
         mainAction: QQC2.Action {
             text: Texts.t("ui.light.measure")
             enabled: FixedCamera.available
-            onTriggered: page.measure()
+            onTriggered: page.back()
         }
     }
 
@@ -208,11 +211,6 @@ ShellPage {
             }
         }
 
-        LutSection {
-            id: luts
-
-            Layout.fillWidth: true
-        }
         KanteSectionLabel {
             Layout.fillWidth: true
             text: Texts.t("ui.light.kept")

@@ -37,10 +37,7 @@ ShellPage {
         mainAction: QQC2.Action {
             text: Texts.t("ui.sucher.open_here")
             enabled: Finder.available
-            onTriggered: {
-                Finder.open()
-                page.push("FinderPage", { place: page.place, placeName: page.placeName })
-            }
+            onTriggered: page.push("FinderPage", { place: page.place, placeName: page.placeName })
         }
     }
 

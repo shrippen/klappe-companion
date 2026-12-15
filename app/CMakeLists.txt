@@ -141,7 +141,7 @@ qt_add_qml_module(companion
         qml/licht/FrameChoice.qml
         qml/licht/KeptView.qml
         qml/licht/LutSection.qml
-        qml/licht/HomePage.qml
+        qml/licht/ListPage.qml
         qml/licht/MeasurementPage.qml
         qml/licht/PicturePage.qml
         qml/licht/MeasurePage.qml
@@ -153,7 +153,7 @@ qt_add_qml_module(companion
         qml/licht/WallLine.qml
         qml/licht/WallValues.qml
         qml/sucher/FinderPage.qml
-        qml/sucher/HomePage.qml
+        qml/sucher/ListPage.qml
         qml/sucher/PlacePage.qml
         qml/sucher/StillPage.qml
         qml/vfx/CameraPage.qml

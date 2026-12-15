@@ -7,17 +7,12 @@ import Companion.Platform
 import "../shell"
 import "../shell/data.js" as Data
 
-// The Sucher's first page (E-30): the project's camera format, what the line under a still says,
-// and the stills by location. "Sucher" in the thumb bar opens the viewfinder without a location; a
-// location's page opens it there.
+// The stills of the project by location, opened from the viewfinder (E-30). Back goes to the
+// viewfinder; a location's page opens it there.
 ShellPage {
     id: page
 
     property bool hasProject: false
-    property var format: ({ name: "" })
-    property var formats: []
-    // What the line under a still can say, `[{key, name, shown}]`.
-    property var fields: []
     property var places: []
     property var counts: ({})
 
@@ -35,24 +30,18 @@ ShellPage {
         if (!page.hasProject) {
             return
         }
-        page.format = Data.parse(Sucher.format()) ?? page.format
-        page.formats = Data.parse(Sucher.formats()) ?? []
-        page.fields = Data.parse(Sucher.footFields()) ?? page.fields
         page.places = Data.parse(Sucher.places()) ?? []
         page.counts = Data.parse(Sucher.counts()) ?? ({})
     }
 
-    // The camera starts with the tap, its permission is asked there.
-    function find(place, name) {
-        Finder.open()
-        page.push("FinderPage", { place: place, placeName: name })
+    function back() {
+        page.swap("FinderPage", {})
     }
 
-    function toggle(key) {
-        const next = page.fields.filter(f => f.shown !== (f.key === key)).map(f => f.key)
-        if (Sucher.setFootFields(JSON.stringify(next))) {
-            page.read()
-        }
+    // The system's back too.
+    onBackRequested: event => {
+        event.accepted = true
+        page.back()
     }
 
     footer: KanteThumbBar {
@@ -60,7 +49,7 @@ ShellPage {
         mainAction: QQC2.Action {
             text: Texts.t("ui.sucher.open")
             enabled: Finder.available && page.hasProject
-            onTriggered: page.find("", "")
+            onTriggered: page.back()
         }
     }
 
@@ -83,48 +72,6 @@ ShellPage {
             text: Texts.t("ui.sucher.no_camera")
             color: KanteStyle.warningColor
             font: KanteStyle.defaultFont
-        }
-
-        SectionCard {
-            visible: page.hasProject
-            title: Texts.t("ui.sucher.format")
-
-            KanteComboBox {
-                objectName: "sucherFormat"
-                Layout.fillWidth: true
-                model: page.formats
-                textRole: "name"
-                currentIndex: page.formats.findIndex(f => f.name === page.format.name)
-                onActivated: index => {
-                    const f = page.formats[index]
-                    Sucher.setFormat(f.name, f.width_mm, f.height_mm)
-                    page.read()
-                }
-            }
-        }
-
-        SectionCard {
-            visible: page.hasProject
-            title: Texts.t("ui.sucher.foot")
-
-            Flow {
-                Layout.fillWidth: true
-                spacing: KanteStyle.unit(6)
-
-                Repeater {
-                    model: page.fields
-
-                    KanteChip {
-                        required property var modelData
-
-                        objectName: "foot_" + modelData.key
-                        checkable: true
-                        checked: modelData.shown
-                        text: modelData.name
-                        onClicked: page.toggle(modelData.key)
-                    }
-                }
-            }
         }
 
         SectionHead {
