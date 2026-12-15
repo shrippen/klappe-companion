@@ -1,5 +1,7 @@
 #include "fixed_camera.h"
 
+#include <QTransform>
+
 #include "paths.h"
 #include "permission.h"
 #include "trace_provider.h"
@@ -334,9 +336,12 @@ void FixedCamera::drawTraces(const QImage &picture)
     const Traces::TraceColors colors{colorOf(map, "luma", Qt::white), colorOf(map, "red", Qt::red),
         colorOf(map, "green", Qt::green), colorOf(map, "blue", Qt::blue)};
 
+    // The waveform runs left to right as the person sees the picture: turned like it (upright: 90).
     if (!wave.isEmpty()) {
         const Traces::WaveMode mode = waveMode(wave);
-        TraceStore::instance().put(TraceStore::Kind::Wave, Traces::waveform(picture, mode, colors, kWaveSize));
+        const int turn = m_traces.value(QStringLiteral("turn")).toInt();
+        const QImage seen = turn == 0 ? picture : picture.transformed(QTransform().rotate(turn));
+        TraceStore::instance().put(TraceStore::Kind::Wave, Traces::waveform(seen, mode, colors, kWaveSize));
     }
     if (scope) {
         const int gain = m_traces.value(QStringLiteral("gain")).toInt() >= kDoubleGain ? kDoubleGain : 1;

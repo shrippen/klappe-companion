@@ -37,7 +37,10 @@ TestCase {
         FixedCamera.error = ""
         FixedCamera.available = true
         Light.lookValue = { frame_on: true, frame_ratio: 2.39, legend: true, wave_opacity: 1, top_view: "false_color",
-            bottom_view: "wave", focus: null }
+            bottom_view: "wave", focus: null, false_template: "wall", wave_mode: "wall", scope_gain: false,
+            scope_bright: false, scope_skin: true, scope_targets: true, mono: "luma" }
+        Light.bandsValue = []
+        FixedCamera.traces = ({})
         Light.looks = 0
         win = null
         const comp = Qt.createComponent("../qml/Main.qml")
@@ -142,7 +145,8 @@ TestCase {
         return found
     }
 
-    // Upright (owner, 14.12.2026): the picture's views above, swiped; the waveform below.
+    // Upright (owner, 14.12.2026): the picture's views above, the waveform and vectorscope below;
+    // each area swiped.
     function test_upright_shows_two_areas() {
         measuring()
         verify(find("uprightMeter"))
@@ -150,7 +154,8 @@ TestCase {
         compare(visibleNamed("wallWave").length, 1)
         compare(find("wallWave").bandTo, 1 / 3)
         compare(find("wallWave").bandFrom, -1 / 3)
-        verify(!find("bottomDots"), "one view below: nothing to swipe to")
+        find("bottomDots").activated(1)
+        compare(Light.lookValue.bottom_view, "scope")
 
         find("topDots").activated(1)
         compare(Light.lookValue.top_view, "picture")
@@ -165,7 +170,7 @@ TestCase {
         win.height = 420
         measuring()
         tryVerify(() => find("lyingMeter"), 2000)
-        compare(visibleNamed("tile").length, 3)
+        compare(visibleNamed("tile").length, 5)
 
         mouseClick(visibleNamed("tile")[1])
         compare(Light.lookValue.focus, "picture")
@@ -174,7 +179,7 @@ TestCase {
 
         mouseClick(find("allViews"))
         compare(Light.lookValue.focus, null)
-        tryCompare(visibleNamed("tile"), "length", 3, 2000)
+        tryCompare(visibleNamed("tile"), "length", 5, 2000)
     }
 
     // The quick switches save the look at once; the menu takes a frame typed as width and height.
@@ -187,7 +192,7 @@ TestCase {
         verify(Light.looks > legendless)
         compare(visibleNamed("frameGuide")[0].ratio, 0)
 
-        find("frameMenu").clicked()
+        find("viewMenu").clicked()
         const menu = win.Overlay.overlay
         tryVerify(() => findChild(menu, "frameWidth"), 2000)
         findChild(menu, "frameWidth").text = "1920"
@@ -299,10 +304,10 @@ TestCase {
         verify(find("topDots").touchSize >= KanteStyle.unit(48), "dots: " + find("topDots").touchSize)
         find("topDots").activated(1)
         tryVerify(() => find("frameSwitch"), 2000)
-        for (const name of ["frameSwitch", "frameMenu"]) {
+        for (const name of ["frameSwitch", "viewMenu"]) {
             verify(find(name).height >= KanteStyle.unit(48), name + ": " + find(name).height)
         }
-        find("frameMenu").clicked()
+        find("viewMenu").clicked()
         tryVerify(() => findChild(win.Overlay.overlay, "frameTake"), 2000)
         for (const name of ["framePreset", "frameTake"]) {
             verify(findChild(win.Overlay.overlay, name).height >= KanteStyle.unit(48), name)
@@ -371,11 +376,83 @@ TestCase {
         win.height = 338
         Light.lookValue = Object.assign(Light.lookValue, { focus: "picture" })
         measuring()
-        tryVerify(() => find("frameMenu"), 2000)
-        find("frameMenu").clicked()
+        tryVerify(() => find("viewMenu"), 2000)
+        find("viewMenu").clicked()
         const menu = win.Overlay.overlay
         tryVerify(() => findChild(menu, "frameTake"), 2000)
         const take = findChild(menu, "frameTake")
         tryVerify(() => take.mapToItem(win.contentItem, 0, take.height).y <= win.height, 2000, "the free ratio is on the screen")
+    }
+    // A maker's scale colours every pixel, with its bands as the legend.
+    function test_a_maker_scale_colours_per_pixel() {
+        measuring()
+        find("viewMenu").clicked()
+        const menu = win.Overlay.overlay
+        tryVerify(() => findChild(menu, "choice_arri"), 2000)
+        Light.bandsValue = [{ from: 0.38, to: 0.42, color: "green" }]
+        findChild(menu, "choice_arri").clicked()
+        compare(Light.lookValue.false_template, "arri")
+        tryVerify(() => visibleNamed("legend").length === 1, 2000)
+        const legend = visibleNamed("legend")[0]
+        compare(legend.entries.length, 1)
+        compare(legend.entries[0].text, "38–42 %")
+        verify(!find("wallColor"), "the wall's own grid is gone")
+    }
+
+    // The waveform's mode comes from its menu; the camera draws only what is shown.
+    function test_the_camera_draws_only_shown_traces() {
+        measuring()
+        compare(FixedCamera.traces.wave ?? "", "", "the wall's own waveform needs no traces")
+        verify(!FixedCamera.traces.scope)
+
+        Light.lookValue = Object.assign(Light.lookValue, { bottom_view: "scope" })
+        cleanup()
+        measuring()
+        verify(FixedCamera.traces.scope)
+        compare(FixedCamera.traces.turn % 180, 90, "upright the waveform follows the turned picture")
+        tryVerify(() => visibleNamed("vectorscope").length === 1, 2000)
+        find("gainSwitch").clicked()
+        compare(Light.lookValue.scope_gain, true)
+        compare(FixedCamera.traces.gain, 2)
+        compare(visibleNamed("vectorscope")[0].gain, 2)
+        find("targetSwitch").clicked()
+        compare(visibleNamed("vectorscope")[0].barsShown, false)
+    }
+
+    function test_the_wave_menu_draws_a_parade() {
+        win.width = 800
+        win.height = 420
+        Light.lookValue = Object.assign(Light.lookValue, { focus: "wave" })
+        measuring()
+        tryVerify(() => find("viewMenu"), 2000)
+        find("viewMenu").clicked()
+        const menu = win.Overlay.overlay
+        tryVerify(() => findChild(menu, "choice_parade"), 2000)
+        findChild(menu, "choice_parade").clicked()
+        compare(Light.lookValue.wave_mode, "parade")
+        compare(FixedCamera.traces.wave, "parade")
+        tryVerify(() => visibleNamed("pixelWave").length === 1, 2000)
+        compare(visibleNamed("pixelWave")[0].panes.join(), "R,G,B")
+        compare(FixedCamera.traces.turn % 180, 0, "on its side the waveform follows the sensor")
+    }
+
+    function test_mono_takes_one_channel() {
+        Light.lookValue = Object.assign(Light.lookValue, { top_view: "mono" })
+        measuring()
+        find("mono_red").clicked()
+        compare(Light.lookValue.mono, "red")
+        verify(find("mono_red").checked)
+    }
+    // On the Pixel 4 the legend covered the false colour's tile and the vectorscope named itself twice.
+    function test_tiles_show_no_legend_and_one_name() {
+        win.width = 800
+        win.height = 420
+        Light.lookValue = Object.assign(Light.lookValue, { false_template: "arri" })
+        Light.bandsValue = [{ from: 0.38, to: 0.42, color: "green" }]
+        measuring()
+        tryVerify(() => find("lyingMeter"), 2000)
+        compare(visibleNamed("legend").length, 0)
+        tryVerify(() => visibleNamed("vectorscope").length === 1, 2000)
+        compare(visibleNamed("vectorscope")[0].title, "")
     }
 }

@@ -1,11 +1,13 @@
 import QtQuick
 import Kante
 import Companion.Bridge
+import "views.js" as Views
 
-// The quick switches of one analysis view, over the picture: the frame of the picture, the legend
-// of the false colour, the picture behind the waveform; "⋯" opens the view's menu where it has one.
-// Not checkable: each shows the saved look, a tap asks for the other state. Only the view's own
-// switches are made.
+// The quick switches of one analysis view, over the picture (owner, 14.12.2026): the frame of the
+// picture, the legend of the false colour, the picture behind the waveform, the vectorscope's
+// reach, brightness, skin line and targets, the channel of S/W; "⋯" opens the view's menu (the
+// frame, the maker's scale, the waveform's mode). Not checkable: each shows the saved look, a tap
+// asks for its next state. Only the view's own switches are made.
 Grid {
     id: tools
 
@@ -17,22 +19,33 @@ Grid {
     // `name`: objectName, `key`: the look's key, `on`: shown as on, `next`: the value a tap saves.
     readonly property var switches: {
         const look = tools.look
-        if (tools.viewId === "picture") {
-            const on = look.frame_on ?? true
-            return [{ name: "frameSwitch", key: "frame_on", text: "ui.light.tool.frame", on: on, next: !on }]
+        const flip = (name, key, text, on) => ({ name: name, key: key, text: text, on: on, next: !on })
+        switch (tools.viewId) {
+        case "picture":
+            return [flip("frameSwitch", "frame_on", "ui.light.tool.frame", look.frame_on ?? true)]
+        case "false_color":
+            return [flip("legendSwitch", "legend", "ui.light.tool.legend", look.legend ?? true)]
+        case "wave": {
+            const seen = (look.wave_opacity ?? 1) < 1
+            return [{ name: "throughSwitch", key: "wave_opacity", text: "ui.light.tool.through", on: seen, next: seen ? 1 : tools.through }]
         }
-        if (tools.viewId === "false_color") {
-            const on = look.legend ?? true
-            return [{ name: "legendSwitch", key: "legend", text: "ui.light.tool.legend", on: on, next: !on }]
+        case "scope":
+            return [flip("gainSwitch", "scope_gain", "ui.light.tool.gain", look.scope_gain ?? false),
+                    flip("brightSwitch", "scope_bright", "ui.light.tool.bright", look.scope_bright ?? false),
+                    flip("skinSwitch", "scope_skin", "ui.light.tool.skin", look.scope_skin ?? true),
+                    flip("targetSwitch", "scope_targets", "ui.light.tool.targets", look.scope_targets ?? true)]
+        case "mono":
+            return Views.MONOS.map(m => ({ name: "mono_" + m, key: "mono", text: "ui.light.mono." + m, on: (look.mono ?? "luma") === m, next: m }))
         }
-        // Half seen through: the picture shows behind the trace.
-        const through = (look.wave_opacity ?? 1) < 1
-        return [{ name: "throughSwitch", key: "wave_opacity", text: "ui.light.tool.through", on: through, next: through ? 1 : tools.through }]
+        return []
     }
+    // Which views have a menu.
+    readonly property bool hasMenu: ["picture", "false_color", "wave"].includes(tools.viewId)
 
     // A switch was turned: the look's key and its new value.
     signal switched(string key, var value)
-    signal menu(Item at)
+    // "⋯" of the view: its id and the button to open the menu at.
+    signal menu(string viewId, Item at)
 
     spacing: KanteStyle.unit(6)
 
@@ -50,16 +63,16 @@ Grid {
         }
     }
     Loader {
-        active: tools.viewId === "picture"
+        active: tools.hasMenu
 
         sourceComponent: KanteOverlayButton {
             id: more
 
-            objectName: "frameMenu"
+            objectName: "viewMenu"
             implicitHeight: KanteStyle.unit(48)
             text: "⋯"
             Accessible.name: Texts.t("ui.light.tool.more")
-            onClicked: tools.menu(more)
+            onClicked: tools.menu(tools.viewId, more)
         }
     }
 }

@@ -113,6 +113,7 @@ qt_add_qml_module(companion
         qml/shell/Timing.qml
         qml/shell/TrashPage.qml
         qml/licht/AnalysisView.qml
+        qml/licht/ChoiceMenu.qml
         qml/licht/FrameMenu.qml
         qml/licht/HomePage.qml
         qml/licht/MeasurementPage.qml

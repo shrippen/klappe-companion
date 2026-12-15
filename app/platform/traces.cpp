@@ -1,6 +1,7 @@
 #include "traces.h"
 
 #include <QtMath>
+#include <array>
 #include <vector>
 
 namespace Traces {
@@ -45,6 +46,54 @@ int level(double v, int rows)
     return int(std::lround(std::clamp(v, 0.0, 1.0) * (rows - 1)));
 }
 
+// The levels one pixel adds to the waveform: one per pane (three for the parade).
+struct Levels
+{
+    std::array<double, kPanes> value;
+    int count;
+};
+
+Levels levelsOf(WaveMode mode, const uchar *rgb)
+{
+    const double r = rgb[0] / kByte;
+    const double g = rgb[1] / kByte;
+    const double b = rgb[2] / kByte;
+
+    switch (mode) {
+    case WaveMode::Parade:
+        return {{r, g, b}, kPanes};
+    case WaveMode::Red:
+        return {{r}, 1};
+    case WaveMode::Green:
+        return {{g}, 1};
+    case WaveMode::Blue:
+        return {{b}, 1};
+    case WaveMode::Luma:
+        break;
+    }
+
+    return {{kRedLuma * r + kGreenLuma * g + kBlueLuma * b}, 1};
+}
+
+// The colour a pane's trace is drawn in: its channel's, or the luma's.
+QColor paneColor(WaveMode mode, int pane, const TraceColors &colors)
+{
+    switch (mode) {
+    case WaveMode::Parade:
+        return pane == 0 ? colors.red : pane == 1 ? colors.green : colors.blue;
+    case WaveMode::Red:
+        return colors.red;
+    case WaveMode::Green:
+        return colors.green;
+    case WaveMode::Blue:
+        return colors.blue;
+    case WaveMode::Luma:
+        break;
+    }
+
+    return colors.luma;
+}
+
 } // namespace
 
 QImage waveform(const QImage &picture, WaveMode mode, const TraceColors &colors, QSize size)
@@ -61,35 +110,15 @@ QImage waveform(const QImage &picture, WaveMode mode, const TraceColors &colors,
     const int paneW = w / panes;
     std::vector<quint32> bins(size_t(w) * h, 0);
 
+    // Each sampled pixel adds one count per pane: in its column, at its level.
     for (int y = 0; y < src.height(); y += kStep) {
         const uchar *line = src.constScanLine(y);
         for (int x = 0; x < src.width(); x += kStep) {
-            const double r = line[x * 4] / kByte;
-            const double g = line[x * 4 + 1] / kByte;
-            const double b = line[x * 4 + 2] / kByte;
+            const Levels levels = levelsOf(mode, line + x * 4);
             const int col = x * paneW / src.width();
-            const auto add = [&](int pane, double v) {
-                const int row = h - 1 - level(v, h);
+            for (int pane = 0; pane < levels.count; ++pane) {
+                const int row = h - 1 - level(levels.value[pane], h);
                 bins[size_t(row) * w + pane * paneW + col]++;
-            };
-            switch (mode) {
-            case WaveMode::Luma:
-                add(0, kRedLuma * r + kGreenLuma * g + kBlueLuma * b);
-                break;
-            case WaveMode::Parade:
-                add(0, r);
-                add(1, g);
-                add(2, b);
-                break;
-            case WaveMode::Red:
-                add(0, r);
-                break;
-            case WaveMode::Green:
-                add(0, g);
-                break;
-            case WaveMode::Blue:
-                add(0, b);
-                break;
             }
         }
     }
@@ -100,19 +129,8 @@ QImage waveform(const QImage &picture, WaveMode mode, const TraceColors &colors,
     for (int row = 0; row < h; ++row) {
         auto *px = reinterpret_cast<QRgb *>(out.scanLine(row));
         for (int x = 0; x < w; ++x) {
-            const quint32 count = bins[size_t(row) * w + x];
-            QColor color = colors.luma;
-            if (mode == WaveMode::Parade) {
-                const int pane = std::min(x / paneW, kPanes - 1);
-                color = pane == 0 ? colors.red : pane == 1 ? colors.green : colors.blue;
-            } else if (mode == WaveMode::Red) {
-                color = colors.red;
-            } else if (mode == WaveMode::Green) {
-                color = colors.green;
-            } else if (mode == WaveMode::Blue) {
-                color = colors.blue;
-            }
-            px[x] = shade(count, full, 1.0, color);
+            const QColor color = paneColor(mode, std::min(x / paneW, kPanes - 1), colors);
+            px[x] = shade(bins[size_t(row) * w + x], full, 1.0, color);
         }
     }
 

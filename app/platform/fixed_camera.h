@@ -63,7 +63,8 @@ public:
     Q_INVOKABLE QString takePicture();
     // Which traces to draw for each picture (served as image://traces/wave/<n>, scope/<n>):
     // `wave` "luma"|"parade"|"red"|"green"|"blue"|"" (none), `scope` bool, `gain` 1|2, `bright` bool,
-    // `colors` {luma, red, green, blue}. Only what is asked for is drawn.
+    // `colors` {luma, red, green, blue}, `turn` 0|90|180|270 (how the page turns the picture: the
+    // waveform follows it). Only what is asked for is drawn.
     Q_INVOKABLE void setTraces(const QVariantMap &settings);
     // Counts the traces drawn; the image ids carry it so QML loads them again.
     int traceNumber() const;

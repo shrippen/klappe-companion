@@ -46,6 +46,9 @@ QtObject {
     function look() { return JSON.stringify(light.lookValue) }
     function setLook(json) { light.lookValue = JSON.parse(json); ++light.looks; return true }
     // What `frameRatio` answers, whatever was typed; the tests set it.
+    // What `bands` answers: a maker's scale or [] for the wall's own.
+    property var bandsValue: []
+    function bands() { return JSON.stringify(light.bandsValue) }
     property real ratioAnswer: 16 / 9
     function frameRatio(w, h) { return light.ratioAnswer }
     function homeView() { return light.homeJson }

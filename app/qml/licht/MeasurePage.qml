@@ -51,6 +51,28 @@ ShellPage {
     property bool answerBad: false
     // How the views look (`Light.look`): kept on the phone.
     property var look: Data.parse(Light.look()) ?? ({})
+    // The bands of the chosen maker's scale (`Light.bands`), [] for the wall's own.
+    property var bands: Data.parse(Light.bands()) ?? []
+    // The views on the screen: the camera draws traces only for these.
+    readonly property var shown: {
+        if (!page.lying) {
+            return [page.look.top_view ?? "false_color", page.look.bottom_view ?? "wave"]
+        }
+        const focus = page.look.focus ?? null
+        return focus === null ? Views.ALL.map(v => v.id) : [focus]
+    }
+    readonly property var traces: {
+        const look = page.look
+        const wave = page.shown.includes("wave") && (look.wave_mode ?? "wall") !== "wall"
+        return {
+            wave: wave ? look.wave_mode : "",
+            scope: page.shown.includes("scope"),
+            gain: (look.scope_gain ?? false) ? 2 : 1,
+            bright: look.scope_bright ?? false,
+            turn: page.turn,
+            colors: { luma: KanteStyle.stageTextColor, red: KanteStyle.scopeColor("R"), green: KanteStyle.scopeColor("G"), blue: KanteStyle.scopeColor("B") }
+        }
+    }
 
     readonly property string note: {
         if (FixedCamera.error !== "") {
@@ -78,6 +100,7 @@ ShellPage {
     padding: 0
 
     Component.onCompleted: Platform.setTurning(Platform.Turning.Free)
+    onTracesChanged: FixedCamera.setTraces(page.traces)
 
     // Once: the page is destroyed after it was left, and by then the camera may be another's.
     function letGo() {
@@ -94,7 +117,27 @@ ShellPage {
         next[key] = value
         if (Light.setLook(JSON.stringify(next))) {
             page.look = next
+            page.bands = Data.parse(Light.bands()) ?? []
         }
+    }
+
+    // "⋯" of a view: the frame, the maker's scale of the false colour, the waveform's mode.
+    function openMenu(viewId, at) {
+        if (viewId === "picture") {
+            frameMenu.show(at)
+            return
+        }
+        const wave = viewId === "wave"
+        const key = wave ? "wave_mode" : "false_template"
+        const values = wave ? Views.WAVE_MODES : Views.TEMPLATES
+        const prefix = wave ? "ui.light.wave_mode." : "ui.light.template."
+        choiceMenu.active = true
+        const menu = choiceMenu.item
+        menu.title = Texts.t(wave ? "ui.light.view.wave" : "ui.light.view.color")
+        menu.choices = values.map(v => ({ value: v, text: Texts.t(prefix + v) }))
+        menu.current = page.look[key] ?? values[0]
+        menu.key = key
+        menu.openAt(at)
     }
 
     function tell(text, bad) {
@@ -249,6 +292,8 @@ ShellPage {
         video: preview.item
         turn: page.turn
         carding: page.carding
+        bands: page.bands
+        traces: FixedCamera.traceNumber
         name: Texts.t(Views.named(viewId).key)
     }
 
@@ -310,7 +355,7 @@ ShellPage {
             viewId: area.views[area.current].id
             look: page.look
             onSwitched: (key, value) => page.change(key, value)
-            onMenu: at => frameMenu.show(at)
+            onMenu: (viewId, at) => page.openMenu(viewId, at)
         }
         // Only where there is something to swipe to.
         Loader {
@@ -382,7 +427,7 @@ ShellPage {
             GridLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                columns: 2
+                columns: 3
                 rowSpacing: KanteStyle.unit(2)
                 columnSpacing: KanteStyle.unit(2)
 
@@ -397,7 +442,8 @@ ShellPage {
                         objectName: "tile"
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        Layout.columnSpan: tile.modelData.image ? 1 : 2
+                        // The waveform as wide as two pictures, the vectorscope beside it.
+                        Layout.columnSpan: tile.viewId === "wave" ? 2 : 1
                         Layout.preferredWidth: 1
                         Layout.preferredHeight: 1
                         viewId: modelData.id
@@ -465,7 +511,7 @@ ShellPage {
                 viewId: big.viewId
                 look: page.look
                 onSwitched: (key, value) => page.change(key, value)
-                onMenu: at => frameMenu.show(at)
+                onMenu: (viewId, at) => page.openMenu(viewId, at)
             }
             KanteOverlayButton {
                 objectName: "allViews"
@@ -499,6 +545,17 @@ ShellPage {
     }
 
     // Made at the first "⋯".
+    Loader {
+        id: choiceMenu
+
+        active: false
+
+        sourceComponent: ChoiceMenu {
+            property string key: ""
+
+            onChosen: value => page.change(key, value)
+        }
+    }
     Loader {
         id: frameMenu
 
