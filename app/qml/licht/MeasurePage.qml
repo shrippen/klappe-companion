@@ -100,6 +100,14 @@ ShellPage {
     onOpenedChanged: page.opened ? page.start() : page.letGo()
     Component.onDestruction: page.letGo()
 
+    // The system's back waits for a picture being made, as the button does.
+    onBackRequested: event => {
+        if (page.busy) {
+            event.accepted = true
+            frame.whenWritten(page.close)
+        }
+    }
+
     // The camera starts with the tap that opens the page; its permission is asked then.
     function start() {
         page.holding = true
@@ -187,17 +195,17 @@ ShellPage {
     // The card is written: with a greenscreen the wall is kept with it, which is worth keeping
     // without a picture too.
     function keep(file) {
-        page.busy = false
         if (file === "") {
             page.tell("! " + Texts.t("ui.sucher.not_kept"), true)
         }
-        if (file === "" && !page.greenscreen) {
-            return
+        if (file !== "" || page.greenscreen) {
+            const id = page.greenscreen ? Light.keep(file) : Light.keepPicture(file)
+            if (id !== "" && file !== "") {
+                page.tell("✓ " + Texts.t("ui.light.kept_now"), false)
+            }
         }
-        const id = page.greenscreen ? Light.keep(file) : Light.keepPicture(file)
-        if (id !== "" && file !== "") {
-            page.tell("✓ " + Texts.t("ui.light.kept_now"), false)
-        }
+        // Last: whoever waited to leave goes now.
+        page.busy = false
     }
 
     // The chart's photo goes to the share sheet (no location in it), then the form opens in the
@@ -320,6 +328,7 @@ ShellPage {
             currentIndex: Views.ALL.findIndex(v => v.id === page.viewId)
             filled: page.look.fill ?? false
             shutterText: page.carding ? Texts.t("ui.light.card_take") : Texts.t("ui.light.keep")
+            busy: page.busy
             shutterEnabled: FixedCamera.locked && !page.busy && (page.carding ? page.frame !== "" : !page.greenscreen || page.view !== null)
             shutterTone: page.carding ? KanteStyle.accentColor : !page.greenscreen ? KanteStyle.stageTextColor : KanteStyle.readable(KanteStyle.positiveTextColor, KanteStyle.stageColor)
             onTurned: index => page.change("view", Views.ALL[index].id)

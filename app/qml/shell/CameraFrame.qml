@@ -30,6 +30,9 @@ Item {
     // What the shutter does, for a screen reader.
     property string shutterText: ""
     property bool shutterEnabled: true
+    // The picture is being made: whoever leaves now goes once it is written, as the camera and what
+    // the page knows of the picture (its location) are needed until then. Some frames only.
+    property bool busy: false
     property color shutterTone: KanteStyle.stageTextColor
     property Component tools: null
     property Component status: null
@@ -59,6 +62,25 @@ Item {
     signal settings()
     signal keptAsked()
     signal fillAsked(bool filled)
+
+    // What to do once the picture is written, null for nothing.
+    property var next: null
+
+    function whenWritten(what) {
+        if (frame.busy) {
+            frame.next = what
+            return
+        }
+        what()
+    }
+    onBusyChanged: {
+        const what = frame.next
+        if (frame.busy || what === null) {
+            return
+        }
+        frame.next = null
+        what()
+    }
 
     // The room something takes, with its gap; none when it is empty.
     function over(size) {
@@ -91,7 +113,7 @@ Item {
         text: "‹"
         font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.8)
         Accessible.name: Texts.t("ui.back")
-        onClicked: frame.leaveAsked()
+        onClicked: frame.whenWritten(frame.leaveAsked)
     }
     KanteDetentWheel {
         id: wheel
@@ -160,7 +182,7 @@ Item {
         minHeight: KanteStyle.unit(48)
         text: Texts.t("ui.camera.kept")
         Accessible.name: Texts.t("ui.camera.kept_spoken")
-        onClicked: frame.keptAsked()
+        onClicked: frame.whenWritten(frame.keptAsked)
     }
     Loader {
         id: afterSlot

@@ -43,8 +43,15 @@ ShellPage {
     readonly property real frameRatio: (look.frame_on ?? true) ? (look.frame_ratio ?? 0) : 0
     readonly property string note: !page.hasProject ? Texts.t("ui.sucher.no_project")
         : !Finder.available ? Texts.t("ui.sucher.no_camera") : Finder.error !== "" ? Texts.t(Finder.error) : ""
-    // Where the picture lies in the stage; the whole of it without a preview (a test sets its own).
-    property rect pictureRect: preview.item?.contentRect ?? Qt.rect(0, 0, view.width, view.height)
+    // Where the preview shows the picture whole; all of the stage without a preview (a test sets its own).
+    property rect contentRect: preview.item?.contentRect ?? Qt.rect(0, 0, view.width, view.height)
+    // How much it grows to fill the stage, about the middle.
+    readonly property real grow: !frame.filled || contentRect.width <= 0 || contentRect.height <= 0 ? 1
+        : Math.max(view.width / contentRect.width, view.height / contentRect.height)
+    // Where the picture lies in the stage; filled, beyond its edges.
+    readonly property rect pictureRect: Qt.rect(view.width / 2 + (contentRect.x - view.width / 2) * grow,
+                                                view.height / 2 + (contentRect.y - view.height / 2) * grow,
+                                                contentRect.width * grow, contentRect.height * grow)
     // What became of a still, for a moment.
     property string answer: ""
     property bool answerBad: false
@@ -90,6 +97,14 @@ ShellPage {
     }
     Component.onDestruction: Finder.close()
 
+    // The system's back waits for a picture being made, as the button does.
+    onBackRequested: event => {
+        if (page.busy) {
+            event.accepted = true
+            frame.whenWritten(page.close)
+        }
+    }
+
     // Stopping the camera holds the app for a moment: once the page is out of sight.
     Timer {
         id: closing
@@ -133,9 +148,9 @@ ShellPage {
         }
     }
 
-    // Opened from a location's page, its stills are the page below.
+    // Opened from a location's page ("Ohne Drehort" too), its stills are the page below.
     function showKept() {
-        if (page.place !== "") {
+        if (page.placeName !== "") {
             page.close()
             return
         }
@@ -159,8 +174,9 @@ ShellPage {
     function keep(file) {
         const id = file !== "" ? Sucher.keep(file, page.shotFocal, page.frameRatio, page.frameRatio > 0 ? 1 : 0,
                                              page.lutName, page.place, NaN, NaN) : ""
-        page.busy = false
         page.tell(id !== "" ? "✓ " + Texts.t("ui.sucher.kept") : "! " + Texts.t("ui.sucher.not_kept"), id === "")
+        // Last: whoever waited to leave goes now.
+        page.busy = false
     }
 
     Rectangle {
@@ -201,6 +217,7 @@ ShellPage {
             currentIndex: page.step
             filled: page.look.fill ?? false
             shutterText: Texts.t("ui.sucher.keep")
+            busy: page.busy
             shutterEnabled: Finder.ready && !page.busy && page.hasProject
             onTurned: index => Finder.setFocal(page.steps[index])
             onFillAsked: filled => page.change("fill", filled)
@@ -259,17 +276,24 @@ ShellPage {
 
                 anchors.fill: parent
 
-                // Qt Multimedia's VideoOutput hangs in the offscreen tests: the test double has no preview.
-                Loader {
-                    id: preview
+                // Filled, it grows beyond the stage as a whole: cropped by VideoOutput itself, the
+                // still would have nothing beyond the stage's edge.
+                Item {
+                    id: film
 
-                    objectName: "finderPreview"
                     anchors.fill: parent
-                    visible: Finder.ready
-                    active: Finder.hasPreview
 
-                    sourceComponent: VideoOutput {
-                        fillMode: frame.filled ? VideoOutput.PreserveAspectCrop : VideoOutput.PreserveAspectFit
+                    // Qt Multimedia's VideoOutput hangs in the offscreen tests: the test double has no preview.
+                    Loader {
+                        id: preview
+
+                        objectName: "finderPreview"
+                        anchors.fill: parent
+                        scale: page.grow
+                        visible: Finder.ready
+                        active: Finder.hasPreview
+
+                        sourceComponent: VideoOutput { fillMode: VideoOutput.PreserveAspectFit }
                     }
                 }
                 // Where the picture is, as seen: the LUT lies on it. What the shutter keeps.
@@ -287,7 +311,7 @@ ShellPage {
 
                         anchors.fill: parent
                         visible: lut.active
-                        sourceItem: lut.active ? preview.item : null
+                        sourceItem: lut.active ? film : null
                         sourceRect: page.pictureRect
                         live: true
                         hideSource: true

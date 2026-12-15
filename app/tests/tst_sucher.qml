@@ -5,7 +5,7 @@ import Companion.Bridge
 import Companion.Platform
 import Kante
 
-// The Sucher module (E-30): its tile, the camera format and bands, the locations, the viewfinder
+// The Sucher module (E-30): its tile, the camera format, the fields of a still's line, the locations, the viewfinder
 // with its focal lengths and shutter, and a kept still.
 TestCase {
     name: "Sucher"
@@ -213,7 +213,7 @@ TestCase {
         win.height = 338
         const page = win.pageStack.currentItem
         page.placeName = "Rittersaal im Nordflügel der Burg"
-        page.pictureRect = Qt.rect(100, 0, 450, 338)
+        page.contentRect = Qt.rect(100, 0, 450, 338)
         waitForRendering(win.contentItem)
         Finder.reach = 1
         for (const name of ["finderFocal", "finderSaid"]) {
@@ -221,6 +221,62 @@ TestCase {
             tryVerify(() => text.mapToItem(find("stage"), text.width, 0).x <= 100, 2000, name + " ends at " + text.mapToItem(find("stage"), text.width, 0).x)
             verify(!text.truncated, text.text)
             verify(text.mapToItem(null, 0, text.height).y <= 338)
+        }
+    }
+
+    // Left right after the shutter, by any way, the still is kept where it was taken: the location
+    // was forgotten before the card was written (review of #186).
+    function test_left_at_once_the_still_keeps_its_location() {
+        const ways = [() => find("backButton").clicked(), () => find("keptButton").clicked(), () => win.pageStack.goBack()]
+        for (const leave of ways) {
+            openFinder()
+            Finder.ready = true
+            Sucher.calls = []
+            find("shutter").clicked()
+            leave()
+            tryVerify(() => Sucher.calls.length > 0, 3000)
+            compare(Sucher.calls.join(), "keep:still-1.jpg:a-hof")
+            tryVerify(() => win.pageStack.currentItem === win.pages.items["sucher/PlacePage"], 2000)
+            while (win.pageStack.depth > 1) {
+                win.pageStack.pop()
+            }
+            wait(700)
+        }
+    }
+
+    // Opened from the stills without a location, "BILDER" leads back to them.
+    function test_the_stills_without_a_location_are_one_tap_back() {
+        openHome()
+        win.pageStack.currentItem.push("PlacePage", { place: "", placeName: "Ohne Drehort" })
+        tryVerify(() => win.pageStack.currentItem === win.pages.items["sucher/PlacePage"], 2000)
+        const depth = win.pageStack.depth
+        win.pageStack.currentItem.footer.mainAction.trigger()
+        tryCompare(win.pageStack.currentItem, "objectName", "finderPage", 2000)
+        find("keptButton").clicked()
+        tryVerify(() => win.pageStack.currentItem === win.pages.items["sucher/PlacePage"], 2000)
+        compare(win.pageStack.depth, depth)
+    }
+
+    // Filled, the picture is larger than the window, and the still takes all of it: the preview
+    // must be drawn there too, or the still has black edges (review of #186: 94 of 581 px each).
+    function test_filled_the_preview_is_drawn_as_far_as_the_still_reaches() {
+        openFinder()
+        const page = win.pageStack.currentItem
+        const stage = find("stage")
+        const preview = find("finderPreview")
+        for (const fill of [false, true]) {
+            Light.lookValue = { frame_on: false, frame_ratio: 2.39, fill: fill }
+            page.read()
+            waitForRendering(win.contentItem)
+            // A 3:4 picture shown whole in the middle of the stage.
+            const wide = Math.min(stage.width, stage.height * 3 / 4)
+            page.contentRect = Qt.rect((stage.width - wide) / 2, (stage.height - wide * 4 / 3) / 2, wide, wide * 4 / 3)
+            const cut = page.crop()
+            const drawn = preview.mapToItem(stage, page.contentRect)
+            for (const side of ["x", "y", "width", "height"]) {
+                fuzzyCompare(cut[side], drawn[side], 0.5, "filled " + fill + ", " + side)
+            }
+            compare(cut.width >= stage.width - 0.5 && cut.height >= stage.height - 0.5, fill, "covers the stage only when filled")
         }
     }
 

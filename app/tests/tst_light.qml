@@ -99,6 +99,29 @@ LightCase {
         tryVerify(() => findChild(win, "stillCard") === null, 2000, "the card is gone")
     }
 
+    // Left right after the shutter, the camera runs until the picture is drawn: it was kept black
+    // (review of #186).
+    function test_left_at_once_the_camera_waits_for_the_picture() {
+        Platform.still = "still-1.jpg"
+        for (const leave of [() => find("backButton").clicked(), () => find("keptButton").clicked(), () => win.pageStack.goBack()]) {
+            Light.lookValue = Object.assign({}, Light.lookValue, { greenscreen: false })
+            measuring()
+            Platform.kept = null
+            Light.calls = []
+            find("shutter").clicked()
+            leave()
+            verify(Platform.kept !== null || !FixedCamera.calls.includes("close"), "closed before the picture was drawn")
+            tryVerify(() => FixedCamera.calls.includes("close"), 3000)
+            verify(Platform.kept !== null, "drawn before the camera closed")
+            compare(Light.calls.filter(c => c.startsWith("picture")).join(), "picture:still-1.jpg")
+            while (win.pageStack.depth > 1) {
+                win.pageStack.pop()
+            }
+            wait(700)
+            FixedCamera.calls = []
+        }
+    }
+
     // A full phone: the wall's numbers are kept, the picture is told lost.
     function test_the_wall_is_kept_without_its_picture() {
         Light.measureJson = measured([])
