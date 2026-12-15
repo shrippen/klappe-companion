@@ -50,6 +50,8 @@ ColumnLayout {
             actions.note = Texts.t("ui.save.failed")
             return
         }
+        // What it says is of the file before.
+        actions.note = ""
         dialog.selectedFile = dialog.currentFolder + "/" + encodeURIComponent(actions.fileName)
         dialog.open()
     }
