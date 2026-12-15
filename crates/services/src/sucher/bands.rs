@@ -12,11 +12,11 @@ use crate::session::Session;
 /// Between two parts of a line.
 const SEPARATOR: &str = " · ";
 const DATE_KEY: &str = "ui.date.day_month";
-const FIELD_KEY: &str = "ui.sucher.field.";
+const FIELD_KEY: &str = "ui.sucher.said.field.";
 const DEGREE: &str = "°";
 const POINT: &str = ".";
 /// The key of the letter for a direction: `n`, `s`, `e` or `w`.
-const DIRECTION_KEY: &str = "ui.sucher.dir.";
+const DIRECTION_KEY: &str = "ui.sucher.said.dir.";
 #[cfg(test)]
 const DIRECTIONS: [&str; 4] = ["n", "s", "e", "w"];
 

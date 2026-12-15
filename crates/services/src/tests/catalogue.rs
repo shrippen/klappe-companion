@@ -39,7 +39,7 @@ const PDF_PREFIX: &str = "ui.pdf.";
 /// What the light module says about a measurement, worded by the session.
 const LIGHT_PREFIX: &str = "ui.light.said.";
 /// The names of the Sucher's band fields and directions, worded by the session.
-const SUCHER_PREFIX: &str = "ui.sucher.";
+const SUCHER_PREFIX: &str = "ui.sucher.said.";
 
 #[test]
 fn the_catalogue_holds_no_key_vfx_does_not_use() {
