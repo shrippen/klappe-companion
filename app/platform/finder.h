@@ -26,6 +26,7 @@ class Finder : public QObject
     Q_PROPERTY(bool hasPreview READ available CONSTANT)
     Q_PROPERTY(double focal READ focal NOTIFY focalChanged)
     Q_PROPERTY(double wanted READ wanted NOTIFY focalChanged)
+    Q_PROPERTY(double widest READ widest NOTIFY focalChanged)
     Q_PROPERTY(int reach READ reach NOTIFY focalChanged)
     Q_PROPERTY(double share READ share NOTIFY focalChanged)
     Q_PROPERTY(bool ready READ ready NOTIFY readyChanged)
@@ -47,6 +48,8 @@ public:
     double focal() const;
     // The one asked for; 0 before the first.
     double wanted() const;
+    // The shortest the phone can show whole as it is held; 0 without a camera.
+    double widest() const;
     int reach() const;
     // How much of the view asked for the picture fills, along an edge; 1 within the phone's reach.
     double share() const;
@@ -101,6 +104,8 @@ private:
     double m_scale = 1;
     double m_share = 1;
     double m_wanted = 0;
+    // A page set the focal length: before, it is the main lens's own.
+    bool m_chosen = false;
     double m_focal = 0;
     Reach m_reach = Within;
     // Counts the starts: what an earlier camera still sends is dropped.

@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 import "lenses.js" as Lenses
+import "../shell"
 import "../shell/data.js" as Data
 
 // The project's focal lengths: a set of primes, or a zoom lens with its two ends (owner,
@@ -28,10 +29,11 @@ GridLayout {
         panel.lenses = Data.parse(Sucher.lenses()) ?? panel.lenses
         panel.scale = Sucher.scale()
     }
-    function save(what) {
-        // Read anew: the settings page changes the same set while this one is kept.
+    // `change` makes the new values out of the lenses read anew: the settings page changes the same
+    // set while this one is kept.
+    function save(change) {
         panel.read()
-        const good = Sucher.setLenses(JSON.stringify(Object.assign({}, panel.lenses, what)))
+        const good = Sucher.setLenses(JSON.stringify(Object.assign({}, panel.lenses, change(panel.lenses))))
         panel.read()
         if (good) {
             panel.changed()
@@ -41,7 +43,7 @@ GridLayout {
     function add() {
         const mm = Sucher.focal(own.text)
         own.invalid = mm === 0
-        if (mm > 0 && panel.save({ set: panel.primes.concat([mm]) })) {
+        if (mm > 0 && panel.save(now => ({ set: now.set.concat([mm]) }))) {
             own.text = ""
         }
     }
@@ -51,7 +53,7 @@ GridLayout {
         least.invalid = min === 0
         most.invalid = max === 0 || max <= min
         if (!least.invalid && !most.invalid) {
-            panel.save({ zoom_min: min, zoom_max: max })
+            panel.save(() => ({ zoom_min: min, zoom_max: max }))
         }
     }
     function match(scale) {
@@ -80,7 +82,12 @@ GridLayout {
     columns: width >= KanteStyle.unit(560) ? 2 : 1
     columnSpacing: KanteStyle.unit(24)
     rowSpacing: KanteStyle.unit(12)
-    Component.onCompleted: panel.read()
+
+    Reread {
+        page: panel
+        source: Shell
+        onReread: panel.read()
+    }
 
     ColumnLayout {
         Layout.fillWidth: true
@@ -93,7 +100,7 @@ GridLayout {
             Layout.preferredHeight: KanteStyle.unit(48)
             model: [Texts.t("ui.sucher.lens.set"), Texts.t("ui.sucher.lens.zoom")]
             currentIndex: panel.zoom ? 1 : 0
-            onActivated: index => panel.save({ kind: index === 1 ? "zoom" : "set" })
+            onActivated: index => panel.save(() => ({ kind: index === 1 ? "zoom" : "set" }))
         }
 
         Flow {
@@ -115,7 +122,7 @@ GridLayout {
                     enabled: panel.primes.length > 1
                     text: Texts.number(modelData) + "  ×"
                     Accessible.name: Data.fill(Texts.t("ui.sucher.lens.remove"), [Texts.number(modelData)])
-                    onClicked: panel.save({ set: panel.primes.filter(mm => mm !== modelData) })
+                    onClicked: panel.save(now => ({ set: now.set.filter(mm => mm !== modelData) }))
                 }
             }
         }
