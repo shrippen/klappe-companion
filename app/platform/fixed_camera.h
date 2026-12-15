@@ -3,6 +3,7 @@
 #include "camera_device.h"
 #include "camera_hold.h"
 #include "meter_flow.h"
+#include "trace_worker.h"
 #include "traces.h"
 
 #include <QImage>
@@ -99,6 +100,7 @@ private:
     QString m_error;
     QVariantMap m_traces;
     int m_traceNumber = 0;
+
     // Counts the starts: what an earlier camera still sends is dropped.
     int m_run = 0;
     bool m_wanted = false;
@@ -111,4 +113,6 @@ private:
     // A picture and what the sensor did for it come apart, in either order, under one time.
     std::map<qint64, CameraDevice::Picture> m_pictures;
     std::map<qint64, MeterFlow::Exposure> m_exposures;
+    // Declared last: it goes first and waits for a drawing that still runs.
+    TraceWorker m_traceWorker;
 };

@@ -324,7 +324,8 @@ void FixedCamera::setTraces(const QVariantMap &settings)
     m_traces = settings;
 }
 
-// Runs on the thread that delivers the pictures; the sample step keeps it short (see traces.cpp).
+// The settings are read here, on the Qt thread; the drawing runs on the worker (a picture that comes
+// meanwhile gets no traces), the count goes up when it is done.
 void FixedCamera::drawTraces(const QImage &picture)
 {
     const QString wave = m_traces.value(QStringLiteral("wave")).toString();
@@ -335,19 +336,23 @@ void FixedCamera::drawTraces(const QImage &picture)
     const QVariantMap map = m_traces.value(QStringLiteral("colors")).toMap();
     const Traces::TraceColors colors{colorOf(map, "luma", Qt::white), colorOf(map, "red", Qt::red),
         colorOf(map, "green", Qt::green), colorOf(map, "blue", Qt::blue)};
+    const Traces::WaveMode mode = waveMode(wave);
+    const int turn = m_traces.value(QStringLiteral("turn")).toInt();
+    const int gain = m_traces.value(QStringLiteral("gain")).toInt() >= kDoubleGain ? kDoubleGain : 1;
+    const auto bright = m_traces.value(QStringLiteral("bright")).toBool() ? Traces::Bright::Double : Traces::Bright::Normal;
 
-    // The waveform runs left to right as the person sees the picture: turned like it (upright: 90).
-    if (!wave.isEmpty()) {
-        const Traces::WaveMode mode = waveMode(wave);
-        const int turn = m_traces.value(QStringLiteral("turn")).toInt();
-        const QImage seen = turn == 0 ? picture : picture.transformed(QTransform().rotate(turn));
-        TraceStore::instance().put(TraceStore::Kind::Wave, Traces::waveform(seen, mode, colors, kWaveSize));
-    }
-    if (scope) {
-        const int gain = m_traces.value(QStringLiteral("gain")).toInt() >= kDoubleGain ? kDoubleGain : 1;
-        const auto bright = m_traces.value(QStringLiteral("bright")).toBool() ? Traces::Bright::Double : Traces::Bright::Normal;
-        TraceStore::instance().put(TraceStore::Kind::Scope, Traces::vectorscope(picture, colors, kScopeSize, gain, bright));
-    }
-    ++m_traceNumber;
-    Q_EMIT tracesChanged();
+    const auto work = [=] {
+        // The waveform runs left to right as the person sees the picture: turned like it (upright: 90).
+        if (!wave.isEmpty()) {
+            const QImage seen = turn == 0 ? picture : picture.transformed(QTransform().rotate(turn));
+            TraceStore::instance().put(TraceStore::Kind::Wave, Traces::waveform(seen, mode, colors, kWaveSize));
+        }
+        if (scope) {
+            TraceStore::instance().put(TraceStore::Kind::Scope, Traces::vectorscope(picture, colors, kScopeSize, gain, bright));
+        }
+    };
+    m_traceWorker.submit(work, [this] {
+        ++m_traceNumber;
+        Q_EMIT tracesChanged();
+    });
 }

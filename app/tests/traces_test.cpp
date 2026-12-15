@@ -1,6 +1,10 @@
 // The waveform and vectorscope of a picture (platform/traces.h). Built and run with the desktop app
 // (CMakeLists.txt): a failure fails the build. Colours here are test values only.
+#include "trace_worker.h"
 #include "traces.h"
+
+#include <QCoreApplication>
+#include <QSemaphore>
 
 #include <QElapsedTimer>
 #include <QtMath>
@@ -167,13 +171,38 @@ void testSpeed()
     check(scope < kLimitMs, "vectorscope under 50 ms");
 }
 
+// On the Pixel 4 the traces took ~18 % of the Qt thread (15.12.2026): they run off it now, and a
+// picture that comes while one is drawn is dropped.
+void testWorker()
+{
+    TraceWorker worker;
+    QSemaphore hold;
+    int done = 0;
+    const auto work = [&hold] { hold.acquire(); };
+    const auto after = [&done] { done++; };
+
+    check(worker.submit(work, after), "the first picture is taken");
+    check(!worker.submit(work, after), "one that comes while it is drawn is dropped");
+    check(done == 0, "the caller does not wait for the drawing");
+
+    hold.release();
+    for (int i = 0; i < 100 && done == 0; ++i) {
+        QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
+        QThread::msleep(5);
+    }
+    check(done == 1, "the result comes back on the caller's thread");
+    check(worker.submit([] {}, after), "free again after it");
+}
+
 } // namespace
 
-int main()
+int main(int argc, char *argv[])
 {
+    QCoreApplication app(argc, argv);
     testWaveform();
     testScope();
     testSpeed();
+    testWorker();
 
     return failures == 0 ? 0 : 1;
 }
