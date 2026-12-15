@@ -145,13 +145,18 @@ impl Light {
         self.show(Call::View, |s| Ok(s.light_own_template(uuid(id)?)?))
     }
 
-    pub(super) fn set_template(self: Pin<&mut Self>, id: &QString, json: &QString) -> bool {
-        let kept = self.attempt(Call::Command, |s| {
+    pub(super) fn set_template(mut self: Pin<&mut Self>, id: &QString, json: &QString) -> bool {
+        let kept = self.as_mut().attempt(Call::Command, |s| {
             let text = serde_json::from_str(&json.to_string())?;
             Ok(s.light_set_template(uuid(id)?, text)?)
         });
+        // Refused bands are no change; kept ones the other pages read again.
+        if kept != Some(true) {
+            return false;
+        }
+        self.succeeded();
 
-        kept.unwrap_or(false)
+        true
     }
 
     pub(super) fn add_band(self: Pin<&mut Self>, id: &QString) -> bool {

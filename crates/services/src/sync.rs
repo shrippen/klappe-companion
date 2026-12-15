@@ -135,6 +135,8 @@ pub struct SyncUpload {
     name: Vec<u8>,
     /// The project's highest mark in `bytes`.
     high: Mark,
+    /// A module's part stays here: edits wait all the same.
+    left_out: bool,
     /// The media files to move once the file is up.
     media: MediaStep,
 }
@@ -279,6 +281,7 @@ impl Session {
                 job,
                 bytes,
                 light: light.own,
+                left_out: light.left_out,
                 name,
                 high,
                 media,
@@ -338,6 +341,7 @@ fn finish(upload: SyncUpload, mut report: SyncReport, remote: &impl MediaRemote)
         done: Some(Box::new(SyncDone {
             link: upload.job.link,
             high: upload.high,
+            left_out: upload.left_out,
             media_waiting: waiting.up,
             held: waiting.held,
         })),
@@ -483,6 +487,7 @@ impl SyncPut {
             done: Some(Box::new(SyncDone {
                 link: self.upload.job.link.clone(),
                 high: self.upload.high,
+                left_out: self.upload.left_out,
                 media_waiting: 0,
                 held: Vec::new(),
             })),
