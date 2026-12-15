@@ -154,6 +154,7 @@ dependencies = [
  "klappe-export",
  "klappe-remote",
  "klappe-store",
+ "klappe-sucher",
  "serde",
  "serde_json",
  "serde_norway",
@@ -585,9 +586,10 @@ dependencies = [
 [[package]]
 name = "klappe-datenblatt"
 version = "0.0.1"
-source = "git+https://github.com/shrippen/klappe.git?rev=f326e696f6f1a3a1e87caa0539a54d8d738e821d#f326e696f6f1a3a1e87caa0539a54d8d738e821d"
+source = "git+https://github.com/shrippen/klappe.git?rev=3a298861bcd2e0d89318fd43b4ce6067a0920609#3a298861bcd2e0d89318fd43b4ce6067a0920609"
 dependencies = [
  "jiff 0.2.46",
+ "klappe-unterwegs",
  "klappe-zip",
  "serde",
  "serde_json",
@@ -599,7 +601,7 @@ dependencies = [
 [[package]]
 name = "klappe-export"
 version = "0.0.1"
-source = "git+https://github.com/shrippen/klappe.git?rev=f326e696f6f1a3a1e87caa0539a54d8d738e821d#f326e696f6f1a3a1e87caa0539a54d8d738e821d"
+source = "git+https://github.com/shrippen/klappe.git?rev=3a298861bcd2e0d89318fd43b4ce6067a0920609#3a298861bcd2e0d89318fd43b4ce6067a0920609"
 dependencies = [
  "klappe-imagehead",
  "klappe-model",
@@ -612,12 +614,12 @@ dependencies = [
 [[package]]
 name = "klappe-imagehead"
 version = "0.0.1"
-source = "git+https://github.com/shrippen/klappe.git?rev=f326e696f6f1a3a1e87caa0539a54d8d738e821d#f326e696f6f1a3a1e87caa0539a54d8d738e821d"
+source = "git+https://github.com/shrippen/klappe.git?rev=3a298861bcd2e0d89318fd43b4ce6067a0920609#3a298861bcd2e0d89318fd43b4ce6067a0920609"
 
 [[package]]
 name = "klappe-model"
 version = "0.0.1"
-source = "git+https://github.com/shrippen/klappe.git?rev=f326e696f6f1a3a1e87caa0539a54d8d738e821d#f326e696f6f1a3a1e87caa0539a54d8d738e821d"
+source = "git+https://github.com/shrippen/klappe.git?rev=3a298861bcd2e0d89318fd43b4ce6067a0920609#3a298861bcd2e0d89318fd43b4ce6067a0920609"
 dependencies = [
  "serde",
 ]
@@ -625,12 +627,12 @@ dependencies = [
 [[package]]
 name = "klappe-raster"
 version = "0.0.1"
-source = "git+https://github.com/shrippen/klappe.git?rev=f326e696f6f1a3a1e87caa0539a54d8d738e821d#f326e696f6f1a3a1e87caa0539a54d8d738e821d"
+source = "git+https://github.com/shrippen/klappe.git?rev=3a298861bcd2e0d89318fd43b4ce6067a0920609#3a298861bcd2e0d89318fd43b4ce6067a0920609"
 
 [[package]]
 name = "klappe-remote"
 version = "0.0.1"
-source = "git+https://github.com/shrippen/klappe.git?rev=f326e696f6f1a3a1e87caa0539a54d8d738e821d#f326e696f6f1a3a1e87caa0539a54d8d738e821d"
+source = "git+https://github.com/shrippen/klappe.git?rev=3a298861bcd2e0d89318fd43b4ce6067a0920609#3a298861bcd2e0d89318fd43b4ce6067a0920609"
 dependencies = [
  "base64",
  "percent-encoding",
@@ -645,7 +647,7 @@ dependencies = [
 [[package]]
 name = "klappe-stellprobe"
 version = "0.0.1"
-source = "git+https://github.com/shrippen/klappe.git?rev=f326e696f6f1a3a1e87caa0539a54d8d738e821d#f326e696f6f1a3a1e87caa0539a54d8d738e821d"
+source = "git+https://github.com/shrippen/klappe.git?rev=3a298861bcd2e0d89318fd43b4ce6067a0920609#3a298861bcd2e0d89318fd43b4ce6067a0920609"
 dependencies = [
  "klappe-model",
  "klappe-raster",
@@ -655,7 +657,7 @@ dependencies = [
 [[package]]
 name = "klappe-store"
 version = "0.0.1"
-source = "git+https://github.com/shrippen/klappe.git?rev=f326e696f6f1a3a1e87caa0539a54d8d738e821d#f326e696f6f1a3a1e87caa0539a54d8d738e821d"
+source = "git+https://github.com/shrippen/klappe.git?rev=3a298861bcd2e0d89318fd43b4ce6067a0920609#3a298861bcd2e0d89318fd43b4ce6067a0920609"
 dependencies = [
  "jiff 0.2.46",
  "klappe-imagehead",
@@ -671,9 +673,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "klappe-sucher"
+version = "0.0.1"
+source = "git+https://github.com/shrippen/klappe.git?rev=3a298861bcd2e0d89318fd43b4ce6067a0920609#3a298861bcd2e0d89318fd43b4ce6067a0920609"
+dependencies = [
+ "klappe-unterwegs",
+ "serde",
+ "serde_norway",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
+name = "klappe-unterwegs"
+version = "0.0.1"
+source = "git+https://github.com/shrippen/klappe.git?rev=3a298861bcd2e0d89318fd43b4ce6067a0920609#3a298861bcd2e0d89318fd43b4ce6067a0920609"
+dependencies = [
+ "jiff 0.2.46",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
 name = "klappe-zip"
 version = "0.0.1"
-source = "git+https://github.com/shrippen/klappe.git?rev=f326e696f6f1a3a1e87caa0539a54d8d738e821d#f326e696f6f1a3a1e87caa0539a54d8d738e821d"
+source = "git+https://github.com/shrippen/klappe.git?rev=3a298861bcd2e0d89318fd43b4ce6067a0920609#3a298861bcd2e0d89318fd43b4ce6067a0920609"
 
 [[package]]
 name = "libc"

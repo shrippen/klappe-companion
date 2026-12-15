@@ -10,6 +10,7 @@ fn main() {
             "src/app_info.rs",
             "src/light.rs",
             "src/shell.rs",
+            "src/sucher.rs",
             "src/vfx.rs",
         ])
         .build();

@@ -13,6 +13,7 @@ pub mod licht;
 mod prefs;
 mod project;
 mod session;
+mod sucher;
 mod sync;
 mod sync_media;
 mod sync_status;
@@ -32,6 +33,9 @@ pub use klappe_datenblatt::Stamp;
 pub use prefs::{LanguageOption, Prefs, Theme};
 pub use project::{HomeView, JoinNotes, Offer, OfferKind, ProjectItem, Resume};
 pub use session::Session;
+pub use sucher::{
+    BandField, BandFieldView, BandFields, BandLines, Bands, FormatView, PlaceView, Shot, StillView,
+};
 #[cfg(test)]
 pub(crate) use sync::{SyncFetch, SyncJob};
 pub use sync::{SyncFetched, SyncOutcome, SyncPut, SyncReport, SyncRun, SyncStep, SyncTaken};

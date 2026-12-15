@@ -30,6 +30,7 @@ mod photo;
 mod projects;
 mod session;
 mod splat_take;
+mod sucher;
 mod sync;
 mod sync_media;
 mod sync_status;

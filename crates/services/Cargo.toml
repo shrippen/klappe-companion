@@ -14,6 +14,7 @@ companion-store.workspace = true
 klappe-datenblatt.workspace = true
 klappe-export.workspace = true
 klappe-store.workspace = true
+klappe-sucher.workspace = true
 image.workspace = true
 jiff.workspace = true
 serde.workspace = true

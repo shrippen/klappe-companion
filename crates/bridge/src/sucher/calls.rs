@@ -1,0 +1,130 @@
+//! The calls of `Sucher`: each is one call of the session.
+
+// The arguments are those of the QML call (`sucher.rs`).
+#![allow(clippy::too_many_arguments)]
+
+use core::pin::Pin;
+
+use companion_services::Shot;
+use cxx_qt_lib::QString;
+
+use super::qobject::Sucher;
+use crate::call::{uuid, Call, Reports};
+
+/// A location id from QML: empty for none.
+fn place_id(text: &QString) -> Option<String> {
+    (!text.is_empty()).then(|| text.to_string())
+}
+
+impl Sucher {
+    pub(super) fn has_project(self: Pin<&mut Self>) -> bool {
+        self.attempt(Call::View, |s| Ok(s.sucher_has_project()))
+            .unwrap_or(false)
+    }
+
+    pub(super) fn places(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.sucher_places()))
+    }
+
+    pub(super) fn stills(self: Pin<&mut Self>, place: &QString) -> QString {
+        self.show(Call::View, |s| {
+            Ok(s.sucher_stills(place_id(place).as_deref())?)
+        })
+    }
+
+    pub(super) fn counts(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.sucher_counts()?))
+    }
+
+    pub(super) fn format(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.sucher_format()?))
+    }
+
+    pub(super) fn formats(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.sucher_formats()))
+    }
+
+    pub(super) fn bands(
+        self: Pin<&mut Self>,
+        focal_mm: f64,
+        frame_w: f64,
+        frame_h: f64,
+        lut: &QString,
+        place: &QString,
+        lat: f64,
+        lon: f64,
+    ) -> QString {
+        self.show(Call::View, |s| {
+            let shot = Shot::from_parts(
+                focal_mm,
+                (frame_w, frame_h),
+                &lut.to_string(),
+                &place.to_string(),
+                (lat, lon),
+            )?;
+
+            Ok(s.sucher_bands(&shot)?)
+        })
+    }
+
+    pub(super) fn band_fields(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.sucher_band_fields()))
+    }
+
+    pub(super) fn keep(
+        self: Pin<&mut Self>,
+        file: &QString,
+        focal_mm: f64,
+        frame_w: f64,
+        frame_h: f64,
+        lut: &QString,
+        place: &QString,
+        lat: f64,
+        lon: f64,
+    ) -> QString {
+        self.make(|s| {
+            let shot = Shot::from_parts(
+                focal_mm,
+                (frame_w, frame_h),
+                &lut.to_string(),
+                &place.to_string(),
+                (lat, lon),
+            )?;
+
+            Ok(s.sucher_keep(&file.to_string(), shot)?)
+        })
+    }
+
+    pub(super) fn set_format(
+        self: Pin<&mut Self>,
+        name: &QString,
+        width_mm: f64,
+        height_mm: f64,
+    ) -> bool {
+        self.alter(|s| Ok(s.sucher_set_format(&name.to_string(), width_mm, height_mm)?))
+    }
+
+    pub(super) fn set_band_fields(self: Pin<&mut Self>, json: &QString) -> bool {
+        self.alter(|s| Ok(s.sucher_set_bands(&json.to_string())?))
+    }
+
+    pub(super) fn set_place(self: Pin<&mut Self>, id: &QString, place: &QString) -> bool {
+        self.alter(|s| Ok(s.sucher_set_place(uuid(id)?, place_id(place))?))
+    }
+
+    pub(super) fn set_name(self: Pin<&mut Self>, id: &QString, text: &QString) -> bool {
+        self.alter(|s| Ok(s.sucher_set_name(uuid(id)?, &text.to_string())?))
+    }
+
+    pub(super) fn set_note(self: Pin<&mut Self>, id: &QString, text: &QString) -> bool {
+        self.alter(|s| Ok(s.sucher_set_note(uuid(id)?, &text.to_string())?))
+    }
+
+    pub(super) fn remove(self: Pin<&mut Self>, id: &QString) -> bool {
+        self.alter(|s| Ok(s.sucher_remove(uuid(id)?)?))
+    }
+
+    pub(super) fn restore(self: Pin<&mut Self>, id: &QString) -> bool {
+        self.alter(|s| Ok(s.sucher_restore(uuid(id)?)?))
+    }
+}

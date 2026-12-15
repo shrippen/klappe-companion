@@ -1,9 +1,10 @@
 //! Every method the bridge names for QML is one QML can call or hear: a `#[cxx_name]` without
 //! `#[qinvokable]` or `#[qsignal]` builds, but QML finds no such function on the device (#57).
 
-const SOURCES: [(&str, &str); 3] = [
+const SOURCES: [(&str, &str); 4] = [
     ("light.rs", include_str!("light.rs")),
     ("shell.rs", include_str!("shell.rs")),
+    ("sucher.rs", include_str!("sucher.rs")),
     ("vfx.rs", include_str!("vfx.rs")),
 ];
 const NAMED: &str = "#[cxx_name";

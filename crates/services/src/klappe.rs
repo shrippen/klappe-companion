@@ -151,6 +151,24 @@ impl Session {
         Ok(Some(klappe_store::load(&dir)?))
     }
 
+    /// The copy of the linked Klappe project, or `None` without a link, before the first fetch
+    /// and when it cannot be read: recording never waits for Klappe (the reason goes to the
+    /// log).
+    pub(crate) fn klappe_copy(&self) -> Option<Loaded> {
+        let loaded = match self.klappe_link() {
+            Ok(Some(link)) => self.klappe(link.project),
+            Ok(None) => return None,
+            Err(e) => Err(e),
+        };
+        match loaded {
+            Ok(loaded) => loaded,
+            Err(e) => {
+                eprintln!("locations of the Klappe copy unreadable: {e}");
+                None
+            }
+        }
+    }
+
     fn links(&self) -> Result<Links, ServiceError> {
         Ok(self.store().load(DOC)?.unwrap_or_default())
     }

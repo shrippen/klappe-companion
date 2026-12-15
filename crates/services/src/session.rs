@@ -182,6 +182,11 @@ impl Session {
         self.clock.offset_at(unix_secs)
     }
 
+    /// Keeps the marks of later edits above `mark`, after a write that is no project's.
+    pub(crate) fn note_mark(&mut self, mark: Mark) {
+        self.high = self.high.max(mark);
+    }
+
     /// The moment of the next edit, its mark above every mark the device holds.
     pub(crate) fn next_now(&self) -> Now {
         let stamp = self.clock.now();

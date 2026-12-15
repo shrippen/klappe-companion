@@ -38,6 +38,8 @@ const POINT_PREFIX: &str = "ui.shots.point.";
 const PDF_PREFIX: &str = "ui.pdf.";
 /// What the light module says about a measurement, worded by the session.
 const LIGHT_PREFIX: &str = "ui.light.said.";
+/// The names of the Sucher's band fields and directions, worded by the session.
+const SUCHER_PREFIX: &str = "ui.sucher.";
 
 #[test]
 fn the_catalogue_holds_no_key_vfx_does_not_use() {
@@ -90,6 +92,16 @@ fn page_keys() -> BTreeSet<String> {
     keys
 }
 
+/// The groups of `ui.*` keys that the session names, not a page.
+const SESSION_PREFIXES: [&str; 6] = [
+    ERROR_PREFIX,
+    WHO_PREFIX,
+    POINT_PREFIX,
+    PDF_PREFIX,
+    LIGHT_PREFIX,
+    SUCHER_PREFIX,
+];
+
 #[test]
 fn every_key_the_pages_use_is_in_the_catalogue() {
     let de = Catalogue::new(Language::German).unwrap();
@@ -113,11 +125,7 @@ fn the_catalogue_holds_no_page_key_the_pages_do_not_use() {
     let pages = de.keys().into_iter().filter(|k| {
         k.starts_with(PAGE_PREFIX)
             && !named.contains(k)
-            && !k.starts_with(ERROR_PREFIX)
-            && !k.starts_with(WHO_PREFIX)
-            && !k.starts_with(POINT_PREFIX)
-            && !k.starts_with(PDF_PREFIX)
-            && !k.starts_with(LIGHT_PREFIX)
+            && !SESSION_PREFIXES.iter().any(|p| k.starts_with(p))
             && *k != SLATE_KEY
             && *k != SHOT_LABEL_KEY
             && *k != SPLAT_LABEL_KEY
@@ -181,4 +189,17 @@ fn what_the_light_module_says_is_in_the_catalogue_and_no_more() {
         .collect();
 
     assert_eq!(said, crate::licht::named_keys().into_iter().collect());
+}
+
+#[test]
+fn what_the_sucher_names_is_in_the_catalogue_and_no_more() {
+    let de = Catalogue::new(Language::German).unwrap();
+    let named: BTreeSet<String> = de
+        .keys()
+        .into_iter()
+        .filter(|k| k.starts_with(SUCHER_PREFIX))
+        .map(str::to_string)
+        .collect();
+
+    assert_eq!(named, crate::sucher::named_keys().into_iter().collect());
 }
