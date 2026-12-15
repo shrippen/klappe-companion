@@ -2,8 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Kante
 import Companion.Bridge
-import "../shell"
-import "../shell/data.js" as Data
+import "data.js" as Data
 
 // Which frame the picture's lines show: a usual one, or one typed as width and height, as the
 // person has it: "2,00" to "1" or "1920" to "1080" (owner, 14.12.2026). What is typed stays with

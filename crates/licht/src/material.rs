@@ -1,6 +1,6 @@
 //! What a project's devices share for the monitor (Klappe's FORMAT.md, "Licht", E-29): look LUTs,
 //! frames, false colour templates and targets of the vectorscope. Each device writes its own file
-//! `unterwegs/licht/<device>.yaml`; what holds is the union, per value the later mark.
+//! `unterwegs/material/<device>.yaml`; what holds is the union, per value the later mark.
 //!
 //! ```text
 //! schema: 1
@@ -26,7 +26,7 @@ use crate::templates::Band;
 /// The schema this crate writes and the newest it reads.
 const SCHEMA: u32 = 1;
 /// The folder of the device files inside a Klappe project.
-pub const DEVICE_FOLDER: &str = "unterwegs/licht";
+pub const DEVICE_FOLDER: &str = "unterwegs/material";
 /// Git writes this at the start of a line where a merge left a conflict.
 const CONFLICT_MARK: &str = "<<<<<<<";
 /// The steps per axis a LUT may have.

@@ -4,7 +4,6 @@ import Kante
 import Companion.Bridge
 import Companion.Platform
 import "../shell"
-import "../licht"
 import "../shell/data.js" as Data
 import "../shell/exposure.js" as Exposure
 import "lenses.js" as Lenses

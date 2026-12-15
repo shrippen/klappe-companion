@@ -7,7 +7,7 @@ import "../shell"
 import "../shell/data.js" as Data
 import "../shell/exposure.js" as Exposure
 import "stops.js" as Stops
-import "views.js" as Views
+import "../shell/views.js" as Views
 
 // The monitor: the camera's picture in one analysis view (false colour, picture with frame lines,
 // S/W, waveform, vectorscope), chosen on the wheel of `CameraFrame`. One button makes it a meter for

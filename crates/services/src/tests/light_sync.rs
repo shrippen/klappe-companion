@@ -1,4 +1,4 @@
-//! The monitor's material between the devices of a project (E-29): `unterwegs/licht/`, against a
+//! The monitor's material between the devices of a project (E-29): `unterwegs/material/`, against a
 //! server kept in memory.
 
 use klappe_datenblatt::{device_file, device_yaml};
@@ -12,7 +12,7 @@ use super::*;
 use crate::sync::SyncUpload;
 use crate::{SyncFetched, SyncOutcome, SyncStep};
 
-const FOLDER: &str = "Filme/Wartburg.klappe/unterwegs/licht";
+const FOLDER: &str = "Filme/Wartburg.klappe/unterwegs/material";
 
 /// Takes the device files as fetched; this device's upload.
 fn take(session: &mut Session, sheets: Vec<Fetched>, light: Vec<Fetched>) -> SyncUpload {
@@ -112,7 +112,7 @@ fn a_newer_own_file_is_named_and_not_written_over() {
         .take_sync(fetch(&job, example(), vec![]).with_light(vec![newer.clone()]))
         .unwrap();
 
-    assert_eq!(report.refused, [format!("licht/{}", newer.path)]);
+    assert_eq!(report.refused, [format!("material/{}", newer.path)]);
     assert!(report.upload, "the data sheet goes up all the same");
     assert!(upload.unwrap().light().is_none());
 }

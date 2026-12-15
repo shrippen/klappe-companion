@@ -1,5 +1,5 @@
 //! Licht's share of the sync (E-29): the material of the linked project, joined from every device's
-//! file in `unterwegs/licht/`, and the files of its LUTs. The measurements stay on the phone.
+//! file in `unterwegs/material/`, and the files of its LUTs. The measurements stay on the phone.
 
 use companion_licht::{device_yaml, merge, read_device, LutSpec, Material, DEVICE_FOLDER};
 use klappe_datenblatt::Mark;
@@ -41,7 +41,7 @@ impl Session {
                 Err(e) => {
                     eprintln!("light file {} left alone: {e}", file.path);
                     own_ok &= file.path != own;
-                    refused.push(format!("licht/{}", file.path));
+                    refused.push(format!("material/{}", file.path));
                 }
             }
         }
