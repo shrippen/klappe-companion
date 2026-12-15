@@ -11,7 +11,7 @@ import "views.js" as Views
 // page (NF-08).
 //
 //   ┌──────────────────────────────────────┐
-//   │ Modus  FALSCHFARBE  Rahmen  Welle   ✕│
+//   │ Modus  FALSCHFARBE  Rahmen  Welle   ×│
 //   │        ▔▔▔▔▔▔▔▔▔▔▔                   │
 //   │ [ARRI]   [RED]   [Blackmagic]        │
 //   │ [SmallHD]                            │
@@ -150,8 +150,9 @@ Item {
                         objectName: "sheetClose"
                         Layout.preferredWidth: KanteStyle.unit(48)
                         Layout.preferredHeight: KanteStyle.unit(48)
-                        emphasis: KanteButton.Emphasis.Quiet
-                        text: "✕"
+                        // Not "✕": the phone's fonts lack it.
+                        text: "×"
+                        font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.4)
                         Accessible.name: Texts.t("ui.done")
                         onClicked: sheet.close()
                     }

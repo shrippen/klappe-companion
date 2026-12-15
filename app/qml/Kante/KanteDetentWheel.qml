@@ -230,7 +230,7 @@ T.Control {
         readonly property real endFree: 0.2
         // Grains from one option to the next, the option itself among them.
         readonly property int grains: 4
-        // The grain felt last. The next counts from 0.7 of the way on: a trembling finger feels none.
+        // The grain felt last. The next counts from 0.9 of the way on: a trembling finger feels none.
         property int felt: 0
         property bool turning: false
         property bool atEnd: false
@@ -240,13 +240,13 @@ T.Control {
 
         function along(mouse) { return wheel.upright ? mouse.y : mouse.x }
 
-        /** A grain where the finger passed one; none at an option (it clicks) or with a click. */
-        function run(at, clicked) {
-            if (Math.abs(at * grains - felt) < 0.7) {
+        /** A grain where the finger passed one; none at an option (it clicks). */
+        function run(at) {
+            if (Math.abs(at * grains - felt) < 0.9) {
                 return
             }
             felt = Math.round(at * grains)
-            if (!clicked && felt % grains !== 0) {
+            if (felt % grains !== 0) {
                 wheel.grain()
             }
         }
@@ -281,11 +281,13 @@ T.Control {
             const asked = from - way / wheel.stepSize
             const inside = Math.max(0, Math.min(wheel.last, asked))
             const over = asked - inside
-            const clicks = Math.abs(inside - wheel.chosen) > reach
-            if (clicks) {
+            if (Math.abs(inside - wheel.chosen) > reach) {
+                const ahead = inside > wheel.chosen ? Math.ceil(inside * grains) : Math.floor(inside * grains)
                 wheel.choose(Math.round(inside))
+                // The click stands alone: no grain right behind it.
+                felt = ahead
             }
-            run(inside, clicks)
+            run(inside)
             // It gives a little past its end, never to the next option.
             reel.at = wheel.clung(inside) + Math.max(-0.18, Math.min(0.18, over * 0.2))
 
