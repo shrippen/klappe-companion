@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
 import QtMultimedia
 import Kante
 import Companion.Bridge
@@ -44,6 +43,8 @@ ShellPage {
     readonly property real frameRatio: (look.frame_on ?? true) ? (look.frame_ratio ?? 0) : 0
     readonly property string note: !page.hasProject ? Texts.t("ui.sucher.no_project")
         : !Finder.available ? Texts.t("ui.sucher.no_camera") : Finder.error !== "" ? Texts.t(Finder.error) : ""
+    // Where the picture lies in the stage; the whole of it without a preview (a test sets its own).
+    property rect pictureRect: preview.item?.contentRect ?? Qt.rect(0, 0, view.width, view.height)
     // What became of a still, for a moment.
     property string answer: ""
     property bool answerBad: false
@@ -215,17 +216,21 @@ ShellPage {
                 look: page.look
                 onSwitched: (key, value) => page.change(key, value)
             }
-            // Beside one another on its side, where the picture needs the height. Always two, so the
-            // picture stays still.
-            status: GridLayout {
-                columns: frame.lying ? 2 : 1
-                columnSpacing: KanteStyle.unit(16)
-                rowSpacing: KanteStyle.unit(2)
+            // On its side in the room beside the picture, which they must not cover; filled, as
+            // narrow. Upright always two lines, so the picture stays still.
+            status: Column {
+                id: words
+
+                readonly property real beside: picture.x - 2 * frame.gap
+                readonly property real room: !frame.lying ? width : beside > KanteStyle.unit(64) ? beside : KanteStyle.unit(160)
+
+                spacing: KanteStyle.unit(2)
 
                 Text {
                     objectName: "finderFocal"
-                    Layout.fillWidth: !frame.lying
-                    elide: Text.ElideRight
+                    width: words.room
+                    wrapMode: frame.lying ? Text.Wrap : Text.NoWrap
+                    elide: frame.lying ? Text.ElideNone : Text.ElideRight
                     // In tenths, as the still's line says it: "35,4 mm · Super 35".
                     text: Texts.t("ui.sucher.focal").replace("%1", Texts.number(Math.round(Finder.focal * 10) / 10))
                                                     .replace("%2", page.format.name)
@@ -238,9 +243,9 @@ ShellPage {
                     readonly property string reach: Texts.t(Finder.reach === Finder.TooWide ? "ui.sucher.too_wide" : "ui.sucher.too_long")
 
                     objectName: "finderSaid"
-                    Layout.fillWidth: true
-                    horizontalAlignment: frame.lying ? Text.AlignRight : Text.AlignLeft
-                    elide: Text.ElideRight
+                    width: words.room
+                    wrapMode: frame.lying ? Text.Wrap : Text.NoWrap
+                    elide: frame.lying ? Text.ElideNone : Text.ElideRight
                     text: page.answer !== "" ? page.answer : out ? "! " + reach : page.place !== "" ? page.placeName : Texts.t("ui.sucher.no_place")
                     color: page.answer !== "" ? KanteStyle.readable(page.answerBad ? KanteStyle.warningColor : KanteStyle.positiveTextColor, KanteStyle.stageColor)
                         : out ? KanteStyle.readable(KanteStyle.warningColor, KanteStyle.stageColor) : KanteStyle.stageTextColor
@@ -271,12 +276,10 @@ ShellPage {
                 Item {
                     id: picture
 
-                    readonly property rect at: preview.item?.contentRect ?? Qt.rect(0, 0, parent.width, parent.height)
-
-                    x: at.x
-                    y: at.y
-                    width: at.width
-                    height: at.height
+                    x: page.pictureRect.x
+                    y: page.pictureRect.y
+                    width: page.pictureRect.width
+                    height: page.pictureRect.height
 
                     // With a LUT the picture is drawn through it: the preview hides, its copy goes in.
                     ShaderEffectSource {
@@ -285,7 +288,7 @@ ShellPage {
                         anchors.fill: parent
                         visible: lut.active
                         sourceItem: lut.active ? preview.item : null
-                        sourceRect: picture.at
+                        sourceRect: page.pictureRect
                         live: true
                         hideSource: true
                     }

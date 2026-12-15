@@ -7,8 +7,8 @@ import Companion.Platform
 import "../shell"
 import "../shell/data.js" as Data
 
-// What the monitor kept, opened from its camera page: the greenscreen being set up (distance, grey
-// card, checks), the measurements and the pictures. Back goes to the camera.
+// What the monitor kept, opened from its camera page: the pictures and measurements, below them the
+// greenscreen being set up (distance, grey card, checks). Back goes to the camera.
 ShellPage {
     id: page
 
@@ -68,6 +68,64 @@ ShellPage {
             font: KanteStyle.defaultFont
         }
 
+        KanteSectionLabel {
+            Layout.fillWidth: true
+            text: Texts.t("ui.light.kept")
+            rule: true
+        }
+        Text {
+            visible: page.view.items.length === 0
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: Texts.t("ui.light.kept_none")
+            color: KanteStyle.mutedTextColor
+            font: KanteStyle.defaultFont
+        }
+        Repeater {
+            model: page.view.items
+
+            CutButton {
+                id: item
+
+                required property var modelData
+                readonly property bool wall: modelData.kind === "wall"
+                readonly property bool good: modelData.tier === "good"
+
+                objectName: "lightItem"
+                Layout.fillWidth: true
+                implicitHeight: KanteStyle.unit(56)
+                accessibleName: modelData.name + ", " + modelData.said + (item.wall ? " " + Texts.t("ui.light.even") : "")
+                onClicked: item.wall ? page.push("MeasurementPage", { measurementId: item.modelData.id })
+                                     : page.push("PicturePage", { pictureId: item.modelData.id })
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: KanteStyle.unit(14)
+                    anchors.rightMargin: KanteStyle.unit(14)
+                    spacing: KanteStyle.unit(8)
+
+                    Text {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        text: item.modelData.name
+                        color: KanteStyle.strongTextColor
+                        font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.1)
+                    }
+                    Text {
+                        text: item.modelData.time_text
+                        color: KanteStyle.mutedTextColor
+                        font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
+                    }
+                    Text {
+                        Layout.maximumWidth: item.width / 2
+                        elide: Text.ElideRight
+                        text: (!item.wall ? "" : item.good ? "✓ " : "! ") + item.modelData.said
+                        color: !item.wall ? KanteStyle.textColor : item.good ? KanteStyle.positiveTextColor : KanteStyle.warningColor
+                        font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
+                    }
+                }
+            }
+        }
         SectionCard {
             title: Texts.t("ui.light.setup")
 
@@ -208,65 +266,6 @@ ShellPage {
                 Layout.preferredHeight: KanteStyle.unit(48)
                 text: Texts.t("ui.light.next")
                 onClicked: nextAsk.open()
-            }
-        }
-
-        KanteSectionLabel {
-            Layout.fillWidth: true
-            text: Texts.t("ui.light.kept")
-            rule: true
-        }
-        Text {
-            visible: page.view.items.length === 0
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: Texts.t("ui.light.kept_none")
-            color: KanteStyle.mutedTextColor
-            font: KanteStyle.defaultFont
-        }
-        Repeater {
-            model: page.view.items
-
-            CutButton {
-                id: item
-
-                required property var modelData
-                readonly property bool wall: modelData.kind === "wall"
-                readonly property bool good: modelData.tier === "good"
-
-                objectName: "lightItem"
-                Layout.fillWidth: true
-                implicitHeight: KanteStyle.unit(56)
-                accessibleName: modelData.name + ", " + modelData.said + (item.wall ? " " + Texts.t("ui.light.even") : "")
-                onClicked: item.wall ? page.push("MeasurementPage", { measurementId: item.modelData.id })
-                                     : page.push("PicturePage", { pictureId: item.modelData.id })
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: KanteStyle.unit(14)
-                    anchors.rightMargin: KanteStyle.unit(14)
-                    spacing: KanteStyle.unit(8)
-
-                    Text {
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                        text: item.modelData.name
-                        color: KanteStyle.strongTextColor
-                        font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.1)
-                    }
-                    Text {
-                        text: item.modelData.time_text
-                        color: KanteStyle.mutedTextColor
-                        font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
-                    }
-                    Text {
-                        Layout.maximumWidth: item.width / 2
-                        elide: Text.ElideRight
-                        text: (!item.wall ? "" : item.good ? "✓ " : "! ") + item.modelData.said
-                        color: !item.wall ? KanteStyle.textColor : item.good ? KanteStyle.positiveTextColor : KanteStyle.warningColor
-                        font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
-                    }
-                }
             }
         }
     }
