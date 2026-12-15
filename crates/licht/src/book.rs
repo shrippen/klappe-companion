@@ -4,6 +4,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::chain::LutInput;
 use crate::frame::Screen;
 use crate::look::Look;
 use crate::wall::Wall;
@@ -39,6 +40,17 @@ pub enum LightError {
     NoName,
     #[error("the view setting {0} is not possible")]
     Look(&'static str),
+    #[error("no LUT {0}")]
+    NoLut(Uuid),
+}
+
+/// A look LUT the person loaded: its file is the media file `<id>.cube`, its strip `<id>.png`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LutEntry {
+    pub id: Uuid,
+    pub name: String,
+    pub input: LutInput,
+    pub size: usize,
 }
 
 /// The setup being lit: what was entered for it so far.
@@ -106,6 +118,9 @@ pub struct Book {
     /// measurements are never set aside for them.
     #[serde(default, deserialize_with = "look_or_default")]
     pub look: Look,
+    /// The look LUTs loaded, the oldest first.
+    #[serde(default)]
+    pub luts: Vec<LutEntry>,
 }
 
 impl Default for Book {
@@ -115,6 +130,7 @@ impl Default for Book {
             setup: Setup::default(),
             measurements: Vec::new(),
             look: Look::default(),
+            luts: Vec::new(),
         }
     }
 }
@@ -229,6 +245,50 @@ impl Book {
     }
 
     /// Takes a measurement out of the book.
+    /// Keeps the settings of the analysis views; a LUT they name must be loaded.
+    pub fn set_look(&mut self, look: Look) -> Result<(), LightError> {
+        look.check()?;
+        if let Some(id) = look.lut.filter(|id| !self.luts.iter().any(|l| l.id == *id)) {
+            return Err(LightError::NoLut(id));
+        }
+        self.look = look;
+
+        Ok(())
+    }
+
+    /// Adds a loaded LUT and shows it.
+    pub fn add_lut(&mut self, entry: LutEntry) {
+        self.look.lut = Some(entry.id);
+        self.look.lut_on = true;
+        self.luts.push(entry);
+    }
+
+    /// Says which space a LUT expects.
+    pub fn set_lut_input(&mut self, id: Uuid, input: LutInput) -> Result<(), LightError> {
+        let entry = self
+            .luts
+            .iter_mut()
+            .find(|l| l.id == id)
+            .ok_or(LightError::NoLut(id))?;
+        entry.input = input;
+
+        Ok(())
+    }
+
+    /// Removes a LUT; the views show none if it was theirs.
+    pub fn remove_lut(&mut self, id: Uuid) -> Result<LutEntry, LightError> {
+        let at = self
+            .luts
+            .iter()
+            .position(|l| l.id == id)
+            .ok_or(LightError::NoLut(id))?;
+        if self.look.lut == Some(id) {
+            self.look.lut = None;
+        }
+
+        Ok(self.luts.remove(at))
+    }
+
     pub fn remove(&mut self, id: Uuid) -> Result<Measurement, LightError> {
         let at = self.measurements.iter().position(|m| m.id == id);
 

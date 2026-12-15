@@ -40,6 +40,8 @@ TestCase {
             bottom_view: "wave", focus: null, false_template: "wall", wave_mode: "wall", scope_gain: false,
             scope_bright: false, scope_skin: true, scope_targets: true, mono: "luma" }
         Light.bandsValue = []
+        Light.lutsValue = []
+        Light.chainValue = null
         FixedCamera.traces = ({})
         Light.looks = 0
         win = null
@@ -454,5 +456,44 @@ TestCase {
         compare(visibleNamed("legend").length, 0)
         tryVerify(() => visibleNamed("vectorscope").length === 1, 2000)
         compare(visibleNamed("vectorscope")[0].title, "")
+    }
+    // The look LUTs: loaded on Licht's first page, switched on the picture view.
+    function test_a_lut_is_chosen_and_switched() {
+        Light.lutsValue = [{ id: "a", name: "Show", input: "logc3" }, { id: "b", name: "Day", input: "acescct" }]
+        Light.lookValue = Object.assign(Light.lookValue, { lut: "a", lut_on: true })
+        openHome()
+        const home = win.pageStack.currentItem
+        home.read()
+        tryVerify(() => findChild(home, "lutInput_acescct"), 2000)
+        findChild(home, "lutInput_acescct").clicked()
+        compare(Light.calls.join(), "setLutInput:a:acescct")
+
+        Light.lookValue = Object.assign(Light.lookValue, { top_view: "picture" })
+        cleanup()
+        measuring()
+        find("lutSwitch").clicked()
+        compare(Light.lookValue.lut_on, false)
+    }
+
+    function test_no_lut_no_switch() {
+        Light.lookValue = Object.assign(Light.lookValue, { top_view: "picture" })
+        measuring()
+        verify(find("frameSwitch"))
+        verify(!find("lutSwitch"))
+    }
+    // The chart's photo is shared and the form opens with the phone's model.
+    function test_a_chart_is_sent() {
+        Light.lookValue = Object.assign(Light.lookValue, { top_view: "picture" })
+        measuring()
+        const page = win.pageStack.currentItem
+        let opened = ""
+        page.openLink = url => { opened = url }
+        Platform.shared = []
+        find("viewMenu").clicked()
+        tryVerify(() => findChild(win.Overlay.overlay, "sendChart"), 2000)
+        findChild(win.Overlay.overlay, "sendChart").clicked()
+        compare(Platform.shared.join(), "wall-1.jpg")
+        verify(opened.startsWith(page.chartForm), opened)
+        verify(opened.endsWith("&model=Test%20Phone"), opened)
     }
 }

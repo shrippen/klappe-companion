@@ -30,6 +30,10 @@ ShellPage {
 
     // The whole window, also where pages stand side by side (`Main.qml`).
     readonly property bool alone: true
+    // The issue form for a colour chart (`.github/ISSUE_TEMPLATE/farbtafel.yml`).
+    // How a link opens: the browser (a test puts its own).
+    property var openLink: url => Qt.openUrlExternally(url)
+    readonly property string chartForm: "https://github.com/shrippen/klappe-companion/issues/new?template=farbtafel.yml"
     readonly property int keptMs: 2000
     // So often a failed check of the camera is repeated before it is told.
     readonly property int triesMax: 2
@@ -53,6 +57,8 @@ ShellPage {
     property var look: Data.parse(Light.look()) ?? ({})
     // The bands of the chosen maker's scale (`Light.bands`), [] for the wall's own.
     property var bands: Data.parse(Light.bands()) ?? []
+    // The picture view's colour chain (`Light.chain`), null while no LUT is shown.
+    property var chain: Data.parse(Light.chain()) ?? null
     // The views on the screen: the camera draws traces only for these.
     readonly property var shown: {
         if (!page.lying) {
@@ -118,6 +124,7 @@ ShellPage {
         if (Light.setLook(JSON.stringify(next))) {
             page.look = next
             page.bands = Data.parse(Light.bands()) ?? []
+            page.chain = Data.parse(Light.chain()) ?? null
         }
     }
 
@@ -164,6 +171,19 @@ ShellPage {
         if (Light.keep(FixedCamera.takePicture()) !== "") {
             page.tell("✓ " + Texts.t("ui.light.kept_now"), false)
         }
+    }
+
+    // The chart's photo goes to the share sheet (no location in it), then the form opens in the
+    // browser with the phone's model; the person attaches the photo there.
+    function sendChart() {
+        const picture = FixedCamera.takePicture()
+        if (picture === "") {
+            return
+        }
+        Platform.share(picture, "image/jpeg")
+        const model = Platform.deviceModel()
+        page.openLink(page.chartForm + "&title=" + encodeURIComponent("Farbtafel: " + model)
+            + "&model=" + encodeURIComponent(model))
     }
 
     function restart() {
@@ -293,6 +313,7 @@ ShellPage {
         turn: page.turn
         carding: page.carding
         bands: page.bands
+        chain: page.chain
         traces: FixedCamera.traceNumber
         name: Texts.t(Views.named(viewId).key)
     }
@@ -573,6 +594,7 @@ ShellPage {
                 page.change("frame_on", true)
                 close()
             }
+            onChart: page.sendChart()
         }
     }
 }

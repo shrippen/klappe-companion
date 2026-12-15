@@ -54,6 +54,29 @@ impl Light {
         self.alter(|s| Ok(s.remove_light(uuid(id)?)?))
     }
 
+    pub(super) fn add_lut(self: Pin<&mut Self>, file: &QString, name: &QString) -> QString {
+        self.make(|s| Ok(s.light_add_lut(&file.to_string(), &name.to_string())?))
+    }
+
+    pub(super) fn luts(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.light_luts()))
+    }
+
+    pub(super) fn set_lut_input(self: Pin<&mut Self>, id: &QString, input: &QString) -> bool {
+        self.alter(|s| {
+            let input = serde_json::from_value(serde_json::Value::String(input.to_string()))?;
+            Ok(s.set_light_lut_input(uuid(id)?, input)?)
+        })
+    }
+
+    pub(super) fn remove_lut(self: Pin<&mut Self>, id: &QString) -> bool {
+        self.alter(|s| Ok(s.remove_light_lut(uuid(id)?)?))
+    }
+
+    pub(super) fn chain(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.light_chain()?))
+    }
+
     pub(super) fn look(self: Pin<&mut Self>) -> QString {
         self.show(Call::View, |s| Ok(s.light_look()))
     }

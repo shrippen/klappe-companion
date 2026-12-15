@@ -1,6 +1,7 @@
 //! The settings of the analysis views, kept per phone.
 
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 use crate::book::LightError;
 use crate::templates::Template;
@@ -61,6 +62,9 @@ pub struct Look {
     pub scope_skin: bool,
     pub scope_targets: bool,
     pub mono: Mono,
+    /// The look LUT on the picture (`Book::luts`), and whether it is shown.
+    pub lut: Option<Uuid>,
+    pub lut_on: bool,
     /// The views of the two areas of the upright phone.
     pub top_view: View,
     pub bottom_view: View,
@@ -82,6 +86,8 @@ impl Default for Look {
             scope_skin: true,
             scope_targets: true,
             mono: Mono::Luma,
+            lut: None,
+            lut_on: false,
             top_view: View::FalseColor,
             bottom_view: View::Wave,
             focus: None,

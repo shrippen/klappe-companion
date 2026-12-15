@@ -73,6 +73,7 @@ KanteListView 1.0 KanteListView.qml
 KanteLiveLine 1.0 KanteLiveLine.qml
 KanteLiveText 1.0 KanteLiveText.qml
 KanteLoader 1.0 KanteLoader.qml
+KanteLutLayer 1.0 KanteLutLayer.qml
 KanteMenuItem 1.0 KanteMenuItem.qml
 KanteMenuSection 1.0 KanteMenuSection.qml
 KanteMessage 1.0 KanteMessage.qml

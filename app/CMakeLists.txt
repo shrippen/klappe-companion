@@ -115,6 +115,7 @@ qt_add_qml_module(companion
         qml/licht/AnalysisView.qml
         qml/licht/ChoiceMenu.qml
         qml/licht/FrameMenu.qml
+        qml/licht/LutSection.qml
         qml/licht/HomePage.qml
         qml/licht/MeasurementPage.qml
         qml/licht/MeasurePage.qml

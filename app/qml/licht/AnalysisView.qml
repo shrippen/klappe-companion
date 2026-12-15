@@ -32,6 +32,8 @@ Rectangle {
     property real inset: 0
     // The bands of the chosen maker's scale (`Light.bands`), [] for the wall's own.
     property var bands: []
+    // The colour chain of the picture view (`Light.chain`): to the LUT's space, then the LUT.
+    property var chain: null
     // Counts the traces the camera drew (`FixedCamera.traceNumber`): a new number, a new picture.
     property int traces: 0
 
@@ -95,6 +97,20 @@ Rectangle {
                     objectName: "pixelColor"
                     source: live
                     bands: one.bands.map(b => ({ from: b.from, to: b.to, color: KanteStyle.exposureColor(b.color) }))
+                }
+            }
+            Loader {
+                anchors.fill: parent
+                active: one.viewId === "picture" && one.chain !== null && one.video !== null
+
+                sourceComponent: KanteLutLayer {
+                    objectName: "lutLayer"
+                    source: live
+                    decode: "srgb"
+                    matrix: one.chain.matrix
+                    encode: one.chain.encode
+                    lutSource: "file://" + one.chain.strip
+                    lutSize: one.chain.size
                 }
             }
             Loader {

@@ -13,6 +13,8 @@ KantePopover {
 
     // A frame was chosen, width to height.
     signal chosen(real ratio)
+    // "Farbtafel einsenden": the page shares the picture and opens the form.
+    signal chart()
 
     title: Texts.t("ui.light.frame.title")
 
@@ -89,6 +91,17 @@ KantePopover {
                 text: "✓"
                 Accessible.name: Texts.t("ui.light.frame.take")
                 onClicked: menu.take()
+            }
+        }
+        // A chart photo teaches the app this phone's colours (owner, 14.12.2026).
+        KanteButton {
+            objectName: "sendChart"
+            Layout.fillWidth: true
+            Layout.preferredHeight: KanteStyle.unit(48)
+            text: Texts.t("ui.light.chart_send")
+            onClicked: {
+                menu.close()
+                menu.chart()
             }
         }
     }

@@ -95,4 +95,11 @@ QtObject {
         delete platform.secrets[key]
         platform.secretDeleted(key, Platform.SecretStatus.Ok)
     }
+    // The files given to the share sheet.
+    property var shared: []
+    function share(path, mime) {
+        platform.shared = platform.shared.concat([path])
+        return true
+    }
+    function deviceModel() { return "Test Phone" }
 }

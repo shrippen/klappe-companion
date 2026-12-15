@@ -460,3 +460,51 @@ fn the_look_is_saved_and_a_wrong_one_refused() {
     let session = open_bare(dir.path(), NOW);
     assert_eq!(session.light_look(), look, "read after reopening");
 }
+
+const CUBE: &str =
+    "TITLE \"Show\"\nLUT_3D_SIZE 2\n0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1\n";
+
+#[test]
+fn a_lut_is_loaded_shown_and_removed() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let file = session
+        .store()
+        .put_outbox_new("import.cube", CUBE.as_bytes())
+        .unwrap();
+    let file = file.file_name().unwrap().to_string_lossy().into_owned();
+
+    let id = session.light_add_lut(&file, "show.cube").unwrap();
+    assert_eq!(session.light_luts()[0].name, "Show");
+    let chain = session.light_chain().unwrap().expect("a new LUT is shown");
+    assert_eq!((chain.size, chain.encode), (2, "logc3"));
+    let strip = std::fs::read(&chain.strip).unwrap();
+    assert!(strip.starts_with(b"P6\n4 2\n255\n"));
+
+    session
+        .set_light_lut_input(id, companion_licht::LutInput::AcesCct)
+        .unwrap();
+    assert_eq!(session.light_chain().unwrap().unwrap().encode, "acescct");
+
+    session.remove_light_lut(id).unwrap();
+    assert!(session.light_chain().unwrap().is_none());
+    assert!(
+        !std::path::Path::new(&chain.strip).exists(),
+        "its files are gone"
+    );
+}
+
+#[test]
+fn a_wrong_cube_is_refused_and_named() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let file = session
+        .store()
+        .put_outbox_new("import.cube", b"LUT_3D_SIZE 2\n0 0 0\n")
+        .unwrap();
+    let file = file.file_name().unwrap().to_string_lossy().into_owned();
+
+    let refused = session.light_add_lut(&file, "x.cube").unwrap_err();
+    assert_eq!(refused.key(), "ui.error.light_lut");
+    assert!(session.light_luts().is_empty());
+}

@@ -1,6 +1,6 @@
 //! The one error type of the crate.
 
-use companion_licht::{CardFault, LightError};
+use companion_licht::{CardFault, LightError, LutError};
 use companion_store::StoreError;
 use klappe_datenblatt::VfxError;
 use klappe_remote::RemoteError;
@@ -46,6 +46,8 @@ pub enum ServiceError {
     Light(#[from] LightError),
     #[error("grey card: {0}")]
     Card(#[from] CardFault),
+    #[error("LUT: {0}")]
+    Lut(#[from] LutError),
     #[error("no light was measured yet")]
     NoLight,
     /// The camera failed its check: no card is taken with it.
@@ -122,6 +124,8 @@ impl ServiceError {
             ServiceError::Light(LightError::NoMeasurement(_)) => Some("ui.error.gone"),
             ServiceError::Light(LightError::Distance(_)) => Some("ui.error.light_distance"),
             ServiceError::Light(LightError::Look(_)) => Some("ui.error.light_look"),
+            ServiceError::Light(LightError::NoLut(_)) => Some("ui.error.gone"),
+            ServiceError::Lut(_) => Some("ui.error.light_lut"),
             _ => None,
         }
     }

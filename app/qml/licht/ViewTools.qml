@@ -21,8 +21,11 @@ Grid {
         const look = tools.look
         const flip = (name, key, text, on) => ({ name: name, key: key, text: text, on: on, next: !on })
         switch (tools.viewId) {
-        case "picture":
-            return [flip("frameSwitch", "frame_on", "ui.light.tool.frame", look.frame_on ?? true)]
+        case "picture": {
+            const frame = flip("frameSwitch", "frame_on", "ui.light.tool.frame", look.frame_on ?? true)
+            // The LUT only once one is chosen (Licht's first page).
+            return (look.lut ?? null) === null ? [frame] : [frame, flip("lutSwitch", "lut_on", "ui.light.tool.lut", look.lut_on ?? false)]
+        }
         case "false_color":
             return [flip("legendSwitch", "legend", "ui.light.tool.legend", look.legend ?? true)]
         case "wave": {
