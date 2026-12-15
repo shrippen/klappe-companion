@@ -169,8 +169,8 @@ impl Session {
     }
 
     fn band_view(&self, band: &Band) -> BandView {
-        // To a tenth of a percent, as the makers name theirs.
-        let percent = |share: f64| self.number_text((share * 1000.0).round() / 10.0);
+        // As typed: the page sends back what it was given. Rounded only to lose the binary tail.
+        let percent = |share: f64| self.number_text((share * 1e8).round() / 1e6);
 
         BandView {
             from: percent(band.from),
