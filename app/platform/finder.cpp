@@ -13,6 +13,8 @@ namespace {
 
 constexpr auto kKeyDenied = "ui.error.camera_denied";
 constexpr auto kKeyNone = "ui.error.camera_failed";
+// Pictures a camera's automatic exposure needs to settle.
+constexpr int kMetered = 30;
 // Super 35 until the page sets the project's format (FORMAT.md, `unterwegs/sucher/`).
 constexpr LensChoice::Format kSuper35{24.89, 18.66};
 
@@ -61,6 +63,11 @@ double Finder::share() const
 int Finder::reach() const
 {
     return m_reach;
+}
+
+double Finder::exposureReach() const
+{
+    return m_running && m_device ? m_device->exposureReach() : 0;
 }
 
 bool Finder::ready() const
@@ -136,6 +143,23 @@ void Finder::setScale(double scale)
     }
     m_scale = scale;
     aim();
+}
+
+void Finder::setExposure(double stops, Meter meter)
+{
+    m_stops = stops;
+    m_meter = meter;
+    expose();
+}
+
+// A camera just opened must find its exposure before it may stand still.
+void Finder::expose()
+{
+    if (!m_running || !m_device) {
+        return;
+    }
+    const bool held = m_meter == Held && m_pictures >= kMetered;
+    m_device->expose(m_stops, held ? FinderDevice::Meter::Held : FinderDevice::Meter::Automatic);
 }
 
 void Finder::setFocal(double mm)
@@ -246,6 +270,8 @@ void Finder::aim()
             return;
         }
         m_open = choice.id;
+        m_pictures = 0;
+        expose();
     }
     m_device->zoom(choice.zoom);
 
@@ -261,6 +287,9 @@ void Finder::aim()
 // The picture turned as the screen stands, so it is upright however the phone is held.
 void Finder::show(QVideoFrame frame)
 {
+    if (m_pictures < kMetered && ++m_pictures == kMetered) {
+        expose();
+    }
     if (!m_ready) {
         m_ready = true;
         Q_EMIT readyChanged();

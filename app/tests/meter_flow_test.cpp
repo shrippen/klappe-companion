@@ -1,6 +1,7 @@
 // How the light meter finds its exposure (platform/meter_flow.h), against a sensor made of numbers.
 // Built and run with the desktop app (CMakeLists.txt): a failure fails the build.
 #include "meter_flow.h"
+#include "sensor_light.h"
 
 #include <algorithm>
 #include <cmath>
@@ -116,6 +117,41 @@ void nearlyWhiteIsClipped()
         s.picture();
     }
     check(near(s.light, 100), "245 counts as clipped");
+}
+
+// Moved by hand, in stops from what it found; the check is not (owner, 15.12.2026).
+void thePersonMovesTheExposure()
+{
+    Scene s;        // finds 800
+    s.begin();
+    s.next(60);
+    s.flow.shift(1);
+    check(near(s.light, 1600), "a stop more");
+    const auto act = s.next(10);
+    check(act.kind == Kind::Frame && near(act.full.light, 1600), "measured with its own light");
+    s.flow.shift(-1.0 / 3);
+    check(near(s.light, 800 * std::exp2(-1.0 / 3)), "from what it found, not from the last");
+
+    s.begin();
+    const auto again = s.next(60);
+    check(near(again.full.light, 800) && near(again.half.light, 400), "found and checked without it");
+    check(near(s.light, 800 * std::exp2(-1.0 / 3)), "then moved again");
+    s.flow.shift(0);
+    check(near(s.light, 800), "and back");
+}
+
+// The time follows the mains' light, the gain does the rest; there and back it is the same.
+void lightIsSplitIntoTimeAndGain()
+{
+    const SensorLight sensor{13600, 1000000000, 55, 7111};
+    const auto dark = sensor.split(40 * 200);
+    check(dark.ns == 40000000 && dark.iso == 200, "40 ms while the gain allows it");
+    const auto lit = sensor.split(1000);
+    check(lit.ns == 10000000 && lit.iso == 100, "10 ms");
+    const auto sun = sensor.split(55);
+    check(sun.ns == 1000000 && sun.iso == 55, "shorter only at the least gain");
+    check(near(sensor.split(1e9).light(), 40.0 * 7111), "no more than the sensor can");
+    check(near(sensor.split(8000 * std::exp2(-2) * std::exp2(2)).light(), dark.light()), "down and up again");
 }
 
 // One blown channel is enough: a green wall clips in green while its brightness looks fine.
@@ -276,6 +312,8 @@ void stoppedItStaysQuiet()
 
 int main()
 {
+    lightIsSplitIntoTimeAndGain();
+    thePersonMovesTheExposure();
     aDarkPictureGetsMoreLight();
     aClippedPictureGetsLessLight();
     nearEnoughStays();

@@ -5,6 +5,7 @@ import Companion.Bridge
 import Companion.Platform
 import "../shell"
 import "../shell/data.js" as Data
+import "../shell/exposure.js" as Exposure
 import "stops.js" as Stops
 import "views.js" as Views
 
@@ -55,6 +56,11 @@ ShellPage {
     readonly property bool greenscreen: page.look.greenscreen ?? false
     // A picture is being made; no second one meanwhile.
     property bool busy: false
+    // The exposure by hand, in thirds of a stop from what the camera found, and whether the wheel
+    // sets it now. Not for a greenscreen: there the measuring needs the exposure it found.
+    property int thirds: 0
+    property bool exposing: false
+    readonly property var thirdsOffered: Exposure.thirds(Exposure.MOST / 3)
     // The view shown: the one used last.
     readonly property string viewId: Views.named(page.look.view) ? page.look.view : Views.ALL[0].id
     readonly property var traces: {
@@ -125,6 +131,7 @@ ShellPage {
             page.change("greenscreen", page.wish === "greenscreen")
             page.wish = ""
         }
+        page.expose("thirds", page.thirds)
         Platform.setTurning(Platform.Turning.Free)
         if (preview.item) {
             FixedCamera.videoSink = preview.item.videoSink
@@ -136,6 +143,7 @@ ShellPage {
     function letGo() {
         if (page.holding) {
             page.holding = false
+            page.exposing = false
             FixedCamera.close()
             Platform.setTurning(Platform.Turning.Upright)
         }
@@ -162,11 +170,18 @@ ShellPage {
         }
     }
 
+    function expose(key, value) {
+        page[key] = value
+        FixedCamera.setExposure(page.greenscreen ? 0 : page.thirds / 3)
+    }
+
     function turnGreen(on) {
+        page.exposing = false
         page.carding = false
         page.answer = ""
         page.view = null
         page.change("greenscreen", on)
+        page.expose("thirds", page.thirds)
         page.measure()
     }
 
@@ -335,15 +350,16 @@ ShellPage {
 
             objectName: "cameraFrame"
             anchors.fill: parent
-            names: Views.ALL.map(v => Texts.t(v.short))
-            spoken: Views.ALL.map(v => Texts.t(v.key))
-            currentIndex: Views.ALL.findIndex(v => v.id === page.viewId)
+            names: page.exposing ? page.thirdsOffered.map(Exposure.text) : Views.ALL.map(v => Texts.t(v.short))
+            spoken: page.exposing ? page.thirdsOffered.map(t => Data.fill(Texts.t("ui.camera.exposure_stops"), [Exposure.text(t)]))
+                : Views.ALL.map(v => Texts.t(v.key))
+            currentIndex: page.exposing ? page.thirdsOffered.indexOf(page.thirds) : Views.ALL.findIndex(v => v.id === page.viewId)
             filled: page.look.fill ?? false
             shutterText: page.carding ? Texts.t("ui.light.card_take") : Texts.t("ui.light.keep")
             busy: page.busy
             shutterEnabled: FixedCamera.locked && !page.busy && (page.carding ? page.frame !== "" : !page.greenscreen || page.view !== null)
             shutterTone: page.carding ? KanteStyle.accentColor : !page.greenscreen ? KanteStyle.stageTextColor : KanteStyle.readable(KanteStyle.positiveTextColor, KanteStyle.stageColor)
-            onTurned: index => page.change("view", Views.ALL[index].id)
+            onTurned: index => page.exposing ? page.expose("thirds", page.thirdsOffered[index]) : page.change("view", Views.ALL[index].id)
             onFillAsked: filled => page.change("fill", filled)
             onSettings: sheet.open()
             onLeaveAsked: page.close()
@@ -353,12 +369,13 @@ ShellPage {
             tools: ViewTools {
                 upright: frame.lying
                 room: frame.toolsRoom
-                viewId: page.viewId
+                // The view's own make room while the exposure is set.
+                viewId: page.exposing ? "" : page.viewId
                 look: page.look
-                // The grey card is the greenscreen's, whatever the view.
-                ahead: !page.greenscreen ? [] : [{ name: "cardButton", key: "card", text: "ui.light.short.card",
+                // The grey card is the greenscreen's, whatever the view; the exposure the monitor's.
+                ahead: !page.greenscreen ? Exposure.switches({ thirds: page.thirds, exposing: page.exposing, held: null }, key => Texts.t(key)) : [{ name: "cardButton", key: "card", text: "ui.light.short.card",
                     spoken: page.carding ? "ui.cancel" : "ui.light.card", on: page.carding, next: !page.carding }]
-                onSwitched: (key, value) => key === "card" ? page.card() : page.change(key, value)
+                onSwitched: (key, value) => key === "card" ? page.card() : ["exposing", "thirds"].includes(key) ? page.expose(key, value) : page.change(key, value)
             }
             // The slot takes the line's room at rest, not its height: opened, it lies over the rest.
             status: Item {

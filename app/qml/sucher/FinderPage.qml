@@ -6,6 +6,7 @@ import Companion.Platform
 import "../shell"
 import "../licht"
 import "../shell/data.js" as Data
+import "../shell/exposure.js" as Exposure
 import "lenses.js" as Lenses
 
 // The Sucher (E-30), the module's first page: the back camera's picture as a lens of a focal length
@@ -39,6 +40,12 @@ ShellPage {
     // The phone's lens is being matched with a film camera's.
     property bool tuning: false
     property real scale: 1
+    // The exposure by hand: thirds of a stop from the camera's own choice, whether that stands
+    // still, and whether the wheel sets it now. They hold until the app is closed.
+    property int thirds: 0
+    property bool held: false
+    property bool exposing: false
+    readonly property var thirdsOffered: Exposure.thirds(Finder.exposureReach)
     readonly property real tuneStep: 0.005
     readonly property int keptMs: 2000
     property bool hasProject: false
@@ -90,6 +97,10 @@ ShellPage {
             Finder.setFocal(mm)
         }
     }
+    function expose(key, value) {
+        page[key] = value
+        Finder.setExposure(page.thirds / 3, page.held ? Finder.Held : Finder.Automatic)
+    }
     function tune(scale) {
         page.scale = Math.max(0.6, Math.min(1.6, scale))
         Finder.setScale(page.scale)
@@ -132,6 +143,7 @@ ShellPage {
         if (!page.opened) {
             closing.start()
             page.tuning = false
+            page.exposing = false
             page.place = ""
             page.placeName = ""
             Platform.setTurning(Platform.Turning.Upright)
@@ -262,16 +274,17 @@ ShellPage {
 
             objectName: "cameraFrame"
             anchors.fill: parent
-            names: page.lenses.set.map(mm => Texts.number(mm))
-            spoken: page.lenses.set.map(mm => Texts.number(mm) + " mm")
-            currentIndex: page.step
-            zoom: page.zooms ? { from: page.lenses.zoom_min, to: page.lenses.zoom_max, marks: Lenses.marks(page.lenses.zoom_min, page.lenses.zoom_max) } : null
+            names: page.exposing ? page.thirdsOffered.map(Exposure.text) : page.lenses.set.map(mm => Texts.number(mm))
+            spoken: page.exposing ? page.thirdsOffered.map(t => Data.fill(Texts.t("ui.camera.exposure_stops"), [Exposure.text(t)]))
+                : page.lenses.set.map(mm => Texts.number(mm) + " mm")
+            currentIndex: page.exposing ? Math.max(0, page.thirdsOffered.indexOf(page.thirds)) : page.step
+            zoom: page.zooms && !page.exposing ? { from: page.lenses.zoom_min, to: page.lenses.zoom_max, marks: Lenses.marks(page.lenses.zoom_min, page.lenses.zoom_max) } : null
             zoomValue: Finder.wanted
             filled: page.look.fill ?? false
             shutterText: Texts.t("ui.sucher.keep")
             busy: page.busy
             shutterEnabled: Finder.ready && !page.busy && !page.tuning && page.hasProject
-            onTurned: index => page.turn(page.lenses.set[index])
+            onTurned: index => page.exposing ? page.expose("thirds", page.thirdsOffered[index]) : page.turn(page.lenses.set[index])
             onZoomed: mm => page.turn(mm)
             onFillAsked: filled => page.change("fill", filled)
             onSettings: sheet.open()
@@ -454,9 +467,11 @@ ShellPage {
         ViewTools {
             upright: frame.lying
             room: frame.toolsRoom
-            viewId: "picture"
+            // The frame and the LUT make room while the exposure is set.
+            viewId: page.exposing ? "" : "picture"
             look: page.look
-            onSwitched: (key, value) => page.change(key, value)
+            ahead: Finder.exposureReach > 0 ? Exposure.switches(page, key => Texts.t(key)) : []
+            onSwitched: (key, value) => ["exposing", "thirds", "held"].includes(key) ? page.expose(key, value) : page.change(key, value)
         }
     }
     Component {

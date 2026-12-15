@@ -47,7 +47,7 @@ qt_add_qml_module(companion_platform
     SOURCES platform/platform.h platform/platform.cpp platform/capture.h platform/capture.cpp platform/camera_turn.h
         platform/camera_hold.h platform/camera_picture.h platform/camera_picture.cpp
         platform/fixed_camera.h platform/fixed_camera.cpp platform/camera_device.h platform/camera_device.cpp
-        platform/meter_flow.h platform/meter_flow.cpp platform/traces.h platform/traces.cpp
+        platform/meter_flow.h platform/meter_flow.cpp platform/sensor_light.h platform/traces.h platform/traces.cpp
         platform/trace_provider.h platform/trace_provider.cpp platform/trace_worker.h platform/paths.h platform/permission.h
         platform/finder.h platform/finder.cpp platform/finder_device.h platform/lens_choice.h platform/lens_choice.cpp
         platform/picture_turn.h)
@@ -111,6 +111,7 @@ qt_add_qml_module(companion
         qml/shell/ContentsLines.qml
         qml/shell/CutButton.qml
         qml/shell/data.js
+        qml/shell/exposure.js
         qml/shell/FolderPage.qml
         qml/shell/KlappeSync.qml
         qml/shell/NextcloudLogin.qml

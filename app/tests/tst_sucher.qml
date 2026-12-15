@@ -328,6 +328,36 @@ TestCase {
         compare(find("missingView").parent, find("finderPreview").parent.parent, "in the still too")
     }
 
+    // Owner, 15.12.2026: the exposure can be set by hand, on the same wheel.
+    function test_the_exposure_is_set_on_the_wheel() {
+        openFinder()
+        Finder.ready = true
+        const focal = Finder.focal
+        verify(find("frameSwitch"))
+        find("exposureSwitch").clicked()
+        compare(find("frameSwitch"), null, "it makes room")
+        const wheel = find("wheel")
+        compare(wheel.names.length, 19)
+        compare([wheel.names[0], wheel.names[8], wheel.names[9], wheel.names[13]], ["−3", "−⅓", "±0", "+1⅓"])
+        compare(wheel.currentIndex, 9)
+        wheel.turnTo(13)
+        fuzzyCompare(Finder.exposure.stops, 4 / 3, 0.001)
+        compare(Finder.exposure.meter, Finder.Automatic)
+        compare(Finder.focal, focal, "the lens stays")
+        find("exposureHold").clicked()
+        compare(Finder.exposure.meter, Finder.Held)
+
+        find("exposureSwitch").clicked()
+        compare(wheel.names[0], "18")
+        compare(wheel.currentIndex, 2)
+        verify(find("exposureSwitch").text.endsWith("+1⅓"), "still said: " + find("exposureSwitch").text)
+        find("exposureSwitch").clicked()
+        find("exposureZero").clicked()
+        find("exposureHold").clicked()
+        compare(Finder.exposure, { stops: 0, meter: Finder.Automatic })
+        find("exposureSwitch").clicked()
+    }
+
     // Owner, 15.12.2026: the phone's lens is matched by hand with a film camera's.
     function test_the_phones_lens_is_matched() {
         openFinder()

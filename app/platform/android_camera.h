@@ -1,5 +1,7 @@
 #pragma once
 
+#include "sensor_light.h"
+
 #include <QSize>
 #include <QVideoFrame>
 #include <camera/NdkCameraMetadata.h>
@@ -14,6 +16,9 @@ bool entry(const ACameraMetadata *facts, uint32_t tag, ACameraMetadata_const_ent
 
 // The 4:3 sizes in which the camera gives YUV pictures.
 std::vector<QSize> sizes(const ACameraMetadata *facts);
+
+// What the sensor can, for an exposure of ours; false for a camera that takes none.
+bool sensorLight(const ACameraMetadata *facts, SensorLight *sensor);
 
 // The picture as Qt shows it: Y, then Cb and Cr as the camera lays them out. Two lie in turn in one
 // plane on most phones (NV21 or NV12), copied row by row; else each is gathered. Invalid if it

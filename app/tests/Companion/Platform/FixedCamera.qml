@@ -26,6 +26,8 @@ QtObject {
         camera.calls = camera.calls.concat(["relock"])
         camera.locked = false
     }
+    property real exposure: 0
+    function setExposure(stops) { camera.exposure = stops }
     function setTraces(wanted) { camera.traces = wanted }
     function takePicture() { return "wall-1.jpg" }
 }

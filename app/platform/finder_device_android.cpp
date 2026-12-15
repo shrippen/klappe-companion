@@ -4,10 +4,12 @@
 
 #include <QSize>
 #include <algorithm>
+#include <atomic>
 #include <camera/NdkCameraCaptureSession.h>
 #include <camera/NdkCameraDevice.h>
 #include <camera/NdkCameraManager.h>
 #include <camera/NdkCameraMetadata.h>
+#include <cmath>
 #include <media/NdkImageReader.h>
 #include <mutex>
 
@@ -139,6 +141,24 @@ public:
         repeat();
     }
 
+    void expose(double stops, Meter meter) override
+    {
+        if (!m_request || m_exposureStep <= 0) {
+            return;
+        }
+        if (meter == Meter::Held && m_byHand && (m_held > 0 || hold())) {
+            fix(m_held * std::exp2(stops));
+        } else {
+            moveAutomatic(stops, meter);
+        }
+        repeat();
+    }
+
+    double exposureReach() const override
+    {
+        return m_exposureStep * m_exposureSteps;
+    }
+
     void close() override
     {
         if (m_session) {
@@ -160,6 +180,56 @@ public:
     }
 
 private:
+    // The camera goes on choosing, so many stops off. One that takes no exposure of ours is locked
+    // to stand still: the stops may then not move it back (Pixel 4, 15.12.2026).
+    void moveAutomatic(double stops, Meter meter)
+    {
+        m_held = 0;
+        m_stops = stops;
+        const int32_t steps = std::clamp(int32_t(std::lround(stops / m_exposureStep)), -m_exposureSteps, m_exposureSteps);
+        const uint8_t on = ACAMERA_CONTROL_AE_MODE_ON;
+        const uint8_t lock = meter == Meter::Held ? ACAMERA_CONTROL_AE_LOCK_ON : ACAMERA_CONTROL_AE_LOCK_OFF;
+        ACaptureRequest_setEntry_u8(m_request, ACAMERA_CONTROL_AE_MODE, 1, &on);
+        ACaptureRequest_setEntry_i32(m_request, ACAMERA_CONTROL_AE_EXPOSURE_COMPENSATION, 1, &steps);
+        ACaptureRequest_setEntry_u8(m_request, ACAMERA_CONTROL_AE_LOCK, 1, &lock);
+    }
+
+    // Takes over what the camera chose last, without the stops it was moved; false before a picture.
+    bool hold()
+    {
+        m_held = m_light / std::exp2(m_stops);
+        return m_held > 0;
+    }
+
+    void fix(double light)
+    {
+        const SensorLight::Split split = m_sensor.split(light);
+        const uint8_t off = ACAMERA_CONTROL_AE_MODE_OFF;
+        const int32_t boost = m_boost;
+        ACaptureRequest_setEntry_u8(m_request, ACAMERA_CONTROL_AE_MODE, 1, &off);
+        ACaptureRequest_setEntry_i64(m_request, ACAMERA_SENSOR_EXPOSURE_TIME, 1, &split.ns);
+        ACaptureRequest_setEntry_i32(m_request, ACAMERA_SENSOR_SENSITIVITY, 1, &split.iso);
+        // The camera brightens the picture after the sensor too, which time and gain do not tell.
+        if (boost > 0) {
+            ACaptureRequest_setEntry_i32(m_request, ACAMERA_CONTROL_POST_RAW_SENSITIVITY_BOOST, 1, &boost);
+        }
+    }
+
+    // What the automatic exposure did for a picture, for hold().
+    void onResult(const ACameraMetadata *result)
+    {
+        ACameraMetadata_const_entry mode{};
+        ACameraMetadata_const_entry ns{};
+        ACameraMetadata_const_entry iso{};
+        ACameraMetadata_const_entry boost{};
+        if (!entry(result, ACAMERA_CONTROL_AE_MODE, &mode) || mode.data.u8[0] == ACAMERA_CONTROL_AE_MODE_OFF
+            || !entry(result, ACAMERA_SENSOR_EXPOSURE_TIME, &ns) || !entry(result, ACAMERA_SENSOR_SENSITIVITY, &iso)) {
+            return;
+        }
+        m_light = ns.data.i64[0] / 1e6 * iso.data.i32[0];
+        m_boost = entry(result, ACAMERA_CONTROL_POST_RAW_SENSITIVITY_BOOST, &boost) ? boost.data.i32[0] : 0;
+    }
+
     static bool describe(const char *id, const ACameraMetadata *facts, LensChoice::Camera *camera)
     {
         ACameraMetadata_const_entry size{};
@@ -186,6 +256,17 @@ private:
             ? QSize(e.data.i32[2], e.data.i32[3])
             : QSize();
         m_turn = entry(facts, ACAMERA_SENSOR_ORIENTATION, &e) ? e.data.i32[0] : 0;
+        m_byHand = AndroidCamera::sensorLight(facts, &m_sensor);
+        m_light = 0;
+        m_held = 0;
+        m_stops = 0;
+        ACameraMetadata_const_entry step{};
+        ACameraMetadata_const_entry range{};
+        const bool moves = entry(facts, ACAMERA_CONTROL_AE_COMPENSATION_STEP, &step)
+            && entry(facts, ACAMERA_CONTROL_AE_COMPENSATION_RANGE, &range) && range.count >= 2
+            && step.data.r[0].denominator != 0;
+        m_exposureStep = moves ? double(step.data.r[0].numerator) / step.data.r[0].denominator : 0;
+        m_exposureSteps = moves ? std::min(-range.data.i32[0], range.data.i32[1]) : 0;
     }
 
     bool connectReader()
@@ -219,7 +300,12 @@ private:
 
     bool repeat()
     {
-        return ACameraCaptureSession_setRepeatingRequest(m_session, nullptr, 1, &m_request, nullptr) == ACAMERA_OK;
+        ACameraCaptureSession_captureCallbacks events{};
+        events.context = this;
+        events.onCaptureCompleted = [](void *self, ACameraCaptureSession *, ACaptureRequest *, const ACameraMetadata *result) {
+            static_cast<AndroidFinder *>(self)->onResult(result);
+        };
+        return ACameraCaptureSession_setRepeatingRequest(m_session, &events, 1, &m_request, nullptr) == ACAMERA_OK;
     }
 
     // The ratio switches the lenses of a camera that has several; an older one crops the sensor.
@@ -305,6 +391,18 @@ private:
     double m_zoomMax = 1;
     double m_ratio = 1;
     bool m_byRatio = false;
+    // The exposure moves in steps of so many stops, as many up as down.
+    double m_exposureStep = 0;
+    int32_t m_exposureSteps = 0;
+    // An exposure of ours: what the sensor can, what is held (ms times ISO, 0 for nothing) and the
+    // stops the camera's own was moved.
+    SensorLight m_sensor;
+    bool m_byHand = false;
+    double m_held = 0;
+    double m_stops = 0;
+    // The last automatic exposure and its brightening; written by the system's thread.
+    std::atomic<double> m_light = 0;
+    std::atomic<int32_t> m_boost = 0;
     int m_turn = 0;
 };
 

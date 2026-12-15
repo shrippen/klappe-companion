@@ -7,6 +7,10 @@ QtObject {
     id: finder
 
     enum Reach { Within, TooWide, TooLong }
+    enum Meter { Automatic, Held }
+
+    property real exposureReach: 4
+    property var exposure: ({ stops: 0, meter: 0 })
 
     property bool available: true
     readonly property bool hasPreview: false
@@ -29,5 +33,6 @@ QtObject {
     function setFormat(width, height) { finder.format = { width: width, height: height } }
     function setFocal(mm) { finder.focal = mm }
     function setFrame(ratio) { finder.frame = ratio }
+    function setExposure(stops, meter) { finder.exposure = { stops: stops, meter: meter } }
     function setScale(scale) { finder.scale = scale }
 }
