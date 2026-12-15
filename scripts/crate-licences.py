@@ -37,12 +37,25 @@ def packages():
             yield package
 
 
+def licences(package):
+    """The licence files beside the crate, else those at the root of its Git workspace."""
+    folder = pathlib.Path(package["manifest_path"]).parent
+    places = [folder]
+    if package["source"].startswith("git+"):
+        places += folder.parents
+    for place in places:
+        files = [f for f in sorted(place.iterdir()) if f.is_file() and f.name.upper().startswith(TEXTS)]
+        if files or (place / "Cargo.lock").exists():
+            return files
+
+    return []
+
+
 def collect():
     by_text = {}
     for package in packages():
         title = f"{package['name']} {package['version']} ({package['license']})"
-        folder = pathlib.Path(package["manifest_path"]).parent
-        files = [f for f in sorted(folder.iterdir()) if f.is_file() and f.name.upper().startswith(TEXTS)]
+        files = licences(package)
         if not files:
             by_text.setdefault("No licence file in the crate; its licence is named above.", []).append(title)
 

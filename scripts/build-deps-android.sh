@@ -41,8 +41,11 @@ fi
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-# Another version, or half a build, must not mix with this one.
-rm -rf "${PREFIX:?}"
+# Another version, or half a build, must not mix with this one; another app may still use it.
+if [ -e "$PREFIX" ]; then
+    echo "$PREFIX holds other versions: move it away, or set KF6_ANDROID" >&2
+    exit 1
+fi
 
 CROSS=(
     -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake"

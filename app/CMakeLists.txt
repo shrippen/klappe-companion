@@ -223,6 +223,7 @@ qt_add_resources(companion "licences"
         third_party/README.md
         third_party/LGPL-3.0.txt
         third_party/GPL-3.0.txt
+        third_party/LLVM.txt
         third_party/crates.txt
         third_party/qtkeychain/COPYING)
 

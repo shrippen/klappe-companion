@@ -25,9 +25,10 @@ fixed: a change reads the older form and has a test for it.
    `git tag -a vX.Y.Z -m "X.Y.Z" <merge commit>`, `git push origin vX.Y.Z`.
 7. Gitea release, notes only: `scripts/release-notes.sh X.Y.Z > notes.md`, then
    `gt release create vX.Y.Z --repo shrippen/klappe-companion --title "Klappe Companion X.Y.Z" --notes-file notes.md --no-input`.
-8. GitHub: the tag starts `.github/workflows/release.yml`. It creates the release with the same
-   notes and attaches `KlappeCompanion-X.Y.Z.apk`, checked by `scripts/check-apk.sh`. A failed
-   run: tell the owner and stop.
+8. GitHub: the tag starts `.github/workflows/release.yml`. It builds
+   `KlappeCompanion-X.Y.Z.apk`, checks it (`scripts/check-apk.sh`: the owner's key, the right
+   app), and only then creates the release with it and the same notes. A failed run: tell the
+   owner and stop.
 9. `python3 ../shrippen.github.io/overview/tools/build-versions.py` and a PR there. Done when
    https://shrippen.github.io/klappe-companion/ shows the release.
 
