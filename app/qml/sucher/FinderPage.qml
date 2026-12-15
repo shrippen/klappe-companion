@@ -43,7 +43,8 @@ ShellPage {
     property real keptScale: 1
     property real scale: 1
     // The exposure by hand: thirds of a stop from the camera's own choice, whether that stands
-    // still, and whether the wheel sets it now. They hold until the app is closed.
+    // still, and whether the wheel sets it now. They hold until the app is closed; a camera opened
+    // anew (another lens, back from the pictures) finds the exposure it holds again.
     property int thirds: 0
     property bool held: false
     property bool exposing: false
@@ -506,6 +507,7 @@ ShellPage {
             onChanged: page.read()
             onTuneAsked: {
                 sheet.close()
+                page.exposing = false      // the wheel sets the film camera's focal length
                 page.tuning = true
             }
         }
