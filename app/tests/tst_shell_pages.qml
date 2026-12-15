@@ -65,7 +65,7 @@ TestCase {
         compare(win.pageStack.currentItem.projectId, "p1")
     }
 
-    // The project's settings page shows the module's section in place, and pages opened from it
+    // The settings page shows the module's section in place, and pages opened from it
     // go on top.
     function test_the_project_settings_show_the_modules_section() {
         win.showPage("shell/SettingsPage", { section: "vfx" })

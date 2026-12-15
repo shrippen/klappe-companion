@@ -66,6 +66,8 @@ ShellPage {
         spacing: KanteStyle.unit(12)
 
         KanteTabBar {
+            id: tabBar
+
             objectName: "settingsTabs"
             Layout.fillWidth: true
             Layout.preferredHeight: KanteStyle.unit(48)
@@ -73,7 +75,11 @@ ShellPage {
             accessibleName: Texts.t("ui.settings")
             model: page.tabs.map(t => Texts.t(t.title))
             currentIndex: page.tab
-            onActivated: index => page.section = page.tabs[index].id
+            onActivated: index => {
+                // The section goes with its fields: one being typed in saves as it loses the focus.
+                tabBar.forceActiveFocus(Qt.MouseFocusReason)
+                page.section = page.tabs[index].id
+            }
         }
 
         // Whose settings these are; the app's section says it for each of its parts.

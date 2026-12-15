@@ -48,7 +48,7 @@ TestCase {
         win.showPage("shell/SettingsPage", { section: "vfx" })
         tryCompare(win.pageStack, "depth", 2, 2000)
         const page = win.pageStack.currentItem
-        // The module's section, loaded by the project's settings page.
+        // The module's section, loaded by the settings page.
         tryVerify(() => find(page, "dayNote", "") !== null, 2000)
         const section = find(page, "dayNote", "")
         tryVerify(() => section.view.first_day === "DT01", 2000)
