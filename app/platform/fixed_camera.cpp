@@ -141,6 +141,10 @@ void FixedCamera::close()
 {
     m_wanted = false;
     stop();
+    // The page is kept: opened again, it must not show the last picture of before.
+    if (m_sink) {
+        m_sink->setVideoFrame(QVideoFrame());
+    }
 }
 
 void FixedCamera::hold()

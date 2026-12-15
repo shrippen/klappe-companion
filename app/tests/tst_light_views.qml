@@ -320,7 +320,7 @@ LightCase {
             while (sheet.parent !== menu) {
                 sheet = sheet.parent
             }
-            tryVerify(() => Math.abs(sheet.x + sheet.width / 2 - data.width / 2) < 2 && Math.abs(sheet.y + sheet.height / 2 - data.height / 2) < 2, 2000)
+            tryVerify(() => Math.abs(sheet.x + sheet.width / 2 - data.width / 2) < 2 && Math.abs(sheet.y + sheet.height / 2 - data.height / 2) < 2, 2000, "centred")
             verify(sheet.width <= data.width && sheet.height <= data.height)
             // Owner, 15.12.2026: the sheet was cut off on the Pixel 4 on its side. Each tab shows whole.
             const tabs = findChild(menu, "sheetTabs")
@@ -428,20 +428,23 @@ LightCase {
         verify(find("mono_red").checked)
     }
 
-    // The look LUTs: loaded on Licht's first page, switched on the picture view.
+    // The look LUTs: loaded behind the gear, switched on the picture view.
     function test_a_lut_is_chosen_and_switched() {
         Light.lutsValue = [{ id: "a", name: "Show", input: "logc3" }, { id: "b", name: "Day", input: "acescct" }]
         Light.lookValue = Object.assign(Light.lookValue, { lut: "a", lut_on: true })
-        openHome()
-        const home = win.pageStack.currentItem
-        home.read()
-        tryVerify(() => findChild(home, "lutInput_acescct"), 2000)
-        findChild(home, "lutInput_acescct").clicked()
-        compare(Light.calls.join(), "setLutInput:a:acescct")
-
         Light.lookValue = Object.assign(Light.lookValue, { view: "picture" })
-        cleanup()
         measuring()
+        find("gearButton").clicked()
+        const sheet = () => findChild(win, "viewSheet")
+        tryVerify(() => sheet() && sheet().opened, 2000)
+        findChild(sheet().contentItem, "sheetTabs").activated(3)
+        tryVerify(() => findChild(sheet().contentItem, "lutInput_acescct"), 2000)
+        findChild(sheet().contentItem, "lutInput_acescct").clicked()
+        compare(Light.calls.join(), "setLutInput:a:acescct")
+        findChild(sheet().contentItem, "lutItem").clicked()
+        compare(win.pageStack.currentItem.look.lut, "a", "the page knows it at once")
+        sheet().close()
+
         find("lutSwitch").clicked()
         compare(Light.lookValue.lut_on, false)
     }
@@ -473,7 +476,7 @@ LightCase {
         win.width = 392
         win.height = 774
         measuring()
-        const below = [win.pageStack.get(0), win.pageStack.get(1)]
+        const below = [win.pageStack.get(0)]
         tryVerify(() => below.every(page => !page.visible), 2000, "out of sight and not drawn")
         // The column has closed up over them already: done on the first turn only, the page stood
         // half off the screen meanwhile, dark for half a second.
@@ -490,12 +493,10 @@ LightCase {
         find("backButton").clicked()
         win.width = 392
         win.height = 774
-        tryVerify(() => win.pageStack.currentItem === below[1], 2000)
-        verify(below[1].visible, "seen at once")
+        tryVerify(() => win.pageStack.currentItem === below[0], 2000)
+        verify(below[0].visible, "seen at once")
         wait(1000)
         verify(!(meter?.visible ?? false), "the meter stays at " + meter?.mapToItem(null, 0, 0) + " in " + meter?.parent)
-        tryVerify(() => below[1].mapToItem(null, 0, 0).x === 0 && below[1].width === 392, 2000)
-        win.pageStack.pop()
-        tryVerify(() => below[0].visible && below[0].mapToItem(null, 0, 0).x === 0, 2000)
+        tryVerify(() => below[0].mapToItem(null, 0, 0).x === 0 && below[0].width === 392, 2000)
     }
 }

@@ -54,9 +54,10 @@ Kirigami.ApplicationWindow {
             id: "light",
             title: "ui.light.title",
             object: Light,
-            homePage: "licht/HomePage",
+            homePage: "licht/MeasurePage",
             preload: [
-                { name: "licht/HomePage", props: { opened: false }, warm: true },
+                { name: "licht/MeasurePage", props: { opened: false } },
+                { name: "licht/ListPage", props: { opened: false }, warm: true },
                 { name: "licht/MeasurementPage", props: { measurementId: "", opened: false }, warm: true },
                 { name: "licht/PicturePage", props: { pictureId: "", opened: false }, warm: true }
             ]
@@ -65,9 +66,9 @@ Kirigami.ApplicationWindow {
             id: "sucher",
             title: "ui.sucher.title",
             object: Sucher,
-            homePage: "sucher/HomePage",
+            homePage: "sucher/FinderPage",
             preload: [
-                { name: "sucher/HomePage", props: { opened: false }, warm: true },
+                { name: "sucher/ListPage", props: { opened: false }, warm: true },
                 { name: "sucher/PlacePage", props: { place: "", placeName: "", opened: false }, warm: true },
                 { name: "sucher/StillPage", props: { stillId: "", opened: false }, warm: true },
                 { name: "sucher/FinderPage", props: { opened: false } }
@@ -163,10 +164,10 @@ Kirigami.ApplicationWindow {
         root.timing.cancel(what)
     }
 
-    // The id of the module the pages belong to: the one whose own first page is open, else the
+    // The id of the module the pages belong to: the one with a page of its own open, else the
     // first, as the project list is its start page.
     function openModule() {
-        const open = root.modules.find(m => m.homePage && root.pages.inUse[m.homePage])
+        const open = root.modules.find(m => m.homePage && m.preload.some(spec => root.pages.inUse[spec.name]))
         return (open ?? root.modules[0]).id
     }
 

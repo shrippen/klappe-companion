@@ -6,16 +6,17 @@ import Companion.Platform
 // What every page with a live picture has around it, set like a machine (owner, 15.12.2026): a
 // wheel that clicks from view to view (Licht) or lens to lens (Sucher), a round shutter, the gear,
 // and whether the picture is shown whole (open gate) or cropped to the screen's edge. The picture
-// goes inside as children; the page fills `tools`, `status`, `before`, `after` and `mode`.
+// goes inside as children; the page fills `tools`, `status`, `after` and `mode`. Beside the shutter,
+// as on every camera, a button opens what it kept.
 //
 //   on its side (the usual way)                  upright
 //   ┌────┬─────────────────────┬─────┐           ┌───────────────┐
 //   │ ‹  │tools                │  ⚙  │           │ ‹ OPEN  mode ⚙│
-//   │╔══╗│      picture        │before           │    picture    │
+//   │╔══╗│      picture        │kept │           │    picture    │
 //   │║▸ ║│                     │ (◉) │           │     tools     │
 //   │╚══╝│                     │after│           │     status    │
 //   │OPEN│       status        │mode │           │   ═══ ▴ ═══   │
-//   └────┴─────────────────────┴─────┘           │before (◉) after
+//   └────┴─────────────────────┴─────┘           │kept (◉)  after│
 //                                                └───────────────┘
 // Filled, the picture takes the whole window and the same controls lie on it.
 Item {
@@ -32,7 +33,6 @@ Item {
     property color shutterTone: KanteStyle.stageTextColor
     property Component tools: null
     property Component status: null
-    property Component before: null
     property Component after: null
     property Component mode: null
     default property alias picture: stage.data
@@ -48,7 +48,7 @@ Item {
     // How high (on its side) or wide the tools may be.
     readonly property real toolsRoom: lying ? height - 2 * gap - over(statusSlot.height) : width - 2 * gap
     readonly property real leftBar: wheel.width + 2 * gap
-    readonly property real rightBar: Math.max(shutter.width, beforeSlot.width, afterSlot.width, modeSlot.width) + 2 * gap
+    readonly property real rightBar: Math.max(shutter.width, kept.width, afterSlot.width, modeSlot.width) + 2 * gap
     readonly property real topBar: back.height + 2 * gap
     readonly property real bottomBar: height - shutterTop + over(wheel.height) + over(statusSlot.height) + over(toolsSlot.height) + gap
     readonly property real shutterTop: height - shutter.height - 2 * gap
@@ -57,6 +57,7 @@ Item {
     signal shot()
     signal leaveAsked()
     signal settings()
+    signal keptAsked()
     signal fillAsked(bool filled)
 
     // The room something takes, with its gap; none when it is empty.
@@ -105,7 +106,8 @@ Item {
         stepSize: frame.lying ? Math.max(48, KanteStyle.unit(48)) : KanteStyle.unit(72)
         names: frame.names
         spoken: frame.spoken
-        currentIndex: frame.currentIndex
+        // Not a plain binding: turned, the wheel sets it itself, and two fingers change it too.
+        Binding on currentIndex { value: frame.currentIndex }
         onActivated: index => frame.turned(index)
         onGrain: Platform.feel(Platform.Touch.Grain)
         onDetent: Platform.feel(Platform.Touch.Detent)
@@ -148,12 +150,17 @@ Item {
             frame.shot()
         }
     }
-    Loader {
-        id: beforeSlot
+    KanteOverlayButton {
+        id: kept
+
+        objectName: "keptButton"
 
         x: frame.lying ? shutter.x + (shutter.width - width) / 2 : (shutter.x - width) / 2
         y: frame.lying ? shutter.y - frame.gap - height : shutter.y + (shutter.height - height) / 2
-        sourceComponent: frame.before
+        minHeight: KanteStyle.unit(48)
+        text: Texts.t("ui.camera.kept")
+        Accessible.name: Texts.t("ui.camera.kept_spoken")
+        onClicked: frame.keptAsked()
     }
     Loader {
         id: afterSlot
