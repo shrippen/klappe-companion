@@ -96,7 +96,7 @@ Item {
     }
 
     // A photo or a voice note (media.js) of the take shown, as by its button. The strip that shows
-    // the running note, its end and a failure is the last of the fields: they stay scrolled to it.
+    // the running note, its end and a failure stands at the end of the fields: they stay scrolled to it.
     function capture(kind) {
         fieldsView.atEnd = true
         fieldsView.follow()
@@ -576,6 +576,15 @@ Item {
                     media: pane.view ? pane.view.media : []
                     voice: true
                     above: mainBar
+                }
+                // Below everything, away from the main buttons.
+                HoldButton {
+                    objectName: "takeDelete"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: KanteStyle.unit(48)
+                    Layout.topMargin: KanteStyle.unit(16)
+                    what: Texts.t("ui.take.delete")
+                    onHeld: pane.start.askTake()
                 }
             }
         }

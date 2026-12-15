@@ -233,6 +233,14 @@ Kirigami.Page {
             start.openTab(0)
         }
     }
+
+    // The buttons on the take's and the splat's page ask here.
+    function askTake() {
+        removeTake.open()
+    }
+    function askSplat() {
+        removeSplat.open()
+    }
     ConfirmDialog {
         id: removeTake
 
@@ -269,18 +277,6 @@ Kirigami.Page {
                 text: Texts.t("ui.take.all")
                 visible: start.tab === 0 && start.shownTake !== ""
                 onTriggered: start.Window.window.pages.open("vfx/TakeListPage", { start: start })
-            }
-            KanteMenuItem {
-                text: Texts.t("ui.take.delete")
-                visible: start.tab === 0 && start.shownTake !== ""
-                destructive: true
-                onTriggered: removeTake.open()
-            }
-            KanteMenuItem {
-                text: Texts.t("ui.splat.delete")
-                visible: start.tab === 1 && start.shownSplat !== ""
-                destructive: true
-                onTriggered: removeSplat.open()
             }
             KanteMenuItem {
                 text: Texts.t("ui.day.fields")

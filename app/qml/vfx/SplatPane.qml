@@ -208,6 +208,14 @@ Item {
                     media: pane.view ? pane.view.media : []
                     above: mainBar
                 }
+                HoldButton {
+                    objectName: "splatDelete"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: KanteStyle.unit(48)
+                    Layout.topMargin: KanteStyle.unit(16)
+                    what: Texts.t("ui.splat.delete")
+                    onHeld: pane.start.askSplat()
+                }
             }
         }
 

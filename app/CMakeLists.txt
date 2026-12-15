@@ -115,6 +115,7 @@ qt_add_qml_module(companion
         qml/shell/NextcloudLogin.qml
         qml/shell/ProjectSettingsPage.qml
         qml/shell/Secret.qml
+        qml/shell/HoldButton.qml
         qml/shell/ImportDialog.qml
         qml/shell/JoinOffers.qml
         qml/shell/KeyboardSpace.qml
