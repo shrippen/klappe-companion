@@ -118,7 +118,8 @@ ShellPage {
         }
         // Grey from black to white, the bands over it.
         Rectangle {
-            id: scale
+            // Not `scale`: in a band that is its own property.
+            id: strip
 
             objectName: "templateScale"
             Layout.fillWidth: true
@@ -139,9 +140,9 @@ ShellPage {
                     required property var modelData
 
                     objectName: "scaleBand"
-                    x: modelData.low * scale.width
-                    width: Math.max(1, (modelData.high - modelData.low) * scale.width)
-                    height: scale.height
+                    x: modelData.low * strip.width
+                    width: Math.max(1, (modelData.high - modelData.low) * strip.width)
+                    height: strip.height
                     color: KanteStyle.exposureColor(modelData.color)
                 }
             }
@@ -267,6 +268,9 @@ ShellPage {
                     Layout.column: page.wide ? 3 : 2
                     Layout.preferredWidth: KanteStyle.unit(48)
                     Layout.preferredHeight: KanteStyle.unit(48)
+                    // The phone's style pads so much that the sign had no room.
+                    leftPadding: KanteStyle.unit(8)
+                    rightPadding: KanteStyle.unit(8)
                     text: "×"
                     Accessible.name: Data.fill(Texts.t("ui.light.template.band_remove"), [line.band.from, line.band.to])
                     onClicked: page.drop(line.index)
