@@ -48,13 +48,19 @@ qt_add_qml_module(companion_platform
         platform/camera_hold.h
         platform/fixed_camera.h platform/fixed_camera.cpp platform/camera_device.h platform/camera_device.cpp
         platform/meter_flow.h platform/meter_flow.cpp platform/traces.h platform/traces.cpp
-        platform/trace_provider.h platform/trace_provider.cpp platform/trace_worker.h platform/paths.h platform/permission.h)
+        platform/trace_provider.h platform/trace_provider.cpp platform/trace_worker.h platform/paths.h platform/permission.h
+        platform/finder.h platform/finder.cpp platform/finder_device.h platform/lens_choice.h platform/lens_choice.cpp
+        platform/still_bands.h platform/still_bands.cpp)
 target_include_directories(companion_platform PRIVATE platform)   # the generated registration includes <platform.h>
 target_link_libraries(companion_platform PRIVATE Qt6::Core Qt6::Qml Qt6Keychain::Qt6Keychain Qt6::Network Qt6::Multimedia Qt6::Gui Qt6::Quick)
 if(ANDROID)
     # The system's camera, held at a fixed exposure (camera_device.cpp).
     target_link_libraries(companion_platform PRIVATE camera2ndk mediandk)
+    # The Sucher's cameras: camera2, every lens (finder_device.h).
+    target_sources(companion_platform PRIVATE platform/finder_device_android.cpp)
 else()
+    # The Sucher's cameras elsewhere: Qt Multimedia (finder_device.h).
+    target_sources(companion_platform PRIVATE platform/finder_device_qt.cpp)
     # Runs with every build: the order of camera and voice note.
     add_executable(camera_turn_test tests/camera_turn_test.cpp)
     target_include_directories(camera_turn_test PRIVATE platform)
