@@ -106,12 +106,14 @@ TestCase {
         tryVerify(() => button?.visible === true, 2000)
         Vfx.removals = []
         const asks = ((found) => { holders(page, found); return found })([])
-        const dialog = () => asks.map(a => a.data[0].item).find(d => d?.opened) ?? null
+        const dialog = () => asks.map(a => a.data[0].item).find(d => d?.visible) ?? null
         let view = button.parent
         while (view.contentY === undefined) {
             view = view.parent
         }
         view.contentY = Math.max(0, view.contentHeight - view.height)
+        // The pages made in the background take the focus while they are.
+        tryVerify(() => win.pages.settled, 45000)
         // The page has slid in, else the click meets the one below.
         tryVerify(() => button.mapToItem(null, 0, 0).x < KanteStyle.unit(20), 3000)
         verify(button.height >= KanteStyle.unit(48), "high enough for a finger")
@@ -120,6 +122,16 @@ TestCase {
         tryVerify(() => button.telling, 2000, "a tap says how")
         wait(300)
         compare(dialog(), null, "and asks nothing")
+
+        // Enter and the space key cannot hold: they ask at once. A key presses the button first, as a
+        // finger does (review of #190).
+        for (const key of [Qt.Key_Return, Qt.Key_Space]) {
+            button.forceActiveFocus(Qt.TabFocusReason)
+            keyClick(key)
+            tryVerify(() => dialog() !== null, 2000, "asked by key " + key)
+            dialog().reject()
+            tryVerify(() => dialog() === null, 2000)
+        }
 
         // Android gives a control the focus as the finger leaves: taken from the dialog just opened,
         // the system's back closed the app instead (Pixel 4, 15.12.2026).
@@ -131,12 +143,11 @@ TestCase {
         tryVerify(() => dialog() === null, 2000)
         compare(Vfx.removals.length, 0)
 
-        // A screen reader presses without a finger.
-        button.clicked()
-        tryVerify(() => dialog() !== null, 2000)
+        // A screen reader cannot hold either.
+        button.click()
+        tryVerify(() => dialog() !== null, 2000, "asked by a screen reader")
         dialog().accept()
         compare(Vfx.removals.join(), data.gone)
-        tryVerify(() => win.pages.settled, 45000)
     }
     // The delete dialogs' holders anywhere below `item`.
     function holders(item, found) {
