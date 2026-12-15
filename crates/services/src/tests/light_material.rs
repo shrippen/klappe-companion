@@ -100,6 +100,10 @@ fn each_project_has_its_own_luts() {
     let finder = format!(r#"{{"lut":"{lut}","lut_on":true}}"#);
     session.sucher_set_look(&finder).unwrap();
 
+    // A LUT from another phone has no strip before it is shown first; it is copied all the same.
+    let strip = session.light_chain().unwrap().unwrap().strip;
+    std::fs::remove_file(strip).unwrap();
+
     added(session.add_project("Zwei").unwrap());
     assert!(session.light_luts().is_empty());
     assert!(session.light_chain_of(lut).unwrap().is_none());
@@ -199,6 +203,13 @@ fn an_own_template_is_made_changed_and_removed() {
     assert_eq!(session.light_foot().sub, "Nacht");
     session.light_add_band(id).unwrap();
     assert_eq!(session.light_bands().len(), 2);
+
+    // The page types back what it was given: nothing is rounded away.
+    let bands = json!([{ "from": "38,51", "to": "38,52", "color": "green" }]);
+    let fine = serde_json::from_value(json!({ "name": "Fein", "bands": bands })).unwrap();
+    assert!(session.light_set_template(id, fine).unwrap());
+    let shown = &session.light_own_template(id).unwrap().bands[0];
+    assert_eq!((shown.from.as_str(), shown.to.as_str()), ("38,51", "38,52"));
 
     // A greenscreen keeps its own choice; a new project may take it over.
     let green = companion_licht::Look {

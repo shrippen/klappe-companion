@@ -30,6 +30,8 @@ const DATE_KEY: &str = "ui.date.day_month";
 pub struct SyncDone {
     pub(crate) link: KlappeLink,
     pub(crate) high: Mark,
+    /// A module's part did not go up, as its file there was left alone.
+    pub(crate) left_out: bool,
     /// Own media files not on the server after the sync.
     pub(crate) media_waiting: usize,
     /// Own media files the server holds (`sync_media::Held`).
@@ -53,6 +55,9 @@ struct Last {
     high: Mark,
     /// Own media files that were not on the server then.
     media: usize,
+    /// A module's part did not go up then.
+    #[serde(default)]
+    left_out: bool,
 }
 
 /// The sync status of the project shown, as the page shows it.
@@ -111,7 +116,7 @@ impl Session {
         Ok(SyncStatus {
             linked: true,
             last: self.when(&last.at),
-            waiting: self.group_high(link.project) > last.high || last.media > 0,
+            waiting: self.group_high(link.project) > last.high || last.media > 0 || last.left_out,
         })
     }
 
@@ -122,6 +127,7 @@ impl Session {
             at: self.now().to_string(),
             high: done.high,
             media: done.media_waiting,
+            left_out: done.left_out,
         };
         record.projects.insert(done.link.project, last);
         self.store().save(DOC, &record)?;
