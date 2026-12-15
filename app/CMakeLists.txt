@@ -140,6 +140,10 @@ qt_add_qml_module(companion
         qml/licht/views.js
         qml/licht/WallColor.qml
         qml/licht/WallValues.qml
+        qml/sucher/FinderPage.qml
+        qml/sucher/HomePage.qml
+        qml/sucher/PlacePage.qml
+        qml/sucher/StillPage.qml
         qml/vfx/CameraPage.qml
         qml/vfx/CellFrame.qml
         qml/vfx/CheckCell.qml

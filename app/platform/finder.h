@@ -6,6 +6,7 @@
 
 #include <QImage>
 #include <QObject>
+#include <QRectF>
 #include <QPointer>
 #include <QString>
 #include <QVariantMap>
@@ -27,6 +28,7 @@ class Finder : public QObject
     QML_SINGLETON
 
     Q_PROPERTY(bool available READ available CONSTANT)
+    Q_PROPERTY(bool hasPreview READ available CONSTANT)
     Q_PROPERTY(double focal READ focal NOTIFY focalChanged)
     Q_PROPERTY(int reach READ reach NOTIFY focalChanged)
     Q_PROPERTY(bool ready READ ready NOTIFY readyChanged)
@@ -62,10 +64,11 @@ public:
     // The film camera's picture area, in mm.
     Q_INVOKABLE void setFormat(double widthMm, double heightMm);
     Q_INVOKABLE void setFocal(double mm);
-    // Writes `picture` (the frame as the page shows it) with a band for `top` and `bottom` into the
-    // outbox as a JPEG; its name, empty when that failed. `look`: {family, ink, ground}.
-    Q_INVOKABLE QString keep(const QImage &picture, const QString &top, const QString &bottom,
-                             const QVariantMap &look);
+    // Writes `picture` (as the page shows it), cut to `crop` (its share of the picture, 0 to 1;
+    // the frame lines' inside) with a band for `top` and `bottom` into the outbox as a JPEG; its
+    // name, empty when that failed. `look`: {family, ink, ground}.
+    Q_INVOKABLE QString keep(const QImage &picture, const QRectF &crop, const QString &top,
+                             const QString &bottom, const QVariantMap &look);
 
 Q_SIGNALS:
     void focalChanged();

@@ -59,6 +59,18 @@ Kirigami.ApplicationWindow {
                 { name: "licht/HomePage", props: { opened: false }, warm: true },
                 { name: "licht/MeasurementPage", props: { measurementId: "", opened: false }, warm: true }
             ]
+        },
+        {
+            id: "sucher",
+            title: "ui.sucher.title",
+            object: Sucher,
+            homePage: "sucher/HomePage",
+            preload: [
+                { name: "sucher/HomePage", props: { opened: false }, warm: true },
+                { name: "sucher/PlacePage", props: { place: "", placeName: "", opened: false }, warm: true },
+                { name: "sucher/StillPage", props: { stillId: "", opened: false }, warm: true },
+                { name: "sucher/FinderPage", props: { opened: false } }
+            ]
         }
     ]
     // The device's choices as the session holds them (`theme`, `language`: "" for the device's);

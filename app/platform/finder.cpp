@@ -254,7 +254,8 @@ const LensChoice::Camera *Finder::camera(const std::string &id) const
     return nullptr;
 }
 
-QString Finder::keep(const QImage &picture, const QString &top, const QString &bottom, const QVariantMap &look)
+QString Finder::keep(const QImage &picture, const QRectF &crop, const QString &top, const QString &bottom,
+                     const QVariantMap &look)
 {
     if (picture.isNull()) {
         return {};
@@ -262,7 +263,12 @@ QString Finder::keep(const QImage &picture, const QString &top, const QString &b
     const StillBands::Look colors{look.value(QStringLiteral("family")).toString(),
                                   look.value(QStringLiteral("ink")).value<QColor>(),
                                   look.value(QStringLiteral("ground")).value<QColor>()};
-    const QImage still = StillBands::draw(picture, top, bottom, colors);
+    const QRectF whole(QPointF(0, 0), QSizeF(picture.size()));
+    const QRect cut = QRectF(crop.x() * whole.width(), crop.y() * whole.height(), crop.width() * whole.width(),
+                             crop.height() * whole.height())
+                          .toAlignedRect()
+                          .intersected(picture.rect());
+    const QImage still = StillBands::draw(cut.isEmpty() ? picture : picture.copy(cut), top, bottom, colors);
 
     QDir().mkpath(outboxFolder());
     const QString name = QStringLiteral("still-%1.jpg").arg(QDateTime::currentMSecsSinceEpoch());
