@@ -307,6 +307,8 @@ fn a_new_project_takes_the_settings_of_another_as_a_copy() {
         .make_lens("Zeiss 50", &serde_json::json!({}))
         .unwrap();
     session.add_field("take", "Nebel", "text").unwrap();
+    let gone = session.add_field("take", "Rauch", "text").unwrap();
+    session.remove_field(&gone).unwrap();
     let fields = session.sheet().template.fields.len();
     session.sucher_set_look(r#"{"frame_ratio":1.85}"#).unwrap();
     session.sucher_set_format("Mini LF", 36.7, 25.54).unwrap();
@@ -317,7 +319,13 @@ fn a_new_project_takes_the_settings_of_another_as_a_copy() {
     session.add_project_like("Teil 2", Some(first)).unwrap();
     assert_ne!(session.current(), Some(first));
     assert_eq!(session.sheet().live_lenses().len(), lenses + 1);
-    assert_eq!(session.sheet().template.fields.len(), fields);
+    assert_eq!(session.sheet().template.fields.len(), fields - 1);
+    assert!(session
+        .sheet()
+        .template
+        .fields
+        .iter()
+        .all(|f| f.id.0 != gone));
     assert!(session.sheet().takes.is_empty() && session.sheet().days.is_empty());
     assert_eq!(session.sucher_look().frame_ratio, 1.85);
     assert_eq!(session.sucher_format().unwrap().name, "Mini LF");

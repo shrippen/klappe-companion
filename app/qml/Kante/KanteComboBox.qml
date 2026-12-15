@@ -11,7 +11,8 @@ import "."
  *                list opens on a cut card with a cyan bar (KantePopupSkin), the row under
  *                the pointer or the keyboard on the cyan tint with a 3 px cyan edge (not
  *                colour alone), the chosen row in the strong text colour and medium
- *                weight. 40 px high like a text field.
+ *                weight. 40 px high like a text field; a box made higher (48 for a finger) has
+ *                rows as high.
  *   Kante Light  the platform's combo box, as every control there.
  * Same API as QQC2.ComboBox (model, textRole, currentIndex, activated()). Set your own
  * `delegate` and the rows are yours (the box and the card stay Kante).
@@ -101,7 +102,7 @@ QQC2.ComboBox {
         Binding {
             target: row
             property: "implicitHeight"
-            value: Math.max(KanteStyle.heightSmall, rowText.implicitHeight + KanteStyle.unit(12))
+            value: Math.max(KanteStyle.heightSmall, rowText.implicitHeight + KanteStyle.unit(12), combo.height > combo.implicitHeight ? combo.height : 0)
             when: KanteStyle.themed
             restoreMode: Binding.RestoreBindingOrValue
         }

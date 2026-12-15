@@ -115,7 +115,28 @@ TestCase {
         verify(isPage("AccountPage"))
     }
 
-    // One tab for each module and one for the project; without a project only what needs none.
+    // Text just typed is saved before another tab takes the field away (review of #193).
+    function test_a_tab_saves_what_was_just_typed() {
+        start()
+        Shell.setDeviceName("Alt")
+        win.showPage("shell/SettingsPage", {})
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        const page = win.pageStack.currentItem
+        tryVerify(() => byName(page, "deviceName")?.visible, 2000)
+        wait(700)
+        const field = byName(page, "deviceName")
+        mouseClick(field)
+        field.selectAll()
+        for (const key of "neu") {
+            keyClick(key)
+        }
+        byName(page, "settingsTabs").activated(1)
+        tryVerify(() => button(page, "ui.template") !== null, 2000)
+        compare(JSON.parse(Shell.deviceName()), "neu")
+        Shell.setDeviceName("")
+    }
+
+    // One tab for the app and one for each module; without a project only what needs none.
     function test_without_a_project_only_what_needs_none_is_set() {
         start()
         win.showPage("shell/SettingsPage", {})
@@ -192,6 +213,11 @@ TestCase {
         compare(from.currentIndex, 0, "the standard, until one is chosen")
         compare(from.model.length, 1 + Shell.homeProjects.length)
         verify(from.height >= 48, "touch target")
+        from.popup.open()
+        tryVerify(() => from.popup.opened, 2000)
+        tryVerify(() => from.popup.contentItem.itemAtIndex(1) !== null, 2000)
+        verify(from.popup.contentItem.itemAtIndex(1).height >= 48, "a row's height: " + from.popup.contentItem.itemAtIndex(1).height)
+        from.popup.close()
 
         from.activated(1)
         compare(from.currentIndex, 1)
