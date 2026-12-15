@@ -476,7 +476,7 @@ LightCase {
         verify(find("wallColor").visible)
 
         // Its picture has the colours in it: shown as it is, nothing laid over it.
-        const pair = Object.assign(JSON.parse(Light.measurements.m1), { pair: true, picture: "/m1.jpg" })
+        const pair = Object.assign(JSON.parse(Light.measurements.m1), { picture: "/m1.jpg" })
         Light.measurements = { m1: JSON.stringify(pair) }
         Light.changed()
         tryVerify(() => find("keptPair").visible, 2000)

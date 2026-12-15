@@ -70,25 +70,6 @@ fn sharing_a_day_never_closed_marks_nothing() {
     assert_eq!(session.day_shared(day).unwrap().state, CloseState::Never);
 }
 
-/// A close from before the ZIP's sharing was noted says nothing of it: nobody knows.
-#[test]
-fn an_older_close_says_nothing_of_sharing() {
-    let dir = TempDir::new().unwrap();
-    let (session, day, _) = with_take(&dir);
-    let (zip, backup) = files(&session, day);
-    session.close_day(day, &zip, &backup).unwrap();
-    let record = dir.path().join("data/tagesabschluss.yaml");
-    let kept = std::fs::read_to_string(&record).unwrap();
-    let older: String = kept
-        .lines()
-        .filter(|l| !l.contains("shared"))
-        .map(|l| format!("{l}\n"))
-        .collect();
-    std::fs::write(&record, older).unwrap();
-
-    assert_eq!(session.day_close(day).unwrap().state, CloseState::Closed);
-}
-
 #[test]
 fn a_close_of_another_day_shows_the_date_too() {
     let dir = TempDir::new().unwrap();

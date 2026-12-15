@@ -154,10 +154,8 @@ pub struct MeasurementView {
     pub distance: String,
     pub distance_tier: Tier,
     pub checks: Vec<CheckView>,
-    /// Where the picture is on this device; none without one.
+    /// Where the picture is on this device, the photo beside the wall's colours; none without one.
     pub picture: Option<String>,
-    /// The picture shows the wall's colours beside the photo.
-    pub pair: bool,
 }
 
 /// Every key this file names, for the catalogue tests.
@@ -448,7 +446,6 @@ impl Session {
             distance_tier: tier(!m.distance_cm.is_some_and(licht::too_near)),
             checks: self.check_views(kept_list(m), &m.checks),
             picture: picture.map(|p| p.to_string_lossy().into_owned()),
-            pair: m.pair,
         })
     }
 }

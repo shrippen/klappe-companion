@@ -276,9 +276,9 @@ fn a_greenscreens_picture_says_its_numbers() {
 
     std::fs::write(dir.path().join("out/still.jpg"), b"jpeg").unwrap();
     let id = session.light_keep("still.jpg").unwrap();
-    assert!(session.light_measurement(id).unwrap().pair);
+    assert!(session.light_measurement(id).unwrap().picture.is_some());
     let bare = session.light_keep("").unwrap();
-    assert!(!session.light_measurement(bare).unwrap().pair);
+    assert!(session.light_measurement(bare).unwrap().picture.is_none());
 }
 
 #[test]

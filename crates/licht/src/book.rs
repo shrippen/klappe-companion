@@ -94,13 +94,10 @@ pub struct Measurement {
     /// The numbers may be better than the wall was (`Wall::unsure`).
     #[serde(default)]
     pub unsure: bool,
-    /// The picture's file among the app's media.
+    /// The picture's file among the app's media: the photo beside the wall's colours, with the
+    /// numbers under them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub picture: Option<String>,
-    /// The picture shows the wall's colours beside the photo, with the numbers under it; before
-    /// 15.12.2026 it was the photo alone.
-    #[serde(default)]
-    pub pair: bool,
 }
 
 /// A picture of the monitor kept as seen.
@@ -167,7 +164,7 @@ fn look_or_default<'de, D: serde::Deserializer<'de>>(reader: D) -> Result<Look, 
     }
 
     let look = match Written::deserialize(reader)? {
-        Written::Known(look) => look.mended(),
+        Written::Known(look) => look,
         Written::Other(_) => return Ok(Look::default()),
     };
 
@@ -247,7 +244,6 @@ impl Book {
             columns: wall.columns,
             stops: wall.stops.iter().map(|s| s.map(hundredth)).collect(),
             unsure: wall.unsure,
-            pair: picture.is_some(),
             picture,
         });
     }
