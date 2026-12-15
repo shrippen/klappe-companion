@@ -40,12 +40,39 @@ double pointOut(int i)
     return std::pow(pointIn(i), 1 / kGamma);
 }
 
-// 0 to 255.
+// As the screen shows it, 0 to 255; a colour out of range lies up to kOver beside it.
 struct Rgb {
-    uchar red;
-    uchar green;
-    uchar blue;
+    int red;
+    int green;
+    int blue;
 };
+constexpr int kOver = 256;
+
+// What each chroma byte adds to the luma, as whole numbers: this runs for many pixels of each
+// picture, 30 times a second.
+struct ChromaSteps {
+    std::array<int, 256> redCr;
+    std::array<int, 256> greenCb;
+    std::array<int, 256> greenCr;
+    std::array<int, 256> blueCb;
+};
+
+const ChromaSteps &chromaSteps()
+{
+    static const auto steps = [] {
+        ChromaSteps s{};
+        for (size_t i = 0; i < s.redCr.size(); ++i) {
+            const float off = float(i) - kNeutral;
+            s.redCr[i] = int(std::lround(kRedCr * off));
+            s.greenCb[i] = int(std::lround(kGreenCb * off));
+            s.greenCr[i] = int(std::lround(kGreenCr * off));
+            s.blueCb[i] = int(std::lround(kBlueCb * off));
+        }
+        return s;
+    }();
+
+    return steps;
+}
 
 // Reads the pixels of a mapped frame of one of the three layouts the cameras give.
 class Reader
@@ -85,16 +112,37 @@ public:
     bool good() const { return m_good; }
     QSize size() const { return m_frame.size(); }
 
-    // As the screen shows it.
-    Rgb at(int x, int y) const
+    // One row of the picture.
+    class Row
     {
-        const int column = x / 2 * m_step;
-        const float luma = m_y[y * m_yRow + x];
-        const float cb = m_cb[y / 2 * m_cbRow + column] - kNeutral;
-        const float cr = m_cr[y / 2 * m_crRow + column] - kNeutral;
-        const auto whole = [](float v) { return uchar(std::clamp(v, 0.0f, kByte) + 0.5f); };
+    public:
+        Rgb at(int x) const
+        {
+            const int column = x / 2 * m_step;
+            const int luma = m_y[x];
+            const uchar cb = m_cb[column];
+            const uchar cr = m_cr[column];
 
-        return {whole(luma + kRedCr * cr), whole(luma - kGreenCb * cb - kGreenCr * cr), whole(luma + kBlueCb * cb)};
+            return {luma + m_steps.redCr[cr], luma - m_steps.greenCb[cb] - m_steps.greenCr[cr], luma + m_steps.blueCb[cb]};
+        }
+
+    private:
+        friend class Reader;
+        Row(const uchar *y, const uchar *cb, const uchar *cr, int step)
+            : m_y(y), m_cb(cb), m_cr(cr), m_step(step), m_steps(chromaSteps())
+        {
+        }
+
+        const uchar *m_y;
+        const uchar *m_cb;
+        const uchar *m_cr;
+        int m_step;
+        const ChromaSteps &m_steps;
+    };
+
+    Row row(int y) const
+    {
+        return {m_y + y * m_yRow, m_cb + y / 2 * m_cbRow, m_cr + y / 2 * m_crRow, m_step};
     }
 
 private:
@@ -109,13 +157,14 @@ private:
     int m_crRow = 0;
 };
 
-// light() for every byte, 0 to 255, as it runs for many pixels of each picture.
-const std::array<float, 256> &byteLight()
+// light() for every value of an Rgb, 0 to 255; the value kOver lies at 0.
+const std::array<float, 3 * kOver> &linearLight()
 {
     static const auto table = [] {
-        std::array<float, 256> t{};
+        std::array<float, 3 * kOver> t{};
         for (int i = 0; i < int(t.size()); ++i) {
-            t[size_t(i)] = float(kByte * light(i / double(kByte)));
+            const double value = std::clamp(i - kOver, 0, 255);
+            t[size_t(i)] = float(kByte * light(value / double(kByte)));
         }
         return t;
     }();
@@ -173,21 +222,24 @@ std::vector<double> grid(const QVideoFrame &frame, int columns, int rows)
     const int width = reader.size().width() / columns;
     const int height = reader.size().height() / rows;
     constexpr float count = kReads * kReads;
-    const auto &linear = byteLight();
+    const float *linear = linearLight().data() + kOver;
 
     std::vector<double> cells;
     cells.reserve(size_t(columns) * rows * 3);
     for (int cell = 0; cell < columns * rows; ++cell) {
+        const int left = cell % columns * width;
+        const int top = cell / columns * height;
         float red = 0;
         float green = 0;
         float blue = 0;
-        for (int read = 0; read < kReads * kReads; ++read) {
-            const int x = cell % columns * width + read % kReads * width / kReads;
-            const int y = cell / columns * height + read / kReads * height / kReads;
-            const Rgb shown = reader.at(x, y);
-            red += linear[shown.red];
-            green += linear[shown.green];
-            blue += linear[shown.blue];
+        for (int r = 0; r < kReads; ++r) {
+            const auto row = reader.row(top + r * height / kReads);
+            for (int c = 0; c < kReads; ++c) {
+                const Rgb shown = row.at(left + c * width / kReads);
+                red += linear[shown.red];
+                green += linear[shown.green];
+                blue += linear[shown.blue];
+            }
         }
         const float luma = (kRedLuma * red + kGreenLuma * green + kBlueLuma * blue) / count;
         cells.insert(cells.end(), {luma, kNeutral + (blue / count - luma) / kBlueCb, kNeutral + (red / count - luma) / kRedCr});
@@ -205,13 +257,15 @@ QImage sample(const QVideoFrame &frame, int width)
     const QSize from = reader.size();
     const QSize to(std::min(width, from.width()), std::min(width, from.width()) * from.height() / from.width());
     QImage image(to, QImage::Format_RGBX8888);
+    const auto byte = [](int value) { return uchar(std::clamp(value, 0, 255)); };
     for (int r = 0; r < to.height(); ++r) {
+        const auto row = reader.row(r * from.height() / to.height());
         uchar *out = image.scanLine(r);
         for (int c = 0; c < to.width(); ++c, out += 4) {
-            const Rgb shown = reader.at(c * from.width() / to.width(), r * from.height() / to.height());
-            out[0] = shown.red;
-            out[1] = shown.green;
-            out[2] = shown.blue;
+            const Rgb shown = row.at(c * from.width() / to.width());
+            out[0] = byte(shown.red);
+            out[1] = byte(shown.green);
+            out[2] = byte(shown.blue);
             out[3] = uchar(kByte);
         }
     }
