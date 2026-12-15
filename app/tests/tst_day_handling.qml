@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import Kante
 import Companion.Bridge
 import Companion.Platform
 
@@ -132,6 +133,10 @@ TestCase {
     function test_the_head_offers_the_takes_on_their_tab() {
         const takes = findChild(day, "allTakes")
         verify(takes.visible)
+        // NF-04: for gloves (review of #191: 52 x 40).
+        for (const button of [takes, findChild(day, "gearButton")]) {
+            verify(button.width >= KanteStyle.unit(48) && button.height >= KanteStyle.unit(48), button.width + " x " + button.height)
+        }
         day.openTab(1)
         verify(!takes.visible, "not over the splats")
         verify(findChild(day, "gearButton").visible)

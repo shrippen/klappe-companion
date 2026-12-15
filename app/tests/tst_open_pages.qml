@@ -1,6 +1,5 @@
 import QtQuick
 import QtTest
-import Kante
 import Companion.Bridge
 import Companion.Platform
 
@@ -92,14 +91,6 @@ TestCase {
         findItem(host, it => it.objectName === "gearButton").clicked()
 
         compare(opened("ProjectSettingsPage").module.id, "vfx")
-    }
-
-    // NF-04: for gloves (review of #191: "Liste" was 52 x 40).
-    function test_the_buttons_of_the_head_are_large_enough() {
-        for (const name of ["allTakes", "gearButton"]) {
-            const button = findItem(host, it => it.objectName === name)
-            verify(button.width >= KanteStyle.unit(48) && button.height >= KanteStyle.unit(48), name + ": " + button.width + " x " + button.height)
-        }
     }
 
     function test_a_lens_row_opens_the_lens_page() {
