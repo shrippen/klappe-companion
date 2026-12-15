@@ -213,6 +213,41 @@ TestCase {
         tryVerify(() => !note.visible, 2000, "of the picture before")
     }
 
+    // Closing emptied the list while it moved: the app crashed (review of 15.12.2026).
+    function test_the_full_view_closes_while_it_glides() {
+        const page = open("sucher/StillPage", { stillId: "s1" })
+        mouseClick(find("pictureStrip"))
+        tryVerify(() => viewer() && viewer().visible, 2000)
+        swipeLeft(viewer())
+        tryCompare(viewer(), "currentIndex", 1, 2000)
+        verify(viewer().moving, "still gliding")
+        mouseClick(findChild(win.Overlay.overlay, "viewerClose"))
+        tryVerify(() => !viewer()?.visible, 2000)
+        compare(page.stillId, "s2", "the one seen")
+    }
+
+    // "Saved" was of the picture before: it goes when the next is to be saved.
+    function test_a_new_save_takes_the_old_note_away() {
+        open("sucher/StillPage", { stillId: "s1" })
+        const share = find("stillShare")
+        share.note = Texts.t("ui.saved")
+        share.handOn()
+        compare(share.note, "")
+    }
+
+    // A sync may bring pictures while the list moves: page and list never show two different ones.
+    function test_new_pictures_while_it_glides_keep_page_and_list_together() {
+        const page = open("sucher/StillPage", { stillId: "s1" })
+        const strip = find("pictureStrip")
+        swipeLeft(strip)
+        tryCompare(strip, "currentIndex", 1, 2000)
+        verify(strip.moving, "still gliding")
+        Sucher.stillsValue = Object.assign({}, Sucher.stillsValue, { "a-hof": [still("s0", "Neu")].concat(Sucher.stillsValue["a-hof"]) })
+        Shell.bump()
+        wait(1500)
+        compare(strip.model[strip.currentIndex].id, page.stillId)
+    }
+
     function test_two_fingers_zoom() {
         open("sucher/StillPage", { stillId: "s1" })
         mouseClick(find("pictureStrip"))
