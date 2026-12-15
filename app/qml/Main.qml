@@ -20,9 +20,12 @@ Kirigami.ApplicationWindow {
     // module reports; `object` is its bridge object (`changed`, `failed`, `error`, `detail`,
     // `removed`); `projectPage` and `dayPage` open a project and a day (pages under app/qml),
     // `actions` the buttons of the start page's thumb bar, `settingsSection` the module's section of the settings (a
-    // card; `settingsNeedProject`: not without a project), `keeper` a non-visual component
+    // card), `keeper` a non-visual component
     // made once, `joinDays` joins two days. A module that needs no project has a `homePage` in
-    // place of these: its tile on the start page and its row in the menu open it.
+    // place of these: its tile on the start page and its row in the menu open it. `needsProject`:
+    // nothing to do in it without one. `actions` is the thumb bar while the module is the one used
+    // last: `{ text, wish }` opens the day used last, `{ text, page, props, offered }` a page, with
+    // what `props()` gives, shown while `offered()`.
     readonly property var modules: [
         {
             id: "vfx",
@@ -31,7 +34,7 @@ Kirigami.ApplicationWindow {
             projectPage: "vfx/ProjectPage",
             dayPage: "vfx/StartPage",
             settingsSection: "vfx/ProjectSettings",
-            settingsNeedProject: true,
+            needsProject: true,
             // The thumb bar of the start page: each opens the day used last, `wish` is what its
             // page does then ("": nothing more). No voice note without a microphone.
             actions: {
@@ -57,6 +60,11 @@ Kirigami.ApplicationWindow {
             title: "ui.light.title",
             object: Light,
             homePage: "licht/MeasurePage",
+            actions: {
+                start: { text: "ui.light.mode.monitor", page: "licht/MeasurePage", props: () => ({ wish: "monitor" }) },
+                main: { text: "ui.light.mode.greenscreen", page: "licht/MeasurePage", props: () => ({ wish: "greenscreen" }) },
+                end: { text: "ui.home.pictures", page: "licht/ListPage", props: () => ({ direct: true }) }
+            },
             settingsSection: "licht/LightSettings",
             preload: [
                 { name: "licht/MeasurePage", props: { opened: false } },
@@ -70,8 +78,22 @@ Kirigami.ApplicationWindow {
             title: "ui.sucher.title",
             object: Sucher,
             homePage: "sucher/FinderPage",
+            // A shooting day names no location, so the last one stands in for it.
+            actions: {
+                start: { text: "ui.home.pictures", page: "sucher/ListPage", props: () => ({ direct: true }) },
+                main: { text: "ui.sucher.open", page: "sucher/FinderPage" },
+                end: {
+                    text: "ui.home.last_place",
+                    page: "sucher/FinderPage",
+                    props: () => {
+                        const last = Data.parse(Sucher.lastPlace())
+                        return { place: last?.id ?? "", placeName: last?.name ?? "" }
+                    },
+                    offered: () => Data.parse(Sucher.lastPlace()) !== null
+                }
+            },
             settingsSection: "sucher/FinderSettings",
-            settingsNeedProject: true,
+            needsProject: true,
             preload: [
                 { name: "sucher/ListPage", props: { opened: false }, warm: true },
                 { name: "sucher/PlacePage", props: { place: "", placeName: "", opened: false }, warm: true },
@@ -149,6 +171,7 @@ Kirigami.ApplicationWindow {
         root.timing.lap(what, "bridge")
         if (opened) {
             root.pages.open(page, { projectId: projectId })
+            root.noteModule(root.modules[0])
             return
         }
         root.timing.cancel(what)
@@ -164,6 +187,7 @@ Kirigami.ApplicationWindow {
         root.timing.lap(what, "bridge")
         if (opened) {
             root.pages.open(page, { dayId: dayId, projectId: projectId, wish: wish ?? "" })
+            root.noteModule(root.modules[0])
             return
         }
         root.timing.cancel(what)
@@ -181,8 +205,42 @@ Kirigami.ApplicationWindow {
     function showModule(entry) {
         drawer.close()
         root.toStart()
+        root.noteModule(entry)
         if (entry.homePage) {
             root.pages.open(entry.homePage, {})
+        }
+    }
+
+    // A page of a module, from an action of the thumb bar.
+    function runAction(entry, action) {
+        strayTaps.restart()
+        root.pages.open(action.page, action.props?.() ?? {})
+        root.noteModule(entry)
+    }
+
+    // Where the thumb bar was, the page it opened has its own buttons: the second tap of a double tap
+    // is not for them.
+    Timer {
+        id: strayTaps
+
+        interval: 500
+    }
+    MouseArea {
+        z: 1
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: homePage.footer.height
+        visible: strayTaps.running
+    }
+
+    // The module used last: the start page shows its actions.
+    property string lastModule: ""
+
+    function noteModule(entry) {
+        if (root.lastModule !== entry.id) {
+            root.lastModule = entry.id
+            Shell.noteModule(entry.id)
         }
     }
 
@@ -201,6 +259,7 @@ Kirigami.ApplicationWindow {
 
     function loadPrefs() {
         root.prefs = JSON.parse(Shell.prefsView() || "{}")
+        root.lastModule = root.prefs.module ?? ""
     }
 
     function savePrefs(theme, language) {

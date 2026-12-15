@@ -15,6 +15,14 @@ ShellPage {
     // `Light.homeView`.
     property var view: ({ distance: "", distance_note: "", card: "", checks: [], done: 0, items: [] })
 
+    // Opened from the start page's thumb bar: back goes there, not to the camera.
+    property bool direct: false
+    onOpenedChanged: {
+        if (!page.opened) {
+            page.direct = false
+        }
+    }
+
     folder: "licht/"
     title: Texts.t("ui.light.title")
     onReload: page.read()
@@ -28,9 +36,18 @@ ShellPage {
         page.view = Data.parse(Light.homeView()) ?? page.view
     }
 
-    function back() {
+    function toCamera() {
         distance.save()
         page.swap("MeasurePage", {})
+    }
+
+    function back() {
+        if (!page.direct) {
+            page.toCamera()
+            return
+        }
+        distance.save()
+        page.close()
     }
 
     // The system's back too.
@@ -44,7 +61,7 @@ ShellPage {
         mainAction: QQC2.Action {
             text: Texts.t("ui.light.measure")
             enabled: FixedCamera.available
-            onTriggered: page.back()
+            onTriggered: page.toCamera()
         }
     }
 

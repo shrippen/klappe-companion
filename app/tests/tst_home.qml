@@ -110,6 +110,8 @@ TestCase {
         Shell.homeProjects = []
         Shell.homeResume = null
         Shell.homeOpen = undefined
+        Shell.lastModule = ""
+        Sucher.lastPlaceValue = null
         Shell.closed = 0
         Vfx.dayListJson = "[]"
         Vfx.dayViewJson = "null"
@@ -178,6 +180,146 @@ TestCase {
         dayWith(takes)
         start(resume(0))
         compare(findChild(home, "moduleTile").hint, "")
+    }
+
+    // The words on the thumb bar, in their order.
+    function bar() {
+        const found = []
+        const walk = item => {
+            for (const child of item.children) {
+                if (child.action && child.visible) {
+                    found.push(child.text)
+                }
+                walk(child)
+            }
+        }
+        walk(findChild(win, "thumbBar"))
+        return found.join()
+    }
+    function backHome() {
+        win.pageStack.pop(home)
+        tryCompare(win.pageStack, "depth", 1, 2000)
+        wait(700)
+    }
+
+    // Owner, 15.12.2026: the thumb bar holds the actions of the module used last.
+    function test_the_thumb_bar_follows_the_module_used_last() {
+        dayWith(takes)
+        start(resume(0))
+        compare(bar(), "ui.media.photo,ui.home.take,ui.home.note", "the first module to begin with")
+
+        win.showModule(win.modules.find(m => m.id === "light"))
+        compare(Shell.lastModule, "light")
+        backHome()
+        compare(bar(), "ui.light.mode.monitor,ui.light.mode.greenscreen,ui.home.pictures")
+        for (const [word, green] of [["ui.light.mode.greenscreen", true], ["ui.light.mode.monitor", false]]) {
+            mouseClick(button(word))
+            tryCompare(win.pageStack.currentItem, "objectName", "measurePage", 2000)
+            compare(Light.lookValue.greenscreen, green, word)
+            backHome()
+        }
+        // Opened by its tile it is in the mode used last.
+        Light.lookValue = Object.assign({}, Light.lookValue, { greenscreen: true })
+        win.showModule(win.modules.find(m => m.id === "light"))
+        compare(Light.lookValue.greenscreen, true)
+        backHome()
+        mouseClick(button("ui.home.pictures"))
+        tryVerify(() => win.pageStack.currentItem === win.pages.items["licht/ListPage"], 2000)
+        backHome()
+
+        home.resumeDay("")
+        compare(Shell.lastModule, "vfx")
+        backHome()
+        compare(bar(), "ui.media.photo,ui.home.take,ui.home.note")
+    }
+
+    // A shooting day names no location: the last one a still was taken at stands in for it.
+    function test_the_thumb_bar_of_the_sucher_goes_to_the_last_location() {
+        dayWith(takes)
+        Shell.lastModule = "sucher"
+        start(resume(0))
+        compare(bar(), "ui.home.pictures,ui.sucher.open", "no still with a location yet")
+
+        Sucher.lastPlaceValue = { id: "a-hof", name: "Burghof" }
+        Shell.bump()
+        tryVerify(() => bar() === "ui.home.pictures,ui.sucher.open,ui.home.last_place", 2000)
+        mouseClick(button("ui.home.last_place"))
+        tryCompare(win.pageStack.currentItem, "objectName", "finderPage", 2000)
+        compare(win.pageStack.currentItem.placeName, "Burghof")
+        // "BILDER" there leads to that location's stills, not to the start page (review of #192).
+        wait(700)
+        win.pageStack.currentItem.showKept()
+        tryVerify(() => win.pageStack.currentItem === win.pages.items["sucher/PlacePage"], 2000)
+        compare(win.pageStack.currentItem.place, "a-hof")
+        backHome()
+        mouseClick(button("ui.sucher.open"))
+        tryCompare(win.pageStack.currentItem, "objectName", "finderPage", 2000)
+        compare(win.pageStack.currentItem.place, "")
+    }
+
+    // Review of #192: who only looks at the pictures comes back without the camera.
+    function test_the_pictures_of_the_thumb_bar_go_back_to_the_start_page() {
+        dayWith(takes)
+        for (const [module, list] of [["light", "licht/ListPage"], ["sucher", "sucher/ListPage"]]) {
+            Shell.lastModule = module
+            start(resume(0))
+            for (const back of [() => win.pageStack.currentItem.back(), () => win.pageStack.goBack()]) {
+                mouseClick(button("ui.home.pictures"))
+                tryVerify(() => win.pageStack.currentItem === win.pages.items[list], 2000)
+                wait(700)
+                back()
+                tryVerify(() => win.pageStack.currentItem === home, 2000, list)
+                wait(700)
+            }
+            // From the camera it still leads back to the camera.
+            win.showModule(win.modules.find(m => m.id === module))
+            win.pageStack.currentItem.swap("ListPage", {})
+            wait(700)
+            win.pageStack.currentItem.back()
+            verify(win.pageStack.currentItem.objectName !== "", "a camera page")
+            backHome()
+            win.destroy()
+        }
+    }
+
+    // Review of #192: the second tap of a double tap hit the page that was opening.
+    function test_a_double_tap_on_the_thumb_bar_opens_one_page() {
+        dayWith(takes)
+        Shell.lastModule = "light"
+        start(resume(0))
+        for (const gap of [0, 60, 250]) {
+            FixedCamera.calls = []
+            const spot = button("ui.light.mode.monitor").mapToItem(win.contentItem, 20, 20)
+            mouseClick(win.contentItem, spot.x, spot.y)
+            wait(gap)
+            mouseClick(win.contentItem, spot.x, spot.y)
+            wait(700)
+            compare(win.pageStack.currentItem.objectName, "measurePage", "gap " + gap)
+            compare(FixedCamera.calls.filter(c => c === "open").length, 1, "gap " + gap)
+            backHome()
+        }
+    }
+
+    // Review of #192: the menu's entry counts as use too.
+    function test_the_menu_brings_the_first_modules_thumb_bar_back() {
+        dayWith(takes)
+        Shell.lastModule = "light"
+        start(resume(0))
+        win.showModule(win.modules[0])
+        tryVerify(() => bar() === "ui.media.photo,ui.home.take,ui.home.note", 2000)
+    }
+
+    function test_without_a_project_the_thumb_bar_holds_what_needs_none() {
+        Shell.lastModule = "sucher"
+        start(null)
+        Shell.homeOpen = null
+        Shell.bump()
+        tryVerify(() => !findChild(win, "thumbBar").visible, 2000)
+
+        win.showModule(win.modules.find(m => m.id === "light"))
+        backHome()
+        verify(findChild(win, "thumbBar").visible)
+        compare(bar(), "ui.light.mode.monitor,ui.light.mode.greenscreen,ui.home.pictures")
     }
 
     function test_photo_opens_the_camera_once() {

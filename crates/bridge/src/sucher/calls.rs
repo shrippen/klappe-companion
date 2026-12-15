@@ -26,6 +26,10 @@ impl Sucher {
         self.show(Call::View, |s| Ok(s.sucher_places()))
     }
 
+    pub(super) fn last_place(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.sucher_last_place()?))
+    }
+
     pub(super) fn stills(self: Pin<&mut Self>, place: &QString) -> QString {
         self.show(Call::View, |s| {
             Ok(s.sucher_stills(place_id(place).as_deref())?)

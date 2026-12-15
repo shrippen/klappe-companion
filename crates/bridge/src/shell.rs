@@ -110,6 +110,10 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "setPrefs"]
         fn set_prefs(self: Pin<&mut Shell>, theme: &QString, language: &QString) -> bool;
+        /// The module used last (`prefsView`'s `module`). Nothing reads again.
+        #[qinvokable]
+        #[cxx_name = "noteModule"]
+        fn note_module(self: Pin<&mut Shell>, id: &QString);
 
         /// The name of this device as JSON text (LF-78); the sync takes it to the others.
         #[qinvokable]

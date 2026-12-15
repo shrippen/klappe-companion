@@ -520,6 +520,20 @@ fn a_failing_prefs_write_does_not_stop_opening_a_project_or_day() {
 }
 
 #[test]
+fn the_module_used_last_is_kept_across_a_restart() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    assert_eq!(session.prefs().module, "");
+    session.note_module("light");
+    drop(session);
+
+    let mut session = open_bare(dir.path(), NOW);
+    assert_eq!(session.prefs().module, "light");
+    break_prefs(&dir);
+    session.note_module("sucher");
+}
+
+#[test]
 fn a_new_day_is_offered_the_next_name() {
     let dir = TempDir::new().unwrap();
     let mut session = open(&dir);

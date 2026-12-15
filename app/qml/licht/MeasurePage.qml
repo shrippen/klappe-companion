@@ -24,6 +24,8 @@ ShellPage {
 
     // The whole window, also where pages stand side by side (`Main.qml`).
     readonly property bool alone: true
+    // What the thumb bar of the start page asked for: "monitor", "greenscreen", "" for the last one.
+    property string wish: ""
     // The issue form for a colour chart (`.github/ISSUE_TEMPLATE/farbtafel.yml`).
     // How a link opens: the browser (a test puts its own).
     property var openLink: url => Qt.openUrlExternally(url)
@@ -119,6 +121,10 @@ ShellPage {
         page.frame = ""
         page.view = null
         page.readLook()
+        if (page.wish !== "") {
+            page.change("greenscreen", page.wish === "greenscreen")
+            page.wish = ""
+        }
         Platform.setTurning(Platform.Turning.Free)
         if (preview.item) {
             FixedCamera.videoSink = preview.item.videoSink

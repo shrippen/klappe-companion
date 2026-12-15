@@ -15,7 +15,7 @@ import Companion.Bridge
 //   │▌VFX-Datenbl… │  ◄ open
 //   │ Licht        │
 //   │              │
-//   │ Einstellungen│
+//   │ Einst. d. App│
 //   │ Über   0.1.0 │
 //   └──────────────┘
 Kirigami.OverlayDrawer {

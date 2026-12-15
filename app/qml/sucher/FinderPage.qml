@@ -130,10 +130,17 @@ ShellPage {
         onTriggered: page.answer = ""
     }
 
-    // Opened from a location's page ("Ohne Drehort" too), its stills are the page below.
+    // Opened from a location's page ("Ohne Drehort" too), its stills are the page below; at a
+    // location, but opened from the thumb bar, they are not.
     function showKept() {
-        if (page.placeName !== "") {
+        const win = page.Window.window
+        const stack = win.pageStack
+        if (page.placeName !== "" && stack.get(stack.currentIndex - 1) === win.pages.items["sucher/PlacePage"]) {
             page.close()
+            return
+        }
+        if (page.placeName !== "") {
+            page.swap("PlacePage", { place: page.place, placeName: page.placeName })
             return
         }
         page.swap("ListPage", {})

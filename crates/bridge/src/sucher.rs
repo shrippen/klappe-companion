@@ -62,6 +62,10 @@ pub(crate) mod qobject {
         /// The locations of the Klappe project by name, `[{id, name}]`.
         #[qinvokable]
         fn places(self: Pin<&mut Sucher>) -> QString;
+        /// `{id, name}` of the location of the newest still that has one, or `null`.
+        #[qinvokable]
+        #[cxx_name = "lastPlace"]
+        fn last_place(self: Pin<&mut Sucher>) -> QString;
         /// The living stills at a location (empty: without one), newest first,
         /// `[{id, name, note, place, placeName, file, time, focal, format}]`.
         #[qinvokable]

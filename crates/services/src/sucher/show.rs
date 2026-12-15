@@ -66,6 +66,25 @@ impl Session {
             .collect()
     }
 
+    /// The location of the newest still that has one; none without such a still.
+    pub fn sucher_last_place(&self) -> Result<Option<PlaceView>, ServiceError> {
+        let sheet = self.sucher_sheet()?;
+        let places = self.sucher_places();
+        let ids: Vec<String> = places.iter().map(|p| p.id.clone()).collect();
+        let newest = |place: &PlaceView| {
+            sheet
+                .stills_at(Some(&place.id), &ids)
+                .first()
+                .map(|still| still.taken)
+        };
+
+        Ok(places
+            .iter()
+            .filter_map(|place| Some((newest(place)?, place)))
+            .max_by_key(|(taken, _)| *taken)
+            .map(|(_, place)| place.clone()))
+    }
+
     /// How many living stills each location has, by its id; `""` is those without one.
     pub fn sucher_counts(&self) -> Result<BTreeMap<String, usize>, ServiceError> {
         let sheet = self.sucher_sheet()?;
