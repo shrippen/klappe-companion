@@ -54,6 +54,26 @@ impl Light {
         self.alter(|s| Ok(s.toggle_kept_light_check(&check.to_string())?))
     }
 
+    pub(super) fn checks(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.light_checks()))
+    }
+
+    pub(super) fn add_check(self: Pin<&mut Self>, name: &QString) -> bool {
+        self.alter(|s| Ok(s.add_light_check(&name.to_string())?))
+    }
+
+    pub(super) fn rename_check(self: Pin<&mut Self>, id: &QString, name: &QString) -> bool {
+        self.alter(|s| Ok(s.rename_light_check(&id.to_string(), &name.to_string())?))
+    }
+
+    pub(super) fn remove_check(self: Pin<&mut Self>, id: &QString) -> bool {
+        self.alter(|s| Ok(s.remove_light_check(&id.to_string())?))
+    }
+
+    pub(super) fn reset_checks(self: Pin<&mut Self>) -> bool {
+        self.alter(|s| Ok(s.reset_light_checks()?))
+    }
+
     pub(super) fn checks_asked(self: Pin<&mut Self>) -> bool {
         self.alter(|s| Ok(s.light_checks_asked()?))
     }

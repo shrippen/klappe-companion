@@ -170,6 +170,8 @@ below means a PR in Klappe, then its revision here.
   media files `<id>.cube` and their strip `<id>.ppm`, made on each device) is shared with the sync,
   but is in no backup yet, and what is removed is not in the trash. Own targets of the vectorscope
   are kept and merged, but no page makes them yet.
+- The checks before the shoot are a list per project (`crates/licht/src/book/checks.rs`), kept in
+  `licht.yaml`: no device file carries them, so each phone has its own list.
 - Licht's measurements and pictures belong to no project: it only serves to set the light on set (owner, 11.12.2026), so
   `licht.yaml` and its pictures are in no backup, export or sync, a removed measurement is gone
   for good (the page asks first), and its crate lives here, not in Klappe.

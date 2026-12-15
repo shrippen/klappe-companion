@@ -96,6 +96,19 @@ SectionCard {
         Layout.fillWidth: true
         onChanged: section.read()
     }
+    KanteSectionLabel {
+        Layout.fillWidth: true
+        text: Texts.t("ui.light.checks")
+        rule: true
+    }
+    KanteButton {
+        objectName: "checksEdit"
+        Layout.fillWidth: true
+        Layout.preferredHeight: KanteStyle.unit(48)
+        emphasis: KanteButton.Emphasis.Quiet
+        text: Texts.t("ui.light.checks.edit")
+        onClicked: section.owner.push("licht/ChecksPage", {})
+    }
 
     Reread {
         page: section

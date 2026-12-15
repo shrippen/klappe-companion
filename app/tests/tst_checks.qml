@@ -1,0 +1,128 @@
+import QtQuick
+import QtTest
+import QtQuick.Controls
+import Companion.Bridge
+
+// The project's list of checks before the shoot, changed from the settings (owner, 15.12.2026).
+TestCase {
+    name: "Checks"
+    width: 420
+    height: 800
+    when: windowShown
+
+    property var win: null
+
+    function init() {
+        Shell.homeProjects = [{ id: "p1", name: "Wartburg", days: [], dates: "", error: "" }]
+        Light.ownChecks = null
+        Light.calls = []
+        const comp = Qt.createComponent("../qml/Main.qml")
+        compare(comp.status, Component.Ready, comp.errorString())
+        win = createTemporaryObject(comp, null)
+        win.show()
+        tryVerify(() => win.visible, 2000)
+        tryVerify(() => win.pages.settled, 45000)
+    }
+
+    function cleanup() {
+        Shell.homeProjects = []
+        while (win.pageStack.depth > 1) {
+            win.pageStack.pop()
+        }
+    }
+
+    function find(name) {
+        return findChild(win.pageStack.currentItem, name)
+    }
+
+    function all(item, name, found) {
+        for (let i = 0; i < item.children.length; i++) {
+            const child = item.children[i]
+            if (child.objectName === name && child.visible) {
+                found.push(child)
+            }
+            all(child, name, found)
+        }
+        return found
+    }
+
+    function fields(name) {
+        return all(win.pageStack.currentItem, name, [])
+    }
+
+    function opened() {
+        win.pages.open("shell/SettingsPage", { section: "light" })
+        tryVerify(() => find("checksEdit")?.visible, 3000)
+        wait(700)
+        find("checksEdit").clicked()
+        tryVerify(() => win.pageStack.currentItem.objectName === "checksPage", 2000)
+        wait(700)
+        return win.pageStack.currentItem
+    }
+
+    function type(field, text) {
+        mouseClick(field)
+        field.selectAll()
+        for (const key of text) {
+            keyClick(key)
+        }
+    }
+
+    function names() {
+        return fields("checkName").map(f => f.text)
+    }
+
+    function test_a_check_is_added_and_taken_off() {
+        opened()
+        compare(names(), ["Stoff ohne Falten", "Boden hell"])
+        verify(!find("checksReset").visible, "the standard one")
+        verify(!find("checkAdd").enabled, "no name yet")
+
+        type(find("checkNew"), "Marker")
+        find("checkAdd").clicked()
+        compare(names(), ["Stoff ohne Falten", "Boden hell", "Marker"])
+        compare(find("checkNew").text, "")
+
+        fields("checkRemove")[0].clicked()
+        compare(names(), ["Boden hell", "Marker"])
+
+        find("checksReset").clicked()
+        findChild(win.pageStack.currentItem, "checksResetAsk").accepted()
+        compare(names(), ["Stoff ohne Falten", "Boden hell"])
+    }
+
+    function test_a_name_is_kept_while_typed() {
+        opened()
+        type(fields("checkName")[1], "Boden")
+        tryVerify(() => Light.ownChecks?.[1].name === "Boden", 2000)
+        verify(fields("checkName")[1].activeFocus, "typing goes on")
+
+        // None is not kept: the last one is back.
+        fields("checkName")[1].selectAll()
+        keyClick(Qt.Key_Delete)
+        wait(700)
+        compare(Light.ownChecks[1].name, "Boden")
+        keyClick(Qt.Key_Return)
+        tryVerify(() => names()[1] === "Boden", 1000)
+    }
+
+    // A tap on another row while the pause runs keeps the name with its own.
+    function test_a_row_taken_off_takes_no_other_name() {
+        opened()
+        type(fields("checkName")[0], "Falten")
+        fields("checkRemove")[0].clicked()
+        wait(700)
+        compare(names(), ["Boden hell"])
+        compare(Light.ownChecks.map(c => c.name), ["Boden hell"])
+    }
+
+    function test_what_is_tapped_is_large_enough() {
+        const page = opened()
+        for (const name of ["checkName", "checkRemove", "checkNew", "checkAdd"]) {
+            const one = fields(name)[0]
+            verify(one.height >= 48, name + " is " + one.height)
+            const at = one.mapToItem(page, 0, 0)
+            verify(at.x >= 0 && at.x + one.width <= page.width, name + " lies inside")
+        }
+    }
+}

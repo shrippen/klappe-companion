@@ -217,3 +217,36 @@ fn an_own_template_is_made_changed_and_removed() {
     assert_eq!(session.light_look().false_own, None);
     assert_eq!(session.light_bands().len(), 6, "the maker's again");
 }
+
+// Owner, 15.12.2026: each project may change the checks before the shoot.
+#[test]
+fn a_projects_checks_are_its_own_and_copied() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let first = session.add_project("Wartburg").unwrap();
+    assert!(!session.light_checks().own);
+    session.add_light_check("Marker geklebt").unwrap();
+    session.remove_light_check("folds").unwrap();
+
+    let list = session.light_checks();
+    assert!(list.own);
+    assert_eq!(
+        (list.checks.len(), list.checks[6].name.as_str()),
+        (7, "Marker geklebt")
+    );
+    session.toggle_light_check(&list.checks[6].id).unwrap();
+    assert_eq!(session.light_home().done, 1);
+    assert!(session.toggle_light_check("folds").is_err(), "off the list");
+
+    session.add_project("Zweites").unwrap();
+    assert!(
+        !session.light_checks().own,
+        "the other project keeps the standard"
+    );
+    assert_eq!(session.light_home().done, 0);
+    session.copy_light_look(first.id()).unwrap();
+    assert_eq!(session.light_checks().checks[6].name, "Marker geklebt");
+
+    session.reset_light_checks().unwrap();
+    assert!(!session.light_checks().own);
+}

@@ -45,6 +45,28 @@ QtObject {
     function setDistance(metres) { return light.run("distance:" + metres) }
     function toggleCheck(check) { return light.run("check:" + check) }
     function toggleKeptCheck(check) { return light.run("keptCheck:" + check) }
+    // The project's list, as `checks` has it.
+    readonly property var standardChecks: [{ id: "folds", name: "Stoff ohne Falten", done: false }, { id: "floor", name: "Boden hell", done: false }]
+    property var ownChecks: null
+    function checks() { return JSON.stringify({ checks: light.ownChecks ?? light.standardChecks, own: light.ownChecks !== null }) }
+    function keepChecks(call, list) {
+        if (!light.run(call)) {
+            return false
+        }
+        light.ownChecks = list
+        return true
+    }
+    function addCheck(name) {
+        const list = light.ownChecks ?? light.standardChecks
+        return light.keepChecks("checkAdd:" + name, list.concat([{ id: "c" + list.length, name: name.trim(), done: false }]))
+    }
+    function renameCheck(id, name) {
+        return light.keepChecks("checkName:" + id + ":" + name, (light.ownChecks ?? light.standardChecks).map(c => c.id === id ? Object.assign({}, c, { name: name }) : c))
+    }
+    function removeCheck(id) {
+        return light.keepChecks("checkRemove:" + id, (light.ownChecks ?? light.standardChecks).filter(c => c.id !== id))
+    }
+    function resetChecks() { return light.keepChecks("checksReset", null) }
     function checksAsked() { return light.run("asked") }
     function nextSetup() { return light.run("next") }
     function rename(id, name) { return light.run("rename:" + id + ":" + name) }

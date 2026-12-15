@@ -20,7 +20,10 @@ mod own_template;
 mod templates;
 mod wall;
 
-pub use book::{too_near, Book, Card, LightError, Measurement, Picture, Setup, CHECKS, SCHEMA};
+pub use book::{
+    standard_checks, too_near, Book, Card, Check, LightError, Measurement, Picture, Setup, CHECKS,
+    SCHEMA,
+};
 pub use chain::{matrix_for, Lut, LutError, LutInput, Matrix};
 pub use frame::{Frame, Screen};
 pub use frames::{frames, is_offered, Offered};

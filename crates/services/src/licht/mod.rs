@@ -9,6 +9,7 @@
 //!       view as seen, in the outbox    ──► light_keep_picture ──► picture, saved
 //! ```
 
+mod checks;
 mod frames;
 mod lut;
 mod material;
@@ -27,6 +28,7 @@ use uuid::Uuid;
 use crate::error::ServiceError;
 use crate::session::Session;
 
+pub use checks::CheckList;
 pub use frames::FrameView;
 pub use lut::{ChainView, LutView};
 pub use picture::PictureView;
@@ -153,8 +155,9 @@ impl Session {
 
         let name = self.next_light_name();
         let at = self.now().timestamp();
+        let project = self.current();
         let kept = self.edit_light(|book| {
-            book.keep(id, &name, at, &wall, file.clone());
+            book.keep(project, id, &name, at, &wall, file.clone());
             Ok(id)
         });
         if let (Err(_), Some(file)) = (&kept, &file) {
@@ -177,24 +180,6 @@ impl Session {
         };
 
         self.edit_light(|book| book.set_distance(cm))
-    }
-
-    /// Ticks a check of the setup, or takes the tick away.
-    pub fn toggle_light_check(&mut self, check: &str) -> Result<(), ServiceError> {
-        self.edit_light(|book| book.toggle(check))
-    }
-
-    /// As `toggle_light_check`, also for the wall just kept.
-    pub fn toggle_kept_light_check(&mut self, check: &str) -> Result<(), ServiceError> {
-        self.edit_light(|book| book.toggle_kept(check))
-    }
-
-    /// The checks are being asked: not again in this setup.
-    pub fn light_checks_asked(&mut self) -> Result<(), ServiceError> {
-        self.edit_light(|book| {
-            book.ask();
-            Ok(())
-        })
     }
 
     /// Starts the next setup; the measurements stay.
@@ -231,6 +216,12 @@ impl Session {
         let mut look = self.light.book.look(Some(from));
         look.lut = look.lut.and_then(|id| copied.get(&id).copied());
         look.false_own = look.false_own.and_then(|id| copied.get(&id).copied());
+
+        let to = self.current();
+        self.edit_light(|book| {
+            book.copy_checks(from, to);
+            Ok(())
+        })?;
 
         self.set_light_look(look).map(|()| copied)
     }

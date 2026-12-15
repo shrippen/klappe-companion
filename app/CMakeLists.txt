@@ -154,6 +154,7 @@ qt_add_qml_module(companion
         qml/licht/LutSection.qml
         qml/licht/ListPage.qml
         qml/licht/MeasurementPage.qml
+        qml/licht/ChecksPage.qml
         qml/licht/OwnTemplatePage.qml
         qml/licht/PicturePage.qml
         qml/licht/LightSettings.qml
