@@ -1,5 +1,7 @@
 //! The monitor's pictures: kept as seen, with a line under them that says how the view was set.
 
+use std::path::PathBuf;
+
 use companion_licht::{Look, Picture, Template, View, Wall, WaveMode};
 use serde::Serialize;
 use uuid::Uuid;
@@ -7,10 +9,12 @@ use uuid::Uuid;
 use super::PICTURE_EXT;
 use crate::error::ServiceError;
 use crate::foot::{Foot, SEPARATOR};
+use crate::handout::Handout;
 use crate::i18n::fill;
 use crate::session::Session;
 
 pub(super) const NAME_KEY: &str = "ui.light.said.picture";
+const TITLE_KEY: &str = "ui.light.title";
 const DOUBLE_KEY: &str = "ui.light.tool.gain";
 const EVEN_KEY: &str = "ui.light.even";
 
@@ -157,6 +161,32 @@ impl Session {
             .map(named)
             .find(|name| !pictures.iter().any(|p| &p.name == name))
             .unwrap_or_default()
+    }
+
+    /// Where a media file is on this device; none when it is gone.
+    pub(super) fn light_file(&self, file: &str) -> Option<String> {
+        let path = self.store().media_path(file).ok().flatten();
+
+        path.map(|p| p.to_string_lossy().into_owned())
+    }
+
+    /// The picture of a kept picture or measurement in the outbox, `<Projekt>_Licht_<Name>.jpg`.
+    pub fn light_share(&self, id: Uuid) -> Result<PathBuf, ServiceError> {
+        let book = &self.light.book;
+        let (media, name) = match book.picture(id) {
+            Ok(picture) => (Some(&picture.file), &picture.name),
+            Err(_) => {
+                let wall = book.measurement(id)?;
+
+                (wall.picture.as_ref(), &wall.name)
+            }
+        };
+        let handout = Handout {
+            media: media.ok_or(ServiceError::NoPicture)?.clone(),
+            name: name.clone(),
+        };
+
+        self.hand_out(self.text(TITLE_KEY), &handout)
     }
 
     pub fn light_picture(&self, id: Uuid) -> Result<PictureView, ServiceError> {

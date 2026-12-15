@@ -2,11 +2,11 @@ import QtQuick
 import QtQuick.Layouts
 import Kante
 import Companion.Bridge
-import Companion.Platform
 import "../shell"
 import "../shell/data.js" as Data
 
-// One still: the picture with its line, its name and note (saved while typing), its location,
+// One still: the picture with its line, swiped to the next of its location, a tap shows it in full;
+// to hand it on; its name and note (saved while typing), its location,
 // and "Löschen" (asked first; the still stays in the data, E-30, so it can come back).
 ShellPage {
     id: page
@@ -16,6 +16,8 @@ ShellPage {
     property string stillId: ""
     property var still: ({ id: "", name: "", note: "", place: "", file: "", time: "", focal: "", format: "" })
     property var places: []
+    // The stills of its location, for the swipe.
+    property var siblings: []
 
     folder: "sucher/"
     title: page.still.name !== "" ? page.still.name : page.still.time
@@ -35,9 +37,11 @@ ShellPage {
         // The still is found among those of every location: it may have moved.
         const all = [""].concat(page.places.map(p => p.id))
         for (const place of all) {
-            const found = (Data.parse(Sucher.stills(place)) ?? []).find(s => s.id === page.stillId)
+            const stills = Data.parse(Sucher.stills(place)) ?? []
+            const found = stills.find(s => s.id === page.stillId)
             if (found) {
                 page.still = found
+                page.siblings = stills.map(s => ({ id: s.id, file: s.file, name: [s.name, s.time, s.focal].filter(t => t !== "").join(", ") }))
                 // A reread after its own save must not undo what is being typed ("Burg " kept).
                 if (!name.activeFocus) {
                     name.text = found.name
@@ -50,6 +54,23 @@ ShellPage {
         }
     }
 
+    // Another still of the location: what is being typed is the one's before, and saved as its when
+    // the field is left.
+    function go(id) {
+        name.focus = false
+        note.area.focus = false
+        page.stillId = id
+    }
+
+    PictureViewer {
+        id: viewer
+
+        pictures: page.siblings
+        current: page.stillId
+        note: hand.note
+        onMoved: id => page.go(id)
+        onShareAsked: hand.handOn()
+    }
     ConfirmDialog {
         id: removeAsk
 
@@ -66,13 +87,15 @@ ShellPage {
     ColumnLayout {
         spacing: KanteStyle.unit(12)
 
-        Image {
-            objectName: "stillPicture"
+        PictureStrip {
+            id: strip
+
+            objectName: "stillPictures"
             Layout.fillWidth: true
-            Layout.preferredHeight: width * (sourceSize.height > 0 ? sourceSize.height / sourceSize.width : 0.5)
-            fillMode: Image.PreserveAspectFit
-            asynchronous: true
-            source: page.still.file !== "" ? "file://" + page.still.file : ""
+            pictures: page.siblings
+            current: page.stillId
+            onMoved: id => page.go(id)
+            onOpened: viewer.open()
         }
         Text {
             Layout.fillWidth: true
@@ -80,6 +103,18 @@ ShellPage {
             text: [page.still.time, page.still.focal, page.still.format].filter(t => t !== "").join(" · ")
             color: KanteStyle.mutedTextColor
             font: KanteStyle.labelFont()
+        }
+
+        ShareActions {
+            id: hand
+
+            objectName: "stillShare"
+            make: () => {
+                strip.settle()
+                return Data.parse(Sucher.share(page.stillId)) ?? ""
+            }
+            fileName: Data.baseName(hand.target)
+            mime: "image/jpeg"
         }
 
         SectionCard {

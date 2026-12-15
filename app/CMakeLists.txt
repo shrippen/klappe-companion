@@ -125,6 +125,11 @@ qt_add_qml_module(companion
         qml/shell/PageLayer.qml
         qml/shell/PageToast.qml
         qml/shell/StillCard.qml
+        qml/shell/PictureGrid.qml
+        qml/shell/PictureStrip.qml
+        qml/shell/PictureTile.qml
+        qml/shell/PictureViewer.qml
+        qml/shell/ZoomPicture.qml
         qml/shell/ProjectAdd.qml
         qml/shell/ProjectChoicePage.qml
         qml/shell/ProjectsPage.qml

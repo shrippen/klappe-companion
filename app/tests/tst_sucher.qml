@@ -200,8 +200,8 @@ TestCase {
     function test_the_locations_and_their_counts_show() {
         openHome()
         const page = win.pageStack.currentItem
-        tryVerify(() => page.places.length === 1, 2000)
-        compare(page.counts["a-hof"], 1)
+        tryVerify(() => page.places.length === 2, 2000)
+        compare(page.places.map(p => p.count), [0, 1])
     }
 
     // What the line under a still says is chosen field by field.

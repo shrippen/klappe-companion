@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 import Kante
 import Companion.Bridge
-import Companion.Platform
 import "../shell"
 import "../shell/data.js" as Data
 import "stops.js" as Stops
@@ -34,6 +33,14 @@ ShellPage {
         label: Texts.t("ui.light.rename")
         onChosen: name => Light.rename(page.measurementId, name)
     }
+    PictureViewer {
+        id: viewer
+
+        pictures: [{ id: page.measurementId, file: page.view.picture, name: page.view.name }]
+        current: page.measurementId
+        note: hand.note
+        onShareAsked: hand.handOn()
+    }
     ConfirmDialog {
         id: removeAsk
 
@@ -64,8 +71,18 @@ ShellPage {
 
             MouseArea {
                 anchors.fill: parent
-                onClicked: Platform.open(page.view.picture, "image/jpeg")
+                onClicked: viewer.open()
             }
+        }
+        ShareActions {
+            id: hand
+
+            objectName: "measurementShare"
+            visible: note !== ""
+            buttons: false
+            make: () => Data.parse(Light.share(page.measurementId)) ?? ""
+            fileName: Data.baseName(hand.target)
+            mime: "image/jpeg"
         }
         Rectangle {
             visible: !page.view.pair

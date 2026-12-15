@@ -26,12 +26,43 @@ ColumnLayout {
     // The share button's text; "" is the catalogue's "Teilen".
     property string shareText: ""
 
+    // Without its buttons a page's own asks for `handOn()`; only the note shows.
+    property bool buttons: true
+
     // A file was handed to the share dialog or saved into a folder.
     signal finished()
 
     function ready() {
         actions.target = actions.make ? actions.make() : actions.path
         return actions.target !== ""
+    }
+
+    function share() {
+        const shared = actions.ready() && Platform.share(actions.target, actions.mime)
+        actions.note = shared ? "" : Texts.t("ui.share.failed")
+        if (shared) {
+            actions.finished()
+        }
+    }
+
+    function save() {
+        if (!actions.ready()) {
+            actions.note = Texts.t("ui.save.failed")
+            return
+        }
+        // What it says is of the file before.
+        actions.note = ""
+        dialog.selectedFile = dialog.currentFolder + "/" + encodeURIComponent(actions.fileName)
+        dialog.open()
+    }
+
+    // The share dialog where the device has one, else a folder.
+    function handOn() {
+        if (Platform.canShare) {
+            actions.share()
+            return
+        }
+        actions.save()
     }
 
     Layout.fillWidth: true
@@ -52,33 +83,21 @@ ColumnLayout {
     }
 
     KanteButton {
-        visible: Platform.canShare
+        visible: actions.buttons && Platform.canShare
         enabled: actions.make !== null || actions.path !== ""
         Layout.fillWidth: true
         size: KanteButton.Size.Large
         emphasis: KanteButton.Emphasis.Primary
         text: actions.shareText !== "" ? actions.shareText : Texts.t("ui.share")
-        onClicked: {
-            const shared = actions.ready() && Platform.share(actions.target, actions.mime)
-            actions.note = shared ? "" : Texts.t("ui.share.failed")
-            if (shared) {
-                actions.finished()
-            }
-        }
+        onClicked: actions.share()
     }
     KanteButton {
+        visible: actions.buttons
         enabled: actions.make !== null || actions.path !== ""
         Layout.fillWidth: true
         size: KanteButton.Size.Large
         text: Texts.t("ui.save.folder")
-        onClicked: {
-            if (!actions.ready()) {
-                actions.note = Texts.t("ui.save.failed")
-                return
-            }
-            dialog.selectedFile = dialog.currentFolder + "/" + encodeURIComponent(actions.fileName)
-            dialog.open()
-        }
+        onClicked: actions.save()
     }
     QQC2.Label {
         visible: actions.note !== ""

@@ -112,6 +112,8 @@ pub struct LightItem {
     /// A wall's share that is even (`84 %`); how a picture's view was set.
     pub said: String,
     pub tier: Tier,
+    /// Where the picture is on this device; none without one.
+    pub picture: Option<String>,
 }
 
 /// The module's first page: the setup and what was kept, the newest first.
@@ -348,6 +350,7 @@ impl Session {
             time_text: self.light_time(m.at.as_second()),
             said: Self::share_text(m.even),
             tier: even_tier(m.even, m.unsure),
+            picture: m.picture.as_deref().and_then(|f| self.light_file(f)),
         };
         let picture = |p: &Picture| LightItem {
             id: p.id,
@@ -356,6 +359,7 @@ impl Session {
             time_text: self.light_time(p.at.as_second()),
             said: p.said.clone(),
             tier: Tier::Good,
+            picture: self.light_file(&p.file),
         };
         let book = &self.light.book;
         let walls = book.measurements.iter().map(|m| (m.at, wall(m)));

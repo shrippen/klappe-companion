@@ -10,6 +10,7 @@
 mod foot;
 mod klappe;
 mod look;
+mod share;
 mod show;
 
 use klappe_sucher::{Format, Frame, NewStill, Now, Position, Sheet};

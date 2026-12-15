@@ -14,8 +14,8 @@ ShellPage {
     id: page
 
     property bool hasProject: false
+    // `Sucher.gallery`: the locations with their newest stills.
     property var places: []
-    property var counts: ({})
 
     // Opened from the start page's thumb bar: back goes there, not to the camera.
     property bool direct: false
@@ -39,8 +39,7 @@ ShellPage {
         if (!page.hasProject) {
             return
         }
-        page.places = Data.parse(Sucher.places()) ?? []
-        page.counts = Data.parse(Sucher.counts()) ?? ({})
+        page.places = Data.parse(Sucher.gallery()) ?? []
     }
 
     function toCamera() {
@@ -96,37 +95,79 @@ ShellPage {
             title: Texts.t("ui.sucher.places")
         }
         Repeater {
-            model: page.hasProject ? [{ id: "", name: Texts.t("ui.sucher.no_place") }].concat(page.places) : []
+            model: page.hasProject ? page.places : []
 
-            CutButton {
-                id: row
+            ColumnLayout {
+                id: place
 
                 required property var modelData
-                readonly property int count: page.counts[modelData.id] ?? 0
 
-                objectName: "sucherPlace"
                 Layout.fillWidth: true
-                implicitHeight: KanteStyle.unit(56)
-                accessibleName: modelData.name + ", " + row.count
-                onClicked: page.push("PlacePage", { place: row.modelData.id, placeName: row.modelData.name })
+                spacing: 0
 
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: KanteStyle.unit(14)
-                    anchors.rightMargin: KanteStyle.unit(14)
-                    spacing: KanteStyle.unit(8)
+                CutButton {
+                    objectName: "sucherPlace"
+                    Layout.fillWidth: true
+                    implicitHeight: KanteStyle.unit(48)
+                    accessibleName: place.modelData.name + ", " + place.modelData.count
+                    onClicked: page.push("PlacePage", { place: place.modelData.id, placeName: place.modelData.name })
 
-                    Text {
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                        text: row.modelData.name
-                        color: KanteStyle.strongTextColor
-                        font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.1)
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: KanteStyle.unit(14)
+                        anchors.rightMargin: KanteStyle.unit(14)
+                        spacing: KanteStyle.unit(8)
+
+                        Text {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: place.modelData.name
+                            color: KanteStyle.strongTextColor
+                            font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.1)
+                        }
+                        Text {
+                            text: Texts.number(place.modelData.count) + " ›"
+                            color: KanteStyle.mutedTextColor
+                            font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
+                        }
                     }
-                    Text {
-                        text: Texts.number(row.count)
-                        color: KanteStyle.mutedTextColor
-                        font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
+                }
+                // Its newest, as many as fit in one row.
+                RowLayout {
+                    id: newest
+
+                    readonly property int fitting: Math.max(3, Math.floor(width / KanteStyle.unit(120)))
+
+                    visible: place.modelData.newest.length > 0
+                    Layout.fillWidth: true
+                    Layout.topMargin: KanteStyle.unit(6)
+                    uniformCellSizes: true
+                    spacing: KanteStyle.unit(6)
+
+                    Repeater {
+                        model: newest.fitting
+
+                        Item {
+                            id: cell
+
+                            required property int index
+                            readonly property var still: place.modelData.newest[cell.index] ?? null
+
+                            Layout.fillWidth: true
+                            implicitHeight: tile.implicitHeight
+
+                            PictureTile {
+                                id: tile
+
+                                objectName: "sucherNewest"
+                                visible: cell.still !== null
+                                width: parent.width
+                                height: implicitHeight
+                                file: cell.still?.file ?? ""
+                                Accessible.name: cell.still ? [cell.still.name, cell.still.time, cell.still.focal].filter(t => t !== "").join(", ") : ""
+                                onClicked: page.push("StillPage", { stillId: cell.still.id })
+                            }
+                        }
                     }
                 }
             }
