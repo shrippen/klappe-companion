@@ -38,8 +38,13 @@ ShellPage {
             const found = (Data.parse(Sucher.stills(place)) ?? []).find(s => s.id === page.stillId)
             if (found) {
                 page.still = found
-                name.text = found.name
-                note.text = found.note
+                // A reread after its own save must not undo what is being typed ("Burg " kept).
+                if (!name.activeFocus) {
+                    name.text = found.name
+                }
+                if (!note.area.activeFocus) {
+                    note.text = found.note
+                }
                 return
             }
         }
