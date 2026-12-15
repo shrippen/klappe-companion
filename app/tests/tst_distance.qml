@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import Kante
 import Companion.Bridge
 
 // LF-14: focus from and to as distances. The pair shows each value with its own unit (an empty
@@ -199,5 +200,30 @@ TestCase {
         field.textEdited()
 
         verify(texts(half).indexOf(Texts.t("ui.unit.m")) >= 0, "the unit while typing: " + texts(half))
+    }
+
+    // NF-04: a button for gloves, 48 dp at least, and still inside its cell.
+    function test_the_infinity_button_is_big_enough_and_fits_the_cell() {
+        const cell = make(pair(null, null))
+        const buttons = []
+        const find = item => {
+            for (const child of item.children) {
+                if (child.objectName === "infinityButton") {
+                    buttons.push(child)
+                }
+                find(child)
+            }
+        }
+        find(cell)
+        compare(buttons.length, 2)
+
+        // A narrow cell: the button stays whole inside it.
+        cell.width = 220
+        for (const button of buttons) {
+            verify(button.width >= KanteStyle.unit(48) && button.height >= KanteStyle.unit(48), button.width + " x " + button.height)
+            const at = button.mapToItem(cell, 0, 0)
+            verify(at.y >= 0 && at.y + button.height <= cell.height, "inside the cell: y " + at.y + ", cell " + cell.height)
+            verify(at.x >= 0 && at.x + button.width <= cell.width, "inside the cell: x " + at.x + ", cell " + cell.width)
+        }
     }
 }
