@@ -2,11 +2,13 @@ import QtQuick
 import QtQuick.Layouts
 import Kante
 import Companion.Bridge
+import Companion.Platform
 import "../shell"
 import "../shell/data.js" as Data
 import "stops.js" as Stops
 
-// One kept measurement: the picture in false colour, its numbers, the setup it was made with.
+// One kept measurement: the picture beside the wall's colours (before 15.12.2026 the photo with the
+// colours over it), its numbers, the setup it was made with. A tap opens the picture large.
 ShellPage {
     id: page
 
@@ -16,7 +18,7 @@ ShellPage {
 
     function blank() {
         return { name: "", time_text: "", stops: Stops.blank(), columns: Stops.COLUMNS, tolerance: 0, even: "", even_tier: "good",
-            low: "", high: "", key: "", key_tier: "good", key_note: "", unsure_note: "", distance: "", distance_tier: "good", checks: [] }
+            low: "", high: "", key: "", key_tier: "good", key_note: "", unsure_note: "", distance: "", distance_tier: "good", checks: [], pair: false }
     }
 
     folder: "licht/"
@@ -49,7 +51,24 @@ ShellPage {
     ColumnLayout {
         spacing: KanteStyle.unit(12)
 
+        Image {
+            objectName: "keptPair"
+            visible: page.view.pair ?? false
+            Layout.fillWidth: true
+            Layout.preferredHeight: implicitWidth > 0 ? width * implicitHeight / implicitWidth : 0
+            asynchronous: true
+            fillMode: Image.PreserveAspectFit
+            source: visible && page.view.picture ? "file://" + page.view.picture : ""
+            Accessible.role: Accessible.Graphic
+            Accessible.name: page.view.name + ", " + page.view.even + " " + Texts.t("ui.light.even")
+
+            MouseArea {
+                anchors.fill: parent
+                onClicked: Platform.open(page.view.picture, "image/jpeg")
+            }
+        }
         Rectangle {
+            visible: !page.view.pair
             Layout.fillWidth: true
             Layout.preferredHeight: width / Stops.RATIO
             color: KanteStyle.stageColor
@@ -58,7 +77,7 @@ ShellPage {
                 anchors.fill: parent
                 asynchronous: true
                 fillMode: Image.Stretch
-                source: page.view.picture ? "file://" + page.view.picture : ""
+                source: !page.view.pair && page.view.picture ? "file://" + page.view.picture : ""
             }
             Text {
                 visible: !page.view.picture && views.currentIndex === 1
@@ -81,6 +100,7 @@ ShellPage {
             spacing: KanteStyle.unit(16)
 
             KanteFalseColorScale {
+                visible: !page.view.pair
                 Layout.alignment: Qt.AlignTop
                 labels: Stops.SCALE
                 title: Texts.t("ui.light.stops")
@@ -93,6 +113,7 @@ ShellPage {
                 KanteSegmented {
                     id: views
 
+                    visible: !page.view.pair
                     Layout.fillWidth: true
                     Layout.preferredHeight: KanteStyle.unit(48)
                     model: [Texts.t("ui.light.view.color"), Texts.t("ui.light.view.picture")]

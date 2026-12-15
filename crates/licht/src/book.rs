@@ -103,9 +103,13 @@ pub struct Measurement {
     /// The picture's file among the app's media.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub picture: Option<String>,
+    /// The picture shows the wall's colours beside the photo, with the numbers under it; before
+    /// 15.12.2026 it was the photo alone.
+    #[serde(default)]
+    pub pair: bool,
 }
 
-/// A picture of the monitor kept as seen: how its view was set stands in its bands and here.
+/// A picture of the monitor kept as seen: how its view was set stands in the line under it and here.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Picture {
     pub id: Uuid,
@@ -244,6 +248,7 @@ impl Book {
             columns: wall.columns,
             stops: wall.stops.iter().map(|s| s.map(hundredth)).collect(),
             unsure: wall.unsure,
+            pair: picture.is_some(),
             picture,
         });
     }

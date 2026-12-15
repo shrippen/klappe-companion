@@ -152,6 +152,8 @@ pub struct MeasurementView {
     pub checks: Vec<CheckView>,
     /// Where the picture is on this device; none without one.
     pub picture: Option<String>,
+    /// The picture shows the wall's colours beside the photo.
+    pub pair: bool,
 }
 
 /// Every key this file names, for the catalogue tests.
@@ -212,13 +214,18 @@ impl Session {
         format!("{sign}{:.1}", tenth.abs()).replace('.', self.decimal_sign())
     }
 
-    fn share_text(share: f64) -> String {
+    pub(super) fn share_text(share: f64) -> String {
         // Rounded down: "100 %" only when all of it is even.
         format!("{} %", (share * 100.0 + 1e-6).floor())
     }
 
     fn metres_text(&self, cm: u32) -> String {
         self.number_text(f64::from(cm) / CM_PER_M)
+    }
+
+    /// `2,4 m`.
+    pub(super) fn wall_distance(&self, cm: u32) -> String {
+        fill(self.text(METRES_KEY), &[&self.metres_text(cm)])
     }
 
     fn spot_place(&self, spot: &Spot) -> &str {
@@ -412,11 +419,12 @@ impl Session {
             },
             distance: m
                 .distance_cm
-                .map(|cm| fill(self.text(METRES_KEY), &[&self.metres_text(cm)]))
+                .map(|cm| self.wall_distance(cm))
                 .unwrap_or_default(),
             distance_tier: tier(!m.distance_cm.is_some_and(licht::too_near)),
             checks: self.check_views(&m.checks),
             picture: picture.map(|p| p.to_string_lossy().into_owned()),
+            pair: m.pair,
         })
     }
 }

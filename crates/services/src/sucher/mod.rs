@@ -7,7 +7,7 @@
 //!                                          └► still in sucher-<project>.yaml, saved at once
 //! ```
 
-mod bands;
+mod foot;
 mod klappe;
 mod show;
 
@@ -17,19 +17,17 @@ use uuid::Uuid;
 use crate::error::ServiceError;
 use crate::session::Session;
 
-#[cfg(test)]
-pub(crate) use bands::BandField;
-pub(crate) use bands::Bands;
+pub(crate) use foot::FootFields;
 
 #[cfg(test)]
-pub(crate) use bands::named_keys;
+pub(crate) use foot::named_keys;
 
 /// Name of a project's document, before its id.
 const DOC_PREFIX: &str = "sucher-";
 const MM: &str = "mm";
 const PICTURE_EXT: &str = "jpg";
 
-/// What the finder shows when a picture is kept, and what the bands are made of.
+/// What the finder shows when a picture is kept, and what the line under it is made of.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Shot {
     pub focal_mm: f64,

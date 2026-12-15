@@ -10,7 +10,7 @@ import "../shell/data.js" as Data
 // The Sucher (E-30): the back camera's picture over the whole screen as a lens of a focal length
 // shows it on the project's camera format, with the frame lines and the look LUT of Licht
 // (`Light.look`, `Light.chain`, E-29), and the shutter that keeps the frame's inside as seen with
-// its bands (`Platform.keepStill`, `Sucher.keep`). Whichever lens of the phone comes nearest is used.
+// a line under it (`StillCard`, `Sucher.keep`). Whichever lens of the phone comes nearest is used.
 //
 //   ┌─────────────────────────────────┐
 //   │ ‹  Rittersaal        [Rahmen][LUT][⚙]
@@ -94,46 +94,59 @@ ShellPage {
         }
     }
 
-    // What the still keeps, as a share of `view`: the frame's inside, or the whole picture.
+    // What the still keeps of `view`: the frame's inside, or the whole picture.
     function crop() {
-        if (view.width <= 0 || view.height <= 0) {
-            return Qt.rect(0, 0, 1, 1)
-        }
         const f = page.frameRatio > 0 ? guide.frame : Qt.rect(0, 0, picture.width, picture.height)
-        return Qt.rect((picture.x + f.x) / view.width, (picture.y + f.y) / view.height,
-                       f.width / view.width, f.height / view.height)
+        return Qt.rect(picture.x + f.x, picture.y + f.y, f.width, f.height)
     }
 
-    // The picture as seen (LUT included, frame lines not), cut to the frame, with its bands.
+    // What the bridge is told of the still: its focal length as the shutter is pressed.
+    property real shotFocal: 0
+
     function shoot() {
+        page.shotFocal = Finder.focal
         page.busy = true
-        const focal = Finder.focal
-        const bands = Data.parse(Sucher.bands(focal, page.frameRatio, page.frameRatio > 0 ? 1 : 0,
-                                              page.lutName, page.place, NaN, NaN)) ?? ({ top: "", bottom: "" })
-        const done = view.grabToImage(result => {
-            const file = Platform.keepStill(result.image, page.crop(), bands.top, bands.bottom, {
-                family: KanteStyle.defaultFont.family,
-                ink: KanteStyle.stageTextColor,
-                ground: Qt.alpha(KanteStyle.stageColor, 0.6)
-            })
-            const id = file !== "" ? Sucher.keep(file, focal, page.frameRatio, page.frameRatio > 0 ? 1 : 0,
-                                                 page.lutName, page.place, NaN, NaN) : ""
-            page.busy = false
-            if (id !== "") {
-                page.kept.tell()
-                return
-            }
-            page.lost.tell()
-        })
-        if (!done) {
-            page.busy = false
+    }
+
+    function keep(file) {
+        const id = file !== "" ? Sucher.keep(file, page.shotFocal, page.frameRatio, page.frameRatio > 0 ? 1 : 0,
+                                             page.lutName, page.place, NaN, NaN) : ""
+        page.busy = false
+        if (id !== "") {
+            page.kept.tell()
+            return
         }
+        page.lost.tell()
     }
 
     Rectangle {
         implicitHeight: page.Window.height
         color: KanteStyle.stageColor
 
+        // The picture as seen (LUT included, frame lines not), cut to the frame, with its line:
+        // under the page's ground while it is made.
+        Loader {
+            z: -1
+            active: page.busy
+
+            sourceComponent: StillCard {
+                columns: 1
+                foot: Data.parse(Sucher.foot(page.shotFocal, page.frameRatio, page.frameRatio > 0 ? 1 : 0,
+                                             page.lutName, page.place, NaN, NaN)) ?? ({})
+                // Not inside the signal: the loader must not drop the card that still speaks.
+                onWritten: file => Qt.callLater(page.keep, file)
+
+                ShaderEffectSource {
+                    readonly property rect cut: page.crop()
+
+                    objectName: "stillCut"
+                    width: cut.width
+                    height: cut.height
+                    sourceItem: view
+                    sourceRect: cut
+                }
+            }
+        }
         // The preview and the LUT on it, nothing over them: what the shutter grabs.
         Item {
             id: view

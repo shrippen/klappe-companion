@@ -6,7 +6,7 @@ import Companion.Platform
 import "../shell"
 import "../shell/data.js" as Data
 
-// One still: the picture with its bands, its name and note (saved while typing), its location,
+// One still: the picture with its line, its name and note (saved while typing), its location,
 // and "Löschen" (asked first; the still stays in the data, E-30, so it can come back).
 ShellPage {
     id: page

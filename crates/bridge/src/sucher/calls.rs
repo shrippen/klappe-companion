@@ -44,7 +44,7 @@ impl Sucher {
         self.show(Call::View, |s| Ok(s.sucher_formats()))
     }
 
-    pub(super) fn bands(
+    pub(super) fn foot(
         self: Pin<&mut Self>,
         focal_mm: f64,
         frame_w: f64,
@@ -63,12 +63,12 @@ impl Sucher {
                 (lat, lon),
             );
 
-            Ok(s.sucher_bands(&shot)?)
+            Ok(s.sucher_foot(&shot)?)
         })
     }
 
-    pub(super) fn band_fields(self: Pin<&mut Self>) -> QString {
-        self.show(Call::View, |s| Ok(s.sucher_band_fields()))
+    pub(super) fn foot_fields(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.sucher_foot_fields()))
     }
 
     pub(super) fn keep(
@@ -104,8 +104,8 @@ impl Sucher {
         self.alter(|s| Ok(s.sucher_set_format(&name.to_string(), width_mm, height_mm)?))
     }
 
-    pub(super) fn set_band_fields(self: Pin<&mut Self>, json: &QString) -> bool {
-        self.alter(|s| Ok(s.sucher_set_bands(&json.to_string())?))
+    pub(super) fn set_foot_fields(self: Pin<&mut Self>, json: &QString) -> bool {
+        self.alter(|s| Ok(s.sucher_set_foot(&json.to_string())?))
     }
 
     pub(super) fn set_place(self: Pin<&mut Self>, id: &QString, place: &QString) -> bool {

@@ -21,7 +21,7 @@ TestCase {
         Sucher.calls = []
         Sucher.stillsValue = ({ "a-hof": [{ id: "s1", name: "Tor", note: "", place: "a-hof", place_name: "Burghof",
             file: "/nowhere/s1.jpg", time: "09:41", focal: "50 mm", format: "Super 35" }] })
-        Sucher.fieldsValue = { top: ["focal"], bottom: ["place"], all: [{ key: "focal", name: "Brennweite" }, { key: "place", name: "Drehort" }] }
+        Sucher.fieldsValue = [{ key: "format", name: "Kameraformat", shown: true }, { key: "place", name: "Drehort", shown: false }]
         Finder.calls = []
         Finder.ready = false
         Finder.focal = 35
@@ -93,14 +93,14 @@ TestCase {
         compare(page.counts["a-hof"], 1)
     }
 
-    // A field put in the bottom band leaves the top one.
-    function test_a_band_field_moves_between_bands() {
+    // What the line under a still says is chosen field by field.
+    function test_a_field_of_the_line_is_turned_on_and_off() {
         openHome()
-        const chip = find("band_bottom_focal")
-        verify(chip)
-        chip.clicked()
-        compare(Sucher.fieldsValue.bottom.indexOf("focal") >= 0, true)
-        compare(Sucher.fieldsValue.top.indexOf("focal"), -1)
+        tryVerify(() => find("foot_place") !== null, 2000)
+        find("foot_place").clicked()
+        compare(Sucher.calls.join(), 'fields:["format","place"]')
+        find("foot_format").clicked()
+        compare(Sucher.fieldsValue.filter(f => f.shown).map(f => f.key).join(), "place")
     }
 
     function test_the_finder_opens_the_camera_at_the_place() {
@@ -131,18 +131,23 @@ TestCase {
         verify(find("finderReach").visible)
     }
 
-    // The shutter keeps the frame's inside with the bands, at the place.
+    // The shutter keeps the frame's inside with a line under it, at the place.
     function test_the_shutter_keeps_the_frame_at_the_place() {
         openFinder()
         verify(!find("finderShutter").enabled, "no shutter before a picture")
         Finder.ready = true
         find("finderShutter").clicked()
-        tryVerify(() => Platform.kept !== null, 2000)
-        const crop = Platform.kept.crop
-        verify(crop.height < 1, "the 2.39 frame cuts the 4:3 picture")
-        compare(Platform.kept.top, "35 mm")
-        compare(Platform.kept.bottom, "a-hof")
-        tryVerify(() => Sucher.calls.indexOf("keep:still-1.jpg:a-hof") >= 0, 2000)
+        const card = findChild(win, "stillCard")
+        verify(card, "the card is made")
+        const cut = findChild(card, "stillCut")
+        fuzzyCompare(cut.width / cut.height, 2.39, 0.02, "the frame's inside")
+        compare(cut.sourceRect.width, cut.width)
+        compare(findChild(card, "stillTitle").text, "35 mm")
+        compare(findChild(card, "stillPlace").text, "a-hof")
+        verify(findChild(card, "stillLine").y >= cut.height, "nothing lies on the picture")
+        tryVerify(() => Sucher.calls.indexOf("keep:still-1.jpg:a-hof") >= 0, 3000)
+        tryVerify(() => findChild(win, "stillCard") === null, 2000, "the card is gone")
+        verify(find("finderShutter").enabled)
     }
 
     // A still the phone could not write is said, not lost silently (review #181).
