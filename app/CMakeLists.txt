@@ -67,6 +67,10 @@ else()
     add_executable(camera_hold_test tests/camera_hold_test.cpp)
     target_include_directories(camera_hold_test PRIVATE platform)
     add_custom_command(TARGET camera_hold_test POST_BUILD COMMAND camera_hold_test)
+    # And which of the phone's cameras the viewfinder takes for a focal length.
+    add_executable(lens_choice_test tests/lens_choice_test.cpp platform/lens_choice.cpp)
+    target_include_directories(lens_choice_test PRIVATE platform)
+    add_custom_command(TARGET lens_choice_test POST_BUILD COMMAND lens_choice_test)
     # And the waveform and vectorscope of a picture.
     add_executable(traces_test tests/traces_test.cpp platform/traces.cpp)
     target_include_directories(traces_test PRIVATE platform)
