@@ -1,8 +1,6 @@
 //! What the Sucher's pages show: the stills of a location, the counts and the format.
 
-use std::collections::BTreeMap;
-
-use klappe_sucher::{presets, Format};
+use klappe_sucher::{presets, Format, Still};
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -11,8 +9,10 @@ use super::picture_name;
 use crate::error::ServiceError;
 use crate::session::Session;
 
-/// The key of the stills without a location in `sucher_counts`.
+/// The id of the stills without a location.
 const NO_PLACE: &str = "";
+/// So many stills of a location the overview shows: one row of a phone on its side.
+const NEWEST: usize = 6;
 
 /// A still as the list shows it.
 #[derive(Debug, Serialize)]
@@ -32,6 +32,16 @@ pub struct StillView {
     pub format: String,
 }
 
+/// A location of the overview, with how many stills it has and the newest of them.
+#[derive(Debug, Serialize)]
+pub struct PlaceStills {
+    /// Empty for the stills without a location.
+    pub id: String,
+    pub name: String,
+    pub count: usize,
+    pub newest: Vec<StillView>,
+}
+
 /// The project's camera format as the page shows it.
 pub type FormatView = Format;
 
@@ -45,25 +55,62 @@ impl Session {
         sheet
             .stills_at(place, &ids)
             .into_iter()
-            .map(|still| {
-                let file = self.store().media_path(&picture_name(still.id))?;
-                let at = still.place_in(&ids);
+            .map(|still| self.still_view(still, &places, &ids))
+            .collect()
+    }
 
-                Ok(StillView {
-                    id: still.id,
-                    name: still.name.v.clone(),
-                    note: still.note.v.clone(),
-                    place: at.map(str::to_string).unwrap_or_default(),
-                    place_name: at.map(|id| name_of(&places, id)).unwrap_or_default(),
-                    file: file
-                        .map(|p| p.to_string_lossy().into_owned())
-                        .unwrap_or_default(),
-                    time: self.when_stamp(still.taken),
-                    focal: self.focal_text(still.focal_mm),
-                    format: still.format.name.clone(),
+    /// Every location with its newest stills, those without one first (owner, 15.12.2026: the
+    /// overview shows the pictures).
+    pub fn sucher_gallery(&self) -> Result<Vec<PlaceStills>, ServiceError> {
+        let sheet = self.sucher_sheet()?;
+        let places = self.sucher_places();
+        let ids: Vec<String> = places.iter().map(|p| p.id.clone()).collect();
+        let none = PlaceView {
+            id: NO_PLACE.to_string(),
+            name: self.text("ui.sucher.no_place").to_string(),
+        };
+
+        std::iter::once(&none)
+            .chain(&places)
+            .map(|place| {
+                let at = Some(place.id.as_str()).filter(|id| *id != NO_PLACE);
+                let stills = sheet.stills_at(at, &ids);
+                let newest = stills.iter().take(NEWEST);
+
+                Ok(PlaceStills {
+                    id: place.id.clone(),
+                    name: place.name.clone(),
+                    count: stills.len(),
+                    newest: newest
+                        .map(|still| self.still_view(still, &places, &ids))
+                        .collect::<Result<_, _>>()?,
                 })
             })
             .collect()
+    }
+
+    fn still_view(
+        &self,
+        still: &Still,
+        places: &[PlaceView],
+        ids: &[String],
+    ) -> Result<StillView, ServiceError> {
+        let file = self.store().media_path(&picture_name(still.id))?;
+        let at = still.place_in(ids);
+
+        Ok(StillView {
+            id: still.id,
+            name: still.name.v.clone(),
+            note: still.note.v.clone(),
+            place: at.map(str::to_string).unwrap_or_default(),
+            place_name: at.map(|id| name_of(places, id)).unwrap_or_default(),
+            file: file
+                .map(|p| p.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            time: self.when_stamp(still.taken),
+            focal: self.focal_text(still.focal_mm),
+            format: still.format.name.clone(),
+        })
     }
 
     /// The location of the newest still that has one; none without such a still.
@@ -83,21 +130,6 @@ impl Session {
             .filter_map(|place| Some((newest(place)?, place)))
             .max_by_key(|(taken, _)| *taken)
             .map(|(_, place)| place.clone()))
-    }
-
-    /// How many living stills each location has, by its id; `""` is those without one.
-    pub fn sucher_counts(&self) -> Result<BTreeMap<String, usize>, ServiceError> {
-        let sheet = self.sucher_sheet()?;
-        let places = self.sucher_places();
-        let ids: Vec<String> = places.iter().map(|p| p.id.clone()).collect();
-
-        let mut counts = BTreeMap::new();
-        counts.insert(NO_PLACE.to_string(), sheet.stills_at(None, &ids).len());
-        for id in &ids {
-            counts.insert(id.clone(), sheet.stills_at(Some(id), &ids).len());
-        }
-
-        Ok(counts)
     }
 
     /// The project's camera format; Super 35 while none is set.

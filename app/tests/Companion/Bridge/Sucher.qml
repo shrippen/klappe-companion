@@ -32,13 +32,14 @@ QtObject {
     function setLook(json) { sucher.lookValue = JSON.parse(json); return true }
     function lastPlace() { return JSON.stringify(sucher.lastPlaceValue) }
     function stills(place) { return JSON.stringify(sucher.stillsValue[place] ?? []) }
-    function counts() {
-        const all = {}
-        for (const place in sucher.stillsValue) {
-            all[place] = sucher.stillsValue[place].length
-        }
-        return JSON.stringify(all)
+    function gallery() {
+        return JSON.stringify([{ id: "", name: "ui.sucher.no_place" }].concat(sucher.placesValue).map(p => {
+            const stills = sucher.stillsValue[p.id] ?? []
+            return { id: p.id, name: p.name, count: stills.length, newest: stills.slice(0, 6) }
+        }))
     }
+    function share(id) { sucher.run("share:" + id); return JSON.stringify("/out/" + id + ".jpg") }
+    function sharePlace(place) { sucher.run("sharePlace:" + place); return JSON.stringify("/out/" + place + ".zip") }
     function format() { return JSON.stringify(sucher.formatValue) }
     function formats() { return JSON.stringify(sucher.formatsValue) }
     function setFormat(name, w, h) { return sucher.run("format:" + name) }

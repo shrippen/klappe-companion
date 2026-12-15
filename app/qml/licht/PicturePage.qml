@@ -2,11 +2,11 @@ import QtQuick
 import QtQuick.Layouts
 import Kante
 import Companion.Bridge
-import Companion.Platform
 import "../shell"
 import "../shell/data.js" as Data
 
-// One kept picture of the monitor, the camera's beside the view, with its line. A tap opens it large.
+// One kept picture of the monitor, the camera's beside the view, with its line:
+// swiped to the next, a tap shows it in full.
 ShellPage {
     id: page
 
@@ -14,13 +14,34 @@ ShellPage {
     // `Light.pictureView`.
     property var view: ({ name: "", time_text: "", said: "", picture: null })
 
+    // The pictures kept, for the swipe; the measurements have their own page.
+    property var siblings: []
+
     folder: "licht/"
     title: page.view.name
-    onReload: page.view = Data.parse(Light.pictureView(page.pictureId)) ?? page.view
+    onReload: page.read()
+    onPictureIdChanged: page.read()
+
+    function read() {
+        if (page.pictureId === "") {
+            return
+        }
+        page.view = Data.parse(Light.pictureView(page.pictureId)) ?? page.view
+        const kept = (Data.parse(Light.homeView())?.items ?? []).filter(i => i.kind === "picture" && i.picture)
+        page.siblings = kept.map(i => ({ id: i.id, file: i.picture, name: i.name + ", " + i.said }))
+    }
 
     // Drawn before the first tap (PageCache); nothing to read yet.
     function warm() {}
 
+    PictureViewer {
+        id: viewer
+
+        pictures: page.siblings
+        current: page.pictureId
+        onMoved: id => page.pictureId = id
+        onShareAsked: hand.handOn()
+    }
     NameDialog {
         id: rename
 
@@ -44,26 +65,16 @@ ShellPage {
     ColumnLayout {
         spacing: KanteStyle.unit(12)
 
-        Image {
-            id: still
-
-            objectName: "keptPicture"
-            visible: source.toString() !== ""
+        PictureStrip {
+            visible: page.view.picture !== null
             Layout.fillWidth: true
-            Layout.preferredHeight: implicitWidth > 0 ? width * implicitHeight / implicitWidth : 0
-            asynchronous: true
-            fillMode: Image.PreserveAspectFit
-            source: page.view.picture ? "file://" + page.view.picture : ""
-            Accessible.role: Accessible.Graphic
-            Accessible.name: page.view.name + ", " + page.view.said
-
-            MouseArea {
-                anchors.fill: parent
-                onClicked: Platform.open(page.view.picture, "image/jpeg")
-            }
+            pictures: page.siblings
+            current: page.pictureId
+            onMoved: id => page.pictureId = id
+            onOpened: viewer.open()
         }
         Text {
-            visible: !still.visible
+            visible: page.view.picture === null
             Layout.fillWidth: true
             text: Texts.t("ui.light.no_picture")
             color: KanteStyle.mutedTextColor
@@ -82,6 +93,15 @@ ShellPage {
             text: page.view.time_text
             color: KanteStyle.mutedTextColor
             font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, false)
+        }
+        ShareActions {
+            id: hand
+
+            objectName: "pictureShare"
+            visible: page.view.picture !== null
+            make: () => Data.parse(Light.share(page.pictureId)) ?? ""
+            fileName: Data.baseName(hand.target)
+            mime: "image/jpeg"
         }
         RowLayout {
             Layout.fillWidth: true

@@ -70,9 +70,18 @@ pub(crate) mod qobject {
         /// `[{id, name, note, place, placeName, file, time, focal, format}]`.
         #[qinvokable]
         fn stills(self: Pin<&mut Sucher>, place: &QString) -> QString;
-        /// How many stills each location has, `{"<place id>": n, "": n}`.
+        /// The locations with their newest stills, `[{id, name, count, newest: [still]}]`, those
+        /// without a location (id "") first.
         #[qinvokable]
-        fn counts(self: Pin<&mut Sucher>) -> QString;
+        fn gallery(self: Pin<&mut Sucher>) -> QString;
+        /// The still's picture in the outbox under a speaking name; its path as a JSON text, empty
+        /// on failure.
+        #[qinvokable]
+        fn share(self: Pin<&mut Sucher>, id: &QString) -> QString;
+        /// The same for all stills of a location ("" for those without one), as a ZIP.
+        #[qinvokable]
+        #[cxx_name = "sharePlace"]
+        fn share_place(self: Pin<&mut Sucher>, place: &QString) -> QString;
         /// The project's camera format, `{name, width_mm, height_mm}`.
         #[qinvokable]
         fn format(self: Pin<&mut Sucher>) -> QString;

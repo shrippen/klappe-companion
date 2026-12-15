@@ -18,6 +18,7 @@ QtObject {
     property var measurements: ({})
     property string failKey: ""
     property var calls: []
+    function share(id) { light.calls = light.calls.concat(["share:" + id]); return JSON.stringify("/out/" + id + ".jpg") }
     property int looks: 0
     property var lookValue: ({
         greenscreen: false, frame_on: true, frame_ratio: 2.39, legend: true, wave_opacity: 1.0, view: "false_color",

@@ -158,5 +158,9 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "pictureView"]
         fn picture_view(self: Pin<&mut Light>, id: &QString) -> QString;
+        /// The picture of a kept picture or measurement in the outbox under a speaking name; its
+        /// path as a JSON text, empty on failure.
+        #[qinvokable]
+        fn share(self: Pin<&mut Light>, id: &QString) -> QString;
     }
 }

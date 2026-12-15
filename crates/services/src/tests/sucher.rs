@@ -107,10 +107,55 @@ fn stills_are_listed_by_location_newest_first() {
     assert!(session.sucher_stills(Some(saal)).unwrap().is_empty());
     assert_eq!(session.sucher_stills(None).unwrap().len(), 1);
 
-    let counts = session.sucher_counts().unwrap();
-    assert_eq!(counts[""], 1);
-    assert_eq!(counts[hof], 2);
-    assert_eq!(counts[saal], 0);
+    let gallery = session.sucher_gallery().unwrap();
+    let count = |id: &str| gallery.iter().find(|p| p.id == id).map(|p| p.count);
+    assert_eq!(
+        (gallery[0].id.as_str(), gallery[0].name.as_str()),
+        ("", "Ohne Drehort")
+    );
+    assert_eq!(
+        (count(""), count(hof), count(saal)),
+        (Some(1), Some(2), Some(0))
+    );
+    let at_hof = gallery.iter().find(|p| p.id == hof).unwrap();
+    assert_eq!(at_hof.newest[0].id, second, "the newest first");
+}
+
+// Owner, 15.12.2026: one picture or a location's as a ZIP to hand on, under names that say what they
+// are.
+#[test]
+fn a_still_and_a_location_are_handed_out() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, hof, saal) = with_places(&dir);
+    let first = keep(&mut session, &dir, Some(hof));
+    session.sucher_set_name(first, "Tor: Süd").unwrap();
+    drop(session);
+    let mut session = open_at(dir.path(), LATER);
+    let second = keep(&mut session, &dir, Some(hof));
+
+    let one = session.sucher_share(first).unwrap();
+    let name = one.file_name().unwrap().to_string_lossy().into_owned();
+    assert!(name.ends_with("_Burghof_Tor-Süd-50-mm.jpg"), "{name}");
+    let kept = session.sucher_stills(Some(hof)).unwrap();
+    let file = &kept.iter().find(|s| s.id == first).unwrap().file;
+    assert_eq!(std::fs::read(&one).unwrap(), std::fs::read(file).unwrap());
+
+    let all = session.sucher_share_place(Some(hof)).unwrap();
+    assert!(all.to_string_lossy().ends_with("_Burghof.zip"));
+    let bytes = std::fs::read(&all).unwrap();
+    assert!(bytes.starts_with(b"PK"));
+    let holds = |text: &str| bytes.windows(text.len()).any(|w| w == text.as_bytes());
+    assert!(holds("01_Tor-Süd-50-mm.jpg"), "the oldest first");
+    assert!(holds("02_2"), "without a name by its time");
+
+    // A file this device lacks is left out; without any there is nothing to hand on.
+    std::fs::remove_file(file).unwrap();
+    assert!(session.sucher_share(first).is_err());
+    assert!(session.sucher_share_place(Some(hof)).is_ok());
+    session.sucher_remove(second).unwrap();
+    let none = session.sucher_share_place(Some(hof)).unwrap_err();
+    assert_eq!(none.key(), "ui.error.no_picture");
+    assert!(session.sucher_share_place(Some(saal)).is_err());
 }
 
 #[test]

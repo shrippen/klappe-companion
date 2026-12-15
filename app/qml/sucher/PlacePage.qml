@@ -8,15 +8,13 @@ import "../shell"
 import "../shell/data.js" as Data
 
 // The stills kept at one location ("" for none), newest first. "Sucher hier" opens the
-// viewfinder at this location; a tap on a still opens it.
+// viewfinder at this location, "Teilen" hands them all on as a ZIP; a tap on a still opens it.
 ShellPage {
     id: page
 
     property string place: ""
     property string placeName: ""
     property var stills: []
-    // Pictures are decoded this wide, enough for the list.
-    readonly property int thumbPixels: 720
 
     folder: "sucher/"
     title: page.placeName
@@ -39,10 +37,29 @@ ShellPage {
             enabled: Finder.available
             onTriggered: page.push("FinderPage", { place: page.place, placeName: page.placeName })
         }
+        endAction: page.stills.length === 0 ? null : shareAll
+    }
+
+    QQC2.Action {
+        id: shareAll
+
+        text: Texts.t("ui.share")
+        onTriggered: zip.handOn()
     }
 
     ColumnLayout {
         spacing: KanteStyle.unit(12)
+
+        ShareActions {
+            id: zip
+
+            objectName: "placeShare"
+            visible: note !== ""
+            buttons: false
+            make: () => Data.parse(Sucher.sharePlace(page.place)) ?? ""
+            fileName: Data.baseName(zip.target)
+            mime: "application/zip"
+        }
 
         Text {
             objectName: "placeEmpty"
@@ -53,42 +70,21 @@ ShellPage {
             color: KanteStyle.mutedTextColor
             font: KanteStyle.defaultFont
         }
-        Repeater {
-            model: page.stills
+        PictureGrid {
+            visible: page.stills.length > 0
 
-            CutButton {
-                id: still
+            Repeater {
+                model: page.stills
 
-                required property var modelData
+                PictureTile {
+                    required property var modelData
 
-                objectName: "placeStill"
-                Layout.fillWidth: true
-                implicitHeight: shot.height + KanteStyle.unit(48)
-                accessibleName: (modelData.name !== "" ? modelData.name : modelData.time) + ", " + modelData.focal
-                onClicked: page.push("StillPage", { stillId: still.modelData.id })
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: KanteStyle.unit(8)
-                    spacing: KanteStyle.unit(4)
-
-                    Image {
-                        id: shot
-
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: width * (sourceSize.height > 0 ? sourceSize.height / sourceSize.width : 0.5)
-                        fillMode: Image.PreserveAspectFit
-                        asynchronous: true
-                        sourceSize.width: page.thumbPixels
-                        source: "file://" + still.modelData.file
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                        text: [still.modelData.name, still.modelData.time, still.modelData.focal].filter(t => t !== "").join(" · ")
-                        color: KanteStyle.textColor
-                        font: KanteStyle.labelFont()
-                    }
+                    objectName: "placeStill"
+                    Layout.fillWidth: true
+                    file: modelData.file
+                    title: modelData.name !== "" ? modelData.name : modelData.time
+                    meta: modelData.focal
+                    onClicked: page.push("StillPage", { stillId: modelData.id })
                 }
             }
         }

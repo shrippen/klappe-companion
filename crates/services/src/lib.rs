@@ -8,6 +8,7 @@ mod copy;
 mod devices;
 mod error;
 mod foot;
+mod handout;
 mod i18n;
 mod klappe;
 pub mod licht;

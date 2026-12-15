@@ -128,4 +128,8 @@ impl Light {
     pub(super) fn picture_view(self: Pin<&mut Self>, id: &QString) -> QString {
         self.show(Call::View, |s| Ok(s.light_picture(uuid(id)?)?))
     }
+
+    pub(super) fn share(self: Pin<&mut Self>, id: &QString) -> QString {
+        self.show(Call::Command, |s| Ok(s.light_share(uuid(id)?)?))
+    }
 }

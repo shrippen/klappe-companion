@@ -99,48 +99,28 @@ ShellPage {
             color: KanteStyle.mutedTextColor
             font: KanteStyle.defaultFont
         }
-        Repeater {
-            model: page.view.items
+        PictureGrid {
+            visible: page.view.items.length > 0
 
-            CutButton {
-                id: item
+            Repeater {
+                model: page.view.items
 
-                required property var modelData
-                readonly property bool wall: modelData.kind === "wall"
-                readonly property bool good: modelData.tier === "good"
+                PictureTile {
+                    id: item
 
-                objectName: "lightItem"
-                Layout.fillWidth: true
-                implicitHeight: KanteStyle.unit(56)
-                accessibleName: modelData.name + ", " + modelData.said + (item.wall ? " " + Texts.t("ui.light.even") : "")
-                onClicked: item.wall ? page.push("MeasurementPage", { measurementId: item.modelData.id })
-                                     : page.push("PicturePage", { pictureId: item.modelData.id })
+                    required property var modelData
+                    readonly property bool wall: modelData.kind === "wall"
+                    readonly property bool good: modelData.tier === "good"
 
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: KanteStyle.unit(14)
-                    anchors.rightMargin: KanteStyle.unit(14)
-                    spacing: KanteStyle.unit(8)
-
-                    Text {
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                        text: item.modelData.name
-                        color: KanteStyle.strongTextColor
-                        font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.1)
-                    }
-                    Text {
-                        text: item.modelData.time_text
-                        color: KanteStyle.mutedTextColor
-                        font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
-                    }
-                    Text {
-                        Layout.maximumWidth: item.width / 2
-                        elide: Text.ElideRight
-                        text: (!item.wall ? "" : item.good ? "✓ " : "! ") + item.modelData.said
-                        color: !item.wall ? KanteStyle.textColor : item.good ? KanteStyle.positiveTextColor : KanteStyle.warningColor
-                        font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
-                    }
+                    objectName: "lightItem"
+                    Layout.fillWidth: true
+                    file: modelData.picture
+                    title: modelData.name
+                    meta: item.wall ? (item.good ? "✓ " : "! ") + modelData.said : modelData.time_text
+                    metaColor: !item.wall ? KanteStyle.mutedTextColor : item.good ? KanteStyle.positiveTextColor : KanteStyle.warningColor
+                    accessibleName: modelData.name + ", " + modelData.said + (item.wall ? " " + Texts.t("ui.light.even") : "") + ", " + modelData.time_text
+                    onClicked: item.wall ? page.push("MeasurementPage", { measurementId: item.modelData.id })
+                                         : page.push("PicturePage", { pictureId: item.modelData.id })
                 }
             }
         }

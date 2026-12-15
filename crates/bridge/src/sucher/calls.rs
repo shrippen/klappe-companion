@@ -36,8 +36,18 @@ impl Sucher {
         })
     }
 
-    pub(super) fn counts(self: Pin<&mut Self>) -> QString {
-        self.show(Call::View, |s| Ok(s.sucher_counts()?))
+    pub(super) fn gallery(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.sucher_gallery()?))
+    }
+
+    pub(super) fn share(self: Pin<&mut Self>, id: &QString) -> QString {
+        self.show(Call::Command, |s| Ok(s.sucher_share(uuid(id)?)?))
+    }
+
+    pub(super) fn share_place(self: Pin<&mut Self>, place: &QString) -> QString {
+        self.show(Call::Command, |s| {
+            Ok(s.sucher_share_place(place_id(place).as_deref())?)
+        })
     }
 
     pub(super) fn format(self: Pin<&mut Self>) -> QString {

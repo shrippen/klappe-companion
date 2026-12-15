@@ -60,6 +60,8 @@ pub enum ServiceError {
     Sucher(#[from] klappe_sucher::SucherError),
     #[error("the Sucher needs an open project")]
     NoSucherProject,
+    #[error("no file of the picture on this device")]
+    NoPicture,
     #[error("the day's ZIP or the backup is missing")]
     NotExported,
     #[error("Klappe project: {0}")]
@@ -114,6 +116,7 @@ impl ServiceError {
             ServiceError::Vfx(VfxError::VoiceOnSplat) => Some("ui.error.voice_on_splat"),
             ServiceError::MediaTooBig => Some("ui.error.media_big"),
             ServiceError::Photo(_) => Some("ui.error.photo"),
+            ServiceError::NoPicture => Some("ui.error.no_picture"),
             ServiceError::NotExported => Some("ui.error.not_closed"),
             _ => self.light_key().or_else(|| self.sucher_key()),
         }
