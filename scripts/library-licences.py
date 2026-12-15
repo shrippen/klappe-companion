@@ -14,6 +14,7 @@ import html
 import json
 import pathlib
 import re
+import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -25,7 +26,8 @@ QT_MODULES = ("qtbase", "qtdeclarative", "qtmultimedia", "qtsvg")
 QT_OUT = re.compile(r"^(Test|QSQLite|FFmpeg|BundledResonance)|d3d12|cmake")
 TEXTS = [pathlib.Path("/usr/share/licenses/qt6-base"), pathlib.Path("/usr/share/licenses/spdx"),
          ROOT / "scripts/licences"]
-RUST = HOME / ".local/share/klappe-companion-rust/rustup/toolchains/stable-x86_64-unknown-linux-gnu/share/doc/rust"
+TOOLCHAIN = HOME / ".local/share/klappe-companion-rust/rustup/toolchains/stable-x86_64-unknown-linux-gnu"
+RUST = TOOLCHAIN / "share/doc/rust"
 # The crates inside the Android library (lib/rustlib/aarch64-linux-android/lib).
 RUST_CRATES = ("addr2line", "adler2", "cfg-if", "gimli", "hashbrown", "libc", "memchr", "miniz_oxide",
                "object", "rustc-demangle")
@@ -96,7 +98,8 @@ def rust():
     parts = ["\n".join(sorted(set(crates))) + "\n\n" + text for text, crates in by_text.items()]
     names = ("MIT", "Apache-2.0", "Unicode-3.0")
     texts = [f"{name}\n\n{licence_text(name)}" for name in names]
-    return "Rust's standard library\n\n" + plain(own) + RULE + RULE.join(sorted(parts) + texts) + "\n"
+    version = subprocess.run([TOOLCHAIN / "bin/rustc", "--version"], check=True, capture_output=True, text=True).stdout.split()[1]
+    return f"The standard library of Rust {version}:\n\n" + plain(own) + RULE + RULE.join(sorted(parts) + texts) + "\n"
 
 
 def main():

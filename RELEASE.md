@@ -35,10 +35,18 @@ fixed: a change reads the older form and has a test for it.
    https://shrippen.github.io/klappe-companion/ shows the release.
 
 0.1.0 is the first with this key. The APKs before it carry a debug key, so Android refuses 0.1.0
-over them: the old app is deleted, with its data (owner, 15.12.2026). What is linked to a Klappe
-folder comes back from there after a sync; projects without one only from a backup made before
-(Settings); Licht's measurements and pictures are lost. A debug APK in turn never installs over a
-release: the owner's phone takes releases, tests run as "Companion Messung".
+over them: the old app is deleted, with its data (owner, 15.12.2026). Before that, on the phone:
+
+1. Sync each project with a Klappe folder until its sync page says that nothing is waiting, media
+   included: this comes back after signing in again.
+2. Make a backup (Settings) and put it on the computer. It holds the data sheets of every project,
+   not the files of photos and voice notes.
+3. What is in neither is lost: photos and voice notes of projects without a folder, Licht's
+   measurements, pictures and LUTs, the Sucher's stills and settings, the settings of the app.
+   What is to stay is shared from the app first.
+
+A debug APK in turn never installs over a release: the owner's phone takes releases, tests run as
+"Companion Messung".
 
 The signing key is the owner's (`~/.android/klappe-companion-release.jks`, a copy in the password
 manager) and, for the workflow, in the GitHub secrets `COMPANION_KEYSTORE_B64`,

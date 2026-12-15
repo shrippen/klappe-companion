@@ -17,8 +17,17 @@ ShellPage {
     title: page.name !== "" ? page.name : Texts.t("ui.about.licences")
 
     ListView {
+        id: list
+
+        // Delegates are as wide as the page less its margins.
+        readonly property real room: width - leftMargin - rightMargin
+
         objectName: "licenceText"
         model: Data.parse(page.name !== "" ? AppInfo.licenceText(page.name) : AppInfo.licences()) ?? []
+        leftMargin: KanteStyle.unit(12)
+        rightMargin: KanteStyle.unit(12)
+        topMargin: KanteStyle.unit(12)
+        bottomMargin: KanteStyle.unit(12)
         spacing: page.name !== "" ? KanteStyle.unit(8) : 0
         delegate: page.name !== "" ? paragraph : entry
         footer: page.name !== "" ? null : link
@@ -31,7 +40,7 @@ ShellPage {
             required property string modelData
 
             objectName: "licence"
-            width: ListView.view.width
+            width: list.room
             height: Math.max(implicitHeight, KanteStyle.unit(48))
             emphasis: KanteButton.Emphasis.Quiet
             text: modelData
@@ -42,7 +51,7 @@ ShellPage {
         id: link
 
         KanteButton {
-            width: ListView.view.width
+            width: list.room
             height: Math.max(implicitHeight, KanteStyle.unit(48))
             text: Texts.t("ui.about.licences.open")
             onClicked: Qt.openUrlExternally(page.sources)
@@ -54,7 +63,7 @@ ShellPage {
         QQC2.Label {
             required property string modelData
 
-            width: ListView.view.width
+            width: list.room
             text: modelData
             textFormat: Text.PlainText
             color: KanteStyle.textColor

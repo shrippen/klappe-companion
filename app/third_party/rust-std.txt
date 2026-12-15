@@ -1,4 +1,4 @@
-Rust's standard library
+The standard library of Rust 1.100.1:
 
 In-tree files
 

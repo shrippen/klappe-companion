@@ -70,3 +70,44 @@ fn the_licences_of_the_crates_are_current() {
         String::from_utf8_lossy(&run.stderr)
     );
 }
+
+/// The parts a reviewer found missing before the first release (#200), and the texts they ask.
+#[test]
+fn the_app_carries_the_licences_of_what_is_built_in() {
+    let qt = include_str!("../../../../app/third_party/qt.txt");
+    let rust = include_str!("../../../../app/third_party/rust-std.txt");
+
+    for part in [
+        "Freetype",
+        "Harfbuzz",
+        "Libpng",
+        "Pcre2",
+        "Libjpeg",
+        "doubleconversion",
+        "md4c",
+        "yoga",
+        "The FreeType Project LICENSE",
+        "Independent JPEG Group",
+    ] {
+        assert!(qt.contains(part), "{part}");
+    }
+    for part in ["The Rust Project Developers", "gimli", "Unicode"] {
+        assert!(rust.contains(part), "{part}");
+    }
+}
+
+/// The lists name the versions a release is built with.
+#[test]
+fn the_licences_are_those_of_the_versions_built_with() {
+    let build = include_str!("../../../../scripts/build-deps-android.sh");
+    let version = |name: &str| {
+        let start = format!("{name}=\"");
+        let line = build.lines().find_map(|l| l.strip_prefix(&start)).unwrap();
+        line.split('"').next().unwrap().to_owned()
+    };
+    let qt = include_str!("../../../../app/third_party/qt.txt");
+    let rust = include_str!("../../../../app/third_party/rust-std.txt");
+
+    assert!(qt.contains(&format!("Qt {} ", version("QT_VERSION"))));
+    assert!(rust.contains(&format!("Rust {}:", version("RUST_VERSION"))));
+}

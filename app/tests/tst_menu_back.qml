@@ -48,6 +48,10 @@ TestCase {
         findChild(win.pageStack.currentItem, "licence").clicked()
 
         tryVerify(() => win.pageStack.currentItem.title === "Qt", 2000)
-        compare(findChild(win.pageStack.currentItem, "licenceText").count, 2)
+        const list = findChild(win.pageStack.currentItem, "licenceText")
+        compare(list.count, 2)
+        tryVerify(() => list.itemAtIndex(0) !== null, 2000)
+        const left = list.itemAtIndex(0).mapToItem(win.pageStack.currentItem, 0, 0).x
+        verify(left >= 8 && left + list.itemAtIndex(0).width <= win.pageStack.currentItem.width - 8, "not at the edge")
     }
 }

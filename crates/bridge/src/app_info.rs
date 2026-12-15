@@ -99,32 +99,3 @@ impl qobject::AppInfo {
         json(&parts)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::LICENCES;
-
-    /// The parts a reviewer found missing before the first release (#200), and the texts they ask.
-    #[test]
-    fn the_app_carries_the_licences_of_what_is_built_in() {
-        let of = |name: &str| LICENCES.iter().find(|(n, _)| *n == name).unwrap().1;
-        for part in [
-            "Freetype",
-            "Harfbuzz",
-            "Libpng",
-            "Pcre2",
-            "Libjpeg",
-            "doubleconversion",
-            "md4c",
-            "yoga",
-            "The FreeType Project LICENSE",
-            "Independent JPEG Group",
-        ] {
-            assert!(of("Qt").contains(part), "{part}");
-        }
-        for part in ["The Rust Project Developers", "gimli", "Unicode"] {
-            assert!(of("Rust").contains(part), "{part}");
-        }
-        assert!(LICENCES.iter().all(|(_, text)| text.len() > 500));
-    }
-}
