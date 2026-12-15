@@ -94,6 +94,17 @@ void testMeasuredFocal()
     check(near(measuredFocal(4.38, 5.6448, 4032, 9000), 4.38), "a wrong entry");
 }
 
+void testWidest()
+{
+    // Review of #199: upright in 2.39 : 1 the Pixel 4 reaches 26.5 mm on Super 35, not 18.
+    const Camera main{"0", 5.6448, 4.506, 1, 8};
+    const Camera wide{"2", 5.6448, 2.2, 1, 4};
+    const Format upright{span(kSuper35, 2.39, Held::Upright, 4.0 / 3), kSuper35.heightMm};
+    check(near(widest({main}, upright), 26.49), "the main lens alone");
+    check(widest({main, wide}, upright) < 18, "the wide one reaches further");
+    check(widest({}, upright) == 0, "no camera");
+}
+
 void testNoCamera()
 {
     check(choose({}, kSuper35, 50).id.empty(), "no camera, no choice");
@@ -110,6 +121,7 @@ int main()
     testBackFromZoom();
     testFrameOnFilm();
     testMeasuredFocal();
+    testWidest();
     testNoCamera();
 
     return failures == 0 ? 0 : 1;
