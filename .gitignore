@@ -6,3 +6,8 @@
 
 # Worktrees of Claude Code agents
 /.claude/worktrees/
+
+# Signing keys and Python's bytecode
+*.jks
+*.keystore
+__pycache__/

@@ -6,9 +6,8 @@
 // backend out of the APK; keep all three when following a new template.
 //
 // Signing reads four Gradle properties (RELEASE_STORE_FILE, RELEASE_STORE_PASSWORD,
-// RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD), set in gradle.properties from the COMPANION_KEYSTORE_PATH,
-// COMPANION_KEYSTORE_PASSWORD, COMPANION_KEY_ALIAS and COMPANION_KEY_PASSWORD values. Without
-// them, `release` builds are unsigned.
+// RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD), which scripts/build-android.sh sets from the
+// COMPANION_KEYSTORE_* and COMPANION_KEY_* variables. Without them, `release` builds are unsigned.
 buildscript {
     repositories {
         google()

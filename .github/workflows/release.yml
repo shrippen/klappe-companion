@@ -1,0 +1,152 @@
+name: release
+
+# A tag v* reaches GitHub through the Gitea push mirror; the Gitea release (notes only) is made
+# there with gt. Here the GitHub release is created with the same notes (scripts/release-notes.sh)
+# and the signed APK is built, checked and attached (RELEASE.md).
+#
+# Run by hand (workflow_dispatch):
+#   - without `tag`: a signed test APK as a workflow artifact, no release;
+#   - with `tag` (e.g. v0.1.0): builds that tag and attaches the APK to its existing release.
+#
+# Secrets: COMPANION_KEYSTORE_B64 (the keystore, base64), COMPANION_KEYSTORE_PASSWORD,
+# COMPANION_KEY_ALIAS, COMPANION_KEY_PASSWORD.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to attach the APK to (empty: test build only)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    # GitHub only: Gitea would read this file too if its own workflows went away.
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Version
+        id: version
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="$INPUT_TAG"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then tag="$GITHUB_REF_NAME"; fi
+          if [ -n "$tag" ] && ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::not a release tag: $tag"; exit 1
+          fi
+          version="${tag#v}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${version:-test}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.version.outputs.tag || github.ref }}
+
+      # The tag names the file; three files name the app inside it. All must agree.
+      - name: Tag matches the app's version
+        if: steps.version.outputs.tag != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: scripts/check-version.sh "$VERSION"
+
+      - name: GitHub release
+        if: steps.version.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release view "$TAG" > /dev/null 2>&1 && exit 0
+          # Fails without a section "## [X.Y.Z] — YYYY-MM-DD" or with an empty one.
+          scripts/release-notes.sh "$VERSION" > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --title "Klappe Companion $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
+
+  apk:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release.outputs.tag || github.ref }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Qt's host tools (qsb for Kirigami's shaders) need the GL libraries a desktop has.
+      - name: Host tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libegl1 libgl1 libopengl0 libxkbcommon0 libfontconfig1 ninja-build > /dev/null
+          pipx install aqtinstall
+          # yes ends with SIGPIPE once all licences are accepted.
+          (yes || true) | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+            "ndk;27.2.12479018" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+
+      # Qt and KF6 change only with their versions in the script.
+      - uses: actions/cache@v4
+        continue-on-error: true
+        with:
+          path: |
+            ~/Qt
+            ~/kf6-android
+          key: android-${{ hashFiles('scripts/build-deps-android.sh') }}
+
+      - name: Qt, KF6 and Rust for Android
+        run: scripts/build-deps-android.sh
+
+      - name: Licence texts are current
+        run: scripts/crate-licences.py --check
+
+      - name: Build and sign
+        env:
+          COMPANION_KEYSTORE_B64: ${{ secrets.COMPANION_KEYSTORE_B64 }}
+          COMPANION_KEYSTORE_PASSWORD: ${{ secrets.COMPANION_KEYSTORE_PASSWORD }}
+          COMPANION_KEY_ALIAS: ${{ secrets.COMPANION_KEY_ALIAS }}
+          COMPANION_KEY_PASSWORD: ${{ secrets.COMPANION_KEY_PASSWORD }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          [ -n "$COMPANION_KEYSTORE_B64" ] || { echo "::error::the secret COMPANION_KEYSTORE_B64 is missing"; exit 1; }
+          export COMPANION_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$COMPANION_KEYSTORE_PATH"' EXIT
+          base64 -d <<< "$COMPANION_KEYSTORE_B64" > "$COMPANION_KEYSTORE_PATH"
+          unset COMPANION_KEYSTORE_B64
+
+          scripts/build-android.sh release
+          mkdir -p assets
+          mv dist/android/klappe-companion-release.apk "assets/KlappeCompanion-$VERSION.apk"
+
+      - name: Check the APK
+        run: scripts/check-apk.sh assets/*.apk
+
+      - name: Attach to the release
+        if: needs.release.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: gh release upload "$TAG" assets/*.apk --clobber
+
+      - name: Keep as test artifact
+        if: needs.release.outputs.tag == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: klappe-companion-test
+          path: assets/*.apk
+          if-no-files-found: error
+          retention-days: 7

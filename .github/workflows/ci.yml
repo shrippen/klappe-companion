@@ -4,8 +4,7 @@ name: ci
 # the result back to the commit on Gitea as the status "github / test", where the pull requests
 # live. There are no pull requests on GitHub, so everything runs on push.
 #
-# Stays local: the APK (Qt for Android, KF6 for Android, NDK; scripts/build-android.sh) and
-# the test on a device.
+# Not here: the APK (release.yml builds it) and the test on a device.
 #
 # Needs the secret GITEA_TOKEN: a Gitea token with write access to the repository (commit
 # statuses).

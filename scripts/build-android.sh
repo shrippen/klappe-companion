@@ -4,6 +4,8 @@
 # Usage: scripts/build-android.sh [debug|release] [messung]   -> dist/android/klappe-companion-<mode>.apk
 # `messung` builds "Companion Messung" (id ...KlappeCompanion.messung, own data) for
 # scripts/measure-android.sh -> dist/android/klappe-companion-messung-<mode>.apk
+# A release APK is signed when COMPANION_KEYSTORE_PATH, COMPANION_KEYSTORE_PASSWORD,
+# COMPANION_KEY_ALIAS and COMPANION_KEY_PASSWORD are set, else it stays unsigned.
 set -euo pipefail
 MODE="${1:-debug}"
 VARIANT="${2:-}"
@@ -33,6 +35,15 @@ export PATH="$CARGO_HOME/bin:$PATH"
 export CARGO_TARGET_DIR="$CACHE/target-android"
 export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android$API_LEVEL-clang"
 export ANDROID_SDK_ROOT="$SDK_ROOT"
+
+# Gradle reads ORG_GRADLE_PROJECT_<name> as a project property (app/android/build.gradle), so no
+# password is written to a file.
+if [ "$MODE" = "release" ] && [ -n "${COMPANION_KEYSTORE_PATH:-}" ]; then
+    export ORG_GRADLE_PROJECT_RELEASE_STORE_FILE="$COMPANION_KEYSTORE_PATH"
+    export ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD="${COMPANION_KEYSTORE_PASSWORD:?}"
+    export ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS="${COMPANION_KEY_ALIAS:?}"
+    export ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD="${COMPANION_KEY_PASSWORD:?}"
+fi
 
 for dir in "$NDK" "$QT/android_arm64_v8a" "$QT/gcc_64" "$KF6/lib/qml/org/kde/kirigami"; do
     [ -d "$dir" ] || { echo "missing: $dir" >&2; exit 1; }
