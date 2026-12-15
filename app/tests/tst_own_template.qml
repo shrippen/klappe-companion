@@ -75,10 +75,10 @@ TestCase {
         compare(page.title, "Vorlage 1")
         compare(fields("bandFrom").map(f => f.text), ["0", "38"])
 
-        type(fields("bandTo")[0], "40")
+        type(fields("bandTo")[0], "30")
         tryCompare(page, "wrong", false)
         compare(Light.ownTemplates.t0.bands[0].to, "2,5", "not before the pause")
-        tryVerify(() => Light.ownTemplates.t0.bands[0].to === "40", 2000)
+        tryVerify(() => Light.ownTemplates.t0.bands[0].to === "30", 2000)
         verify(fields("bandTo")[0].activeFocus, "typing goes on")
 
         // From more than to: said, and the last right one stays.
@@ -89,6 +89,28 @@ TestCase {
         type(fields("bandTo")[1], "60")
         tryCompare(page, "wrong", false, 2000)
         compare([Light.ownTemplates.t0.bands[1].from, Light.ownTemplates.t0.bands[1].to], ["50", "60"])
+    }
+
+    // CodeRabbit, #202: back within half a second lost what was typed.
+    function test_back_keeps_what_was_typed() {
+        const page = made()
+        type(fields("bandTo")[0], "30")
+        compare(Light.ownTemplates.t0.bands[0].to, "2,5", "not before the pause")
+
+        page.back()
+
+        tryVerify(() => Light.ownTemplates.t0.bands[0].to === "30", 2000)
+    }
+
+    // A band is not added to bands that are refused: it went with the next right ones.
+    function test_no_band_while_one_is_wrong() {
+        const page = made()
+        type(fields("bandTo")[1], "20")
+
+        find("bandAdd").clicked()
+
+        compare(page.wrong, true)
+        compare(Light.ownTemplates.t0.bands.length, 2)
     }
 
     // Found on the phone, 15.12.2026: no band lay on the scale, and the × had no room beside the
