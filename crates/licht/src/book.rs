@@ -105,13 +105,16 @@ pub struct Measurement {
     pub picture: Option<String>,
 }
 
-/// A picture of the monitor kept as seen: how its view was set stands in its bands and here.
+/// A picture of the monitor kept as seen.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Picture {
     pub id: Uuid,
     pub name: String,
     pub at: Timestamp,
-    pub look: Look,
+    /// How its view was set, in the words of its bands: they stay true when a LUT is removed or a
+    /// view renamed.
+    #[serde(default)]
+    pub said: String,
     /// Its file among the app's media.
     pub file: String,
 }
@@ -255,14 +258,8 @@ impl Book {
     }
 
     /// Keeps a picture of the monitor with the views' settings as they are now.
-    pub fn keep_picture(&mut self, id: Uuid, name: &str, at: Timestamp, file: String) {
-        self.pictures.push(Picture {
-            id,
-            name: name.to_string(),
-            at,
-            look: self.look.clone(),
-            file,
-        });
+    pub fn keep_picture(&mut self, picture: Picture) {
+        self.pictures.push(picture);
     }
 
     pub fn picture(&self, id: Uuid) -> Result<&Picture, LightError> {

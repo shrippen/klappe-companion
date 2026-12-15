@@ -345,7 +345,7 @@ impl Session {
             kind: Kept::Picture,
             name: p.name.clone(),
             time_text: self.light_time(p.at.as_second()),
-            said: self.look_text(&p.look),
+            said: p.said.clone(),
             tier: Tier::Good,
         };
         let book = &self.light.book;
