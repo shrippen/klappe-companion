@@ -370,6 +370,15 @@ TestCase {
         compare(least.text, "24")
     }
 
+    // The settings of the Sucher read their look again after a change from elsewhere.
+    function test_the_settings_follow_a_change_elsewhere() {
+        const section = createTemporaryObject(Qt.createComponent("../qml/sucher/FinderSettings.qml"), win.contentItem, { width: 360 })
+        const before = section.ratio
+        Sucher.lookValue = Object.assign({}, Sucher.lookValue, { frame_ratio: before + 1 })
+        Shell.bump()
+        tryCompare(section, "ratio", before + 1)
+    }
+
     function test_the_match_can_be_reset_while_it_runs() {
         Finder.ready = true
         Sucher.setScale(0.9)
