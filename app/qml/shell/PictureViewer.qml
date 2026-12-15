@@ -40,10 +40,12 @@ Item {
             property bool bare: false
             // The note is of the picture shown.
             property bool noted: false
+            // What the list shows; empty while it is closed.
+            property var shown: []
 
             // Also while the list still glides: the person sees this one already.
             function settle() {
-                const seen = list.model[list.currentIndex].id
+                const seen = viewer.shown[list.currentIndex]?.id ?? root.current
                 if (seen !== root.current) {
                     root.moved(seen)
                 }
@@ -66,13 +68,19 @@ Item {
             onAboutToShow: {
                 viewer.bare = false
                 viewer.noted = false
-                list.model = root.pictures
+                viewer.shown = root.pictures
+                list.model = viewer.shown
                 list.currentIndex = Math.max(0, root.pictures.findIndex(p => p.id === root.current))
                 list.positionViewAtIndex(list.currentIndex, ListView.SnapPosition)
                 Platform.setTurning(Platform.Turning.Free)
             }
             onClosed: {
                 Platform.setTurning(Platform.Turning.Upright)
+                // Still gliding: it ends here, at the one seen. Emptied while it moves, the list
+                // would ask for its place in the middle of the change.
+                list.cancelFlick()
+                viewer.settle()
+                viewer.shown = []
                 // Their pictures are large.
                 list.model = []
             }
