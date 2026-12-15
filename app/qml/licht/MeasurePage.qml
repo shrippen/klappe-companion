@@ -357,7 +357,8 @@ ShellPage {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.bottom: bar.top
+            // Never below zero: a ListView of negative height makes every view at once.
+            height: Math.max(0, area.height - bar.height)
             orientation: ListView.Horizontal
             snapMode: ListView.SnapOneItem
             highlightRangeMode: ListView.StrictlyEnforceRange
