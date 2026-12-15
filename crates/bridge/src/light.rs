@@ -143,10 +143,17 @@ pub(crate) mod qobject {
         #[cxx_name = "setLook"]
         fn set_look(self: Pin<&mut Light>, json: &QString) -> bool;
 
-        /// The ratio of a width and a height as typed; 0 if they make none.
+        /// The frames to choose, `[{id, text, ratio}]`; `id` is "" for a usual one.
         #[qinvokable]
-        #[cxx_name = "frameRatio"]
-        fn frame_ratio(self: Pin<&mut Light>, width: &QString, height: &QString) -> f64;
+        fn frames(self: Pin<&mut Light>) -> QString;
+        /// Keeps a frame typed as width and height for the project; its ratio, 0 if they make none.
+        #[qinvokable]
+        #[cxx_name = "addFrame"]
+        fn add_frame(self: Pin<&mut Light>, width: &QString, height: &QString) -> f64;
+        /// Takes a frame out of the project.
+        #[qinvokable]
+        #[cxx_name = "removeFrame"]
+        fn remove_frame(self: Pin<&mut Light>, id: &QString) -> bool;
 
         // Views: JSON of what a page shows, empty on failure.
         #[qinvokable]

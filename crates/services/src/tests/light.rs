@@ -699,3 +699,31 @@ fn a_joined_projects_luts_come_along() {
     assert_eq!(luts, both);
     assert!(session.light_chain_of(second).unwrap().is_some());
 }
+
+// Owner, 14.12.2026: a frame is typed as width and height; it stays with the project (E-29).
+#[test]
+fn a_typed_frame_stays_with_the_project() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    session.add_project("Eins").unwrap();
+    let usual = session.light_frames().len();
+
+    assert_eq!(session.light_add_frame("2,2", "1").unwrap(), Some(2.2));
+    assert_eq!(session.light_add_frame("2.2", "1").unwrap(), Some(2.2));
+    assert_eq!(session.light_add_frame("x", "1").unwrap(), None);
+    let frames = session.light_frames();
+    assert_eq!(frames.len(), usual + 1, "once");
+    assert_eq!(frames[usual].text, "2,2 : 1");
+    assert_eq!(
+        (frames[0].text.as_str(), frames[0].id.as_str()),
+        ("2,39 : 1", "")
+    );
+
+    let own = frames[usual].id.parse().unwrap();
+    session.add_project("Zwei").unwrap();
+    assert_eq!(session.light_frames().len(), usual);
+    assert!(
+        session.light_remove_frame(own).is_err(),
+        "of the other project"
+    );
+}

@@ -48,12 +48,3 @@ var MONO_WEIGHTS = {
 function named(id) {
     return ALL.find(v => v.id === id)
 }
-
-// The frames offered in the menu, width to height, and their usual names ("" names it by number).
-var FRAMES = [
-    { ratio: 2.39, name: "" },
-    { ratio: 1.85, name: "" },
-    { ratio: 16 / 9, name: "16:9" },
-    { ratio: 4 / 3, name: "4:3" },
-    { ratio: 9 / 16, name: "9:16" }
-]

@@ -9,6 +9,7 @@
 //!       view as seen, in the outbox    ──► light_keep_picture ──► picture, saved
 //! ```
 
+mod frames;
 mod lut;
 mod material;
 mod picture;
@@ -24,6 +25,7 @@ use uuid::Uuid;
 use crate::error::ServiceError;
 use crate::session::Session;
 
+pub use frames::FrameView;
 pub use lut::{ChainView, LutView};
 pub use picture::PictureView;
 #[cfg(test)]
@@ -243,11 +245,6 @@ impl Session {
     /// The bands of the chosen false colour template, darkest first; none for the wall's own.
     pub fn light_bands(&self) -> &'static [licht::Band] {
         licht::bands(self.light_look().template())
-    }
-
-    /// The ratio of a width and a height as typed; none if they make no ratio.
-    pub fn light_ratio(&self, width: &str, height: &str) -> Option<f64> {
-        licht::ratio_of(width, height)
     }
 
     /// Keeps the settings of the analysis views; a wrong one leaves the stored ones.

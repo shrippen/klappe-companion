@@ -109,12 +109,20 @@ impl Light {
         self.show(Call::View, |s| Ok(s.light_bands()))
     }
 
-    pub(super) fn frame_ratio(self: Pin<&mut Self>, width: &QString, height: &QString) -> f64 {
-        let ratio = self.attempt(Call::View, |s| {
-            Ok(s.light_ratio(&width.to_string(), &height.to_string()))
+    pub(super) fn frames(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.light_frames()))
+    }
+
+    pub(super) fn add_frame(self: Pin<&mut Self>, width: &QString, height: &QString) -> f64 {
+        let ratio = self.attempt(Call::Command, |s| {
+            Ok(s.light_add_frame(&width.to_string(), &height.to_string())?)
         });
 
         ratio.flatten().unwrap_or(0.0)
+    }
+
+    pub(super) fn remove_frame(self: Pin<&mut Self>, id: &QString) -> bool {
+        self.alter(|s| Ok(s.light_remove_frame(uuid(id)?)?))
     }
 
     pub(super) fn home_view(self: Pin<&mut Self>) -> QString {

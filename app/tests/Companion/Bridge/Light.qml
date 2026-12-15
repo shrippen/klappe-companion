@@ -51,7 +51,7 @@ QtObject {
     function remove(id) { return light.run("remove:" + id) }
     function look() { return JSON.stringify(light.lookValue) }
     function setLook(json) { light.lookValue = JSON.parse(json); ++light.looks; return true }
-    // What `frameRatio` answers, whatever was typed; the tests set it.
+    // What `addFrame` answers, whatever was typed; the tests set it.
     // The LUTs (`luts`), the chain (`chain`, null for none) and the files loaded (`addLut`).
     property var lutsValue: []
     property var chainValue: null
@@ -74,7 +74,21 @@ QtObject {
     property var bandsValue: []
     function bands() { return JSON.stringify(light.bandsValue) }
     property real ratioAnswer: 16 / 9
-    function frameRatio(w, h) { return light.ratioAnswer }
+    property var ownFrames: []
+    function frames() {
+        const usual = [["2,39 : 1", 2.39], ["1,85 : 1", 1.85], ["16:9", 16 / 9], ["4:3", 4 / 3], ["9:16", 9 / 16]]
+        return JSON.stringify(usual.map(f => ({ id: "", text: f[0], ratio: f[1] })).concat(light.ownFrames))
+    }
+    function addFrame(w, h) {
+        if (light.ratioAnswer > 0) {
+            light.ownFrames = light.ownFrames.concat([{ id: "f" + light.ownFrames.length, text: w + " : " + h, ratio: light.ratioAnswer }])
+        }
+        return light.ratioAnswer
+    }
+    function removeFrame(id) {
+        light.ownFrames = light.ownFrames.filter(f => f.id !== id)
+        return true
+    }
     function homeView() { return light.homeJson }
     function measurementView(id) { return light.measurements[id] ?? "" }
 }

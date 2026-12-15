@@ -13,6 +13,7 @@
 mod book;
 mod chain;
 mod frame;
+mod frames;
 mod look;
 mod material;
 mod templates;
@@ -21,7 +22,8 @@ mod wall;
 pub use book::{too_near, Book, Card, LightError, Measurement, Picture, Setup, CHECKS, SCHEMA};
 pub use chain::{matrix_for, Lut, LutError, LutInput, Matrix};
 pub use frame::{Frame, Screen};
-pub use look::{ratio_of, Look, Mono, View, WaveMode};
+pub use frames::{frames, is_offered, Offered};
+pub use look::{Look, Mono, View, WaveMode};
 pub use material::{
     device_file, device_yaml, merge, read_device, FalseColor, FrameSpec, Holds, Item, LutSpec,
     Material, MaterialError, ScopeTarget, Spec, DEVICE_FOLDER,

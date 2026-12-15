@@ -103,14 +103,15 @@ impl Default for Look {
     }
 }
 
-fn number(text: &str) -> Option<f64> {
+/// A number as a person types it, with a comma or a point.
+pub(crate) fn typed(text: &str) -> Option<f64> {
     text.trim().replace(',', ".").parse().ok()
 }
 
 /// The ratio of a width and a height as typed (`2,00` and `1`); none if either is no positive
 /// number or the ratio is out of range.
-pub fn ratio_of(width: &str, height: &str) -> Option<f64> {
-    let (width, height) = (number(width)?, number(height)?);
+pub(crate) fn ratio_of(width: &str, height: &str) -> Option<f64> {
+    let (width, height) = (typed(width)?, typed(height)?);
     if width <= 0.0 || height <= 0.0 {
         return None;
     }
