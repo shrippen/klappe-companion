@@ -187,6 +187,24 @@ TestCase {
         Shell.templates = {}
     }
 
+    // On the Pixel 4 on its side the line lay on the picture (15.12.2026): shown whole, nothing may.
+    function test_on_its_side_the_words_stand_beside_the_picture() {
+        openFinder()
+        win.width = 829
+        win.height = 338
+        const page = win.pageStack.currentItem
+        page.placeName = "Rittersaal im Nordflügel der Burg"
+        page.pictureRect = Qt.rect(100, 0, 450, 338)
+        waitForRendering(win.contentItem)
+        Finder.reach = 1
+        for (const name of ["finderFocal", "finderSaid"]) {
+            const text = find(name)
+            tryVerify(() => text.mapToItem(find("stage"), text.width, 0).x <= 100, 2000, name + " ends at " + text.mapToItem(find("stage"), text.width, 0).x)
+            verify(!text.truncated, text.text)
+            verify(text.mapToItem(null, 0, text.height).y <= 338)
+        }
+    }
+
     function test_out_of_reach_is_said() {
         openFinder()
         const before = find("finderSaid").text
