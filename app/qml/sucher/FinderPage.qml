@@ -175,6 +175,9 @@ ShellPage {
         const id = file !== "" ? Sucher.keep(file, page.shotFocal, page.frameRatio, page.frameRatio > 0 ? 1 : 0,
                                              page.lutName, page.place, NaN, NaN) : ""
         page.tell(id !== "" ? "✓ " + Texts.t("ui.sucher.kept") : "! " + Texts.t("ui.sucher.not_kept"), id === "")
+        if (id === "") {
+            frame.stay()
+        }
         // Last: whoever waited to leave goes now.
         page.busy = false
     }

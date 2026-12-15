@@ -122,6 +122,26 @@ LightCase {
         }
     }
 
+    // Not written, or not kept: who was leaving stays and reads it (review of #187).
+    function test_left_at_once_a_lost_picture_is_told() {
+        Light.lookValue = Object.assign({}, Light.lookValue, { greenscreen: false })
+        measuring()
+        for (const lost of [{ still: "", key: "" }, { still: "still-1.jpg", key: "ui.error.io" }]) {
+            Platform.still = lost.still
+            Light.failKey = lost.key
+            Platform.kept = null
+            find("shutter").clicked()
+            find("backButton").clicked()
+            tryVerify(() => Platform.kept !== null, 3000)
+            wait(300)
+            verify(find("meterAnswer")?.text.startsWith("!"), "told on the page that stays: " + JSON.stringify(lost))
+        }
+        Platform.still = "still-1.jpg"
+        Light.failKey = ""
+        find("backButton").clicked()
+        tryCompare(win.pageStack, "depth", 1, 2000)
+    }
+
     // A full phone: the wall's numbers are kept, the picture is told lost.
     function test_the_wall_is_kept_without_its_picture() {
         Light.measureJson = measured([])
