@@ -159,6 +159,7 @@ TestCase {
         "ui.light.short.wave": "WVFRM",
         "ui.light.short.scope": "VCTSCP",
         "ui.light.short.card": "Karte",
+        "ui.camera.exposure": "BEL",
         "ui.light.short.relock": "Neu",
         "ui.light.short.greenscreen": "GRNSCR"
     })
