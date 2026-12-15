@@ -26,7 +26,11 @@ GridLayout {
     signal tuneAsked()
 
     function read() {
-        panel.lenses = Data.parse(Sucher.lenses()) ?? panel.lenses
+        const now = Data.parse(Sucher.lenses())
+        // The same again would take a half typed end of the zoom out of its field.
+        if (now && JSON.stringify(now) !== JSON.stringify(panel.lenses)) {
+            panel.lenses = now
+        }
         panel.scale = Sucher.scale()
     }
     // `change` makes the new values out of the lenses read anew: the settings page changes the same
