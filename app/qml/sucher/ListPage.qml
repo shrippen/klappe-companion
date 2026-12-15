@@ -8,7 +8,8 @@ import "../shell"
 import "../shell/data.js" as Data
 
 // The stills of the project by location, opened from the viewfinder (E-30). Back goes to the
-// viewfinder; a location's page opens it there.
+// viewfinder, or to the start page when its thumb bar opened it (`direct`); a location's page opens
+// the viewfinder there.
 ShellPage {
     id: page
 

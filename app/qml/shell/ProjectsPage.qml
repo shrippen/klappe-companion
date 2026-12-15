@@ -80,11 +80,9 @@ Kirigami.Page {
         onReread: home.refresh()
     }
 
-    AddDialog {
+    ProjectAdd {
         id: projectAdd
 
-        label: Texts.t("ui.project.name")
-        add: name => Shell.addProject(name)
         onDone: id => home.Window.window.openProject(id)
     }
 
@@ -216,7 +214,7 @@ Kirigami.Page {
                 size: KanteButton.Size.Large
                 emphasis: KanteButton.Emphasis.Primary
                 text: Texts.t("ui.project.add")
-                onClicked: projectAdd.ask()
+                onClicked: projectAdd.askNew()
             }
         }
 

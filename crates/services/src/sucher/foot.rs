@@ -4,6 +4,7 @@
 use klappe_sucher::{Position, Sheet};
 use serde::{Deserialize, Serialize};
 
+use super::look::FinderPrefs;
 use super::{Shot, MM};
 use crate::error::ServiceError;
 use crate::foot::{Foot, SEPARATOR};
@@ -106,7 +107,7 @@ impl Session {
     }
 
     pub fn sucher_foot_fields(&self) -> Vec<FootFieldView> {
-        let shown = &self.prefs().foot.0;
+        let shown = self.finder_prefs().foot.0;
         let view = |f: FootField| FootFieldView {
             key: f.key(),
             name: self.text(&format!("{FIELD_KEY}{}", f.key())).to_string(),
@@ -118,17 +119,15 @@ impl Session {
 
     /// Saves the choice, a JSON list of keys; an unknown key is refused.
     pub fn sucher_set_foot(&mut self, json: &str) -> Result<(), ServiceError> {
-        let next = crate::Prefs {
+        self.save_finder(FinderPrefs {
             foot: serde_json::from_str(json)?,
-            ..self.prefs().clone()
-        };
-
-        self.save_prefs(next)
+            ..self.finder_prefs()
+        })
     }
 
     /// The fields chosen of `fields` that have a value.
     fn foot_line(&self, fields: &[FootField], shot: &Shot, sheet: &Sheet) -> String {
-        let shown = &self.prefs().foot.0;
+        let shown = self.finder_prefs().foot.0;
         let parts: Vec<String> = fields
             .iter()
             .filter(|f| shown.contains(f))

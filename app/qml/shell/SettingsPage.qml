@@ -1,239 +1,103 @@
 import QtQuick
-import QtQuick.Controls as QQC2
-import QtQuick.Dialogs
 import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 import Companion.Platform
 import "data.js" as Data
 
-// Settings of the app, what holds for all projects: device name, language, theme, trash, backup
-// and import (LF-61). The settings of a project, its sync with Klappe included, are on its own
-// page (`ProjectSettingsPage`).
+// All settings in one place (owner, 15.12.2026): a tab for the app with the open project's sync, and
+// one for each module, whose gear opens its own.
+//
+//   ‹ Einstellungen
+//   APP  VFX  Licht  Sucher
+//   ▔▔▔
+//   [ the section of the tab ]
 ShellPage {
     id: page
 
-    // The shell: it shows the saved choices (theme, language) and saves them; the session switches
-    // the language.
-    required property var app
-    property string backupPath: ""
-    property string note: ""
-    // The module's entry in the window's module list (one so far): it joins days.
-    readonly property var module: page.Window.window ? page.Window.window.modules[0] : null
+    // The tab shown: "app" or a module's id. Without one the first.
+    property string section: ""
+    // Where back goes when the page below is not the one that asked, as a camera page, which is
+    // closed meanwhile: `{ name, props }`, for `swap`.
+    property var returnTo: null
+    // Then the whole window is its own, as it was the camera's: no start page beside it (Main.qml).
+    readonly property bool alone: page.returnTo !== null
 
-    // The languages to choose from, each by its own name.
-    property var languages: []
-
-    title: Texts.t("ui.settings.app")
-
+    // The open project's name, empty without one: the settings are its own (owner, 15.12.2026).
+    property string project: ""
+    readonly property bool hasProject: page.project !== ""
     onReload: {
-        page.languages = Data.parse(Shell.languagesView()) ?? []
-        page.deviceName = Data.parse(Shell.deviceName()) ?? ""
-        page.backupContents = Data.parse(Shell.backupContents())
+        const home = Data.parse(Shell.homeView())
+        page.project = home?.projects.find(p => p.id === home.open)?.name ?? ""
     }
+    // What can be set now: `{ id, title, file }`. Without a project only what needs none.
+    readonly property var tabs: [{ id: "app", title: "ui.settings.app", file: "shell/AppSettings" }]
+        .concat((page.Window.window?.modules ?? []).filter(m => m.settingsSection && (page.hasProject || !m.needsProject))
+                                                    .map(m => ({ id: m.id, title: m.settingsTab ?? m.title, file: m.settingsSection })))
+    readonly property int tab: Math.max(0, page.tabs.findIndex(t => t.id === page.section))
 
-    // What a backup holds and lacks, as the session words it (Q4-08).
-    property var backupContents: null
+    title: Texts.t("ui.settings")
 
-    // The name of this device (LF-78): the sync takes it to the others.
-    property string deviceName: ""
-
-    // What the last import offers to join (LF-05).
-    property var joinable: []
-
-    // The note after an import: done, and which fields a key clash switched off.
-    function importNote(result) {
-        if (result === null) {
-            return Texts.t("ui.import.failed")
-        }
-        const done = Texts.t("ui.import.done")
-        return result.off.length === 0 ? done : done + " " + Texts.t("ui.import.off") + " " + result.off.join(", ")
-    }
-
-    FileDialog {
-        id: picker
-
-        fileMode: FileDialog.OpenFile
-        nameFilters: ["JSON (*.json)"]
-        onAccepted: {
-            const name = Platform.copyIn(picker.selectedFile)
-            if (name === "") {
-                page.note = Texts.t("ui.import.failed")
-                return
-            }
-            importing.file = name
-            importing.open()
+    // From a camera the phone is on its side, and stays so; the camera page says it again at the
+    // way back.
+    Component.onCompleted: {
+        if (page.returnTo) {
+            Platform.setTurning(Platform.Turning.Free)
         }
     }
-    ImportDialog {
-        id: importing
 
-        // The ids of the pages open now may not exist after: back to the start page first.
-        onAboutToRun: page.app.resetData()
-        onDone: result => {
-            page.note = page.importNote(result)
-            page.joinable = result ? result.offers : []
+    function back() {
+        if (page.returnTo) {
+            page.swap(page.returnTo.name, page.returnTo.props)
+            return
+        }
+        page.close()
+    }
+
+    // The system's back goes the same way as the button.
+    onBackRequested: event => {
+        if (page.returnTo) {
+            event.accepted = true
+            page.back()
         }
     }
 
     ColumnLayout {
         spacing: KanteStyle.unit(12)
 
-        SectionCard {
-            title: Texts.t("ui.device.name")
+        KanteTabBar {
+            id: tabBar
 
-            QQC2.Label {
-                Layout.fillWidth: true
-                text: Texts.t("ui.device.hint")
-                color: KanteStyle.mutedTextColor
-                wrapMode: Text.Wrap
-            }
-            KanteTextField {
-                id: nameField
-
-                objectName: "deviceName"
-
-                Layout.fillWidth: true
-                placeholderText: Texts.t("ui.device.example")
-                inputMethodHints: Qt.ImhNoPredictiveText
-                // The saved name, until the person types: a reread must not undo typed text.
-                Binding on text {
-                    when: !nameField.activeFocus
-                    value: page.deviceName
-                    restoreMode: Binding.RestoreNone
-                }
-                onTextEdited: typing.typed()
-                onEditingFinished: {
-                    typing.settle()
-                    Shell.setDeviceName(text)
-                }
-                // NF-02: saved 0.5 s after the last key, like the cells of the module.
-                SaveWhileTyping {
-                    id: typing
-
-                    onDue: Shell.setDeviceName(nameField.text)
-                }
+            objectName: "settingsTabs"
+            Layout.fillWidth: true
+            Layout.preferredHeight: KanteStyle.unit(48)
+            look: KanteTabBar.Look.Underline
+            accessibleName: Texts.t("ui.settings")
+            model: page.tabs.map(t => Texts.t(t.title))
+            currentIndex: page.tab
+            onActivated: index => {
+                // The section goes with its fields: one being typed in saves as it loses the focus.
+                tabBar.forceActiveFocus(Qt.MouseFocusReason)
+                page.section = page.tabs[index].id
             }
         }
 
-        SectionCard {
-            title: Texts.t("ui.language")
-
-            Flow {
-                Layout.fillWidth: true
-                spacing: KanteStyle.unit(8)
-
-                Repeater {
-                    model: page.languages
-
-                    KanteButton {
-                        required property var modelData
-                        readonly property bool chosen: Texts.language === modelData.value
-
-                        size: KanteButton.Size.Large
-                        text: (chosen ? "✓ " : "") + modelData.text
-                        emphasis: chosen ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Normal
-                        onClicked: page.app.savePrefs(page.app.prefs.theme, modelData.value)
-                    }
-                }
-            }
+        // Whose settings these are; the app's section says it for each of its parts.
+        ScopeLine {
+            objectName: "settingsScope"
+            visible: page.tabs[page.tab].id !== "app"
+            project: page.project
         }
-
-        SectionCard {
-            title: Texts.t("ui.theme")
-
-            Flow {
-                Layout.fillWidth: true
-                spacing: KanteStyle.unit(8)
-
-                Repeater {
-                    model: [{ code: "dark", key: "ui.theme.dark" }, { code: "light", key: "ui.theme.light" }]
-
-                    KanteButton {
-                        required property var modelData
-                        readonly property bool chosen: page.app.prefs.theme === modelData.code
-
-                        size: KanteButton.Size.Large
-                        text: (chosen ? "✓ " : "") + Texts.t(modelData.key)
-                        emphasis: chosen ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Normal
-                        onClicked: page.app.savePrefs(modelData.code, page.app.prefs.language)
-                    }
-                }
-            }
-        }
-
-        SectionCard {
-            title: Texts.t("ui.trash")
-
-            KanteButton {
-                Layout.fillWidth: true
-                size: KanteButton.Size.Large
-                text: Texts.t("ui.trash")
-                onClicked: page.push("TrashPage", {})
-            }
-        }
-
-        SectionCard {
-            title: Texts.t("ui.backup")
-
-            ContentsLines {
-                Layout.fillWidth: true
-                contents: page.backupContents
-                prefix: "backup"
-            }
-            KanteButton {
-                Layout.fillWidth: true
-                size: KanteButton.Size.Large
-                text: Texts.t("ui.backup.make")
-                onClicked: {
-                    page.backupPath = Shell.backup()
-                    page.note = ""
-                }
-            }
-            ShareActions {
-                visible: page.backupPath !== ""
-                path: page.backupPath
-                fileName: Data.baseName(page.backupPath)
-                mime: "application/json"
-            }
-            // Said before the file is chosen: the choice itself comes after it (ImportDialog).
-            QQC2.Label {
-                objectName: "importHint"
-                Layout.fillWidth: true
-                text: Texts.t("ui.import.hint")
-                color: KanteStyle.mutedTextColor
-                wrapMode: Text.Wrap
-            }
-            KanteButton {
-                Layout.fillWidth: true
-                size: KanteButton.Size.Large
-                text: Texts.t("ui.import")
-                onClicked: picker.open()
-            }
-            QQC2.Label {
-                visible: page.note !== ""
-                Layout.fillWidth: true
-                text: page.note
-                color: KanteStyle.mutedTextColor
-                wrapMode: Text.Wrap
-            }
-            // Projects and days of one name that the import made: offered here, and on their pages.
-            JoinOffers {
-                Layout.fillWidth: true
-                offers: page.joinable
-                offersOnly: true
-                kind: "project"
-                onJoined: page.joinable = Data.parse(Shell.joinOffers()) ?? []
-            }
-            JoinOffers {
-                Layout.fillWidth: true
-                offers: page.joinable
-                offersOnly: true
-                kind: "day"
-                project: ""
-                join: pair => page.module.joinDays(pair)
-                onJoined: page.joinable = Data.parse(Shell.joinOffers()) ?? []
-            }
+        // The tab's section. Made beside the page sliding in: made with it, the page came 0.3 s after
+        // the tap (Pixel 4, NF-08).
+        Loader {
+            asynchronous: true
+            objectName: "settingsSection"
+            // Not before `owner` is set: a tap would go nowhere.
+            visible: status === Loader.Ready
+            Layout.fillWidth: true
+            source: Qt.resolvedUrl("../" + page.tabs[page.tab].file + ".qml")
+            onLoaded: item.owner = page
         }
     }
 }

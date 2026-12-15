@@ -14,6 +14,8 @@ Item {
     property var add: null
     // The name to offer in the field (QA Q1-03): a call to the bridge's JSON text, or null.
     property var propose: null
+    // Shown below the name (`NameDialog.extra`).
+    property Component extra: null
     property string offered: ""
     property string offeredName: ""
 
@@ -49,6 +51,7 @@ Item {
 
         sourceComponent: NameDialog {
             label: root.label
+            extra: root.extra
             onChosen: name => root.make(name)
         }
     }

@@ -28,6 +28,8 @@ Item {
     property var sections: ["mode", "false_color", "picture", "lut"]
     property var more: ({})
     property bool canChart: true
+    // Whose look the LUT's choice is kept in (`LutSection`).
+    property var keeper: Light
 
     signal changed(string key, var value)
     signal chart()
@@ -91,7 +93,10 @@ Item {
     Component {
         id: luts
 
-        LutSection { onChanged: root.lutChanged() }
+        LutSection {
+            keeper: root.keeper
+            onChanged: root.lutChanged()
+        }
     }
 
     Loader {

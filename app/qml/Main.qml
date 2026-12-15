@@ -34,6 +34,7 @@ Kirigami.ApplicationWindow {
             projectPage: "vfx/ProjectPage",
             dayPage: "vfx/StartPage",
             settingsSection: "vfx/ProjectSettings",
+            settingsTab: "ui.settings.vfx",
             needsProject: true,
             // The thumb bar of the start page: each opens the day used last, `wish` is what its
             // page does then ("": nothing more). No voice note without a microphone.
@@ -634,7 +635,7 @@ Kirigami.ApplicationWindow {
         }
         onProjectChosen: root.showPage("shell/ProjectChoicePage", {})
         onModuleChosen: entry => root.showModule(entry)
-        onSettingsChosen: root.showPage("shell/SettingsPage", { app: root })
+        onSettingsChosen: root.showPage("shell/SettingsPage", {})
         onAboutChosen: root.showPage("shell/AboutPage", {})
     }
 

@@ -60,19 +60,21 @@ TestCase {
 
     function test_the_settings_say_what_a_backup_holds_and_lacks() {
         Shell.contents = { has: "2 Projekte, 1 Drehtag, 6 Takes", without: ["Ohne Fotos und Sprachnotizen", "Ohne Lichtmessungen"] }
-        win.showPage("shell/SettingsPage", { app: win })
+        win.showPage("shell/SettingsPage", {})
         tryCompare(win.pageStack, "depth", 2, 2000)
         const page = win.pageStack.currentItem
 
+        tryVerify(() => named(page, "backupHas")?.visible, 2000)
         tryCompare(named(page, "backupHas"), "text", "2 Projekte, 1 Drehtag, 6 Takes")
         compare(named(page, "backupWithout0").text, "Ohne Fotos und Sprachnotizen")
         compare(named(page, "backupWithout1").text, "Ohne Lichtmessungen")
     }
 
     function test_the_import_says_before_the_file_is_chosen_what_it_will_ask() {
-        win.showPage("shell/SettingsPage", { app: win })
+        win.showPage("shell/SettingsPage", {})
         tryCompare(win.pageStack, "depth", 2, 2000)
 
+        tryVerify(() => named(win.pageStack.currentItem, "importHint")?.visible, 2000)
         compare(named(win.pageStack.currentItem, "importHint").text, "ui.import.hint")
     }
 

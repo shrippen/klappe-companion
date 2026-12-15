@@ -9,6 +9,7 @@
 
 mod foot;
 mod klappe;
+mod look;
 mod show;
 
 use klappe_sucher::{Format, Frame, NewStill, Now, Position, Sheet};
@@ -17,7 +18,8 @@ use uuid::Uuid;
 use crate::error::ServiceError;
 use crate::session::Session;
 
-pub(crate) use foot::FootFields;
+pub use look::FinderLook;
+pub(crate) use look::FinderPrefs;
 
 #[cfg(test)]
 pub(crate) use foot::named_keys;
@@ -80,6 +82,13 @@ impl Session {
         let Ok(doc) = self.sucher_doc() else {
             return Ok(Sheet::default());
         };
+
+        Ok(self.store().load(&doc)?.unwrap_or_default())
+    }
+
+    /// Another project's sheet; an empty one without a document.
+    fn sucher_sheet_of(&self, project: Uuid) -> Result<Sheet, ServiceError> {
+        let doc = format!("{DOC_PREFIX}{project}");
 
         Ok(self.store().load(&doc)?.unwrap_or_default())
     }

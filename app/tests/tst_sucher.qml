@@ -30,7 +30,8 @@ TestCase {
         Finder.available = true
         Platform.kept = null
         Platform.still = "still-1.jpg"
-        Light.lookValue = { frame_on: true, frame_ratio: 2.39 }
+        Sucher.lookValue = { frame_on: true, frame_ratio: 2.39, lut: null, lut_on: false, fill: false }
+        Light.lutsValue = []
         Light.chainValue = null
         win = null
         const comp = Qt.createComponent("../qml/Main.qml")
@@ -104,7 +105,7 @@ TestCase {
         openFinder()
         const sheet = openSheet(0)
         findChild(sheet.contentItem, "allSettings").clicked()
-        tryVerify(() => win.pageStack.currentItem.module?.id === "sucher", 2000)
+        tryVerify(() => win.pageStack.currentItem.section === "sucher", 2000)
         const page = win.pageStack.currentItem
         tryVerify(() => findChild(page, "foot_place") !== null, 3000)
         findChild(page, "foot_place").clicked()
@@ -125,7 +126,7 @@ TestCase {
         wait(1000)
         findChild(openSheet(0).contentItem, "allSettings").clicked()
         wait(1000)
-        compare(win.pageStack.currentItem.module?.id, "sucher")
+        compare(win.pageStack.currentItem.section, "sucher")
 
         // A page beside the settings goes too, with the system's back as with the button.
         win.pageStack.currentItem.push("shell/AccountPage", {})
@@ -146,7 +147,7 @@ TestCase {
         Shell.homeProjects = [{ id: "p1", name: "Nachtwache", days: [], takes: 0 }]
         openFinder()
         findChild(openSheet(0).contentItem, "allSettings").clicked()
-        tryVerify(() => win.pageStack.currentItem.module?.id === "sucher", 2000)
+        tryVerify(() => win.pageStack.currentItem.section === "sucher", 2000)
         compare(Platform.turning, Platform.Turning.Free)
 
         win.pageStack.pop(win.pageStack.get(0))
@@ -338,7 +339,7 @@ TestCase {
         const stage = find("stage")
         const preview = find("finderPreview")
         for (const fill of [false, true]) {
-            Light.lookValue = { frame_on: false, frame_ratio: 2.39, fill: fill }
+            Sucher.lookValue = { frame_on: false, frame_ratio: 2.39, fill: fill }
             page.read()
             waitForRendering(win.contentItem)
             // A 3:4 picture shown whole in the middle of the stage.
@@ -351,6 +352,32 @@ TestCase {
             }
             compare(cut.width >= stage.width - 0.5 && cut.height >= stage.height - 0.5, fill, "covers the stage only when filled")
         }
+    }
+
+    // Owner, 15.12.2026: frame and LUT are the Sucher's own; Licht keeps its.
+    function test_the_lut_is_the_suchers_own() {
+        Light.lutsValue = [{ id: "l1", name: "Show", input: "logc3" }]
+        Light.chainValue = { strip: "/nowhere/l1.ppm", size: 33, matrix: [1, 0, 0, 0, 1, 0, 0, 0, 1], encode: "logc3" }
+        const light = JSON.stringify(Light.lookValue)
+        Shell.homeProjects = [{ id: "p1", name: "Nachtwache", days: [], takes: 0 }]
+        openFinder()
+        findChild(openSheet(1).contentItem, "lutItem").clicked()
+        compare(Sucher.lookValue.lut, "l1")
+        compare(win.pageStack.currentItem.lutName, "Show")
+
+        findChild(findChild(win, "viewSheet").contentItem, "allSettings").clicked()
+        tryVerify(() => win.pageStack.currentItem.section === "sucher", 2000)
+        const page = win.pageStack.currentItem
+        tryVerify(() => findChild(page, "lutItem")?.visible, 3000)
+        findChild(page, "lutItem").clicked()
+        compare(JSON.stringify(Light.lookValue), light, "Licht's look is untouched")
+
+        // Removed in Licht since: the Sucher shows none.
+        Light.lutsValue = []
+        page.back()
+        tryCompare(win.pageStack.currentItem, "objectName", "finderPage", 2000)
+        compare(win.pageStack.currentItem.lutName, "")
+        compare(win.pageStack.currentItem.chain, null)
     }
 
     function test_out_of_reach_is_said() {

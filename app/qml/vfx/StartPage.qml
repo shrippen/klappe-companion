@@ -352,7 +352,7 @@ Kirigami.Page {
                     Layout.fillHeight: true
                     color: "transparent"
                     accessibleName: Texts.t("ui.settings")
-                    onClicked: start.Window.window.pages.open("shell/ProjectSettingsPage", { section: "vfx" })
+                    onClicked: start.Window.window.pages.open("shell/SettingsPage", { section: "vfx" })
 
                     KanteGear { anchors.centerIn: parent }
                 }

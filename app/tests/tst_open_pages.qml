@@ -90,7 +90,7 @@ TestCase {
         Shell.homeProjects = [{ id: "p", name: "Nachtwache", days: [], takes: 0 }]
         findItem(host, it => it.objectName === "gearButton").clicked()
 
-        compare(opened("ProjectSettingsPage").module.id, "vfx")
+        compare(opened("SettingsPage").section, "vfx")
     }
 
     function test_a_lens_row_opens_the_lens_page() {

@@ -75,6 +75,10 @@ impl Sucher {
         self.show(Call::View, |s| Ok(s.sucher_foot_fields()))
     }
 
+    pub(super) fn look(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.sucher_look()))
+    }
+
     pub(super) fn keep(
         self: Pin<&mut Self>,
         file: &QString,
@@ -110,6 +114,10 @@ impl Sucher {
 
     pub(super) fn set_foot_fields(self: Pin<&mut Self>, json: &QString) -> bool {
         self.alter(|s| Ok(s.sucher_set_foot(&json.to_string())?))
+    }
+
+    pub(super) fn set_look(self: Pin<&mut Self>, json: &QString) -> bool {
+        self.alter(|s| Ok(s.sucher_set_look(&json.to_string())?))
     }
 
     pub(super) fn set_place(self: Pin<&mut Self>, id: &QString, place: &QString) -> bool {

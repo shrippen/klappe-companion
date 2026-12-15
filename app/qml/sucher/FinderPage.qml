@@ -8,8 +8,8 @@ import "../licht"
 import "../shell/data.js" as Data
 
 // The Sucher (E-30), the module's first page: the back camera's picture as a lens of a focal length
-// shows it on the project's camera format, with the frame lines and the look LUT of Licht
-// (`Light.look`, `Light.chain`, E-29), and the shutter that keeps the frame's inside as seen with
+// shows it on the project's camera format, with its own frame lines and look LUT (`Sucher.look`;
+// the LUTs loaded are one list with Licht's, `Light.luts`), and the shutter that keeps the frame's inside as seen with
 // a line under it (`StillCard`, `Sucher.keep`). Whichever lens of the phone comes nearest is used.
 // The focal length is set on the wheel of `CameraFrame`, as Licht's views are; two fingers set any
 // between. What can be set is behind the gear, what was kept behind "BILDER".
@@ -34,7 +34,7 @@ ShellPage {
     property bool hasProject: false
     property var format: ({ name: "", width_mm: 0, height_mm: 0 })
     property var look: ({})
-    // The colour chain (`Light.chain`), null while no LUT is shown.
+    // The colour chain (`Light.chainOf`), null while no LUT is shown.
     property var chain: null
     property string lutName: ""
     readonly property real frameRatio: (look.frame_on ?? true) ? (look.frame_ratio ?? 0) : 0
@@ -63,10 +63,13 @@ ShellPage {
     function read() {
         page.hasProject = Sucher.hasProject()
         page.format = Data.parse(Sucher.format()) ?? page.format
-        page.look = Data.parse(Light.look()) ?? ({})
-        page.chain = (page.look.lut_on ?? false) ? (Data.parse(Light.chain()) ?? null) : null
-        const luts = Data.parse(Light.luts()) ?? []
-        page.lutName = page.chain ? (luts.find(l => l.id === page.look.lut)?.name ?? "") : ""
+        const look = Data.parse(Sucher.look()) ?? ({})
+        // Removed since, in Licht's settings: none is chosen.
+        const lut = (Data.parse(Light.luts()) ?? []).find(l => l.id === look.lut) ?? null
+        look.lut = lut?.id ?? null
+        page.look = look
+        page.chain = lut && look.lut_on ? Data.parse(Light.chainOf(lut.id)) : null
+        page.lutName = page.chain ? lut.name : ""
         Finder.setFormat(page.format.width_mm, page.format.height_mm)
     }
 
@@ -108,11 +111,11 @@ ShellPage {
         onTriggered: Finder.close()
     }
 
-    // A switch or the sheet behind the gear changed the look: saved at once, shown if Licht took it.
+    // A switch or the sheet behind the gear changed the look: saved at once, shown if it was taken.
     function change(key, value) {
         const next = Object.assign({}, page.look)
         next[key] = value
-        if (Light.setLook(JSON.stringify(next))) {
+        if (Sucher.setLook(JSON.stringify(next))) {
             page.read()
         }
     }
@@ -367,12 +370,13 @@ ShellPage {
 
         look: page.look
         viewId: "picture"
+        keeper: Sucher
         sections: ["picture", "lut", "format", "foot"]
         more: ({ format: { name: "ui.sucher.format", body: formatChoice }, foot: { name: "ui.sucher.foot", body: fieldChoice } })
         onLutChanged: page.read()
         canChart: false
         // In place of the camera, which stops meanwhile; back opens it again.
-        onAllAsked: frame.whenWritten(() => page.swap("shell/ProjectSettingsPage", { section: "sucher", returnTo: { name: "sucher/FinderPage", props: { place: page.place, placeName: page.placeName } } }))
+        onAllAsked: frame.whenWritten(() => page.swap("shell/SettingsPage", { section: "sucher", returnTo: { name: "sucher/FinderPage", props: { place: page.place, placeName: page.placeName } } }))
         onChanged: (key, value) => page.change(key, value)
     }
     Component {

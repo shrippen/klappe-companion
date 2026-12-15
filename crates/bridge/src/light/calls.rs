@@ -93,6 +93,10 @@ impl Light {
         self.show(Call::View, |s| Ok(s.light_chain()?))
     }
 
+    pub(super) fn chain_of(self: Pin<&mut Self>, id: &QString) -> QString {
+        self.show(Call::View, |s| Ok(s.light_chain_of(uuid(id)?)?))
+    }
+
     pub(super) fn look(self: Pin<&mut Self>) -> QString {
         self.show(Call::View, |s| Ok(s.light_look()))
     }

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtTest
 import Companion.Bridge
 import Companion.Platform
@@ -26,6 +27,7 @@ TestCase {
         Platform.deleted = []
         Platform.deleteFails = false
         Shell.homeProjects = [{ id: "p1", name: "Sturmnacht", days: [], takes: 0 }]
+        Shell.homeOpen = undefined
         Shell.account = { url: "", user: "", certificates: "roots" }
         Shell.accountOffers = []
         Shell.adopted = []
@@ -101,33 +103,56 @@ TestCase {
         open.clicked()
 
         tryCompare(win.pageStack, "depth", 3, 2000)
-        verify(isPage("ProjectSettingsPage"))
+        verify(isPage("SettingsPage"))
         const page = win.pageStack.currentItem
         tryVerify(() => button(page, "ui.template") !== null, 2000)
         verify(button(page, "ui.lens.list"), "lenses")
         verify(button(page, "ui.filter.list"), "filters")
-        byName(page, "settingsTabs").activated(3)
+        byName(page, "settingsTabs").activated(0)
+        tryVerify(() => byName(page, "syncPage")?.visible, 2000)
         byName(page, "syncPage").clicked()
         tryCompare(win.pageStack, "depth", 4, 2000)
         verify(isPage("AccountPage"))
     }
 
-    // One tab for each module and one for the project; without a project only what needs none.
-    function test_without_a_project_only_licht_is_set() {
+    // Text just typed is saved before another tab takes the field away (review of #193).
+    function test_a_tab_saves_what_was_just_typed() {
         start()
-        win.showPage("shell/ProjectSettingsPage", {})
+        Shell.setDeviceName("Alt")
+        win.showPage("shell/SettingsPage", {})
         tryCompare(win.pageStack, "depth", 2, 2000)
-        compare(win.pageStack.currentItem.tabs.map(t => t.id).join(), "vfx,light,sucher,project")
+        const page = win.pageStack.currentItem
+        tryVerify(() => byName(page, "deviceName")?.visible, 2000)
+        wait(700)
+        const field = byName(page, "deviceName")
+        mouseClick(field)
+        field.selectAll()
+        for (const key of "neu") {
+            keyClick(key)
+        }
+        byName(page, "settingsTabs").activated(1)
+        tryVerify(() => button(page, "ui.template") !== null, 2000)
+        compare(JSON.parse(Shell.deviceName()), "neu")
+        Shell.setDeviceName("")
+    }
+
+    // One tab for the app and one for each module; without a project only what needs none.
+    function test_without_a_project_only_what_needs_none_is_set() {
+        start()
+        win.showPage("shell/SettingsPage", {})
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        compare(win.pageStack.currentItem.tabs.map(t => t.id).join(), "app,vfx,light,sucher")
         win.pageStack.pop()
         tryCompare(win.pageStack, "depth", 1, 2000)
 
         Shell.homeOpen = null
-        win.showPage("shell/ProjectSettingsPage", { section: "vfx" })
+        win.showPage("shell/SettingsPage", { section: "vfx" })
         tryCompare(win.pageStack, "depth", 2, 2000)
         const page = win.pageStack.currentItem
-        compare(page.tabs.map(t => t.id).join(), "light")
-        compare(page.module.id, "light")
-        verify(!byName(page, "syncPage")?.visible)
+        compare(page.tabs.map(t => t.id).join(), "app,light")
+        compare(page.tab, 0)
+        tryVerify(() => byName(page, "deviceName")?.visible, 2000)
+        verify(!byName(page, "syncPage").visible, "no project, no sync")
         Shell.homeOpen = undefined
     }
 
@@ -158,20 +183,66 @@ TestCase {
         verify(!hasLabel(page, "ui.project.name"), "no name field")
     }
 
-    function test_the_app_settings_hold_nothing_of_a_project() {
+    function test_the_app_settings_hold_nothing_of_a_module() {
         start()
-        win.showPage("shell/SettingsPage", { app: win })
+        win.showPage("shell/SettingsPage", {})
         tryCompare(win.pageStack, "depth", 2, 2000)
         const page = win.pageStack.currentItem
 
-        tryVerify(() => byName(page, "deviceName") !== null, 2000)
+        tryVerify(() => byName(page, "deviceName")?.visible, 2000)
         verify(button(page, "✓ Deutsch") !== null || button(page, "Deutsch") !== null, "language")
         verify(button(page, "ui.trash"), "trash")
         verify(button(page, "ui.backup.make"), "backup")
         compare(button(page, "ui.template"), null)
         compare(button(page, "ui.lens.list"), null)
         compare(button(page, "ui.filter.list"), null)
-        compare(button(page, "ui.account"), null)
+        verify(button(page, "ui.account").visible, "the open project's sync")
+    }
+
+    // Owner, 15.12.2026: a new project may take the settings of another, as a copy.
+    function test_a_new_project_can_take_settings() {
+        start()
+        Shell.added = []
+        win.showPage("shell/ProjectChoicePage", {})
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        const page = win.pageStack.currentItem
+        button(page, "+ ui.project.add").clicked()
+        const overlay = win.Overlay.overlay
+        tryVerify(() => findChild(overlay, "projectCopyFrom") !== null, 2000)
+        const from = findChild(overlay, "projectCopyFrom")
+        compare(from.currentIndex, 0, "the standard, until one is chosen")
+        compare(from.model.length, 1 + Shell.homeProjects.length)
+        verify(from.height >= 48, "touch target")
+        from.popup.open()
+        tryVerify(() => from.popup.opened, 2000)
+        tryVerify(() => from.popup.contentItem.itemAtIndex(1) !== null, 2000)
+        verify(from.popup.contentItem.itemAtIndex(1).height >= 48, "a row's height: " + from.popup.contentItem.itemAtIndex(1).height)
+        from.popup.close()
+
+        from.activated(1)
+        compare(from.currentIndex, 1)
+        findChild(overlay, "nameField").text = "Teil 2"
+        findChild(overlay, "nameField").accepted()
+        compare(Shell.added, [{ name: "Teil 2", from: Shell.homeProjects[0].id }])
+    }
+
+    // Owner, 15.12.2026: the page says what each setting holds for.
+    function test_the_settings_say_whose_they_are() {
+        start()
+        win.openProject("p1")
+        win.showPage("shell/SettingsPage", {})
+        const page = win.pageStack.currentItem
+        tryVerify(() => byName(page, "phoneScope")?.visible, 2000)
+        compare(byName(page, "phoneScope").text, "ui.settings.for_phone")
+        compare(byName(page, "syncScope").project, page.project)
+        verify(page.project !== "")
+        verify(!byName(page, "settingsScope").visible, "the app's section says it itself")
+
+        for (const id of ["vfx", "light", "sucher"]) {
+            page.section = id
+            verify(byName(page, "settingsScope").visible, id)
+            compare(byName(page, "settingsScope").text, "ui.settings.for_project", id)
+        }
     }
 
     function test_a_project_without_account_takes_over_another() {

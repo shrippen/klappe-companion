@@ -4,6 +4,7 @@
 mod backup;
 mod close;
 mod contents;
+mod copy;
 mod days;
 mod edit;
 mod exif;
@@ -27,6 +28,7 @@ mod views;
 pub(crate) use backup::{backup_text, joined, off_fields, read_backup, replaced};
 pub use close::{CloseState, DayClose};
 pub use contents::Contents;
+pub(crate) use copy::copy_settings;
 pub(crate) use days::{day_tile, days_newest_first, size_of};
 pub use days::{DayTile, Size};
 pub use edit::Filled;

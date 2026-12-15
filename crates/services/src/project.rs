@@ -18,7 +18,7 @@ use crate::error::ServiceError;
 use crate::prefs::Prefs;
 use crate::session::Session;
 use crate::trash::Removed;
-use crate::vfx::{day_tile, days_newest_first, size_of, DayItem, DayTile, Size};
+use crate::vfx::{copy_settings, day_tile, days_newest_first, size_of, DayItem, DayTile, Size};
 
 /// One project of the start page, with its days, the newest first.
 #[derive(Debug, Serialize)]
@@ -154,17 +154,36 @@ impl Session {
     /// A new project with the standard template and now the current one, or the project that
     /// already has the name (LF-04); that one is not opened.
     pub fn add_project(&mut self, name: &str) -> Result<Added, ServiceError> {
+        self.add_project_like(name, None)
+    }
+
+    /// `add_project` with the settings of the project `from` as a copy (owner, 15.12.2026): no
+    /// day, take or picture, and no account. An existing project keeps its own.
+    pub fn add_project_like(
+        &mut self,
+        name: &str,
+        from: Option<Uuid>,
+    ) -> Result<Added, ServiceError> {
         let name = clean_name(name)?;
         if let Some(sheet) = find_project(self.view(), &name) {
             return Ok(Added::Existing(sheet.id));
         }
 
         let now = self.next_now();
-        let sheet = Sheet::new(&name, now);
+        let mut sheet = Sheet::new(&name, now);
+        if let Some(from) = from {
+            copy_settings(self.shown_project(from)?, &mut sheet);
+        }
         let id = sheet.id;
         self.push_sheet(sheet, now)?;
         self.set_current(Some(id));
         self.note_use(id, None);
+        if let Some(from) = from {
+            // The project is made: a view setting that fails to copy is its default.
+            if let Err(e) = self.copy_light_look(from).and(self.copy_finder(from)) {
+                eprintln!("settings not copied: {e}");
+            }
+        }
 
         Ok(Added::New(id))
     }

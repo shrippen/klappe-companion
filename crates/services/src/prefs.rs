@@ -10,7 +10,7 @@ use uuid::Uuid;
 use crate::error::ServiceError;
 use crate::i18n::Language;
 use crate::session::Session;
-use crate::sucher::FootFields;
+use crate::sucher::FinderPrefs;
 
 /// Name of the preferences' document in the data folder.
 pub(crate) const DOC: &str = "prefs";
@@ -36,7 +36,7 @@ impl Theme {
 }
 
 /// What the person chose for this device. A key missing in the file keeps its default.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Prefs {
     pub theme: Theme,
@@ -50,8 +50,8 @@ pub struct Prefs {
     pub none: bool,
     /// The id of the module used last; its actions stand in the start page's thumb bar.
     pub module: String,
-    /// What the line under a Sucher's still shows.
-    pub(crate) foot: FootFields,
+    /// How the Sucher is set, per project (owner, 15.12.2026).
+    pub(crate) finders: BTreeMap<Uuid, FinderPrefs>,
 }
 
 /// The languages to choose from.

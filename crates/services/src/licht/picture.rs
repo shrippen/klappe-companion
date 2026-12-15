@@ -83,7 +83,7 @@ impl Session {
     /// wall measured. `light_keep` keeps that same wall.
     pub fn light_foot(&self) -> Foot {
         let wall = self.light.last.as_ref();
-        let said = match wall.filter(|_| self.light.book.look.greenscreen) {
+        let said = match wall.filter(|_| self.light_look().greenscreen) {
             Some(wall) => self.wall_foot(wall),
             None => self.look_foot(),
         };
@@ -97,7 +97,7 @@ impl Session {
 
     /// `Falschfarbe`, `ARRI`.
     fn look_foot(&self) -> Foot {
-        let mut parts = self.look_parts(&self.light.book.look).into_iter();
+        let mut parts = self.look_parts(&self.light_look()).into_iter();
 
         Foot {
             title: parts.next().unwrap_or_default(),
@@ -132,7 +132,7 @@ impl Session {
             id,
             name: self.next_picture_name(),
             at: self.now().timestamp(),
-            said: self.look_text(&self.light.book.look),
+            said: self.look_text(&self.light_look()),
             file: media.clone(),
         };
         let kept = self.edit_light(|book| {

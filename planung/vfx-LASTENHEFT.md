@@ -60,7 +60,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   und „Sprachnotiz“ beginnen gleich die Kamera oder die Sprachnotiz am neuesten Take (ohne Take öffnet sich
   das Blatt „Neue Einstellung“; ohne Mikrofon fehlt „Sprachnotiz“); in der Projektwahl die Projekte (zuletzt benutzt zuerst) und „Neues Projekt“; das offene Projekt antippen
   zeigt seine Drehtage (neuester zuerst) und „Neuer Drehtag“. Ein neues Projekt bekommt die
-  Standardvorlage. Projekt umbenennen und löschen (LF-63). Später: aus einem Klappe-Projekt anlegen.
+  Standardvorlage oder als Kopie die Einstellungen eines anderen (Eigentümer 15.12.2026: Feldvorlage,
+  Objektive, Filter, Ansichten von Licht, Sucher mit Kameraformat; keine Drehtage, Takes, Bilder, kein Konto). Projekt umbenennen und löschen (LF-63). Später: aus einem Klappe-Projekt anlegen.
   Projekte und Drehtage haben zufällige IDs (6.3); Umbenennen ändert nur den Namen. Einen Namen, den
   im selben Projekt schon ein Drehtag trägt (oder auf dem Gerät schon ein Projekt), nimmt „Neu“ nicht
   an und bietet den vorhandenen an; Namen werden dabei ohne Leerzeichen am Rand und ohne Unterschied
@@ -284,13 +285,12 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 Die Daten fließen in das Klappe-Projekt zurück (Klappe `FORMAT.md`, Abschnitt `unterwegs/`):
 jedes Gerät schreibt seine eigene Datei, liest die der anderen und führt sie zusammen wie in LF-61.
 
-- **LF-70 Muss** Konto je Projekt, auf der Seite „Server und Abgleich“ der Einstellungen des Projekts
-  (Reiter „Projekt“; Weg dorthin: Zahnrad eines Moduls oder Projektseite): WebDAV-Adresse
+- **LF-70 Muss** Konto je Projekt, auf der Seite „Server und Abgleich“ der Einstellungen
+  (Reiter „App“): WebDAV-Adresse
   (z. B. Nextcloud), Benutzer, App-Passwort; „Prüfen“ meldet, ob die Verbindung steht. Jedes Projekt hat sein eigenes Konto;
   „Abmelden“ löscht nur das Konto und das Passwort dieses Projekts. Ein Projekt ohne Konto bietet
   „Konto von … übernehmen“ mit dem Konto eines anderen Projekts an: Adresse und Benutzer werden
-  kopiert, das Passwort legt die App für das neue Projekt im Schlüsselspeicher an. Die Seite
-  „Einstellungen der App“ im Menü behält nur, was für die ganze App gilt. Verbunden wird nur über HTTPS mit
+  kopiert, das Passwort legt die App für das neue Projekt im Schlüsselspeicher an. Verbunden wird nur über HTTPS mit
   einem Zertifikat, dem das System vertraut; selbst installierte Zertifikate gelten nicht, weil
   jemand mit einem solchen das Passwort mitlesen könnte. Das Passwort liegt nur im
   Schlüsselspeicher des Systems (Android Keystore, auf dem Desktop Secret Service oder KWallet), je

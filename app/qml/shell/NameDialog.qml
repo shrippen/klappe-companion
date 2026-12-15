@@ -19,6 +19,9 @@ Item {
     // The dialog once it is made, else null.
     readonly property var dialog: loader.item
 
+    // Shown below the field: another choice that goes with the name.
+    property Component extra: null
+
     signal chosen(string name)
 
     function open() {
@@ -49,18 +52,30 @@ Item {
             onAccepted: root.chosen(field.text.trim())
             onAboutToShow: field.forceActiveFocus()
 
-            KanteTextField {
-                id: field
-
+            ColumnLayout {
                 width: parent.width
-                inputMethodHints: root.allowed === "digits" ? Qt.ImhDigitsOnly
-                    : (root.allowed === "picture" ? Qt.ImhNoPredictiveText | Qt.ImhPreferUppercase : Qt.ImhNone)
-                validator: RegularExpressionValidator {
-                    regularExpression: root.allowed === "digits" ? /^[0-9]*$/
-                        : (root.allowed === "picture" ? /^[A-Za-z0-9]*$/ : /^.*$/)
+                spacing: KanteStyle.unit(12)
+
+                KanteTextField {
+                    id: field
+
+                    objectName: "nameField"
+                    Layout.fillWidth: true
+                    inputMethodHints: root.allowed === "digits" ? Qt.ImhDigitsOnly
+                        : (root.allowed === "picture" ? Qt.ImhNoPredictiveText | Qt.ImhPreferUppercase : Qt.ImhNone)
+                    validator: RegularExpressionValidator {
+                        regularExpression: root.allowed === "digits" ? /^[0-9]*$/
+                            : (root.allowed === "picture" ? /^[A-Za-z0-9]*$/ : /^.*$/)
+                    }
+                    Accessible.name: root.label
+                    onAccepted: dialog.accept()
                 }
-                Accessible.name: root.label
-                onAccepted: dialog.accept()
+                Loader {
+                    Layout.fillWidth: true
+                    visible: active
+                    active: root.extra !== null
+                    sourceComponent: root.extra
+                }
             }
         }
     }
