@@ -391,6 +391,18 @@ TestCase {
         compare(Sucher.scale(), 1)
     }
 
+    // Review of #201: the wheel went on setting the exposure, and the film camera's focal length
+    // could not be set.
+    function test_the_match_takes_the_wheel_from_the_exposure() {
+        openFinder()
+        Finder.ready = true
+        const page = win.pageStack.currentItem
+        page.expose("exposing", true)
+        findChild(openSheet(0).contentItem, "matchStart").clicked()
+        verify(page.tuning)
+        verify(!page.exposing)
+    }
+
     // Review of #199: a change of the view put the running match back without a word.
     function test_the_match_goes_on_when_the_view_changes() {
         openFinder()
