@@ -36,7 +36,7 @@ pub use klappe_datenblatt::Stamp;
 pub use prefs::{LanguageOption, Prefs, Theme};
 pub use project::{HomeView, JoinNotes, Offer, OfferKind, ProjectItem, Resume};
 pub use session::Session;
-pub use sucher::{FinderLook, Shot};
+pub use sucher::{parse_focal, FinderLenses, FinderLook, LensKind, Shot};
 #[cfg(test)]
 pub(crate) use sync::{SyncFetch, SyncJob};
 pub use sync::{SyncFetched, SyncOutcome, SyncPut, SyncReport, SyncRun, SyncStep, SyncTaken};

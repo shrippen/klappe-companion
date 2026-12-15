@@ -25,7 +25,9 @@ class Finder : public QObject
     Q_PROPERTY(bool available READ available CONSTANT)
     Q_PROPERTY(bool hasPreview READ available CONSTANT)
     Q_PROPERTY(double focal READ focal NOTIFY focalChanged)
+    Q_PROPERTY(double wanted READ wanted NOTIFY focalChanged)
     Q_PROPERTY(int reach READ reach NOTIFY focalChanged)
+    Q_PROPERTY(double share READ share NOTIFY focalChanged)
     Q_PROPERTY(bool ready READ ready NOTIFY readyChanged)
     Q_PROPERTY(QVideoSink *videoSink READ videoSink WRITE setVideoSink)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
@@ -40,10 +42,14 @@ public:
 
     // A back camera to show.
     bool available() const;
-    // The focal length shown, in mm on the format: the one asked for, or as near as the phone
-    // comes.
+    // The focal length shown, in mm on the format: the one asked for, or the phone's longest. Wider
+    // than the phone's widest it is still the one asked for: the picture is shown smaller (`share`).
     double focal() const;
+    // The one asked for; 0 before the first.
+    double wanted() const;
     int reach() const;
+    // How much of the view asked for the picture fills, along an edge; 1 within the phone's reach.
+    double share() const;
     // A picture came since the open.
     bool ready() const;
     // The catalogue key of why it does not work, empty while it does.
@@ -58,7 +64,12 @@ public:
     Q_INVOKABLE void close();
     // The film camera's picture area, in mm.
     Q_INVOKABLE void setFormat(double widthMm, double heightMm);
+    // The frame lines drawn in the picture, width to height; 0 without. The focal length is what
+    // the film camera records in them (LensChoice::span).
+    Q_INVOKABLE void setFrame(double ratio);
     Q_INVOKABLE void setFocal(double mm);
+    // This phone's true focal length over the one it tells (matched beside a film camera).
+    Q_INVOKABLE void setScale(double scale);
 
 Q_SIGNALS:
     void focalChanged();
@@ -72,6 +83,8 @@ private:
     void fail(const char *key);
     void lose();
     void aim();
+    void learn(const QVideoFrame &frame);
+    LensChoice::Format filmed() const;
     void show(QVideoFrame frame);
     const LensChoice::Camera *camera(const std::string &id) const;
 
@@ -81,6 +94,12 @@ private:
     std::string m_open;
     QPointer<QVideoSink> m_sink;
     QString m_error;
+    double m_frame = 0;
+    LensChoice::Held m_held = LensChoice::Held::Lying;
+    // The phone's picture, long to short side.
+    double m_pictureRatio = 4.0 / 3;
+    double m_scale = 1;
+    double m_share = 1;
     double m_wanted = 0;
     double m_focal = 0;
     Reach m_reach = Within;

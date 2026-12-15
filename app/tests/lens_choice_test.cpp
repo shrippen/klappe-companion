@@ -45,6 +45,8 @@ void testOneLogicalCamera()
     const Choice wide = choose({kPixel4}, kSuper35, 12);
     check(near(wide.zoom, 1), "wider than the phone: zoom 1");
     check(wide.reach == Choice::Reach::TooWide, "and said so");
+    check(near(wide.share, (24.89 / 19.33) / (24.89 / 12)), "the phone's 19.3 mm fill 62 % of the 12 mm");
+    check(near(fifty.share, 1), "within reach it fills all");
 
     const Choice longest = choose({kPixel4}, kSuper35, 600);
     check(near(longest.zoom, 8), "longer than it reaches: its longest");
@@ -74,6 +76,24 @@ void testBackFromZoom()
     check(near(focal, 50), "a zoom gives its focal length back");
 }
 
+void testFrameOnFilm()
+{
+    const double phone = 4.0 / 3;
+    check(near(span(kSuper35, 0, Held::Upright, phone), 24.89), "no frame: the whole picture");
+    check(near(span(kSuper35, 2.39, Held::Lying, phone), 24.89), "on its side the frame is as wide as the picture");
+    check(near(span(kSuper35, 2.39, Held::Upright, phone), 24.89 * phone), "upright it is as wide as the short side");
+    check(near(span(kSuper35, 1, Held::Lying, phone), 18.66 * phone), "a square takes the film's height");
+    check(near(span(kSuper35, 9.0 / 16, Held::Upright, phone), 24.89), "upright for upright: a film camera on its side");
+    check(near(span({36, 24}, 4.0 / 3, Held::Lying, phone), 32), "4 : 3 out of full frame is 32 mm wide");
+}
+
+void testMeasuredFocal()
+{
+    check(near(measuredFocal(4.38, 5.6448, 4032, 3218.6), 4.506), "the Pixel 4's main lens as measured");
+    check(near(measuredFocal(4.38, 5.6448, 4032, 0), 4.38), "not told");
+    check(near(measuredFocal(4.38, 5.6448, 4032, 9000), 4.38), "a wrong entry");
+}
+
 void testNoCamera()
 {
     check(choose({}, kSuper35, 50).id.empty(), "no camera, no choice");
@@ -88,6 +108,8 @@ int main()
     testLoneCameras();
     testLogicalFirst();
     testBackFromZoom();
+    testFrameOnFilm();
+    testMeasuredFocal();
     testNoCamera();
 
     return failures == 0 ? 0 : 1;

@@ -20,6 +20,8 @@ QtObject {
     property var fieldsValue: [{ key: "format", name: "Kameraformat", shown: true }, { key: "place", name: "Drehort", shown: false }]
     property var lastPlaceValue: null
     property var lookValue: ({ frame_on: true, frame_ratio: 2.39, lut: null, lut_on: false, fill: false })
+    property var lensesValue: ({ kind: "set", set: [18, 25, 35, 50, 85, 135], zoom_min: 18, zoom_max: 135 })
+    property real scaleValue: 1
     property var calls: []
 
     function run(call) {
@@ -30,6 +32,16 @@ QtObject {
     function places() { return JSON.stringify(sucher.placesValue) }
     function look() { return JSON.stringify(sucher.lookValue) }
     function setLook(json) { sucher.lookValue = JSON.parse(json); return true }
+    function lenses() { return JSON.stringify(sucher.lensesValue) }
+    function setLenses(json) {
+        const next = JSON.parse(json)
+        next.set.sort((a, b) => a - b)
+        sucher.lensesValue = next
+        return true
+    }
+    function focal(text) { return Number(text.replace(",", ".")) || 0 }
+    function scale() { return sucher.scaleValue }
+    function setScale(scale) { sucher.scaleValue = scale; return true }
     function lastPlace() { return JSON.stringify(sucher.lastPlaceValue) }
     function stills(place) { return JSON.stringify(sucher.stillsValue[place] ?? []) }
     function gallery() {

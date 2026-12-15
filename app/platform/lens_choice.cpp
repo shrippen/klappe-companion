@@ -1,11 +1,15 @@
 #include "lens_choice.h"
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 
 namespace LensChoice {
 
 namespace {
+
+// A measured focal length further from the nominal one than this is a wrong entry.
+constexpr double kMeasuredOff = 0.15;
 
 // How much of the world a picture shows across: its width over the focal length.
 double view(double widthMm, double focalMm)
@@ -31,7 +35,7 @@ Choice nearest(const std::vector<Camera> &cameras, Format format, double focalMm
     };
     const Camera &wide = *std::max_element(cameras.begin(), cameras.end(), widest);
     if (zoomFor(wide, format, focalMm) < wide.zoomMin) {
-        return {wide.id, wide.zoomMin, Choice::Reach::TooWide};
+        return {wide.id, wide.zoomMin, Choice::Reach::TooWide, zoomFor(wide, format, focalMm) / wide.zoomMin};
     }
     const Camera &reach = *std::max_element(cameras.begin(), cameras.end(), longest);
 
@@ -73,6 +77,32 @@ Choice choose(const std::vector<Camera> &cameras, Format format, double focalMm)
 double focalAt(const Camera &camera, Format format, double zoom)
 {
     return format.widthMm * zoom / view(camera.sensorWidthMm, camera.focalMm);
+}
+
+double span(Format format, double frameRatio, Held held, double pictureRatio)
+{
+    if (frameRatio <= 0 || pictureRatio <= 0) {
+        return format.widthMm;
+    }
+
+    const bool wide = frameRatio >= 1;
+    const double ratio = wide ? frameRatio : 1 / frameRatio;
+    // The frame's long side on the film, and as a part of the picture's long side.
+    const double onFilm = std::min(format.widthMm, format.heightMm * ratio);
+    const bool along = wide == (held == Held::Lying);
+    const double inPicture = along ? std::min(1.0, ratio / pictureRatio) : 1 / pictureRatio;
+
+    return onFilm / inPicture;
+}
+
+double measuredFocal(double nominalMm, double sensorWidthMm, double arrayPx, double focalPx)
+{
+    if (arrayPx <= 0 || focalPx <= 0) {
+        return nominalMm;
+    }
+    const double measured = focalPx * sensorWidthMm / arrayPx;
+
+    return std::abs(measured / nominalMm - 1) <= kMeasuredOff ? measured : nominalMm;
 }
 
 } // namespace LensChoice

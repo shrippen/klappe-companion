@@ -1,0 +1,31 @@
+.pragma library
+
+// Usual focal lengths, engraved on the wheel of a zoom lens as far as they leave each other room.
+const USUAL = [12, 18, 25, 35, 50, 85, 135, 200, 300, 500, 800, 1200]
+// The nearest two numbers may stand, in octaves.
+const ROOM = 0.28
+
+// The numbers on a zoom lens from `min` to `max`: its ends, and the usual ones between.
+function marks(min, max) {
+    const apart = (a, b) => Math.abs(Math.log2(a / b)) >= ROOM
+    const between = USUAL.filter(mm => mm > min && mm < max && apart(mm, min) && apart(mm, max))
+    return [min].concat(between, [max])
+}
+
+// The one of the set nearest to `mm`, as a place in it.
+function nearest(set, mm) {
+    return set.reduce((best, one, i) => Math.abs(Math.log(one / mm)) < Math.abs(Math.log(set[best] / mm)) ? i : best, 0)
+}
+
+// `mm` as the lens can stand: in the set, or between the ends of the zoom, in tenths.
+function held(lenses, mm) {
+    if (lenses.kind === "zoom") {
+        return Math.round(Math.max(lenses.zoom_min, Math.min(lenses.zoom_max, mm)) * 10) / 10
+    }
+    return lenses.set[nearest(lenses.set, mm)]
+}
+
+// How much larger the picture of a matched phone is than by its own word, in percent.
+function matched(scale) {
+    return Math.round((1 / scale - 1) * 1000) / 10
+}

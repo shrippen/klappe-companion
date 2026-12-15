@@ -43,6 +43,18 @@ std::pair<double, double> zoomRange(const ACameraMetadata *facts)
     return {1, 1};
 }
 
+// The focal length as calibrated at the factory, where the camera tells it; else `nominalMm`.
+double focalOf(const ACameraMetadata *facts, double nominalMm, double widthMm)
+{
+    ACameraMetadata_const_entry measured{};
+    ACameraMetadata_const_entry array{};
+    if (!entry(facts, ACAMERA_LENS_INTRINSIC_CALIBRATION, &measured)
+        || !entry(facts, ACAMERA_SENSOR_INFO_PRE_CORRECTION_ACTIVE_ARRAY_SIZE, &array) || array.count < 4) {
+        return nominalMm;
+    }
+    return LensChoice::measuredFocal(nominalMm, widthMm, array.data.i32[2], measured.data.f[0]);
+}
+
 // The 4:3 size of the camera's own nearest below `kWidestWanted`.
 QSize readerSize(const ACameraMetadata *facts)
 {
@@ -158,7 +170,7 @@ private:
             return false;
         }
         const auto [zoomMin, zoomMax] = zoomRange(facts);
-        *camera = {id, size.data.f[0], focal.data.f[0], zoomMin, zoomMax};
+        *camera = {id, size.data.f[0], focalOf(facts, focal.data.f[0], size.data.f[0]), zoomMin, zoomMax};
         return true;
     }
 
