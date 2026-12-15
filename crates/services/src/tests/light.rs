@@ -211,6 +211,14 @@ fn a_picture_is_kept_with_its_settings() {
         (foot.title.as_str(), foot.sub.as_str()),
         ("Bild", "2,39 : 1")
     );
+
+    // 16 / 9 has no end: the line rounds it as the menu does.
+    let wide = companion_licht::Look {
+        frame_ratio: 16.0 / 9.0,
+        ..session.light_look()
+    };
+    session.set_light_look(wide).unwrap();
+    assert_eq!(session.light_foot().sub, "1,78 : 1");
     session.light_frame(&even_wall()).unwrap();
     session.light_keep("").unwrap();
 
@@ -573,12 +581,24 @@ fn a_lut_is_loaded_shown_and_removed() {
         .unwrap();
     assert_eq!(session.light_chain().unwrap().unwrap().encode, "acescct");
 
+    // A picture says the LUT it was seen through, also once that LUT is gone.
+    let through = companion_licht::Look {
+        view: companion_licht::View::Picture,
+        frame_on: false,
+        ..session.light_look()
+    };
+    session.set_light_look(through).unwrap();
+    std::fs::write(dir.path().join("out/still.jpg"), b"jpeg").unwrap();
+    let kept = session.light_keep_picture("still.jpg").unwrap();
+    assert_eq!(session.light_picture(kept).unwrap().said, "Bild · Show");
+
     session.remove_light_lut(id).unwrap();
     assert!(session.light_chain().unwrap().is_none());
     assert!(
         !std::path::Path::new(&chain.strip).exists(),
         "its files are gone"
     );
+    assert_eq!(session.light_picture(kept).unwrap().said, "Bild · Show");
 }
 
 #[test]

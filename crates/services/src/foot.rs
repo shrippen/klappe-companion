@@ -18,6 +18,9 @@ use crate::session::Session;
 pub(crate) const SEPARATOR: &str = " · ";
 pub(crate) const DATE_KEY: &str = "ui.date.full";
 
+/// The steps a ratio is said in: 16:9 is `1,78 : 1`, as the frame's menu says it.
+const RATIO_STEPS: f64 = 100.0;
+
 #[derive(Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Foot {
     pub title: String,
@@ -28,6 +31,13 @@ pub struct Foot {
 }
 
 impl Session {
+    /// A frame: `2,39 : 1`.
+    pub(crate) fn ratio_text(&self, width: f64, height: f64) -> String {
+        let said = |side: f64| self.number_text((side * RATIO_STEPS).round() / RATIO_STEPS);
+
+        format!("{} : {}", said(width), said(height))
+    }
+
     /// The name of the project open; none without one or while it has no name.
     pub(crate) fn foot_project(&self) -> Option<String> {
         self.current()

@@ -232,6 +232,15 @@ mod tests {
         assert_eq!(book.look, Look::default());
     }
 
+    // Review #185: a picture kept in a view a later app no longer knows set the measurements aside.
+    #[test]
+    fn a_picture_of_an_unknown_view_keeps_the_rest() {
+        let text = "schema: 1\nsetup:\n  distance_cm: 300\npictures:\n- id: 00000000-0000-0000-0000-000000000001\n  name: Bild 1\n  at: 2026-12-15T10:00:00Z\n  file: a.jpg\n  look:\n    view: \"\"\n";
+        let book: crate::Book = serde_norway::from_str(text).unwrap();
+        assert_eq!(book.setup.distance_cm, Some(300));
+        assert_eq!(book.pictures.len(), 1);
+    }
+
     // Review #177: a look with a wrong number read, and every later setLook was refused.
     #[test]
     fn a_book_with_wrong_numbers_in_its_look_reads_the_defaults() {

@@ -141,13 +141,7 @@ impl Session {
     fn foot_part(&self, field: FootField, shot: &Shot, sheet: &Sheet) -> Option<String> {
         match field {
             FootField::Format => Some(sheet.project_format().name),
-            FootField::Frame => shot.frame.map(|f| {
-                format!(
-                    "{} : {}",
-                    self.number_text(f.width),
-                    self.number_text(f.height)
-                )
-            }),
+            FootField::Frame => shot.frame.map(|f| self.ratio_text(f.width, f.height)),
             FootField::Lut => shot.lut.clone(),
             FootField::Time => Some(self.foot_time()),
             FootField::Date => Some(self.foot_date()),

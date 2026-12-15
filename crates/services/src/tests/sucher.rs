@@ -245,6 +245,10 @@ fn the_line_under_a_still_follows_the_setting() {
         ("", "50,97° N 10,30° W")
     );
 
+    // 16 / 9 has no end: the line rounds it.
+    let wide = Shot::from_parts(35.5, (16.0 / 9.0, 1.0), "", "", (f64::NAN, f64::NAN));
+    assert_eq!(session.sucher_foot(&wide).unwrap().more, "1,78 : 1");
+
     let none = session.sucher_foot(&self::shot()).unwrap();
     assert_eq!((none.more.as_str(), none.when.as_str()), ("", ""));
 }
