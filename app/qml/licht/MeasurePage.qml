@@ -266,8 +266,9 @@ ShellPage {
         Loader {
             id: preview
 
-            width: KanteStyle.unit(640)
-            height: width / Stops.RATIO
+            // As large as it gets on the screen: a pixel of the camera for each of the screen's.
+            height: Math.min(page.Window.width, page.Window.height)
+            width: height * Stops.RATIO
             active: FixedCamera.hasPreview
             onLoaded: FixedCamera.videoSink = item.videoSink
 

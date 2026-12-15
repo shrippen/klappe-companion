@@ -2,12 +2,15 @@
 
 #include <QTransform>
 
+#include "camera_picture.h"
 #include "paths.h"
 #include "permission.h"
 #include "trace_provider.h"
 
 #include <QDateTime>
 #include <QDir>
+#include <QGuiApplication>
+#include <QScreen>
 #include <QVideoFrame>
 
 namespace {
@@ -36,6 +39,17 @@ QString json(const MeterFlow::Reading &reading)
 constexpr QSize kWaveSize{256, 128};
 constexpr int kScopeSize = 256;
 constexpr int kDoubleGain = 2;
+// Pixels across that the traces count: more only cost.
+constexpr int kTraceWidth = 320;
+
+// The pixels of the screen's short side: the height of a picture that fills it, turned either way.
+int screenRows()
+{
+    const QScreen *screen = QGuiApplication::primaryScreen();
+    const QSize size = screen->size();
+
+    return qRound(std::min(size.width(), size.height()) * screen->devicePixelRatio());
+}
 
 QColor colorOf(const QVariantMap &colors, const char *key, const QColor &fallback)
 {
@@ -167,6 +181,7 @@ void FixedCamera::start()
     m_seen = false;
     m_device = std::make_unique<CameraDevice>();
     const char *key = m_device->open(
+        screenRows(),
         [this, post](qint64 time, CameraDevice::Picture picture) {
             post(&m_pictureBacklog, [this, time, picture = std::move(picture)]() mutable { onPicture(time, std::move(picture)); });
         },
@@ -191,9 +206,9 @@ void FixedCamera::stop()
     }
     ++m_run;
     m_device.reset();
-    m_pictures.clear();
+    m_cells.clear();
     m_exposures.clear();
-    m_last = QImage();
+    m_last = QVideoFrame();
     m_flow.stop();
     setLocked(false);
     CameraDevice::keepScreenOn(false);
@@ -250,24 +265,25 @@ void FixedCamera::relock()
 
 QString FixedCamera::takePicture()
 {
-    if (m_last.isNull()) {
+    const QImage picture = CameraPicture::sample(m_last, m_last.width());
+    if (picture.isNull()) {
         return {};
     }
     QDir().mkpath(outboxFolder());
     const QString name = QStringLiteral("wall-%1.jpg").arg(QDateTime::currentMSecsSinceEpoch());
 
-    return m_last.save(outboxFolder() + QLatin1Char('/') + name, "JPG", 90) ? name : QString();
+    return picture.save(outboxFolder() + QLatin1Char('/') + name, "JPG", 90) ? name : QString();
 }
 
 void FixedCamera::onPicture(qint64 time, CameraDevice::Picture picture)
 {
     m_seen = true;
-    m_last = picture.image;
-    drawTraces(picture.image);
+    m_last = picture.frame;
+    drawTraces(picture.frame);
     if (m_sink) {
-        m_sink->setVideoFrame(QVideoFrame(picture.image));
+        m_sink->setVideoFrame(picture.frame);
     }
-    m_pictures.insert_or_assign(time, std::move(picture));
+    m_cells.insert_or_assign(time, std::move(picture.cells));
     join(time);
 }
 
@@ -279,20 +295,20 @@ void FixedCamera::onExposure(qint64 time, MeterFlow::Exposure exposure)
 
 void FixedCamera::join(qint64 time)
 {
-    while (m_pictures.size() > kKept) {
-        m_pictures.erase(m_pictures.begin());
+    while (m_cells.size() > kKept) {
+        m_cells.erase(m_cells.begin());
     }
     while (m_exposures.size() > kKept) {
         m_exposures.erase(m_exposures.begin());
     }
-    const auto picture = m_pictures.find(time);
+    const auto picture = m_cells.find(time);
     const auto exposure = m_exposures.find(time);
-    if (picture == m_pictures.end() || exposure == m_exposures.end()) {
+    if (picture == m_cells.end() || exposure == m_exposures.end()) {
         return;
     }
-    const std::vector<double> cells = std::move(picture->second.cells);
+    const std::vector<double> cells = std::move(picture->second);
     const MeterFlow::Exposure e = exposure->second;
-    m_pictures.erase(picture);
+    m_cells.erase(picture);
     m_exposures.erase(exposure);
     tell(m_flow.take(cells, e, QDateTime::currentMSecsSinceEpoch()));
 }
@@ -326,7 +342,7 @@ void FixedCamera::setTraces(const QVariantMap &settings)
 
 // The settings are read here, on the Qt thread; the drawing runs on the worker (a picture that comes
 // meanwhile gets no traces), the count goes up when it is done.
-void FixedCamera::drawTraces(const QImage &picture)
+void FixedCamera::drawTraces(const QVideoFrame &frame)
 {
     const QString wave = m_traces.value(QStringLiteral("wave")).toString();
     const bool scope = m_traces.value(QStringLiteral("scope")).toBool();
@@ -342,6 +358,7 @@ void FixedCamera::drawTraces(const QImage &picture)
     const auto bright = m_traces.value(QStringLiteral("bright")).toBool() ? Traces::Bright::Double : Traces::Bright::Normal;
 
     const auto work = [=] {
+        const QImage picture = CameraPicture::sample(frame, kTraceWidth);
         // The waveform runs left to right as the person sees the picture: turned like it (upright: 90).
         if (!wave.isEmpty()) {
             const QImage seen = turn == 0 ? picture : picture.transformed(QTransform().rotate(turn));

@@ -2,14 +2,14 @@
 
 #include "meter_flow.h"
 
-#include <QImage>
+#include <QVideoFrame>
 #include <QtTypes>
 #include <functional>
 #include <memory>
 #include <vector>
 
 // The system's back camera at an exposure of ours: one request that repeats, each picture as a grid
-// and an image. On Android only (NDK, camera2). It knows nothing of what the exposure is for.
+// and a frame for the screen. On Android only (NDK, camera2). It knows nothing of what the exposure is for.
 class CameraDevice
 {
 public:
@@ -21,9 +21,9 @@ public:
     static constexpr int Columns = 32;
 
     struct Picture {
-        // Row by row, each Y, Cb, Cr.
+        // Row by row, each Y, Cb, Cr, in linear light.
         std::vector<double> cells;
-        QImage image;
+        QVideoFrame frame;
     };
     // A picture and what the sensor did for it come apart, in either order, under one time. All
     // three come on threads of the system.
@@ -41,8 +41,8 @@ public:
     // Nobody touches the phone while the lamps are moved; it must not go dark.
     static void keepScreenOn(bool on);
 
-    // The key of the failure, null when it runs.
-    const char *open(OnPicture picture, OnExposure exposure, OnLost lost);
+    // Pictures at least `rows` high, if the camera has them. The key of the failure, null when it runs.
+    const char *open(int rows, OnPicture picture, OnExposure exposure, OnLost lost);
     // The automatic exposure and white balance, to start from.
     void automatic();
     // A fixed exposure of about `light` (ms times ISO), the white balance as it is now. Returns the

@@ -90,13 +90,13 @@ private:
     void onPicture(qint64 time, CameraDevice::Picture picture);
     void onExposure(qint64 time, MeterFlow::Exposure exposure);
     void join(qint64 time);
-    void drawTraces(const QImage &picture);
+    void drawTraces(const QVideoFrame &frame);
     void tell(const MeterFlow::Act &act);
 
     std::unique_ptr<CameraDevice> m_device;
     MeterFlow m_flow;
     QPointer<QVideoSink> m_sink;
-    QImage m_last;
+    QVideoFrame m_last;
     QString m_error;
     QVariantMap m_traces;
     int m_traceNumber = 0;
@@ -111,7 +111,7 @@ private:
     CameraHold::Backlog m_pictureBacklog;
     CameraHold::Backlog m_exposureBacklog;
     // A picture and what the sensor did for it come apart, in either order, under one time.
-    std::map<qint64, CameraDevice::Picture> m_pictures;
+    std::map<qint64, std::vector<double>> m_cells;
     std::map<qint64, MeterFlow::Exposure> m_exposures;
     // Declared last: it goes first and waits for a drawing that still runs.
     TraceWorker m_traceWorker;
