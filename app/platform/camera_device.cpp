@@ -4,6 +4,9 @@
 
 #ifdef Q_OS_ANDROID
 
+#include "android_camera.h"
+#include "camera_picture.h"
+
 #include <QCoreApplication>
 #include <QJniObject>
 #include <algorithm>
@@ -18,25 +21,12 @@
 
 namespace {
 
-constexpr int kWidth = 640;
-constexpr int kHeight = 480;
+// When the camera offers no 4:3 size of its own.
+constexpr QSize kFallbackSize{640, 480};
 constexpr int kRows = 24;
 
 // Whole half-waves of mains light (50 Hz), so lamps do not flicker through the picture.
 constexpr std::array kTimesMs = {40.0, 20.0, 10.0};
-
-// The picture is linear; screens are not. A table, as it runs for every pixel.
-const std::array<uchar, 256> &screenCurve()
-{
-    static const auto table = [] {
-        std::array<uchar, 256> t{};
-        for (int i = 0; i < 256; ++i) {
-            t[i] = uchar(std::lround(255 * std::pow(i / 255.0, 1 / 2.2)));
-        }
-        return t;
-    }();
-    return table;
-}
 
 } // namespace
 
@@ -80,11 +70,12 @@ public:
         }
     }
 
-    const char *open(OnPicture picture, OnExposure exposure, OnLost lost)
+    const char *open(int rows, OnPicture picture, OnExposure exposure, OnLost lost)
     {
         m_onPicture = std::move(picture);
         m_onExposure = std::move(exposure);
         m_onLost = std::move(lost);
+        m_rows = rows;
         m_manager = ACameraManager_create();
 
         const QByteArray id = find();
@@ -179,12 +170,14 @@ private:
         m_timeMax = time.data.i64[1];
         m_isoMin = iso.data.i32[0];
         m_isoMax = iso.data.i32[1];
+        const QSize size = CameraPicture::sizeFor(AndroidCamera::sizes(facts), m_rows);
+        m_size = size.isValid() ? size : kFallbackSize;
         return true;
     }
 
     bool connectReader()
     {
-        if (AImageReader_new(kWidth, kHeight, AIMAGE_FORMAT_YUV_420_888, 3, &m_reader) != AMEDIA_OK) {
+        if (AImageReader_new(m_size.width(), m_size.height(), AIMAGE_FORMAT_YUV_420_888, 3, &m_reader) != AMEDIA_OK) {
             return false;
         }
         m_imageEvents = {this, [](void *self, AImageReader *reader) { static_cast<System *>(self)->onImage(reader); }};
@@ -206,12 +199,12 @@ private:
             return false;
         }
 
-        // Straight from black to white: no contrast, no local brightening.
-        const float line[] = {0, 0, 1, 1};
+        // A curve that is known, so measuring can undo it: no contrast, no local brightening.
+        const std::vector<float> points = CameraPicture::toneCurve();
         const uint8_t curve = ACAMERA_TONEMAP_MODE_CONTRAST_CURVE;
         ACaptureRequest_setEntry_u8(m_request, ACAMERA_TONEMAP_MODE, 1, &curve);
         for (const uint32_t channel : {ACAMERA_TONEMAP_CURVE_RED, ACAMERA_TONEMAP_CURVE_GREEN, ACAMERA_TONEMAP_CURVE_BLUE}) {
-            ACaptureRequest_setEntry_float(m_request, channel, 4, line);
+            ACaptureRequest_setEntry_float(m_request, channel, uint32_t(points.size()), points.data());
         }
 
         const auto nothing = [](void *, ACameraCaptureSession *) {};
@@ -259,75 +252,13 @@ private:
             return;
         }
         int64_t time = 0;
-        Planes p;
-        int size = 0;
-        const bool whole = AImage_getTimestamp(image, &time) == AMEDIA_OK
-            && AImage_getPlaneData(image, 0, &p.y, &size) == AMEDIA_OK
-            && AImage_getPlaneData(image, 1, &p.u, &size) == AMEDIA_OK
-            && AImage_getPlaneData(image, 2, &p.v, &size) == AMEDIA_OK
-            && AImage_getPlaneRowStride(image, 0, &p.yRow) == AMEDIA_OK
-            && AImage_getPlaneRowStride(image, 1, &p.uvRow) == AMEDIA_OK
-            && AImage_getPlanePixelStride(image, 1, &p.uvStep) == AMEDIA_OK;
-        if (whole) {
-            m_onPicture(time, Picture{grid(p), picture(p)});
-        }
+        const bool timed = AImage_getTimestamp(image, &time) == AMEDIA_OK;
+        QVideoFrame frame = AndroidCamera::frame(image, m_size);
         AImage_delete(image);
-    }
-
-    struct Planes {
-        uint8_t *y = nullptr;
-        uint8_t *u = nullptr;
-        uint8_t *v = nullptr;
-        int yRow = 0;
-        int uvRow = 0;
-        int uvStep = 0;
-    };
-
-    static std::vector<double> grid(const Planes &p)
-    {
-        constexpr int cellWidth = kWidth / Columns;
-        constexpr int cellHeight = kHeight / kRows;
-        std::vector<double> cells;
-        cells.reserve(Columns * kRows * MeterFlow::Parts);
-        for (int cell = 0; cell < Columns * kRows; ++cell) {
-            const int left = cell % Columns * cellWidth;
-            const int top = cell / Columns * cellHeight;
-            long y = 0;
-            long u = 0;
-            long v = 0;
-            for (int r = top; r < top + cellHeight; ++r) {
-                for (int c = left; c < left + cellWidth; ++c) {
-                    y += p.y[r * p.yRow + c];
-                    const int uv = r / 2 * p.uvRow + c / 2 * p.uvStep;
-                    u += p.u[uv];
-                    v += p.v[uv];
-                }
-            }
-            constexpr double count = cellWidth * cellHeight;
-            cells.insert(cells.end(), {y / count, u / count, v / count});
+        if (timed && frame.isValid()) {
+            std::vector<double> cells = CameraPicture::grid(frame, Columns, kRows);
+            m_onPicture(time, Picture{std::move(cells), std::move(frame)});
         }
-        return cells;
-    }
-
-    static QImage picture(const Planes &p)
-    {
-        const auto &curve = screenCurve();
-        const auto shown = [&curve](double value) { return curve[size_t(std::clamp(value, 0.0, 255.0))]; };
-        QImage image(kWidth, kHeight, QImage::Format_RGBX8888);
-        for (int r = 0; r < kHeight; ++r) {
-            uchar *out = image.scanLine(r);
-            for (int c = 0; c < kWidth; ++c, out += 4) {
-                const int uv = r / 2 * p.uvRow + c / 2 * p.uvStep;
-                const float y = p.y[r * p.yRow + c];
-                const float cb = p.u[uv] - 128.0f;
-                const float cr = p.v[uv] - 128.0f;
-                out[0] = shown(y + 1.402f * cr);
-                out[1] = shown(y - 0.344136f * cb - 0.714136f * cr);
-                out[2] = shown(y + 1.772f * cb);
-                out[3] = 255;
-            }
-        }
-        return image;
     }
 
     // Held while a picture is read; see the destructor.
@@ -348,6 +279,8 @@ private:
     ACameraDevice_StateCallbacks m_deviceEvents{};
     ACameraCaptureSession_stateCallbacks m_sessionEvents{};
     AImageReader_ImageListener m_imageEvents{};
+    int m_rows = 0;
+    QSize m_size;
     int64_t m_timeMin = 0;
     int64_t m_timeMax = 0;
     int32_t m_isoMin = 0;
@@ -380,9 +313,9 @@ void CameraDevice::keepScreenOn(bool on)
     });
 }
 
-const char *CameraDevice::open(OnPicture picture, OnExposure exposure, OnLost lost)
+const char *CameraDevice::open(int rows, OnPicture picture, OnExposure exposure, OnLost lost)
 {
-    return m_system->open(std::move(picture), std::move(exposure), std::move(lost));
+    return m_system->open(rows, std::move(picture), std::move(exposure), std::move(lost));
 }
 
 void CameraDevice::automatic()
@@ -416,7 +349,7 @@ int CameraDevice::importance()
 
 void CameraDevice::keepScreenOn(bool) { }
 
-const char *CameraDevice::open(OnPicture, OnExposure, OnLost)
+const char *CameraDevice::open(int, OnPicture, OnExposure, OnLost)
 {
     return KeyFixed;
 }

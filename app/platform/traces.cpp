@@ -8,7 +8,6 @@ namespace Traces {
 
 namespace {
 
-constexpr int kStep = 2;                  // every 2nd pixel each way: speed
 constexpr double kWaveFull = 1.0 / 8;     // share of a column's samples in one bin that is full brightness
 constexpr double kScopeFull = 1.0 / 1000; // share of all samples in one bin that is full brightness
 constexpr double kMaxChroma = 0.5;
@@ -111,9 +110,9 @@ QImage waveform(const QImage &picture, WaveMode mode, const TraceColors &colors,
     std::vector<quint32> bins(size_t(w) * h, 0);
 
     // Each sampled pixel adds one count per pane: in its column, at its level.
-    for (int y = 0; y < src.height(); y += kStep) {
+    for (int y = 0; y < src.height(); ++y) {
         const uchar *line = src.constScanLine(y);
-        for (int x = 0; x < src.width(); x += kStep) {
+        for (int x = 0; x < src.width(); ++x) {
             const Levels levels = levelsOf(mode, line + x * 4);
             const int col = x * paneW / src.width();
             for (int pane = 0; pane < levels.count; ++pane) {
@@ -124,7 +123,7 @@ QImage waveform(const QImage &picture, WaveMode mode, const TraceColors &colors,
     }
 
     // Samples that land in one bin when a column is a single level: its share is the full scale.
-    const double perColumn = double((src.height() + kStep - 1) / kStep) * ((src.width() + kStep - 1) / kStep) / paneW;
+    const double perColumn = double(src.height()) * src.width() / paneW;
     const double full = std::max(1.0, perColumn * kWaveFull);
     for (int row = 0; row < h; ++row) {
         auto *px = reinterpret_cast<QRgb *>(out.scanLine(row));
@@ -150,9 +149,9 @@ QImage vectorscope(const QImage &picture, const TraceColors &colors, int size, i
     std::vector<quint32> bins(size_t(size) * size, 0);
     quint64 samples = 0;
 
-    for (int y = 0; y < src.height(); y += kStep) {
+    for (int y = 0; y < src.height(); ++y) {
         const uchar *line = src.constScanLine(y);
-        for (int x = 0; x < src.width(); x += kStep) {
+        for (int x = 0; x < src.width(); ++x) {
             samples++;
             const double r = line[x * 4] / kByte;
             const double g = line[x * 4 + 1] / kByte;

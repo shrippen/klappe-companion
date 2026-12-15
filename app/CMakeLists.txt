@@ -45,7 +45,7 @@ qt_add_qml_module(companion_platform
     VERSION 1.0
     STATIC
     SOURCES platform/platform.h platform/platform.cpp platform/capture.h platform/capture.cpp platform/camera_turn.h
-        platform/camera_hold.h
+        platform/camera_hold.h platform/camera_picture.h platform/camera_picture.cpp
         platform/fixed_camera.h platform/fixed_camera.cpp platform/camera_device.h platform/camera_device.cpp
         platform/meter_flow.h platform/meter_flow.cpp platform/traces.h platform/traces.cpp
         platform/trace_provider.h platform/trace_provider.cpp platform/trace_worker.h platform/paths.h platform/permission.h
@@ -57,7 +57,8 @@ if(ANDROID)
     # The system's camera, held at a fixed exposure (camera_device.cpp).
     target_link_libraries(companion_platform PRIVATE camera2ndk mediandk)
     # The Sucher's cameras: camera2, every lens (finder_device.h).
-    target_sources(companion_platform PRIVATE platform/finder_device_android.cpp)
+    target_sources(companion_platform PRIVATE platform/finder_device_android.cpp
+        platform/android_camera.h platform/android_camera.cpp)
 else()
     # The Sucher's cameras elsewhere: Qt Multimedia (finder_device.h).
     target_sources(companion_platform PRIVATE platform/finder_device_qt.cpp)
@@ -82,6 +83,11 @@ else()
     target_include_directories(still_bands_test PRIVATE platform)
     target_link_libraries(still_bands_test PRIVATE Qt6::Gui)
     add_custom_command(TARGET still_bands_test POST_BUILD COMMAND still_bands_test)
+    # And the light meter's picture: its curve, grid and size.
+    add_executable(camera_picture_test tests/camera_picture_test.cpp platform/camera_picture.cpp)
+    target_include_directories(camera_picture_test PRIVATE platform)
+    target_link_libraries(camera_picture_test PRIVATE Qt6::Multimedia)
+    add_custom_command(TARGET camera_picture_test POST_BUILD COMMAND camera_picture_test)
     # And the waveform and vectorscope of a picture.
     add_executable(traces_test tests/traces_test.cpp platform/traces.cpp)
     target_include_directories(traces_test PRIVATE platform)

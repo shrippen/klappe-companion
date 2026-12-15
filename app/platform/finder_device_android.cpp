@@ -1,30 +1,25 @@
 #include "finder_device.h"
 
+#include "android_camera.h"
+
 #include <QSize>
-#include <QVideoFrameFormat>
 #include <algorithm>
 #include <camera/NdkCameraCaptureSession.h>
 #include <camera/NdkCameraDevice.h>
 #include <camera/NdkCameraManager.h>
 #include <camera/NdkCameraMetadata.h>
-#include <cstring>
 #include <media/NdkImageReader.h>
 #include <mutex>
 
 namespace {
+
+using AndroidCamera::entry;
 
 // The widest picture asked for: a still is saved as seen, about 2000 pixels wide (E-30).
 constexpr int kWidestWanted = 2048;
 // When the camera offers no 4:3 size of its own within that.
 constexpr QSize kFallbackSize{1280, 960};
 constexpr int kReaderImages = 3;
-// ACAMERA_SCALER_AVAILABLE_STREAM_CONFIGURATIONS: format, width, height, input, per entry.
-constexpr int kConfigParts = 4;
-
-bool entry(const ACameraMetadata *facts, uint32_t tag, ACameraMetadata_const_entry *e)
-{
-    return ACameraMetadata_getConstEntry(facts, tag, e) == ACAMERA_OK && e->count > 0;
-}
 
 bool has(const ACameraMetadata *facts, uint32_t tag, uint8_t value)
 {
@@ -51,19 +46,10 @@ std::pair<double, double> zoomRange(const ACameraMetadata *facts)
 // The 4:3 size of the camera's own nearest below `kWidestWanted`.
 QSize readerSize(const ACameraMetadata *facts)
 {
-    ACameraMetadata_const_entry e{};
-    if (!entry(facts, ACAMERA_SCALER_AVAILABLE_STREAM_CONFIGURATIONS, &e)) {
-        return kFallbackSize;
-    }
     QSize best;
-    for (uint32_t i = 0; i + kConfigParts <= e.count; i += kConfigParts) {
-        const int32_t *c = e.data.i32 + i;
-        const bool output = c[3] == ACAMERA_SCALER_AVAILABLE_STREAM_CONFIGURATIONS_OUTPUT;
-        if (c[0] != AIMAGE_FORMAT_YUV_420_888 || !output || c[1] * 3 != c[2] * 4 || c[1] > kWidestWanted) {
-            continue;
-        }
-        if (c[1] > best.width()) {
-            best = QSize(c[1], c[2]);
+    for (const QSize &size : AndroidCamera::sizes(facts)) {
+        if (size.width() <= kWidestWanted && size.width() > best.width()) {
+            best = size;
         }
     }
     return best.isValid() ? best : kFallbackSize;
@@ -251,75 +237,11 @@ private:
         if (AImageReader_acquireLatestImage(reader, &image) != AMEDIA_OK || !image) {
             return;
         }
-        QVideoFrame frame = copy(image);
+        QVideoFrame frame = AndroidCamera::frame(image, m_size);
         AImage_delete(image);
         if (frame.isValid()) {
+            frame.setRotation(QtVideo::Rotation(m_turn));
             m_onFrame(std::move(frame));
-        }
-    }
-
-    // The picture as Qt shows it: Y, then Cb and Cr as the camera lays them out. Two lie in turn in
-    // one plane on most phones (NV21 or NV12), copied row by row; else each is gathered.
-    QVideoFrame copy(AImage *image) const
-    {
-        uint8_t *y = nullptr;
-        uint8_t *u = nullptr;
-        uint8_t *v = nullptr;
-        int size = 0;
-        int32_t yRow = 0;
-        int32_t uvRow = 0;
-        int32_t uvStep = 0;
-        const bool whole = AImage_getPlaneData(image, 0, &y, &size) == AMEDIA_OK
-            && AImage_getPlaneData(image, 1, &u, &size) == AMEDIA_OK
-            && AImage_getPlaneData(image, 2, &v, &size) == AMEDIA_OK
-            && AImage_getPlaneRowStride(image, 0, &yRow) == AMEDIA_OK
-            && AImage_getPlaneRowStride(image, 1, &uvRow) == AMEDIA_OK
-            && AImage_getPlanePixelStride(image, 1, &uvStep) == AMEDIA_OK;
-        if (!whole) {
-            return {};
-        }
-
-        const bool nv21 = uvStep == 2 && u == v + 1;
-        const bool nv12 = uvStep == 2 && v == u + 1;
-        const auto kind = nv21 ? QVideoFrameFormat::Format_NV21
-            : nv12             ? QVideoFrameFormat::Format_NV12
-                               : QVideoFrameFormat::Format_YUV420P;
-        QVideoFrameFormat format(m_size, kind);
-        format.setColorSpace(QVideoFrameFormat::ColorSpace_BT601);
-        format.setColorRange(QVideoFrameFormat::ColorRange_Full);
-        QVideoFrame frame(format);
-        if (!frame.map(QVideoFrame::WriteOnly)) {
-            return {};
-        }
-
-        const int w = m_size.width();
-        const int h = m_size.height();
-        rows(y, yRow, frame.bits(0), frame.bytesPerLine(0), w, h);
-        if (nv21 || nv12) {
-            rows(nv21 ? v : u, uvRow, frame.bits(1), frame.bytesPerLine(1), w, h / 2);
-        } else {
-            gather(u, uvRow, uvStep, frame.bits(1), frame.bytesPerLine(1), w / 2, h / 2);
-            gather(v, uvRow, uvStep, frame.bits(2), frame.bytesPerLine(2), w / 2, h / 2);
-        }
-        frame.unmap();
-        frame.setRotation(QtVideo::Rotation(m_turn));
-
-        return frame;
-    }
-
-    static void rows(const uint8_t *from, int fromRow, uchar *to, int toRow, int width, int height)
-    {
-        for (int r = 0; r < height; ++r) {
-            std::memcpy(to + r * toRow, from + r * fromRow, size_t(width));
-        }
-    }
-
-    static void gather(const uint8_t *from, int fromRow, int step, uchar *to, int toRow, int width, int height)
-    {
-        for (int r = 0; r < height; ++r) {
-            for (int c = 0; c < width; ++c) {
-                to[r * toRow + c] = from[r * fromRow + c * step];
-            }
         }
     }
 

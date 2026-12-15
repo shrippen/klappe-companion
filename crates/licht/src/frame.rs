@@ -22,7 +22,7 @@ const PALE_DEPTH: f64 = 2.0;
 const PALE_LIGHT: f64 = 6.0;
 
 /// What the camera gave: means of an evenly divided picture, row by row, each `Y, Cb, Cr`
-/// (0 to 255, full range, BT.601) of a picture with a straight tone curve.
+/// (0 to 255, full range, BT.601) in linear light: twice the light is twice the number.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Frame {
     pub columns: usize,

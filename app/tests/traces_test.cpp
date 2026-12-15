@@ -25,7 +25,7 @@ void check(bool good, const char *what)
 }
 
 const TraceColors kColors{Qt::white, Qt::red, Qt::green, Qt::blue};
-constexpr QSize kPicture{640, 480};
+constexpr QSize kPicture{320, 240};
 constexpr QSize kWave{256, 128};
 constexpr int kScope = 256;
 constexpr double kLimitMs = 50;
