@@ -313,6 +313,7 @@ impl Session {
             }
         }
         self.join_light_looks(&to);
+        self.join_stills(&to);
         if next == self.prefs {
             return;
         }

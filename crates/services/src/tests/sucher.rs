@@ -522,3 +522,31 @@ fn a_bad_frame_or_focal_length_is_refused() {
                 == 0
     );
 }
+
+// Found 15.12.2026: after two projects became one, the stills of the younger were in no list.
+#[test]
+fn a_joined_projects_stills_come_along() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let older = session.add_project("Eins").unwrap().id();
+    let first = keep(&mut session, &dir, None);
+    let younger = session.add_project("Zwei").unwrap().id();
+    let second = keep(&mut session, &dir, None);
+
+    session.join_projects(older, younger).unwrap();
+    session.set_current(Some(older));
+    let mut stills: Vec<Uuid> = session
+        .sucher_stills(None)
+        .unwrap()
+        .iter()
+        .map(|s| s.id)
+        .collect();
+    stills.sort();
+    let mut both = vec![first, second];
+    both.sort();
+    assert_eq!(stills, both);
+    assert!(!dir
+        .path()
+        .join(format!("data/sucher-{younger}.yaml"))
+        .exists());
+}

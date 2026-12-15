@@ -14,7 +14,7 @@ mod look;
 mod share;
 mod show;
 
-use klappe_sucher::{Format, Frame, NewStill, Now, Position, Sheet};
+use klappe_sucher::{merge, Format, Frame, NewStill, Now, Position, Sheet};
 use uuid::Uuid;
 
 use crate::error::ServiceError;
@@ -94,6 +94,27 @@ impl Session {
         let doc = format!("{DOC_PREFIX}{project}");
 
         Ok(self.store().load(&doc)?.unwrap_or_default())
+    }
+
+    /// The stills follow a project joined into an older one; a document that cannot be read or
+    /// written stays and is logged.
+    pub(crate) fn join_stills(&self, root: impl Fn(Uuid) -> Uuid) {
+        let names = self.store().names(DOC_PREFIX).unwrap_or_default();
+        let ids = names
+            .iter()
+            .filter_map(|n| n.strip_prefix(DOC_PREFIX)?.parse().ok());
+        for id in ids.filter(|id: &Uuid| root(*id) != *id) {
+            if let Err(e) = self.join_sheet(id, root(id)) {
+                eprintln!("stills of {id} not joined: {e}");
+            }
+        }
+    }
+
+    fn join_sheet(&self, from: Uuid, into: Uuid) -> Result<(), ServiceError> {
+        let both = merge(&[self.sucher_sheet_of(from)?, self.sucher_sheet_of(into)?]);
+        self.store().save(&format!("{DOC_PREFIX}{into}"), &both)?;
+
+        Ok(self.store().remove(&format!("{DOC_PREFIX}{from}"))?)
     }
 
     /// Runs `change` on the project's sheet and saves it; nothing is kept when it fails.
