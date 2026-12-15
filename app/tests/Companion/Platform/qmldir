@@ -3,3 +3,4 @@ singleton Platform 1.0 Platform.qml
 singleton Capture 1.0 Capture.qml
 singleton FixedCamera 1.0 FixedCamera.qml
 singleton Finder 1.0 Finder.qml
+singleton Position 1.0 Position.qml

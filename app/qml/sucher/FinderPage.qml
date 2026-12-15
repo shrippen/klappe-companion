@@ -224,15 +224,24 @@ ShellPage {
 
     // What the bridge is told of the still: its focal length as the shutter is pressed.
     property real shotFocal: 0
+    // And where the phone was, `{lat, lon}` or empty; kept only where the line shows it.
+    property var shotAt: ({})
+
+    Binding {
+        target: Position
+        property: "following"
+        value: page.visible && Qt.application.state === Qt.ApplicationActive
+    }
 
     function shoot() {
         page.shotFocal = Finder.focal
+        page.shotAt = Position.last()
         page.busy = true
     }
 
     function keep(file) {
         const id = file !== "" ? Sucher.keep(file, page.shotFocal, page.frameRatio, page.frameRatio > 0 ? 1 : 0,
-                                             page.lutName, page.place, NaN, NaN) : ""
+                                             page.lutName, page.place, page.shotAt.lat ?? NaN, page.shotAt.lon ?? NaN) : ""
         page.tell(id !== "" ? "✓ " + Texts.t("ui.sucher.kept") : "! " + Texts.t("ui.sucher.not_kept"), id === "")
         if (id === "") {
             frame.stay()
@@ -254,7 +263,7 @@ ShellPage {
             sourceComponent: StillCard {
                 columns: 1
                 foot: Data.parse(Sucher.foot(page.shotFocal, page.frameRatio, page.frameRatio > 0 ? 1 : 0,
-                                             page.lutName, page.place, NaN, NaN)) ?? ({})
+                                             page.lutName, page.place, page.shotAt.lat ?? NaN, page.shotAt.lon ?? NaN)) ?? ({})
                 // Not inside the signal: the loader must not drop the card that still speaks.
                 onWritten: file => Qt.callLater(page.keep, file)
 

@@ -32,6 +32,9 @@ TestCase {
         Sucher.scaleValue = 1
         Finder.error = ""
         Finder.available = true
+        Position.fix = ({})
+        Position.granted = true
+        Position.asked = 0
         Platform.kept = null
         Platform.still = "still-1.jpg"
         Sucher.lookValue = { frame_on: true, frame_ratio: 2.39, lut: null, lut_on: false, fill: false }
@@ -529,6 +532,36 @@ TestCase {
         tryVerify(() => Sucher.calls.indexOf("keep:still-1.jpg:a-hof") >= 0, 3000)
         tryVerify(() => findChild(win, "stillCard") === null, 2000, "the card is gone")
         verify(find("shutter").enabled)
+    }
+
+    // Audit 15.12.2026: "Position" was offered for the line, but the page never gave one.
+    function test_a_still_is_told_where_it_was_taken() {
+        openFinder()
+        verify(Position.following, "fresh while the camera shows")
+        Finder.ready = true
+        Position.fix = { lat: 50.97, lon: 10.3 }
+        find("shutter").clicked()
+        tryVerify(() => Sucher.calls.indexOf("keep:still-1.jpg:a-hof") >= 0, 3000)
+        compare(Sucher.keptAt, [50.97, 10.3])
+
+        win.pageStack.pop()
+        tryVerify(() => !Position.following, 2000, "not while other pages show")
+    }
+
+    function test_the_position_is_asked_for_once_it_is_chosen() {
+        Sucher.fieldsValue = Sucher.fieldsValue.concat([{ key: "position", name: "Position", shown: false }])
+        openCamera()
+        const sheet = openSheet(4)
+        const part = name => findChild(sheet.contentItem, name)
+        tryVerify(() => part("foot_position") !== null, 2000)
+        part("foot_place").clicked()
+        compare(Position.asked, 0)
+
+        Position.granted = false
+        tryVerify(() => part("foot_position") !== null, 2000)
+        part("foot_position").clicked()
+        compare(Position.asked, 1)
+        tryVerify(() => part("positionRefused").visible, 1000, "a refusal is said")
     }
 
     // A still the phone could not write is said, not lost silently (review #181).

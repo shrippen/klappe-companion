@@ -550,3 +550,25 @@ fn a_joined_projects_stills_come_along() {
         .join(format!("data/sucher-{younger}.yaml"))
         .exists());
 }
+
+// The stills go to the project's other devices: the place they were taken at only if chosen.
+#[test]
+fn the_position_is_kept_only_where_it_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let here = || Shot::from_parts(35.0, (0.0, 0.0), "", "", (50.97, 10.3));
+    let file = |session: &crate::Session| {
+        let name = format!("data/sucher-{}.yaml", session.current().unwrap());
+
+        std::fs::read_to_string(dir.path().join(name)).unwrap()
+    };
+
+    pick(&dir, "a.jpg");
+    session.sucher_keep("a.jpg", here()).unwrap();
+    assert!(!file(&session).contains("50.97"));
+
+    session.sucher_set_foot(r#"["position"]"#).unwrap();
+    pick(&dir, "b.jpg");
+    session.sucher_keep("b.jpg", here()).unwrap();
+    assert!(file(&session).contains("50.97"));
+}

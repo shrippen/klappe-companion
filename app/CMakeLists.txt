@@ -49,6 +49,7 @@ qt_add_qml_module(companion_platform
         platform/fixed_camera.h platform/fixed_camera.cpp platform/camera_device.h platform/camera_device.cpp
         platform/meter_flow.h platform/meter_flow.cpp platform/sensor_light.h platform/traces.h platform/traces.cpp
         platform/trace_provider.h platform/trace_provider.cpp platform/trace_worker.h platform/paths.h platform/permission.h
+        platform/position.h platform/position.cpp
         platform/finder.h platform/finder.cpp platform/finder_device.h platform/lens_choice.h platform/lens_choice.cpp
         platform/picture_turn.h)
 target_include_directories(companion_platform PRIVATE platform)   # the generated registration includes <platform.h>
