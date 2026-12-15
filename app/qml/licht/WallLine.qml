@@ -5,6 +5,8 @@ import "../shell/data.js" as Data
 
 // What the meter says, in one line over or under the picture: how even the wall is, its range, the
 // wall against the grey card; below it what is wrong, the worst first. A tap shows the rest.
+// It is as high as that without a warning too, so the picture above it stays still; opened, it grows
+// upwards over what is there.
 //
 //   ✓ 84 % in ±⅓ Blende   −0,9 … +0,4   ! −1,7 Wand gegen Graukarte
 //   ! Links 0,9 Blenden zu dunkel (+2)
@@ -26,10 +28,11 @@ Rectangle {
 
     readonly property real pad: KanteStyle.unit(8)
 
-    visible: line.view !== null || line.answer + line.hint !== "" || line.notes.length > 0
-    height: visible ? column.height + 2 * line.pad : 0
-    implicitHeight: height
-    color: Qt.alpha(KanteStyle.stageColor, 0.75)
+    // At rest: the numbers and one warning.
+    implicitHeight: Math.max(figures.height, oneLine.height) + column.spacing + oneLine.height + 2 * line.pad
+    height: Math.max(line.implicitHeight, column.height + 2 * line.pad)
+    y: line.implicitHeight - line.height
+    color: Qt.alpha(KanteStyle.stageColor, line.height > line.implicitHeight ? 0.95 : 0.75)
 
     component Said: Text {
         color: KanteStyle.stageTextColor
@@ -61,6 +64,8 @@ Rectangle {
             color: line.answer !== "" ? line.tone(line.answerBad ? "" : "good") : KanteStyle.stageTextColor
         }
         Flow {
+            id: figures
+
             width: parent.width
             visible: line.view !== null
             spacing: KanteStyle.unit(14)
@@ -110,12 +115,21 @@ Rectangle {
                 objectName: "wallNote"
                 width: column.width
                 wrapMode: Text.Wrap
+                maximumLineCount: line.opened ? 10 : 1
+                elide: Text.ElideRight
                 text: "! " + modelData + (more > 0 ? " (+" + more + ")" : "")
             }
         }
     }
-    TapHandler {
-        enabled: line.notes.length > 1
-        onTapped: line.opened = !line.opened
+    Said {
+        id: oneLine
+
+        visible: false
+        text: "X"
+    }
+    // Takes the touch: opened, it lies on the switches.
+    MouseArea {
+        anchors.fill: parent
+        onClicked: line.opened = !line.opened
     }
 }

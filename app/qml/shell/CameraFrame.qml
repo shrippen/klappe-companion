@@ -95,7 +95,7 @@ Item {
         x: frame.lying ? frame.gap : (frame.width - width) / 2
         y: frame.lying ? back.y + back.height + frame.gap : frame.shutterTop - frame.gap - height
         width: frame.lying ? implicitWidth : Math.min(implicitWidth, frame.width - 2 * frame.gap)
-        height: frame.lying ? fill.y - frame.gap - y : implicitHeight
+        height: frame.lying ? frame.height - back.height - fill.height - 4 * frame.gap : implicitHeight
         orientation: frame.lying ? Qt.Vertical : Qt.Horizontal
         // Upright five options lie side by side, as far as the window lets them.
         stepSize: frame.lying ? Math.max(44, KanteStyle.unit(44)) : KanteStyle.unit(72)
@@ -164,6 +164,7 @@ Item {
         y: frame.lying ? frame.gap : statusSlot.y - (statusSlot.height > 0 ? frame.gap : 0) - height
         sourceComponent: frame.tools
     }
+    // Its room is what it needs at rest (`implicitHeight`); what it shows more lies over the rest.
     Loader {
         id: statusSlot
 

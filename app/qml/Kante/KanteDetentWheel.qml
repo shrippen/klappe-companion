@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Templates as T
 import "."
 
 /**
@@ -19,7 +20,8 @@ import "."
  *   detent()          it clicked into an option: the app lets the device tick (Kante reaches no motor)
  *   stopped()         it was turned against its end: a firmer, double tick
  */
-Item {
+// A Control for its visualFocus: the ring shows for Tab, not for a touch.
+T.Control {
     id: wheel
 
     property var names: []
@@ -34,12 +36,6 @@ Item {
     readonly property real position: reel.at
     /** The option at the mark: currentIndex, or the last one while the list is shorter than that. An empty list is not filled yet: it waits. */
     readonly property int chosen: last < 0 ? currentIndex : Math.max(0, Math.min(last, currentIndex))
-
-    // The list has stood since it was filled: only then is a change of the option seen moving. An
-    // app that looks its option up in the list has it a moment after the list.
-    property bool filled: false
-    // Reached or turned by key: only then the focus ring shows (a touch needs none).
-    property bool byKey: false
 
     signal activated(int index)
     signal detent()
@@ -59,7 +55,7 @@ Item {
         if (index === chosen || last < 0) {
             return
         }
-        filled = true
+        reel.filled = true
         currentIndex = index
         detent()
         activated(index)
@@ -83,27 +79,25 @@ Item {
 
     implicitWidth: upright ? KanteStyle.unit(72) : 5 * stepSize
     implicitHeight: upright ? 5 * stepSize : Math.max(48, KanteStyle.unit(48))
-    activeFocusOnTab: true
+    focusPolicy: Qt.StrongFocus
     clip: true
     onLastChanged: {
-        filled = filled && last >= 0
-        Qt.callLater(() => { wheel.filled = wheel.last >= 0 })
+        reel.filled = reel.filled && last >= 0
+        Qt.callLater(() => { reel.filled = wheel.last >= 0 })
     }
     onChosenChanged: {
-        if (!filled) {
+        if (!reel.filled) {
             reel.stand()
         } else if (!touch.turning) {
             reel.settle()
         }
     }
-    onActiveFocusChanged: byKey = activeFocus && !touch.pressed
     Component.onCompleted: {
         reel.stand()
-        Qt.callLater(() => { wheel.filled = wheel.last >= 0 })
+        Qt.callLater(() => { reel.filled = wheel.last >= 0 })
     }
 
     Keys.onPressed: event => {
-        byKey = true
         const steps = { [Qt.Key_Down]: 1, [Qt.Key_Right]: 1, [Qt.Key_Up]: -1, [Qt.Key_Left]: -1 }
         if (steps[event.key] !== undefined) {
             wheel.turnTo(wheel.chosen + steps[event.key])
@@ -115,6 +109,8 @@ Item {
             return
         }
         event.accepted = true
+        // Turned by key after a touch: the ring shows from now on.
+        wheel.focusReason = Qt.TabFocusReason
     }
 
     Accessible.role: Accessible.Slider
@@ -128,8 +124,8 @@ Item {
         objectName: "kanteWheelGround"
         anchors.fill: parent
         fillColor: Qt.alpha(KanteStyle.stageColor, 0.75)
-        strokeColor: wheel.byKey ? KanteStyle.focusColor : Qt.alpha(KanteStyle.stageTextColor, 0.4)
-        strokeWidth: wheel.byKey ? 2 : KanteStyle.borderWidth
+        strokeColor: wheel.visualFocus ? KanteStyle.focusColor : Qt.alpha(KanteStyle.stageTextColor, 0.4)
+        strokeWidth: wheel.visualFocus ? 2 : KanteStyle.borderWidth
         cutTopRight: KanteStyle.cutSmall
     }
 
@@ -147,6 +143,9 @@ Item {
         id: reel
 
         property real at: 0
+        // The list has stood since it was filled: only then is a change of the option seen moving.
+        // An app that looks its option up in the list has it a moment after the list.
+        property bool filled: false
 
         /** Into the nearest option, quickly and without swinging over. */
         function settle() {
@@ -247,7 +246,8 @@ Item {
         onPressed: mouse => {
             fall.stop()
             wheel.forceActiveFocus(Qt.MouseFocusReason)
-            wheel.byKey = false
+            // Also where it had the focus from a key.
+            wheel.focusReason = Qt.MouseFocusReason
             start = along(mouse)
             from = wheel.loose(reel.at)
             atEnd = false

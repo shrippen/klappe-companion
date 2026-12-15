@@ -269,6 +269,54 @@ TestCase {
         verify(guide().width >= data.width - 1 && guide().height >= data.height - 1, "to the edge: " + guide().width + " x " + guide().height)
     }
 
+    // Open gate: nothing lies on the picture (owner, 15.12.2026: the false colour's legend did), and
+    // it stays where it is when a warning comes or goes.
+    function test_open_gate_is_never_covered_data() {
+        return sizes()
+    }
+
+    function test_open_gate_is_never_covered(data) {
+        for (const [view, bands] of [["false_color", 0], ["false_color", 10], ["picture", 0], ["mono", 0]]) {
+            Light.bandsValue = Array.from({ length: bands }, (_, i) => ({ from: i / 10, to: (i + 1) / 10, color: "green" }))
+            Light.lookValue = Object.assign(Light.lookValue, { view: view })
+            Light.measureJson = measured([])
+            cleanup()
+            hold(data)
+            const picture = find("picturePlace")
+            const free = () => {
+                for (const name of ["legend", "wallLine", "backButton", "wheel", "fillButton", "gearButton", "shutter", "cardButton", "relockButton",
+                                    "legendSwitch", "frameSwitch", "mono_luma"]) {
+                    const item = visibleNamed(name)[0]
+                    verify(!item || !over(item, picture), view + ", " + bands + " bands: " + name + " lies on the picture")
+                }
+            }
+            free()
+            const before = picture.mapToItem(null, 0, 0)
+            const width = picture.width
+            verify(width >= 260, "large enough: " + width)
+
+            Light.measureJson = measured(["Links: nichts messbar, mindestens 5,0 Blenden dunkler. Ist das Wand?", "Rechts 0,5 Blenden zu hell"])
+            FixedCamera.frame("f2")
+            waitForRendering(win.contentItem)
+            free()
+            compare(picture.mapToItem(null, 0, 0), before, "it does not jump")
+            compare(picture.width, width)
+        }
+    }
+
+    // All warnings on a tap, and back.
+    function test_a_tap_shows_every_warning() {
+        Light.measureJson = measured(["Links 0,9 Blenden zu dunkel", "Rechts 0,5 Blenden zu hell"])
+        measuring()
+        compare(texts("wallNote").join(), "! Links 0,9 Blenden zu dunkel (+1)")
+        // The page has slid in.
+        tryVerify(() => find("cameraFrame").mapToItem(null, 0, 0).x === 0, 2000)
+        mouseClick(find("wallLine"))
+        tryVerify(() => texts("wallNote").length === 2, 1000)
+        mouseClick(find("wallLine"))
+        tryVerify(() => texts("wallNote").length === 1, 1000)
+    }
+
     // On the Pixel 4 the switches covered the waveform's axes (15.12.2026).
     function test_the_waveform_is_free_data() {
         return sizes()

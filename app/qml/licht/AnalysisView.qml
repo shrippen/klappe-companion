@@ -25,7 +25,8 @@ Rectangle {
     // How far the sensor's picture is turned for the person: 0, 90, 180 or 270.
     property int turn: 0
     property bool carding: false
-    // The picture is cropped to the whole item; otherwise it shows whole.
+    // The picture is cropped to the whole item; otherwise it shows whole, in the room left between
+    // the insets and the legend: nothing lies on it (owner, 15.12.2026).
     property bool filled: false
     // Room at the edges for what lies there: a waveform keeps its axes free of it.
     property real insetLeft: 0
@@ -39,6 +40,10 @@ Rectangle {
     // Counts the traces the camera drew (`FixedCamera.traceNumber`): a new number, a new picture.
     property int traces: 0
 
+    // What the whole picture leaves to the legend on its right.
+    readonly property real legendRoom: legendSlot.active ? legendSlot.width + KanteStyle.unit(8) : 0
+    readonly property rect free: filled ? Qt.rect(0, 0, width, height)
+        : Qt.rect(insetLeft, insetTop, Math.max(0, width - insetLeft - insetRight - legendRoom), Math.max(0, height - insetTop - insetBottom))
     readonly property bool turned: turn % 180 !== 0
     // The picture as the person sees it: 4:3 on its side, 3:4 upright.
     readonly property real pictureRatio: turned ? 1 / Stops.RATIO : Stops.RATIO
@@ -58,10 +63,12 @@ Rectangle {
     Item {
         id: place
 
-        anchors.centerIn: parent
-        anchors.horizontalCenterOffset: one.filled ? 0 : one.insetLeft / 2
-        width: one.filled ? Math.max(parent.width, parent.height * one.pictureRatio)
-                          : Math.min(parent.width - one.insetLeft, parent.height * one.pictureRatio)
+        objectName: "picturePlace"
+
+        x: one.free.x + (one.free.width - width) / 2
+        y: one.free.y + (one.free.height - height) / 2
+        width: one.filled ? Math.max(one.free.width, one.free.height * one.pictureRatio)
+                          : Math.min(one.free.width, one.free.height * one.pictureRatio)
         height: width / one.pictureRatio
 
         Item {
@@ -212,6 +219,8 @@ Rectangle {
         }
     }
     Loader {
+        id: legendSlot
+
         anchors.right: parent.right
         anchors.rightMargin: KanteStyle.unit(8) + one.insetRight
         anchors.verticalCenter: parent.verticalCenter
