@@ -5,7 +5,6 @@ use klappe_sucher::Format;
 
 use super::klappe::example;
 use super::*;
-use crate::sucher::{BandField, Bands};
 use crate::{KlappeFiles, ServiceError, Shot};
 
 const PICTURE: &[u8] = b"JPEG-BYTES";
@@ -218,64 +217,62 @@ fn the_format_is_super_35_until_one_is_set() {
 }
 
 #[test]
-fn the_bands_follow_the_setting() {
+fn the_line_under_a_still_follows_the_setting() {
     let dir = TempDir::new().unwrap();
     let (mut session, hof, _) = with_places(&dir);
     let shot = Shot::from_parts(35.5, (2.39, 1.0), "Rec709", hof, (50.97, -10.3));
 
-    let lines = session.sucher_bands(&shot).unwrap();
-    assert_eq!(lines.top, "35,5 mm · Super 35 · 21:30");
-    assert_eq!(lines.bottom, "Burghof · 3.12.");
-
-    let bands = Bands {
-        top: vec![BandField::Frame, BandField::Lut, BandField::Position],
-        bottom: vec![BandField::Project, BandField::Device, BandField::Place],
-    };
-    session
-        .sucher_set_bands(&serde_json::to_string(&bands).unwrap())
-        .unwrap();
-    let lines = session.sucher_bands(&shot).unwrap();
-    assert_eq!(lines.top, "2,39:1 · Rec709 · 50,97° N 10,30° W");
-    // No device name is set: that part falls away.
-    assert_eq!(lines.bottom, "P · Burghof");
-
-    let none = session.sucher_bands(&self::shot()).unwrap();
-    assert_eq!(none.top, "");
-    assert_eq!(none.bottom, "P");
-}
-
-#[test]
-fn the_choice_of_bands_is_listed_and_kept() {
-    let dir = TempDir::new().unwrap();
-    let mut session = open(&dir);
-
-    let fields = session.sucher_band_fields();
-    assert_eq!(fields.top, ["focal", "format", "time"]);
-    assert_eq!(fields.bottom, ["place", "date"]);
-    assert_eq!(fields.all.len(), 10);
-    assert_eq!(fields.all[0].name, "Brennweite");
-
-    session
-        .sucher_set_bands(r#"{"top": ["date"], "bottom": []}"#)
-        .unwrap();
-    drop(session);
-    let session = open(&dir);
-    assert_eq!(session.sucher_band_fields().top, ["date"]);
-    assert!(session.sucher_band_fields().bottom.is_empty());
-}
-
-#[test]
-fn an_unknown_band_field_is_refused() {
-    let dir = TempDir::new().unwrap();
-    let mut session = open(&dir);
-
-    let refused = session.sucher_set_bands(r#"{"top": ["colour"], "bottom": []}"#);
-
-    assert!(refused.is_err());
+    let foot = session.sucher_foot(&shot).unwrap();
+    assert_eq!(foot.title, "35,5 mm");
     assert_eq!(
-        session.sucher_band_fields().top,
-        ["focal", "format", "time"]
+        (foot.sub.as_str(), foot.more.as_str()),
+        ("Super 35", "2,39 : 1 · Rec709")
     );
+    assert_eq!(
+        (foot.place.as_str(), foot.when.as_str()),
+        ("Burghof · P", "3.12.2026 · 21:30")
+    );
+
+    session
+        .sucher_set_foot(r#"["frame", "position", "device"]"#)
+        .unwrap();
+    let foot = session.sucher_foot(&shot).unwrap();
+    assert_eq!(foot.title, "35,5 mm", "always");
+    // No device name is set: that part falls away.
+    assert_eq!((foot.sub.as_str(), foot.more.as_str()), ("", "2,39 : 1"));
+    assert_eq!(
+        (foot.place.as_str(), foot.when.as_str()),
+        ("", "50,97° N 10,30° W")
+    );
+
+    // 16 / 9 has no end: the line rounds it.
+    let wide = Shot::from_parts(35.5, (16.0 / 9.0, 1.0), "", "", (f64::NAN, f64::NAN));
+    assert_eq!(session.sucher_foot(&wide).unwrap().more, "1,78 : 1");
+
+    let none = session.sucher_foot(&self::shot()).unwrap();
+    assert_eq!((none.more.as_str(), none.when.as_str()), ("", ""));
+}
+
+#[test]
+fn the_choice_of_fields_is_listed_and_kept() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let shown = |session: &crate::Session| -> Vec<&'static str> {
+        let fields = session.sucher_foot_fields();
+        fields.iter().filter(|f| f.shown).map(|f| f.key).collect()
+    };
+    let standard = ["format", "frame", "lut", "place", "project", "date", "time"];
+
+    let fields = session.sucher_foot_fields();
+    assert_eq!((fields.len(), fields[0].name.as_str()), (9, "Kameraformat"));
+    assert_eq!(shown(&session), standard);
+
+    assert!(session.sucher_set_foot(r#"["colour"]"#).is_err());
+    assert_eq!(shown(&session), standard, "an unknown one is refused");
+
+    session.sucher_set_foot(r#"["date"]"#).unwrap();
+    drop(session);
+    assert_eq!(shown(&open(&dir)), ["date"]);
 }
 
 #[test]

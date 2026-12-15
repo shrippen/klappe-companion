@@ -58,18 +58,6 @@ Rectangle {
         text: Texts.number(Math.round(b.from * 1000) / 10) + "–" + Texts.number(Math.round(b.to * 1000) / 10) + " %"
     }))
 
-    // What a kept picture shows, as a share of this item: the picture and the legend beside it, or
-    // the free room with a trace.
-    function shown() {
-        const trace = Views.TRACES.includes(one.viewId)
-        const box = trace ? one.free : Qt.rect(place.x, place.y, place.width, place.height)
-        const left = Math.max(0, box.x)
-        const top = Math.max(0, box.y)
-        const right = Math.min(one.width, legendSlot.active ? Math.max(box.x + box.width, legendSlot.x + legendSlot.width) : box.x + box.width)
-        const bottom = Math.min(one.height, box.y + box.height)
-        return Qt.rect(left / one.width, top / one.height, (right - left) / one.width, (bottom - top) / one.height)
-    }
-
     color: KanteStyle.stageColor
     clip: true
 

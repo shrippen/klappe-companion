@@ -67,7 +67,8 @@ TestCase {
         return findChild(win.pageStack.currentItem, name)
     }
 
-    function openHome() {
+    // The camera page of the module, from its tile.
+    function openCamera() {
         const tile = findChild(win.pageStack.get(0), "toolTile")
         // The start page has slid back in and stands.
         tryVerify(() => {
@@ -76,13 +77,18 @@ TestCase {
             return left === 0 && win.pageStack.get(0).mapToItem(null, 0, 0).x === 0
         }, 3000)
         mouseClick(tile)
-        tryVerify(() => win.pageStack.currentItem === win.pages.items["licht/HomePage"], 2000)
+        tryCompare(win.pageStack.currentItem, "objectName", "measurePage", 2000)
+    }
+
+    // What was kept, behind the button beside the shutter.
+    function openHome() {
+        openCamera()
+        find("keptButton").clicked()
+        tryVerify(() => win.pageStack.currentItem === win.pages.items["licht/ListPage"], 2000)
     }
 
     function openMeter() {
-        openHome()
-        win.pageStack.currentItem.measure()
-        tryCompare(win.pageStack.currentItem, "objectName", "measurePage", 2000)
+        openCamera()
         waitForRendering(win.contentItem)
     }
 

@@ -117,7 +117,7 @@ fn the_catalogue_holds_no_page_key_the_pages_do_not_use() {
     let de = Catalogue::new(Language::German).unwrap();
 
     // The `ui.error.*` texts are named by `ServiceError::key`; the slate's form, the shot
-    // and splat rows' texts and "nur mit %1" by the session, not by a
+    // and splat rows' texts, "nur mit %1" and the date under a picture by the session, not by a
     // page (the lines of "who changed it", `ui.who.*`); so are the names of kinds and units (`named_keys`) and of the languages
     // (`language_keys`).
     let mut named = named_keys();
@@ -126,6 +126,7 @@ fn the_catalogue_holds_no_page_key_the_pages_do_not_use() {
         k.starts_with(PAGE_PREFIX)
             && !named.contains(k)
             && !SESSION_PREFIXES.iter().any(|p| k.starts_with(p))
+            && *k != crate::foot::DATE_KEY
             && *k != SLATE_KEY
             && *k != SHOT_LABEL_KEY
             && *k != SPLAT_LABEL_KEY

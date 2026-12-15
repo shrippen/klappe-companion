@@ -1,6 +1,5 @@
 import QtQuick
 import QtMultimedia
-import org.kde.kirigami as Kirigami
 import Kante
 import Companion.Bridge
 import Companion.Platform
@@ -12,9 +11,12 @@ import "views.js" as Views
 // The monitor: the camera's picture in one analysis view (false colour, picture with frame lines,
 // S/W, waveform, vectorscope), chosen on the wheel of `CameraFrame`. One button makes it a meter for
 // a greenscreen: the wall's numbers and what is wrong on one line, the grey card, a green shutter
-// (owner, 15.12.2026: elsewhere the numbers say nothing). The shutter keeps the view as seen with
-// how it was set in its bands, with a greenscreen the wall and its numbers. The platform's camera holds its exposure and sends a frame five times a second; the session
-// measures it. The window turns with the phone here.
+// (owner, 15.12.2026: elsewhere the numbers say nothing). The shutter keeps the
+// camera's picture beside the view (`KeptView`), with a greenscreen beside the wall's colours. The
+// platform's camera holds its exposure and sends a frame five times a second; the session measures
+// it. The window turns with the phone here.
+// The module's first page; "BILDER" opens the list of what was kept. Kept by PageCache: each opening
+// starts anew (`start`).
 ShellPage {
     id: page
 
@@ -37,8 +39,8 @@ ShellPage {
     // What the check of the exposure says about the camera (`Light.response`).
     property string cameraNote: ""
     property int tries: 0
-    // The camera is this page's, opened by the tap that opened the page.
-    property bool holding: true
+    // The camera is this page's: from `start` to `letGo`, never while it waits in PageCache.
+    property bool holding: false
     // What a command answered, for a moment or until the next.
     property string answer: ""
     property bool answerBad: false
@@ -67,6 +69,9 @@ ShellPage {
     }
 
     readonly property string note: {
+        if (!FixedCamera.available) {
+            return Texts.t("ui.light.no_camera")
+        }
         if (FixedCamera.error !== "") {
             return Texts.t(FixedCamera.error)
         }
@@ -91,10 +96,37 @@ ShellPage {
     header: null
     padding: 0
 
-    Component.onCompleted: Platform.setTurning(Platform.Turning.Free)
-    onTracesChanged: FixedCamera.setTraces(page.traces)
+    onTracesChanged: page.trace()
+    onOpenedChanged: page.opened ? page.start() : page.letGo()
+    Component.onDestruction: page.letGo()
 
-    // Once: the page is destroyed after it was left, and by then the camera may be another's.
+    // The system's back waits for a picture being made, as the button does.
+    onBackRequested: event => {
+        if (page.busy) {
+            event.accepted = true
+            frame.whenWritten(page.close)
+        }
+    }
+
+    // The camera starts with the tap that opens the page; its permission is asked then.
+    function start() {
+        page.holding = true
+        page.carding = false
+        page.busy = false
+        page.answer = ""
+        page.cameraNote = ""
+        page.tries = 0
+        page.frame = ""
+        page.view = null
+        page.readLook()
+        Platform.setTurning(Platform.Turning.Free)
+        if (preview.item) {
+            FixedCamera.videoSink = preview.item.videoSink
+        }
+        FixedCamera.open()
+        page.trace()
+    }
+
     function letGo() {
         if (page.holding) {
             page.holding = false
@@ -103,14 +135,24 @@ ShellPage {
         }
     }
 
+    function trace() {
+        if (page.opened) {
+            FixedCamera.setTraces(page.traces)
+        }
+    }
+
+    function readLook() {
+        page.look = Data.parse(Light.look()) ?? ({})
+        page.bands = Data.parse(Light.bands()) ?? []
+        page.chain = Data.parse(Light.chain()) ?? null
+    }
+
     // One setting of the views changed: saved at once, shown if the session took it.
     function change(key, value) {
         const next = Object.assign({}, page.look)
         next[key] = value
         if (Light.setLook(JSON.stringify(next))) {
-            page.look = next
-            page.bands = Data.parse(Light.bands()) ?? []
-            page.chain = Data.parse(Light.chain()) ?? null
+            page.readLook()
         }
     }
 
@@ -123,8 +165,9 @@ ShellPage {
     }
 
     // The wall in the last frame; nothing to say of a plain picture.
+    // While a picture is made the numbers stand still: it says what is kept.
     function measure() {
-        if (page.greenscreen && !page.carding && page.frame !== "") {
+        if (!page.busy && page.greenscreen && !page.carding && page.frame !== "") {
             page.view = Data.parse(Light.measure(page.frame))
         }
     }
@@ -149,36 +192,20 @@ ShellPage {
         }
     }
 
-    function keep() {
-        if (Light.keep(FixedCamera.takePicture()) !== "") {
-            page.tell("✓ " + Texts.t("ui.light.kept_now"), false)
+    // The card is written: with a greenscreen the wall is kept with it, which is worth keeping
+    // without a picture too.
+    function keep(file) {
+        if (file === "") {
+            page.tell("! " + Texts.t("ui.sucher.not_kept"), true)
         }
-    }
-
-    // The view as seen, with how it was set in its bands.
-    function shoot() {
-        const bands = Data.parse(Light.pictureBands())
-        if (bands === null) {
-            return
-        }
-        page.busy = true
-        const crop = analysis.shown()
-        const done = analysis.grabToImage(result => {
-            page.busy = false
-            const file = Platform.keepStill(result.image, crop, bands.top, bands.bottom, {
-                family: KanteStyle.defaultFont.family,
-                ink: KanteStyle.stageTextColor,
-                ground: Qt.alpha(KanteStyle.stageColor, 0.6)
-            })
-            if (file === "") {
-                page.tell("! " + Texts.t("ui.sucher.not_kept"), true)
-            } else if (Light.keepPicture(file) !== "") {
+        if (file !== "" || page.greenscreen) {
+            const id = page.greenscreen ? Light.keep(file) : Light.keepPicture(file)
+            if (id !== "" && file !== "") {
                 page.tell("✓ " + Texts.t("ui.light.kept_now"), false)
             }
-        })
-        if (!done) {
-            page.busy = false
         }
+        // Last: whoever waited to leave goes now.
+        page.busy = false
     }
 
     // The chart's photo goes to the share sheet (no location in it), then the form opens in the
@@ -233,18 +260,8 @@ ShellPage {
         onTriggered: page.answer = ""
     }
     Connections {
-        target: page.Kirigami.PageStack.pageStack
-
-        function onPageRemoved(removed) {
-            if (removed === page) {
-                page.letGo()
-            }
-        }
-    }
-    Component.onDestruction: page.letGo()
-
-    Connections {
         target: FixedCamera
+        enabled: page.opened
 
         function onResponse(full, half) {
             page.check(full, half)
@@ -256,6 +273,7 @@ ShellPage {
     }
     Connections {
         target: Light
+        enabled: page.opened
 
         // Told here, upright for the person; the window's bar would lie on its side.
         function onFailed(key) {
@@ -276,9 +294,28 @@ ShellPage {
             height: Math.min(page.Window.width, page.Window.height)
             width: height * Stops.RATIO
             active: FixedCamera.hasPreview
-            onLoaded: FixedCamera.videoSink = item.videoSink
 
             sourceComponent: VideoOutput { fillMode: VideoOutput.Stretch }
+        }
+        // The card while it is made, under the frame's ground like the preview. The view as it was
+        // at the shutter, with a greenscreen the wall whatever the view shows.
+        Loader {
+            active: page.busy
+
+            sourceComponent: KeptView {
+                foot: Data.parse(Light.foot()) ?? ({})
+                viewId: page.greenscreen ? "false_color" : page.viewId
+                look: page.look
+                view: page.view
+                video: preview.item
+                turn: page.turn
+                bands: page.greenscreen ? [] : page.bands
+                chain: page.chain
+                traces: FixedCamera.traceNumber
+                side: preview.height
+                // Not inside the signal: the loader must not drop the card that still speaks.
+                onWritten: file => Qt.callLater(page.keep, file)
+            }
         }
         // Over the preview, which only the view shows.
         CameraFrame {
@@ -291,20 +328,25 @@ ShellPage {
             currentIndex: Views.ALL.findIndex(v => v.id === page.viewId)
             filled: page.look.fill ?? false
             shutterText: page.carding ? Texts.t("ui.light.card_take") : Texts.t("ui.light.keep")
+            busy: page.busy
             shutterEnabled: FixedCamera.locked && !page.busy && (page.carding ? page.frame !== "" : !page.greenscreen || page.view !== null)
             shutterTone: page.carding ? KanteStyle.accentColor : !page.greenscreen ? KanteStyle.stageTextColor : KanteStyle.readable(KanteStyle.positiveTextColor, KanteStyle.stageColor)
             onTurned: index => page.change("view", Views.ALL[index].id)
             onFillAsked: filled => page.change("fill", filled)
             onSettings: sheet.open()
-            onLeaveAsked: page.Kirigami.PageStack.pop()
-            onShot: page.carding ? page.takeCard() : page.greenscreen ? page.keep() : page.shoot()
+            onLeaveAsked: page.close()
+            onKeptAsked: page.swap("ListPage", {})
+            onShot: page.carding ? page.takeCard() : page.busy = true
 
             tools: ViewTools {
                 upright: frame.lying
                 room: frame.toolsRoom
                 viewId: page.viewId
                 look: page.look
-                onSwitched: (key, value) => page.change(key, value)
+                // The grey card is the greenscreen's, whatever the view.
+                ahead: !page.greenscreen ? [] : [{ name: "cardButton", key: "card", text: "ui.light.short.card",
+                    spoken: page.carding ? "ui.cancel" : "ui.light.card", on: page.carding, next: !page.carding }]
+                onSwitched: (key, value) => key === "card" ? page.card() : page.change(key, value)
             }
             // The slot takes the line's room at rest, not its height: opened, it lies over the rest.
             status: Item {
@@ -321,15 +363,6 @@ ShellPage {
                     answerBad: page.answerBad
                     notes: !page.greenscreen ? [] : [page.cameraNote].concat(page.carding ? [] : (page.view?.notes ?? [])).filter(n => n !== "")
                 }
-            }
-            before: KanteOverlayButton {
-                objectName: "cardButton"
-                visible: page.greenscreen
-                minHeight: KanteStyle.unit(48)
-                checked: page.carding
-                text: Texts.t("ui.light.short.card")
-                Accessible.name: page.carding ? Texts.t("ui.cancel") : Texts.t("ui.light.card")
-                onClicked: page.card()
             }
             after: KanteOverlayButton {
                 objectName: "relockButton"
@@ -400,6 +433,7 @@ ShellPage {
         viewId: page.viewId
         onChanged: (key, value) => page.change(key, value)
         onChart: page.sendChart()
+        onLutChanged: page.readLook()
         onModeAsked: green => page.turnGreen(green)
     }
 }

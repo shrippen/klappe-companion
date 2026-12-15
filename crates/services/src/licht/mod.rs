@@ -21,7 +21,7 @@ use crate::error::ServiceError;
 use crate::session::Session;
 
 pub use lut::{ChainView, LutView};
-pub use picture::{LightBands, PictureView};
+pub use picture::PictureView;
 #[cfg(test)]
 pub(crate) use show::named_keys;
 pub use show::{
@@ -132,8 +132,8 @@ impl Session {
         })
     }
 
-    /// Keeps the wall of the last frame with the setup. `picture` is a JPEG in the outbox, or
-    /// empty; it goes into the media files first, so no measurement names a file never kept.
+    /// Keeps the wall of the last frame with the setup. `picture` is a JPEG in the outbox (the
+    /// photo beside the wall's colours, with the line of `light_foot`), or empty; it goes into the media files first, so no measurement names a file never kept.
     pub fn light_keep(&mut self, picture: &str) -> Result<Uuid, ServiceError> {
         let wall = self.light.last.clone().ok_or(ServiceError::NoLight)?;
         let id = Uuid::new_v4();

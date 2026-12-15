@@ -17,11 +17,14 @@ Flow {
     property bool upright: false
     // How high the column or how wide the row may be.
     property real room: 0
+    // Switches of the page before the view's own, as `switches` has them (a greenscreen's card).
+    property var ahead: []
     // "Picture behind": the waveform's ground half seen through.
     readonly property real through: 0.5
 
     // `name`: objectName, `key`: the look's key, `on`: shown as on, `next`: the value a tap saves.
-    readonly property var switches: {
+    readonly property var switches: ahead.concat(own)
+    readonly property var own: {
         const look = tools.look
         const flip = (name, key, text, on) => ({ name: name, key: key, text: text, on: on, next: !on })
         switch (tools.viewId) {
@@ -55,11 +58,9 @@ Flow {
 
     // The row as long as its switches, so it stands in the middle.
     readonly property real line: {
-        let sum = -spacing
-        for (let i = 0; i < made.count; ++i) {
-            sum += (made.itemAt(i)?.implicitWidth ?? 0) + spacing
-        }
-        return Math.max(0, sum)
+        // Over `children`, which says when a switch is made; `itemAt()` does not.
+        const buttons = Array.from(tools.children).filter(child => child !== made)
+        return Math.max(0, buttons.reduce((sum, one) => sum + one.implicitWidth + spacing, -spacing))
     }
 
     flow: upright ? Flow.TopToBottom : Flow.LeftToRight

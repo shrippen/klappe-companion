@@ -188,20 +188,29 @@ fn a_picture_is_kept_with_its_settings() {
     let shoot = |session: &mut crate::Session, look: companion_licht::Look| {
         std::fs::write(dir.path().join("out/still.jpg"), b"jpeg").unwrap();
         session.set_light_look(look).unwrap();
-        let bands = session.light_picture_bands();
-        (session.light_keep_picture("still.jpg").unwrap(), bands)
+        let foot = session.light_foot();
+        (session.light_keep_picture("still.jpg").unwrap(), foot)
     };
     let monitor = companion_licht::Look::default();
-    let (first, bands) = shoot(&mut session, monitor.clone());
-    assert_eq!(bands.top, "Falschfarbe · ARRI");
-    assert!(bands.bottom.starts_with("21:30"), "{}", bands.bottom);
+    let (first, foot) = shoot(&mut session, monitor.clone());
+    assert_eq!(
+        (foot.title.as_str(), foot.sub.as_str()),
+        ("Falschfarbe", "ARRI")
+    );
+    assert_eq!(
+        (foot.place.as_str(), foot.when.as_str()),
+        ("", "3.12.2026 · 21:30")
+    );
 
     let framed = companion_licht::Look {
         view: companion_licht::View::Picture,
         ..monitor
     };
-    let (second, bands) = shoot(&mut session, framed);
-    assert_eq!(bands.top, "Bild · 2,39 : 1");
+    let (second, foot) = shoot(&mut session, framed);
+    assert_eq!(
+        (foot.title.as_str(), foot.sub.as_str()),
+        ("Bild", "2,39 : 1")
+    );
 
     // 16 / 9 has no end: the line rounds it as the menu does.
     let wide = companion_licht::Look {
@@ -209,7 +218,7 @@ fn a_picture_is_kept_with_its_settings() {
         ..session.light_look()
     };
     session.set_light_look(wide).unwrap();
-    assert_eq!(session.light_picture_bands().top, "Bild · 1,78 : 1");
+    assert_eq!(session.light_foot().sub, "1,78 : 1");
     session.light_frame(&even_wall()).unwrap();
     session.light_keep("").unwrap();
 
@@ -236,6 +245,34 @@ fn a_picture_is_kept_with_its_settings() {
 
     assert!(session.light_keep_picture("gone.jpg").is_err());
     assert_eq!(session.light_home().items.len(), 2);
+}
+
+// Owner, 15.12.2026: the picture of a greenscreen says its numbers too.
+#[test]
+fn a_greenscreens_picture_says_its_numbers() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let look = companion_licht::Look {
+        greenscreen: true,
+        ..companion_licht::Look::default()
+    };
+    session.set_light_look(look).unwrap();
+    assert_eq!(session.light_foot().title, "Falschfarbe", "no wall yet");
+
+    session.light_frame(&even_wall()).unwrap();
+    session.set_light_distance("2,4").unwrap();
+    let foot = session.light_foot();
+    assert_eq!(
+        (foot.title.as_str(), foot.more.as_str()),
+        ("100 %", "Setup 1 · 2,4 m")
+    );
+    assert_eq!(foot.sub, "in ±⅓ Blende");
+
+    std::fs::write(dir.path().join("out/still.jpg"), b"jpeg").unwrap();
+    let id = session.light_keep("still.jpg").unwrap();
+    assert!(session.light_measurement(id).unwrap().pair);
+    let bare = session.light_keep("").unwrap();
+    assert!(!session.light_measurement(bare).unwrap().pair);
 }
 
 #[test]

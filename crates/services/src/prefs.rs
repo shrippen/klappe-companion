@@ -10,7 +10,7 @@ use uuid::Uuid;
 use crate::error::ServiceError;
 use crate::i18n::Language;
 use crate::session::Session;
-use crate::sucher::Bands;
+use crate::sucher::FootFields;
 
 /// Name of the preferences' document in the data folder.
 pub(crate) const DOC: &str = "prefs";
@@ -48,8 +48,8 @@ pub struct Prefs {
     pub days: BTreeMap<Uuid, Uuid>,
     /// "Kein Projekt" was chosen: the app starts without an open project.
     pub none: bool,
-    /// What the Sucher's two lines show.
-    pub(crate) bands: Bands,
+    /// What the line under a Sucher's still shows.
+    pub(crate) foot: FootFields,
 }
 
 /// The languages to choose from.

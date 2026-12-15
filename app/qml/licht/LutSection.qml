@@ -24,6 +24,9 @@ ColumnLayout {
     readonly property var current: section.luts.find(l => l.id === section.shown) ?? null
     readonly property var inputs: ["logc3", "acescct", "rec709"]
 
+    // The look shown or its LUT changed: the page reads both again.
+    signal changed()
+
     function read() {
         section.luts = Data.parse(Light.luts()) ?? []
         section.shown = (Data.parse(Light.look()) ?? {}).lut ?? ""
@@ -35,6 +38,7 @@ ColumnLayout {
         look.lut_on = true
         if (Light.setLook(JSON.stringify(look))) {
             section.shown = id
+            section.changed()
         }
     }
 
@@ -87,6 +91,7 @@ ColumnLayout {
                 onClicked: {
                     if (Light.setLutInput(section.shown, modelData)) {
                         section.read()
+                        section.changed()
                     }
                 }
             }
@@ -134,6 +139,7 @@ ColumnLayout {
                 const name = String(selectedFile).split("/").pop()
                 if (file !== "" && Light.addLut(file, decodeURIComponent(name)) !== "") {
                     section.read()
+                    section.changed()
                 }
             }
         }
@@ -149,6 +155,7 @@ ColumnLayout {
             onAccepted: {
                 if (Light.removeLut(section.shown)) {
                     section.read()
+                    section.changed()
                 }
             }
         }

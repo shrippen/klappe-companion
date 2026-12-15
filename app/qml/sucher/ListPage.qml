@@ -1,0 +1,118 @@
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import Kante
+import Companion.Bridge
+import Companion.Platform
+import "../shell"
+import "../shell/data.js" as Data
+
+// The stills of the project by location, opened from the viewfinder (E-30). Back goes to the
+// viewfinder; a location's page opens it there.
+ShellPage {
+    id: page
+
+    property bool hasProject: false
+    property var places: []
+    property var counts: ({})
+
+    folder: "sucher/"
+    title: Texts.t("ui.sucher.title")
+    onReload: page.read()
+
+    // Draws the page once before it is opened (PageCache).
+    function warm() {
+        page.read()
+    }
+
+    function read() {
+        page.hasProject = Sucher.hasProject()
+        if (!page.hasProject) {
+            return
+        }
+        page.places = Data.parse(Sucher.places()) ?? []
+        page.counts = Data.parse(Sucher.counts()) ?? ({})
+    }
+
+    function back() {
+        page.swap("FinderPage", {})
+    }
+
+    // The system's back too.
+    onBackRequested: event => {
+        event.accepted = true
+        page.back()
+    }
+
+    footer: KanteThumbBar {
+        objectName: "sucherBar"
+        mainAction: QQC2.Action {
+            text: Texts.t("ui.sucher.open")
+            enabled: Finder.available && page.hasProject
+            onTriggered: page.back()
+        }
+    }
+
+    ColumnLayout {
+        spacing: KanteStyle.unit(12)
+
+        Text {
+            objectName: "sucherNoProject"
+            visible: !page.hasProject
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: Texts.t("ui.sucher.no_project")
+            color: KanteStyle.mutedTextColor
+            font: KanteStyle.defaultFont
+        }
+        Text {
+            visible: page.hasProject && !Finder.available
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: Texts.t("ui.sucher.no_camera")
+            color: KanteStyle.warningColor
+            font: KanteStyle.defaultFont
+        }
+
+        SectionHead {
+            visible: page.hasProject
+            title: Texts.t("ui.sucher.places")
+        }
+        Repeater {
+            model: page.hasProject ? [{ id: "", name: Texts.t("ui.sucher.no_place") }].concat(page.places) : []
+
+            CutButton {
+                id: row
+
+                required property var modelData
+                readonly property int count: page.counts[modelData.id] ?? 0
+
+                objectName: "sucherPlace"
+                Layout.fillWidth: true
+                implicitHeight: KanteStyle.unit(56)
+                accessibleName: modelData.name + ", " + row.count
+                onClicked: page.push("PlacePage", { place: row.modelData.id, placeName: row.modelData.name })
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: KanteStyle.unit(14)
+                    anchors.rightMargin: KanteStyle.unit(14)
+                    spacing: KanteStyle.unit(8)
+
+                    Text {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        text: row.modelData.name
+                        color: KanteStyle.strongTextColor
+                        font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.1)
+                    }
+                    Text {
+                        text: Texts.number(row.count)
+                        color: KanteStyle.mutedTextColor
+                        font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
+                    }
+                }
+            }
+        }
+    }
+}

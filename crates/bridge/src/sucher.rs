@@ -2,7 +2,7 @@
 
 // cxx-qt generates the FFI; the bridge has no hand-written unsafe code.
 #![allow(unsafe_code)]
-// `bands` and `keep` take what the finder knows as separate numbers: that is the call QML makes.
+// `foot` and `keep` take what the finder knows as separate numbers: that is the call QML makes.
 #![allow(clippy::too_many_arguments)]
 
 mod calls;
@@ -75,10 +75,10 @@ pub(crate) mod qobject {
         /// The formats to choose from, `[{name, width_mm, height_mm}]`.
         #[qinvokable]
         fn formats(self: Pin<&mut Sucher>) -> QString;
-        /// The two lines over and under the picture, `{top, bottom}`. `frame_w` not above 0:
+        /// The line under the picture, `{title, sub, more, place, when}`. `frame_w` not above 0:
         /// no frame; `lut` or `place` empty: none; `lat` or `lon` NaN: no position.
         #[qinvokable]
-        fn bands(
+        fn foot(
             self: Pin<&mut Sucher>,
             focal_mm: f64,
             frame_w: f64,
@@ -88,15 +88,15 @@ pub(crate) mod qobject {
             lat: f64,
             lon: f64,
         ) -> QString;
-        /// What the lines show and what there is to choose from, `{top, bottom, all: [{key, name}]}`.
+        /// What the line can show beside the focal length, `[{key, name, shown}]`.
         #[qinvokable]
-        #[cxx_name = "bandFields"]
-        fn band_fields(self: Pin<&mut Sucher>) -> QString;
+        #[cxx_name = "footFields"]
+        fn foot_fields(self: Pin<&mut Sucher>) -> QString;
 
         // Commands.
 
         /// Keeps the JPEG `file` of the outbox as a still in the project's format (arguments as
-        /// in `bands`); its id, empty on failure.
+        /// in `foot`); its id, empty on failure.
         #[qinvokable]
         fn keep(
             self: Pin<&mut Sucher>,
@@ -117,10 +117,10 @@ pub(crate) mod qobject {
             width_mm: f64,
             height_mm: f64,
         ) -> bool;
-        /// Keeps what the lines show, JSON `{top: [key], bottom: [key]}`.
+        /// Keeps what the line shows, a JSON list of keys.
         #[qinvokable]
-        #[cxx_name = "setBandFields"]
-        fn set_band_fields(self: Pin<&mut Sucher>, json: &QString) -> bool;
+        #[cxx_name = "setFootFields"]
+        fn set_foot_fields(self: Pin<&mut Sucher>, json: &QString) -> bool;
         /// Assigns a still to a location; empty takes it away.
         #[qinvokable]
         #[cxx_name = "setPlace"]

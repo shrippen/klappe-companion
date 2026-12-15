@@ -16,7 +16,8 @@ QtObject {
     // By location id, "" for none.
     property var stillsValue: ({})
     property var formatValue: ({ name: "Super 35", width_mm: 24.89, height_mm: 18.66 })
-    property var fieldsValue: ({ top: ["focal"], bottom: ["place"], all: [{ key: "focal", name: "Brennweite" }, { key: "place", name: "Drehort" }] })
+    property var formatsValue: [sucher.formatValue, { name: "Full frame", width_mm: 36, height_mm: 24 }]
+    property var fieldsValue: [{ key: "format", name: "Kameraformat", shown: true }, { key: "place", name: "Drehort", shown: false }]
     property var calls: []
 
     function run(call) {
@@ -34,13 +35,13 @@ QtObject {
         return JSON.stringify(all)
     }
     function format() { return JSON.stringify(sucher.formatValue) }
-    function formats() { return JSON.stringify([sucher.formatValue, { name: "Full frame", width_mm: 36, height_mm: 24 }]) }
+    function formats() { return JSON.stringify(sucher.formatsValue) }
     function setFormat(name, w, h) { return sucher.run("format:" + name) }
-    function bands(focal, fw, fh, lut, place, lat, lon) { return JSON.stringify({ top: focal + " mm", bottom: place }) }
-    function bandFields() { return JSON.stringify(sucher.fieldsValue) }
-    function setBandFields(json) {
+    function foot(focal, fw, fh, lut, place, lat, lon) { return JSON.stringify({ title: focal + " mm", sub: "Super 35", more: "2,39 : 1", place: place, when: "3.12.2026 · 21:30" }) }
+    function footFields() { return JSON.stringify(sucher.fieldsValue) }
+    function setFootFields(json) {
         const next = JSON.parse(json)
-        sucher.fieldsValue = Object.assign({}, sucher.fieldsValue, next)
+        sucher.fieldsValue = sucher.fieldsValue.map(f => Object.assign({}, f, { shown: next.includes(f.key) }))
         return sucher.run("fields:" + json)
     }
     function keep(file, focal, fw, fh, lut, place, lat, lon) { return sucher.run("keep:" + file + ":" + place) ? "s1" : "" }

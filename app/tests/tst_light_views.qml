@@ -4,6 +4,7 @@ import QtQuick.Controls
 import Companion.Bridge
 import Companion.Platform
 import Kante
+import "../qml/licht"
 
 // The light module's views: what is chosen and set beside them, the settings sheet, and that nothing
 // lies on anything, upright and on its side.
@@ -153,38 +154,97 @@ LightCase {
         compare(visibleNamed("evenFigure").length, 1, "at once, from the last frame")
     }
 
-    // Owner, 15.12.2026: a picture can be kept without a greenscreen too, as seen, with how the view
-    // was set in its bands.
-    function test_the_monitor_keeps_the_picture_as_seen_data() {
-        return [{ tag: "false colour", view: "false_color" }, { tag: "picture", view: "picture" }, { tag: "waveform", view: "wave" }]
+    // Owner, 15.12.2026: a picture can be kept without a greenscreen too, the camera's beside the
+    // view, with a line under both. A picture without a LUT is the camera's already.
+    function test_the_monitor_keeps_the_picture_and_the_view_data() {
+        const views = [["false_color", true], ["picture", false], ["mono", true], ["wave", true], ["scope", true]]
+        const rows = []
+        for (const size of sizes()) {
+            for (const [view, paired] of views) {
+                rows.push(Object.assign({}, size, { tag: size.tag + " " + view, view: view, paired: paired }))
+            }
+        }
+        return rows
     }
 
-    function test_the_monitor_keeps_the_picture_as_seen(data) {
-        Light.lookValue = Object.assign(Light.lookValue, { greenscreen: false, view: data.view })
+    function test_the_monitor_keeps_the_picture_and_the_view(data) {
+        Light.lookValue = Object.assign(Light.lookValue, { greenscreen: false, view: data.view, fill: true, legend: true })
+        Light.bandsValue = Array.from({ length: 9 }, (_, i) => ({ from: i / 10, to: (i + 1) / 10, color: "green" }))
         Light.measureJson = "null"
         Platform.kept = null
         Platform.still = "still-1.jpg"
-        hold({ width: 829, height: 338 })
+        hold(data)
         verify(find("shutter").enabled, "also without a wall")
         find("shutter").clicked()
-        tryVerify(() => Platform.kept !== null, 3000)
-        compare(Platform.kept.top, "Falschfarbe · ARRI")
-        const crop = Platform.kept.crop
-        verify(crop.x >= 0 && crop.y >= 0 && crop.x + crop.width <= 1.001 && crop.y + crop.height <= 1.001, String(crop))
-        const view = find("meterView")
-        const switches = find("legendSwitch") ?? find("frameSwitch") ?? find("wave_luma")
-        const edge = view.mapToItem(null, crop.x * view.width, 0).x
-        verify(edge >= switches.mapToItem(null, switches.width, 0).x, "no empty ground kept beside it")
-        tryCompare(Light, "calls", ["picture:still-1.jpg"], 2000)
-        verify(visibleNamed("meterAnswer").length === 1, "said")
 
-        // A full phone is told, and the shutter is free again.
+        const card = findChild(win, "stillCard")
+        const plain = findChild(card, "keptPlain")
+        const seen = findChild(card, "keptSeen")
+        const line = findChild(card, "stillLine")
+        waitForRendering(win.contentItem)
+        compare(plain.visible, data.paired)
+        verify(!data.paired || seen.x >= plain.x + plain.width || seen.y >= plain.y + plain.height, "side by side or below")
+        const shown = findChild(seen, "legend")
+        verify(!shown || !shown.visible, "its legend is in the line")
+        compare(findChild(card, "stillScale").visible, data.view === "false_color")
+        fuzzyCompare(line.y, findChild(card, "stillPictures").height, 1, "under the pictures")
+        for (const name of ["stillTitle", "stillSub", "stillPlace", "stillWhen", "stillScale"]) {
+            const item = findChild(line, name)
+            if (!item.visible) {
+                continue
+            }
+            const at = item.mapToItem(card, 0, 0)
+            const end = item.mapToItem(card, item.width, item.height)
+            verify(at.x >= 0 && end.x <= card.width + 1 && end.y <= card.height + 1, name + " runs off at " + end + " of " + card.width + " x " + card.height)
+            verify(!item.truncated, name + " is cut: " + item.text)
+            for (const other of ["stillTitle", "stillSub", "stillMore", "stillPlace", "stillWhen", "stillScale"]) {
+                const second = findChild(line, other)
+                const p = item.mapToItem(line, 0, 0)
+                const q = second.mapToItem(line, 0, 0)
+                // To a pixel: the layout rounds.
+                const apart = p.x + 1 >= q.x + second.width || q.x + 1 >= p.x + item.width || p.y + 1 >= q.y + second.height || q.y + 1 >= p.y + item.height
+                verify(other === name || !second.visible || apart, name + " lies on " + other)
+            }
+        }
+
+        tryVerify(() => Platform.kept !== null, 3000)
+        tryCompare(Light, "calls", ["picture:still-1.jpg"], 2000)
+        tryVerify(() => visibleNamed("meterAnswer").length === 1, 2000, "said")
+    }
+
+    // Upright on the Pixel 4 the vectorscope's switches stood one below another (15.12.2026): the
+    // page is made in the background, and the row was measured before its switches were there.
+    Component {
+        id: switchRow
+
+        Loader {
+            asynchronous: true
+            sourceComponent: ViewTools {
+                viewId: "scope"
+                room: 2000
+            }
+        }
+    }
+    function test_switches_made_in_the_background_stand_in_a_row() {
+        const loader = createTemporaryObject(switchRow, win.contentItem)
+        tryVerify(() => loader.item !== null, 2000)
+        const names = ["gainSwitch", "brightSwitch", "skinSwitch", "targetSwitch"]
+        tryVerify(() => names.every(name => findChild(loader.item, name)?.y === 0), 2000, "the row is " + loader.item.width + " wide")
+    }
+
+    // A full phone is told, and the shutter is free again.
+    function test_a_picture_not_written_is_told() {
+        Light.lookValue = Object.assign(Light.lookValue, { greenscreen: false, view: "false_color" })
         Platform.still = ""
         Platform.kept = null
+        hold({ width: 829, height: 338 })
         find("shutter").clicked()
+        verify(!find("shutter").enabled, "one at a time")
         tryVerify(() => Platform.kept !== null, 3000)
-        compare(Light.calls.length, 1)
         tryVerify(() => find("shutter").enabled, 2000)
+        compare(Light.calls.length, 0)
+        verify(find("meterAnswer").text.startsWith("!"))
+        Platform.still = "still-1.jpg"
     }
 
     // Owner, 15.12.2026: the waveform's signal is chosen beside it, as S/W's; a trace needs no
@@ -281,7 +341,7 @@ LightCase {
             while (sheet.parent !== menu) {
                 sheet = sheet.parent
             }
-            tryVerify(() => Math.abs(sheet.x + sheet.width / 2 - data.width / 2) < 2 && Math.abs(sheet.y + sheet.height / 2 - data.height / 2) < 2, 2000)
+            tryVerify(() => Math.abs(sheet.x + sheet.width / 2 - data.width / 2) < 2 && Math.abs(sheet.y + sheet.height / 2 - data.height / 2) < 2, 2000, "centred")
             verify(sheet.width <= data.width && sheet.height <= data.height)
             // Owner, 15.12.2026: the sheet was cut off on the Pixel 4 on its side. Each tab shows whole.
             const tabs = findChild(menu, "sheetTabs")
@@ -389,20 +449,23 @@ LightCase {
         verify(find("mono_red").checked)
     }
 
-    // The look LUTs: loaded on Licht's first page, switched on the picture view.
+    // The look LUTs: loaded behind the gear, switched on the picture view.
     function test_a_lut_is_chosen_and_switched() {
         Light.lutsValue = [{ id: "a", name: "Show", input: "logc3" }, { id: "b", name: "Day", input: "acescct" }]
         Light.lookValue = Object.assign(Light.lookValue, { lut: "a", lut_on: true })
-        openHome()
-        const home = win.pageStack.currentItem
-        home.read()
-        tryVerify(() => findChild(home, "lutInput_acescct"), 2000)
-        findChild(home, "lutInput_acescct").clicked()
-        compare(Light.calls.join(), "setLutInput:a:acescct")
-
         Light.lookValue = Object.assign(Light.lookValue, { view: "picture" })
-        cleanup()
         measuring()
+        find("gearButton").clicked()
+        const sheet = () => findChild(win, "viewSheet")
+        tryVerify(() => sheet() && sheet().opened, 2000)
+        findChild(sheet().contentItem, "sheetTabs").activated(3)
+        tryVerify(() => findChild(sheet().contentItem, "lutInput_acescct"), 2000)
+        findChild(sheet().contentItem, "lutInput_acescct").clicked()
+        compare(Light.calls.join(), "setLutInput:a:acescct")
+        findChild(sheet().contentItem, "lutItem").clicked()
+        compare(win.pageStack.currentItem.look.lut, "a", "the page knows it at once")
+        sheet().close()
+
         find("lutSwitch").clicked()
         compare(Light.lookValue.lut_on, false)
     }
@@ -434,7 +497,7 @@ LightCase {
         win.width = 392
         win.height = 774
         measuring()
-        const below = [win.pageStack.get(0), win.pageStack.get(1)]
+        const below = [win.pageStack.get(0)]
         tryVerify(() => below.every(page => !page.visible), 2000, "out of sight and not drawn")
         // The column has closed up over them already: done on the first turn only, the page stood
         // half off the screen meanwhile, dark for half a second.
@@ -451,12 +514,10 @@ LightCase {
         find("backButton").clicked()
         win.width = 392
         win.height = 774
-        tryVerify(() => win.pageStack.currentItem === below[1], 2000)
-        verify(below[1].visible, "seen at once")
+        tryVerify(() => win.pageStack.currentItem === below[0], 2000)
+        verify(below[0].visible, "seen at once")
         wait(1000)
         verify(!(meter?.visible ?? false), "the meter stays at " + meter?.mapToItem(null, 0, 0) + " in " + meter?.parent)
-        tryVerify(() => below[1].mapToItem(null, 0, 0).x === 0 && below[1].width === 392, 2000)
-        win.pageStack.pop()
-        tryVerify(() => below[0].visible && below[0].mapToItem(null, 0, 0).x === 0, 2000)
+        tryVerify(() => below[0].mapToItem(null, 0, 0).x === 0 && below[0].width === 392, 2000)
     }
 }

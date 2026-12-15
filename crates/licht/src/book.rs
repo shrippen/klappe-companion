@@ -103,6 +103,10 @@ pub struct Measurement {
     /// The picture's file among the app's media.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub picture: Option<String>,
+    /// The picture shows the wall's colours beside the photo, with the numbers under it; before
+    /// 15.12.2026 it was the photo alone.
+    #[serde(default)]
+    pub pair: bool,
 }
 
 /// A picture of the monitor kept as seen.
@@ -111,7 +115,7 @@ pub struct Picture {
     pub id: Uuid,
     pub name: String,
     pub at: Timestamp,
-    /// How its view was set, in the words of its bands: they stay true when a LUT is removed or a
+    /// How its view was set, in the words of its line: they stay true when a LUT is removed or a
     /// view renamed.
     #[serde(default)]
     pub said: String,
@@ -247,6 +251,7 @@ impl Book {
             columns: wall.columns,
             stops: wall.stops.iter().map(|s| s.map(hundredth)).collect(),
             unsure: wall.unsure,
+            pair: picture.is_some(),
             picture,
         });
     }
@@ -257,7 +262,7 @@ impl Book {
         found.ok_or(LightError::NoMeasurement(id))
     }
 
-    /// Keeps a picture of the monitor with the views' settings as they are now.
+    /// Keeps a picture of the monitor.
     pub fn keep_picture(&mut self, picture: Picture) {
         self.pictures.push(picture);
     }

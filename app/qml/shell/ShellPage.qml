@@ -27,7 +27,7 @@ Kirigami.ScrollablePage {
                 Layout.fillHeight: true
                 color: "transparent"
                 accessibleName: Texts.t("ui.back")
-                onClicked: page.close()
+                onClicked: page.back()
 
                 Text {
                     anchors.centerIn: parent
@@ -96,6 +96,18 @@ Kirigami.ScrollablePage {
             return
         }
         page.Kirigami.PageStack.pop()
+    }
+
+    // The head's button: to the page below, unless a page knows a better way.
+    function back() {
+        page.close()
+    }
+
+    // Another page in place of this one: back from it goes where back from here does.
+    function swap(name, props) {
+        const pages = page.Window.window.pages
+        page.close()
+        pages.open(page.folder + name, props)
     }
 
     // Closes the page first, so that nothing reads an entity that is about to go.

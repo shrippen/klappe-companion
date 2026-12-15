@@ -30,6 +30,42 @@ LightCase {
         verify(win.pageStack.currentItem.view.checks.length === 1)
     }
 
+    // Owner, 15.12.2026: the camera comes first; the list of what was kept is behind it, and both
+    // ways back from there lead to the camera.
+    function test_the_tile_opens_the_camera_and_the_list_goes_back_to_it() {
+        openCamera()
+        compare(win.pageStack.depth, 2)
+        compare(FixedCamera.calls.join(), "open")
+        for (const back of [() => win.pageStack.currentItem.back(), () => win.pageStack.goBack()]) {
+            FixedCamera.calls = []
+            find("keptButton").clicked()
+            tryVerify(() => win.pageStack.currentItem === win.pages.items["licht/ListPage"], 2000)
+            compare(win.pageStack.depth, 2, "in place of the camera")
+            compare(FixedCamera.calls.join(), "close", "no camera behind a list")
+            back()
+            tryCompare(win.pageStack.currentItem, "objectName", "measurePage", 2000)
+            compare(win.pageStack.depth, 2)
+            compare(FixedCamera.calls.join(), "close,open")
+            wait(700)
+        }
+        find("backButton").clicked()
+        tryCompare(win.pageStack, "depth", 1, 2000)
+    }
+
+    // Kept for the whole run, it must open as if it were new.
+    function test_the_camera_page_starts_anew() {
+        measuring()
+        find("cardButton").clicked()
+        win.pageStack.currentItem.tell("! x", true)
+        find("backButton").clicked()
+        tryCompare(win.pageStack, "depth", 1, 2000)
+        FixedCamera.frame("late")
+        wait(700)
+        openCamera()
+        const page = win.pageStack.currentItem
+        compare([page.carding, page.answer, page.frame, page.view, page.busy].join(), "false,,,,false")
+    }
+
     function test_the_meter_measures_and_keeps() {
         openMeter()
         compare(FixedCamera.calls.join(), "open")
@@ -45,9 +81,56 @@ LightCase {
         compare(find("wallColor").tolerance, 1 / 3)
         compare(texts("wallNote").join(), "! Links 0,9 Blenden zu dunkel")
 
+        // The photo beside the wall's colours, with the numbers it says (owner, 15.12.2026).
+        Platform.still = "still-1.jpg"
         find("shutter").clicked()
-        compare(Light.calls.join(), "keep:wall-1.jpg")
+        const card = findChild(win, "stillCard")
+        verify(card, "the card is made")
+        compare(findChild(card, "stillTitle").text, "84 %")
+        // "in ±⅓ Blende": the mono font has no third, the Pixel 4 drew a box in the kept picture.
+        compare(findChild(card, "stillSub").font.family, KanteStyle.defaultFont.family)
+        verify(findChild(card, "keptPlain").visible)
+        verify(findChild(findChild(card, "keptSeen"), "wallColor").visible)
+        Light.measureJson = measured([])
+        FixedCamera.frame("f2")
+        compare(texts("wallNote").join(), "! Links 0,9 Blenden zu dunkel", "the numbers stand still meanwhile")
+        tryVerify(() => Light.calls.join() === "keep:still-1.jpg", 3000)
         verify(find("meterAnswer").visible)
+        tryVerify(() => findChild(win, "stillCard") === null, 2000, "the card is gone")
+    }
+
+    // Left right after the shutter, the camera runs until the picture is drawn: it was kept black
+    // (review of #186).
+    function test_left_at_once_the_camera_waits_for_the_picture() {
+        Platform.still = "still-1.jpg"
+        for (const leave of [() => find("backButton").clicked(), () => find("keptButton").clicked(), () => win.pageStack.goBack()]) {
+            Light.lookValue = Object.assign({}, Light.lookValue, { greenscreen: false })
+            measuring()
+            Platform.kept = null
+            Light.calls = []
+            find("shutter").clicked()
+            leave()
+            verify(Platform.kept !== null || !FixedCamera.calls.includes("close"), "closed before the picture was drawn")
+            tryVerify(() => FixedCamera.calls.includes("close"), 3000)
+            verify(Platform.kept !== null, "drawn before the camera closed")
+            compare(Light.calls.filter(c => c.startsWith("picture")).join(), "picture:still-1.jpg")
+            while (win.pageStack.depth > 1) {
+                win.pageStack.pop()
+            }
+            wait(700)
+            FixedCamera.calls = []
+        }
+    }
+
+    // A full phone: the wall's numbers are kept, the picture is told lost.
+    function test_the_wall_is_kept_without_its_picture() {
+        Light.measureJson = measured([])
+        measuring()
+        Platform.still = ""
+        find("shutter").clicked()
+        tryVerify(() => Light.calls.join() === "keep:", 3000)
+        verify(find("meterAnswer").text.startsWith("!"), find("meterAnswer").text)
+        Platform.still = "still-1.jpg"
     }
 
     // The camera was lost (asleep, or another app): the page asks for it again without being left.
@@ -187,18 +270,18 @@ LightCase {
         hold(data)
         win.pageStack.goBack()
         tryVerify(() => FixedCamera.calls.includes("close"), 2000)
-        tryCompare(win.pageStack, "depth", 2, 2000)
+        tryCompare(win.pageStack, "depth", 1, 2000)
         compare(Platform.turning, Platform.Turning.Upright)
     }
 
-    // The page left is destroyed later: it must not close the camera its successor opened.
+    // The page left is put away later: it must not close the camera it opened anew.
     function test_reopened_at_once_the_camera_stays_open() {
         for (const pause of [0, 50, 300]) {
             FixedCamera.calls = []
             openMeter()
             win.pageStack.pop()
             wait(pause)
-            win.pageStack.currentItem.measure()
+            win.showModule(win.modules.find(m => m.homePage === "licht/MeasurePage"))
             wait(1000)
             compare(FixedCamera.calls.join(), "open,close,open", "after " + pause + " ms")
             win.pageStack.pop(win.pageStack.get(0))
@@ -228,6 +311,14 @@ LightCase {
         compare(win.pageStack.currentItem.title, "Setup 1")
         compare(find("wallColor").values.length, 768)
         compare(find("wallColor").tolerance, 1 / 3)
+        verify(find("wallColor").visible)
+
+        // Its picture has the colours in it: shown as it is, nothing laid over it.
+        const pair = Object.assign(JSON.parse(Light.measurements.m1), { pair: true, picture: "/m1.jpg" })
+        Light.measurements = { m1: JSON.stringify(pair) }
+        Light.changed()
+        tryVerify(() => find("keptPair").visible, 2000)
+        verify(!find("wallColor").visible)
     }
     // On the Pixel 4 the picture showed above and below an opaque waveform (15.12.2026).
     function test_the_waveform_hides_its_picture_unless_seen_through() {
