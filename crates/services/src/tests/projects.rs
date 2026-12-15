@@ -473,7 +473,7 @@ fn the_start_page_comes_up_fast_with_many_projects_and_takes() {
 
 /// A directory where the prefs' temporary file goes makes every prefs write fail.
 fn break_prefs(dir: &TempDir) {
-    std::fs::create_dir_all(dir.path().join("data/prefs.yaml.tmp")).unwrap();
+    std::fs::create_dir_all(dir.path().join("data/einstellungen.yaml.tmp")).unwrap();
 }
 
 #[test]

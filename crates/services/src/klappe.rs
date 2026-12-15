@@ -17,10 +17,8 @@ use uuid::Uuid;
 
 use crate::account::Connection;
 use crate::error::ServiceError;
+use crate::memo::{self, Memo};
 use crate::session::{shown_ids, Session};
-
-/// Name of the links' document in the data folder.
-const DOC: &str = "klappe";
 
 /// What the Companion never reads of a Klappe project: images, locked script versions and
 /// the set data (synced on its own). Hidden ones (Klappe's backups) are left out too.
@@ -31,6 +29,10 @@ const SKIP: [&str; 3] = ["bilder", "drehbuch/fassungen", "unterwegs"];
 #[serde(default)]
 struct Links {
     projects: BTreeMap<Uuid, String>,
+}
+
+impl Memo for Links {
+    const DOC: &'static str = "klappe";
 }
 
 /// A project and the folder of its Klappe project, relative to the account's address
@@ -76,7 +78,7 @@ impl Session {
         if before.is_some_and(|old| old != folder) {
             self.store().drop_klappe(&project.to_string())?;
         }
-        self.store().save(DOC, &links)?;
+        memo::write(self.store(), &links)?;
         Ok(())
     }
 
@@ -170,7 +172,7 @@ impl Session {
     }
 
     fn links(&self) -> Result<Links, ServiceError> {
-        Ok(self.store().load(DOC)?.unwrap_or_default())
+        Ok(memo::read(self.store())?.unwrap_or_default())
     }
 }
 

@@ -75,7 +75,10 @@ fn an_import_of_garbage_or_a_missing_file_is_an_error() {
 
 /// The device id stored beside the sheet.
 fn device_of(dir: &TempDir) -> String {
-    std::fs::read_to_string(dir.path().join("data/device.yaml")).unwrap()
+    let text = std::fs::read_to_string(dir.path().join("data/geraet-id.yaml")).unwrap();
+    let id = text.lines().find_map(|l| l.strip_prefix("id: "));
+
+    id.unwrap().trim_matches(['"', '\'']).to_string()
 }
 
 fn stored(dir: &TempDir) -> String {
@@ -100,10 +103,8 @@ fn the_device_id_is_made_once_kept_and_not_in_the_backup() {
     let id = device_of(&dir);
     let backup = session.backup().unwrap();
 
-    assert_eq!(id.trim().trim_matches(['"', '\'']).len(), 8, "{id}");
-    assert!(!std::fs::read_to_string(backup)
-        .unwrap()
-        .contains(id.trim().trim_matches(['"', '\''])));
+    assert_eq!(id.len(), 8, "{id}");
+    assert!(!std::fs::read_to_string(backup).unwrap().contains(&id));
     drop(session);
     assert_eq!(device_of(&dir), id);
 }

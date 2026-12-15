@@ -23,6 +23,8 @@ pub enum ServiceError {
     Json(#[from] serde_json::Error),
     #[error("yaml: {0}")]
     Yaml(#[from] serde_norway::Error),
+    #[error("{doc}.yaml of schema {schema}, from a later app")]
+    NewerFile { doc: &'static str, schema: u32 },
     #[error("the file is not text")]
     NotText,
     #[error("unknown {what} {name:?}")]

@@ -28,12 +28,10 @@ use uuid::Uuid;
 use crate::clock::stamp_at;
 use crate::copy::SafetyCopy;
 use crate::error::ServiceError;
-use crate::session::{load_or_default, Session};
+use crate::memo::{self, Memo};
+use crate::session::Session;
 use crate::sync_media::Held;
 use crate::vfx::{entry_key, Deletion};
-
-/// Name of the document that holds when each deletion was seen; in no backup, copy or export.
-const DOC: &str = "papierkorb";
 
 const DAY_SECS: i64 = 24 * 60 * 60;
 /// How long a deleted entry is listed, from when this device saw the deletion.
@@ -65,13 +63,15 @@ pub(crate) struct Seen {
     entries: BTreeMap<String, Record>,
 }
 
+impl Memo for Seen {
+    const DOC: &'static str = "papierkorb";
+}
+
 impl Seen {
     /// The record of the data folder. A missing or unreadable one is empty: everything is
     /// seen now.
     pub(crate) fn load(store: &Store) -> Self {
-        let note = format!("{DOC}.yaml unreadable, everything counts as seen now");
-
-        load_or_default(store, DOC, &note)
+        memo::read_or_default(store)
     }
 
     /// Whether the deletion is past the 14 days at `now`. One without a record, or with
@@ -268,8 +268,8 @@ impl Session {
 
     /// Writes the record and takes it over; a failed write leaves the memory as it was.
     fn keep_seen(&mut self, next: Seen) {
-        if let Err(e) = self.store().save(DOC, &next) {
-            eprintln!("{DOC}.yaml not written: {e}");
+        if let Err(e) = memo::write(self.store(), &next) {
+            eprintln!("{}.yaml not written: {e}", Seen::DOC);
             return;
         }
 

@@ -20,7 +20,7 @@ use klappe_remote::{Client, Condition, Entry, EntryKind, RemoteError};
 use serde::{Deserialize, Serialize};
 
 use crate::error::ServiceError;
-use crate::session::load_or_default;
+use crate::memo::{self, Memo};
 
 /// Below `unterwegs/<module>/`: `medien/<device>/<id>.<ext>`.
 const MEDIA_FOLDER: &str = "medien";
@@ -87,24 +87,22 @@ impl MediaRemote for Client {
     }
 }
 
-/// Name of the document that holds which own media files the server is known to hold: the
-/// purge of LF-63 removes an own file only then. Never in a backup or export.
-const HELD_DOC: &str = "medienserver";
-
-/// The names of this device's media files the server holds. Only grows: the server does not
-/// forget a file.
+/// The names of this device's media files the server is known to hold: the purge of LF-63 removes
+/// an own file only then. Only grows: the server does not forget a file. Never in a backup or export.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Held {
     #[serde(default)]
     files: BTreeSet<String>,
 }
 
+impl Memo for Held {
+    const DOC: &'static str = "medienserver";
+}
+
 impl Held {
     /// The record; a missing or unreadable one holds nothing, so no file is removed.
     pub(crate) fn load(store: &Store) -> Self {
-        let note = format!("{HELD_DOC}.yaml unreadable, no own file counts as held");
-
-        load_or_default(store, HELD_DOC, &note)
+        memo::read_or_default(store)
     }
 
     pub(crate) fn has(&self, name: &str) -> bool {
@@ -120,7 +118,7 @@ impl Held {
             return Ok(());
         }
 
-        Ok(store.save(HELD_DOC, &held)?)
+        memo::write(store, &held)
     }
 }
 

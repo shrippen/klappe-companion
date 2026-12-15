@@ -25,6 +25,7 @@ mod light;
 mod light_material;
 mod light_sync;
 mod media;
+mod memo;
 mod names;
 mod pages;
 mod pdf;

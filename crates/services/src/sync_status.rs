@@ -17,12 +17,11 @@ use uuid::Uuid;
 use crate::error::ServiceError;
 use crate::i18n::fill;
 use crate::klappe::KlappeLink;
-use crate::session::{load_or_default, Session};
+use crate::memo::{self, Memo};
+use crate::session::Session;
 use crate::sync::SyncOutcome;
 use crate::sync_media::Held;
 
-/// Name of the record's document in the data folder.
-const DOC: &str = "abgleich";
 const DATE_KEY: &str = "ui.date.day_month";
 
 /// A sync that put this device's file: through which link, and the project's highest mark then.
@@ -41,6 +40,10 @@ pub struct SyncDone {
 #[serde(default)]
 struct Record {
     projects: BTreeMap<Uuid, Last>,
+}
+
+impl Memo for Record {
+    const DOC: &'static str = "abgleich";
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -124,7 +127,7 @@ impl Session {
             media: done.media_waiting,
         };
         record.projects.insert(done.link.project, last);
-        self.store().save(DOC, &record)?;
+        memo::write(self.store(), &record)?;
 
         Ok(())
     }
@@ -132,7 +135,7 @@ impl Session {
     /// The record as kept; one that cannot be read (an earlier form) counts as empty and is
     /// written anew by the next upload: the status is only a hint.
     fn sync_record(&self) -> Record {
-        load_or_default(self.store(), DOC, "sync status unreadable, starting over")
+        memo::read_or_default(self.store())
     }
 
     /// A stamp as `14:20`; with the date before it when it is not today.

@@ -12,6 +12,7 @@ mod handout;
 mod i18n;
 mod klappe;
 pub mod licht;
+mod memo;
 mod prefs;
 mod project;
 mod session;

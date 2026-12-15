@@ -18,10 +18,9 @@ use uuid::Uuid;
 
 use crate::error::ServiceError;
 use crate::i18n::fill;
-use crate::session::{load_or_default, Session};
+use crate::memo::{self, Memo};
+use crate::session::Session;
 
-/// Name of the record's document in the data folder.
-const DOC: &str = "tagesabschluss";
 pub(super) const CLOSED_KEY: &str = "ui.close.marked";
 pub(super) const UNSHARED_KEY: &str = "ui.close.unshared";
 pub(super) const CHANGED_KEY: &str = "ui.close.changed";
@@ -31,6 +30,10 @@ pub(super) const CHANGED_KEY: &str = "ui.close.changed";
 #[serde(default)]
 pub(crate) struct CloseRecord {
     days: BTreeMap<Uuid, Closed>,
+}
+
+impl Memo for CloseRecord {
+    const DOC: &'static str = "tagesabschluss";
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -126,7 +129,7 @@ impl Session {
             shared: false,
         };
         record.days.insert(day, closed);
-        self.store().save(DOC, &record)?;
+        memo::write(self.store(), &record)?;
 
         self.day_close(day)
     }
@@ -139,7 +142,7 @@ impl Session {
         let mut record = self.close_record();
         if let Some(closed) = record.days.get_mut(&day) {
             closed.shared = true;
-            self.store().save(DOC, &record)?;
+            memo::write(self.store(), &record)?;
         }
 
         self.day_close(day)
@@ -190,10 +193,6 @@ impl Session {
 
     /// The record as kept; one that cannot be read counts as empty: it is only a note.
     pub(crate) fn close_record(&self) -> CloseRecord {
-        load_or_default(
-            self.store(),
-            DOC,
-            "day close record unreadable, starting over",
-        )
+        memo::read_or_default(self.store())
     }
 }

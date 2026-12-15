@@ -1,5 +1,5 @@
 //! What the Sucher shows over its picture: the frame lines and the look LUT, its own choice apart
-//! from Licht's (owner, 15.12.2026), kept per project on this device (`prefs.yaml`). The LUTs are the
+//! from Licht's (owner, 15.12.2026), kept per project on this device (`sucher.yaml`). The LUTs are the
 //! project's, one list for both.
 
 use std::collections::BTreeMap;
@@ -10,6 +10,7 @@ use uuid::Uuid;
 use super::foot::FootFields;
 use super::lenses::FinderLenses;
 use crate::error::ServiceError;
+use crate::memo::{self, Memo};
 use crate::session::Session;
 
 const FRAME_RATIO: f64 = 2.39;
@@ -49,20 +50,55 @@ pub(crate) struct FinderPrefs {
     pub(super) lenses: FinderLenses,
 }
 
+/// How the Sucher is set, by project (owner, 15.12.2026).
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Finders {
+    projects: BTreeMap<Uuid, FinderPrefs>,
+}
+
+impl Memo for Finders {
+    const DOC: &'static str = "sucher";
+}
+
 impl Session {
     /// The open project's settings, the defaults until it has its own.
     pub(super) fn finder_prefs(&self) -> FinderPrefs {
         self.current()
-            .and_then(|id| self.prefs().finders.get(&id).cloned())
+            .and_then(|id| self.finders().projects.remove(&id))
             .unwrap_or_default()
     }
 
     pub(super) fn save_finder(&mut self, set: FinderPrefs) -> Result<(), ServiceError> {
         let project = self.current().ok_or(ServiceError::NoProject)?;
-        let mut next = self.prefs().clone();
-        next.finders.insert(project, set);
+        let mut next = self.finders();
+        next.projects.insert(project, set);
 
-        self.save_prefs(next)
+        memo::write(self.store(), &next)
+    }
+
+    fn finders(&self) -> Finders {
+        memo::read_or_default(self.store())
+    }
+
+    /// The older project keeps its own settings; without any it takes those of the one joined into
+    /// it. A failed write is logged: they are only settings.
+    pub(crate) fn join_finders(&self, root: impl Fn(Uuid) -> Uuid) {
+        let mut next = self.finders();
+        let joined: Vec<Uuid> = next.projects.keys().copied().collect();
+        let joined: Vec<Uuid> = joined.into_iter().filter(|id| root(*id) != *id).collect();
+        if joined.is_empty() {
+            return;
+        }
+
+        for id in joined {
+            if let Some(set) = next.projects.remove(&id) {
+                next.projects.entry(root(id)).or_insert(set);
+            }
+        }
+        if let Err(e) = memo::write(self.store(), &next) {
+            eprintln!("{}.yaml not written: {e}", Finders::DOC);
+        }
     }
 
     /// The open project gets the Sucher's settings of `from`, its camera format too.
@@ -72,7 +108,7 @@ impl Session {
         from: Uuid,
         luts: &BTreeMap<Uuid, Uuid>,
     ) -> Result<(), ServiceError> {
-        if let Some(mut set) = self.prefs().finders.get(&from).cloned() {
+        if let Some(mut set) = self.finders().projects.remove(&from) {
             set.look.lut = set.look.lut.and_then(|id| luts.get(&id).copied());
             self.save_finder(set)?;
         }

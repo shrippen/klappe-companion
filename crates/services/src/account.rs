@@ -16,10 +16,9 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::error::ServiceError;
+use crate::memo::{self, Memo};
 use crate::session::Session;
 
-/// Name of the accounts' document in the data folder.
-const DOC: &str = "konten";
 const HTTPS: &str = "https://";
 /// A Klappe project is a folder named `<name>.klappe` (Klappe's `FORMAT.md`).
 const PROJECT_SUFFIX: &str = ".klappe";
@@ -55,6 +54,10 @@ pub struct Account {
 #[serde(default)]
 struct Accounts {
     projects: BTreeMap<Uuid, Account>,
+}
+
+impl Memo for Accounts {
+    const DOC: &'static str = "konten";
 }
 
 /// The account of another project that this project may take over.
@@ -140,7 +143,7 @@ fn secret_key(project: Uuid, account: &Account) -> String {
 
 impl Session {
     fn accounts(&self) -> Result<Accounts, ServiceError> {
-        Ok(self.store().load(DOC)?.unwrap_or_default())
+        Ok(memo::read(self.store())?.unwrap_or_default())
     }
 
     /// The account entry of the project shown and the project that holds it (a join may put
@@ -232,7 +235,7 @@ impl Session {
             .map_or((current, Account::default()), |(id, a)| (*id, a.clone()));
 
         accounts.projects.insert(holder, change(account)?);
-        self.store().save(DOC, &accounts)?;
+        memo::write(self.store(), &accounts)?;
         Ok(())
     }
 
@@ -300,7 +303,7 @@ impl Session {
         };
 
         accounts.projects.remove(&holder);
-        self.store().save(DOC, &accounts)?;
+        memo::write(self.store(), &accounts)?;
         Ok(())
     }
 

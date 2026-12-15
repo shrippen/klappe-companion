@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 11 and older: the same rule as data_extraction_rules.xml. -->
 <full-backup-content>
-    <exclude domain="file" path="data/device.yaml" />
+    <exclude domain="file" path="data/geraet-id.yaml" />
     <exclude domain="file" path="keystore.ini" />
     <exclude domain="file" path="data/konten.yaml" />
     <exclude domain="file" path="data/klappe.yaml" />
     <exclude domain="file" path="data/klappe/" />
     <exclude domain="file" path="data/medien/" />
     <exclude domain="file" path="data/abgleich.yaml" />
-    <exclude domain="file" path="data/geraet.yaml" />
-    <exclude domain="file" path="data/geraete.yaml" />
+    <exclude domain="file" path="data/geraet-name.yaml" />
+    <exclude domain="file" path="data/andere-geraete.yaml" />
     <exclude domain="file" path="data/tagesabschluss.yaml" />
     <exclude domain="file" path="data/papierkorb.yaml" />
     <exclude domain="file" path="data/medienserver.yaml" />
+    <exclude domain="file" path="data/linse.yaml" />
 </full-backup-content>
