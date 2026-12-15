@@ -9,6 +9,7 @@
 
 mod foot;
 mod klappe;
+mod lenses;
 mod look;
 mod share;
 mod show;
@@ -19,6 +20,7 @@ use uuid::Uuid;
 use crate::error::ServiceError;
 use crate::session::Session;
 
+pub use lenses::{parse_focal, FinderLenses, LensKind};
 pub use look::FinderLook;
 pub(crate) use look::FinderPrefs;
 

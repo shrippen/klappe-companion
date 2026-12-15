@@ -168,6 +168,10 @@ qt_add_qml_module(companion
         qml/sucher/FinderSettings.qml
         qml/sucher/FootChoice.qml
         qml/sucher/FormatChoice.qml
+        qml/sucher/LensChoice.qml
+        qml/sucher/MatchTools.qml
+        qml/sucher/MissingView.qml
+        qml/sucher/lenses.js
         qml/sucher/ListPage.qml
         qml/sucher/PlacePage.qml
         qml/sucher/StillPage.qml

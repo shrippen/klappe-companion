@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::foot::FootFields;
+use super::lenses::FinderLenses;
 use crate::error::ServiceError;
 use crate::session::Session;
 
@@ -43,6 +44,7 @@ pub(crate) struct FinderPrefs {
     /// What the line under a still shows.
     pub(super) foot: FootFields,
     pub(super) look: FinderLook,
+    pub(super) lenses: FinderLenses,
 }
 
 impl Session {

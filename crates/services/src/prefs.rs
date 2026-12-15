@@ -52,6 +52,8 @@ pub struct Prefs {
     pub module: String,
     /// How the Sucher is set, per project (owner, 15.12.2026).
     pub(crate) finders: BTreeMap<Uuid, FinderPrefs>,
+    /// This phone's true focal length over the one it tells, once matched beside a film camera.
+    pub(crate) focal_scale: Option<f64>,
 }
 
 /// The languages to choose from.
