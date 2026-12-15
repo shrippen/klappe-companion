@@ -49,7 +49,7 @@ pub struct Prefs {
     /// "Kein Projekt" was chosen: the app starts without an open project.
     pub none: bool,
     /// What the Sucher's two lines show.
-    pub bands: Bands,
+    pub(crate) bands: Bands,
 }
 
 /// The languages to choose from.
