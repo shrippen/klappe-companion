@@ -12,8 +12,12 @@ impl Shell {
         self.show(Call::View, |s| Ok(s.home_view()))
     }
 
-    pub(super) fn add_project(self: Pin<&mut Self>, name: &QString) -> QString {
-        self.name(|s| Ok(s.add_project(&name.to_string())?))
+    pub(super) fn add_project(self: Pin<&mut Self>, name: &QString, from: &QString) -> QString {
+        self.name(|s| {
+            let from = (!from.is_empty()).then(|| uuid(from)).transpose()?;
+
+            Ok(s.add_project_like(&name.to_string(), from)?)
+        })
     }
 
     pub(super) fn rename_project(self: Pin<&mut Self>, id: &QString, name: &QString) -> QString {

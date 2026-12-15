@@ -212,6 +212,13 @@ impl Session {
         }
     }
 
+    /// The open project gets the settings of the views of `from`.
+    pub(crate) fn copy_light_look(&mut self, from: Uuid) -> Result<(), ServiceError> {
+        let look = self.light.book.look(Some(from));
+
+        self.set_light_look(look)
+    }
+
     /// The settings of the analysis views in the open project.
     pub fn light_look(&self) -> Look {
         self.light.book.look(self.current())

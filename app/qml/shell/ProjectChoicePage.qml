@@ -40,11 +40,9 @@ ShellPage {
         }
     }
 
-    AddDialog {
+    ProjectAdd {
         id: projectAdd
 
-        label: Texts.t("ui.project.name")
-        add: name => Shell.addProject(name)
         onDone: id => page.choose(id)
     }
 
@@ -108,7 +106,7 @@ ShellPage {
             Layout.preferredHeight: KanteStyle.unit(52)
             size: KanteButton.Size.Large
             text: "+ " + Texts.t("ui.project.add")
-            onClicked: projectAdd.ask()
+            onClicked: projectAdd.askNew()
         }
         JoinOffers {
             Layout.fillWidth: true

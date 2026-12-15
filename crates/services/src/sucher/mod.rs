@@ -86,6 +86,13 @@ impl Session {
         Ok(self.store().load(&doc)?.unwrap_or_default())
     }
 
+    /// Another project's sheet; an empty one without a document.
+    fn sucher_sheet_of(&self, project: Uuid) -> Result<Sheet, ServiceError> {
+        let doc = format!("{DOC_PREFIX}{project}");
+
+        Ok(self.store().load(&doc)?.unwrap_or_default())
+    }
+
     /// Runs `change` on the project's sheet and saves it; nothing is kept when it fails.
     fn edit_sucher<T>(
         &mut self,

@@ -61,6 +61,16 @@ impl Session {
         self.save_prefs(next)
     }
 
+    /// The open project gets the Sucher's settings of `from`, its camera format too.
+    pub(crate) fn copy_finder(&mut self, from: Uuid) -> Result<(), ServiceError> {
+        if let Some(set) = self.prefs().finders.get(&from).cloned() {
+            self.save_finder(set)?;
+        }
+        let format = self.sucher_sheet_of(from)?.project_format();
+
+        self.sucher_set_format(&format.name, format.width_mm, format.height_mm)
+    }
+
     pub fn sucher_look(&self) -> FinderLook {
         self.finder_prefs().look
     }

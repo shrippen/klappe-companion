@@ -8,7 +8,8 @@ import "../shell"
 import "../shell/data.js" as Data
 
 // What the monitor kept, opened from its camera page: the pictures and measurements, below them the
-// greenscreen being set up (distance, grey card, checks). Back goes to the camera.
+// greenscreen being set up (distance, grey card, checks). Back goes to the camera, or
+// to the start page when its thumb bar opened it (`direct`).
 ShellPage {
     id: page
 

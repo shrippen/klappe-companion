@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtTest
 import Companion.Bridge
 import Companion.Platform
@@ -26,6 +27,7 @@ TestCase {
         Platform.deleted = []
         Platform.deleteFails = false
         Shell.homeProjects = [{ id: "p1", name: "Sturmnacht", days: [], takes: 0 }]
+        Shell.homeOpen = undefined
         Shell.account = { url: "", user: "", certificates: "roots" }
         Shell.accountOffers = []
         Shell.adopted = []
@@ -174,6 +176,28 @@ TestCase {
         compare(button(page, "ui.lens.list"), null)
         compare(button(page, "ui.filter.list"), null)
         verify(button(page, "ui.account").visible, "the open project's sync")
+    }
+
+    // Owner, 15.12.2026: a new project may take the settings of another, as a copy.
+    function test_a_new_project_can_take_settings() {
+        start()
+        Shell.added = []
+        win.showPage("shell/ProjectChoicePage", {})
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        const page = win.pageStack.currentItem
+        button(page, "+ ui.project.add").clicked()
+        const overlay = win.Overlay.overlay
+        tryVerify(() => findChild(overlay, "projectCopyFrom") !== null, 2000)
+        const from = findChild(overlay, "projectCopyFrom")
+        compare(from.currentIndex, 0, "the standard, until one is chosen")
+        compare(from.model.length, 1 + Shell.homeProjects.length)
+        verify(from.height >= 48, "touch target")
+
+        from.activated(1)
+        compare(from.currentIndex, 1)
+        findChild(overlay, "nameField").text = "Teil 2"
+        findChild(overlay, "nameField").accepted()
+        compare(Shell.added, [{ name: "Teil 2", from: Shell.homeProjects[0].id }])
     }
 
     // Owner, 15.12.2026: the page says what each setting holds for.

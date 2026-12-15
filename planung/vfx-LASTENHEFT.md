@@ -60,7 +60,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   und „Sprachnotiz“ beginnen gleich die Kamera oder die Sprachnotiz am neuesten Take (ohne Take öffnet sich
   das Blatt „Neue Einstellung“; ohne Mikrofon fehlt „Sprachnotiz“); in der Projektwahl die Projekte (zuletzt benutzt zuerst) und „Neues Projekt“; das offene Projekt antippen
   zeigt seine Drehtage (neuester zuerst) und „Neuer Drehtag“. Ein neues Projekt bekommt die
-  Standardvorlage. Projekt umbenennen und löschen (LF-63). Später: aus einem Klappe-Projekt anlegen.
+  Standardvorlage oder als Kopie die Einstellungen eines anderen (Eigentümer 15.12.2026: Feldvorlage,
+  Objektive, Filter, Ansichten von Licht, Sucher mit Kameraformat; keine Drehtage, Takes, Bilder, kein Konto). Projekt umbenennen und löschen (LF-63). Später: aus einem Klappe-Projekt anlegen.
   Projekte und Drehtage haben zufällige IDs (6.3); Umbenennen ändert nur den Namen. Einen Namen, den
   im selben Projekt schon ein Drehtag trägt (oder auf dem Gerät schon ein Projekt), nimmt „Neu“ nicht
   an und bietet den vorhandenen an; Namen werden dabei ohne Leerzeichen am Rand und ohne Unterschied

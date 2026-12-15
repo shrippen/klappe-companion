@@ -296,6 +296,46 @@ fn the_settings_belong_to_the_open_project() {
     assert_eq!(set(&session), (1.85, 1.85, 1));
 }
 
+// Owner, 15.12.2026: a new project may take the settings of another, as a copy.
+#[test]
+fn a_new_project_takes_the_settings_of_another_as_a_copy() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let first = session.current().unwrap();
+    let lenses = session.sheet().live_lenses().len();
+    session
+        .make_lens("Zeiss 50", &serde_json::json!({}))
+        .unwrap();
+    session.add_field("take", "Nebel", "text").unwrap();
+    let fields = session.sheet().template.fields.len();
+    session.sucher_set_look(r#"{"frame_ratio":1.85}"#).unwrap();
+    session.sucher_set_format("Mini LF", 36.7, 25.54).unwrap();
+    let mut light = session.light_look();
+    light.frame_ratio = 1.33;
+    session.set_light_look(light).unwrap();
+
+    session.add_project_like("Teil 2", Some(first)).unwrap();
+    assert_ne!(session.current(), Some(first));
+    assert_eq!(session.sheet().live_lenses().len(), lenses + 1);
+    assert_eq!(session.sheet().template.fields.len(), fields);
+    assert!(session.sheet().takes.is_empty() && session.sheet().days.is_empty());
+    assert_eq!(session.sucher_look().frame_ratio, 1.85);
+    assert_eq!(session.sucher_format().unwrap().name, "Mini LF");
+    assert_eq!(session.light_look().frame_ratio, 1.33);
+
+    // A copy: what changes here stays here.
+    session.add_field("take", "Regen", "text").unwrap();
+    session.sucher_set_look(r#"{"frame_ratio":2.0}"#).unwrap();
+    session.open_project(first).unwrap();
+    assert_eq!(session.sheet().template.fields.len(), fields);
+    assert_eq!(session.sucher_look().frame_ratio, 1.85);
+
+    session.add_project("Teil 3").unwrap();
+    assert_eq!(session.sucher_look().frame_ratio, 2.39, "without a choice");
+    let nobody = session.add_project_like("Teil 4", Some(Uuid::new_v4()));
+    assert!(nobody.is_err());
+}
+
 #[test]
 fn a_joined_project_leaves_its_settings_to_one_without() {
     let dir = TempDir::new().unwrap();

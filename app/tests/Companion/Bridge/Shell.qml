@@ -34,6 +34,12 @@ QtObject {
         const open = shell.homeOpen !== undefined ? shell.homeOpen : (shell.homeProjects[0]?.id ?? null)
         return JSON.stringify({ open: open, resume: shell.homeResume, projects: shell.homeProjects, unreadable: [] })
     }
+    // The projects added: `{name, from}`.
+    property var added: []
+    function addProject(name, from) {
+        shell.added = shell.added.concat([{ name: name, from: from }])
+        return JSON.stringify({ id: "new", existing: false })
+    }
     // "Kein Projekt" was chosen.
     property int closed: 0
     function closeProject() {

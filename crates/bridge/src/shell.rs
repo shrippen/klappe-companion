@@ -234,8 +234,9 @@ pub(crate) mod qobject {
         fn home_view(self: Pin<&mut Shell>) -> QString;
         /// `{"id", "existing"}`: `existing` when the name is taken, nothing was made.
         #[qinvokable]
+        /// `from`: the project whose settings it takes as a copy, empty for none.
         #[cxx_name = "addProject"]
-        fn add_project(self: Pin<&mut Shell>, name: &QString) -> QString;
+        fn add_project(self: Pin<&mut Shell>, name: &QString, from: &QString) -> QString;
         /// `{id, existing}` as `addProject`: nothing renamed when `existing`.
         #[qinvokable]
         #[cxx_name = "renameProject"]
