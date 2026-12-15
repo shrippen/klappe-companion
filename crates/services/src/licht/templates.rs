@@ -14,6 +14,7 @@ const NAME_KEY: &str = "ui.light.said.own_template";
 const COLOR_KEY: &str = "ui.light.said.color";
 
 /// The keys of the texts made here.
+#[cfg(test)]
 pub(super) fn named_keys() -> impl Iterator<Item = String> {
     let colors = Exposure::ALL.into_iter().map(color_key);
 

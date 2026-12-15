@@ -22,6 +22,7 @@ mod focus;
 mod joins;
 mod klappe;
 mod light;
+mod light_material;
 mod light_sync;
 mod media;
 mod names;

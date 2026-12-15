@@ -5,7 +5,7 @@ use klappe_datenblatt::{device_file, device_yaml};
 use klappe_remote::Fetched;
 
 use super::klappe::example;
-use super::light::load_lut;
+use super::light_material::load_lut;
 use super::sync::{fetch, job, with_account};
 use super::sync_media::Memory;
 use super::*;
