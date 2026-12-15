@@ -17,7 +17,7 @@ pub enum View {
     Wave,
 }
 
-/// How the analysis views are set. A view or field that is not known fails to read.
+/// How the analysis views are set. A view that is not known fails to read.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Look {
@@ -93,6 +93,16 @@ mod tests {
         assert_eq!(book.look, Look::default());
         let part: Look = serde_norway::from_str("focus: wave\n").unwrap();
         assert_eq!((part.focus, part.legend), (Some(View::Wave), true));
+    }
+
+    // Review #177: a look an earlier build wrote (`focus: ""`) set the whole book aside, with its
+    // measurements; only the look goes back to its defaults.
+    #[test]
+    fn a_book_with_an_unreadable_look_keeps_the_rest() {
+        let text = "schema: 1\nsetup:\n  distance_cm: 300\nlook:\n  focus: \"\"\n  legend: false\n";
+        let book: crate::Book = serde_norway::from_str(text).unwrap();
+        assert_eq!(book.setup.distance_cm, Some(300));
+        assert_eq!(book.look, Look::default());
     }
 
     #[test]

@@ -102,8 +102,9 @@ pub struct Book {
     /// The oldest first.
     #[serde(default)]
     pub measurements: Vec<Measurement>,
-    /// The settings of the analysis views.
-    #[serde(default)]
+    /// The settings of the analysis views; ones that cannot be read are the defaults, so the
+    /// measurements are never set aside for them.
+    #[serde(default, deserialize_with = "look_or_default")]
     pub look: Look,
 }
 
@@ -116,6 +117,21 @@ impl Default for Book {
             look: Look::default(),
         }
     }
+}
+
+/// A look as written, or the defaults for one this app cannot read.
+fn look_or_default<'de, D: serde::Deserializer<'de>>(reader: D) -> Result<Look, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Written {
+        Known(Look),
+        Other(serde::de::IgnoredAny),
+    }
+
+    Ok(match Written::deserialize(reader)? {
+        Written::Known(look) => look,
+        Written::Other(_) => Look::default(),
+    })
 }
 
 /// Cells as the measuring page shows them, so a kept wall is coloured the same.
