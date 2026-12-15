@@ -334,8 +334,14 @@ ShellPage {
         }
     }
 
-    // One of the areas of the upright phone: its views side by side, swiped one at a time, their
-    // switches and the dots over them.
+    // One of the areas of the upright phone: its views side by side, swiped one at a time, and
+    // below them a bar with their switches and the dots (on the views they hid the waveform's axes).
+    //
+    //   ┌──────────────────┐
+    //   │  view ◂ ▸        │
+    //   ├──────────────────┤
+    //   │ [switch][⋯]  ■ ▪ │
+    //   └──────────────────┘
     component Swiped: Item {
         id: area
 
@@ -348,7 +354,11 @@ ShellPage {
             id: strip
 
             objectName: area.image ? "topStrip" : "bottomStrip"
-            anchors.fill: parent
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            // Never below zero: a ListView of negative height makes every view at once.
+            height: Math.max(0, area.height - bar.height)
             orientation: ListView.Horizontal
             snapMode: ListView.SnapOneItem
             highlightRangeMode: ListView.StrictlyEnforceRange
@@ -369,10 +379,19 @@ ShellPage {
                 viewId: modelData.id
             }
         }
-        ViewTools {
+        Item {
+            id: bar
+
             anchors.left: parent.left
+            anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.margins: KanteStyle.unit(8)
+            height: KanteStyle.unit(48) + KanteStyle.unit(8)
+        }
+        ViewTools {
+            anchors.left: bar.left
+            anchors.verticalCenter: bar.verticalCenter
+            anchors.leftMargin: KanteStyle.unit(8)
+            rows: 1
             viewId: area.views[area.current].id
             look: page.look
             onSwitched: (key, value) => page.change(key, value)
@@ -380,8 +399,8 @@ ShellPage {
         }
         // Only where there is something to swipe to.
         Loader {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
+            anchors.right: bar.right
+            anchors.verticalCenter: bar.verticalCenter
             active: area.views.length > 1
 
             sourceComponent: KantePageDots {
@@ -423,7 +442,7 @@ ShellPage {
                 objectName: "bottomArea"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.preferredHeight: 1
+                Layout.preferredHeight: 2
                 image: false
             }
             MeasurePanel {

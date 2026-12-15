@@ -166,6 +166,25 @@ TestCase {
         compare(visibleNamed("frameGuide")[0].ratio, 2.39)
     }
 
+    // Upright, the switches and dots lie under the views, not on them (Pixel 4, 15.12.2026: they
+    // covered the waveform's axes), and the waveform has room to be read.
+    function test_upright_tools_leave_the_views_free() {
+        Light.lookValue = Object.assign(Light.lookValue, { top_view: "picture" })
+        measuring()
+        waitForRendering(win.contentItem)
+        const over = (a, b) => {
+            const p = a.mapToItem(null, 0, 0)
+            const q = b.mapToItem(null, 0, 0)
+            return p.x < q.x + b.width && q.x < p.x + a.width && p.y < q.y + b.height && q.y < p.y + a.height
+        }
+        for (const [strip, tools] of [["topStrip", ["frameSwitch", "topDots"]], ["bottomStrip", ["throughSwitch", "bottomDots"]]]) {
+            for (const name of tools) {
+                verify(!over(find(strip), visibleNamed(name)[0]), name + " lies on " + strip)
+            }
+        }
+        verify(find("bottomStrip").height >= find("topStrip").height / 2, "the waveform has half the picture's height")
+    }
+
     // On its side: all views; a tap opens one as large as the screen, "Alle" goes back.
     function test_lying_opens_one_view_and_all_again() {
         win.width = 800
