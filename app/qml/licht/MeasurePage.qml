@@ -18,20 +18,20 @@ import "../shell/views.js" as Views
 // it. The window turns with the phone here.
 // The module's first page; "BILDER" opens the list of what was kept. Kept by PageCache: each opening
 // starts anew (`start`).
-ShellPage {
+CameraPage {
     id: page
 
     objectName: "measurePage"
 
-    // The whole window, also where pages stand side by side (`Main.qml`).
-    readonly property bool alone: true
+    stage: frame
+    keeper: Light
+    look: Data.parse(Light.look()) ?? ({})
     // What the thumb bar of the start page asked for: "monitor", "greenscreen", "" for the last one.
     property string wish: ""
     // The issue form for a colour chart (`.github/ISSUE_TEMPLATE/farbtafel.yml`).
     // How a link opens: the browser (a test puts its own).
     property var openLink: url => Qt.openUrlExternally(url)
     readonly property string chartForm: "https://github.com/shrippen/klappe-companion/issues/new?template=farbtafel.yml"
-    readonly property int keptMs: 2000
     // So often a failed check of the camera is repeated before it is told.
     readonly property int triesMax: 2
     // The grey card is being measured: a frame to fill, no colours.
@@ -44,23 +44,11 @@ ShellPage {
     property int tries: 0
     // The camera is this page's: from `start` to `letGo`, never while it waits in PageCache.
     property bool holding: false
-    // What a command answered, for a moment or until the next.
-    property string answer: ""
-    property bool answerBad: false
-    // How the views look (`Light.look`): kept on the phone.
-    property var look: Data.parse(Light.look()) ?? ({})
     // The bands of the chosen maker's scale (`Light.bands`), [] for the wall's own.
     property var bands: Data.parse(Light.bands()) ?? []
     // The picture view's colour chain (`Light.chain`), null while no LUT is shown.
     property var chain: Data.parse(Light.chain()) ?? null
     readonly property bool greenscreen: page.look.greenscreen ?? false
-    // A picture is being made; no second one meanwhile.
-    property bool busy: false
-    // The exposure by hand, in thirds of a stop from what the camera found, and whether the wheel
-    // sets it now. Not for a greenscreen: there the measuring needs the exposure it found.
-    property int thirds: 0
-    property bool exposing: false
-    readonly property var thirdsOffered: Exposure.thirds(Exposure.MOST / 3)
     // The view shown: the one used last.
     readonly property string viewId: Views.named(page.look.view) ? page.look.view : Views.ALL[0].id
     readonly property var traces: {
@@ -101,20 +89,13 @@ ShellPage {
 
     folder: "licht/"
     title: Texts.t("ui.light.measure")
-    header: null
-    padding: 0
 
+    // Not for a greenscreen: there the measuring needs the exposure the camera found.
+    onExposed: FixedCamera.setExposure(page.greenscreen ? 0 : page.thirds / 3)
+    onLookTaken: page.readLook()
     onTracesChanged: page.trace()
     onOpenedChanged: page.opened ? page.start() : page.letGo()
     Component.onDestruction: page.letGo()
-
-    // The system's back waits for a picture being made, as the button does.
-    onBackRequested: event => {
-        if (page.busy) {
-            event.accepted = true
-            frame.whenWritten(page.close)
-        }
-    }
 
     // The camera starts with the tap that opens the page; its permission is asked then.
     function start() {
@@ -161,20 +142,6 @@ ShellPage {
         page.chain = Data.parse(Light.chain()) ?? null
     }
 
-    // One setting of the views changed: saved at once, shown if the session took it.
-    function change(key, value) {
-        const next = Object.assign({}, page.look)
-        next[key] = value
-        if (Light.setLook(JSON.stringify(next))) {
-            page.readLook()
-        }
-    }
-
-    function expose(key, value) {
-        page[key] = value
-        FixedCamera.setExposure(page.greenscreen ? 0 : page.thirds / 3)
-    }
-
     function turnGreen(on) {
         page.exposing = false
         page.carding = false
@@ -190,16 +157,6 @@ ShellPage {
     function measure() {
         if (!page.busy && page.greenscreen && !page.carding && page.frame !== "") {
             page.view = Data.parse(Light.measure(page.frame))
-        }
-    }
-
-    function tell(text, bad) {
-        page.answer = text
-        page.answerBad = bad
-        // A failure stays, also when the word before was to go.
-        fade.stop()
-        if (!bad) {
-            fade.start()
         }
     }
 
@@ -280,12 +237,6 @@ ShellPage {
         FixedCamera.relock()
     }
 
-    Timer {
-        id: fade
-
-        interval: page.keptMs
-        onTriggered: page.answer = ""
-    }
     Connections {
         target: FixedCamera
         enabled: page.opened
@@ -350,10 +301,10 @@ ShellPage {
 
             objectName: "cameraFrame"
             anchors.fill: parent
-            names: page.exposing ? page.thirdsOffered.map(Exposure.text) : Views.ALL.map(v => Texts.t(v.short))
-            spoken: page.exposing ? page.thirdsOffered.map(t => Data.fill(Texts.t("ui.camera.exposure_stops"), [Exposure.text(t)]))
+            names: page.exposing ? page.exposureNames : Views.ALL.map(v => Texts.t(v.short))
+            spoken: page.exposing ? page.exposureSpoken
                 : Views.ALL.map(v => Texts.t(v.key))
-            currentIndex: page.exposing ? page.thirdsOffered.indexOf(page.thirds) : Views.ALL.findIndex(v => v.id === page.viewId)
+            currentIndex: page.exposing ? page.exposureIndex : Views.ALL.findIndex(v => v.id === page.viewId)
             filled: page.look.fill ?? false
             shutterText: page.carding ? Texts.t("ui.light.card_take") : Texts.t("ui.light.keep")
             busy: page.busy
@@ -375,7 +326,7 @@ ShellPage {
                 // The grey card is the greenscreen's, whatever the view; the exposure the monitor's.
                 ahead: !page.greenscreen ? Exposure.switches({ thirds: page.thirds, exposing: page.exposing, held: null }, key => Texts.t(key)) : [{ name: "cardButton", key: "card", text: "ui.light.short.card",
                     spoken: page.carding ? "ui.cancel" : "ui.light.card", on: page.carding, next: !page.carding }]
-                onSwitched: (key, value) => key === "card" ? page.card() : ["exposing", "thirds"].includes(key) ? page.expose(key, value) : page.change(key, value)
+                onSwitched: (key, value) => key === "card" ? page.card() : page.switched(key, value)
             }
             // The slot takes the line's room at rest, not its height: opened, it lies over the rest.
             status: Item {
@@ -465,7 +416,6 @@ ShellPage {
         onChart: page.sendChart()
         onLutChanged: page.readLook()
         onModeAsked: green => page.turnGreen(green)
-        // In place of the camera, which stops meanwhile; back opens it again.
-        onAllAsked: frame.whenWritten(() => page.swap("shell/SettingsPage", { section: "light", returnTo: { name: "licht/MeasurePage", props: {} } }))
+        onAllAsked: page.openSettings("light", "licht/MeasurePage", {})
     }
 }
