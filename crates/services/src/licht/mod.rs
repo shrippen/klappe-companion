@@ -7,6 +7,7 @@
 //!       picture in the outbox          ──► light_keep  ──► measurement, saved
 //! ```
 
+mod lut;
 mod show;
 
 use companion_licht as licht;
@@ -17,6 +18,7 @@ use uuid::Uuid;
 use crate::error::ServiceError;
 use crate::session::Session;
 
+pub use lut::{ChainView, LutView};
 #[cfg(test)]
 pub(crate) use show::named_keys;
 pub use show::{CheckView, LightHome, LightItem, LightView, MeasurementView, ResponseView, Tier};
@@ -74,7 +76,7 @@ impl Light {
 
 impl Session {
     /// Runs `change` on a copy of the book and keeps it only once it is saved.
-    fn edit_light<T>(
+    pub(super) fn edit_light<T>(
         &mut self,
         change: impl FnOnce(&mut Book) -> Result<T, licht::LightError>,
     ) -> Result<T, ServiceError> {
@@ -181,6 +183,11 @@ impl Session {
         self.light.book.look.clone()
     }
 
+    /// The bands of the chosen false colour template, darkest first; none for the wall's own.
+    pub fn light_bands(&self) -> &'static [licht::Band] {
+        licht::bands(self.light.book.look.false_template)
+    }
+
     /// The ratio of a width and a height as typed; none if they make no ratio.
     pub fn light_ratio(&self, width: &str, height: &str) -> Option<f64> {
         licht::ratio_of(width, height)
@@ -188,11 +195,7 @@ impl Session {
 
     /// Keeps the settings of the analysis views; a wrong one leaves the stored ones.
     pub fn set_light_look(&mut self, look: Look) -> Result<(), ServiceError> {
-        self.edit_light(|book| {
-            look.check()?;
-            book.look = look;
-            Ok(())
-        })
+        self.edit_light(|book| book.set_look(look))
     }
 
     pub fn rename_light(&mut self, id: Uuid, name: &str) -> Result<(), ServiceError> {

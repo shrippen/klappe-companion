@@ -11,13 +11,17 @@
 //! the camera's exposure), so a card and a wall measured at two exposures compare.
 
 mod book;
+mod chain;
 mod frame;
 mod look;
+mod templates;
 mod wall;
 
-pub use book::{too_near, Book, Card, LightError, Measurement, Setup, CHECKS, SCHEMA};
+pub use book::{too_near, Book, Card, LightError, LutEntry, Measurement, Setup, CHECKS, SCHEMA};
+pub use chain::{matrix_for, Lut, LutError, LutInput, Matrix};
 pub use frame::{Frame, Screen};
-pub use look::{ratio_of, Look, View};
+pub use look::{ratio_of, Look, Mono, View, WaveMode};
+pub use templates::{bands, Band, Exposure, Template};
 pub use wall::{
     card, is_clipped, is_even, key_state, response, wall, CardFault, Column, KeyState, Response,
     Spot, Wall, KEY_FROM, KEY_TO, TOLERANCE,

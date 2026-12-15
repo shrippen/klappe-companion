@@ -1,0 +1,40 @@
+name: Farbtafel einsenden / Send a colour chart
+description: Ein Foto einer Farbtafel aus dem Licht-Messer, damit die App die Farben dieses Handys genauer kennt. / A photo of a colour chart from the light meter, so the app learns this phone's colours.
+title: "Farbtafel: "
+labels: ["farbtafel"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Das Foto kommt aus der App (Licht, Bildansicht, ⋯, „Farbtafel einsenden“): ohne Ort, mit fester Belichtung. Bitte unten anhängen.
+        The photo comes from the app (Light, picture view, ⋯, "Send a colour chart"): no location, exposure held. Please attach it below.
+  - type: input
+    id: model
+    attributes:
+      label: Handy / Phone
+      description: Hersteller und Modell / Maker and model
+    validations:
+      required: true
+  - type: dropdown
+    id: chart
+    attributes:
+      label: Farbtafel / Chart
+      options:
+        - X-Rite ColorChecker Classic (24)
+        - Calibrite ColorChecker Passport
+        - Datacolor SpyderCheckr
+        - Andere / Other
+    validations:
+      required: true
+  - type: input
+    id: light
+    attributes:
+      label: Licht / Light
+      description: z. B. Tageslicht, LED 5600 K / e.g. daylight, LED 5600 K
+  - type: textarea
+    id: photo
+    attributes:
+      label: Foto / Photo
+      description: Das Foto der Farbtafel hier hineinziehen. / Drop the chart photo here.
+    validations:
+      required: true

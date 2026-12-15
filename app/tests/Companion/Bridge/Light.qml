@@ -46,6 +46,26 @@ QtObject {
     function look() { return JSON.stringify(light.lookValue) }
     function setLook(json) { light.lookValue = JSON.parse(json); ++light.looks; return true }
     // What `frameRatio` answers, whatever was typed; the tests set it.
+    // The LUTs (`luts`), the chain (`chain`, null for none) and the files loaded (`addLut`).
+    property var lutsValue: []
+    property var chainValue: null
+    function luts() { return JSON.stringify(light.lutsValue) }
+    function chain() { return JSON.stringify(light.chainValue) }
+    function addLut(file, name) {
+        light.calls = light.calls.concat(["addLut:" + file + ":" + name])
+        return "lut-1"
+    }
+    function setLutInput(id, input) {
+        light.calls = light.calls.concat(["setLutInput:" + id + ":" + input])
+        return true
+    }
+    function removeLut(id) {
+        light.calls = light.calls.concat(["removeLut:" + id])
+        return true
+    }
+    // What `bands` answers: a maker's scale or [] for the wall's own.
+    property var bandsValue: []
+    function bands() { return JSON.stringify(light.bandsValue) }
     property real ratioAnswer: 16 / 9
     function frameRatio(w, h) { return light.ratioAnswer }
     function homeView() { return light.homeJson }

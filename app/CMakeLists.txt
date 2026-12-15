@@ -47,9 +47,10 @@ qt_add_qml_module(companion_platform
     SOURCES platform/platform.h platform/platform.cpp platform/capture.h platform/capture.cpp platform/camera_turn.h
         platform/camera_hold.h
         platform/fixed_camera.h platform/fixed_camera.cpp platform/camera_device.h platform/camera_device.cpp
-        platform/meter_flow.h platform/meter_flow.cpp platform/paths.h platform/permission.h)
+        platform/meter_flow.h platform/meter_flow.cpp platform/traces.h platform/traces.cpp
+        platform/trace_provider.h platform/trace_provider.cpp platform/trace_worker.h platform/paths.h platform/permission.h)
 target_include_directories(companion_platform PRIVATE platform)   # the generated registration includes <platform.h>
-target_link_libraries(companion_platform PRIVATE Qt6::Core Qt6::Qml Qt6Keychain::Qt6Keychain Qt6::Network Qt6::Multimedia)
+target_link_libraries(companion_platform PRIVATE Qt6::Core Qt6::Qml Qt6Keychain::Qt6Keychain Qt6::Network Qt6::Multimedia Qt6::Gui Qt6::Quick)
 if(ANDROID)
     # The system's camera, held at a fixed exposure (camera_device.cpp).
     target_link_libraries(companion_platform PRIVATE camera2ndk mediandk)
@@ -66,6 +67,11 @@ else()
     add_executable(camera_hold_test tests/camera_hold_test.cpp)
     target_include_directories(camera_hold_test PRIVATE platform)
     add_custom_command(TARGET camera_hold_test POST_BUILD COMMAND camera_hold_test)
+    # And the waveform and vectorscope of a picture.
+    add_executable(traces_test tests/traces_test.cpp platform/traces.cpp)
+    target_include_directories(traces_test PRIVATE platform)
+    target_link_libraries(traces_test PRIVATE Qt6::Gui)
+    add_custom_command(TARGET traces_test POST_BUILD COMMAND traces_test)
 endif()
 
 qt_add_executable(companion main.cpp)
@@ -107,7 +113,9 @@ qt_add_qml_module(companion
         qml/shell/Timing.qml
         qml/shell/TrashPage.qml
         qml/licht/AnalysisView.qml
+        qml/licht/ChoiceMenu.qml
         qml/licht/FrameMenu.qml
+        qml/licht/LutSection.qml
         qml/licht/HomePage.qml
         qml/licht/MeasurementPage.qml
         qml/licht/MeasurePage.qml

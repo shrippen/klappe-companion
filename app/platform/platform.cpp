@@ -10,6 +10,7 @@
 #include <QSaveFile>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QSysInfo>
 #include <qt6keychain/keychain.h>
 
 #ifdef Q_OS_ANDROID
@@ -336,6 +337,18 @@ void Platform::setTurning(Platform::Turning turning)
     });
 #else
     Q_UNUSED(turning)
+#endif
+}
+
+QString Platform::deviceModel() const
+{
+#ifdef Q_OS_ANDROID
+    const auto field = [](const char *name) {
+        return QJniObject::getStaticObjectField<jstring>("android/os/Build", name).toString();
+    };
+    return field("MANUFACTURER") + QLatin1Char(' ') + field("MODEL");
+#else
+    return QSysInfo::prettyProductName();
 #endif
 }
 

@@ -124,3 +124,39 @@ fn a_kept_wall_keeps_the_numbers_it_showed() {
     assert_eq!(kept.even, 0.8958);
     assert_eq!(kept.key, Some(wall.level - (wall.level + 1.054)));
 }
+
+fn lut(name: &str) -> LutEntry {
+    LutEntry {
+        id: Uuid::new_v4(),
+        name: name.into(),
+        input: LutInput::LogC3,
+        size: 33,
+    }
+}
+
+#[test]
+fn a_loaded_lut_is_shown_and_its_removal_takes_it_off() {
+    let mut book = Book::default();
+    let show = lut("Show");
+    book.add_lut(show.clone());
+    assert_eq!((book.look.lut, book.look.lut_on), (Some(show.id), true));
+
+    book.set_lut_input(show.id, LutInput::AcesCct).unwrap();
+    assert_eq!(book.luts[0].input, LutInput::AcesCct);
+
+    assert_eq!(book.remove_lut(show.id).unwrap().name, "Show");
+    assert_eq!(book.look.lut, None);
+    assert_eq!(book.remove_lut(show.id), Err(LightError::NoLut(show.id)));
+}
+
+#[test]
+fn a_look_names_only_a_loaded_lut() {
+    let mut book = Book::default();
+    let other = Uuid::new_v4();
+    let look = Look {
+        lut: Some(other),
+        ..Look::default()
+    };
+    assert_eq!(book.set_look(look), Err(LightError::NoLut(other)));
+    assert_eq!(book.look.lut, None);
+}

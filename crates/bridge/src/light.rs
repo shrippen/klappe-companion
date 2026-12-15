@@ -87,6 +87,30 @@ pub(crate) mod qobject {
         #[qinvokable]
         fn remove(self: Pin<&mut Light>, id: &QString) -> bool;
 
+        /// Loads a `.cube` file the platform copied into the outbox (`Platform.copyIn`); `name` is
+        /// the file's name, for a LUT without a title. Its id, empty with `failed`.
+        #[qinvokable]
+        #[cxx_name = "addLut"]
+        fn add_lut(self: Pin<&mut Light>, file: &QString, name: &QString) -> QString;
+        /// The loaded LUTs as JSON, `[{id, name, input}]`; input "logc3", "acescct" or "rec709".
+        #[qinvokable]
+        fn luts(self: Pin<&mut Light>) -> QString;
+        /// Says which space a LUT expects ("logc3", "acescct", "rec709").
+        #[qinvokable]
+        #[cxx_name = "setLutInput"]
+        fn set_lut_input(self: Pin<&mut Light>, id: &QString, input: &QString) -> bool;
+        /// Removes a LUT and its files for good.
+        #[qinvokable]
+        #[cxx_name = "removeLut"]
+        fn remove_lut(self: Pin<&mut Light>, id: &QString) -> bool;
+        /// The picture view's colour chain as JSON, `{strip, size, matrix, encode}`, or `null`
+        /// while no LUT is shown.
+        #[qinvokable]
+        fn chain(self: Pin<&mut Light>) -> QString;
+        /// The bands of the chosen false colour template as JSON, `[{from, to, color}]`: levels
+        /// 0 to 1 of the picture's luma, colours as Kante names them; `[]` for the wall's own.
+        #[qinvokable]
+        fn bands(self: Pin<&mut Light>) -> QString;
         /// The settings of the analysis views as JSON; empty on failure.
         #[qinvokable]
         #[cxx_name = "look"]

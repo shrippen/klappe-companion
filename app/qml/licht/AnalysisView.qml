@@ -2,13 +2,14 @@ import QtQuick
 import Kante
 import Companion.Bridge
 import "stops.js" as Stops
+import "views.js" as Views
 
-// One analysis view of the meter: the picture with its frame lines, the wall in false colour, or
-// the waveform over the picture. How it looks (frame, legend, opacity) is the person's choice, kept
-// on the phone (`Light.look`).
+// One analysis view of the meter: the picture with its frame lines, false colour (the wall in
+// stops, or a camera maker's scale per pixel), S/W, the waveform or the vectorscope. How it looks
+// is the person's choice, kept on the phone (`Light.look`).
 //
 //   ┌──────────────────────────┐   The sensor's picture lies as the sensor does; turned as a whole
-//   │ name     ┌──────────┐    │   with what lies on it (the false colour's grid, the card), so the
+//   │ name     ┌──────────┐    │   with what lies on it (false colour, S/W, the card), so the
 //   │          │ picture  │ ▒  │   person sees it upright. Frame lines and legend are put on after
 //   │          └──────────┘ ▒  │   the turn: they belong to the person's view, not the sensor's.
 //   └──────────────────────────┘
@@ -29,12 +30,25 @@ Rectangle {
     property string name: ""
     // Room on the left for switches that float there.
     property real inset: 0
+    // The bands of the chosen maker's scale (`Light.bands`), [] for the wall's own.
+    property var bands: []
+    // The colour chain of the picture view (`Light.chain`): to the LUT's space, then the LUT.
+    property var chain: null
+    // Counts the traces the camera drew (`FixedCamera.traceNumber`): a new number, a new picture.
+    property int traces: 0
 
     readonly property bool turned: turn % 180 !== 0
     // The picture as the person sees it: 4:3 on its side, 3:4 upright.
     readonly property real pictureRatio: turned ? 1 / Stops.RATIO : Stops.RATIO
     readonly property bool measured: !carding && view !== null
     readonly property real frameRatio: (look.frame_on ?? true) ? (look.frame_ratio ?? 0) : 0
+    readonly property bool wall: viewId === "false_color" && bands.length === 0
+    readonly property bool wallWave: (look.wave_mode ?? "wall") === "wall"
+    readonly property bool hasPicture: viewId !== "scope" && (viewId !== "wave" || (look.wave_opacity ?? 1) < 1)
+    readonly property var legend: bands.map(b => ({
+        color: KanteStyle.exposureColor(b.color),
+        text: Texts.number(Math.round(b.from * 1000) / 10) + "–" + Texts.number(Math.round(b.to * 1000) / 10) + " %"
+    }))
 
     color: KanteStyle.stageColor
     clip: true
@@ -53,18 +67,19 @@ Rectangle {
             height: one.turned ? parent.width : parent.height
             rotation: one.turn
 
-            // Behind the waveform only when it is seen through.
             ShaderEffectSource {
+                id: live
+
                 objectName: "livePicture"
                 anchors.fill: parent
-                visible: one.video !== null && (one.viewId !== "wave" || (one.look.wave_opacity ?? 1) < 1)
+                visible: one.video !== null && one.hasPicture
                 sourceItem: one.video
                 live: true
             }
             // Each view makes only what it shows.
             Loader {
                 anchors.fill: parent
-                active: one.viewId === "false_color"
+                active: one.wall
 
                 sourceComponent: WallColor {
                     objectName: "wallColor"
@@ -72,6 +87,40 @@ Rectangle {
                     values: one.view?.stops ?? []
                     columns: one.view?.columns ?? Stops.COLUMNS
                     tolerance: one.view?.tolerance ?? 0
+                }
+            }
+            Loader {
+                anchors.fill: parent
+                active: one.viewId === "false_color" && !one.wall && one.video !== null
+
+                sourceComponent: KanteFalseColorLayer {
+                    objectName: "pixelColor"
+                    source: live
+                    bands: one.bands.map(b => ({ from: b.from, to: b.to, color: KanteStyle.exposureColor(b.color) }))
+                }
+            }
+            Loader {
+                anchors.fill: parent
+                active: one.viewId === "picture" && one.chain !== null && one.video !== null
+
+                sourceComponent: KanteLutLayer {
+                    objectName: "lutLayer"
+                    source: live
+                    decode: "srgb"
+                    matrix: one.chain.matrix
+                    encode: one.chain.encode
+                    lutSource: "file://" + one.chain.strip
+                    lutSize: one.chain.size
+                }
+            }
+            Loader {
+                anchors.fill: parent
+                active: one.viewId === "mono" && one.video !== null
+
+                sourceComponent: KanteMonoLayer {
+                    objectName: "monoLayer"
+                    source: live
+                    weights: Views.MONO_WEIGHTS[one.look.mono ?? "luma"]
                 }
             }
             // The middle third each way: what the session takes as the card.
@@ -102,11 +151,18 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: KanteStyle.unit(8)
         anchors.leftMargin: KanteStyle.unit(8) + one.inset
+        // The same on the right, where the focused view's buttons float.
+        anchors.rightMargin: KanteStyle.unit(8) + one.inset
         // Under the name of the view.
         anchors.topMargin: one.named ? KanteStyle.unit(28) : KanteStyle.unit(8)
         active: one.viewId === "wave"
 
-        sourceComponent: KanteWaveform {
+        sourceComponent: one.wallWave ? wallWave : pixelWave
+    }
+    Component {
+        id: wallWave
+
+        KanteWaveform {
             objectName: "wallWave"
             visible: one.measured
             groundOpacity: one.look.wave_opacity ?? 1
@@ -117,16 +173,55 @@ Rectangle {
             xTitle: Texts.t("ui.light.wave_x")
         }
     }
+    // Every pixel's signal, 0 to 100 %, drawn by the camera (`traces`).
+    Component {
+        id: pixelWave
+
+        KanteWaveform {
+            objectName: "pixelWave"
+            groundOpacity: one.look.wave_opacity ?? 1
+            minValue: 0
+            maxValue: 100
+            ticks: [0, 50, 100]
+            formatter: value => String(value)
+            traceSource: one.video !== null ? "image://traces/wave/" + one.traces : ""
+            panes: one.look.wave_mode === "parade" ? [Texts.t("ui.light.mono.red"), Texts.t("ui.light.mono.green"), Texts.t("ui.light.mono.blue")] : []
+            yTitle: Texts.t("ui.light.wave_signal")
+            xTitle: Texts.t("ui.light.wave_x")
+        }
+    }
+    Loader {
+        anchors.fill: parent
+        anchors.margins: KanteStyle.unit(8)
+        anchors.leftMargin: KanteStyle.unit(8) + one.inset
+        // The same on the right, where the focused view's buttons float.
+        anchors.rightMargin: KanteStyle.unit(8) + one.inset
+        anchors.topMargin: one.named ? KanteStyle.unit(28) : KanteStyle.unit(8)
+        active: one.viewId === "scope"
+
+        sourceComponent: KanteVectorscope {
+            objectName: "vectorscope"
+            traceSource: one.video !== null ? "image://traces/scope/" + one.traces : ""
+            gain: (one.look.scope_gain ?? false) ? 2 : 1
+            skinLine: one.look.scope_skin ?? true
+            barsShown: one.look.scope_targets ?? true
+            // The view's name stands in the corner already.
+            title: one.named ? "" : Texts.t("ui.light.view.scope")
+            accessibleName: Texts.t("ui.light.view.scope")
+        }
+    }
     Loader {
         anchors.right: parent.right
         anchors.rightMargin: KanteStyle.unit(8)
         anchors.verticalCenter: parent.verticalCenter
-        active: one.viewId === "false_color" && (one.look.legend ?? true)
+        // Not in a tile of the grid: there it would cover the picture.
+        active: one.viewId === "false_color" && (one.look.legend ?? true) && !one.named
 
         sourceComponent: KanteFalseColorScale {
             objectName: "legend"
             labels: Stops.SCALE
-            title: Texts.t("ui.light.stops")
+            entries: one.legend
+            title: one.wall ? Texts.t("ui.light.stops") : Texts.t("ui.light.signal")
         }
     }
     Text {

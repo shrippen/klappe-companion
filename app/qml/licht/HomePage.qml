@@ -26,6 +26,7 @@ ShellPage {
 
     function read() {
         page.view = Data.parse(Light.homeView()) ?? page.view
+        luts.read()
     }
 
     // The camera starts with the tap, its permission is asked there.
@@ -207,6 +208,11 @@ ShellPage {
             }
         }
 
+        LutSection {
+            id: luts
+
+            Layout.fillWidth: true
+        }
         KanteSectionLabel {
             Layout.fillWidth: true
             text: Texts.t("ui.light.kept")

@@ -49,6 +49,10 @@ public:
     // FileProvider (res/xml/share_paths.xml); on the desktop in the default program. False if none.
     Q_INVOKABLE bool open(const QString &path, const QString &mimeType);
 
+    // The phone's maker and model as the system names them ("Google Pixel 4"); on the desktop
+    // the system's name. For a colour chart sent in (no other detail of the device).
+    Q_INVOKABLE QString deviceModel() const;
+
     // Lets the window turn with the device or holds it upright. On the desktop nothing.
     Q_INVOKABLE void setTurning(Platform::Turning turning);
 

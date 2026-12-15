@@ -13,6 +13,9 @@ QtObject {
     property string error: ""
     // What the pages asked for, in order.
     property var calls: []
+    // The last traces asked for (`setTraces`) and how many were drawn.
+    property var traces: ({})
+    property int traceNumber: 0
 
     signal frame(string json)
     signal response(string full, string half)
@@ -23,5 +26,6 @@ QtObject {
         camera.calls = camera.calls.concat(["relock"])
         camera.locked = false
     }
+    function setTraces(wanted) { camera.traces = wanted }
     function takePicture() { return "wall-1.jpg" }
 }

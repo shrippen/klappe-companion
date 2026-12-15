@@ -4,6 +4,8 @@
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
 
+#include "platform/trace_provider.h"
+
 int main(int argc, char *argv[])
 {
     // Qt Multimedia's FFmpeg backend shows a black preview on the phone; its Android backend
@@ -25,6 +27,7 @@ int main(int argc, char *argv[])
 #endif
 
     QQmlApplicationEngine engine;
+    engine.addImageProvider(QStringLiteral("traces"), new TraceProvider);
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      []() { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.setInitialProperties({{QStringLiteral("startEpochMs"), startEpochMs}});
