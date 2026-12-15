@@ -1,5 +1,6 @@
 //! The Sucher's share of the trash (`crate::trash`): the deleted stills of every living project.
 
+use klappe_sucher::Sheet;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -28,7 +29,7 @@ impl Session {
     pub(crate) fn sucher_trash(&self) -> Vec<Trashed> {
         let mut out = Vec::new();
         for project in self.view().iter().filter(|s| s.deleted.v.is_none()) {
-            let Ok(sheet) = self.sucher_sheet_of(project.id) else {
+            let Ok(sheet) = self.project_file::<Sheet>(project.id) else {
                 continue;
             };
             for still in &sheet.stills {
@@ -59,7 +60,9 @@ impl Session {
 
     pub(crate) fn sucher_restore(&mut self, project: Uuid, key: &str) -> Result<(), ServiceError> {
         let id = entry_id(key)?;
-        self.edit_sucher_of(project, |sheet, now| Ok(sheet.restore_still(id, now)?))?;
+        self.edit_project_file(project, |sheet: &mut Sheet, now| {
+            sheet.restore_still(id, now)
+        })?;
         self.record_deletions();
 
         Ok(())

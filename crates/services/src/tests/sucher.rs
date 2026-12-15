@@ -5,6 +5,9 @@ use klappe_sucher::Format;
 
 use super::klappe::example;
 use super::*;
+use klappe_sucher::Sheet;
+
+use crate::project_file::ProjectFile;
 use crate::{KlappeFiles, ServiceError, Shot};
 
 const PICTURE: &[u8] = b"JPEG-BYTES";
@@ -571,4 +574,22 @@ fn the_position_is_kept_only_where_it_is_shown() {
     pick(&dir, "b.jpg");
     session.sucher_keep("b.jpg", here()).unwrap();
     assert!(file(&session).contains("50.97"));
+}
+
+// Audit 15.12.2026: Licht kept its edits above what its file already held, the Sucher did not.
+#[test]
+fn an_edit_with_the_clock_set_back_is_still_the_newer_one() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_at(dir.path(), LATER);
+    let id = keep(&mut session, &dir, None);
+    session.sucher_set_name(id, "Tor").unwrap();
+    let project = session.current().unwrap();
+    let high = |session: &Session| session.project_file::<Sheet>(project).unwrap().high();
+    let before = high(&session);
+    drop(session);
+
+    let mut session = open_at(dir.path(), NOW);
+    session.sucher_set_name(id, "Turm").unwrap();
+
+    assert!(high(&session) > before);
 }

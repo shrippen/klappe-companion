@@ -47,11 +47,6 @@ impl Session {
     pub fn light_add_lut(&mut self, outbox_file: &str, name: &str) -> Result<Uuid, ServiceError> {
         let bytes = self.store().read_outbox(outbox_file)?;
         let lut = Lut::parse(&String::from_utf8_lossy(&bytes))?;
-        let id = Uuid::new_v4();
-        self.keep_strip(id, &lut)?;
-        self.store()
-            .keep_media(outbox_file, &format!("{id}.{CUBE_EXT}"))?;
-
         let title = if lut.title.is_empty() {
             name.trim()
         } else {
@@ -61,10 +56,15 @@ impl Session {
             name: title.to_string(),
             input: LutInput::default(),
         };
-        self.edit_material(|m, now| m.add_lut(id, spec, lut.size, now))?;
-        let _ = self.store().drop_outbox(outbox_file);
 
-        Ok(id)
+        self.keeping(outbox_file, |s, keeping| {
+            let id = Uuid::new_v4();
+            keeping.made(&format!("{id}.{STRIP_EXT}"), &strip_file(&lut))?;
+            keeping.file(&format!("{id}.{CUBE_EXT}"))?;
+
+            s.edit_material(|m, now| m.add_lut(id, spec, lut.size, now))
+                .map(|()| id)
+        })
     }
 
     /// The project's LUTs, the oldest first.
@@ -138,11 +138,9 @@ impl Session {
     }
 
     fn keep_strip(&self, id: Uuid, lut: &Lut) -> Result<(), ServiceError> {
-        let strip = ppm(lut.size * lut.size, lut.size, &lut.strip());
-
         Ok(self
             .store()
-            .put_media(&format!("{id}.{STRIP_EXT}"), &strip)?)
+            .put_media(&format!("{id}.{STRIP_EXT}"), &strip_file(lut))?)
     }
 
     /// The LUT, while it is in the project.
@@ -200,4 +198,9 @@ fn ppm(width: usize, height: usize, rgba: &[u8]) -> Vec<u8> {
     );
 
     out
+}
+
+/// The LUT laid out as a picture, which the shader reads.
+fn strip_file(lut: &Lut) -> Vec<u8> {
+    ppm(lut.size * lut.size, lut.size, &lut.strip())
 }
