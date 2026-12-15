@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import QtQuick.Controls
 import Companion.Bridge
 import Companion.Platform
 import Kante
@@ -35,6 +36,10 @@ TestCase {
         FixedCamera.locked = false
         FixedCamera.error = ""
         FixedCamera.available = true
+        Light.lookValue = { frame_on: true, frame_ratio: 2.39, legend: true, wave_opacity: 1, top_view: "false_color",
+            bottom_view: "wave", focus: null }
+        Light.looks = 0
+        win = null
         const comp = Qt.createComponent("../qml/Main.qml")
         compare(comp.status, Component.Ready, comp.errorString())
         win = createTemporaryObject(comp, null)
@@ -44,6 +49,9 @@ TestCase {
     }
 
     function cleanup() {
+        if (!win) {
+            return
+        }
         while (win.pageStack.depth > 1) {
             win.pageStack.pop()
         }
@@ -114,16 +122,87 @@ TestCase {
         compare(FixedCamera.calls.join(), "open,relock")
     }
 
-    function test_the_views_show_one_thing_each() {
+    function measuring() {
         openMeter()
         FixedCamera.locked = true
         FixedCamera.frame("f1")
-        find("meterViews").activated(1)
-        verify(find("wallWave").visible && !find("wallColor").visible)
+    }
+
+    function visibleNamed(name) {
+        const found = []
+        const walk = item => {
+            for (const child of item.children) {
+                if (child.objectName === name && child.visible) {
+                    found.push(child)
+                }
+                walk(child)
+            }
+        }
+        walk(win.pageStack.currentItem)
+        return found
+    }
+
+    // Upright (owner, 14.12.2026): the picture's views above, swiped; the waveform below.
+    function test_upright_shows_two_areas() {
+        measuring()
+        verify(find("uprightMeter"))
+        compare(visibleNamed("wallColor").length, 1)
+        compare(visibleNamed("wallWave").length, 1)
         compare(find("wallWave").bandTo, 1 / 3)
         compare(find("wallWave").bandFrom, -1 / 3)
-        find("meterViews").activated(2)
-        verify(!find("wallWave").visible && !find("wallColor").visible)
+        verify(!find("bottomDots"), "one view below: nothing to swipe to")
+
+        find("topDots").activated(1)
+        compare(Light.lookValue.top_view, "picture")
+        tryCompare(find("topStrip"), "currentIndex", 1, 2000)
+        tryVerify(() => visibleNamed("frameGuide").length === 1, 2000)
+        compare(visibleNamed("frameGuide")[0].ratio, 2.39)
+    }
+
+    // On its side: all views; a tap opens one as large as the screen, "Alle" goes back.
+    function test_lying_opens_one_view_and_all_again() {
+        win.width = 800
+        win.height = 420
+        measuring()
+        tryVerify(() => find("lyingMeter"), 2000)
+        compare(visibleNamed("tile").length, 3)
+
+        mouseClick(visibleNamed("tile")[1])
+        compare(Light.lookValue.focus, "picture")
+        tryVerify(() => find("focusedView"), 2000)
+        compare(find("focusedView").viewId, "picture")
+
+        mouseClick(find("allViews"))
+        compare(Light.lookValue.focus, null)
+        tryCompare(visibleNamed("tile"), "length", 3, 2000)
+    }
+
+    // The quick switches save the look at once; the menu takes a frame typed as width and height.
+    function test_switches_and_frame_are_kept() {
+        Light.lookValue = Object.assign(Light.lookValue, { top_view: "picture" })
+        measuring()
+        const legendless = Light.looks
+        find("frameSwitch").clicked()
+        compare(Light.lookValue.frame_on, false)
+        verify(Light.looks > legendless)
+        compare(visibleNamed("frameGuide")[0].ratio, 0)
+
+        find("frameMenu").clicked()
+        const menu = win.Overlay.overlay
+        tryVerify(() => findChild(menu, "frameWidth"), 2000)
+        findChild(menu, "frameWidth").text = "1920"
+        findChild(menu, "frameHeight").text = "1080"
+        findChild(menu, "frameTake").clicked()
+        fuzzyCompare(Light.lookValue.frame_ratio, 16 / 9, 0.001)
+        compare(Light.lookValue.frame_on, true)
+    }
+
+    // Only the meter turns with the phone; leaving it holds the app upright again.
+    function test_only_the_meter_turns() {
+        openMeter()
+        compare(Platform.turning, Platform.Turning.Free)
+        win.pageStack.pop()
+        tryCompare(Platform, "turning", Platform.Turning.Upright, 2000)
     }
 
     function test_the_card_takes_the_last_frame() {
@@ -198,9 +277,13 @@ TestCase {
 
     // On the Pixel 4 "Graukarte" and "Neu einstellen" were cut side by side: in its larger type the
     // longer one takes 160 units.
-    function test_the_buttons_have_room_for_their_words() {
-        win.width = 392
-        win.height = 829
+    function test_the_buttons_have_room_for_their_words_data() {
+        return [{ tag: "upright", width: 392, height: 829 }, { tag: "lying", width: 829, height: 392 }]
+    }
+
+    function test_the_buttons_have_room_for_their_words(data) {
+        win.width = data.width
+        win.height = data.height
         openMeter()
         for (const name of ["cardButton", "relockButton", "keepButton"]) {
             verify(find(name).width >= KanteStyle.unit(160), name + ": " + find(name).width)
@@ -210,8 +293,19 @@ TestCase {
     // NF-04: 48 dp at least.
     function test_the_meter_is_easy_to_hit() {
         openMeter()
-        for (const name of ["meterViews", "cardButton", "relockButton", "keepButton"]) {
+        for (const name of ["cardButton", "relockButton", "keepButton", "legendSwitch"]) {
             verify(find(name).height >= KanteStyle.unit(48), name + ": " + find(name).height)
+        }
+        verify(find("topDots").touchSize >= KanteStyle.unit(48), "dots: " + find("topDots").touchSize)
+        find("topDots").activated(1)
+        tryVerify(() => find("frameSwitch"), 2000)
+        for (const name of ["frameSwitch", "frameMenu"]) {
+            verify(find(name).height >= KanteStyle.unit(48), name + ": " + find(name).height)
+        }
+        find("frameMenu").clicked()
+        tryVerify(() => findChild(win.Overlay.overlay, "frameTake"), 2000)
+        for (const name of ["framePreset", "frameTake"]) {
+            verify(findChild(win.Overlay.overlay, name).height >= KanteStyle.unit(48), name)
         }
     }
 
@@ -258,5 +352,30 @@ TestCase {
         compare(win.pageStack.currentItem.title, "Setup 1")
         compare(find("wallColor").values.length, 768)
         compare(find("wallColor").tolerance, 1 / 3)
+    }
+    // On the Pixel 4 the picture showed above and below an opaque waveform (15.12.2026).
+    function test_the_waveform_hides_its_picture_unless_seen_through() {
+        const comp = Qt.createComponent("../qml/licht/AnalysisView.qml")
+        compare(comp.status, Component.Ready, comp.errorString())
+        const stand = createTemporaryQmlObject("import QtQuick; Rectangle { width: 64; height: 48 }", win.contentItem)
+        const wave = createTemporaryObject(comp, win.contentItem, { viewId: "wave", video: stand, width: 400, height: 200 })
+        verify(!findChild(wave, "livePicture").visible)
+        wave.look = { wave_opacity: 0.5 }
+        verify(findChild(wave, "livePicture").visible)
+    }
+
+    // On the Pixel 4 on its side the frame menu ran off the screen: the free ratio was cut.
+    function test_the_frame_menu_fits_a_phone_on_its_side() {
+        // The Pixel 4 on its side, below the status bar: 829 × 338 dp.
+        win.width = 829
+        win.height = 338
+        Light.lookValue = Object.assign(Light.lookValue, { focus: "picture" })
+        measuring()
+        tryVerify(() => find("frameMenu"), 2000)
+        find("frameMenu").clicked()
+        const menu = win.Overlay.overlay
+        tryVerify(() => findChild(menu, "frameTake"), 2000)
+        const take = findChild(menu, "frameTake")
+        tryVerify(() => take.mapToItem(win.contentItem, 0, take.height).y <= win.height, 2000, "the free ratio is on the screen")
     }
 }

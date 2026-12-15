@@ -10,7 +10,7 @@
 mod show;
 
 use companion_licht as licht;
-use companion_licht::{Book, Frame, Response, Wall};
+use companion_licht::{Book, Frame, Look, Response, Wall};
 use companion_store::Store;
 use uuid::Uuid;
 
@@ -172,6 +172,25 @@ impl Session {
     pub fn next_light_setup(&mut self) -> Result<(), ServiceError> {
         self.edit_light(|book| {
             book.next_setup();
+            Ok(())
+        })
+    }
+
+    /// The settings of the analysis views.
+    pub fn light_look(&self) -> Look {
+        self.light.book.look.clone()
+    }
+
+    /// The ratio of a width and a height as typed; none if they make no ratio.
+    pub fn light_ratio(&self, width: &str, height: &str) -> Option<f64> {
+        licht::ratio_of(width, height)
+    }
+
+    /// Keeps the settings of the analysis views; a wrong one leaves the stored ones.
+    pub fn set_light_look(&mut self, look: Look) -> Result<(), ServiceError> {
+        self.edit_light(|book| {
+            look.check()?;
+            book.look = look;
             Ok(())
         })
     }

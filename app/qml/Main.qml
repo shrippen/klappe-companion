@@ -194,6 +194,14 @@ Kirigami.ApplicationWindow {
     // (desktop, tablet) pages stand side by side: as many stay, the current one included, as the
     // window has columns for, until it gets narrow.
     pageStack.onCurrentIndexChanged: Qt.callLater(root.dropClosed)
+    // A page that says `alone` (the light meter) takes the whole window, also where pages stand
+    // side by side.
+    Binding {
+        target: root.pageStack.columnView
+        property: "columnResizeMode"
+        value: Kirigami.ColumnView.SingleColumn
+        when: root.pageStack.currentItem?.alone ?? false
+    }
     pageStack.onWidthChanged: Qt.callLater(root.dropClosed)
 
     function dropClosed() {

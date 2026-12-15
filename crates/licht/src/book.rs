@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::frame::Screen;
+use crate::look::Look;
 use crate::wall::Wall;
 
 /// The version of the document.
@@ -36,6 +37,8 @@ pub enum LightError {
     Distance(u32),
     #[error("a measurement needs a name")]
     NoName,
+    #[error("the view setting {0} is not possible")]
+    Look(&'static str),
 }
 
 /// The setup being lit: what was entered for it so far.
@@ -99,6 +102,10 @@ pub struct Book {
     /// The oldest first.
     #[serde(default)]
     pub measurements: Vec<Measurement>,
+    /// The settings of the analysis views; ones that cannot be read are the defaults, so the
+    /// measurements are never set aside for them.
+    #[serde(default, deserialize_with = "look_or_default")]
+    pub look: Look,
 }
 
 impl Default for Book {
@@ -107,8 +114,24 @@ impl Default for Book {
             schema: SCHEMA,
             setup: Setup::default(),
             measurements: Vec::new(),
+            look: Look::default(),
         }
     }
+}
+
+/// A look as written, or the defaults for one this app cannot read.
+fn look_or_default<'de, D: serde::Deserializer<'de>>(reader: D) -> Result<Look, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Written {
+        Known(Look),
+        Other(serde::de::IgnoredAny),
+    }
+
+    Ok(match Written::deserialize(reader)? {
+        Written::Known(look) => look,
+        Written::Other(_) => Look::default(),
+    })
 }
 
 /// Cells as the measuring page shows them, so a kept wall is coloured the same.

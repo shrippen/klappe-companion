@@ -18,6 +18,11 @@ QtObject {
     property var measurements: ({})
     property string failKey: ""
     property var calls: []
+    property int looks: 0
+    property var lookValue: ({
+        frame_on: true, frame_ratio: 2.39, legend: true, wave_opacity: 1.0, top_view: "false_color",
+        bottom_view: "wave", focus: null
+    })
 
     function run(call) {
         light.calls = light.calls.concat([call])
@@ -38,6 +43,11 @@ QtObject {
     function nextSetup() { return light.run("next") }
     function rename(id, name) { return light.run("rename:" + id + ":" + name) }
     function remove(id) { return light.run("remove:" + id) }
+    function look() { return JSON.stringify(light.lookValue) }
+    function setLook(json) { light.lookValue = JSON.parse(json); ++light.looks; return true }
+    // What `frameRatio` answers, whatever was typed; the tests set it.
+    property real ratioAnswer: 16 / 9
+    function frameRatio(w, h) { return light.ratioAnswer }
     function homeView() { return light.homeJson }
     function measurementView(id) { return light.measurements[id] ?? "" }
 }

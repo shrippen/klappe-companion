@@ -9,17 +9,23 @@ import "."
  *   labels    five texts from under to over. The default names the ranges of KanteFalseColor's own
  *             `tolerance` and `limit`: an app that sets those sets the labels too
  *   title     what the numbers are, e.g. "Blenden"; always set one
+ *   entries   a scale of the app's own, such as a camera template's legend: [{ color, text }], the
+ *             first on top. Empty (default): the five patches and `labels` above. Each text takes
+ *             the dark or the light ink, whichever reads on its colour
  */
 Item {
     id: scale
 
     property var labels: ["< −1", "−1 … −⅓", "±⅓", "+⅓ … +1", "> +1"]
     property string title: ""
+    property var entries: []
+
+    readonly property bool _own: (entries ?? []).length > 0
 
     readonly property font _font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
     readonly property real _widest: {
         let w = 0
-        for (const label of labels) {
+        for (const label of _own ? entries.map(e => e.text) : labels) {
             w = Math.max(w, metrics.advanceWidth(String(label)))
         }
         return Math.ceil(w) + 2 * KanteStyle.unit(6)
@@ -50,16 +56,17 @@ Item {
             text: scale.title
         }
         Repeater {
-            model: 5
+            model: scale._own ? scale.entries.length : 5
 
             Rectangle {
                 required property int index
                 readonly property int level: 4 - index
+                readonly property var entry: scale._own ? scale.entries[index] : null
 
                 objectName: "kanteFalseColorPatch"
                 width: stack.width
                 height: text.implicitHeight + 2 * KanteStyle.unit(3)
-                color: KanteStyle.falseColor(level)
+                color: entry ? entry.color : KanteStyle.falseColor(level)
 
                 Text {
                     id: text
@@ -71,8 +78,8 @@ Item {
                     fontSizeMode: Text.HorizontalFit
                     minimumPointSize: KanteStyle.smallFont.pointSize * 0.75
                     elide: Text.ElideRight
-                    text: scale.labels[parent.level] ?? ""
-                    color: KanteStyle.falseColorInk
+                    text: parent.entry ? String(parent.entry.text ?? "") : (scale.labels[parent.level] ?? "")
+                    color: parent.entry ? KanteStyle.pictureInk(parent.entry.color) : KanteStyle.falseColorInk
                     font: scale._font
                 }
             }

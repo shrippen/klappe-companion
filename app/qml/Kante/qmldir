@@ -36,6 +36,7 @@ KanteDropZone 1.0 KanteDropZone.qml
 KanteEdgeGrip 1.0 KanteEdgeGrip.qml
 KanteEmptyState 1.0 KanteEmptyState.qml
 KanteFalseColor 1.0 KanteFalseColor.qml
+KanteFalseColorLayer 1.0 KanteFalseColorLayer.qml
 KanteFalseColorScale 1.0 KanteFalseColorScale.qml
 KanteFieldSkin 1.0 KanteFieldSkin.qml
 KanteFileDrop 1.0 KanteFileDrop.qml
@@ -43,6 +44,7 @@ KanteFloatingCard 1.0 KanteFloatingCard.qml
 KanteFloatingPanel 1.0 KanteFloatingPanel.qml
 KanteFocusFollow 1.0 KanteFocusFollow.qml
 KanteFocusTrap 1.0 KanteFocusTrap.qml
+KanteFrameGuide 1.0 KanteFrameGuide.qml
 KanteFretboard 1.0 KanteFretboard.qml
 KanteGlassPanel 1.0 KanteGlassPanel.qml
 KanteGoalMeter 1.0 KanteGoalMeter.qml
@@ -67,6 +69,7 @@ KanteLevelMeter 1.0 KanteLevelMeter.qml
 KanteLevelPicker 1.0 KanteLevelPicker.qml
 KanteLineChart 1.0 KanteLineChart.qml
 KanteListRow 1.0 KanteListRow.qml
+KanteListView 1.0 KanteListView.qml
 KanteLiveLine 1.0 KanteLiveLine.qml
 KanteLiveText 1.0 KanteLiveText.qml
 KanteLoader 1.0 KanteLoader.qml
@@ -74,11 +77,14 @@ KanteMenuItem 1.0 KanteMenuItem.qml
 KanteMenuSection 1.0 KanteMenuSection.qml
 KanteMessage 1.0 KanteMessage.qml
 KanteMessageSkin 1.0 KanteMessageSkin.qml
+KanteMonoLayer 1.0 KanteMonoLayer.qml
 KanteNoteMark 1.0 KanteNoteMark.qml
 KanteNoteState 1.0 KanteNoteState.qml
 KanteOdometer 1.0 KanteOdometer.qml
 KanteOptionTile 1.0 KanteOptionTile.qml
+KanteOverlayButton 1.0 KanteOverlayButton.qml
 KantePageBar 1.0 KantePageBar.qml
+KantePageDots 1.0 KantePageDots.qml
 KantePageTitle 1.0 KantePageTitle.qml
 KantePath 1.0 KantePath.qml
 KantePickedFrame 1.0 KantePickedFrame.qml
@@ -97,6 +103,7 @@ KanteScaleBar 1.0 KanteScaleBar.qml
 KanteScatterChart 1.0 KanteScatterChart.qml
 KanteScope 1.0 KanteScope.qml
 KanteScrollArea 1.0 KanteScrollArea.qml
+KanteScrollBar 1.0 KanteScrollBar.qml
 KanteScrollMeter 1.0 KanteScrollMeter.qml
 KanteSearchCombo 1.0 KanteSearchCombo.qml
 KanteSectionLabel 1.0 KanteSectionLabel.qml
@@ -142,6 +149,7 @@ KanteTransportBar 1.0 KanteTransportBar.qml
 KanteTube 1.0 KanteTube.qml
 KanteTunerGauge 1.0 KanteTunerGauge.qml
 KanteUpdateCheck 1.0 KanteUpdateCheck.qml
+KanteVectorscope 1.0 KanteVectorscope.qml
 KanteWaveform 1.0 KanteWaveform.qml
 KanteWeekTimeline 1.0 KanteWeekTimeline.qml
 KanteWeekView 1.0 KanteWeekView.qml

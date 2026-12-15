@@ -87,6 +87,21 @@ pub(crate) mod qobject {
         #[qinvokable]
         fn remove(self: Pin<&mut Light>, id: &QString) -> bool;
 
+        /// The settings of the analysis views as JSON; empty on failure.
+        #[qinvokable]
+        #[cxx_name = "look"]
+        fn look(self: Pin<&mut Light>) -> QString;
+        /// Keeps the settings given as JSON (`look` as it reads); false, with `failed`, if one is
+        /// wrong.
+        #[qinvokable]
+        #[cxx_name = "setLook"]
+        fn set_look(self: Pin<&mut Light>, json: &QString) -> bool;
+
+        /// The ratio of a width and a height as typed; 0 if they make none.
+        #[qinvokable]
+        #[cxx_name = "frameRatio"]
+        fn frame_ratio(self: Pin<&mut Light>, width: &QString, height: &QString) -> f64;
+
         // Views: JSON of what a page shows, empty on failure.
         #[qinvokable]
         #[cxx_name = "homeView"]

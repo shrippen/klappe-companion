@@ -271,6 +271,60 @@ QtObject {
     }
     /** Text on any of them. */
     readonly property color falseColorInk: KantePalette.dark.onState
+    /**
+     * Colours of the analysis views (vectorscope targets, RGB parade, waveform band), the same in
+     * every theme as they lie on a picture: "R", "Mg", "B", "Cy", "G", "Yl", "skin" (the skin
+     * tone line) and "band" (a target band); any other name: the stage's text colour.
+     */
+    function scopeColor(name) {
+        const dark = KantePalette.dark
+        switch (name) {
+        case "R": return dark.negative
+        case "Mg": return dark.tag
+        case "B": return dark.revisionBlue
+        case "Cy": return dark.info
+        case "G": return dark.revisionGreen
+        case "Yl": return dark.revisionYellow
+        case "skin": return dark.revisionBuff
+        case "band": return dark.positive
+        default: return stageTextColor
+        }
+    }
+    /**
+     * The named colours of camera makers' exposure scales (false colour templates): "purple",
+     * "blue", "teal", "green", "darkGrey", "lightGrey", "pink", "straw", "yellow", "orange" and
+     * "red". The same in every theme, as they lie on a picture; any other name: the stage's text
+     * colour. Name what a colour means beside it (legend).
+     */
+    function exposureColor(name) {
+        const dark = KantePalette.dark
+        switch (name) {
+        case "purple": return dark.exposurePurple
+        case "blue": return dark.exposureBlue
+        case "teal": return dark.exposureTeal
+        case "green": return dark.exposureGreen
+        case "darkGrey": return dark.exposureDarkGrey
+        case "lightGrey": return dark.exposureLightGrey
+        case "pink": return dark.exposurePink
+        case "straw": return dark.exposureStraw
+        case "yellow": return dark.exposureYellow
+        case "orange": return dark.exposureOrange
+        case "red": return dark.exposureRed
+        default: return stageTextColor
+        }
+    }
+    /** Text that reads on `exposureColor(name)`: dark or light ink, whichever has more contrast. */
+    function exposureInk(name) {
+        return pictureInk(exposureColor(name))
+    }
+    /** Dark or light ink, whichever has more contrast on `ground`, for a legend on a picture's colours. */
+    function pictureInk(ground) {
+        // A colour given as text ("#f5e22a") has no r, g, b until it is made a colour.
+        const shade = Qt.color(ground)
+        const darkInk = KantePalette.dark.accentForeground
+        const lightInk = KantePalette.light.onState
+        return contrastOf(shade, darkInk) >= contrastOf(shade, lightInk) ? darkInk : lightInk
+    }
     // Map and entity roles, as on the web (--map-marker, --map-route, --entity-fallback).
     /** Pins and markers on a map (cyan). */
     readonly property color mapMarkerColor: focusColor

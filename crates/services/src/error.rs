@@ -121,6 +121,7 @@ impl ServiceError {
             ServiceError::Card(CardFault::Frame) => Some("ui.error.light_none"),
             ServiceError::Light(LightError::NoMeasurement(_)) => Some("ui.error.gone"),
             ServiceError::Light(LightError::Distance(_)) => Some("ui.error.light_distance"),
+            ServiceError::Light(LightError::Look(_)) => Some("ui.error.light_look"),
             _ => None,
         }
     }
