@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app icon. The picture of docs/icon.svg, inside Android's safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.125"
+        android:scaleY="1.125"
+        android:translateX="27"
+        android:translateY="27">
+        <path
+            android:fillColor="#FABD2F"
+            android:pathData="M3.5 3.5H14.0V6.5H6.5V14.0H3.5ZM44.5 3.5H34.0V6.5H41.5V14.0H44.5ZM44.5 44.5H34.0V41.5H41.5V34.0H44.5ZM3.5 44.5H14.0V41.5H6.5V34.0H3.5Z" />
+        <path
+            android:fillColor="#E8DCC4"
+            android:pathData="M11.89 16.14L17.01 14.86L15.00 20.10L13.00 20.60ZM20.28 14.04L24.12 13.09L22.11 18.33L18.27 19.29ZM27.40 12.27L31.24 11.31L29.23 16.55L25.38 17.51ZM33.69 12.64L34.35 15.28L32.50 15.74ZM13.00 21.20L18.28 21.20L15.06 25.80L13.00 25.80ZM21.65 21.20L25.61 21.20L22.39 25.80L18.43 25.80ZM28.98 21.20L32.94 21.20L29.72 25.80L25.76 25.80ZM35.00 23.08L35.00 25.80L33.10 25.80ZM13 27.2H35V36H13Z" />
+    </group>
+</vector>
