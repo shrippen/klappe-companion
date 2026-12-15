@@ -55,6 +55,8 @@ QQC2.ComboBox {
         id: row
         required property int index
         readonly property bool chosen: combo.currentIndex === index
+        // A box stretched by its layout has rows no higher than a finger needs.
+        readonly property real touchHeight: Math.max(48, KanteStyle.unit(48))
         width: ListView.view ? ListView.view.width : implicitWidth
         text: combo.textAt(index)
         highlighted: combo.highlightedIndex === index
@@ -102,7 +104,7 @@ QQC2.ComboBox {
         Binding {
             target: row
             property: "implicitHeight"
-            value: Math.max(KanteStyle.heightSmall, rowText.implicitHeight + KanteStyle.unit(12), combo.height > combo.implicitHeight ? combo.height : 0)
+            value: Math.max(KanteStyle.heightSmall, rowText.implicitHeight + KanteStyle.unit(12), combo.height > combo.implicitHeight ? Math.min(combo.height, row.touchHeight) : 0)
             when: KanteStyle.themed
             restoreMode: Binding.RestoreBindingOrValue
         }

@@ -58,6 +58,7 @@ T.Control {
         if (!usable) {
             return
         }
+
         move(at)
         if (at < -touch.eps || at > way + touch.eps) {
             stopped()
@@ -79,7 +80,7 @@ T.Control {
     /** To the next mark in a direction, or the end. */
     function toMark(direction) {
         const end = direction > 0 ? way : 0
-        if (Math.abs(position - end) < touch.eps) {
+        if (usable && Math.abs(value - valueAt(end)) < touch.eps * value) {
             stopped()
             return
         }
@@ -209,6 +210,8 @@ T.Control {
         readonly property real endFree: 0.05
         property bool turning: false
         property bool atEnd: false
+        // How far it was scrolled past an end, in octaves: a touchpad comes in small steps.
+        property real beyond: 0
         property real begun: 0
         property real start: 0
 
@@ -216,6 +219,8 @@ T.Control {
 
         /** Ticks for what lies between two places, the arrival included, the start not. */
         function feel(a, b) {
+            // The app may have turned it since.
+            felt = felt.filter(p => Math.abs(p - a) < clear)
             const low = Math.min(a, b)
             const high = Math.max(a, b)
             const come = p => p >= low - eps && p <= high + eps && Math.abs(p - a) > eps && !felt.some(f => Math.abs(f - p) < eps)
@@ -236,6 +241,9 @@ T.Control {
 
         /** Dragged or scrolled: says once that the end is reached, until it was left. */
         function push(at) {
+            if (!ring.usable) {
+                return
+            }
             ring.move(at)
             const over = Math.max(-at, at - ring.way)
             if (over > endHit && !atEnd) {
@@ -276,6 +284,16 @@ T.Control {
             turning = false
         }
         onCanceled: turning = false
-        onWheel: event => push(ring.position - event.angleDelta.y / notch / notches.perOctave)
+        onWheel: event => {
+            const step = -event.angleDelta.y / notch / notches.perOctave
+            // Only on and on against the same end does it add up.
+            const end = beyond > 0 ? ring.way : 0
+            if (beyond * step < 0 || ring.position !== end) {
+                beyond = 0
+            }
+            const at = ring.position + beyond + step
+            push(at)
+            beyond = at - Math.max(0, Math.min(ring.way, at))
+        }
     }
 }
