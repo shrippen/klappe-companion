@@ -230,6 +230,25 @@ void aLatePictureDoesNotCount()
     check(act.kind == Kind::Checked && near(act.full.cells[0], 80), "it is left out of the mean");
 }
 
+// After the first exposure asked for, some pictures of the automatic one are still on their way. The
+// Pixel 4 reports nearly the same light for them but shows them 2.2 times as bright (15.12.2026):
+// here at 80, where the exposure would stay.
+void anAutomaticPictureDoesNotCount()
+{
+    Scene s;
+    s.bright = 80 / 2.2 / s.automatic;
+    s.begin();
+    for (int i = 0; i < 20; ++i) {
+        s.picture();
+    }
+    for (int i = 0; i < 6; ++i) {
+        s.flow.take({80, 128, 128, 80, 128, 128}, {10, s.automatic / 10, true, true}, 33 * ++s.pictures);
+    }
+    const auto act = s.next(40);
+    check(act.kind == Kind::Checked && near(act.full.light, 400 * 2.2), "the exposure is found without them");
+    check(near(act.full.cells[0], 2 * act.half.cells[0]), "half the light is half as bright");
+}
+
 void itMeasuresFiveTimesASecond()
 {
     Scene s;
@@ -268,6 +287,7 @@ int main()
     itWaitsForTheAutomatic();
     aSensorThatNeverObeysIsAnError();
     aLatePictureDoesNotCount();
+    anAutomaticPictureDoesNotCount();
     itMeasuresFiveTimesASecond();
     stoppedItStaysQuiet();
     return failures == 0 ? 0 : 1;
