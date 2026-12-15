@@ -1,7 +1,7 @@
 //! The day's `datenblatt.pdf` (LF-62): the takes with a column per enabled take field, then
 //! the splats. The texts are made here, Klappe's writer lays out the pages.
 
-use klappe_datenblatt::{Level, Values};
+use klappe_datenblatt::{Field, Level, Reach, Value, Values};
 use klappe_export::{tables_pdf, ReportTable, Theme};
 use uuid::Uuid;
 
@@ -14,6 +14,7 @@ const SLATE_HEAD_KEY: &str = "ui.pdf.slate";
 const TIME_HEAD_KEY: &str = "ui.pdf.time";
 const SPLAT_HEAD_KEY: &str = "ui.splat.one";
 const ROOM_HEAD_KEY: &str = "ui.splat.room";
+const INFINITE_KEY: &str = "ui.focus.infinite";
 
 impl Session {
     /// The PDF of a day as bytes.
@@ -52,10 +53,21 @@ impl Session {
             .active(level)
             .iter()
             .map(|f| match template.shown(f, values) {
-                true => self.value_text(f, self.sheet().read(f, values)),
+                true => self.cell_text(f, self.sheet().read(f, values)),
                 false => String::new(),
             })
             .collect()
+    }
+
+    /// A value as in the app, but ∞ as its word: the PDF writer knows only WinAnsi.
+    fn cell_text(&self, field: &Field, value: Option<&Value>) -> String {
+        if let Some(Value::Distance(distance)) = value {
+            if distance.reach == Reach::Infinite {
+                return self.text(INFINITE_KEY).to_string();
+            }
+        }
+
+        self.value_text(field, value)
     }
 
     fn take_table(&self, day: Uuid, place: &str) -> ReportTable {

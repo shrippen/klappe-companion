@@ -132,4 +132,58 @@ TestCase {
 
         compare(picture.text, "14")
     }
+
+    // Types `text` into the shot field of the sheet and leaves it for the picture.
+    function typeShot(sheet, text) {
+        const cell = itemWith(sheet, "live")
+        verify(cell, "shot cell")
+        const field = itemWith(cell, "cursorPosition")
+        // The sheet gives the picture the focus once it is open (a call later).
+        wait(50)
+        field.forceActiveFocus()
+        tryVerify(() => field.activeFocus)
+        field.selectAll()
+        if (text === "") {
+            keyClick(Qt.Key_Delete)
+        }
+        for (const key of text) {
+            keyClick(key)
+        }
+        itemWith(sheet, "cursorPosition").forceActiveFocus()
+
+        return field
+    }
+
+    // The field shows what will be saved: not the proposal again after leaving the field.
+    function test_a_typed_shot_stays_shown() {
+        const sheet = makeSheet()
+
+        const field = typeShot(sheet, "99")
+
+        compare(field.text, "99")
+        sheet.go()
+        compare(Vfx.madeWith.shot, "99")
+    }
+
+    // 99 typed over the proposal 12.3, then 12.3 typed again: that is a change back.
+    function test_the_proposal_typed_again_is_saved() {
+        const sheet = makeSheet()
+        typeShot(sheet, "99")
+
+        const field = typeShot(sheet, "12.3")
+
+        compare(field.text, "12.3")
+        sheet.go()
+        compare(Vfx.madeWith.shot, "12.3")
+    }
+
+    function test_an_emptied_shot_stays_empty() {
+        const sheet = makeSheet()
+
+        const field = typeShot(sheet, "")
+
+        compare(field.text, "")
+        sheet.go()
+        compare(Vfx.madeWith.shot, "")
+    }
 }

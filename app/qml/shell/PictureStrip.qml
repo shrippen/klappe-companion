@@ -45,6 +45,11 @@ ColumnLayout {
         }
     }
 
+    // Goes to the one seen, also while the list still glides: for what the page does with `current`.
+    function settle() {
+        strip.go(list.currentIndex)
+    }
+
     function go(index) {
         if (index >= 0 && index < strip.pictures.length && index !== strip.index) {
             strip.moved(strip.pictures[index].id)
@@ -66,7 +71,7 @@ ColumnLayout {
         cacheBuffer: Math.max(0, width)
         clip: true
         interactive: strip.pictures.length > 1
-        onMovementEnded: strip.go(currentIndex)
+        onMovementEnded: strip.settle()
         onWidthChanged: positionViewAtIndex(currentIndex, ListView.SnapPosition)
 
         delegate: Image {

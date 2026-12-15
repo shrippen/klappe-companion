@@ -164,7 +164,7 @@ ShellPage {
                                 width: parent.width
                                 height: implicitHeight
                                 file: cell.still?.file ?? ""
-                                accessibleName: cell.still ? [cell.still.name, cell.still.time, cell.still.focal].filter(t => t !== "").join(", ") : ""
+                                Accessible.name: cell.still ? [cell.still.name, cell.still.time, cell.still.focal].filter(t => t !== "").join(", ") : ""
                                 onClicked: page.push("StillPage", { stillId: cell.still.id })
                             }
                         }

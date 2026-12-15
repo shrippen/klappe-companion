@@ -38,6 +38,7 @@ ShellPage {
 
         pictures: [{ id: page.measurementId, file: page.view.picture, name: page.view.name }]
         current: page.measurementId
+        note: hand.note
         onShareAsked: hand.handOn()
     }
     ConfirmDialog {

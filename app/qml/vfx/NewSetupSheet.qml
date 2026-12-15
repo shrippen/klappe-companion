@@ -334,6 +334,7 @@ Item {
                     onEdited: (field, value) => {
                         sheet.shotText = value
                         sheet.shotTyped = true
+                        sheet.fill()
                     }
                     onSuggesting: (row, cell, focused) => chips.follow(row, cell, focused)
                 }

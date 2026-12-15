@@ -50,7 +50,7 @@ T.Control {
 
     /** The value at a place; the exact ends, as a power gives them back a hair off. */
     function valueAt(at) {
-        return at <= 0 ? from : at >= way ? to : from * Math.pow(2, at)
+        return at <= touch.eps ? from : at >= way - touch.eps ? to : from * Math.pow(2, at)
     }
 
     /** Turns to a place as the person does; past an end it stays and says so. */
