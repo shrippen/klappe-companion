@@ -23,6 +23,8 @@ public:
         double ms = 0;
         double iso = 0;
         bool settled = false;
+        // The camera chose it itself and may brighten the picture more than time and ISO say.
+        bool automatic = false;
 
         double light() const { return ms * iso; }
     };

@@ -228,6 +228,7 @@ private:
         ACameraMetadata_const_entry ns;
         ACameraMetadata_const_entry iso;
         ACameraMetadata_const_entry state;
+        ACameraMetadata_const_entry mode;
         if (ACameraMetadata_getConstEntry(result, ACAMERA_SENSOR_TIMESTAMP, &time) != ACAMERA_OK
             || ACameraMetadata_getConstEntry(result, ACAMERA_SENSOR_EXPOSURE_TIME, &ns) != ACAMERA_OK
             || ACameraMetadata_getConstEntry(result, ACAMERA_SENSOR_SENSITIVITY, &iso) != ACAMERA_OK) {
@@ -237,6 +238,9 @@ private:
         if (ACameraMetadata_getConstEntry(result, ACAMERA_CONTROL_AE_STATE, &state) == ACAMERA_OK) {
             exposure.settled = state.data.u8[0] == ACAMERA_CONTROL_AE_STATE_CONVERGED
                 || state.data.u8[0] == ACAMERA_CONTROL_AE_STATE_FLASH_REQUIRED;
+        }
+        if (ACameraMetadata_getConstEntry(result, ACAMERA_CONTROL_AE_MODE, &mode) == ACAMERA_OK) {
+            exposure.automatic = mode.data.u8[0] != ACAMERA_CONTROL_AE_MODE_OFF;
         }
         m_onExposure(time.data.i64[0], exposure);
     }

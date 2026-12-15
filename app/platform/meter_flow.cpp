@@ -124,7 +124,7 @@ void MeterFlow::settle(const Exposure &exposure)
 // False for a picture on its way when the exposure changed.
 bool MeterFlow::asked(const Exposure &exposure) const
 {
-    return exposure.light() > 0 && std::abs(stops(exposure.light(), m_asked)) <= kSameLight;
+    return !exposure.automatic && exposure.light() > 0 && std::abs(stops(exposure.light(), m_asked)) <= kSameLight;
 }
 
 // Adds a picture to the sum; true once there are `frames`.
