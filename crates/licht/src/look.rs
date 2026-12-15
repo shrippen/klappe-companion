@@ -7,7 +7,7 @@ use crate::book::LightError;
 use crate::templates::Template;
 
 /// The frames the person may set, width to height: from a narrow column to a wide strip.
-const RATIO_RANGE: core::ops::RangeInclusive<f64> = 0.2..=10.0;
+pub(crate) const RATIO_RANGE: core::ops::RangeInclusive<f64> = 0.2..=10.0;
 const OPACITY_RANGE: core::ops::RangeInclusive<f64> = 0.0..=1.0;
 
 /// One analysis view of the meter.

@@ -135,6 +135,7 @@ name = "companion-licht"
 version = "0.0.1"
 dependencies = [
  "jiff 0.2.46",
+ "klappe-unterwegs",
  "serde",
  "serde_norway",
  "thiserror 2.0.21",

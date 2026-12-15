@@ -28,7 +28,7 @@ pub enum Template {
 }
 
 /// The colours of the makers' scales, named as Kante names them (`KanteStyle.exposureColor`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Exposure {
     Purple,
@@ -43,7 +43,7 @@ pub enum Exposure {
 }
 
 /// One band: levels from `from` to `to` (0..=1) take `color`.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Band {
     pub from: f64,
     pub to: f64,
