@@ -332,6 +332,56 @@ TestCase {
         compare(Finder.focal, 18)
     }
 
+    // Second review of #199: rounded down to tenths, a zoom stood a hair below what the phone shows,
+    // and the page opened with the warning for it.
+    function test_a_zoom_opens_not_wider_than_the_phone_data() {
+        return [{ widest: 38.316, at: 38.4 }, { widest: 28.737, at: 28.8 }, { widest: 26.415, at: 26.5 }, { widest: 26.5, at: 26.5 }]
+    }
+    function test_a_zoom_opens_not_wider_than_the_phone(data) {
+        Sucher.lensesValue = { kind: "zoom", set: [35], zoom_min: 18, zoom_max: 135 }
+        Finder.focal = 19.9
+        Finder.widest = data.widest
+        openFinder()
+        Finder.ready = true
+        compare(Finder.focal, data.at)
+    }
+
+    function test_a_lens_chosen_before_the_first_picture_stays() {
+        Finder.focal = 19.9
+        Finder.widest = 26.5
+        openFinder()
+        win.pageStack.currentItem.turn(25)
+        const chosen = Finder.focal
+        Finder.ready = true
+        compare(Finder.focal, chosen)
+    }
+
+    function test_a_change_elsewhere_leaves_what_is_typed() {
+        Sucher.lensesValue = { kind: "zoom", set: [35], zoom_min: 18, zoom_max: 135 }
+        openFinder()
+        const sheet = openSheet(0).contentItem
+        const least = findChild(sheet, "zoomMin")
+        least.forceActiveFocus()
+        least.selectAll()
+        keyClick(Qt.Key_2)
+        keyClick(Qt.Key_4)
+        compare(least.text, "24")
+        Shell.bump()
+        compare(least.text, "24")
+    }
+
+    function test_the_match_can_be_reset_while_it_runs() {
+        Finder.ready = true
+        Sucher.setScale(0.9)
+        openFinder()
+        findChild(openSheet(0).contentItem, "matchStart").clicked()
+        find("matchLarger").clicked()
+        findChild(openSheet(0).contentItem, "matchReset").clicked()
+        compare(Finder.scale, 1)
+        win.pageStack.currentItem.endTuning(true)
+        compare(Sucher.scale(), 1)
+    }
+
     // Review of #199: a change of the view put the running match back without a word.
     function test_the_match_goes_on_when_the_view_changes() {
         openFinder()

@@ -32,7 +32,9 @@ function held(lenses, mm) {
 // project has such a one.
 function first(lenses, mm, widest) {
     if (lenses.kind === "zoom") {
-        return held(lenses, Math.max(mm, widest))
+        const near = held(lenses, mm)
+        // Up to the next tenth: below `widest` the phone shows the picture smaller.
+        return near >= widest ? near : held(lenses, Math.ceil(widest * 10) / 10)
     }
     const whole = lenses.set.filter(one => one >= widest)
     return held({ kind: lenses.kind, set: whole.length > 0 ? whole : lenses.set }, mm)
