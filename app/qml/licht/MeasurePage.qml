@@ -200,15 +200,14 @@ ShellPage {
         if (file === "") {
             page.tell("! " + Texts.t("ui.sucher.not_kept"), true)
         }
-        const ask = page.greenscreen && !frame.leaving && (Data.parse(Light.homeView())?.asks ?? false)
         const id = page.greenscreen ? Light.keep(file) : file !== "" ? Light.keepPicture(file) : ""
         if (id !== "" && file !== "") {
             page.tell("✓ " + Texts.t("ui.light.kept_now"), false)
         } else {
             frame.stay()
         }
-        // The setup's checks, at its first wall only, and not in the way of who is leaving.
-        if (id !== "" && ask) {
+        // The setup's checks, once, and not in the way of who is leaving: then at the next wall.
+        if (page.greenscreen && id !== "" && !frame.leaving && (Data.parse(Light.homeView())?.asks ?? false)) {
             checks.open()
         }
         // Last: whoever waited to leave goes now.

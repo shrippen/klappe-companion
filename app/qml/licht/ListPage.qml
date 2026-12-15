@@ -225,6 +225,7 @@ ShellPage {
             CheckList {
                 Layout.fillWidth: true
                 checks: page.view.checks
+                onTurned: id => Light.toggleCheck(id)
             }
             KanteButton {
                 Layout.fillWidth: true

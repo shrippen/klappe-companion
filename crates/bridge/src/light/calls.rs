@@ -50,6 +50,14 @@ impl Light {
         self.alter(|s| Ok(s.toggle_light_check(&check.to_string())?))
     }
 
+    pub(super) fn toggle_kept_check(self: Pin<&mut Self>, check: &QString) -> bool {
+        self.alter(|s| Ok(s.toggle_kept_light_check(&check.to_string())?))
+    }
+
+    pub(super) fn checks_asked(self: Pin<&mut Self>) -> bool {
+        self.alter(|s| Ok(s.light_checks_asked()?))
+    }
+
     pub(super) fn next_setup(self: Pin<&mut Self>) -> bool {
         self.alter(|s| Ok(s.next_light_setup()?))
     }

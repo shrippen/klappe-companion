@@ -163,7 +163,12 @@ fn a_measurement_is_kept_with_its_picture() {
     session.rename_light(id, "Küche").unwrap();
     let home = session.light_home();
     assert_eq!(home.items.len(), 1);
-    assert!(!home.asks, "the first wall of the setup is kept");
+    assert!(home.asks, "a wall is kept, and not all checks are done");
+    session.light_checks_asked().unwrap();
+    assert!(!session.light_home().asks);
+    session.toggle_kept_light_check("floor").unwrap();
+    let checks = session.light_measurement(id).unwrap().checks;
+    assert_eq!(checks.iter().filter(|c| c.done).count(), 2);
     assert_eq!(
         (
             home.items[0].name.as_str(),

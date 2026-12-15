@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import Kante
-import Companion.Bridge
 import "../shell"
 
 // The checks of the setup, one to a row with its tick; a tap turns it. Two side by side where there
@@ -11,6 +10,8 @@ GridLayout {
 
     // `[{id, name, done}]` (`Light.homeView`).
     property var checks: []
+
+    signal turned(string id)
 
     columns: width < KanteStyle.unit(560) ? 1 : 2
     columnSpacing: KanteStyle.unit(8)
@@ -32,7 +33,7 @@ GridLayout {
             accessibleName: modelData.name
             Accessible.checkable: true
             Accessible.checked: modelData.done
-            onClicked: Light.toggleCheck(check.modelData.id)
+            onClicked: list.turned(check.modelData.id)
 
             RowLayout {
                 anchors.fill: parent

@@ -168,11 +168,13 @@ LightCase {
         Light.homeJson = home({ asks: true })
         measuring()
         keep()
-        tryVerify(() => sheet()?.opened === true, 2000)
+        // Tapped while the sheet is still growing in.
+        tryVerify(() => sheet()?.visible === true, 2000)
+        verify(Light.calls.includes("asked"))
         const check = findChild(sheet().contentItem, "lightCheck")
         Light.homeJson = home({ asks: false, checks: [{ id: "folds", name: "Stoff ohne Falten", done: true }] })
         check.clicked()
-        compare(Light.calls[Light.calls.length - 1], "check:folds")
+        compare(Light.calls[Light.calls.length - 1], "keptCheck:folds", "for the wall just kept too")
         tryVerify(() => findChild(sheet().contentItem, "lightCheck")?.modelData.done === true, 2000)
         findChild(sheet().contentItem, "checksDone").clicked()
         tryVerify(() => !sheet().visible, 2000)
@@ -183,6 +185,24 @@ LightCase {
         win.pageStack.currentItem.change("greenscreen", false)
         keep()
         verify(!sheet().visible, "not for a plain picture")
+    }
+
+    // Who leaves right after the shutter is asked at the next wall; who has to stay is asked now.
+    function test_who_leaves_is_not_asked_for_the_checks() {
+        Light.homeJson = home({ asks: true })
+        measuring()
+        find("shutter").clicked()
+        find("backButton").clicked()
+        tryCompare(win.pageStack, "depth", 1, 3000)
+        wait(700)
+        verify(!Light.calls.includes("asked"))
+
+        measuring()
+        Platform.still = ""
+        find("shutter").clicked()
+        find("backButton").clicked()
+        tryVerify(() => findChild(win, "checkSheet")?.visible === true, 3000)
+        Platform.still = "still-1.jpg"
     }
 
     // A full phone: the wall's numbers are kept, the picture is told lost.

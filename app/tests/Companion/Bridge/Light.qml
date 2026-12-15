@@ -43,6 +43,8 @@ QtObject {
     function pictureView(id) { return light.measurements[id] ?? "" }
     function setDistance(metres) { return light.run("distance:" + metres) }
     function toggleCheck(check) { return light.run("check:" + check) }
+    function toggleKeptCheck(check) { return light.run("keptCheck:" + check) }
+    function checksAsked() { return light.run("asked") }
     function nextSetup() { return light.run("next") }
     function rename(id, name) { return light.run("rename:" + id + ":" + name) }
     function remove(id) { return light.run("remove:" + id) }

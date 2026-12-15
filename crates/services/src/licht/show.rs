@@ -125,7 +125,7 @@ pub struct LightHome {
     pub card: String,
     pub checks: Vec<CheckView>,
     pub done: usize,
-    /// The checks are asked when the wall is kept next: at the first of a setup.
+    /// The checks are to be asked once the wall is kept: one time in a setup.
     pub asks: bool,
     pub items: Vec<LightItem>,
 }

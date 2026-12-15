@@ -5,7 +5,7 @@ import Kante
 import Companion.Bridge
 import "../shell/data.js" as Data
 
-// The setup's checks over the camera, once the first wall of a setup is kept (owner, 15.12.2026).
+// The setup's checks over the camera, once in a setup after a wall is kept (owner, 15.12.2026).
 // Each tick holds at once, also for the wall just kept; none has to be set. Made at its first
 // `open()`, not with the page (NF-08).
 Item {
@@ -15,6 +15,7 @@ Item {
 
     function open() {
         dialog.active = true
+        Light.checksAsked()
         dialog.item.read()
         dialog.item.open()
     }
@@ -43,7 +44,7 @@ Item {
 
             Connections {
                 target: Light
-                enabled: sheet.opened
+                enabled: sheet.visible
 
                 function onChanged() {
                     sheet.read()
@@ -85,6 +86,7 @@ Item {
 
                         width: parent.width
                         checks: sheet.checks
+                        onTurned: id => Light.toggleKeptCheck(id)
                     }
                 }
             }

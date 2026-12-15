@@ -175,6 +175,19 @@ impl Session {
         self.edit_light(|book| book.toggle(check))
     }
 
+    /// As `toggle_light_check`, also for the wall just kept.
+    pub fn toggle_kept_light_check(&mut self, check: &str) -> Result<(), ServiceError> {
+        self.edit_light(|book| book.toggle_kept(check))
+    }
+
+    /// The checks are being asked: not again in this setup.
+    pub fn light_checks_asked(&mut self) -> Result<(), ServiceError> {
+        self.edit_light(|book| {
+            book.ask();
+            Ok(())
+        })
+    }
+
     /// Starts the next setup; the measurements stay.
     pub fn next_light_setup(&mut self) -> Result<(), ServiceError> {
         self.edit_light(|book| {
