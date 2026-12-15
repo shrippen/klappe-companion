@@ -12,8 +12,9 @@ use crate::klappe::KlappeLink;
 use crate::session::{shown_ids, Session};
 use crate::sync_media::{MediaPlan, MediaRef};
 
-/// A `.cube` with 65 steps per axis, the most there are, has about 11 MB.
-const LUT_MAX_BYTES: u64 = 16 * 1024 * 1024;
+/// A `.cube` with 65 steps per axis, the most there are, has about 11 MB, with every digit a
+/// program can write 19 MB.
+const LUT_MAX_BYTES: u64 = 32 * 1024 * 1024;
 
 pub(crate) fn folder(link: &KlappeLink) -> String {
     format!("{}/{DEVICE_FOLDER}", link.folder)
@@ -25,6 +26,8 @@ pub(crate) struct Taken {
     pub(crate) refused: Vec<String>,
     /// This device's file; none when there is nothing to share, or its own was left alone.
     pub(crate) own: Option<Vec<u8>>,
+    /// There is something to share that this sync does not bring up.
+    pub(crate) left_out: bool,
 }
 
 impl Session {
@@ -46,14 +49,17 @@ impl Session {
             }
         }
 
-        let own = self.join_light(project, incoming).unwrap_or_else(|e| {
+        let joined = self.join_light(project, incoming);
+        if let Err(e) = &joined {
             eprintln!("light material not synced: {e}");
-            None
-        });
+            refused.push(format!("licht/{own}"));
+        }
+        let left_out = joined.is_err() || !own_ok;
 
         Taken {
             refused,
-            own: own.filter(|_| own_ok),
+            own: joined.ok().flatten().filter(|_| own_ok),
+            left_out,
         }
     }
 
