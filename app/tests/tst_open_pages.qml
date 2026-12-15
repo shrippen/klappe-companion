@@ -107,7 +107,10 @@ TestCase {
         const strip = made("MediaStrip.qml", { width: 420, owner: "t1" })
         strip.takePhoto()
 
-        compare(opened("CameraPage").owner, "t1")
+        tryVerify(() => win.pageLayer.page !== null, 2000)
+        compare(win.pageLayer.page.objectName, "cameraPage")
+        compare(win.pageLayer.page.owner, "t1")
+        win.pageLayer.close()
     }
 
     function test_the_empty_filter_cell_opens_the_filter_list() {

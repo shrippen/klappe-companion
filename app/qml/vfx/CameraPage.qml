@@ -33,6 +33,7 @@ ShellPage {
     readonly property string note: Capture.error !== "" ? Texts.t(Capture.error) : ""
 
     folder: "vfx/"
+    inLayer: true
     padding: 0
     title: page.ownerName !== "" ? Texts.t("ui.media.photo") + " · " + page.ownerName : Texts.t("ui.capture.title")
 
@@ -47,12 +48,6 @@ ShellPage {
         page.busy = false
         page.request = -1
         page.file = ""
-    }
-    // The system's back as the page's own: else Kirigami hides the page at once and shows nothing
-    // until the one below has come.
-    onBackRequested: event => {
-        event.accepted = true
-        page.leave()
     }
     Component.onDestruction: Capture.closeCamera()
 

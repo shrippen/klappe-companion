@@ -271,13 +271,10 @@ TestCase {
         const host = win.pageStack.currentItem
         const strip = createTemporaryObject(Qt.createComponent("../qml/vfx/MediaStrip.qml"), host, { owner: "t1", width: 420 })
         verify(strip, "strip")
-        const depth = win.pageStack.depth
 
         one(strip, "photoButton").clicked()
-        tryCompare(win.pageStack, "depth", depth + 1, 2000)
-        compare(win.pageStack.currentItem.objectName, "cameraPage")
-
-        return depth
+        tryVerify(() => win.pageLayer.page !== null, 2000, "the camera page")
+        compare(win.pageLayer.page.objectName, "cameraPage")
     }
 
     // PageCache has finished its async preload; torn down earlier it calls into a dead window.
@@ -287,8 +284,8 @@ TestCase {
 
     function test_a_photo_goes_through_the_camera_page() {
         const win = mainWindow()
-        const depth = openCamera(win)
-        const page0 = win.pageStack.currentItem
+        openCamera(win)
+        const page0 = win.pageLayer.page
         compare(Capture.calls.indexOf("openCamera:vfx:t1") >= 0, true)
 
         page0.request = Capture.takePhoto()
@@ -296,10 +293,10 @@ TestCase {
 
         compare(Vfx.photoGiven, ["t1", "photo-1.jpg", "{\"make\":\"Google\"}"])
         // The photo is made ready on a thread: the page waits for its answer, then closes.
-        win.pageStack.currentItem.busy = true
-        compare(win.pageStack.depth, depth + 1)
+        win.pageLayer.page.busy = true
+        verify(win.pageLayer.page !== null, "still open")
         Vfx.finishPhoto()
-        tryCompare(win.pageStack, "depth", depth, 3000)
+        tryCompare(win.pageLayer, "page", null, 3000)
         tryVerify(() => Capture.calls.indexOf("closeCamera") >= 0, 2000)
         settle(win)
     }
@@ -329,18 +326,18 @@ TestCase {
     // The first photo is still on its way when the second page asks: it must not close this one.
     function test_the_camera_page_closes_only_for_its_own_photo() {
         const win = mainWindow()
-        const depth = openCamera(win)
-        const page = win.pageStack.currentItem
+        openCamera(win)
+        const page = win.pageLayer.page
         page.request = Capture.takePhoto()
         page.busy = true
         Capture.photoTaken("mine.jpg", "{}", "vfx:t1", page.request)
 
         Vfx.photoKept("t1", "earlier.jpg", "media-0")
-        compare(win.pageStack.depth, depth + 1)
+        verify(win.pageLayer.page !== null, "still open")
         compare(page.busy, true)
         Vfx.photoKept("t1", "mine.jpg", "media-1")
 
-        tryCompare(win.pageStack, "depth", depth, 3000)
+        tryCompare(win.pageLayer, "page", null, 3000)
         settle(win)
     }
 
@@ -349,20 +346,20 @@ TestCase {
     function test_the_camera_page_and_its_preview_stay() {
         const win = mainWindow()
         settle(win)
-        const depth = openCamera(win)
-        const first = win.pageStack.currentItem
+        openCamera(win)
+        const first = win.pageLayer.page
         let destroyed = false
         first.Component.destruction.connect(() => destroyed = true)
 
         Capture.calls = []
-        win.pageStack.pop()
-        tryCompare(win.pageStack, "depth", depth, 2000)
+        win.pageLayer.close()
+        tryCompare(win.pageLayer, "page", null, 2000)
         tryVerify(() => Capture.calls.includes("closeCamera"), 2000, "the camera is freed")
         wait(800)
 
         verify(!destroyed, "the preview is kept")
         openCamera(win)
-        compare(win.pageStack.currentItem, first)
+        compare(win.pageLayer.page, first)
     }
 
     // Closing the camera takes 0.7 s on the Pixel 4: done while the page was still to be seen, it
@@ -373,7 +370,7 @@ TestCase {
         openCamera(win)
         Capture.calls = []
 
-        win.pageStack.pop()
+        win.pageLayer.close()
         wait(300)
         compare(Capture.calls, [], "the page may still be seen")
 
@@ -384,8 +381,8 @@ TestCase {
     // second photo while the page is about to go.
     function test_the_shutter_stays_off_until_the_page_goes() {
         const win = mainWindow()
-        const depth = openCamera(win)
-        const page = win.pageStack.currentItem
+        openCamera(win)
+        const page = win.pageLayer.page
         page.request = Capture.takePhoto()
         page.busy = true
         Capture.photoTaken("mine.jpg", "{}", "vfx:t1", page.request)
@@ -394,7 +391,7 @@ TestCase {
 
         Vfx.photoKept("t1", "mine.jpg", "media-1")
 
-        tryCompare(win.pageStack, "depth", depth, 3000)
+        tryCompare(win.pageLayer, "page", null, 3000)
         wait(800)
         verify(!offered)
         openCamera(win)
@@ -407,10 +404,10 @@ TestCase {
     function test_a_note_right_after_the_photo_waits_for_no_camera() {
         const win = mainWindow()
         settle(win)
-        const depth = openCamera(win)
-        const strip = createTemporaryObject(Qt.createComponent("../qml/vfx/MediaStrip.qml"), win.pageStack.items[depth - 1], { owner: "t1", width: 420, voice: true })
+        openCamera(win)
+        const strip = createTemporaryObject(Qt.createComponent("../qml/vfx/MediaStrip.qml"), win.pageStack.currentItem, { owner: "t1", width: 420, voice: true })
         Capture.calls = []
-        win.pageStack.pop()
+        win.pageLayer.close()
 
         strip.startVoice()
 
@@ -440,12 +437,12 @@ TestCase {
     function test_a_lost_photo_is_told_on_every_page() {
         const win = mainWindow()
         settle(win)
-        const depth = openCamera(win)
-        const page = win.pageStack.currentItem
+        openCamera(win)
+        const page = win.pageLayer.page
         page.request = Capture.takePhoto()
         page.busy = true
-        win.pageStack.pop()
-        tryCompare(win.pageStack, "depth", depth, 2000)
+        win.pageLayer.close()
+        tryCompare(win.pageLayer, "page", null, 2000)
 
         Capture.photoLost("vfx:t1")
 
@@ -458,7 +455,7 @@ TestCase {
         const win = mainWindow()
         settle(win)
         openCamera(win)
-        const page = win.pageStack.currentItem
+        const page = win.pageLayer.page
         page.busy = true
 
         Capture.photoLost("vfx:t1")
@@ -472,7 +469,7 @@ TestCase {
         const win = mainWindow()
         settle(win)
         openCamera(win)
-        const shutter = findChild(win.pageStack.currentItem, "shutter")
+        const shutter = findChild(win.pageLayer.page, "shutter")
 
         Capture.photoLost("vfx:t1")
         tryVerify(() => win.footer.height > 0, 2000)
@@ -496,23 +493,40 @@ TestCase {
     }
 
     // Android's back hid the page at once and the one below came 1.3 s later (Pixel 4, the camera
-    // was closing): an empty screen. The page's own back button keeps it until then.
-    function test_the_systems_back_keeps_the_page_until_the_next_shows() {
+    // was closing): an empty screen. The day stays shown below the camera now.
+    function test_the_systems_back_closes_only_the_camera() {
         const win = mainWindow()
         settle(win)
-        // From the day, as on the phone: above the start page the change is at once.
         win.pages.open("vfx/StartPage", { projectId: "p1", dayId: "d1" })
         wait(800)
+        const day = win.pageStack.currentItem
         win.pages.open("vfx/CameraPage", { owner: "t1", ownerName: "" })
+        tryVerify(() => win.pageLayer.opened, 2000)
+        verify(day.visible, "the day is ready below")
+
+        win.requestActivate()
+        tryVerify(() => win.active, 2000)
+        // Qt takes Android's back for a popup as Escape is taken here.
+        keyClick(Qt.Key_Escape)
+
+        tryCompare(win.pageLayer, "page", null, 2000)
+        compare(win.pageStack.currentItem, day)
+        compare(win.pageStack.depth, 2)
         wait(800)
-        const page = win.pageStack.currentItem
-        compare(page.objectName, "cameraPage")
+    }
 
-        win.pageStack.goBack()
-        wait(60)
+    // To the start page while the camera is open (a replaced backup, another module): it goes too.
+    function test_the_camera_goes_with_the_pages_below() {
+        const win = mainWindow()
+        settle(win)
+        openCamera(win)
 
-        verify(page.visible)
-        tryCompare(win.pageStack, "depth", 2, 2000)
+        win.resetData()
+
+        compare(win.pageLayer.page, null)
+        openCamera(win)
+        win.showPage("shell/AboutPage", {})
+        compare(win.pageLayer.page, null, "a page opened meanwhile is not hidden")
         wait(800)
     }
 
@@ -520,22 +534,22 @@ TestCase {
     function test_two_clicks_open_one_camera_page() {
         const win = mainWindow()
         settle(win)
-        const depth = openCamera(win)
-        const page = win.pageStack.currentItem
+        openCamera(win)
+        const page = win.pageLayer.page
 
         win.pages.open("vfx/CameraPage", { owner: "t1", ownerName: "" })
 
-        compare(win.pageStack.depth, depth + 1)
-        compare(win.pageStack.currentItem, page)
+        verify(win.pageLayer.page !== null, "still open")
+        compare(win.pageLayer.page, page)
     }
 
     // Back and open again at once: the camera opened for the second time is not stopped.
     function test_a_camera_opened_again_at_once_stays_open() {
         const win = mainWindow()
         settle(win)
-        const depth = openCamera(win)
-        win.pageStack.pop()
-        tryCompare(win.pageStack, "depth", depth, 2000)
+        openCamera(win)
+        win.pageLayer.close()
+        tryCompare(win.pageLayer, "page", null, 2000)
         Capture.calls = []
 
         openCamera(win)
@@ -550,7 +564,7 @@ TestCase {
         const win = mainWindow()
         Capture.cameraReady = false
         openCamera(win)
-        const preview = one(win.pageStack.currentItem, "cameraPreview")
+        const preview = one(win.pageLayer.page, "cameraPreview")
 
         compare(preview.visible, false)
         Capture.cameraReady = true
@@ -561,8 +575,8 @@ TestCase {
     // A sync that changes data while the photo is made ready: the page still closes for its photo.
     function test_a_change_of_data_does_not_forget_the_photo() {
         const win = mainWindow()
-        const depth = openCamera(win)
-        const page = win.pageStack.currentItem
+        openCamera(win)
+        const page = win.pageLayer.page
         page.request = Capture.takePhoto()
         page.busy = true
         Capture.photoTaken("mine.jpg", "{}", "vfx:t1", page.request)
@@ -571,7 +585,7 @@ TestCase {
         compare(page.busy, true)
         Vfx.photoKept("t1", "mine.jpg", "media-1")
 
-        tryCompare(win.pageStack, "depth", depth, 3000)
+        tryCompare(win.pageLayer, "page", null, 3000)
         settle(win)
     }
 
@@ -579,21 +593,21 @@ TestCase {
     function test_the_camera_page_opens_ready_for_the_next_photo() {
         const win = mainWindow()
         settle(win)
-        const depth = openCamera(win)
-        const first = win.pageStack.currentItem
+        openCamera(win)
+        const first = win.pageLayer.page
         first.busy = true
         first.request = 1
         first.file = "earlier.jpg"
-        win.pageStack.pop()
-        tryCompare(win.pageStack, "depth", depth, 2000)
+        win.pageLayer.close()
+        tryCompare(win.pageLayer, "page", null, 2000)
 
         openCamera(win)
 
-        const page = win.pageStack.currentItem
+        const page = win.pageLayer.page
         compare(page.busy, false)
         compare(page.file, "")
         Vfx.photoKept("t1", "earlier.jpg", "media-0")
-        compare(win.pageStack.currentItem, page, "still open")
+        compare(win.pageLayer.page, page, "still open")
     }
 
     // Leaving while the microphone permission is still asked: nothing may start afterwards.
@@ -610,7 +624,7 @@ TestCase {
     function test_the_camera_page_says_it_is_saving_while_the_photo_is_made_ready() {
         const win = mainWindow()
         openCamera(win)
-        const page = win.pageStack.currentItem
+        const page = win.pageLayer.page
 
         page.busy = true
 
@@ -621,8 +635,8 @@ TestCase {
 
     function test_a_photo_that_cannot_be_made_ready_keeps_the_page_and_ends_busy() {
         const win = mainWindow()
-        const depth = openCamera(win)
-        const page = win.pageStack.currentItem
+        openCamera(win)
+        const page = win.pageLayer.page
         Vfx.photoOk = false
         page.request = Capture.takePhoto()
         Capture.photoTaken("photo-1.jpg", "{}", "vfx:t1", page.request)
@@ -631,16 +645,16 @@ TestCase {
         Vfx.finishPhoto()
 
         compare(page.busy, false)
-        compare(win.pageStack.depth, depth + 1)
+        verify(win.pageLayer.page !== null, "still open")
         settle(win)
     }
 
     // Back right after the shutter: the page is gone, the photo still arrives.
     function test_a_photo_taken_after_back_is_kept() {
         const win = mainWindow()
-        const depth = openCamera(win)
-        win.pageStack.pop()
-        tryCompare(win.pageStack, "depth", depth, 2000)
+        openCamera(win)
+        win.pageLayer.close()
+        tryCompare(win.pageLayer, "page", null, 2000)
 
         Capture.photoTaken("photo-1.jpg", "{}", "vfx:t1", 1)
 
@@ -720,9 +734,9 @@ TestCase {
         Capture.error = "ui.error.camera_denied"
 
         one(strip, "photoButton").clicked()
-        tryCompare(win.pageStack, "depth", 2, 2000)
+        tryVerify(() => win.pageLayer.page !== null, 2000)
 
-        compare(one(win.pageStack.currentItem, "cameraNote").text, "ui.error.camera_denied")
+        compare(one(win.pageLayer.page, "cameraNote").text, "ui.error.camera_denied")
         tryVerify(() => win.pages.settled, 15000)
     }
 

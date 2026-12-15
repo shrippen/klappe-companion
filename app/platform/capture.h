@@ -2,6 +2,7 @@
 
 #include "camera_turn.h"
 
+#include <QElapsedTimer>
 #include <QHash>
 #include <QJsonObject>
 #include <QObject>
@@ -114,6 +115,8 @@ private:
     std::unique_ptr<QAudioInput> m_audio;
     QPointer<QVideoSink> m_sink;
     QTimer m_clock;
+    // From the tap to the recorder running: `timing voice:start <ms>` (NF-08, logcat).
+    QElapsedTimer m_voiceStart;
     QString m_voiceFile;
     QString m_error;
     QString m_photoOwner;

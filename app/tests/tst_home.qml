@@ -103,6 +103,7 @@ TestCase {
         Capture.starting = false
         Shell.templates = ({})
         Capture.calls = []
+        win?.pageLayer.close()
         while (win && win.pageStack.depth > 1) {
             win.pageStack.pop()
         }
@@ -186,8 +187,9 @@ TestCase {
         mouseClick(button("ui.media.photo"))
 
         tryVerify(() => Capture.calls.includes("openCamera:vfx:t2"), 2000, "for the newest take")
-        tryCompare(win.pageStack, "depth", 3, 2000)
+        tryVerify(() => win.pageLayer.page !== null, 2000)
         // Back on the day, and the day opened again by the tile: no second camera.
+        win.pageLayer.close()
         win.pageStack.pop(home)
         tryCompare(win.pageStack, "depth", 1, 2000)
         tryVerify(() => !win.pages.inUse["vfx/StartPage"], 2000)
@@ -326,9 +328,9 @@ TestCase {
 
         findChild(win.pageStack.currentItem, "mediaStrip").takePhoto()
 
-        tryCompare(win.pageStack, "depth", 3, 2000, "the camera page")
-        compare(win.pageStack.lastItem.objectName, "cameraPage")
-        compare(win.pageStack.lastItem.title, Texts.t("ui.media.photo") + " · 12/1 T2", "what the photo is for")
+        tryVerify(() => win.pageLayer.page !== null, 2000, "the camera page")
+        compare(win.pageLayer.page.objectName, "cameraPage")
+        compare(win.pageLayer.page.title, Texts.t("ui.media.photo") + " · 12/1 T2", "what the photo is for")
     }
 
     function test_back_from_the_kept_day_ends_its_note() {
@@ -349,9 +351,12 @@ TestCase {
         dayWith(takes)
         start(resume(0))
         mouseClick(button("ui.media.photo"))
-        tryCompare(win.pageStack, "depth", 3, 2000)
+        tryVerify(() => win.pageLayer.opened, 2000)
         wait(700)
-        win.pageStack.goBack()
+        win.requestActivate()
+        tryVerify(() => win.active, 2000)
+        // Qt takes Android's back for a popup as Escape is taken here.
+        keyClick(Qt.Key_Escape)
         tryVerify(() => Capture.calls.includes("closeCamera"), 2000, "the camera is freed")
         wait(700)
         Capture.calls = []

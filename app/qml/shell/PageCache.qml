@@ -25,6 +25,8 @@ QtObject {
     // The window's pages. Not asked of an item in a page: a part made in the pool keeps the missing
     // stack it found there (QA Q4-01).
     required property var stack
+    // Where a page with `inLayer` is shown instead (PageLayer).
+    required property var layer
 
     // The pages to keep: [{ name, props, warm }], made in this order.
     required property var specs
@@ -206,7 +208,7 @@ QtObject {
         // nothing; another entry (a project opened from a project's page) is shown in place,
         // as if the page was closed and opened again.
         const top = cache.items[name]
-        if (cache.inUse[name] && stack.currentItem === top) {
+        if (cache.inUse[name] && (stack.currentItem === top || cache.layer.page === top)) {
             if (Object.keys(props).some(key => top[key] !== props[key])) {
                 top.released?.()
                 cache.give(top, props)
@@ -215,13 +217,21 @@ QtObject {
         }
         const page = cache.take(name, props)
         cache.timing.lap(what, "take")
+        // Below the layer a page of the stack would open unseen.
+        if (!page?.inLayer) {
+            cache.layer.close()
+        }
         if (!page) {
             stack.push(Qt.resolvedUrl("../" + name + ".qml"), props)
             cache.timing.lap(what, "pushed")
             return
         }
         cache.inUse[name] = true
-        stack.push(page)
+        if (page.inLayer) {
+            cache.layer.show(page)
+        } else {
+            stack.push(page)
+        }
         cache.timing.lap(what, "pushed")
     }
 

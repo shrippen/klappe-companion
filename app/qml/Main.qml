@@ -173,11 +173,15 @@ Kirigami.ApplicationWindow {
     // the project in the module that opens it.
     function showModule(entry) {
         drawer.close()
+        root.toStart()
         if (entry.homePage) {
-            root.pageStack.pop(root.pageStack.get(0))
             root.pages.open(entry.homePage, {})
-            return
         }
+    }
+
+    // Back to the start page, whatever is open above it.
+    function toStart() {
+        root.pageLayer.close()
         root.pageStack.pop(root.pageStack.get(0))
     }
 
@@ -185,7 +189,7 @@ Kirigami.ApplicationWindow {
     // gone, so back to the start page.
     function resetData() {
         undoToast.hide()
-        root.pageStack.pop(root.pageStack.get(0))
+        root.toStart()
     }
 
     function loadPrefs() {
@@ -224,11 +228,19 @@ Kirigami.ApplicationWindow {
             stack.pop(stack.get(inSight - 1))
         }
     }
+    // A page over the whole stack (the camera).
+    readonly property PageLayer pageLayer: PageLayer {
+        parent: root.pageStack
+        width: root.pageStack.width
+        height: root.pageStack.height
+        onLeft: page => root.pages.release(page)
+    }
     // The heavy pages, made once in the idle time after the start (NF-08).
     readonly property PageCache pages: PageCache {
         pool: pool
         timing: root.timing
         stack: root.pageStack
+        layer: root.pageLayer
         // The pages every module keeps ready.
         specs: {
             const specs = []
