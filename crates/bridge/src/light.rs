@@ -86,6 +86,16 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "toggleCheck"]
         fn toggle_check(self: Pin<&mut Light>, check: &QString) -> bool;
+
+        /// As `toggleCheck`, also for the wall just kept.
+        #[qinvokable]
+        #[cxx_name = "toggleKeptCheck"]
+        fn toggle_kept_check(self: Pin<&mut Light>, check: &QString) -> bool;
+
+        /// The checks are being asked: not again in this setup.
+        #[qinvokable]
+        #[cxx_name = "checksAsked"]
+        fn checks_asked(self: Pin<&mut Light>) -> bool;
         #[qinvokable]
         #[cxx_name = "nextSetup"]
         fn next_setup(self: Pin<&mut Light>) -> bool;

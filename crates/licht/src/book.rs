@@ -63,6 +63,16 @@ pub struct Setup {
     pub distance_cm: Option<u32>,
     /// The checks done, by key.
     pub checks: Vec<String>,
+    /// The person was asked for the checks, after a wall of this setup was kept.
+    pub asked: bool,
+}
+
+impl Setup {
+    /// Whether the person is to be asked for the checks once a wall is kept: one time, and not
+    /// when all are done.
+    pub fn asks(&self) -> bool {
+        !self.asked && self.checks.len() < CHECKS.len()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -78,7 +88,8 @@ impl Card {
     }
 }
 
-/// A measurement kept: the wall as it was and the setup at that moment.
+/// A measurement kept: the wall as it was and the setup at that moment, with the checks answered
+/// right after it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Measurement {
     pub id: Uuid,
@@ -207,7 +218,23 @@ impl Book {
         Ok(())
     }
 
-    /// Ticks a check, or takes the tick away.
+    /// The checks are being asked.
+    pub fn ask(&mut self) {
+        self.setup.asked = true;
+    }
+
+    /// Ticks a check as `toggle` does, also for the wall just kept: asked after it, the answer is
+    /// about it.
+    pub fn toggle_kept(&mut self, check: &str) -> Result<(), LightError> {
+        self.toggle(check)?;
+        if let Some(last) = self.measurements.last_mut() {
+            last.checks.clone_from(&self.setup.checks);
+        }
+
+        Ok(())
+    }
+
+    /// Ticks a check, or takes the tick away; the walls kept stay as they were.
     pub fn toggle(&mut self, check: &str) -> Result<(), LightError> {
         if !CHECKS.contains(&check) {
             return Err(LightError::NoCheck(check.to_string()));

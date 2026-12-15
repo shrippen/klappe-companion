@@ -160,3 +160,33 @@ fn a_look_names_only_a_loaded_lut() {
     assert_eq!(book.set_look(look), Err(LightError::NoLut(other)));
     assert_eq!(book.look.lut, None);
 }
+
+// Owner, 15.12.2026: the checks are asked once a setup, after its wall is kept; what is ticked then
+// is that wall's too. Ticked later, on the list, it changes no wall kept (review of #189).
+#[test]
+fn the_checks_are_asked_once_and_belong_to_the_wall_kept() {
+    let mut book = Book::default();
+    let (first, second) = (Uuid::from_u128(1), Uuid::from_u128(2));
+    book.keep(first, "Setup 1", at(20), &lit(), None);
+    book.keep(second, "Setup 2", at(30), &lit(), None);
+    assert!(book.setup.asks(), "kept, not asked yet");
+    book.ask();
+    assert!(!book.setup.asks());
+
+    book.toggle_kept("folds").unwrap();
+    book.toggle_kept("shadows").unwrap();
+    book.toggle("shadows").unwrap();
+    assert_eq!(book.setup.checks, ["folds"]);
+    assert!(book.measurement(first).unwrap().checks.is_empty());
+    assert_eq!(
+        book.measurement(second).unwrap().checks,
+        ["folds", "shadows"]
+    );
+
+    book.next_setup();
+    assert!(book.setup.asks());
+    for check in CHECKS {
+        book.toggle(check).unwrap();
+    }
+    assert!(!book.setup.asks(), "all done already");
+}

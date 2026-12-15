@@ -175,8 +175,10 @@ ShellPage {
     function tell(text, bad) {
         page.answer = text
         page.answerBad = bad
+        // A failure stays, also when the word before was to go.
+        fade.stop()
         if (!bad) {
-            fade.restart()
+            fade.start()
         }
     }
 
@@ -203,6 +205,10 @@ ShellPage {
             page.tell("✓ " + Texts.t("ui.light.kept_now"), false)
         } else {
             frame.stay()
+        }
+        // The setup's checks, once, and not in the way of who is leaving: then at the next wall.
+        if (page.greenscreen && id !== "" && !frame.leaving && (Data.parse(Light.homeView())?.asks ?? false)) {
+            checks.open()
         }
         // Last: whoever waited to leave goes now.
         page.busy = false
@@ -426,6 +432,7 @@ ShellPage {
         }
     }
 
+    CheckSheet { id: checks }
     ViewSheet {
         id: sheet
 
