@@ -27,6 +27,17 @@ pub enum Template {
     Smallhd,
 }
 
+impl Template {
+    /// In the order offered.
+    pub const ALL: [Self; 5] = [
+        Self::Wall,
+        Self::Arri,
+        Self::Red,
+        Self::Blackmagic,
+        Self::Smallhd,
+    ];
+}
+
 /// The colours of the makers' scales, named as Kante names them (`KanteStyle.exposureColor`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -40,6 +51,21 @@ pub enum Exposure {
     Yellow,
     Orange,
     Red,
+}
+
+impl Exposure {
+    /// From the darkest levels to the brightest, as the makers use them.
+    pub const ALL: [Self; 9] = [
+        Self::Purple,
+        Self::Blue,
+        Self::Teal,
+        Self::Green,
+        Self::Pink,
+        Self::Straw,
+        Self::Yellow,
+        Self::Orange,
+        Self::Red,
+    ];
 }
 
 /// One band: levels from `from` to `to` (0..=1) take `color`.

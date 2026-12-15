@@ -51,7 +51,6 @@ QtObject {
     function remove(id) { return light.run("remove:" + id) }
     function look() { return JSON.stringify(light.lookValue) }
     function setLook(json) { light.lookValue = JSON.parse(json); ++light.looks; return true }
-    // What `addFrame` answers, whatever was typed; the tests set it.
     // The LUTs (`luts`), the chain (`chain`, null for none) and the files loaded (`addLut`).
     property var lutsValue: []
     property var chainValue: null
@@ -73,6 +72,51 @@ QtObject {
     // What `bands` answers: a maker's scale or [] for the wall's own.
     property var bandsValue: []
     function bands() { return JSON.stringify(light.bandsValue) }
+    // The project's own templates by id, as `ownTemplate` has them, without the colours.
+    property var ownTemplates: ({})
+    function templates() {
+        const makers = [["wall", "Wand in Blenden"], ["arri", "ARRI"], ["red", "RED"], ["blackmagic", "Blackmagic"], ["smallhd", "SmallHD"]]
+        const own = Object.keys(light.ownTemplates).map(id => ({ value: id, text: light.ownTemplates[id].name, own: true }))
+        const green = light.lookValue.greenscreen
+        return JSON.stringify(makers.filter(m => green || m[0] !== "wall").map(m => ({ value: m[0], text: m[1], own: false })).concat(green ? [] : own))
+    }
+    function addTemplate() {
+        const id = "t" + Object.keys(light.ownTemplates).length
+        light.ownTemplates = Object.assign({}, light.ownTemplates, { [id]: { name: "Vorlage 1", bands: [
+            { from: "0", to: "2,5", low: 0, high: 0.025, color: "purple" }, { from: "38", to: "42", low: 0.38, high: 0.42, color: "green" }] } })
+        light.lookValue = Object.assign({}, light.lookValue, { false_own: id })
+        light.changed()
+        return id
+    }
+    function ownTemplate(id) {
+        const colors = [{ color: "purple", text: "Violett" }, { color: "green", text: "Grün" }, { color: "red", text: "Rot" }]
+        return light.ownTemplates[id] ? JSON.stringify(Object.assign({ colors: colors, room: true }, light.ownTemplates[id])) : ""
+    }
+    function setTemplate(id, json) {
+        const text = JSON.parse(json)
+        const share = n => Number(n.replace(",", ".")) / 100
+        const bands = text.bands.map(b => Object.assign({ low: share(b.from), high: share(b.to) }, b)).sort((a, b) => a.low - b.low)
+        if (bands.some(b => !(b.low < b.high))) {
+            return false
+        }
+        light.ownTemplates = Object.assign({}, light.ownTemplates, { [id]: { name: text.name, bands: bands } })
+        light.changed()
+        return true
+    }
+    function addBand(id) {
+        const bands = light.ownTemplates[id].bands.concat([{ from: "67,5", to: "72,5", low: 0.675, high: 0.725, color: "red" }])
+        light.ownTemplates = Object.assign({}, light.ownTemplates, { [id]: { name: light.ownTemplates[id].name, bands: bands } })
+        return true
+    }
+    function removeTemplate(id) {
+        const left = Object.assign({}, light.ownTemplates)
+        delete left[id]
+        light.ownTemplates = left
+        light.lookValue = Object.assign({}, light.lookValue, { false_own: null })
+        light.changed()
+        return true
+    }
+    // What `addFrame` answers, whatever was typed; the tests set it.
     property real ratioAnswer: 16 / 9
     property var ownFrames: []
     function frames() {

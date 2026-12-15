@@ -58,6 +58,8 @@ pub struct Look {
     pub legend: bool,
     /// The false colour of the monitor, and of the greenscreen: only there is a wall to show.
     pub false_template: Template,
+    /// A template of the project's own on the monitor, in place of the maker's.
+    pub false_own: Option<Uuid>,
     pub green_template: Template,
     pub wave_opacity: f64,
     /// The waveform of the monitor, and of the greenscreen.
@@ -86,6 +88,7 @@ impl Default for Look {
             frame_ratio: 2.39,
             legend: true,
             false_template: Template::Arri,
+            false_own: None,
             green_template: Template::Wall,
             wave_opacity: 1.0,
             wave_mode: WaveMode::Luma,
@@ -128,6 +131,11 @@ impl Look {
         } else {
             self.false_template
         }
+    }
+
+    /// The project's own template, where it is shown.
+    pub fn own_template(&self) -> Option<Uuid> {
+        self.false_own.filter(|_| !self.greenscreen)
     }
 
     /// The waveform of the mode shown.

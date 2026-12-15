@@ -3,6 +3,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import Kante
 import Companion.Bridge
+import "../shell/data.js" as Data
 import "views.js" as Views
 
 // What the gear opens, in the middle of the window (owner, 15.12.2026): one tab for each thing to
@@ -67,11 +68,13 @@ Item {
         id: colors
 
         ChoiceList {
-            choices: Views.offered(Views.TEMPLATES, root.look).map(v => ({ value: v, text: Texts.t("ui.light.template." + v) }))
-            current: root.look[Views.templateKey(root.look)] ?? ""
+            // Read with each look: the mode decides which there are.
+            choices: root.look ? Data.parse(Light.templates()) ?? [] : []
+            current: Views.template(root.look)
             onChosen: value => {
                 dialog.item.close()
-                root.changed(Views.templateKey(root.look), value)
+                const values = Views.templateValues(root.look, choices.find(t => t.value === value))
+                Object.keys(values).forEach(key => root.changed(key, values[key]))
             }
         }
     }

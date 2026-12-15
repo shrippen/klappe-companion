@@ -727,3 +727,53 @@ fn a_typed_frame_stays_with_the_project() {
         "of the other project"
     );
 }
+
+// E-29: a false colour template of the project's own, made from the scale shown.
+#[test]
+fn an_own_template_is_made_changed_and_removed() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    session.add_project("Eins").unwrap();
+    let makers = session.light_templates().len();
+
+    let id = session.light_add_template().unwrap();
+    assert_eq!(session.light_templates()[makers].text, "Vorlage 1");
+    assert_eq!(session.light_look().false_own, Some(id));
+    let page = session.light_own_template(id).unwrap();
+    assert_eq!((page.bands.len(), page.bands[1].from.as_str()), (6, "2,5"));
+    assert_eq!((page.colors.len(), page.room), (9, true));
+
+    let typed = |from: &str| {
+        let bands = json!([{ "from": from, "to": "42,5", "color": "green" }]);
+        serde_json::from_value(json!({ "name": "Nacht", "bands": bands })).unwrap()
+    };
+    assert!(session.light_set_template(id, typed("38")).unwrap());
+    assert!(!session.light_set_template(id, typed("50")).unwrap());
+    let bands = session.light_bands();
+    assert_eq!(
+        (bands.len(), bands[0].from),
+        (1, 0.38),
+        "the last that was right"
+    );
+    assert_eq!(session.light_foot().sub, "Nacht");
+    session.light_add_band(id).unwrap();
+    assert_eq!(session.light_bands().len(), 2);
+
+    // A greenscreen keeps its own choice; a new project may take it over.
+    let green = companion_licht::Look {
+        greenscreen: true,
+        ..session.light_look()
+    };
+    session.set_light_look(green.clone()).unwrap();
+    assert!(session.light_bands().is_empty());
+    assert!(session.light_templates().iter().all(|t| !t.own));
+    let monitor = companion_licht::Look {
+        greenscreen: false,
+        ..green
+    };
+    session.set_light_look(monitor).unwrap();
+
+    session.light_remove_template(id).unwrap();
+    assert_eq!(session.light_look().false_own, None);
+    assert_eq!(session.light_bands().len(), 6, "the maker's again");
+}

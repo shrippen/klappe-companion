@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Kante
 import Companion.Bridge
+import "../shell"
 import "../shell/data.js" as Data
 
 // Which frame the picture's lines show: a usual one, or one typed as width and height, as the
@@ -22,7 +23,6 @@ ColumnLayout {
     readonly property bool wide: width >= KanteStyle.unit(420)
 
     spacing: KanteStyle.unit(8)
-    Component.onCompleted: menu.read()
 
     property var frames: []
 
@@ -151,5 +151,13 @@ ColumnLayout {
             text: Texts.t("ui.light.chart_send")
             onClicked: menu.chart()
         }
+    }
+
+    // A sync may bring one.
+    Reread {
+        page: menu
+        source: Shell
+        ready: Shell.ready
+        onReread: menu.read()
     }
 }

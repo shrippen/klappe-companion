@@ -109,7 +109,8 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "addLut"]
         fn add_lut(self: Pin<&mut Light>, file: &QString, name: &QString) -> QString;
-        /// The loaded LUTs as JSON, `[{id, name, input}]`; input "logc3", "acescct" or "rec709".
+        /// The loaded LUTs as JSON, `[{id, name, input, here}]`: `here`
+        /// once its file is on this device; input "logc3", "acescct" or "rec709".
         #[qinvokable]
         fn luts(self: Pin<&mut Light>) -> QString;
         /// Says which space a LUT expects ("logc3", "acescct", "rec709").
@@ -133,6 +134,30 @@ pub(crate) mod qobject {
         /// 0 to 1 of the picture's luma, colours as Kante names them; `[]` for the wall's own.
         #[qinvokable]
         fn bands(self: Pin<&mut Light>) -> QString;
+        /// The false colour templates to choose as JSON, `[{value, text, own}]`: `value` is what the
+        /// look calls a maker's, or the id of the project's own.
+        #[qinvokable]
+        fn templates(self: Pin<&mut Light>) -> QString;
+        /// Makes an own template of the scale shown and shows it; its id, empty on failure.
+        #[qinvokable]
+        #[cxx_name = "addTemplate"]
+        fn add_template(self: Pin<&mut Light>) -> QString;
+        /// An own template as JSON, `{name, bands: [{from, to, low, high, color}], colors:
+        /// [{color, text}], room}`: `from` and `to` percent as typed, `low` and `high` from 0 to 1.
+        #[qinvokable]
+        #[cxx_name = "ownTemplate"]
+        fn own_template(self: Pin<&mut Light>, id: &QString) -> QString;
+        /// Keeps an own template typed as JSON, `{name, bands: [{from, to, color}]}`; false while
+        /// its bands cannot be shown, the one before then stays.
+        #[qinvokable]
+        #[cxx_name = "setTemplate"]
+        fn set_template(self: Pin<&mut Light>, id: &QString, json: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "addBand"]
+        fn add_band(self: Pin<&mut Light>, id: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "removeTemplate"]
+        fn remove_template(self: Pin<&mut Light>, id: &QString) -> bool;
         /// The settings of the analysis views as JSON; empty on failure.
         #[qinvokable]
         #[cxx_name = "look"]

@@ -62,7 +62,7 @@ impl Session {
     }
 
     /// The open project gets the material of `from` as entries of its own, the LUTs with their
-    /// files; answers the LUTs' new ids by their old ones. A LUT whose file is not here stays out.
+    /// files; answers the new ids by the old ones. A LUT whose file is not here stays out.
     pub(super) fn copy_material(&mut self, from: Uuid) -> BTreeMap<Uuid, Uuid> {
         let mut ids = BTreeMap::new();
         let Ok(source) = self.material_of(from) else {
@@ -85,9 +85,9 @@ impl Session {
                     m.add_lut(*id, lut.spec.v.clone(), size, now)?;
                 }
             }
-            copy_living::<FrameSpec>(&source, m, now)?;
-            copy_living::<FalseColor>(&source, m, now)?;
-            copy_living::<ScopeTarget>(&source, m, now)
+            copy_living::<FrameSpec>(&source, m, &mut ids, now)?;
+            copy_living::<FalseColor>(&source, m, &mut ids, now)?;
+            copy_living::<ScopeTarget>(&source, m, &mut ids, now)
         });
         if let Err(e) = saved {
             eprintln!("light material not copied: {e}");
@@ -131,13 +131,18 @@ impl Session {
     }
 }
 
-/// Adds each living entry of one kind to `to`.
-fn copy_living<S: Spec>(from: &Material, to: &mut Material, now: Now) -> Result<(), MaterialError>
+/// Adds each living entry of one kind to `to`, and notes its new id in `ids`.
+fn copy_living<S: Spec>(
+    from: &Material,
+    to: &mut Material,
+    ids: &mut BTreeMap<Uuid, Uuid>,
+    now: Now,
+) -> Result<(), MaterialError>
 where
     Material: Holds<S>,
 {
     for item in from.living::<S>() {
-        to.add(item.spec.v.clone(), now)?;
+        ids.insert(item.id, to.add(item.spec.v.clone(), now)?);
     }
 
     Ok(())

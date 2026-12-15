@@ -31,7 +31,7 @@ pub struct PictureView {
 }
 
 /// The word a choice has in the catalogue: its name in the document.
-fn choice<T: Serialize>(value: T) -> String {
+pub(super) fn choice<T: Serialize>(value: T) -> String {
     match serde_json::to_value(value) {
         Ok(serde_json::Value::String(name)) => name,
         _ => String::new(),
@@ -51,8 +51,8 @@ fn view_keys(look: &Look) -> Vec<String> {
     }
 }
 
-fn template_key(template: Template) -> String {
-    format!("ui.light.template.{}", choice(template))
+pub(super) fn template_key(template: Template) -> String {
+    format!("ui.light.said.template.{}", choice(template))
 }
 
 fn wave_key(wave: WaveMode) -> String {
@@ -71,6 +71,13 @@ impl Session {
             .iter()
             .map(|key| self.text(key).to_string())
             .collect();
+        if look.view == View::FalseColor {
+            let own = look.own_template().and_then(|id| self.own_template(id));
+            if let Some(own) = own {
+                parts.truncate(1);
+                parts.push(own.name);
+            }
+        }
         if look.view == View::Picture {
             let lut = look.lut.filter(|_| look.lut_on);
             let named = self.light_luts().into_iter().find(|l| Some(l.id) == lut);

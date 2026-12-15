@@ -12,11 +12,19 @@ var ALL = [
 
 // The choices of the views' menus: the look's key and its values, each with its text.
 // "wall" only where a greenscreen is measured, which keeps its own choice of both.
-var TEMPLATES = ["wall", "arri", "red", "blackmagic", "smallhd"]
 var WAVE_MODES = ["wall", "luma", "red", "green", "blue", "parade"]
 
 function templateKey(look) {
     return look.greenscreen ? "green_template" : "false_template"
+}
+// The template shown: the project's own, else the maker's.
+function template(look) {
+    return (look.greenscreen ? null : look.false_own) ?? look[templateKey(look)] ?? ""
+}
+// What the look says for a choice of `Light.templates`.
+function templateValues(look, chosen) {
+    return chosen.own ? { false_own: chosen.value }
+                      : Object.assign({ [templateKey(look)]: chosen.value }, look.greenscreen ? {} : { false_own: null })
 }
 function waveKey(look) {
     return look.greenscreen ? "green_wave" : "wave_mode"

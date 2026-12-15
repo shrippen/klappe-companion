@@ -15,6 +15,7 @@ mod material;
 mod picture;
 mod show;
 pub(crate) mod sync;
+mod templates;
 
 use std::collections::BTreeMap;
 
@@ -34,6 +35,7 @@ pub(crate) use show::named_keys;
 pub use show::{
     CheckView, Kept, LightHome, LightItem, LightView, MeasurementView, ResponseView, Tier,
 };
+pub use templates::{OwnTemplateView, TemplateView, TypedTemplate};
 
 /// Name of the document; in no backup yet (ARCHITECTURE.md, known deviations).
 const DOC: &str = "licht";
@@ -228,6 +230,7 @@ impl Session {
         let copied = self.copy_material(from);
         let mut look = self.light.book.look(Some(from));
         look.lut = look.lut.and_then(|id| copied.get(&id).copied());
+        look.false_own = look.false_own.and_then(|id| copied.get(&id).copied());
 
         self.set_light_look(look).map(|()| copied)
     }
@@ -239,18 +242,17 @@ impl Session {
         Look {
             // Taken out meanwhile, also by another device.
             lut: look.lut.filter(|id| self.lut_entry(*id).is_some()),
+            false_own: look.false_own.filter(|id| self.own_template(*id).is_some()),
             ..look
         }
-    }
-
-    /// The bands of the chosen false colour template, darkest first; none for the wall's own.
-    pub fn light_bands(&self) -> &'static [licht::Band] {
-        licht::bands(self.light_look().template())
     }
 
     /// Keeps the settings of the analysis views; a wrong one leaves the stored ones.
     pub fn set_light_look(&mut self, look: Look) -> Result<(), ServiceError> {
         if let Some(id) = look.lut.filter(|id| self.lut_entry(*id).is_none()) {
+            return Err(licht::MaterialError::NotFound(id).into());
+        }
+        if let Some(id) = look.false_own.filter(|id| self.own_template(*id).is_none()) {
             return Err(licht::MaterialError::NotFound(id).into());
         }
         let project = self.current();

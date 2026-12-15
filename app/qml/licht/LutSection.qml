@@ -45,7 +45,6 @@ ColumnLayout {
     }
 
     spacing: KanteStyle.unit(8)
-    Component.onCompleted: section.read()
 
     KanteSectionLabel {
         Layout.fillWidth: true
@@ -124,6 +123,14 @@ ColumnLayout {
                 removeAsk.item.open()
             }
         }
+    }
+
+    // A sync may bring one, or its file.
+    Reread {
+        page: section
+        source: Shell
+        ready: Shell.ready
+        onReread: section.read()
     }
 
     // Made at the first use.
