@@ -16,6 +16,14 @@ ShellPage {
     property var places: []
     property var counts: ({})
 
+    // Opened from the start page's thumb bar: back goes there, not to the camera.
+    property bool direct: false
+    onOpenedChanged: {
+        if (!page.opened) {
+            page.direct = false
+        }
+    }
+
     folder: "sucher/"
     title: Texts.t("ui.sucher.title")
     onReload: page.read()
@@ -34,8 +42,16 @@ ShellPage {
         page.counts = Data.parse(Sucher.counts()) ?? ({})
     }
 
-    function back() {
+    function toCamera() {
         page.swap("FinderPage", {})
+    }
+
+    function back() {
+        if (page.direct) {
+            page.close()
+            return
+        }
+        page.toCamera()
     }
 
     // The system's back too.
@@ -49,7 +65,7 @@ ShellPage {
         mainAction: QQC2.Action {
             text: Texts.t("ui.sucher.open")
             enabled: Finder.available && page.hasProject
-            onTriggered: page.back()
+            onTriggered: page.toCamera()
         }
     }
 

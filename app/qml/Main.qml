@@ -63,7 +63,7 @@ Kirigami.ApplicationWindow {
             actions: {
                 start: { text: "ui.light.mode.monitor", page: "licht/MeasurePage", props: () => ({ wish: "monitor" }) },
                 main: { text: "ui.light.mode.greenscreen", page: "licht/MeasurePage", props: () => ({ wish: "greenscreen" }) },
-                end: { text: "ui.home.pictures", page: "licht/ListPage" }
+                end: { text: "ui.home.pictures", page: "licht/ListPage", props: () => ({ direct: true }) }
             },
             settingsSection: "licht/LightSettings",
             preload: [
@@ -80,7 +80,7 @@ Kirigami.ApplicationWindow {
             homePage: "sucher/FinderPage",
             // A shooting day names no location, so the last one stands in for it.
             actions: {
-                start: { text: "ui.home.pictures", page: "sucher/ListPage" },
+                start: { text: "ui.home.pictures", page: "sucher/ListPage", props: () => ({ direct: true }) },
                 main: { text: "ui.sucher.open", page: "sucher/FinderPage" },
                 end: {
                     text: "ui.home.last_place",
@@ -205,16 +205,33 @@ Kirigami.ApplicationWindow {
     function showModule(entry) {
         drawer.close()
         root.toStart()
+        root.noteModule(entry)
         if (entry.homePage) {
             root.pages.open(entry.homePage, {})
-            root.noteModule(entry)
         }
     }
 
     // A page of a module, from an action of the thumb bar.
     function runAction(entry, action) {
+        strayTaps.restart()
         root.pages.open(action.page, action.props?.() ?? {})
         root.noteModule(entry)
+    }
+
+    // Where the thumb bar was, the page it opened has its own buttons: the second tap of a double tap
+    // is not for them.
+    Timer {
+        id: strayTaps
+
+        interval: 500
+    }
+    MouseArea {
+        z: 1
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: homePage.footer.height
+        visible: strayTaps.running
     }
 
     // The module used last: the start page shows its actions.

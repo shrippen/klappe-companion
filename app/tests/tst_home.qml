@@ -246,10 +246,67 @@ TestCase {
         mouseClick(button("ui.home.last_place"))
         tryCompare(win.pageStack.currentItem, "objectName", "finderPage", 2000)
         compare(win.pageStack.currentItem.placeName, "Burghof")
+        // "BILDER" there leads to that location's stills, not to the start page (review of #192).
+        wait(700)
+        win.pageStack.currentItem.showKept()
+        tryVerify(() => win.pageStack.currentItem === win.pages.items["sucher/PlacePage"], 2000)
+        compare(win.pageStack.currentItem.place, "a-hof")
         backHome()
         mouseClick(button("ui.sucher.open"))
         tryCompare(win.pageStack.currentItem, "objectName", "finderPage", 2000)
         compare(win.pageStack.currentItem.place, "")
+    }
+
+    // Review of #192: who only looks at the pictures comes back without the camera.
+    function test_the_pictures_of_the_thumb_bar_go_back_to_the_start_page() {
+        dayWith(takes)
+        for (const [module, list] of [["light", "licht/ListPage"], ["sucher", "sucher/ListPage"]]) {
+            Shell.lastModule = module
+            start(resume(0))
+            for (const back of [() => win.pageStack.currentItem.back(), () => win.pageStack.goBack()]) {
+                mouseClick(button("ui.home.pictures"))
+                tryVerify(() => win.pageStack.currentItem === win.pages.items[list], 2000)
+                wait(700)
+                back()
+                tryVerify(() => win.pageStack.currentItem === home, 2000, list)
+                wait(700)
+            }
+            // From the camera it still leads back to the camera.
+            win.showModule(win.modules.find(m => m.id === module))
+            win.pageStack.currentItem.swap("ListPage", {})
+            wait(700)
+            win.pageStack.currentItem.back()
+            verify(win.pageStack.currentItem.objectName !== "", "a camera page")
+            backHome()
+            win.destroy()
+        }
+    }
+
+    // Review of #192: the second tap of a double tap hit the page that was opening.
+    function test_a_double_tap_on_the_thumb_bar_opens_one_page() {
+        dayWith(takes)
+        Shell.lastModule = "light"
+        start(resume(0))
+        for (const gap of [0, 60, 250]) {
+            FixedCamera.calls = []
+            const spot = button("ui.light.mode.monitor").mapToItem(win.contentItem, 20, 20)
+            mouseClick(win.contentItem, spot.x, spot.y)
+            wait(gap)
+            mouseClick(win.contentItem, spot.x, spot.y)
+            wait(700)
+            compare(win.pageStack.currentItem.objectName, "measurePage", "gap " + gap)
+            compare(FixedCamera.calls.filter(c => c === "open").length, 1, "gap " + gap)
+            backHome()
+        }
+    }
+
+    // Review of #192: the menu's entry counts as use too.
+    function test_the_menu_brings_the_first_modules_thumb_bar_back() {
+        dayWith(takes)
+        Shell.lastModule = "light"
+        start(resume(0))
+        win.showModule(win.modules[0])
+        tryVerify(() => bar() === "ui.media.photo,ui.home.take,ui.home.note", 2000)
     }
 
     function test_without_a_project_the_thumb_bar_holds_what_needs_none() {

@@ -54,7 +54,9 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Seite; das zuletzt geöffnete gilt beim nächsten Start; das Seitenmenü nennt es oben); darunter
   „Weiter: <Projekt> · <Drehtag>“ (der zuletzt benutzte Drehtag des offenen Projekts) mit
   einer Kachel je Modul, die Takes und offene Punkte des Drehtags zeigt und ihn mit einem Tipp öffnet;
-  unten die Daumenleiste für denselben Drehtag (Eigentümer 09.12.2026): „Take“ öffnet die Takes, „Foto“
+  unten die Daumenleiste des zuletzt benutzten Moduls (Eigentümer 15.12.2026), auch nach einem Neustart:
+  Licht „Monitor“, „Greenscreen“, „Bilder“; Sucher „Bilder“, „Sucher“, „Letzter Ort“ (der Drehort des
+  neuesten Bildes; fehlt ohne eines); VFX für denselben Drehtag (Eigentümer 09.12.2026): „Take“ öffnet die Takes, „Foto“
   und „Sprachnotiz“ beginnen gleich die Kamera oder die Sprachnotiz am neuesten Take (ohne Take öffnet sich
   das Blatt „Neue Einstellung“; ohne Mikrofon fehlt „Sprachnotiz“); in der Projektwahl die Projekte (zuletzt benutzt zuerst) und „Neues Projekt“; das offene Projekt antippen
   zeigt seine Drehtage (neuester zuerst) und „Neuer Drehtag“. Ein neues Projekt bekommt die
