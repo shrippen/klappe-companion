@@ -1,0 +1,155 @@
+import QtQuick
+import QtQuick.Layouts
+import Kante
+import Companion.Bridge
+import Companion.Platform
+import "../shell"
+import "../shell/data.js" as Data
+
+// One still: the picture with its bands, its name and note (saved while typing), its location,
+// and "Löschen" (asked first; the still stays in the data, E-30, so it can come back).
+ShellPage {
+    id: page
+
+    objectName: "stillPage"
+
+    property string stillId: ""
+    property var still: ({ id: "", name: "", note: "", place: "", file: "", time: "", focal: "", format: "" })
+    property var places: []
+
+    folder: "sucher/"
+    title: page.still.name !== "" ? page.still.name : page.still.time
+    onReload: page.read()
+    onStillIdChanged: page.read()
+
+    // Draws the page once before it is opened (PageCache).
+    function warm() {
+        page.read()
+    }
+
+    function read() {
+        page.places = Data.parse(Sucher.places()) ?? []
+        if (page.stillId === "") {
+            return
+        }
+        // The still is found among those of every location: it may have moved.
+        const all = [""].concat(page.places.map(p => p.id))
+        for (const place of all) {
+            const found = (Data.parse(Sucher.stills(place)) ?? []).find(s => s.id === page.stillId)
+            if (found) {
+                page.still = found
+                // A reread after its own save must not undo what is being typed ("Burg " kept).
+                if (!name.activeFocus) {
+                    name.text = found.name
+                }
+                if (!note.area.activeFocus) {
+                    note.text = found.note
+                }
+                return
+            }
+        }
+    }
+
+    ConfirmDialog {
+        id: removeAsk
+
+        objectName: "stillRemoveAsk"
+        heading: Texts.t("ui.sucher.remove")
+        question: Texts.t("ui.sucher.remove_ask")
+        onAccepted: {
+            if (Sucher.remove(page.stillId)) {
+                page.leave()
+            }
+        }
+    }
+
+    ColumnLayout {
+        spacing: KanteStyle.unit(12)
+
+        Image {
+            objectName: "stillPicture"
+            Layout.fillWidth: true
+            Layout.preferredHeight: width * (sourceSize.height > 0 ? sourceSize.height / sourceSize.width : 0.5)
+            fillMode: Image.PreserveAspectFit
+            asynchronous: true
+            source: page.still.file !== "" ? "file://" + page.still.file : ""
+        }
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: [page.still.time, page.still.focal, page.still.format].filter(t => t !== "").join(" · ")
+            color: KanteStyle.mutedTextColor
+            font: KanteStyle.labelFont()
+        }
+
+        SectionCard {
+            title: Texts.t("ui.sucher.still")
+
+            KanteTextField {
+                id: name
+
+                objectName: "stillName"
+                Layout.fillWidth: true
+                placeholderText: Texts.t("ui.sucher.name")
+                Accessible.name: Texts.t("ui.sucher.name")
+                onTextEdited: nameSaver.typed()
+                onEditingFinished: Sucher.setName(nameSaver.settle(), name.text)
+            }
+            SaveWhileTyping {
+                id: nameSaver
+
+                owner: page.stillId
+                onDue: Sucher.setName(nameSaver.settle(), name.text)
+            }
+            KanteTextArea {
+                id: note
+
+                objectName: "stillNote"
+                Layout.fillWidth: true
+                placeholderText: Texts.t("ui.sucher.note")
+                Accessible.name: Texts.t("ui.sucher.note")
+                onTextChanged: {
+                    if (note.area.activeFocus) {
+                        noteSaver.typed()
+                    }
+                }
+            }
+            // Leaving the note saves it at once.
+            Connections {
+                target: note.area
+
+                function onActiveFocusChanged() {
+                    if (!note.area.activeFocus) {
+                        Sucher.setNote(noteSaver.settle(), note.text)
+                    }
+                }
+            }
+            SaveWhileTyping {
+                id: noteSaver
+
+                owner: page.stillId
+                onDue: Sucher.setNote(noteSaver.settle(), note.text)
+            }
+            KanteComboBox {
+                objectName: "stillPlace"
+                Layout.fillWidth: true
+                model: [{ id: "", name: Texts.t("ui.sucher.no_place") }].concat(page.places)
+                textRole: "name"
+                currentIndex: Math.max(0, model.findIndex(p => p.id === page.still.place))
+                onActivated: index => {
+                    if (Sucher.setPlace(page.stillId, model[index].id)) {
+                        page.read()
+                    }
+                }
+            }
+        }
+
+        KanteButton {
+            objectName: "stillRemove"
+            Layout.fillWidth: true
+            emphasis: KanteButton.Emphasis.Destructive
+            text: Texts.t("ui.sucher.remove")
+            onClicked: removeAsk.open()
+        }
+    }
+}

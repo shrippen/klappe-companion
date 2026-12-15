@@ -3,8 +3,8 @@
 use jiff::tz::Offset;
 use klappe_datenblatt::{
     Added, Date, EntityKind, FieldEdit, FieldId, FilterEdit, Kind, LensEdit, Now, Reach, Reg,
-    Settings, Sheet, ShotRef, Slate, SplatEdit, Stamp, Time, TrashKind, Value as CoreValue, Values,
-    VfxError,
+    SetError, Settings, Sheet, ShotRef, Slate, SplatEdit, Stamp, Time, TrashKind,
+    Value as CoreValue, Values, VfxError,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -37,7 +37,7 @@ pub struct Filled {
 /// `2026-12-03 21:30` / `03.12.2026 21:30` read in `offset`. A bare `21:30` is an error: nothing
 /// is guessed about the day.
 fn stamp(text: &str, offset: Offset, now: Stamp) -> Result<Stamp, ServiceError> {
-    let bad = || VfxError::Time(text.to_string());
+    let bad = || SetError::Time(text.to_string());
     if text == NOW {
         return Ok(now);
     }
@@ -63,12 +63,12 @@ fn day_date(text: &str) -> Result<Date, ServiceError> {
     };
 
     iso.parse()
-        .map_err(|_| VfxError::Time(text.to_string()).into())
+        .map_err(|_| SetError::Time(text.to_string()).into())
 }
 
 fn clock(text: &str) -> Result<Time, ServiceError> {
     text.parse::<Time>()
-        .map_err(|_| VfxError::Time(text.to_string()).into())
+        .map_err(|_| SetError::Time(text.to_string()).into())
 }
 
 /// A page's value for a field; a time field also takes a time with its date and `now` (see `stamp`).

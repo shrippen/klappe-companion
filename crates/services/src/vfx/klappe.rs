@@ -53,18 +53,8 @@ impl Session {
     /// when the copy cannot be read: recording never waits for Klappe (the reason goes to the
     /// log).
     pub(super) fn location_names(&self) -> Vec<String> {
-        let loaded = match self.klappe_link() {
-            Ok(Some(link)) => self.klappe(link.project),
-            Ok(None) => return Vec::new(),
-            Err(e) => Err(e),
-        };
-        let loaded = match loaded {
-            Ok(Some(loaded)) => loaded,
-            Ok(None) => return Vec::new(),
-            Err(e) => {
-                eprintln!("locations of the Klappe copy unreadable: {e}");
-                return Vec::new();
-            }
+        let Some(loaded) = self.klappe_copy() else {
+            return Vec::new();
         };
 
         let mut names: Vec<String> = Vec::new();

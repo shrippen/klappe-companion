@@ -8,4 +8,5 @@ mod light;
 mod qt_clock;
 mod session;
 mod shell;
+mod sucher;
 mod vfx;

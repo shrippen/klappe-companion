@@ -4,6 +4,7 @@ use companion_licht::{CardFault, LightError, LutError};
 use companion_store::StoreError;
 use klappe_datenblatt::VfxError;
 use klappe_remote::RemoteError;
+use klappe_sucher::SucherError;
 
 use crate::vfx::MEDIA_MAX_BYTES;
 
@@ -14,6 +15,8 @@ pub enum ServiceError {
     Store(#[from] StoreError),
     #[error(transparent)]
     Vfx(#[from] VfxError),
+    #[error(transparent)]
+    Set(#[from] klappe_datenblatt::SetError),
     #[error("pdf: {0}")]
     Pdf(#[from] klappe_export::ExportError),
     #[error("json: {0}")]
@@ -53,6 +56,10 @@ pub enum ServiceError {
     /// The camera failed its check: no card is taken with it.
     #[error("the camera's answer to light is not to be trusted")]
     CameraUnsure,
+    #[error(transparent)]
+    Sucher(#[from] klappe_sucher::SucherError),
+    #[error("the Sucher needs an open project")]
+    NoSucherProject,
     #[error("the day's ZIP or the backup is missing")]
     NotExported,
     #[error("Klappe project: {0}")]
@@ -108,7 +115,19 @@ impl ServiceError {
             ServiceError::MediaTooBig => Some("ui.error.media_big"),
             ServiceError::Photo(_) => Some("ui.error.photo"),
             ServiceError::NotExported => Some("ui.error.not_closed"),
-            _ => self.light_key(),
+            _ => self.light_key().or_else(|| self.sucher_key()),
+        }
+    }
+
+    /// Keys of the Sucher.
+    fn sucher_key(&self) -> Option<&'static str> {
+        match self {
+            ServiceError::NoSucherProject => Some("ui.error.sucher_no_project"),
+            ServiceError::Sucher(SucherError::NotFound(_)) => Some("ui.error.gone"),
+            ServiceError::Sucher(
+                SucherError::SchemaTooNew { .. } | SucherError::NoSchema | SucherError::Yaml(_),
+            ) => Some("ui.error.save"),
+            _ => None,
         }
     }
 

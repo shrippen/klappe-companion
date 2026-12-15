@@ -48,13 +48,19 @@ qt_add_qml_module(companion_platform
         platform/camera_hold.h
         platform/fixed_camera.h platform/fixed_camera.cpp platform/camera_device.h platform/camera_device.cpp
         platform/meter_flow.h platform/meter_flow.cpp platform/traces.h platform/traces.cpp
-        platform/trace_provider.h platform/trace_provider.cpp platform/trace_worker.h platform/paths.h platform/permission.h)
+        platform/trace_provider.h platform/trace_provider.cpp platform/trace_worker.h platform/paths.h platform/permission.h
+        platform/finder.h platform/finder.cpp platform/finder_device.h platform/lens_choice.h platform/lens_choice.cpp
+        platform/still_bands.h platform/still_bands.cpp)
 target_include_directories(companion_platform PRIVATE platform)   # the generated registration includes <platform.h>
 target_link_libraries(companion_platform PRIVATE Qt6::Core Qt6::Qml Qt6Keychain::Qt6Keychain Qt6::Network Qt6::Multimedia Qt6::Gui Qt6::Quick)
 if(ANDROID)
     # The system's camera, held at a fixed exposure (camera_device.cpp).
     target_link_libraries(companion_platform PRIVATE camera2ndk mediandk)
+    # The Sucher's cameras: camera2, every lens (finder_device.h).
+    target_sources(companion_platform PRIVATE platform/finder_device_android.cpp)
 else()
+    # The Sucher's cameras elsewhere: Qt Multimedia (finder_device.h).
+    target_sources(companion_platform PRIVATE platform/finder_device_qt.cpp)
     # Runs with every build: the order of camera and voice note.
     add_executable(camera_turn_test tests/camera_turn_test.cpp)
     target_include_directories(camera_turn_test PRIVATE platform)
@@ -67,6 +73,15 @@ else()
     add_executable(camera_hold_test tests/camera_hold_test.cpp)
     target_include_directories(camera_hold_test PRIVATE platform)
     add_custom_command(TARGET camera_hold_test POST_BUILD COMMAND camera_hold_test)
+    # And which of the phone's cameras the viewfinder takes for a focal length.
+    add_executable(lens_choice_test tests/lens_choice_test.cpp platform/lens_choice.cpp)
+    target_include_directories(lens_choice_test PRIVATE platform)
+    add_custom_command(TARGET lens_choice_test POST_BUILD COMMAND lens_choice_test)
+    # And the bands a Sucher still carries.
+    add_executable(still_bands_test tests/still_bands_test.cpp platform/still_bands.cpp)
+    target_include_directories(still_bands_test PRIVATE platform)
+    target_link_libraries(still_bands_test PRIVATE Qt6::Gui)
+    add_custom_command(TARGET still_bands_test POST_BUILD COMMAND still_bands_test)
     # And the waveform and vectorscope of a picture.
     add_executable(traces_test tests/traces_test.cpp platform/traces.cpp)
     target_include_directories(traces_test PRIVATE platform)
@@ -125,6 +140,10 @@ qt_add_qml_module(companion
         qml/licht/views.js
         qml/licht/WallColor.qml
         qml/licht/WallValues.qml
+        qml/sucher/FinderPage.qml
+        qml/sucher/HomePage.qml
+        qml/sucher/PlacePage.qml
+        qml/sucher/StillPage.qml
         qml/vfx/CameraPage.qml
         qml/vfx/CellFrame.qml
         qml/vfx/CheckCell.qml
