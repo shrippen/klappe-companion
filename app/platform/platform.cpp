@@ -340,6 +340,38 @@ void Platform::setTurning(Platform::Turning turning)
 #endif
 }
 
+void Platform::feel(Platform::Touch touch)
+{
+#ifdef Q_OS_ANDROID
+    // android.view.HapticFeedbackConstants: each phone's own tuned ticks, no permission needed.
+    constexpr jint kLongPress = 0;
+    constexpr jint kClockTick = 4;
+    constexpr jint kConfirm = 16;    // since Android 11
+    constexpr jint kReject = 17;     // since Android 11
+    const jint kind = touch == Touch::Detent ? kClockTick : touch == Touch::Stop ? kReject : kConfirm;
+
+    // A view gives the feedback, on Android's main thread.
+    QNativeInterface::QAndroidApplication::runOnAndroidMainThread([kind] {
+        const QJniObject activity = QNativeInterface::QAndroidApplication::context();
+        const QJniObject window = activity.callObjectMethod("getWindow", "()Landroid/view/Window;");
+        if (!window.isValid()) {
+            return;
+        }
+
+        const QJniObject view = window.callObjectMethod("getDecorView", "()Landroid/view/View;");
+        const auto tick = [&view](jint constant) {
+            return view.callMethod<jboolean>("performHapticFeedback", "(I)Z", constant);
+        };
+        // An older Android does not know the newer ones.
+        if (view.isValid() && !tick(kind) && kind != kClockTick) {
+            tick(kLongPress);
+        }
+    });
+#else
+    Q_UNUSED(touch)
+#endif
+}
+
 QString Platform::deviceModel() const
 {
 #ifdef Q_OS_ANDROID

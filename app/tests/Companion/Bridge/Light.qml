@@ -20,8 +20,8 @@ QtObject {
     property var calls: []
     property int looks: 0
     property var lookValue: ({
-        frame_on: true, frame_ratio: 2.39, legend: true, wave_opacity: 1.0, top_view: "false_color",
-        bottom_view: "wave", focus: null
+        frame_on: true, frame_ratio: 2.39, legend: true, wave_opacity: 1.0, view: "false_color",
+        fill: false
     })
 
     function run(call) {

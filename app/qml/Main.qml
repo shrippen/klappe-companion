@@ -222,6 +222,14 @@ Kirigami.ApplicationWindow {
 
     function dropClosed() {
         const stack = root.pageStack
+        // A page that had the window alone does not stay beside the one it was left for.
+        for (let i = stack.currentIndex + 1; i < stack.depth; ++i) {
+            if (stack.get(i).alone ?? false) {
+                stack.pop(stack.get(i - 1))
+                return
+            }
+        }
+
         const columns = Math.max(1, Math.floor(stack.width / stack.defaultColumnWidth))
         const inSight = stack.currentIndex + columns
         if (inSight < stack.depth) {

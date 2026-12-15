@@ -13,7 +13,7 @@ import "../shell/data.js" as Data
 // its bands (`Finder.keep`, `Sucher.keep`). Whichever lens of the phone comes nearest is used.
 //
 //   ┌─────────────────────────────────┐
-//   │ ‹  Rittersaal        [Rahmen][LUT][⋯]
+//   │ ‹  Rittersaal        [Rahmen][LUT][⚙]
 //   │ ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ │
 //   │            picture         [ 18]│
 //   │                            [ 35]│
@@ -85,7 +85,7 @@ ShellPage {
         onTriggered: Finder.close()
     }
 
-    // A switch or the frame menu changed the look: saved at once, shown if Licht took it.
+    // A switch or the sheet behind the gear changed the look: saved at once, shown if Licht took it.
     function change(key, value) {
         const next = Object.assign({}, page.look)
         next[key] = value
@@ -247,15 +247,25 @@ ShellPage {
                 font: KanteStyle.labelFont()
             }
         }
-        ViewTools {
+        Row {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.margins: KanteStyle.unit(8)
-            columns: 3
-            viewId: "picture"
-            look: page.look
-            onSwitched: (key, value) => page.change(key, value)
-            onMenu: (viewId, at) => frameMenu.show(at)
+            spacing: KanteStyle.unit(6)
+
+            ViewTools {
+                columns: 2
+                viewId: "picture"
+                look: page.look
+                onSwitched: (key, value) => page.change(key, value)
+            }
+            KanteOverlayButton {
+                objectName: "gearButton"
+                minHeight: KanteStyle.unit(48)
+                text: Texts.t("ui.camera.settings")
+                sign: KanteGear {}
+                onClicked: sheet.open()
+            }
         }
         Column {
             anchors.right: parent.right
@@ -330,25 +340,13 @@ ShellPage {
         text: Texts.t("ui.sucher.not_kept")
     }
 
-    // Made at the first "⋯".
-    Loader {
-        id: frameMenu
+    ViewSheet {
+        id: sheet
 
-        function show(at) {
-            frameMenu.active = true
-            frameMenu.item.ratio = page.look.frame_ratio ?? 0
-            frameMenu.item.openAt(at)
-        }
-
-        active: false
-
-        sourceComponent: FrameMenu {
-            canChart: false
-            onChosen: r => {
-                page.change("frame_ratio", r)
-                page.change("frame_on", true)
-                close()
-            }
-        }
+        look: page.look
+        viewId: "picture"
+        sections: ["picture"]
+        canChart: false
+        onChanged: (key, value) => page.change(key, value)
     }
 }

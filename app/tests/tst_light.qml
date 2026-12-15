@@ -36,13 +36,14 @@ TestCase {
         FixedCamera.locked = false
         FixedCamera.error = ""
         FixedCamera.available = true
-        Light.lookValue = { frame_on: true, frame_ratio: 2.39, legend: true, wave_opacity: 1, top_view: "false_color",
-            bottom_view: "wave", focus: null, false_template: "wall", wave_mode: "wall", scope_gain: false,
+        Light.lookValue = { frame_on: true, frame_ratio: 2.39, legend: true, wave_opacity: 1, view: "false_color",
+            fill: false, false_template: "wall", wave_mode: "wall", scope_gain: false,
             scope_bright: false, scope_skin: true, scope_targets: true, mono: "luma" }
         Light.bandsValue = []
         Light.lutsValue = []
         Light.chainValue = null
         FixedCamera.traces = ({})
+        Platform.felt = []
         Light.looks = 0
         win = null
         const comp = Qt.createComponent("../qml/Main.qml")
@@ -54,6 +55,7 @@ TestCase {
     }
 
     function cleanup() {
+        Shell.templates = ({})
         if (!win) {
             return
         }
@@ -102,7 +104,7 @@ TestCase {
         openMeter()
         compare(FixedCamera.calls.join(), "open")
         verify(find("meterNote").visible, "the exposure is being set")
-        verify(!find("keepButton").enabled)
+        verify(!find("shutter").enabled)
 
         FixedCamera.locked = true
         FixedCamera.response("{}", "{}")
@@ -113,7 +115,7 @@ TestCase {
         compare(find("wallColor").tolerance, 1 / 3)
         compare(texts("wallNote").join(), "! Links 0,9 Blenden zu dunkel")
 
-        find("keepButton").clicked()
+        find("shutter").clicked()
         compare(Light.calls.join(), "keep:wall-1.jpg")
         verify(find("meterAnswer").visible)
     }
@@ -147,80 +149,197 @@ TestCase {
         return found
     }
 
-    // Upright (owner, 14.12.2026): the picture's views above, the waveform and vectorscope below;
-    // each area swiped.
-    function test_upright_shows_two_areas() {
+    function over(a, b) {
+        const p = a.mapToItem(null, 0, 0)
+        const q = b.mapToItem(null, 0, 0)
+        return p.x < q.x + b.width && q.x < p.x + a.width && p.y < q.y + b.height && q.y < p.y + a.height
+    }
+
+    // The words on the controls as the German catalogue has them: what fits depends on them (the
+    // double answers with the keys).
+    readonly property var words: ({
+        "ui.light.even": "in ±⅓ Blende",
+        "ui.light.range": "Von %1 bis %2",
+        "ui.light.key": "Wand gegen Graukarte",
+        "ui.light.tool.frame": "Rahmen",
+        "ui.light.tool.legend": "Legende",
+        "ui.light.tool.through": "Bild dahinter",
+        "ui.light.tool.gain": "2×",
+        "ui.light.tool.bright": "Hell",
+        "ui.light.tool.skin": "Hautlinie",
+        "ui.light.tool.targets": "Ziele",
+        "ui.light.mono.luma": "Luma",
+        "ui.light.mono.red": "R",
+        "ui.light.mono.green": "G",
+        "ui.light.mono.blue": "B",
+        "ui.light.tool.lut": "LUT",
+        "ui.light.template.wall": "Wand in Blenden",
+        "ui.camera.open": "OPEN",
+        "ui.camera.fill": "FILL",
+        "ui.light.short.false_color": "FLSCLR",
+        "ui.light.short.picture": "IMG",
+        "ui.light.short.mono": "S/W",
+        "ui.light.short.wave": "WVFRM",
+        "ui.light.short.scope": "VCTSCP",
+        "ui.light.short.card": "Karte",
+        "ui.light.short.relock": "Neu"
+    })
+
+    function sizes() {
+        // The Pixel 4, on its side with and without its status bar, and upright.
+        return [{ tag: "lying", width: 829, height: 392 }, { tag: "lying, low", width: 829, height: 338 },
+                { tag: "upright", width: 392, height: 829 }]
+    }
+
+    function hold(data) {
+        Shell.templates = words
+        win.width = 420
+        win.height = 800
+        waitForRendering(win.contentItem)
         measuring()
-        verify(find("uprightMeter"))
-        compare(visibleNamed("wallColor").length, 1)
+        win.width = data.width
+        win.height = data.height
+        waitForRendering(win.contentItem)
+    }
+
+    // One view (owner, 15.12.2026), chosen on the wheel, which ticks; the next time the meter
+    // opens with it.
+    function test_the_wheel_turns_the_view() {
+        measuring()
+        compare(find("meterView").viewId, "false_color")
+        find("wheel").turnTo(3)
+        compare(Light.lookValue.view, "wave")
         compare(visibleNamed("wallWave").length, 1)
         compare(find("wallWave").bandTo, 1 / 3)
-        compare(find("wallWave").bandFrom, -1 / 3)
-        find("bottomDots").activated(1)
-        compare(Light.lookValue.bottom_view, "scope")
+        tryVerify(() => !find("wallColor"), 2000, "only the view shown is made")
+        compare(Platform.felt.join(), String(Platform.Touch.Detent))
+        find("wheel").turnTo(5)
+        compare(Platform.felt.slice(1).join(), [Platform.Touch.Stop, Platform.Touch.Detent].join())
 
-        find("topDots").activated(1)
-        compare(Light.lookValue.top_view, "picture")
-        tryCompare(find("topStrip"), "currentIndex", 1, 2000)
-        tryVerify(() => visibleNamed("frameGuide").length === 1, 2000)
-        compare(visibleNamed("frameGuide")[0].ratio, 2.39)
+        cleanup()
+        measuring()
+        compare(find("wheel").currentIndex, 4)
+        compare(find("meterView").viewId, "scope")
     }
 
-    // Upright, the switches and dots lie under the views, not on them (Pixel 4, 15.12.2026: they
-    // covered the waveform's axes), and the waveform has room to be read.
-    function test_upright_tools_leave_the_views_free() {
-        Light.lookValue = Object.assign(Light.lookValue, { top_view: "picture" })
-        measuring()
-        waitForRendering(win.contentItem)
-        const over = (a, b) => {
-            const p = a.mapToItem(null, 0, 0)
-            const q = b.mapToItem(null, 0, 0)
-            return p.x < q.x + b.width && q.x < p.x + a.width && p.y < q.y + b.height && q.y < p.y + a.height
-        }
-        for (const [strip, tools] of [["topStrip", ["frameSwitch", "topDots"]], ["bottomStrip", ["throughSwitch", "bottomDots"]]]) {
-            for (const name of tools) {
-                verify(!over(find(strip), visibleNamed(name)[0]), name + " lies on " + strip)
+    function test_no_control_lies_on_another_data() {
+        return sizes()
+    }
+
+    function test_no_control_lies_on_another(data) {
+        Light.measureJson = measured(["Links 0,9 Blenden zu dunkel", "Rechts 0,5 Blenden zu hell"])
+        const names = ["backButton", "wheel", "fillButton", "gearButton", "shutter", "cardButton", "relockButton", "evenFigure", "wallNote"]
+        for (const view of ["false_color", "mono", "scope"]) {
+            Light.lookValue = Object.assign(Light.lookValue, { view: view })
+            cleanup()
+            hold(data)
+            const tools = { false_color: ["legendSwitch"], mono: ["mono_luma", "mono_blue"], scope: ["gainSwitch", "targetSwitch"] }[view]
+            const all = names.concat(tools).map(n => ({ name: n, item: visibleNamed(n)[0] }))
+            for (const one of all) {
+                verify(one.item, view + ": " + one.name)
+                const at = one.item.mapToItem(null, 0, 0)
+                verify(at.x >= 0 && at.y >= 0 && at.x + one.item.width <= data.width && at.y + one.item.height <= data.height, view + ": " + one.name + " runs off at " + at)
+                for (const other of all) {
+                    verify(one === other || !over(one.item, other.item), view + ": " + one.name + " lies on " + other.name)
+                }
             }
         }
-        verify(find("bottomStrip").height >= find("topStrip").height / 2, "the waveform has half the picture's height")
     }
 
-    // On its side: all views; a tap opens one as large as the screen, "Alle" goes back.
-    function test_lying_opens_one_view_and_all_again() {
-        win.width = 800
-        win.height = 420
-        measuring()
-        tryVerify(() => find("lyingMeter"), 2000)
-        compare(visibleNamed("tile").length, 5)
-
-        mouseClick(visibleNamed("tile")[1])
-        compare(Light.lookValue.focus, "picture")
-        tryVerify(() => find("focusedView"), 2000)
-        compare(find("focusedView").viewId, "picture")
-
-        mouseClick(find("allViews"))
-        compare(Light.lookValue.focus, null)
-        tryCompare(visibleNamed("tile"), "length", 5, 2000)
+    // Open gate shows the whole sensor beside the controls; filled, it reaches every edge.
+    function test_open_gate_or_filled_data() {
+        return sizes()
     }
 
-    // The quick switches save the look at once; the menu takes a frame typed as width and height.
+    function test_open_gate_or_filled(data) {
+        Light.lookValue = Object.assign(Light.lookValue, { view: "picture" })
+        hold(data)
+        const ratio = data.width > data.height ? 4 / 3 : 3 / 4
+        const guide = () => visibleNamed("frameGuide")[0]
+        fuzzyCompare(guide().width / guide().height, ratio, 0.01)
+        verify(guide().width <= find("stage").width + 1 && guide().height <= find("stage").height + 1, "whole")
+        for (const name of ["wheel", "shutter", "frameSwitch"]) {
+            verify(!over(find(name), guide()), name + " lies on the picture")
+        }
+
+        find("fillButton").clicked()
+        compare(Light.lookValue.fill, true)
+        waitForRendering(win.contentItem)
+        fuzzyCompare(guide().width / guide().height, ratio, 0.01)
+        verify(guide().width >= data.width - 1 && guide().height >= data.height - 1, "to the edge: " + guide().width + " x " + guide().height)
+    }
+
+    // On the Pixel 4 the switches covered the waveform's axes (15.12.2026).
+    function test_the_waveform_is_free_data() {
+        return sizes()
+    }
+
+    function test_the_waveform_is_free(data) {
+        for (const fill of [false, true]) {
+            Light.lookValue = Object.assign(Light.lookValue, { view: "wave", fill: fill })
+            cleanup()
+            hold(data)
+            const wave = visibleNamed("wallWave")[0]
+            for (const name of ["backButton", "wheel", "gearButton", "shutter", "throughSwitch", "evenFigure"]) {
+                verify(!over(visibleNamed(name)[0], wave), name + " lies on the waveform, filled " + fill)
+            }
+            verify(wave.height >= 180, "high enough to read: " + wave.height)
+        }
+    }
+
+    function openSheet() {
+        find("gearButton").clicked()
+        tryVerify(() => findChild(win.Overlay.overlay, "frameTake"), 2000)
+        waitForRendering(win.contentItem)
+        return win.Overlay.overlay
+    }
+
+    // The quick switches save the look at once; the sheet takes a frame typed as width and height.
     function test_switches_and_frame_are_kept() {
-        Light.lookValue = Object.assign(Light.lookValue, { top_view: "picture" })
+        Light.lookValue = Object.assign(Light.lookValue, { view: "picture" })
         measuring()
-        const legendless = Light.looks
+        const before = Light.looks
         find("frameSwitch").clicked()
         compare(Light.lookValue.frame_on, false)
-        verify(Light.looks > legendless)
+        verify(Light.looks > before)
         compare(visibleNamed("frameGuide")[0].ratio, 0)
 
-        find("viewMenu").clicked()
-        const menu = win.Overlay.overlay
-        tryVerify(() => findChild(menu, "frameWidth"), 2000)
+        const menu = openSheet()
         findChild(menu, "frameWidth").text = "1920"
         findChild(menu, "frameHeight").text = "1080"
         findChild(menu, "frameTake").clicked()
         fuzzyCompare(Light.lookValue.frame_ratio, 16 / 9, 0.001)
         compare(Light.lookValue.frame_on, true)
+    }
+
+    // Behind the gear, in the middle of the window, the settings of the view shown first.
+    function test_the_sheet_opens_in_the_middle_data() {
+        return sizes()
+    }
+
+    function test_the_sheet_opens_in_the_middle(data) {
+        for (const [view, first] of [["wave", "choice_parade"], ["picture", "framePreset"], ["false_color", "choice_arri"]]) {
+            Light.lookValue = Object.assign(Light.lookValue, { view: view })
+            cleanup()
+            hold(data)
+            const menu = openSheet()
+            const item = findChild(menu, first)
+            tryVerify(() => {
+                const at = item.mapToItem(null, 0, 0)
+                return at.y >= 0 && at.y + item.height < data.height * 0.8
+            }, 2000, first + " is in sight")
+            // The popup's own item: centred, inside the window.
+            let sheet = item
+            while (sheet.parent !== menu) {
+                sheet = sheet.parent
+            }
+            tryVerify(() => Math.abs(sheet.x + sheet.width / 2 - data.width / 2) < 2 && Math.abs(sheet.y + sheet.height / 2 - data.height / 2) < 2, 2000)
+            verify(sheet.width <= data.width && sheet.height <= data.height)
+            const longest = findChild(menu, "choice_wall")
+            verify(longest.width >= longest.implicitWidth, "the longest choice is not cut")
+            keyClick(Qt.Key_Escape)
+            tryVerify(() => !item.visible, 2000)
+        }
     }
 
     // Only the meter turns with the phone; leaving it holds the app upright again.
@@ -240,13 +359,13 @@ TestCase {
         FixedCamera.frame("f2")
 
         Light.failKey = "ui.error.card_uneven"
-        find("keepButton").clicked()
+        find("shutter").clicked()
         verify(find("cardFrame").visible, "the card is still to be measured")
         compare(find("meterAnswer").text, "! " + Texts.t("ui.error.card_uneven"))
         tryVerify(() => win.errorSeen, 1000, "told on the page, not in the window's bar")
 
         Light.failKey = ""
-        find("keepButton").clicked()
+        find("shutter").clicked()
         verify(!find("cardFrame").visible)
         compare(Light.calls.join(), "card:f2,card:f2")
     }
@@ -296,13 +415,12 @@ TestCase {
         Light.measureJson = "null"
         FixedCamera.frame("f1")
         compare(find("meterNote").text, Texts.t("ui.light.no_light"))
-        verify(!find("keepButton").enabled)
+        verify(!find("shutter").enabled)
         FixedCamera.error = "ui.error.camera_fixed"
         compare(find("meterNote").text, Texts.t("ui.error.camera_fixed"))
     }
 
-    // On the Pixel 4 "Graukarte" and "Neu einstellen" were cut side by side: in its larger type the
-    // longer one takes 160 units.
+    // On the Pixel 4 "Graukarte" and "Neu einstellen" were cut side by side.
     function test_the_buttons_have_room_for_their_words_data() {
         return [{ tag: "upright", width: 392, height: 829 }, { tag: "lying", width: 829, height: 392 }]
     }
@@ -310,28 +428,22 @@ TestCase {
     function test_the_buttons_have_room_for_their_words(data) {
         win.width = data.width
         win.height = data.height
+        Shell.templates = words
         openMeter()
-        for (const name of ["cardButton", "relockButton", "keepButton"]) {
-            verify(find(name).width >= KanteStyle.unit(160), name + ": " + find(name).width)
+        for (const name of ["cardButton", "relockButton", "fillButton"]) {
+            verify(find(name).width >= find(name).implicitWidth, name + ": " + find(name).width + " of " + find(name).implicitWidth)
         }
     }
 
     // NF-04: 48 dp at least.
     function test_the_meter_is_easy_to_hit() {
         openMeter()
-        for (const name of ["cardButton", "relockButton", "keepButton", "legendSwitch"]) {
+        for (const name of ["backButton", "wheel", "fillButton", "gearButton", "shutter", "cardButton", "relockButton", "legendSwitch"]) {
             verify(find(name).height >= KanteStyle.unit(48), name + ": " + find(name).height)
         }
-        verify(find("topDots").touchSize >= KanteStyle.unit(48), "dots: " + find("topDots").touchSize)
-        find("topDots").activated(1)
-        tryVerify(() => find("frameSwitch"), 2000)
-        for (const name of ["frameSwitch", "viewMenu"]) {
-            verify(find(name).height >= KanteStyle.unit(48), name + ": " + find(name).height)
-        }
-        find("viewMenu").clicked()
-        tryVerify(() => findChild(win.Overlay.overlay, "frameTake"), 2000)
-        for (const name of ["framePreset", "frameTake"]) {
-            verify(findChild(win.Overlay.overlay, name).height >= KanteStyle.unit(48), name)
+        const menu = openSheet()
+        for (const name of ["framePreset", "frameTake", "choice_arri"]) {
+            verify(findChild(menu, name).height >= KanteStyle.unit(48), name)
         }
     }
 
@@ -339,6 +451,20 @@ TestCase {
         openMeter()
         win.pageStack.pop()
         tryVerify(() => FixedCamera.calls.includes("close"), 2000)
+    }
+
+    // On the Pixel 4 on its side the system's back put Licht's first page beside the meter, its
+    // camera still running (15.12.2026).
+    function test_the_systems_back_leaves_the_meter_data() {
+        return sizes()
+    }
+
+    function test_the_systems_back_leaves_the_meter(data) {
+        hold(data)
+        win.pageStack.goBack()
+        tryVerify(() => FixedCamera.calls.includes("close"), 2000)
+        tryCompare(win.pageStack, "depth", 2, 2000)
+        compare(Platform.turning, Platform.Turning.Upright)
     }
 
     // The page left is destroyed later: it must not close the camera its successor opened.
@@ -390,26 +516,11 @@ TestCase {
         verify(findChild(wave, "livePicture").visible)
     }
 
-    // On the Pixel 4 on its side the frame menu ran off the screen: the free ratio was cut.
-    function test_the_frame_menu_fits_a_phone_on_its_side() {
-        // The Pixel 4 on its side, below the status bar: 829 × 338 dp.
-        win.width = 829
-        win.height = 338
-        Light.lookValue = Object.assign(Light.lookValue, { focus: "picture" })
-        measuring()
-        tryVerify(() => find("viewMenu"), 2000)
-        find("viewMenu").clicked()
-        const menu = win.Overlay.overlay
-        tryVerify(() => findChild(menu, "frameTake"), 2000)
-        const take = findChild(menu, "frameTake")
-        tryVerify(() => take.mapToItem(win.contentItem, 0, take.height).y <= win.height, 2000, "the free ratio is on the screen")
-    }
+
     // A maker's scale colours every pixel, with its bands as the legend.
     function test_a_maker_scale_colours_per_pixel() {
         measuring()
-        find("viewMenu").clicked()
-        const menu = win.Overlay.overlay
-        tryVerify(() => findChild(menu, "choice_arri"), 2000)
+        const menu = openSheet()
         Light.bandsValue = [{ from: 0.38, to: 0.42, color: "green" }]
         findChild(menu, "choice_arri").clicked()
         compare(Light.lookValue.false_template, "arri")
@@ -417,7 +528,27 @@ TestCase {
         const legend = visibleNamed("legend")[0]
         compare(legend.entries.length, 1)
         compare(legend.entries[0].text, "38–42 %")
-        verify(!find("wallColor"), "the wall's own grid is gone")
+        tryVerify(() => !find("wallColor"), 2000, "the wall's own grid is gone")
+    }
+
+    // On the Pixel 4 ARRI's nine bands ran behind the numbers (15.12.2026). Ten here: as high as
+    // nine in the phone's larger type.
+    function test_a_long_legend_stays_above_the_numbers_data() {
+        return sizes()
+    }
+
+    function test_a_long_legend_stays_above_the_numbers(data) {
+        Light.bandsValue = Array.from({ length: 10 }, (_, i) => ({ from: i / 10, to: (i + 1) / 10, color: "green" }))
+        Light.measureJson = measured(["Oben links 5,0 Blenden zu dunkel"])
+        for (const fill of [false, true]) {
+            Light.lookValue = Object.assign(Light.lookValue, { false_template: "arri", fill: fill })
+            cleanup()
+            hold(data)
+            for (const name of ["wallLine", "legendSwitch", "gearButton", "shutter"]) {
+                verify(!over(visibleNamed("legend")[0], visibleNamed(name)[0]), name + ", filled " + fill)
+            }
+            verify(visibleNamed("legend")[0].mapToItem(null, 0, 0).y >= 0)
+        }
     }
 
     // The waveform's mode comes from its menu; the camera draws only what is shown.
@@ -426,7 +557,7 @@ TestCase {
         compare(FixedCamera.traces.wave ?? "", "", "the wall's own waveform needs no traces")
         verify(!FixedCamera.traces.scope)
 
-        Light.lookValue = Object.assign(Light.lookValue, { bottom_view: "scope" })
+        Light.lookValue = Object.assign(Light.lookValue, { view: "scope" })
         cleanup()
         measuring()
         verify(FixedCamera.traces.scope)
@@ -443,12 +574,9 @@ TestCase {
     function test_the_wave_menu_draws_a_parade() {
         win.width = 800
         win.height = 420
-        Light.lookValue = Object.assign(Light.lookValue, { focus: "wave" })
+        Light.lookValue = Object.assign(Light.lookValue, { view: "wave" })
         measuring()
-        tryVerify(() => find("viewMenu"), 2000)
-        find("viewMenu").clicked()
-        const menu = win.Overlay.overlay
-        tryVerify(() => findChild(menu, "choice_parade"), 2000)
+        const menu = openSheet()
         findChild(menu, "choice_parade").clicked()
         compare(Light.lookValue.wave_mode, "parade")
         compare(FixedCamera.traces.wave, "parade")
@@ -458,24 +586,13 @@ TestCase {
     }
 
     function test_mono_takes_one_channel() {
-        Light.lookValue = Object.assign(Light.lookValue, { top_view: "mono" })
+        Light.lookValue = Object.assign(Light.lookValue, { view: "mono" })
         measuring()
         find("mono_red").clicked()
         compare(Light.lookValue.mono, "red")
         verify(find("mono_red").checked)
     }
-    // On the Pixel 4 the legend covered the false colour's tile and the vectorscope named itself twice.
-    function test_tiles_show_no_legend_and_one_name() {
-        win.width = 800
-        win.height = 420
-        Light.lookValue = Object.assign(Light.lookValue, { false_template: "arri" })
-        Light.bandsValue = [{ from: 0.38, to: 0.42, color: "green" }]
-        measuring()
-        tryVerify(() => find("lyingMeter"), 2000)
-        compare(visibleNamed("legend").length, 0)
-        tryVerify(() => visibleNamed("vectorscope").length === 1, 2000)
-        compare(visibleNamed("vectorscope")[0].title, "")
-    }
+
     // The look LUTs: loaded on Licht's first page, switched on the picture view.
     function test_a_lut_is_chosen_and_switched() {
         Light.lutsValue = [{ id: "a", name: "Show", input: "logc3" }, { id: "b", name: "Day", input: "acescct" }]
@@ -487,7 +604,7 @@ TestCase {
         findChild(home, "lutInput_acescct").clicked()
         compare(Light.calls.join(), "setLutInput:a:acescct")
 
-        Light.lookValue = Object.assign(Light.lookValue, { top_view: "picture" })
+        Light.lookValue = Object.assign(Light.lookValue, { view: "picture" })
         cleanup()
         measuring()
         find("lutSwitch").clicked()
@@ -495,21 +612,20 @@ TestCase {
     }
 
     function test_no_lut_no_switch() {
-        Light.lookValue = Object.assign(Light.lookValue, { top_view: "picture" })
+        Light.lookValue = Object.assign(Light.lookValue, { view: "picture" })
         measuring()
         verify(find("frameSwitch"))
         verify(!find("lutSwitch"))
     }
     // The chart's photo is shared and the form opens with the phone's model.
     function test_a_chart_is_sent() {
-        Light.lookValue = Object.assign(Light.lookValue, { top_view: "picture" })
+        Light.lookValue = Object.assign(Light.lookValue, { view: "picture" })
         measuring()
         const page = win.pageStack.currentItem
         let opened = ""
         page.openLink = url => { opened = url }
         Platform.shared = []
-        find("viewMenu").clicked()
-        tryVerify(() => findChild(win.Overlay.overlay, "sendChart"), 2000)
+        openSheet()
         findChild(win.Overlay.overlay, "sendChart").clicked()
         compare(Platform.shared.join(), "wall-1.jpg")
         verify(opened.startsWith(page.chartForm), opened)

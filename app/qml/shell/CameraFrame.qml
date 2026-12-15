@@ -1,0 +1,177 @@
+import QtQuick
+import Kante
+import Companion.Bridge
+import Companion.Platform
+
+// What every page with a live picture has around it, set like a machine (owner, 15.12.2026): a
+// wheel that clicks from view to view (Licht) or lens to lens (Sucher), a round shutter, the gear,
+// and whether the picture is shown whole (open gate) or cropped to the screen's edge. The picture
+// goes inside as children; the page fills `tools`, `status`, `before` and `after`.
+//
+//   on its side (the usual way)                  upright
+//   ┌────┬─────────────────────┬─────┐           ┌───────────────┐
+//   │ ‹  │tools                │  ⚙  │           │ ‹  OPEN     ⚙ │
+//   │╔══╗│      picture        │before           │    picture    │
+//   │║▸ ║│                     │ (◉) │           │     tools     │
+//   │╚══╝│                     │after│           │     status    │
+//   │OPEN│       status        │     │           │   ═══ ▴ ═══   │
+//   └────┴─────────────────────┴─────┘           │before (◉) after
+//                                                └───────────────┘
+// Filled, the picture takes the whole window and the same controls lie on it.
+Item {
+    id: frame
+
+    // The wheel: its options in short, their names for a screen reader, the one chosen.
+    property var names: []
+    property var spoken: names
+    property int currentIndex: 0
+    property bool filled: false
+    property string shutterText: ""
+    property bool shutterEnabled: true
+    property color shutterTone: KanteStyle.stageTextColor
+    property Component tools: null
+    property Component status: null
+    property Component before: null
+    property Component after: null
+    default property alias picture: stage.data
+
+    readonly property bool lying: width > height
+    readonly property real gap: KanteStyle.unit(8)
+    // What lies on the picture's area, for a view that must not be covered (a waveform's axes).
+    readonly property real insetLeft: (frame.lying ? (frame.filled ? frame.leftBar : 0) + frame.over(toolsSlot.width) : 0)
+    readonly property real insetRight: frame.filled && frame.lying ? frame.rightBar : 0
+    readonly property real insetTop: frame.filled && !frame.lying ? frame.topBar : 0
+    readonly property real insetBottom: frame.lying ? frame.over(statusSlot.height) : frame.filled ? frame.bottomBar : 0
+
+    readonly property real leftBar: wheel.width + 2 * gap
+    readonly property real rightBar: Math.max(shutter.width, beforeSlot.width, afterSlot.width) + 2 * gap
+    readonly property real topBar: back.height + 2 * gap
+    readonly property real bottomBar: height - shutterTop + over(wheel.height) + over(statusSlot.height) + over(toolsSlot.height) + gap
+    readonly property real shutterTop: height - shutter.height - 2 * gap
+
+    signal turned(int index)
+    signal shot()
+    signal leaveAsked()
+    signal settings()
+    signal fillAsked(bool filled)
+
+    // The room something takes, with its gap; none when it is empty.
+    function over(size) {
+        return size > 0 ? size + gap : 0
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        color: KanteStyle.stageColor
+    }
+    Item {
+        id: stage
+
+        objectName: "stage"
+        x: frame.filled || !frame.lying ? 0 : frame.leftBar
+        y: frame.filled || frame.lying ? 0 : frame.topBar
+        width: frame.width - (frame.filled || !frame.lying ? 0 : frame.leftBar + frame.rightBar)
+        height: Math.max(0, frame.height - (frame.filled || frame.lying ? 0 : frame.topBar + frame.bottomBar))
+        clip: true
+    }
+
+    KanteOverlayButton {
+        id: back
+
+        objectName: "backButton"
+        x: frame.gap
+        y: frame.gap
+        minHeight: KanteStyle.unit(48)
+        width: frame.lying ? wheel.width : implicitWidth
+        text: "‹"
+        font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 1.8)
+        Accessible.name: Texts.t("ui.back")
+        onClicked: frame.leaveAsked()
+    }
+    KanteDetentWheel {
+        id: wheel
+
+        objectName: "wheel"
+        x: frame.lying ? frame.gap : (frame.width - width) / 2
+        y: frame.lying ? back.y + back.height + frame.gap : frame.shutterTop - frame.gap - height
+        width: frame.lying ? implicitWidth : Math.min(implicitWidth, frame.width - 2 * frame.gap)
+        height: frame.lying ? fill.y - frame.gap - y : implicitHeight
+        orientation: frame.lying ? Qt.Vertical : Qt.Horizontal
+        // Upright five options lie side by side, as far as the window lets them.
+        stepSize: frame.lying ? Math.max(44, KanteStyle.unit(44)) : KanteStyle.unit(72)
+        names: frame.names
+        spoken: frame.spoken
+        currentIndex: frame.currentIndex
+        onActivated: index => frame.turned(index)
+        onDetent: Platform.feel(Platform.Touch.Detent)
+        onStopped: Platform.feel(Platform.Touch.Stop)
+    }
+    KanteOverlayButton {
+        id: fill
+
+        objectName: "fillButton"
+        x: frame.lying ? frame.gap : back.x + back.width + frame.gap
+        y: frame.lying ? frame.height - height - frame.gap : frame.gap
+        minHeight: KanteStyle.unit(48)
+        width: frame.lying ? wheel.width : implicitWidth
+        text: Texts.t(frame.filled ? "ui.camera.fill" : "ui.camera.open")
+        Accessible.name: Texts.t(frame.filled ? "ui.camera.fill_spoken" : "ui.camera.open_spoken")
+        onClicked: frame.fillAsked(!frame.filled)
+    }
+    KanteOverlayButton {
+        id: gear
+
+        objectName: "gearButton"
+        x: frame.width - width - frame.gap - (frame.lying ? (frame.rightBar - 2 * frame.gap - width) / 2 : 0)
+        y: frame.gap
+        minHeight: KanteStyle.unit(48)
+        text: Texts.t("ui.camera.settings")
+        sign: KanteGear {}
+        onClicked: frame.settings()
+    }
+    KanteShutterButton {
+        id: shutter
+
+        objectName: "shutter"
+        x: frame.lying ? frame.width - frame.rightBar / 2 - width / 2 : (frame.width - width) / 2
+        y: frame.lying ? (frame.height - height) / 2 : frame.shutterTop
+        text: frame.shutterText
+        enabled: frame.shutterEnabled
+        tone: frame.shutterTone
+        onClicked: {
+            Platform.feel(Platform.Touch.Shutter)
+            frame.shot()
+        }
+    }
+    Loader {
+        id: beforeSlot
+
+        x: frame.lying ? shutter.x + (shutter.width - width) / 2 : (shutter.x - width) / 2
+        y: frame.lying ? shutter.y - frame.gap - height : shutter.y + (shutter.height - height) / 2
+        sourceComponent: frame.before
+    }
+    Loader {
+        id: afterSlot
+
+        x: frame.lying ? shutter.x + (shutter.width - width) / 2 : (frame.width + shutter.x + shutter.width - width) / 2
+        y: frame.lying ? shutter.y + shutter.height + frame.gap : shutter.y + (shutter.height - height) / 2
+        sourceComponent: frame.after
+    }
+    Loader {
+        id: toolsSlot
+
+        x: frame.lying ? frame.leftBar : (frame.width - width) / 2
+        y: frame.lying ? frame.gap : statusSlot.y - (statusSlot.height > 0 ? frame.gap : 0) - height
+        sourceComponent: frame.tools
+    }
+    Loader {
+        id: statusSlot
+
+        readonly property real room: frame.lying ? frame.width - frame.leftBar - frame.rightBar : frame.width - 2 * frame.gap
+
+        x: frame.lying ? frame.leftBar + (room - width) / 2 : frame.gap
+        y: frame.lying ? frame.height - height - frame.gap : wheel.y - frame.gap - height
+        width: room
+        sourceComponent: frame.status
+    }
+}

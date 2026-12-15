@@ -9,6 +9,8 @@ import "."
  * filled with the primary colour and its text is dark. `minHeight` high (default max(44, unit(44))).
  *
  *   text   the label
+ *   sign   a Component drawn in its place (KanteGear), in `color` if it has one; `text` stays the
+ *          name for a screen reader
  *
  * KanteToolButton and KanteChip stay as they are: they take their ground from the theme, not
  * the stage, and a chip is 24 px high.
@@ -17,9 +19,10 @@ T.AbstractButton {
     id: control
 
     property real minHeight: Math.max(44, KanteStyle.unit(44))
+    property Component sign: null
     readonly property color ink: checked ? KanteStyle.primaryTextColor : KanteStyle.stageTextColor
 
-    implicitWidth: Math.max(minHeight, label.implicitWidth + 2 * KanteStyle.unit(12))
+    implicitWidth: sign ? minHeight : Math.max(minHeight, label.implicitWidth + 2 * KanteStyle.unit(12))
     implicitHeight: minHeight
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
@@ -41,11 +44,25 @@ T.AbstractButton {
             id: label
 
             anchors.centerIn: parent
+            visible: !control.sign
             text: KanteStyle.caps(control.text, font)
             font: control.font
             color: control.ink
             elide: Text.ElideRight
             width: Math.min(implicitWidth, parent.width)
+        }
+        Loader {
+            id: drawn
+
+            anchors.centerIn: parent
+            sourceComponent: control.sign
+
+            Binding {
+                target: drawn.item
+                property: "color"
+                value: control.ink
+                when: drawn.item !== null && drawn.item.color !== undefined
+            }
         }
     }
 

@@ -105,6 +105,7 @@ qt_add_qml_module(companion
         qml/shell/AccountPage.qml
         qml/shell/AddDialog.qml
         qml/shell/BottomBar.qml
+        qml/shell/CameraFrame.qml
         qml/shell/ConfirmDialog.qml
         qml/shell/ContentsLines.qml
         qml/shell/CutButton.qml
@@ -135,17 +136,18 @@ qt_add_qml_module(companion
         qml/shell/Timing.qml
         qml/shell/TrashPage.qml
         qml/licht/AnalysisView.qml
-        qml/licht/ChoiceMenu.qml
-        qml/licht/FrameMenu.qml
+        qml/licht/ChoiceList.qml
+        qml/licht/FrameChoice.qml
         qml/licht/LutSection.qml
         qml/licht/HomePage.qml
         qml/licht/MeasurementPage.qml
         qml/licht/MeasurePage.qml
-        qml/licht/MeasurePanel.qml
         qml/licht/stops.js
+        qml/licht/ViewSheet.qml
         qml/licht/ViewTools.qml
         qml/licht/views.js
         qml/licht/WallColor.qml
+        qml/licht/WallLine.qml
         qml/licht/WallValues.qml
         qml/sucher/FinderPage.qml
         qml/sucher/HomePage.qml

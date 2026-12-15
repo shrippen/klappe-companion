@@ -65,11 +65,10 @@ pub struct Look {
     /// The look LUT on the picture (`Book::luts`), and whether it is shown.
     pub lut: Option<Uuid>,
     pub lut_on: bool,
-    /// The views of the two areas of the upright phone.
-    pub top_view: View,
-    pub bottom_view: View,
-    /// The view as large as the screen on its side; none: all views.
-    pub focus: Option<View>,
+    /// The view shown; the meter opens with the one used last.
+    pub view: View,
+    /// The picture is cropped to the screen's edge; otherwise the whole sensor shows (open gate).
+    pub fill: bool,
 }
 
 impl Default for Look {
@@ -88,9 +87,8 @@ impl Default for Look {
             mono: Mono::Luma,
             lut: None,
             lut_on: false,
-            top_view: View::FalseColor,
-            bottom_view: View::Wave,
-            focus: None,
+            view: View::FalseColor,
+            fill: false,
         }
     }
 }
@@ -133,25 +131,28 @@ mod tests {
     fn the_defaults_are_valid() {
         let look = Look::default();
         assert_eq!(look.check(), Ok(()));
-        assert_eq!((look.frame_ratio, look.focus), (2.39, None));
+        assert_eq!(
+            (look.frame_ratio, look.view, look.fill),
+            (2.39, View::FalseColor, false)
+        );
     }
 
     #[test]
     fn a_book_without_a_look_reads() {
         let book: crate::Book = serde_norway::from_str("schema: 1\n").unwrap();
         assert_eq!(book.look, Look::default());
-        let part: Look = serde_norway::from_str("focus: scope\nwave_mode: parade\n").unwrap();
+        let part: Look = serde_norway::from_str("view: scope\nwave_mode: parade\n").unwrap();
         assert_eq!(
-            (part.focus, part.wave_mode, part.legend),
-            (Some(View::Scope), WaveMode::Parade, true)
+            (part.view, part.wave_mode, part.legend),
+            (View::Scope, WaveMode::Parade, true)
         );
     }
 
-    // Review #177: a look an earlier build wrote (`focus: ""`) set the whole book aside, with its
+    // Review #177: a look an earlier build wrote (`view: ""`) set the whole book aside, with its
     // measurements; only the look goes back to its defaults.
     #[test]
     fn a_book_with_an_unreadable_look_keeps_the_rest() {
-        let text = "schema: 1\nsetup:\n  distance_cm: 300\nlook:\n  focus: \"\"\n  legend: false\n";
+        let text = "schema: 1\nsetup:\n  distance_cm: 300\nlook:\n  view: \"\"\n  legend: false\n";
         let book: crate::Book = serde_norway::from_str(text).unwrap();
         assert_eq!(book.setup.distance_cm, Some(300));
         assert_eq!(book.look, Look::default());
@@ -167,9 +168,8 @@ mod tests {
 
     #[test]
     fn an_unknown_view_does_not_read() {
-        assert!(serde_norway::from_str::<Look>("focus: vectorscope\n").is_err());
+        assert!(serde_norway::from_str::<Look>("view: vectorscope\n").is_err());
         assert!(serde_norway::from_str::<Look>("false_template: sony\n").is_err());
-        assert!(serde_norway::from_str::<Look>("top_view: \"\"\n").is_err());
     }
 
     #[test]

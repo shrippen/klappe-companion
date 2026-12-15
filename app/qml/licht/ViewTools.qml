@@ -5,8 +5,8 @@ import "views.js" as Views
 
 // The quick switches of one analysis view, over the picture (owner, 14.12.2026): the frame of the
 // picture, the legend of the false colour, the picture behind the waveform, the vectorscope's
-// reach, brightness, skin line and targets, the channel of S/W; "⋯" opens the view's menu (the
-// frame, the maker's scale, the waveform's mode). Not checkable: each shows the saved look, a tap
+// reach, brightness, skin line and targets, the channel of S/W. The rest is behind the gear
+// (`ViewSheet`). Not checkable: each shows the saved look, a tap
 // asks for its next state. Only the view's own switches are made.
 Grid {
     id: tools
@@ -42,13 +42,9 @@ Grid {
         }
         return []
     }
-    // Which views have a menu.
-    readonly property bool hasMenu: ["picture", "false_color", "wave"].includes(tools.viewId)
 
     // A switch was turned: the look's key and its new value.
     signal switched(string key, var value)
-    // "⋯" of the view: its id and the button to open the menu at.
-    signal menu(string viewId, Item at)
 
     spacing: KanteStyle.unit(6)
 
@@ -63,19 +59,6 @@ Grid {
             checked: modelData.on
             text: Texts.t(modelData.text)
             onClicked: tools.switched(modelData.key, modelData.next)
-        }
-    }
-    Loader {
-        active: tools.hasMenu
-
-        sourceComponent: KanteOverlayButton {
-            id: more
-
-            objectName: "viewMenu"
-            implicitHeight: KanteStyle.unit(48)
-            text: "⋯"
-            Accessible.name: Texts.t("ui.light.tool.more")
-            onClicked: tools.menu(tools.viewId, more)
         }
     }
 }

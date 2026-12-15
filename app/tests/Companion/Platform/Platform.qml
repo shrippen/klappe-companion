@@ -8,6 +8,7 @@ QtObject {
 
     enum SecretStatus { Ok, Missing, Failed }
     enum Turning { Upright, Free }
+    enum Touch { Detent, Stop, Shutter }
 
     readonly property string dataDir: ""
     readonly property string outboxDir: ""
@@ -41,6 +42,10 @@ QtObject {
     // How the window may turn, as the pages last asked.
     property int turning: Platform.Turning.Upright
     function setTurning(turning) { platform.turning = turning }
+
+    // What the hand felt, in order.
+    property var felt: []
+    function feel(touch) { platform.felt = platform.felt.concat([touch]) }
 
     function readSecret(key) {
         if (platform.slow) {

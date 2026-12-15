@@ -29,6 +29,7 @@ KanteCounter 1.0 KanteCounter.qml
 KanteCurveEditor 1.0 KanteCurveEditor.qml
 KanteDateField 1.0 KanteDateField.qml
 KanteDayStrip 1.0 KanteDayStrip.qml
+KanteDetentWheel 1.0 KanteDetentWheel.qml
 KanteDialog 1.0 KanteDialog.qml
 KanteDialogSkin 1.0 KanteDialogSkin.qml
 KanteDiffText 1.0 KanteDiffText.qml
@@ -46,6 +47,7 @@ KanteFocusFollow 1.0 KanteFocusFollow.qml
 KanteFocusTrap 1.0 KanteFocusTrap.qml
 KanteFrameGuide 1.0 KanteFrameGuide.qml
 KanteFretboard 1.0 KanteFretboard.qml
+KanteGear 1.0 KanteGear.qml
 KanteGlassPanel 1.0 KanteGlassPanel.qml
 KanteGoalMeter 1.0 KanteGoalMeter.qml
 KanteHazard 1.0 KanteHazard.qml
@@ -115,6 +117,7 @@ KanteSettle 1.0 KanteSettle.qml
 KanteShapeCanvas 1.0 KanteShapeCanvas.qml
 KanteShapePlan 1.0 KanteShapePlan.qml
 KanteSheetSkin 1.0 KanteSheetSkin.qml
+KanteShutterButton 1.0 KanteShutterButton.qml
 KanteSkeleton 1.0 KanteSkeleton.qml
 KanteSliderSkin 1.0 KanteSliderSkin.qml
 KanteSongMap 1.0 KanteSongMap.qml

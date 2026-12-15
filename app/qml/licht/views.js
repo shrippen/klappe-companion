@@ -1,14 +1,13 @@
 .pragma library
 
-// The analysis views of the meter, in their fixed order (owner, 14.12.2026: five fixed views, kept
-// in a list so they can be made free to choose later). `image`: it shows the picture itself and
-// takes the upper area when the phone is upright; the others take the lower one.
+// The analysis views of the meter, in the order of the wheel (owner, 14.12.2026: five fixed views,
+// kept in a list so they can be made free to choose later), `short` as the wheel names them.
 var ALL = [
-    { id: "false_color", key: "ui.light.view.color", image: true },
-    { id: "picture", key: "ui.light.view.picture", image: true },
-    { id: "mono", key: "ui.light.view.mono", image: true },
-    { id: "wave", key: "ui.light.view.wave", image: false },
-    { id: "scope", key: "ui.light.view.scope", image: false }
+    { id: "false_color", key: "ui.light.view.color", short: "ui.light.short.false_color" },
+    { id: "picture", key: "ui.light.view.picture", short: "ui.light.short.picture" },
+    { id: "mono", key: "ui.light.view.mono", short: "ui.light.short.mono" },
+    { id: "wave", key: "ui.light.view.wave", short: "ui.light.short.wave" },
+    { id: "scope", key: "ui.light.view.scope", short: "ui.light.short.scope" }
 ]
 
 // The choices of the views' menus: the look's key and its values, each with its text.
@@ -22,11 +21,6 @@ var MONO_WEIGHTS = {
     red: [1, 0, 0],
     green: [0, 1, 0],
     blue: [0, 0, 1]
-}
-
-// The views of the upper area (`true`) or the lower one.
-function area(image) {
-    return ALL.filter(v => v.image === image)
 }
 
 function named(id) {

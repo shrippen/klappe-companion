@@ -448,7 +448,7 @@ fn the_look_is_saved_and_a_wrong_one_refused() {
 
     let mut look = session.light_look();
     look.legend = false;
-    look.focus = Some(companion_licht::View::Wave);
+    look.view = companion_licht::View::Wave;
     session.set_light_look(look.clone()).unwrap();
 
     let mut wrong = look.clone();
