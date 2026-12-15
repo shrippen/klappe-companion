@@ -4,7 +4,7 @@ import Kante
 import "../shell"
 
 // The checks of the setup, one to a row with its tick; a tap turns it. Two side by side where there
-// is room. On the list's page and in the sheet after the first wall kept.
+// is room. On the list's page and in the sheet after a wall is kept.
 GridLayout {
     id: list
 

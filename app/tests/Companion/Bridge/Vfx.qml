@@ -179,6 +179,12 @@ QtObject {
     function finishPhoto() {
         vfx.photoKept(vfx.photoGiven[0], vfx.photoGiven[1], vfx.photoOk ? "media-1" : "")
     }
+    // What `remove` took, as "kind:id".
+    property var removals: []
+    function remove(kind, id) {
+        vfx.removals = vfx.removals.concat([kind + ":" + id])
+        return true
+    }
     function removeMedia(id) {
         vfx.mediaCalled = ["remove", id]
         return true

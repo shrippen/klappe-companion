@@ -156,20 +156,20 @@ LightCase {
         Platform.still = "still-1.jpg"
     }
 
-    // Owner, 15.12.2026: the checks come once the first wall of a setup is kept, and only then.
+    // Owner, 15.12.2026: the checks come once in a setup, after a wall is kept.
     function test_the_checks_are_asked_at_the_first_wall() {
         const sheet = () => findChild(win, "checkSheet")
         const keep = () => {
             const before = Light.calls.length
             find("shutter").clicked()
             tryVerify(() => Light.calls.length > before, 3000)
-            wait(300)
         }
         Light.homeJson = home({ asks: true })
         measuring()
         keep()
         // Tapped while the sheet is still growing in.
         tryVerify(() => sheet()?.visible === true, 2000)
+        verify(!sheet().opened)
         verify(Light.calls.includes("asked"))
         const check = findChild(sheet().contentItem, "lightCheck")
         Light.homeJson = home({ asks: false, checks: [{ id: "folds", name: "Stoff ohne Falten", done: true }] })
@@ -180,10 +180,12 @@ LightCase {
         tryVerify(() => !sheet().visible, 2000)
 
         keep()
+        wait(300)
         verify(!sheet().visible, "not at the second")
         Light.homeJson = home({ asks: true })
         win.pageStack.currentItem.change("greenscreen", false)
         keep()
+        wait(300)
         verify(!sheet().visible, "not for a plain picture")
     }
 
