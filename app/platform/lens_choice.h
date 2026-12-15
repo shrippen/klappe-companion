@@ -54,6 +54,9 @@ Choice choose(const std::vector<Camera> &cameras, Format format, double focalMm)
 // The focal length on `format` that a camera at `zoom` shows: the way back for a pinch.
 double focalAt(const Camera &camera, Format format, double zoom);
 
+// The shortest focal length on `format` that one of the cameras shows whole; 0 without one.
+double widest(const std::vector<Camera> &cameras, Format format);
+
 // How much of the film's long side the long side of the phone's picture stands for, in mm, so that
 // the frame lines drawn in the picture hold what the film camera records in them. `frameRatio` is
 // width to height, 0 without a frame: then the whole picture stands for the film's width.

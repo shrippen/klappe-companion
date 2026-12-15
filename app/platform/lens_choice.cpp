@@ -79,6 +79,16 @@ double focalAt(const Camera &camera, Format format, double zoom)
     return format.widthMm * zoom / view(camera.sensorWidthMm, camera.focalMm);
 }
 
+double widest(const std::vector<Camera> &cameras, Format format)
+{
+    double best = 0;
+    for (const Camera &camera : cameras) {
+        const double mm = focalAt(camera, format, camera.zoomMin);
+        best = best == 0 ? mm : std::min(best, mm);
+    }
+    return best;
+}
+
 double span(Format format, double frameRatio, Held held, double pictureRatio)
 {
     if (frameRatio <= 0 || pictureRatio <= 0) {
