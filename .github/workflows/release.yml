@@ -5,6 +5,8 @@ name: release
 # it and the same notes (scripts/release-notes.sh), so no release is ever without its APK
 # (RELEASE.md).
 #
+#   check ─► build (no secret) ─► sign (the key, nothing of the build runs) ─► release (writes)
+#
 # Run by hand (workflow_dispatch):
 #   - without `tag`: a signed test APK as a workflow artifact, no release;
 #   - with `tag` (e.g. v0.1.0): a failed run again: builds that tag and releases it.
@@ -77,16 +79,15 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: scripts/release-notes.sh "$VERSION" > /dev/null
 
-  apk:
+  build:
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.check.outputs.commit }}
+          persist-credentials: false
 
       - uses: actions/setup-java@v4
         with:
@@ -119,7 +120,43 @@ jobs:
       - name: Licence texts are current
         run: scripts/crate-licences.py --check
 
-      - name: Build and sign
+      - name: Build
+        run: scripts/build-android.sh release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned
+          path: dist/android/klappe-companion-release.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  sign:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check.outputs.commit }}
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Signing tools
+        run: |
+          # yes ends with SIGPIPE once all licences are accepted.
+          (yes || true) | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0" > /dev/null
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: unsigned
+          path: unsigned
+
+      - name: Sign
         env:
           COMPANION_KEYSTORE_B64: ${{ secrets.COMPANION_KEYSTORE_B64 }}
           COMPANION_KEYSTORE_PASSWORD: ${{ secrets.COMPANION_KEYSTORE_PASSWORD }}
@@ -133,15 +170,39 @@ jobs:
           base64 -d <<< "$COMPANION_KEYSTORE_B64" > "$COMPANION_KEYSTORE_PATH"
           unset COMPANION_KEYSTORE_B64
 
-          scripts/build-android.sh release
           mkdir -p assets
-          mv dist/android/klappe-companion-release.apk "assets/KlappeCompanion-$VERSION.apk"
+          scripts/sign-apk.sh unsigned/klappe-companion-release.apk "assets/KlappeCompanion-$VERSION.apk"
 
       - name: Check the APK
         run: scripts/check-apk.sh assets/*.apk
 
+      # What the release job publishes; of a run without a tag the test APK.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: klappe-companion-${{ needs.check.outputs.version }}
+          path: assets/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: [check, sign]
+    if: needs.check.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check.outputs.commit }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: klappe-companion-${{ needs.check.outputs.version }}
+          path: assets
+
       - name: GitHub release
-        if: needs.check.outputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.check.outputs.tag }}
@@ -154,12 +215,3 @@ jobs:
           scripts/release-notes.sh "$VERSION" > "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" assets/*.apk --title "Klappe Companion $VERSION" \
             --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
-
-      - name: Keep as test artifact
-        if: needs.check.outputs.tag == ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: klappe-companion-test
-          path: assets/*.apk
-          if-no-files-found: error
-          retention-days: 7

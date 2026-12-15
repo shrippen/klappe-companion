@@ -50,3 +50,23 @@ fn the_files_of_this_phone_stay_out_of_every_backup() {
         assert_eq!(rules[1].matches(&line).count(), 1, "{doc}");
     }
 }
+
+/// What the app says of its Rust crates is what it is built with: else a release stops at its
+/// last step (review #200).
+#[test]
+fn the_licences_of_the_crates_are_current() {
+    let script = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../scripts/crate-licences.py"
+    );
+    let run = std::process::Command::new("python3")
+        .args([script, "--check"])
+        .output()
+        .unwrap();
+
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+}

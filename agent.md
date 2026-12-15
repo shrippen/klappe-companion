@@ -26,7 +26,9 @@ Bausteine, Schichten und wohin Neues gehört: `ARCHITECTURE.md`, nur dort.
   (ohne Mitori: `scripts/build-deps-android.sh`, wie die Release-CI)
   und ein eigenes rustup unter `~/.local/share/klappe-companion-rust` (nicht `~/.cargo`,
   damit andere Repos beim System-Rust bleiben).
-- Gerät: `adb install -r dist/android/klappe-companion-debug.apk`, Log mit `adb logcat`.
+- Gerät: `scripts/build-android.sh release messung` baut „Companion Messung“ mit eigenen Daten, dann
+  `adb install -r dist/android/klappe-companion-messung-release.apk`; Log mit `adb logcat`. Die App
+  selbst bekommt nur Releases (`RELEASE.md`): ein Debug-APK passt nicht über deren Schlüssel.
 
 ## Konventionen
 - Rust (stable), cargo fmt, clippy ohne Warnungen.

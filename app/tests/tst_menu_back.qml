@@ -33,4 +33,21 @@ TestCase {
         tryCompare(win.pageStack, "depth", 2, 2000)
         compare(win.pageStack.currentItem, origin)
     }
+
+    // Review #200: the licence texts are in the app, not only behind a link.
+    function test_about_shows_the_licence_texts() {
+        const comp = Qt.createComponent("../qml/Main.qml")
+        const win = createTemporaryObject(comp, null)
+        win.show()
+        tryVerify(() => win.visible, 2000)
+        win.showPage("shell/AboutPage", {})
+
+        findChild(win.pageStack.currentItem, "licenceTexts").clicked()
+        tryVerify(() => findChild(win.pageStack.currentItem, "licence") !== null, 2000)
+        verify(win.pageStack.currentItem.sources.endsWith("/vtest/app/third_party"), "the list of this version")
+        findChild(win.pageStack.currentItem, "licence").clicked()
+
+        tryVerify(() => win.pageStack.currentItem.title === "Qt", 2000)
+        compare(findChild(win.pageStack.currentItem, "licenceText").count, 2)
+    }
 }

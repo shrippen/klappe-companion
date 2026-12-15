@@ -113,6 +113,7 @@ qt_add_qml_module(companion
         qml/shell/data.js
         qml/shell/FolderPage.qml
         qml/shell/KlappeSync.qml
+        qml/shell/LicencePage.qml
         qml/shell/NextcloudLogin.qml
         qml/shell/ScopeLine.qml
         qml/shell/Secret.qml
@@ -218,18 +219,6 @@ qt_add_qml_module(companion
         qml/vfx/TimeDialog.qml
         qml/vfx/VfxPage.qml
         qml/vfx/YesNoCell.qml)
-
-# The licences of what the APK contains (third_party/README.md) ask that the binary carries them.
-qt_add_resources(companion "licences"
-    PREFIX "/licences"
-    BASE third_party
-    FILES
-        third_party/README.md
-        third_party/LGPL-3.0.txt
-        third_party/GPL-3.0.txt
-        third_party/LLVM.txt
-        third_party/crates.txt
-        third_party/qtkeychain/COPYING)
 
 # Kante (scripts/sync-kante.sh) as the QML module "Kante" in the resources.
 file(GLOB_RECURSE KANTE_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS qml/Kante/*)

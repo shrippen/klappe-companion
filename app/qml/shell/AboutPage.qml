@@ -8,8 +8,6 @@ import Companion.Bridge
 ShellPage {
     id: page
 
-    readonly property string licences: "https://github.com/shrippen/klappe-companion/tree/main/app/third_party"
-
     title: Texts.t("ui.about")
 
     ColumnLayout {
@@ -41,8 +39,9 @@ ShellPage {
                 wrapMode: Text.Wrap
             }
             KanteButton {
-                text: Texts.t("ui.about.licences.open")
-                onClicked: Qt.openUrlExternally(page.licences)
+                objectName: "licenceTexts"
+                text: Texts.t("ui.about.licences.texts")
+                onClicked: page.push("LicencePage", {})
             }
         }
     }
