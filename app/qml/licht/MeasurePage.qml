@@ -449,6 +449,6 @@ ShellPage {
         onLutChanged: page.readLook()
         onModeAsked: green => page.turnGreen(green)
         // In place of the camera, which stops meanwhile; back opens it again.
-        onAllAsked: frame.whenWritten(() => page.swap("shell/ProjectSettingsPage", { section: "light", returnTo: { name: "licht/MeasurePage", props: {} } }))
+        onAllAsked: frame.whenWritten(() => page.swap("shell/SettingsPage", { section: "light", returnTo: { name: "licht/MeasurePage", props: {} } }))
     }
 }

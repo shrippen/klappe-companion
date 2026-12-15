@@ -10,8 +10,8 @@ TestCase {
 
     function test_menu_page_returns_to_origin_data() {
         return [
-            { tag: "Settings", page: "shell/SettingsPage", withApp: true },
-            { tag: "About", page: "shell/AboutPage", withApp: false }
+            { tag: "Settings", page: "shell/SettingsPage" },
+            { tag: "About", page: "shell/AboutPage" }
         ]
     }
 
@@ -26,7 +26,7 @@ TestCase {
         tryCompare(win.pageStack, "depth", 2, 2000)
         const origin = win.pageStack.currentItem
 
-        win.showPage(data.page, data.withApp ? { app: win } : {})
+        win.showPage(data.page, {})
         tryCompare(win.pageStack, "depth", 3, 2000)
 
         win.pageStack.pop()

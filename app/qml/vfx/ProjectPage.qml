@@ -163,7 +163,7 @@ VfxPage {
             size: KanteButton.Size.Large
             emphasis: KanteButton.Emphasis.Quiet
             text: Texts.t("ui.project.settings")
-            onClicked: page.push("shell/ProjectSettingsPage", {})
+            onClicked: page.push("shell/SettingsPage", { section: "vfx" })
         }
         KanteButton {
             Layout.fillWidth: true

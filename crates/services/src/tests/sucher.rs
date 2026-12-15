@@ -233,6 +233,87 @@ fn the_format_is_super_35_until_one_is_set() {
     assert_eq!(session.sucher_format().unwrap(), format);
 }
 
+// Owner, 15.12.2026: the Sucher's LUT and frame are its own, apart from Licht's.
+#[test]
+fn the_look_is_the_suchers_own() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let lut = Uuid::new_v4();
+    let json = format!(
+        r#"{{"frame_on":false,"frame_ratio":1.85,"lut":"{lut}","lut_on":true,"fill":true}}"#
+    );
+    let light = session.light_look();
+
+    session.sucher_set_look(&json).unwrap();
+    assert_eq!(session.light_look(), light);
+    assert!(session.sucher_set_look(r#"{"frame_ratio":0}"#).is_err());
+    assert!(session.light_chain_of(lut).unwrap().is_none());
+    drop(session);
+
+    let session = open_at(dir.path(), LATER);
+    let look = session.sucher_look();
+    assert_eq!(
+        (look.lut, look.lut_on, look.frame_ratio),
+        (Some(lut), true, 1.85)
+    );
+}
+
+// Owner, 15.12.2026: every setting belongs to one project.
+#[test]
+fn the_settings_belong_to_the_open_project() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let first = session.current().unwrap();
+    session.sucher_set_look(r#"{"frame_ratio":1.85}"#).unwrap();
+    session.sucher_set_foot(r#"["date"]"#).unwrap();
+    let mut light = session.light_look();
+    light.frame_ratio = 1.85;
+    session.set_light_look(light).unwrap();
+    let set = |session: &crate::Session| {
+        let fields = session.sucher_foot_fields();
+
+        (
+            session.sucher_look().frame_ratio,
+            session.light_look().frame_ratio,
+            fields.iter().filter(|f| f.shown).count(),
+        )
+    };
+    assert_eq!(set(&session), (1.85, 1.85, 1));
+
+    session.add_project("Zweiter Film").unwrap();
+    let second = session.current().unwrap();
+    assert_eq!(set(&session), (2.39, 2.39, 7), "a new project has its own");
+    session.close_project();
+    assert_eq!(session.light_look().frame_ratio, 2.39, "Kein Projekt too");
+
+    drop(session);
+    let mut session = open_at(dir.path(), LATER);
+    session.open_project(first).unwrap();
+    assert_eq!(set(&session), (1.85, 1.85, 1));
+
+    // The older project keeps its own when a younger one is joined into it.
+    session.join_projects(second, first).unwrap();
+    assert_eq!(set(&session), (1.85, 1.85, 1));
+}
+
+#[test]
+fn a_joined_project_leaves_its_settings_to_one_without() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let older = session.current().unwrap();
+    session.add_project("Zweiter Film").unwrap();
+    let younger = session.current().unwrap();
+    session.sucher_set_look(r#"{"frame_ratio":1.85}"#).unwrap();
+    let mut light = session.light_look();
+    light.frame_ratio = 1.85;
+    session.set_light_look(light).unwrap();
+
+    session.join_projects(older, younger).unwrap();
+    assert_eq!(session.current(), Some(older));
+    assert_eq!(session.sucher_look().frame_ratio, 1.85);
+    assert_eq!(session.light_look().frame_ratio, 1.85);
+}
+
 #[test]
 fn the_line_under_a_still_follows_the_setting() {
     let dir = TempDir::new().unwrap();

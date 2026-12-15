@@ -14,7 +14,7 @@ TestCase {
     when: windowShown
 
     // Items made at the first push of a page built from file, counted on 08.12.2026, plus about
-    // 10 %: Day 99, Close 248, TakeList 47, FilterList 58, ProjectSettings 207, Settings 307,
+    // 10 %: Day 99, Close 248, TakeList 47, FilterList 58, Settings 65 (its section comes beside it),
     // Trash 45, Account 284, Filter 80, LensList 58,
     // Lens 119, Folder 51, About 49; Measure 210 on 15.12.2026 (two areas with views to swipe). A new page over the bound makes the push slow: build less
     // up front or keep the page.
@@ -23,8 +23,7 @@ TestCase {
         "vfx/ClosePage": { bound: 273, props: "start" },
         "vfx/TakeListPage": { bound: 52, props: "start" },
         "vfx/FilterListPage": { bound: 62, props: "" },
-        "shell/ProjectSettingsPage": { bound: 228, props: "" },
-        "shell/SettingsPage": { bound: 336, props: "app" },
+        "shell/SettingsPage": { bound: 72, props: "" },
         "shell/TrashPage": { bound: 50, props: "" },
         "shell/AccountPage": { bound: 312, props: "" },
         "vfx/FilterPage": { bound: 88, props: "filter" },
@@ -136,7 +135,7 @@ TestCase {
         win.pages.open("vfx/StartPage", { projectId: "p1", dayId: "day-1" })
         tryVerify(() => win.pageStack.currentItem === start, 2000)
         for (const name in bounds) {
-            const props = ({ start: { start: start }, app: { app: win }, lens: { lensId: "l1" }, filter: { filterId: "f1" } })[bounds[name].props] ?? {}
+            const props = ({ start: { start: start }, lens: { lensId: "l1" }, filter: { filterId: "f1" } })[bounds[name].props] ?? {}
             win.pages.open(name, props)
             tryVerify(() => String(win.pageStack.currentItem).indexOf(name.split("/")[1]) === 0, 2000)
             const items = count(win.pageStack.currentItem)

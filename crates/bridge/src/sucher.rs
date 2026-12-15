@@ -96,6 +96,9 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "footFields"]
         fn foot_fields(self: Pin<&mut Sucher>) -> QString;
+        /// The frame lines and the LUT over the picture, `{frame_on, frame_ratio, lut, lut_on, fill}`.
+        #[qinvokable]
+        fn look(self: Pin<&mut Sucher>) -> QString;
 
         // Commands.
 
@@ -125,6 +128,10 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "setFootFields"]
         fn set_foot_fields(self: Pin<&mut Sucher>, json: &QString) -> bool;
+        /// Keeps the look given as `look` reads it.
+        #[qinvokable]
+        #[cxx_name = "setLook"]
+        fn set_look(self: Pin<&mut Sucher>, json: &QString) -> bool;
         /// Assigns a still to a location; empty takes it away.
         #[qinvokable]
         #[cxx_name = "setPlace"]

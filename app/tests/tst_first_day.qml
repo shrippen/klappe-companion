@@ -45,7 +45,7 @@ TestCase {
         const win = createTemporaryObject(comp, null)
         win.show()
         tryVerify(() => win.visible, 2000)
-        win.showPage("shell/ProjectSettingsPage", {})
+        win.showPage("shell/SettingsPage", { section: "vfx" })
         tryCompare(win.pageStack, "depth", 2, 2000)
         const page = win.pageStack.currentItem
         // The module's section, loaded by the project's settings page.

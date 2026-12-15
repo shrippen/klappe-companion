@@ -101,33 +101,35 @@ TestCase {
         open.clicked()
 
         tryCompare(win.pageStack, "depth", 3, 2000)
-        verify(isPage("ProjectSettingsPage"))
+        verify(isPage("SettingsPage"))
         const page = win.pageStack.currentItem
         tryVerify(() => button(page, "ui.template") !== null, 2000)
         verify(button(page, "ui.lens.list"), "lenses")
         verify(button(page, "ui.filter.list"), "filters")
-        byName(page, "settingsTabs").activated(3)
+        byName(page, "settingsTabs").activated(0)
+        tryVerify(() => byName(page, "syncPage")?.visible, 2000)
         byName(page, "syncPage").clicked()
         tryCompare(win.pageStack, "depth", 4, 2000)
         verify(isPage("AccountPage"))
     }
 
     // One tab for each module and one for the project; without a project only what needs none.
-    function test_without_a_project_only_licht_is_set() {
+    function test_without_a_project_only_what_needs_none_is_set() {
         start()
-        win.showPage("shell/ProjectSettingsPage", {})
+        win.showPage("shell/SettingsPage", {})
         tryCompare(win.pageStack, "depth", 2, 2000)
-        compare(win.pageStack.currentItem.tabs.map(t => t.id).join(), "vfx,light,sucher,project")
+        compare(win.pageStack.currentItem.tabs.map(t => t.id).join(), "app,vfx,light,sucher")
         win.pageStack.pop()
         tryCompare(win.pageStack, "depth", 1, 2000)
 
         Shell.homeOpen = null
-        win.showPage("shell/ProjectSettingsPage", { section: "vfx" })
+        win.showPage("shell/SettingsPage", { section: "vfx" })
         tryCompare(win.pageStack, "depth", 2, 2000)
         const page = win.pageStack.currentItem
-        compare(page.tabs.map(t => t.id).join(), "light")
-        compare(page.module.id, "light")
-        verify(!byName(page, "syncPage")?.visible)
+        compare(page.tabs.map(t => t.id).join(), "app,light")
+        compare(page.tab, 0)
+        tryVerify(() => byName(page, "deviceName")?.visible, 2000)
+        verify(!byName(page, "syncPage").visible, "no project, no sync")
         Shell.homeOpen = undefined
     }
 
@@ -158,20 +160,39 @@ TestCase {
         verify(!hasLabel(page, "ui.project.name"), "no name field")
     }
 
-    function test_the_app_settings_hold_nothing_of_a_project() {
+    function test_the_app_settings_hold_nothing_of_a_module() {
         start()
-        win.showPage("shell/SettingsPage", { app: win })
+        win.showPage("shell/SettingsPage", {})
         tryCompare(win.pageStack, "depth", 2, 2000)
         const page = win.pageStack.currentItem
 
-        tryVerify(() => byName(page, "deviceName") !== null, 2000)
+        tryVerify(() => byName(page, "deviceName")?.visible, 2000)
         verify(button(page, "✓ Deutsch") !== null || button(page, "Deutsch") !== null, "language")
         verify(button(page, "ui.trash"), "trash")
         verify(button(page, "ui.backup.make"), "backup")
         compare(button(page, "ui.template"), null)
         compare(button(page, "ui.lens.list"), null)
         compare(button(page, "ui.filter.list"), null)
-        compare(button(page, "ui.account"), null)
+        verify(button(page, "ui.account").visible, "the open project's sync")
+    }
+
+    // Owner, 15.12.2026: the page says what each setting holds for.
+    function test_the_settings_say_whose_they_are() {
+        start()
+        win.openProject("p1")
+        win.showPage("shell/SettingsPage", {})
+        const page = win.pageStack.currentItem
+        tryVerify(() => byName(page, "phoneScope")?.visible, 2000)
+        compare(byName(page, "phoneScope").text, "ui.settings.for_phone")
+        compare(byName(page, "syncScope").project, page.project)
+        verify(page.project !== "")
+        verify(!byName(page, "settingsScope").visible, "the app's section says it itself")
+
+        for (const id of ["vfx", "light", "sucher"]) {
+            page.section = id
+            verify(byName(page, "settingsScope").visible, id)
+            compare(byName(page, "settingsScope").text, "ui.settings.for_project", id)
+        }
     }
 
     function test_a_project_without_account_takes_over_another() {

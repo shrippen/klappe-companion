@@ -166,7 +166,7 @@ LightCase {
             find("gearButton").clicked()
             tryVerify(() => findChild(win, "viewSheet")?.opened === true, 2000)
             findChild(findChild(win, "viewSheet").contentItem, "allSettings").clicked()
-            tryVerify(() => win.pageStack.currentItem.module?.id === "light", 2000)
+            tryVerify(() => win.pageStack.currentItem.section === "light", 2000)
             compare(win.pageStack.depth, 2, "in place of the camera")
             verify(FixedCamera.calls.includes("close"), "the camera stops")
             const page = win.pageStack.currentItem
@@ -197,7 +197,7 @@ LightCase {
         compare(win.pageStack.currentItem, meter)
 
         meter.busy = false
-        tryVerify(() => win.pageStack.currentItem.module?.id === "light", 2000)
+        tryVerify(() => win.pageStack.currentItem.section === "light", 2000)
     }
 
     // Owner, 15.12.2026: the checks come once in a setup, after a wall is kept.

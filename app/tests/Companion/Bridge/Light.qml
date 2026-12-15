@@ -56,6 +56,7 @@ QtObject {
     property var chainValue: null
     function luts() { return JSON.stringify(light.lutsValue) }
     function chain() { return JSON.stringify(light.chainValue) }
+    function chainOf(id) { return JSON.stringify(light.chainValue) }
     function addLut(file, name) {
         light.calls = light.calls.concat(["addLut:" + file + ":" + name])
         return "lut-1"

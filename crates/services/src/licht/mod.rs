@@ -1,5 +1,6 @@
 //! The light module's part of the session: the greenscreen being lit and the measurements kept.
-//! It belongs to no project; its document is `<data>/licht.yaml`.
+//! The measurements belong to no project, the settings of the views to the open one; its document
+//! is `<data>/licht.yaml`.
 //!
 //! ```text
 //! page: frame (JSON, several a second) ──► light_frame ──► LightView   nothing is saved
@@ -196,14 +197,29 @@ impl Session {
         })
     }
 
-    /// The settings of the analysis views.
+    /// The settings follow a project joined into an older one; a failed write is logged, as for
+    /// `prefs.yaml`.
+    pub(crate) fn join_light_looks(&mut self, root: impl Fn(Uuid) -> Uuid) {
+        if !self.light.book.clone().join_looks(&root) {
+            return;
+        }
+        let saved = self.edit_light(|book| {
+            book.join_looks(&root);
+            Ok(())
+        });
+        if let Err(e) = saved {
+            eprintln!("{DOC}.yaml not written: {e}");
+        }
+    }
+
+    /// The settings of the analysis views in the open project.
     pub fn light_look(&self) -> Look {
-        self.light.book.look.clone()
+        self.light.book.look(self.current())
     }
 
     /// The bands of the chosen false colour template, darkest first; none for the wall's own.
     pub fn light_bands(&self) -> &'static [licht::Band] {
-        licht::bands(self.light.book.look.template())
+        licht::bands(self.light_look().template())
     }
 
     /// The ratio of a width and a height as typed; none if they make no ratio.
@@ -213,7 +229,9 @@ impl Session {
 
     /// Keeps the settings of the analysis views; a wrong one leaves the stored ones.
     pub fn set_light_look(&mut self, look: Look) -> Result<(), ServiceError> {
-        self.edit_light(|book| book.set_look(look))
+        let project = self.current();
+
+        self.edit_light(|book| book.set_look(project, look))
     }
 
     pub fn rename_light(&mut self, id: Uuid, name: &str) -> Result<(), ServiceError> {

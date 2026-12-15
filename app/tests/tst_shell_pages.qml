@@ -68,7 +68,7 @@ TestCase {
     // The project's settings page shows the module's section in place, and pages opened from it
     // go on top.
     function test_the_project_settings_show_the_modules_section() {
-        win.showPage("shell/ProjectSettingsPage", {})
+        win.showPage("shell/SettingsPage", { section: "vfx" })
         tryCompare(win.pageStack, "depth", 2, 2000)
         const page = win.pageStack.currentItem
         tryVerify(() => findButton(page, "ui.template") !== null, 2000, "the template button")
@@ -86,7 +86,7 @@ TestCase {
 
     // The languages to choose are the shell's, by their own names; the current one is marked.
     function test_the_settings_list_the_shells_languages() {
-        win.showPage("shell/SettingsPage", { app: win })
+        win.showPage("shell/SettingsPage", {})
         tryCompare(win.pageStack, "depth", 2, 2000)
         const page = win.pageStack.currentItem
 
@@ -98,11 +98,11 @@ TestCase {
     // field is left.
     function test_the_settings_save_the_name_of_this_device() {
         Shell.deviceNameValue = "Kamera A"
-        win.showPage("shell/SettingsPage", { app: win })
+        win.showPage("shell/SettingsPage", {})
         tryCompare(win.pageStack, "depth", 2, 2000)
         const page = win.pageStack.currentItem
+        tryVerify(() => findByName(page, "deviceName")?.visible, 2000, "the name field")
         const field = findByName(page, "deviceName")
-        verify(field, "the name field")
         tryCompare(field, "text", "Kamera A")
 
         field.text = "VFX-Assistenz"
@@ -114,10 +114,11 @@ TestCase {
     // NF-02: the name is saved while typing, not only when the field is left.
     function test_the_name_of_this_device_is_saved_while_typing() {
         Shell.deviceNameValue = ""
-        win.showPage("shell/SettingsPage", { app: win })
+        win.showPage("shell/SettingsPage", {})
         tryCompare(win.pageStack, "depth", 2, 2000)
-        const field = findByName(win.pageStack.currentItem, "deviceName")
-        verify(field, "the name field")
+        const page = win.pageStack.currentItem
+        tryVerify(() => findByName(page, "deviceName")?.visible, 2000, "the name field")
+        const field = findByName(page, "deviceName")
 
         field.text = "Ton"
         field.textEdited()

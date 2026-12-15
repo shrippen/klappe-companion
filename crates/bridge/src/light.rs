@@ -124,6 +124,11 @@ pub(crate) mod qobject {
         /// while no LUT is shown.
         #[qinvokable]
         fn chain(self: Pin<&mut Light>) -> QString;
+        /// The chain of a loaded LUT, for a page with its own choice (the Sucher); `null` once it
+        /// is removed.
+        #[qinvokable]
+        #[cxx_name = "chainOf"]
+        fn chain_of(self: Pin<&mut Light>, id: &QString) -> QString;
         /// The bands of the chosen false colour template as JSON, `[{from, to, color}]`: levels
         /// 0 to 1 of the picture's luma, colours as Kante names them; `[]` for the wall's own.
         #[qinvokable]

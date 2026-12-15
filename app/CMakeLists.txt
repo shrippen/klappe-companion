@@ -102,6 +102,7 @@ qt_add_qml_module(companion
     QML_FILES
         qml/Main.qml
         qml/shell/AboutPage.qml
+        qml/shell/AppSettings.qml
         qml/shell/AccountPage.qml
         qml/shell/AddDialog.qml
         qml/shell/BottomBar.qml
@@ -113,7 +114,7 @@ qt_add_qml_module(companion
         qml/shell/FolderPage.qml
         qml/shell/KlappeSync.qml
         qml/shell/NextcloudLogin.qml
-        qml/shell/ProjectSettingsPage.qml
+        qml/shell/ScopeLine.qml
         qml/shell/Secret.qml
         qml/shell/HoldButton.qml
         qml/shell/ImportDialog.qml

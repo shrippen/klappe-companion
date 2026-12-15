@@ -9,6 +9,7 @@
 
 mod foot;
 mod klappe;
+mod look;
 mod show;
 
 use klappe_sucher::{Format, Frame, NewStill, Now, Position, Sheet};
@@ -17,7 +18,8 @@ use uuid::Uuid;
 use crate::error::ServiceError;
 use crate::session::Session;
 
-pub(crate) use foot::FootFields;
+pub use look::FinderLook;
+pub(crate) use look::FinderPrefs;
 
 #[cfg(test)]
 pub(crate) use foot::named_keys;

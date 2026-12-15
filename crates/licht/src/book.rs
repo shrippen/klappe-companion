@@ -1,5 +1,7 @@
 //! What the module keeps: the setup being lit and the measurements of earlier ones.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -146,10 +148,11 @@ pub struct Book {
     /// The oldest first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pictures: Vec<Picture>,
-    /// The settings of the analysis views; ones that cannot be read are the defaults, so the
-    /// measurements are never set aside for them.
-    #[serde(default, deserialize_with = "look_or_default")]
-    pub look: Look,
+    /// The settings of the analysis views by project, the nil id for "Kein Projekt" (owner,
+    /// 15.12.2026); ones that cannot be read are the defaults, so the measurements are never set
+    /// aside for them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    looks: BTreeMap<Uuid, KeptLook>,
     /// The look LUTs loaded, the oldest first.
     #[serde(default)]
     pub luts: Vec<LutEntry>,
@@ -162,11 +165,16 @@ impl Default for Book {
             setup: Setup::default(),
             measurements: Vec::new(),
             pictures: Vec::new(),
-            look: Look::default(),
+            looks: BTreeMap::new(),
             luts: Vec::new(),
         }
     }
 }
+
+/// A look in the document.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(transparent)]
+struct KeptLook(#[serde(deserialize_with = "look_or_default")] Look);
 
 /// A look as written, or the defaults for one this app cannot read or would refuse.
 fn look_or_default<'de, D: serde::Deserializer<'de>>(reader: D) -> Result<Look, D::Error> {
@@ -317,21 +325,46 @@ impl Book {
         Ok(())
     }
 
-    /// Keeps the settings of the analysis views; a LUT they name must be loaded.
-    pub fn set_look(&mut self, look: Look) -> Result<(), LightError> {
+    /// The settings of the analysis views in `project`, the defaults until it has its own.
+    pub fn look(&self, project: Option<Uuid>) -> Look {
+        self.looks
+            .get(&project.unwrap_or_default())
+            .map(|kept| kept.0.clone())
+            .unwrap_or_default()
+    }
+
+    /// Keeps the settings of the analysis views of `project`; a LUT they name must be loaded.
+    pub fn set_look(&mut self, project: Option<Uuid>, look: Look) -> Result<(), LightError> {
         look.check()?;
         if let Some(id) = look.lut.filter(|id| !self.luts.iter().any(|l| l.id == *id)) {
             return Err(LightError::NoLut(id));
         }
-        self.look = look;
+        self.looks
+            .insert(project.unwrap_or_default(), KeptLook(look));
 
         Ok(())
     }
 
-    /// Adds a loaded LUT and shows it.
+    /// A project joined into `root` leaves it its settings, unless `root` has its own. False when
+    /// there is nothing to do.
+    pub fn join_looks(&mut self, root: impl Fn(Uuid) -> Uuid) -> bool {
+        let joined: Vec<Uuid> = self
+            .looks
+            .keys()
+            .copied()
+            .filter(|id| root(*id) != *id)
+            .collect();
+        for id in &joined {
+            if let Some(look) = self.looks.remove(id) {
+                self.looks.entry(root(*id)).or_insert(look);
+            }
+        }
+
+        !joined.is_empty()
+    }
+
+    /// Adds a loaded LUT; whoever loaded it shows it (Licht and the Sucher each have their choice).
     pub fn add_lut(&mut self, entry: LutEntry) {
-        self.look.lut = Some(entry.id);
-        self.look.lut_on = true;
         self.luts.push(entry);
     }
 
@@ -354,8 +387,10 @@ impl Book {
             .iter()
             .position(|l| l.id == id)
             .ok_or(LightError::NoLut(id))?;
-        if self.look.lut == Some(id) {
-            self.look.lut = None;
+        for look in self.looks.values_mut().map(|kept| &mut kept.0) {
+            if look.lut == Some(id) {
+                look.lut = None;
+            }
         }
 
         Ok(self.luts.remove(at))

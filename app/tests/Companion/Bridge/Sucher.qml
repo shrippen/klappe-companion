@@ -19,6 +19,7 @@ QtObject {
     property var formatsValue: [sucher.formatValue, { name: "Full frame", width_mm: 36, height_mm: 24 }]
     property var fieldsValue: [{ key: "format", name: "Kameraformat", shown: true }, { key: "place", name: "Drehort", shown: false }]
     property var lastPlaceValue: null
+    property var lookValue: ({ frame_on: true, frame_ratio: 2.39, lut: null, lut_on: false, fill: false })
     property var calls: []
 
     function run(call) {
@@ -27,6 +28,8 @@ QtObject {
     }
     function hasProject() { return sucher.project }
     function places() { return JSON.stringify(sucher.placesValue) }
+    function look() { return JSON.stringify(sucher.lookValue) }
+    function setLook(json) { sucher.lookValue = JSON.parse(json); return true }
     function lastPlace() { return JSON.stringify(sucher.lastPlaceValue) }
     function stills(place) { return JSON.stringify(sucher.stillsValue[place] ?? []) }
     function counts() {

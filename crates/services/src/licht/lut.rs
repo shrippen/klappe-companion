@@ -3,7 +3,7 @@
 //!
 //! ```text
 //! picked .cube in the outbox ──► light_add_lut ──► <id>.cube and its strip <id>.ppm (media),
-//!                                                 the entry in licht.yaml, shown at once
+//!                                                 the entry in licht.yaml
 //! light_chain ──► { strip, size, matrix, encode }  the picture view's KanteLutLayer
 //! ```
 
@@ -38,7 +38,7 @@ pub struct ChainView {
 }
 
 impl Session {
-    /// Loads a `.cube` file the page copied into the outbox; the new LUT is shown at once.
+    /// Loads a `.cube` file the page copied into the outbox; the page shows it.
     /// `name` is the file's name, taken when the file has no title.
     pub fn light_add_lut(&mut self, outbox_file: &str, name: &str) -> Result<Uuid, ServiceError> {
         let bytes = self.store().read_outbox(outbox_file)?;
@@ -102,13 +102,17 @@ impl Session {
 
     /// The chain of the picture view; none while no LUT is shown.
     pub fn light_chain(&self) -> Result<Option<ChainView>, ServiceError> {
-        let book = &self.light.book;
-        let Some(entry) = book
-            .look
-            .lut
-            .filter(|_| book.look.lut_on)
-            .and_then(|id| book.luts.iter().find(|l| l.id == id))
-        else {
+        let look = self.light_look();
+
+        match look.lut.filter(|_| look.lut_on) {
+            Some(id) => self.light_chain_of(id),
+            None => Ok(None),
+        }
+    }
+
+    /// The chain of a loaded LUT, for a page with its own choice; none once it is removed.
+    pub fn light_chain_of(&self, id: Uuid) -> Result<Option<ChainView>, ServiceError> {
+        let Some(entry) = self.light.book.luts.iter().find(|l| l.id == id) else {
             return Ok(None);
         };
         let Some(path) = self

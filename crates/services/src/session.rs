@@ -305,6 +305,14 @@ impl Session {
             .iter()
             .map(|(p, d)| (to(*p), to(*d)))
             .collect();
+        // The older project keeps its own settings; without any it takes the joined one's.
+        for (project, set) in &self.prefs.finders {
+            if to(*project) != *project {
+                next.finders.remove(project);
+                next.finders.entry(to(*project)).or_insert(set.clone());
+            }
+        }
+        self.join_light_looks(&to);
         if next == self.prefs {
             return;
         }

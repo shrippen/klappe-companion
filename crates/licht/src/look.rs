@@ -202,19 +202,19 @@ mod tests {
 
     #[test]
     fn a_look_from_before_the_modes_keeps_the_rest() {
-        let text = "schema: 1\nlook:\n  false_template: wall\n  wave_mode: wall\n  mono: green\n";
+        let text = "schema: 1\nlooks:\n  00000000-0000-0000-0000-000000000000:\n    false_template: wall\n    wave_mode: wall\n    mono: green\n";
         let book: crate::Book = serde_norway::from_str(text).unwrap();
         let expected = Look {
             mono: Mono::Green,
             ..Look::default()
         };
-        assert_eq!(book.look, expected);
+        assert_eq!(book.look(None), expected);
     }
 
     #[test]
     fn a_book_without_a_look_reads() {
         let book: crate::Book = serde_norway::from_str("schema: 1\n").unwrap();
-        assert_eq!(book.look, Look::default());
+        assert_eq!(book.look(None), Look::default());
         let part: Look = serde_norway::from_str("view: scope\nwave_mode: parade\n").unwrap();
         assert_eq!(
             (part.view, part.wave_mode, part.legend),
@@ -226,10 +226,10 @@ mod tests {
     // measurements; only the look goes back to its defaults.
     #[test]
     fn a_book_with_an_unreadable_look_keeps_the_rest() {
-        let text = "schema: 1\nsetup:\n  distance_cm: 300\nlook:\n  view: \"\"\n  legend: false\n";
+        let text = "schema: 1\nsetup:\n  distance_cm: 300\nlooks:\n  00000000-0000-0000-0000-000000000000:\n    view: \"\"\n    legend: false\n";
         let book: crate::Book = serde_norway::from_str(text).unwrap();
         assert_eq!(book.setup.distance_cm, Some(300));
-        assert_eq!(book.look, Look::default());
+        assert_eq!(book.look(None), Look::default());
     }
 
     // Review #185: a picture kept in a view a later app no longer knows set the measurements aside.
@@ -244,9 +244,11 @@ mod tests {
     // Review #177: a look with a wrong number read, and every later setLook was refused.
     #[test]
     fn a_book_with_wrong_numbers_in_its_look_reads_the_defaults() {
-        let book: crate::Book =
-            serde_norway::from_str("schema: 1\nlook:\n  frame_ratio: 50\n").unwrap();
-        assert_eq!(book.look, Look::default());
+        let book: crate::Book = serde_norway::from_str(
+            "schema: 1\nlooks:\n  00000000-0000-0000-0000-000000000000:\n    frame_ratio: 50\n",
+        )
+        .unwrap();
+        assert_eq!(book.look(None), Look::default());
     }
 
     #[test]

@@ -18,6 +18,8 @@ import "../shell/data.js" as Data
 ColumnLayout {
     id: section
 
+    // Whose look the choice is kept in: `Light` or `Sucher`. The loaded LUTs are one list for both.
+    property var keeper: Light
     // `Light.luts` and the look's chosen one.
     property var luts: []
     property string shown: ""
@@ -29,14 +31,14 @@ ColumnLayout {
 
     function read() {
         section.luts = Data.parse(Light.luts()) ?? []
-        section.shown = (Data.parse(Light.look()) ?? {}).lut ?? ""
+        section.shown = (Data.parse(section.keeper.look()) ?? {}).lut ?? ""
     }
 
     function show(id) {
-        const look = Data.parse(Light.look()) ?? {}
+        const look = Data.parse(section.keeper.look()) ?? {}
         look.lut = id
         look.lut_on = true
-        if (Light.setLook(JSON.stringify(look))) {
+        if (section.keeper.setLook(JSON.stringify(look))) {
             section.shown = id
             section.changed()
         }
@@ -137,9 +139,13 @@ ColumnLayout {
             onAccepted: {
                 const file = Platform.copyIn(selectedFile)
                 const name = String(selectedFile).split("/").pop()
-                if (file !== "" && Light.addLut(file, decodeURIComponent(name)) !== "") {
+                if (file === "") {
+                    return
+                }
+                const id = Light.addLut(file, decodeURIComponent(name))
+                if (id !== "") {
                     section.read()
-                    section.changed()
+                    section.show(id)
                 }
             }
         }

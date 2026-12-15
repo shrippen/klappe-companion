@@ -15,7 +15,7 @@ import Companion.Bridge
 //   │▌VFX-Datenbl… │  ◄ open
 //   │ Licht        │
 //   │              │
-//   │ Einst. d. App│
+//   │ Einstellungen│
 //   │ Über   0.1.0 │
 //   └──────────────┘
 Kirigami.OverlayDrawer {
@@ -139,7 +139,7 @@ Kirigami.OverlayDrawer {
             Item { Layout.fillHeight: true }
             Entry {
                 objectName: "menu-settings"
-                text: Texts.t("ui.settings.app")
+                text: Texts.t("ui.settings")
                 onClicked: menu.settingsChosen()
             }
             Entry {

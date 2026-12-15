@@ -577,7 +577,14 @@ fn a_lut_is_loaded_shown_and_removed() {
 
     let id = session.light_add_lut(&file, "show.cube").unwrap();
     assert_eq!(session.light_luts()[0].name, "Show");
-    let chain = session.light_chain().unwrap().expect("a new LUT is shown");
+    assert!(session.light_chain().unwrap().is_none(), "not shown yet");
+    let shown = companion_licht::Look {
+        lut: Some(id),
+        lut_on: true,
+        ..session.light_look()
+    };
+    session.set_light_look(shown).unwrap();
+    let chain = session.light_chain().unwrap().expect("the LUT is shown");
     assert_eq!((chain.size, chain.encode), (2, "logc3"));
     let strip = std::fs::read(&chain.strip).unwrap();
     assert!(strip.starts_with(b"P6\n4 2\n255\n"));

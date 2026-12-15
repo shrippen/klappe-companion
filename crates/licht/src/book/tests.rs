@@ -135,17 +135,23 @@ fn lut(name: &str) -> LutEntry {
 }
 
 #[test]
-fn a_loaded_lut_is_shown_and_its_removal_takes_it_off() {
+fn a_shown_luts_removal_takes_it_off() {
     let mut book = Book::default();
     let show = lut("Show");
     book.add_lut(show.clone());
-    assert_eq!((book.look.lut, book.look.lut_on), (Some(show.id), true));
+    assert_eq!(book.look(None).lut, None, "whoever loaded it shows it");
+    let look = Look {
+        lut: Some(show.id),
+        lut_on: true,
+        ..Look::default()
+    };
+    book.set_look(None, look).unwrap();
 
     book.set_lut_input(show.id, LutInput::AcesCct).unwrap();
     assert_eq!(book.luts[0].input, LutInput::AcesCct);
 
     assert_eq!(book.remove_lut(show.id).unwrap().name, "Show");
-    assert_eq!(book.look.lut, None);
+    assert_eq!(book.look(None).lut, None);
     assert_eq!(book.remove_lut(show.id), Err(LightError::NoLut(show.id)));
 }
 
@@ -157,8 +163,8 @@ fn a_look_names_only_a_loaded_lut() {
         lut: Some(other),
         ..Look::default()
     };
-    assert_eq!(book.set_look(look), Err(LightError::NoLut(other)));
-    assert_eq!(book.look.lut, None);
+    assert_eq!(book.set_look(None, look), Err(LightError::NoLut(other)));
+    assert_eq!(book.look(None).lut, None);
 }
 
 // Owner, 15.12.2026: the checks are asked once a setup, after its wall is kept; what is ticked then
