@@ -390,7 +390,7 @@ ShellPage {
             anchors.left: bar.left
             anchors.verticalCenter: bar.verticalCenter
             anchors.leftMargin: KanteStyle.unit(8)
-            columns: 6
+            rows: 1
             viewId: area.views[area.current].id
             look: page.look
             onSwitched: (key, value) => page.change(key, value)
