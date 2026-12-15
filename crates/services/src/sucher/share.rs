@@ -14,7 +14,7 @@ use crate::session::Session;
 const TAKEN: &str = "%Y-%m-%d %H.%M.%S";
 
 impl Session {
-    /// The still's picture in the outbox, `<Projekt>_<Drehort>_<Name>_<50-mm>.jpg`.
+    /// The still's picture in the outbox, `<Projekt>_<Drehort>_<Name>-50-mm.jpg`.
     pub fn sucher_share(&self, id: Uuid) -> Result<PathBuf, ServiceError> {
         let sheet = self.sucher_sheet()?;
         let places = self.sucher_places();

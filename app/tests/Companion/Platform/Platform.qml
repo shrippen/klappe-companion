@@ -12,7 +12,8 @@ QtObject {
 
     readonly property string dataDir: ""
     readonly property string outboxDir: ""
-    readonly property bool canShare: false
+    // A test lets it have a share dialog.
+    property bool canShare: false
     readonly property string language: "de"
     // The tests switch it to play a lost and a returning network.
     property bool online: true

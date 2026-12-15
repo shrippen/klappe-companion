@@ -38,7 +38,9 @@ QtObject {
             return { id: p.id, name: p.name, count: stills.length, newest: stills.slice(0, 6) }
         }))
     }
-    function share(id) { sucher.run("share:" + id); return JSON.stringify("/out/" + id + ".jpg") }
+    // The file cannot be made, as when the picture is not on this device.
+    property bool shareFails: false
+    function share(id) { sucher.run("share:" + id); return JSON.stringify(sucher.shareFails ? "" : "/out/" + id + ".jpg") }
     function sharePlace(place) { sucher.run("sharePlace:" + place); return JSON.stringify("/out/" + place + ".zip") }
     function format() { return JSON.stringify(sucher.formatValue) }
     function formats() { return JSON.stringify(sucher.formatsValue) }
