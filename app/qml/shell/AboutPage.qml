@@ -8,6 +8,8 @@ import Companion.Bridge
 ShellPage {
     id: page
 
+    readonly property string licences: "https://github.com/shrippen/klappe-companion/tree/main/app/third_party"
+
     title: Texts.t("ui.about")
 
     ColumnLayout {
@@ -26,6 +28,21 @@ ShellPage {
                 text: Texts.t("ui.about.text")
                 color: KanteStyle.mutedTextColor
                 wrapMode: Text.Wrap
+            }
+        }
+
+        SectionCard {
+            title: Texts.t("ui.about.licences")
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: Texts.t("ui.about.licences.text")
+                color: KanteStyle.mutedTextColor
+                wrapMode: Text.Wrap
+            }
+            KanteButton {
+                text: Texts.t("ui.about.licences.open")
+                onClicked: Qt.openUrlExternally(page.licences)
             }
         }
     }
