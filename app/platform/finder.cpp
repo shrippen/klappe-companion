@@ -3,6 +3,7 @@
 #include "camera_device.h"
 #include "paths.h"
 #include "permission.h"
+#include "picture_turn.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -15,16 +16,16 @@ constexpr auto kKeyDenied = "ui.error.camera_denied";
 constexpr auto kKeyNone = "ui.error.camera_failed";
 // Super 35 until the page sets the project's format (FORMAT.md, `unterwegs/sucher/`).
 constexpr LensChoice::Format kSuper35{24.89, 18.66};
-constexpr int kFullTurn = 360;
 
 // How far the screen is turned from the way the device holds it upright, in degrees.
-int screenTurn()
+// The degrees the sensor's picture is turned for the person, as the screen stands now.
+int uprightTurn(int sensor)
 {
     const QScreen *screen = QGuiApplication::primaryScreen();
     if (!screen) {
-        return 0;
+        return sensor;
     }
-    return screen->angleBetween(screen->nativeOrientation(), screen->orientation());
+    return PictureTurn::upright(sensor, screen->nativeOrientation(), screen->orientation());
 }
 
 } // namespace
@@ -237,8 +238,7 @@ void Finder::show(QVideoFrame frame)
     if (!m_sink) {
         return;
     }
-    const int turn = (int(frame.rotation()) - screenTurn() + kFullTurn) % kFullTurn;
-    frame.setRotation(QtVideo::Rotation(turn));
+    frame.setRotation(QtVideo::Rotation(uprightTurn(int(frame.rotation()))));
     m_sink->setVideoFrame(frame);
 }
 

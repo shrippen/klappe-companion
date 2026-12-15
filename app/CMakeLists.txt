@@ -50,7 +50,7 @@ qt_add_qml_module(companion_platform
         platform/meter_flow.h platform/meter_flow.cpp platform/traces.h platform/traces.cpp
         platform/trace_provider.h platform/trace_provider.cpp platform/trace_worker.h platform/paths.h platform/permission.h
         platform/finder.h platform/finder.cpp platform/finder_device.h platform/lens_choice.h platform/lens_choice.cpp
-        platform/still_bands.h platform/still_bands.cpp)
+        platform/still_bands.h platform/still_bands.cpp platform/picture_turn.h)
 target_include_directories(companion_platform PRIVATE platform)   # the generated registration includes <platform.h>
 target_link_libraries(companion_platform PRIVATE Qt6::Core Qt6::Qml Qt6Keychain::Qt6Keychain Qt6::Network Qt6::Multimedia Qt6::Gui Qt6::Quick)
 if(ANDROID)
@@ -83,6 +83,11 @@ else()
     target_include_directories(still_bands_test PRIVATE platform)
     target_link_libraries(still_bands_test PRIVATE Qt6::Gui)
     add_custom_command(TARGET still_bands_test POST_BUILD COMMAND still_bands_test)
+    # And how far the Sucher's picture is turned for the person.
+    add_executable(picture_turn_test tests/picture_turn_test.cpp)
+    target_include_directories(picture_turn_test PRIVATE platform)
+    target_link_libraries(picture_turn_test PRIVATE Qt6::Core)
+    add_custom_command(TARGET picture_turn_test POST_BUILD COMMAND picture_turn_test)
     # And the light meter's picture: its curve, grid and size.
     add_executable(camera_picture_test tests/camera_picture_test.cpp platform/camera_picture.cpp)
     target_include_directories(camera_picture_test PRIVATE platform)

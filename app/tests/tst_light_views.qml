@@ -427,4 +427,36 @@ LightCase {
         verify(opened.startsWith(page.chartForm), opened)
         verify(opened.endsWith("&model=Test%20Phone"), opened)
     }
+
+    // Turned on its side the old picture stood for 1.4 s on the Pixel 4: the two pages below, out of
+    // sight, were laid out for the new window too (15.12.2026).
+    function test_the_pages_below_are_not_laid_out() {
+        win.width = 392
+        win.height = 774
+        measuring()
+        const below = [win.pageStack.get(0), win.pageStack.get(1)]
+        tryVerify(() => below.every(page => !page.visible), 2000, "out of sight and not drawn")
+        // The column has closed up over them already: done on the first turn only, the page stood
+        // half off the screen meanwhile, dark for half a second.
+        tryCompare(win.pageStack.columnView, "contentX", 0, 1000)
+        tryCompare(win.pageStack.currentItem, "x", 0, 1000)
+        win.width = 829
+        win.height = 338
+        waitForRendering(win.contentItem)
+        tryVerify(() => find("cameraFrame").width === 829, 2000)
+
+        // Left on its side, the phone turns back upright meanwhile: each is there again, as large as
+        // the window, and nothing of the meter stays on it.
+        const meter = win.pageStack.currentItem
+        find("backButton").clicked()
+        win.width = 392
+        win.height = 774
+        tryVerify(() => win.pageStack.currentItem === below[1], 2000)
+        verify(below[1].visible, "seen at once")
+        wait(1000)
+        verify(!(meter?.visible ?? false), "the meter stays at " + meter?.mapToItem(null, 0, 0) + " in " + meter?.parent)
+        tryVerify(() => below[1].mapToItem(null, 0, 0).x === 0 && below[1].width === 392, 2000)
+        win.pageStack.pop()
+        tryVerify(() => below[0].visible && below[0].mapToItem(null, 0, 0).x === 0, 2000)
+    }
 }
