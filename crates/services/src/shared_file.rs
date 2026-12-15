@@ -37,6 +37,8 @@ pub(crate) struct Taken {
     pub(crate) refused: Vec<String>,
     /// This device's file; none when there is nothing to share, or its own was left alone.
     pub(crate) own: Option<Vec<u8>>,
+    /// There is something to share that this sync does not bring up.
+    pub(crate) left_out: bool,
 }
 
 impl Session {
@@ -49,6 +51,7 @@ impl Session {
         files: Vec<Fetched>,
         own: &str,
     ) -> Taken {
+        let module = T::FOLDER.rsplit('/').next().unwrap_or_default();
         let mut refused = Vec::new();
         let mut own_ok = true;
         let mut incoming = Vec::new();
@@ -56,7 +59,6 @@ impl Session {
             match read::<T>(&file) {
                 Ok(one) => incoming.push(one),
                 Err(e) => {
-                    let module = T::FOLDER.rsplit('/').next().unwrap_or_default();
                     eprintln!("device file {module}/{} left alone: {e}", file.path);
                     own_ok &= file.path != own;
                     refused.push(format!("{module}/{}", file.path));
@@ -64,14 +66,17 @@ impl Session {
             }
         }
 
-        let own = self.join_files(project, incoming).unwrap_or_else(|e| {
+        let joined = self.join_files(project, incoming);
+        if let Err(e) = &joined {
             eprintln!("{} not synced: {e}", T::FOLDER);
-            None
-        });
+            refused.push(format!("{module}/{own}"));
+        }
+        let left_out = joined.is_err() || !own_ok;
 
         Taken {
             refused,
-            own: own.filter(|_| own_ok),
+            own: joined.ok().flatten().filter(|_| own_ok),
+            left_out,
         }
     }
 
