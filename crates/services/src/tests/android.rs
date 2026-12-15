@@ -96,18 +96,17 @@ fn the_app_carries_the_licences_of_what_is_built_in() {
     }
 }
 
-/// The lists name the versions a release is built with.
+/// The list names the version of Qt a release is built with; Rust's is checked by the build
+/// (`scripts/check-rust.sh`).
 #[test]
-fn the_licences_are_those_of_the_versions_built_with() {
+fn the_licences_are_those_of_the_qt_built_with() {
     let build = include_str!("../../../../scripts/build-deps-android.sh");
-    let version = |name: &str| {
-        let start = format!("{name}=\"");
-        let line = build.lines().find_map(|l| l.strip_prefix(&start)).unwrap();
-        line.split('"').next().unwrap().to_owned()
-    };
+    let version = build
+        .lines()
+        .find_map(|l| l.strip_prefix("QT_VERSION=\""))
+        .and_then(|l| l.strip_suffix('"'))
+        .unwrap();
     let qt = include_str!("../../../../app/third_party/qt.txt");
-    let rust = include_str!("../../../../app/third_party/rust-std.txt");
 
-    assert!(qt.contains(&format!("Qt {} ", version("QT_VERSION"))));
-    assert!(rust.contains(&format!("Rust {}:", version("RUST_VERSION"))));
+    assert!(qt.contains(&format!("Qt {version} ")));
 }

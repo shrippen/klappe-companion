@@ -65,4 +65,13 @@ refuses "a debuggable package" check
 good; echo "assets/agent.md" >> "$WORK/files"
 refuses "a working file in the package" check
 
+# check-rust.sh: only the Rust whose licences are listed.
+listed="$(sed -n '1s/.*Rust \(.*\):$/\1/p' app/third_party/rust-std.txt)"
+rust() { printf '#!/bin/sh\necho "rustc %s (abc 2026-01-01)"\n' "$1" > "$WORK/bin/rustc"; chmod +x "$WORK/bin/rustc"; }
+check_rust() { PATH="$WORK/bin:$PATH" scripts/check-rust.sh; }
+rust "$listed"
+passes "the Rust whose licences are listed" check_rust
+rust 1.999.0
+refuses "another Rust" check_rust
+
 exit "$failed"

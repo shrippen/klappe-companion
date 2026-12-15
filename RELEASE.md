@@ -38,7 +38,8 @@ fixed: a change reads the older form and has a test for it.
 over them: the old app is deleted, with its data (owner, 15.12.2026). Before that, on the phone:
 
 1. Sync each project with a Klappe folder until its sync page says that nothing is waiting, media
-   included: this comes back after signing in again.
+   included. It comes back in the new app: make a project (or take the backup in), sign in there,
+   choose the Klappe folder again, sync; for each project.
 2. Make a backup (Settings) and put it on the computer. It holds the data sheets of every project,
    not the files of photos and voice notes.
 3. What is in neither is lost: photos and voice notes of projects without a folder, Licht's

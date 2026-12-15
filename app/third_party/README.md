@@ -11,7 +11,7 @@ fonts' beside the fonts (`app/qml/Kante/fonts`); the app shows them all under "A
 | QtKeychain 0.17.0, statically linked | BSD 3-Clause (`qtkeychain/COPYING`) | https://github.com/frankosterfeld/qtkeychain |
 | LLVM's libc++ and libomp, from the Android NDK 27.2 | Apache 2.0 with LLVM exception (`LLVM.txt`) | https://android.googlesource.com/toolchain/llvm-project |
 | AndroidX Core 1.17.0 and what it needs | Apache 2.0 (text in `crates.txt`) | https://android.googlesource.com/platform/frameworks/support |
-| The standard library of Rust 1.100.1, statically linked | MIT or Apache 2.0 and those of its parts (`rust-std.txt`) | https://github.com/rust-lang/rust |
+| The standard library of Rust (version: `rust-std.txt`), statically linked | MIT or Apache 2.0 and those of its parts (`rust-std.txt`) | https://github.com/rust-lang/rust |
 | Rust crates | MIT, Apache 2.0, BSD, ISC, Zlib, Unlicense, Unicode (`crates.txt`) | https://crates.io |
 | Rajdhani, JetBrains Mono, Bravura (fonts) | SIL OFL 1.1 | `app/qml/Kante/fonts` |
 

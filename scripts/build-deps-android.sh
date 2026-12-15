@@ -7,8 +7,6 @@
 set -euo pipefail
 
 QT_VERSION="6.11.3"
-# Its licences are in app/third_party/rust-std.txt (scripts/library-licences.py).
-RUST_VERSION="1.100.1"
 KF6_VERSION="6.30.0"
 QTKEYCHAIN_VERSION="0.17.0"
 NDK_VERSION="27.2.12479018"
@@ -32,7 +30,7 @@ fi
 
 if [ ! -d "$RUST_DIR/rustup/toolchains" ]; then
     RUSTUP_HOME="$RUST_DIR/rustup" CARGO_HOME="$RUST_DIR/cargo" \
-        rustup toolchain install "$RUST_VERSION" --profile minimal -c rustfmt,clippy -t aarch64-linux-android
+        rustup toolchain install stable --profile minimal -c rustfmt,clippy -t aarch64-linux-android
 fi
 
 if grep -qs "\"$KF6_VERSION\"" "$PREFIX/lib/cmake/KF6Kirigami/KF6KirigamiConfigVersion.cmake" \

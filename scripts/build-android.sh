@@ -40,6 +40,12 @@ for dir in "$NDK" "$QT/android_arm64_v8a" "$QT/gcc_64" "$KF6/lib/qml/org/kde/kir
     [ -d "$dir" ] || { echo "missing: $dir" >&2; exit 1; }
 done
 
+# The Rust that builds is the one whose licences the app shows (from the repository's folder, as
+# rust-toolchain.toml decides).
+if [ "$MODE" = "release" ]; then
+    (cd "$REPO_DIR" && scripts/check-rust.sh)
+fi
+
 cmake -S "$REPO_DIR/app" -B "$BUILD_DIR" -G Ninja -Wno-dev \
     -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
     -DCMAKE_BUILD_TYPE="${MODE^}" \
