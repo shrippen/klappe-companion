@@ -22,6 +22,7 @@ CACHE="$HOME/.cache/claude/klappe-companion"
 BUILD_DIR="$CACHE/build-android-$MODE${VARIANT:+-$VARIANT}"
 SDK_ROOT="${ANDROID_SDK_ROOT:-$HOME/android-sdk}"
 NDK_VERSION="27.2.12479018"
+BUILD_TOOLS_VERSION="36.0.0"
 NDK="$SDK_ROOT/ndk/$NDK_VERSION"
 QT="$HOME/Qt/6.11.3"
 KF6="${KF6_ANDROID:-$HOME/kf6-android}"
@@ -35,15 +36,6 @@ export PATH="$CARGO_HOME/bin:$PATH"
 export CARGO_TARGET_DIR="$CACHE/target-android"
 export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android$API_LEVEL-clang"
 export ANDROID_SDK_ROOT="$SDK_ROOT"
-
-# Gradle reads ORG_GRADLE_PROJECT_<name> as a project property (app/android/build.gradle), so no
-# password is written to a file.
-if [ "$MODE" = "release" ] && [ -n "${COMPANION_KEYSTORE_PATH:-}" ]; then
-    export ORG_GRADLE_PROJECT_RELEASE_STORE_FILE="$COMPANION_KEYSTORE_PATH"
-    export ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD="${COMPANION_KEYSTORE_PASSWORD:?}"
-    export ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS="${COMPANION_KEY_ALIAS:?}"
-    export ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD="${COMPANION_KEY_PASSWORD:?}"
-fi
 
 for dir in "$NDK" "$QT/android_arm64_v8a" "$QT/gcc_64" "$KF6/lib/qml/org/kde/kirigami"; do
     [ -d "$dir" ] || { echo "missing: $dir" >&2; exit 1; }
@@ -63,5 +55,16 @@ cmake --build "$BUILD_DIR" --target apk
 APK=$(find "$BUILD_DIR/android-build/build/outputs/apk" -name "*.apk" | head -1)
 [ -n "$APK" ] || { echo "no APK in $BUILD_DIR" >&2; exit 1; }
 mkdir -p "$REPO_DIR/dist/android"
-cp "$APK" "$REPO_DIR/dist/android/$NAME-$MODE.apk"
-echo "APK: $REPO_DIR/dist/android/$NAME-$MODE.apk"
+OUT="$REPO_DIR/dist/android/$NAME-$MODE.apk"
+cp "$APK" "$OUT"
+
+# Signed here, not by Gradle: androiddeployqt fails when it finds no unsigned APK. The passwords
+# stay in the environment, never in a file or an argument.
+if [ "$MODE" = "release" ] && [ -n "${COMPANION_KEYSTORE_PATH:-}" ]; then
+    : "${COMPANION_KEYSTORE_PASSWORD:?}" "${COMPANION_KEY_ALIAS:?}" "${COMPANION_KEY_PASSWORD:?}"
+    TOOLS="$SDK_ROOT/build-tools/$BUILD_TOOLS_VERSION"
+    "$TOOLS/zipalign" -f -p 4 "$APK" "$OUT"
+    "$TOOLS/apksigner" sign --v4-signing-enabled false --ks "$COMPANION_KEYSTORE_PATH" --ks-key-alias "$COMPANION_KEY_ALIAS" \
+        --ks-pass env:COMPANION_KEYSTORE_PASSWORD --key-pass env:COMPANION_KEY_PASSWORD "$OUT"
+fi
+echo "APK: $OUT"

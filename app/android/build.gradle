@@ -1,13 +1,9 @@
 // Override for the file androiddeployqt would otherwise generate (this directory is
 // QT_ANDROID_PACKAGE_SOURCE_DIR, see app/CMakeLists.txt) — kept in sync with that template
-// (Qt 6.11: <Qt>/android_arm64_v8a/src/android/templates/build.gradle), plus a release
-// signingConfig so `assembleRelease` can produce a signed APK, and the `jniLibs.excludes`
-// with the `preBuild` hook that leave unused Qt styles, QtTest and Qt Multimedia's FFmpeg
-// backend out of the APK; keep all three when following a new template.
-//
-// Signing reads four Gradle properties (RELEASE_STORE_FILE, RELEASE_STORE_PASSWORD,
-// RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD), which scripts/build-android.sh sets from the
-// COMPANION_KEYSTORE_* and COMPANION_KEY_* variables. Without them, `release` builds are unsigned.
+// (Qt 6.11: <Qt>/android_arm64_v8a/src/android/templates/build.gradle), plus the
+// `jniLibs.excludes` with the `preBuild` hook that leave unused Qt styles, QtTest and Qt
+// Multimedia's FFmpeg backend out of the APK; keep both when following a new template.
+// A release APK leaves Gradle unsigned; scripts/build-android.sh signs it.
 buildscript {
     repositories {
         google()
@@ -61,8 +57,6 @@ tasks.matching { it.name == 'preBuild' }.configureEach {
         libsXml.text = kept.collect { it.replace(":${ffmpegPlugin}", '') }.join('\n') + '\n'
     }
 }
-
-def hasReleaseSigning = project.hasProperty('RELEASE_STORE_FILE')
 
 // scripts/build-android.sh <mode> messung: the same app as "Companion Messung" beside the real
 // one, with its own id and so its own data, to measure NF-08 without touching real data.
@@ -124,25 +118,6 @@ android {
         manifestPlaceholders = [appLabel: measuring ? 'Companion Messung' : '@string/app_name']
         if (measuring) {
             applicationIdSuffix '.messung'
-        }
-    }
-
-    if (hasReleaseSigning) {
-        signingConfigs {
-            release {
-                storeFile file(RELEASE_STORE_FILE)
-                storePassword RELEASE_STORE_PASSWORD
-                keyAlias RELEASE_KEY_ALIAS
-                keyPassword RELEASE_KEY_PASSWORD
-            }
-        }
-    }
-
-    buildTypes {
-        release {
-            if (hasReleaseSigning) {
-                signingConfig signingConfigs.release
-            }
         }
     }
 }
