@@ -71,6 +71,11 @@ else()
     add_executable(lens_choice_test tests/lens_choice_test.cpp platform/lens_choice.cpp)
     target_include_directories(lens_choice_test PRIVATE platform)
     add_custom_command(TARGET lens_choice_test POST_BUILD COMMAND lens_choice_test)
+    # And the bands a Sucher still carries.
+    add_executable(still_bands_test tests/still_bands_test.cpp platform/still_bands.cpp)
+    target_include_directories(still_bands_test PRIVATE platform)
+    target_link_libraries(still_bands_test PRIVATE Qt6::Gui)
+    add_custom_command(TARGET still_bands_test POST_BUILD COMMAND still_bands_test)
     # And the waveform and vectorscope of a picture.
     add_executable(traces_test tests/traces_test.cpp platform/traces.cpp)
     target_include_directories(traces_test PRIVATE platform)
