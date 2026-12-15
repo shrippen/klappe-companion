@@ -49,8 +49,8 @@ impl Session {
                     day: None,
                     deleted,
                     file: Some(picture_name(still.id)),
-                    // Not uploaded yet: this file is the only copy.
-                    keep_file: true,
+                    // Until the server holds it, this file is the only copy.
+                    keep_file: still.born.device() == self.device(),
                 });
             }
         }

@@ -1,6 +1,6 @@
 //! The Sucher's part of the session: the stills of a project and its camera format. Each project
 //! has its own document (`sucher-<project id>.yaml`); Klappe's `klappe-sucher` holds the data and
-//! its rules. First stage: local only, no sync, trash or backup.
+//! its rules. Every device of the project gets them through the sync; no backup holds them yet.
 //!
 //! ```text
 //! page ─ file in the outbox ─► sucher_keep ─► <data>/medien/<id>.jpg  (store)
@@ -13,6 +13,7 @@ mod lenses;
 mod look;
 mod share;
 mod show;
+mod sync;
 mod trash;
 
 use klappe_datenblatt::Mark;

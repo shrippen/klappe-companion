@@ -34,6 +34,7 @@ mod projects;
 mod session;
 mod splat_take;
 mod sucher;
+mod sucher_sync;
 mod sync;
 mod sync_media;
 mod sync_status;

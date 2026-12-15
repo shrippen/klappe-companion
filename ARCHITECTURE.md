@@ -152,6 +152,7 @@ below means a PR in Klappe, then its revision here.
 | New page or dialog of a module | `app/qml/<module>/`; its texts in `i18n/`; a call in `crates/services/src/<module>/` and `crates/bridge/src/<module>/` if it needs new data. A page opened by a tap in a list (a project, a day, an entry) is kept by `PageCache` through the module's `preload`, with `warm` and a `warm()` that reads without entering, focusing or writing, or builds only what its first frame shows. Dialogs, menus and sheets are made at first open (`Loader { active: false }`, synchronous). `app/tests/tst_page_budget.qml` checks both over the module list. |
 | New text in a surface | The same key in `crates/services/src/i18n/de.yaml` and `en.yaml`; QML looks it up with `Texts.t(key)`. |
 | New document of a module per project | `impl ProjectFile` in its folder (`crates/services/src/project_file.rs`). |
+| Sharing such a document with the other devices | `impl SharedFile` in the module's `sync.rs` (`crates/services/src/shared_file.rs`), its media plan there, its place in the flow (`sync.rs`); the folder in Klappe's `FORMAT.md`. |
 | New small file beside the projects (a setting, a record) | `impl Memo` where it is used (`crates/services/src/memo.rs`). It stays on the phone: a line in both files of `app/android/res/xml/`; one that is the person's goes into `MOVING` in `tests/memo.rs` instead. |
 | Change to what is read from a Klappe project (shots, scenes, locations, the VFX checklist) | `crates/services/src/<module>/klappe.rs`; Klappe's crates only by a PR in Klappe. |
 | Change to the sync (when it runs, what it fetches) | `crates/services/src/sync.rs` (the flow); a module's `sync.rs` only if what it reads or writes changes; Klappe's `crates/remote/` only for a new kind of request (a PR there, then the `rev` here). |
@@ -163,9 +164,7 @@ below means a PR in Klappe, then its revision here.
 
 ## Known deviations
 
-- The Sucher keeps its stills on this device only for now (`<data>/sucher-<project>.yaml`, the
-  pictures as media files `<id>.jpg`): its device file in `unterwegs/sucher/`, its media upload
-  and its part of a backup come with the next step; a deleted still is in the trash, its file stays. It has a `homePage` like Licht but
+- The Sucher's stills are in no backup or safety copy yet. It has a `homePage` like Licht but
   works in the project the shell opened, and without one says so.
 - The settings of Licht's views (`licht.yaml`) and of the Sucher (`sucher.yaml`, its focal lengths too) belong to the open project (owner, 15.12.2026), but stay on this device: no sync, no backup yet (E-29).
 - The Sucher has its own frame and LUT (`Sucher.look`), but its page takes the

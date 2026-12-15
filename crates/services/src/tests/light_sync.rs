@@ -17,7 +17,7 @@ const FOLDER: &str = "Filme/Wartburg.klappe/unterwegs/material";
 /// Takes the device files as fetched; this device's upload.
 fn take(session: &mut Session, sheets: Vec<Fetched>, light: Vec<Fetched>) -> SyncUpload {
     let job = job(session);
-    let fetched = fetch(&job, example(), sheets).with_light(light);
+    let fetched = fetch(&job, example(), sheets).with_material(light);
 
     session.take_sync(fetched).unwrap().1.unwrap()
 }
@@ -26,7 +26,7 @@ fn take(session: &mut Session, sheets: Vec<Fetched>, light: Vec<Fetched>) -> Syn
 fn sync(session: &mut Session, light: Vec<Fetched>, server: &Memory) -> SyncOutcome {
     let job = job(session);
     let connection = session.connect("secret", b"").unwrap();
-    let fetched = fetch(&job, example(), vec![]).with_light(light);
+    let fetched = fetch(&job, example(), vec![]).with_material(light);
     let taken = session.sync_take(SyncFetched::new(connection, Ok(fetched)));
     let SyncStep::Upload(put) = taken.step else {
         panic!("an upload was expected");
@@ -38,7 +38,7 @@ fn sync(session: &mut Session, light: Vec<Fetched>, server: &Memory) -> SyncOutc
 fn file(session: &Session, upload: &SyncUpload) -> Fetched {
     Fetched {
         path: device_file(session.device()),
-        bytes: upload.light().unwrap().to_vec(),
+        bytes: upload.material().unwrap().to_vec(),
     }
 }
 
@@ -94,7 +94,7 @@ fn nothing_to_share_writes_no_file() {
     let dir = TempDir::new().unwrap();
     let mut session = with_account(&dir);
 
-    assert!(take(&mut session, vec![], vec![]).light().is_none());
+    assert!(take(&mut session, vec![], vec![]).material().is_none());
 }
 
 #[test]
@@ -109,12 +109,12 @@ fn a_newer_own_file_is_named_and_not_written_over() {
     let job = job(&session);
 
     let (report, upload) = session
-        .take_sync(fetch(&job, example(), vec![]).with_light(vec![newer.clone()]))
+        .take_sync(fetch(&job, example(), vec![]).with_material(vec![newer.clone()]))
         .unwrap();
 
     assert_eq!(report.refused, [format!("material/{}", newer.path)]);
     assert!(report.upload, "the data sheet goes up all the same");
-    assert!(upload.unwrap().light().is_none());
+    assert!(upload.unwrap().material().is_none());
 }
 
 // The project of another phone may be the older one: the material follows it.
@@ -133,7 +133,7 @@ fn material_stays_when_the_project_joins_an_older_one() {
     let upload = take(&mut session, vec![sheet], vec![]);
 
     assert_eq!(own_frames(&session), ["2 : 1"]);
-    let text = String::from_utf8(upload.light().unwrap().to_vec()).unwrap();
+    let text = String::from_utf8(upload.material().unwrap().to_vec()).unwrap();
     assert!(text.contains("width: 2.0"), "{text}");
 }
 
