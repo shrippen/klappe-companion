@@ -28,6 +28,7 @@ TestCase {
         Finder.reach = 0
         Finder.share = 1
         Finder.scale = 1
+        Finder.widest = 0
         Sucher.lensesValue = { kind: "set", set: [18, 25, 35, 50, 85, 135], zoom_min: 18, zoom_max: 135 }
         Sucher.scaleValue = 1
         Finder.error = ""
@@ -266,6 +267,80 @@ TestCase {
         compare(Finder.focal, 35.44, "without turning it there")
         compare(find("finderFocal").text.indexOf("35,4 mm") === 0, true, find("finderFocal").text)
         Shell.templates = {}
+    }
+
+    // CodeRabbit on #199: the sheet kept the set it was opened with, and the next change here
+    // brought back a focal length taken out in the settings meanwhile.
+    function test_a_lens_taken_out_elsewhere_stays_out() {
+        Sucher.lensesValue = { kind: "set", set: [18, 35, 50], zoom_min: 24, zoom_max: 70 }
+        openFinder()
+        const sheet = openSheet(0).contentItem
+        Sucher.lensesValue = { kind: "set", set: [35, 50], zoom_min: 24, zoom_max: 70 }
+        findChild(sheet, "lensKind").activated(1)
+        compare(Sucher.lensesValue.set.join(), "35,50")
+    }
+
+    // Review of #199: adding and taking out wrote the old set back too.
+    function test_adding_a_lens_keeps_what_changed_elsewhere() {
+        Sucher.lensesValue = { kind: "set", set: [18, 35, 50], zoom_min: 24, zoom_max: 70 }
+        openFinder()
+        const sheet = openSheet(0).contentItem
+        Sucher.lensesValue = { kind: "set", set: [35, 50], zoom_min: 24, zoom_max: 70 }
+        findChild(sheet, "lensOwn").text = "75"
+        findChild(sheet, "lensAdd").clicked()
+        compare(Sucher.lensesValue.set.join(), "35,50,75")
+
+        Sucher.lensesValue = { kind: "set", set: [21, 50], zoom_min: 24, zoom_max: 70 }
+        findChild(sheet, "lens_50").clicked()
+        compare(Sucher.lensesValue.set.join(), "21")
+    }
+
+    // Review of #199: the sheet is kept, and another project's lenses did not reach it.
+    function test_the_sheet_follows_the_projects_lenses() {
+        openFinder()
+        const sheet = openSheet(0)
+        sheet.close()
+        tryVerify(() => !sheet.visible, 2000)
+        Sucher.lensesValue = { kind: "set", set: [21, 40], zoom_min: 24, zoom_max: 70 }
+        Shell.bump()
+        openSheet(0)
+        tryVerify(() => findChild(sheet.contentItem, "lens_21") !== null, 2000)
+        compare(findChild(sheet.contentItem, "lens_18"), null)
+    }
+
+    // Review of #199: upright a Pixel 4 reaches 26,5 mm, and the page opened at 18 mm, made
+    // smaller and hatched, though nobody had turned that far.
+    function test_it_opens_with_a_lens_the_phone_can_show() {
+        Finder.focal = 19.9
+        Finder.widest = 26.5
+        openFinder()
+        Finder.ready = true
+        compare(Finder.focal, 35)
+
+        win.pageStack.currentItem.turn(18)
+        compare(Finder.focal, 18, "further by hand")
+        win.pageStack.currentItem.read()
+        compare(Finder.focal, 18)
+    }
+
+    function test_a_set_wider_than_the_phone_opens_all_the_same() {
+        Sucher.lensesValue = { kind: "set", set: [12, 18], zoom_min: 10, zoom_max: 20 }
+        Finder.focal = 19.9
+        Finder.widest = 26.5
+        openFinder()
+        Finder.ready = true
+        compare(Finder.focal, 18)
+    }
+
+    // Review of #199: a change of the view put the running match back without a word.
+    function test_the_match_goes_on_when_the_view_changes() {
+        openFinder()
+        Finder.ready = true
+        findChild(openSheet(0).contentItem, "matchStart").clicked()
+        find("matchLarger").clicked()
+        const scale = Finder.scale
+        win.pageStack.currentItem.change("fill", true)
+        compare(Finder.scale, scale)
     }
 
     // Owner, 15.12.2026: a set of one's own, or a zoom turned freely between its ends.
