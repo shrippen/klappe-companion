@@ -50,12 +50,19 @@ pub enum Mono {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Look {
+    /// Measures a greenscreen: the wall's numbers and warnings, the grey card. Without it the page
+    /// is a plain monitor (owner, 15.12.2026).
+    pub greenscreen: bool,
     pub frame_on: bool,
     pub frame_ratio: f64,
     pub legend: bool,
+    /// The false colour of the monitor, and of the greenscreen: only there is a wall to show.
     pub false_template: Template,
+    pub green_template: Template,
     pub wave_opacity: f64,
+    /// The waveform of the monitor, and of the greenscreen.
     pub wave_mode: WaveMode,
+    pub green_wave: WaveMode,
     /// The vectorscope: twice the reach, twice the brightness, the skin line, the targets.
     pub scope_gain: bool,
     pub scope_bright: bool,
@@ -65,22 +72,24 @@ pub struct Look {
     /// The look LUT on the picture (`Book::luts`), and whether it is shown.
     pub lut: Option<Uuid>,
     pub lut_on: bool,
-    /// The views of the two areas of the upright phone.
-    pub top_view: View,
-    pub bottom_view: View,
-    /// The view as large as the screen on its side; none: all views.
-    pub focus: Option<View>,
+    /// The view shown; the meter opens with the one used last.
+    pub view: View,
+    /// The picture is cropped to the screen's edge; otherwise the whole sensor shows (open gate).
+    pub fill: bool,
 }
 
 impl Default for Look {
     fn default() -> Self {
         Self {
+            greenscreen: false,
             frame_on: true,
             frame_ratio: 2.39,
             legend: true,
-            false_template: Template::Wall,
+            false_template: Template::Arri,
+            green_template: Template::Wall,
             wave_opacity: 1.0,
-            wave_mode: WaveMode::Wall,
+            wave_mode: WaveMode::Luma,
+            green_wave: WaveMode::Wall,
             scope_gain: false,
             scope_bright: false,
             scope_skin: true,
@@ -88,9 +97,8 @@ impl Default for Look {
             mono: Mono::Luma,
             lut: None,
             lut_on: false,
-            top_view: View::FalseColor,
-            bottom_view: View::Wave,
-            focus: None,
+            view: View::FalseColor,
+            fill: false,
         }
     }
 }
@@ -112,13 +120,51 @@ pub fn ratio_of(width: &str, height: &str) -> Option<f64> {
 }
 
 impl Look {
-    /// Refuses a frame or an opacity no view can show.
+    /// The false colour of the mode shown.
+    pub fn template(&self) -> Template {
+        if self.greenscreen {
+            self.green_template
+        } else {
+            self.false_template
+        }
+    }
+
+    /// The waveform of the mode shown.
+    pub fn wave(&self) -> WaveMode {
+        if self.greenscreen {
+            self.green_wave
+        } else {
+            self.wave_mode
+        }
+    }
+
+    /// A look from before the two modes: the wall's own views moved to the greenscreen, the monitor
+    /// takes its defaults in their place.
+    pub(crate) fn mended(mut self) -> Self {
+        let fresh = Self::default();
+        if self.false_template == Template::Wall {
+            self.false_template = fresh.false_template;
+        }
+        if self.wave_mode == WaveMode::Wall {
+            self.wave_mode = fresh.wave_mode;
+        }
+
+        self
+    }
+
+    /// Refuses what no view can show: a frame, an opacity, the wall without a greenscreen.
     pub fn check(&self) -> Result<(), LightError> {
         if !RATIO_RANGE.contains(&self.frame_ratio) {
             return Err(LightError::Look("frame_ratio"));
         }
         if !OPACITY_RANGE.contains(&self.wave_opacity) {
             return Err(LightError::Look("wave_opacity"));
+        }
+        if self.false_template == Template::Wall {
+            return Err(LightError::Look("false_template"));
+        }
+        if self.wave_mode == WaveMode::Wall {
+            return Err(LightError::Look("wave_mode"));
         }
 
         Ok(())
@@ -133,28 +179,66 @@ mod tests {
     fn the_defaults_are_valid() {
         let look = Look::default();
         assert_eq!(look.check(), Ok(()));
-        assert_eq!((look.frame_ratio, look.focus), (2.39, None));
+        assert_eq!(
+            (look.frame_ratio, look.view, look.fill),
+            (2.39, View::FalseColor, false)
+        );
+    }
+
+    // The monitor has no wall to show (owner, 15.12.2026); each mode keeps its own choice.
+    #[test]
+    fn each_mode_has_its_own_false_colour() {
+        let monitor = Look {
+            false_template: Template::Red,
+            ..Look::default()
+        };
+        assert_eq!(monitor.template(), Template::Red);
+        let green = Look {
+            greenscreen: true,
+            ..monitor
+        };
+        assert_eq!(green.template(), Template::Wall);
+    }
+
+    #[test]
+    fn a_look_from_before_the_modes_keeps_the_rest() {
+        let text = "schema: 1\nlook:\n  false_template: wall\n  wave_mode: wall\n  mono: green\n";
+        let book: crate::Book = serde_norway::from_str(text).unwrap();
+        let expected = Look {
+            mono: Mono::Green,
+            ..Look::default()
+        };
+        assert_eq!(book.look, expected);
     }
 
     #[test]
     fn a_book_without_a_look_reads() {
         let book: crate::Book = serde_norway::from_str("schema: 1\n").unwrap();
         assert_eq!(book.look, Look::default());
-        let part: Look = serde_norway::from_str("focus: scope\nwave_mode: parade\n").unwrap();
+        let part: Look = serde_norway::from_str("view: scope\nwave_mode: parade\n").unwrap();
         assert_eq!(
-            (part.focus, part.wave_mode, part.legend),
-            (Some(View::Scope), WaveMode::Parade, true)
+            (part.view, part.wave_mode, part.legend),
+            (View::Scope, WaveMode::Parade, true)
         );
     }
 
-    // Review #177: a look an earlier build wrote (`focus: ""`) set the whole book aside, with its
+    // Review #177: a look an earlier build wrote (`view: ""`) set the whole book aside, with its
     // measurements; only the look goes back to its defaults.
     #[test]
     fn a_book_with_an_unreadable_look_keeps_the_rest() {
-        let text = "schema: 1\nsetup:\n  distance_cm: 300\nlook:\n  focus: \"\"\n  legend: false\n";
+        let text = "schema: 1\nsetup:\n  distance_cm: 300\nlook:\n  view: \"\"\n  legend: false\n";
         let book: crate::Book = serde_norway::from_str(text).unwrap();
         assert_eq!(book.setup.distance_cm, Some(300));
         assert_eq!(book.look, Look::default());
+    }
+
+    // Review #185: a picture kept in a view a later app no longer knows set the measurements aside.
+    #[test]
+    fn a_picture_of_an_unknown_view_keeps_the_rest() {
+        let text = "schema: 1\nsetup:\n  distance_cm: 300\npictures:\n- id: 00000000-0000-0000-0000-000000000001\n  name: Bild 1\n  at: 2026-12-15T10:00:00Z\n  file: a.jpg\n  look:\n    view: \"\"\n";
+        let book: crate::Book = serde_norway::from_str(text).unwrap();
+        assert_eq!(book.setup.distance_cm, Some(300));
+        assert_eq!(book.pictures.len(), 1);
     }
 
     // Review #177: a look with a wrong number read, and every later setLook was refused.
@@ -167,9 +251,8 @@ mod tests {
 
     #[test]
     fn an_unknown_view_does_not_read() {
-        assert!(serde_norway::from_str::<Look>("focus: vectorscope\n").is_err());
+        assert!(serde_norway::from_str::<Look>("view: vectorscope\n").is_err());
         assert!(serde_norway::from_str::<Look>("false_template: sony\n").is_err());
-        assert!(serde_norway::from_str::<Look>("top_view: \"\"\n").is_err());
     }
 
     #[test]
@@ -200,6 +283,20 @@ mod tests {
                 "wave_opacity",
                 Look {
                     wave_opacity: -0.1,
+                    ..Look::default()
+                },
+            ),
+            (
+                "false_template",
+                Look {
+                    false_template: Template::Wall,
+                    ..Look::default()
+                },
+            ),
+            (
+                "wave_mode",
+                Look {
+                    wave_mode: WaveMode::Wall,
                     ..Look::default()
                 },
             ),

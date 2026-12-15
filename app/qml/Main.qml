@@ -57,7 +57,8 @@ Kirigami.ApplicationWindow {
             homePage: "licht/HomePage",
             preload: [
                 { name: "licht/HomePage", props: { opened: false }, warm: true },
-                { name: "licht/MeasurementPage", props: { measurementId: "", opened: false }, warm: true }
+                { name: "licht/MeasurementPage", props: { measurementId: "", opened: false }, warm: true },
+                { name: "licht/PicturePage", props: { pictureId: "", opened: false }, warm: true }
             ]
         },
         {
@@ -204,7 +205,14 @@ Kirigami.ApplicationWindow {
 
     // The projects, made in place (a page pushed by url is made without a parent).
     pageStack.initialPage: ProjectsPage { id: homePage }
-    pageStack.onPageRemoved: page => root.pages.release(page)
+    pageStack.onPageRemoved: page => {
+        // Android's Kirigami leaves a closed page where it was and drawn: the meter, closed on its
+        // side, lay over the list below.
+        if (page.alone ?? false) {
+            page.visible = false
+        }
+        root.pages.release(page)
+    }
     // The system's back only steps to the page before: the one it closed stays on the stack, out of
     // sight, and a note went on recording there. It goes as with "‹". In a wide window
     // (desktop, tablet) pages stand side by side: as many stay, the current one included, as the
@@ -219,9 +227,47 @@ Kirigami.ApplicationWindow {
         when: root.pageStack.currentItem?.alone ?? false
     }
     pageStack.onWidthChanged: Qt.callLater(root.dropClosed)
+    // The pages below one that has the window alone are out of sight, so they are hidden once it
+    // has slid in: turning the phone laid them out anew, 1.4 s on the Pixel 4 in place of 0.3 s.
+    // Shown again the moment it goes.
+    pageStack.onCurrentItemChanged: {
+        const page = root.pageStack.currentItem
+        if (!(page?.alone ?? false)) {
+            root.showBelow(Main.Below.Shown)
+            return
+        }
+        page.visible = true
+        cover.restart()
+    }
+    Timer {
+        id: cover
+
+        interval: 600
+        onTriggered: root.showBelow(root.pageStack.currentItem?.alone ? Main.Below.Hidden : Main.Below.Shown)
+    }
+    enum Below { Shown, Hidden }
+
+    function showBelow(below) {
+        const stack = root.pageStack
+        for (let i = 0; i < stack.depth; ++i) {
+            stack.get(i).visible = below === Main.Below.Shown || i >= stack.currentIndex
+        }
+        // Kirigami's column closes up over hidden pages only with its next layout: asked for now, not
+        // left to the first turn.
+        stack.columnView.bottomPadding = 1
+        stack.columnView.bottomPadding = 0
+    }
 
     function dropClosed() {
         const stack = root.pageStack
+        // A page that had the window alone does not stay beside the one it was left for.
+        for (let i = stack.currentIndex + 1; i < stack.depth; ++i) {
+            if (stack.get(i).alone ?? false) {
+                stack.pop(stack.get(i - 1))
+                return
+            }
+        }
+
         const columns = Math.max(1, Math.floor(stack.width / stack.defaultColumnWidth))
         const inSight = stack.currentIndex + columns
         if (inSight < stack.depth) {

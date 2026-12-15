@@ -5,14 +5,18 @@ import "views.js" as Views
 
 // The quick switches of one analysis view, over the picture (owner, 14.12.2026): the frame of the
 // picture, the legend of the false colour, the picture behind the waveform, the vectorscope's
-// reach, brightness, skin line and targets, the channel of S/W; "⋯" opens the view's menu (the
-// frame, the maker's scale, the waveform's mode). Not checkable: each shows the saved look, a tap
-// asks for its next state. Only the view's own switches are made.
-Grid {
+// reach, brightness, skin line and targets, the signal of the waveform and of S/W. The rest is behind the gear
+// (`ViewSheet`). Not checkable: each shows the saved look, a tap
+// asks for its next state. Only the view's own switches are made. One column beside the picture or
+// rows under it, in the `room` there is; what does not fit starts the next.
+Flow {
     id: tools
 
     required property string viewId
     property var look: ({})
+    property bool upright: false
+    // How high the column or how wide the row may be.
+    property real room: 0
     // "Picture behind": the waveform's ground half seen through.
     readonly property real through: 0.5
 
@@ -30,7 +34,10 @@ Grid {
             return [flip("legendSwitch", "legend", "ui.light.tool.legend", look.legend ?? true)]
         case "wave": {
             const seen = (look.wave_opacity ?? 1) < 1
-            return [{ name: "throughSwitch", key: "wave_opacity", text: "ui.light.tool.through", on: seen, next: seen ? 1 : tools.through }]
+            const key = Views.waveKey(look)
+            return Views.offered(Views.WAVE_MODES, look)
+                .map(m => ({ name: "wave_" + m, key: key, text: Views.WAVE_NAMES[m], spoken: "ui.light.wave_mode." + m, on: look[key] === m, next: m }))
+                .concat([{ name: "throughSwitch", key: "wave_opacity", text: "ui.light.tool.through", on: seen, next: seen ? 1 : tools.through }])
         }
         case "scope":
             return [flip("gainSwitch", "scope_gain", "ui.light.tool.gain", look.scope_gain ?? false),
@@ -42,17 +49,27 @@ Grid {
         }
         return []
     }
-    // Which views have a menu.
-    readonly property bool hasMenu: ["picture", "false_color", "wave"].includes(tools.viewId)
 
     // A switch was turned: the look's key and its new value.
     signal switched(string key, var value)
-    // "⋯" of the view: its id and the button to open the menu at.
-    signal menu(string viewId, Item at)
 
+    // The row as long as its switches, so it stands in the middle.
+    readonly property real line: {
+        let sum = -spacing
+        for (let i = 0; i < made.count; ++i) {
+            sum += (made.itemAt(i)?.implicitWidth ?? 0) + spacing
+        }
+        return Math.max(0, sum)
+    }
+
+    flow: upright ? Flow.TopToBottom : Flow.LeftToRight
     spacing: KanteStyle.unit(6)
+    width: upright ? implicitWidth : room > 0 ? Math.min(line, room) : line
+    height: upright && room > 0 ? room : implicitHeight
 
     Repeater {
+        id: made
+
         model: tools.switches
 
         KanteOverlayButton {
@@ -62,20 +79,8 @@ Grid {
             implicitHeight: KanteStyle.unit(48)
             checked: modelData.on
             text: Texts.t(modelData.text)
+            Accessible.name: Texts.t(modelData.spoken ?? modelData.text)
             onClicked: tools.switched(modelData.key, modelData.next)
-        }
-    }
-    Loader {
-        active: tools.hasMenu
-
-        sourceComponent: KanteOverlayButton {
-            id: more
-
-            objectName: "viewMenu"
-            implicitHeight: KanteStyle.unit(48)
-            text: "⋯"
-            Accessible.name: Texts.t("ui.light.tool.more")
-            onClicked: tools.menu(tools.viewId, more)
         }
     }
 }

@@ -76,7 +76,7 @@ fn a_measurement_is_renamed_and_removed() {
     assert_eq!(book.measurement(id).unwrap().name, "Küche");
     assert_eq!(book.rename(id, "  "), Err(LightError::NoName));
 
-    assert_eq!(book.remove(id).unwrap().id, id);
+    assert_eq!(book.remove(id), Ok(None));
     assert_eq!(book.remove(id), Err(LightError::NoMeasurement(id)));
     assert_eq!(book.rename(id, "x"), Err(LightError::NoMeasurement(id)));
 }

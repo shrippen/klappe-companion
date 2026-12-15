@@ -8,7 +8,7 @@ import "../shell"
 import "../shell/data.js" as Data
 
 // The light module's first page: the greenscreen being set up (distance, grey card, checks) and
-// the measurements kept. "Wand messen" in the thumb bar opens the meter.
+// the measurements kept. "Monitor" in the thumb bar opens the camera.
 ShellPage {
     id: page
 
@@ -233,13 +233,15 @@ ShellPage {
                 id: item
 
                 required property var modelData
+                readonly property bool wall: modelData.kind === "wall"
                 readonly property bool good: modelData.tier === "good"
 
                 objectName: "lightItem"
                 Layout.fillWidth: true
                 implicitHeight: KanteStyle.unit(56)
-                accessibleName: modelData.name + ", " + modelData.even + " " + Texts.t("ui.light.even")
-                onClicked: page.push("MeasurementPage", { measurementId: item.modelData.id })
+                accessibleName: modelData.name + ", " + modelData.said + (item.wall ? " " + Texts.t("ui.light.even") : "")
+                onClicked: item.wall ? page.push("MeasurementPage", { measurementId: item.modelData.id })
+                                     : page.push("PicturePage", { pictureId: item.modelData.id })
 
                 RowLayout {
                     anchors.fill: parent
@@ -260,8 +262,10 @@ ShellPage {
                         font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
                     }
                     Text {
-                        text: (item.good ? "✓ " : "! ") + item.modelData.even
-                        color: item.good ? KanteStyle.positiveTextColor : KanteStyle.warningColor
+                        Layout.maximumWidth: item.width / 2
+                        elide: Text.ElideRight
+                        text: (!item.wall ? "" : item.good ? "✓ " : "! ") + item.modelData.said
+                        color: !item.wall ? KanteStyle.textColor : item.good ? KanteStyle.positiveTextColor : KanteStyle.warningColor
                         font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
                     }
                 }

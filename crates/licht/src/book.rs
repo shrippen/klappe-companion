@@ -105,6 +105,20 @@ pub struct Measurement {
     pub picture: Option<String>,
 }
 
+/// A picture of the monitor kept as seen.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Picture {
+    pub id: Uuid,
+    pub name: String,
+    pub at: Timestamp,
+    /// How its view was set, in the words of its bands: they stay true when a LUT is removed or a
+    /// view renamed.
+    #[serde(default)]
+    pub said: String,
+    /// Its file among the app's media.
+    pub file: String,
+}
+
 /// The module's document.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Book {
@@ -114,6 +128,9 @@ pub struct Book {
     /// The oldest first.
     #[serde(default)]
     pub measurements: Vec<Measurement>,
+    /// The oldest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pictures: Vec<Picture>,
     /// The settings of the analysis views; ones that cannot be read are the defaults, so the
     /// measurements are never set aside for them.
     #[serde(default, deserialize_with = "look_or_default")]
@@ -129,6 +146,7 @@ impl Default for Book {
             schema: SCHEMA,
             setup: Setup::default(),
             measurements: Vec::new(),
+            pictures: Vec::new(),
             look: Look::default(),
             luts: Vec::new(),
         }
@@ -144,9 +162,15 @@ fn look_or_default<'de, D: serde::Deserializer<'de>>(reader: D) -> Result<Look, 
         Other(serde::de::IgnoredAny),
     }
 
-    Ok(match Written::deserialize(reader)? {
-        Written::Known(look) if look.check().is_ok() => look,
-        Written::Known(_) | Written::Other(_) => Look::default(),
+    let look = match Written::deserialize(reader)? {
+        Written::Known(look) => look.mended(),
+        Written::Other(_) => return Ok(Look::default()),
+    };
+
+    Ok(if look.check().is_ok() {
+        look
+    } else {
+        Look::default()
     })
 }
 
@@ -233,13 +257,30 @@ impl Book {
         found.ok_or(LightError::NoMeasurement(id))
     }
 
+    /// Keeps a picture of the monitor with the views' settings as they are now.
+    pub fn keep_picture(&mut self, picture: Picture) {
+        self.pictures.push(picture);
+    }
+
+    pub fn picture(&self, id: Uuid) -> Result<&Picture, LightError> {
+        let found = self.pictures.iter().find(|p| p.id == id);
+
+        found.ok_or(LightError::NoMeasurement(id))
+    }
+
+    /// Names a measurement or a picture.
     pub fn rename(&mut self, id: Uuid, name: &str) -> Result<(), LightError> {
         let name = name.trim();
         if name.is_empty() {
             return Err(LightError::NoName);
         }
-        let found = self.measurements.iter_mut().find(|m| m.id == id);
-        found.ok_or(LightError::NoMeasurement(id))?.name = name.to_string();
+        let walls = self.measurements.iter_mut().map(|m| (m.id, &mut m.name));
+        let pictures = self.pictures.iter_mut().map(|p| (p.id, &mut p.name));
+        let (_, kept) = walls
+            .chain(pictures)
+            .find(|(kept, _)| *kept == id)
+            .ok_or(LightError::NoMeasurement(id))?;
+        *kept = name.to_string();
 
         Ok(())
     }
@@ -288,13 +329,17 @@ impl Book {
         Ok(self.luts.remove(at))
     }
 
-    /// Takes a measurement out of the book.
-    pub fn remove(&mut self, id: Uuid) -> Result<Measurement, LightError> {
+    /// Takes a measurement or a picture out of the book; its file, none without one.
+    pub fn remove(&mut self, id: Uuid) -> Result<Option<String>, LightError> {
+        if let Some(at) = self.pictures.iter().position(|p| p.id == id) {
+            return Ok(Some(self.pictures.remove(at).file));
+        }
         let at = self.measurements.iter().position(|m| m.id == id);
 
         Ok(self
             .measurements
-            .remove(at.ok_or(LightError::NoMeasurement(id))?))
+            .remove(at.ok_or(LightError::NoMeasurement(id))?)
+            .picture)
     }
 }
 

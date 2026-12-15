@@ -28,8 +28,8 @@ TestCase {
         Finder.reach = 0
         Finder.error = ""
         Finder.available = true
-        Finder.kept = null
-        Finder.file = "still-1.jpg"
+        Platform.kept = null
+        Platform.still = "still-1.jpg"
         Light.lookValue = { frame_on: true, frame_ratio: 2.39 }
         Light.chainValue = null
         win = null
@@ -137,11 +137,11 @@ TestCase {
         verify(!find("finderShutter").enabled, "no shutter before a picture")
         Finder.ready = true
         find("finderShutter").clicked()
-        tryVerify(() => Finder.kept !== null, 2000)
-        const crop = Finder.kept.crop
+        tryVerify(() => Platform.kept !== null, 2000)
+        const crop = Platform.kept.crop
         verify(crop.height < 1, "the 2.39 frame cuts the 4:3 picture")
-        compare(Finder.kept.top, "35 mm")
-        compare(Finder.kept.bottom, "a-hof")
+        compare(Platform.kept.top, "35 mm")
+        compare(Platform.kept.bottom, "a-hof")
         tryVerify(() => Sucher.calls.indexOf("keep:still-1.jpg:a-hof") >= 0, 2000)
     }
 
@@ -149,9 +149,9 @@ TestCase {
     function test_a_still_not_written_is_said() {
         openFinder()
         Finder.ready = true
-        Finder.file = ""
+        Platform.still = ""
         find("finderShutter").clicked()
-        tryVerify(() => Finder.kept !== null, 2000)
+        tryVerify(() => Platform.kept !== null, 2000)
         tryVerify(() => win.pageStack.currentItem.lost?.shown === true, 2000, "the warning shows")
         verify(Sucher.calls.every(c => !c.startsWith("keep:")), "nothing kept")
     }

@@ -5,9 +5,11 @@
 //! page: frame (JSON, several a second) ──► light_frame ──► LightView   nothing is saved
 //!       frame of the grey card         ──► light_card  ──► setup, saved
 //!       picture in the outbox          ──► light_keep  ──► measurement, saved
+//!       view as seen, in the outbox    ──► light_keep_picture ──► picture, saved
 //! ```
 
 mod lut;
+mod picture;
 mod show;
 
 use companion_licht as licht;
@@ -19,9 +21,12 @@ use crate::error::ServiceError;
 use crate::session::Session;
 
 pub use lut::{ChainView, LutView};
+pub use picture::{LightBands, PictureView};
 #[cfg(test)]
 pub(crate) use show::named_keys;
-pub use show::{CheckView, LightHome, LightItem, LightView, MeasurementView, ResponseView, Tier};
+pub use show::{
+    CheckView, Kept, LightHome, LightItem, LightView, MeasurementView, ResponseView, Tier,
+};
 
 /// Name of the document; in no backup yet (ARCHITECTURE.md, known deviations).
 const DOC: &str = "licht";
@@ -185,7 +190,7 @@ impl Session {
 
     /// The bands of the chosen false colour template, darkest first; none for the wall's own.
     pub fn light_bands(&self) -> &'static [licht::Band] {
-        licht::bands(self.light.book.look.false_template)
+        licht::bands(self.light.book.look.template())
     }
 
     /// The ratio of a width and a height as typed; none if they make no ratio.
@@ -202,10 +207,10 @@ impl Session {
         self.edit_light(|book| book.rename(id, name))
     }
 
-    /// Removes a measurement and its picture for good; the page asks first.
+    /// Removes a measurement or a picture, and its file, for good; the page asks first.
     pub fn remove_light(&mut self, id: Uuid) -> Result<(), ServiceError> {
         let gone = self.edit_light(|book| book.remove(id))?;
-        if let Some(file) = gone.picture {
+        if let Some(file) = gone {
             if let Err(e) = self.store().forget_media(&file) {
                 eprintln!("picture {file} not removed: {e}");
             }

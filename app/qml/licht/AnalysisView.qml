@@ -9,7 +9,7 @@ import "views.js" as Views
 // is the person's choice, kept on the phone (`Light.look`).
 //
 //   ┌──────────────────────────┐   The sensor's picture lies as the sensor does; turned as a whole
-//   │ name     ┌──────────┐    │   with what lies on it (false colour, S/W, the card), so the
+//   │          ┌──────────┐    │   with what lies on it (false colour, S/W, the card), so the
 //   │          │ picture  │ ▒  │   person sees it upright. Frame lines and legend are put on after
 //   │          └──────────┘ ▒  │   the turn: they belong to the person's view, not the sensor's.
 //   └──────────────────────────┘
@@ -25,11 +25,14 @@ Rectangle {
     // How far the sensor's picture is turned for the person: 0, 90, 180 or 270.
     property int turn: 0
     property bool carding: false
-    // The view's name in a corner, for the grid.
-    property bool named: false
-    property string name: ""
-    // Room on the left for switches that float there.
-    property real inset: 0
+    // The picture is cropped to the whole item; otherwise it shows whole, in the room left between
+    // the insets and the legend: nothing lies on it (owner, 15.12.2026).
+    property bool filled: false
+    // Room at the edges for what lies there: a waveform keeps its axes free of it.
+    property real insetLeft: 0
+    property real insetRight: 0
+    property real insetTop: 0
+    property real insetBottom: 0
     // The bands of the chosen maker's scale (`Light.bands`), [] for the wall's own.
     property var bands: []
     // The colour chain of the picture view (`Light.chain`): to the LUT's space, then the LUT.
@@ -37,18 +40,35 @@ Rectangle {
     // Counts the traces the camera drew (`FixedCamera.traceNumber`): a new number, a new picture.
     property int traces: 0
 
+    // What the whole picture leaves to the legend on its right.
+    readonly property real legendRoom: legendSlot.active ? legendSlot.width + KanteStyle.unit(8) : 0
+    readonly property rect free: filled ? Qt.rect(0, 0, width, height)
+        : Qt.rect(insetLeft, insetTop, Math.max(0, width - insetLeft - insetRight - legendRoom), Math.max(0, height - insetTop - insetBottom))
     readonly property bool turned: turn % 180 !== 0
     // The picture as the person sees it: 4:3 on its side, 3:4 upright.
     readonly property real pictureRatio: turned ? 1 / Stops.RATIO : Stops.RATIO
     readonly property bool measured: !carding && view !== null
     readonly property real frameRatio: (look.frame_on ?? true) ? (look.frame_ratio ?? 0) : 0
     readonly property bool wall: viewId === "false_color" && bands.length === 0
-    readonly property bool wallWave: (look.wave_mode ?? "wall") === "wall"
+    readonly property string waveMode: look[Views.waveKey(look)] ?? ""
+    readonly property bool wallWave: waveMode === "wall"
     readonly property bool hasPicture: viewId !== "scope" && (viewId !== "wave" || (look.wave_opacity ?? 1) < 1)
     readonly property var legend: bands.map(b => ({
         color: KanteStyle.exposureColor(b.color),
         text: Texts.number(Math.round(b.from * 1000) / 10) + "–" + Texts.number(Math.round(b.to * 1000) / 10) + " %"
     }))
+
+    // What a kept picture shows, as a share of this item: the picture and the legend beside it, or
+    // the free room with a trace.
+    function shown() {
+        const trace = Views.TRACES.includes(one.viewId)
+        const box = trace ? one.free : Qt.rect(place.x, place.y, place.width, place.height)
+        const left = Math.max(0, box.x)
+        const top = Math.max(0, box.y)
+        const right = Math.min(one.width, legendSlot.active ? Math.max(box.x + box.width, legendSlot.x + legendSlot.width) : box.x + box.width)
+        const bottom = Math.min(one.height, box.y + box.height)
+        return Qt.rect(left / one.width, top / one.height, (right - left) / one.width, (bottom - top) / one.height)
+    }
 
     color: KanteStyle.stageColor
     clip: true
@@ -56,9 +76,12 @@ Rectangle {
     Item {
         id: place
 
-        anchors.centerIn: parent
-        anchors.horizontalCenterOffset: one.inset / 2
-        width: Math.min(parent.width - one.inset, parent.height * one.pictureRatio)
+        objectName: "picturePlace"
+
+        x: one.free.x + (one.free.width - width) / 2
+        y: one.free.y + (one.free.height - height) / 2
+        width: one.filled ? Math.max(one.free.width, one.free.height * one.pictureRatio)
+                          : Math.min(one.free.width, one.free.height * one.pictureRatio)
         height: width / one.pictureRatio
 
         Item {
@@ -150,11 +173,10 @@ Rectangle {
     Loader {
         anchors.fill: parent
         anchors.margins: KanteStyle.unit(8)
-        anchors.leftMargin: KanteStyle.unit(8) + one.inset
-        // The same on the right, where the focused view's buttons float.
-        anchors.rightMargin: KanteStyle.unit(8) + one.inset
-        // Under the name of the view.
-        anchors.topMargin: one.named ? KanteStyle.unit(28) : KanteStyle.unit(8)
+        anchors.leftMargin: KanteStyle.unit(8) + one.insetLeft
+        anchors.rightMargin: KanteStyle.unit(8) + one.insetRight
+        anchors.topMargin: KanteStyle.unit(8) + one.insetTop
+        anchors.bottomMargin: KanteStyle.unit(8) + one.insetBottom
         active: one.viewId === "wave"
 
         sourceComponent: one.wallWave ? wallWave : pixelWave
@@ -185,7 +207,7 @@ Rectangle {
             ticks: [0, 50, 100]
             formatter: value => String(value)
             traceSource: one.video !== null ? "image://traces/wave/" + one.traces : ""
-            panes: one.look.wave_mode === "parade" ? [Texts.t("ui.light.mono.red"), Texts.t("ui.light.mono.green"), Texts.t("ui.light.mono.blue")] : []
+            panes: one.waveMode === "parade" ? [Texts.t("ui.light.mono.red"), Texts.t("ui.light.mono.green"), Texts.t("ui.light.mono.blue")] : []
             yTitle: Texts.t("ui.light.wave_signal")
             xTitle: Texts.t("ui.light.wave_x")
         }
@@ -193,10 +215,10 @@ Rectangle {
     Loader {
         anchors.fill: parent
         anchors.margins: KanteStyle.unit(8)
-        anchors.leftMargin: KanteStyle.unit(8) + one.inset
-        // The same on the right, where the focused view's buttons float.
-        anchors.rightMargin: KanteStyle.unit(8) + one.inset
-        anchors.topMargin: one.named ? KanteStyle.unit(28) : KanteStyle.unit(8)
+        anchors.leftMargin: KanteStyle.unit(8) + one.insetLeft
+        anchors.rightMargin: KanteStyle.unit(8) + one.insetRight
+        anchors.topMargin: KanteStyle.unit(8) + one.insetTop
+        anchors.bottomMargin: KanteStyle.unit(8) + one.insetBottom
         active: one.viewId === "scope"
 
         sourceComponent: KanteVectorscope {
@@ -205,32 +227,37 @@ Rectangle {
             gain: (one.look.scope_gain ?? false) ? 2 : 1
             skinLine: one.look.scope_skin ?? true
             barsShown: one.look.scope_targets ?? true
-            // The view's name stands in the corner already.
-            title: one.named ? "" : Texts.t("ui.light.view.scope")
+            title: Texts.t("ui.light.view.scope")
             accessibleName: Texts.t("ui.light.view.scope")
         }
     }
     Loader {
-        anchors.right: parent.right
-        anchors.rightMargin: KanteStyle.unit(8)
-        anchors.verticalCenter: parent.verticalCenter
-        // Not in a tile of the grid: there it would cover the picture.
-        active: one.viewId === "false_color" && (one.look.legend ?? true) && !one.named
+        id: legendSlot
 
-        sourceComponent: KanteFalseColorScale {
-            objectName: "legend"
-            labels: Stops.SCALE
-            entries: one.legend
-            title: one.wall ? Texts.t("ui.light.stops") : Texts.t("ui.light.signal")
+        anchors.right: parent.right
+        anchors.rightMargin: KanteStyle.unit(8) + one.insetRight
+        anchors.verticalCenter: parent.verticalCenter
+        // In the middle of what is free: a maker's nine bands are long.
+        anchors.verticalCenterOffset: (one.insetTop - one.insetBottom) / 2
+        active: one.viewId === "false_color" && (one.look.legend ?? true)
+
+        // On a ground of its own: its title was lost on a bright wall.
+        sourceComponent: Rectangle {
+            readonly property real pad: KanteStyle.unit(4)
+
+            implicitWidth: scale.implicitWidth + 2 * pad
+            implicitHeight: scale.implicitHeight + 2 * pad
+            color: Qt.alpha(KanteStyle.stageColor, 0.75)
+
+            KanteFalseColorScale {
+                id: scale
+
+                objectName: "legend"
+                anchors.centerIn: parent
+                labels: Stops.SCALE
+                entries: one.legend
+                title: one.wall ? Texts.t("ui.light.stops") : Texts.t("ui.light.signal")
+            }
         }
-    }
-    Text {
-        visible: one.named
-        anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.margins: KanteStyle.unit(8)
-        text: one.name
-        color: KanteStyle.stageTextColor
-        font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize * 0.9)
     }
 }

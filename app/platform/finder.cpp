@@ -3,10 +3,8 @@
 #include "camera_device.h"
 #include "paths.h"
 #include "permission.h"
-#include "still_bands.h"
+#include "picture_turn.h"
 
-#include <QDateTime>
-#include <QDir>
 #include <QGuiApplication>
 #include <QScreen>
 
@@ -16,17 +14,15 @@ constexpr auto kKeyDenied = "ui.error.camera_denied";
 constexpr auto kKeyNone = "ui.error.camera_failed";
 // Super 35 until the page sets the project's format (FORMAT.md, `unterwegs/sucher/`).
 constexpr LensChoice::Format kSuper35{24.89, 18.66};
-constexpr int kJpegQuality = 90;
-constexpr int kFullTurn = 360;
 
-// How far the screen is turned from the way the device holds it upright, in degrees.
-int screenTurn()
+// The degrees the sensor's picture is turned for the person, as the screen stands now.
+int uprightTurn(int sensor)
 {
     const QScreen *screen = QGuiApplication::primaryScreen();
     if (!screen) {
-        return 0;
+        return sensor;
     }
-    return screen->angleBetween(screen->nativeOrientation(), screen->orientation());
+    return PictureTurn::upright(sensor, screen->nativeOrientation(), screen->orientation());
 }
 
 } // namespace
@@ -239,8 +235,7 @@ void Finder::show(QVideoFrame frame)
     if (!m_sink) {
         return;
     }
-    const int turn = (int(frame.rotation()) - screenTurn() + kFullTurn) % kFullTurn;
-    frame.setRotation(QtVideo::Rotation(turn));
+    frame.setRotation(QtVideo::Rotation(uprightTurn(int(frame.rotation()))));
     m_sink->setVideoFrame(frame);
 }
 
@@ -252,26 +247,4 @@ const LensChoice::Camera *Finder::camera(const std::string &id) const
         }
     }
     return nullptr;
-}
-
-QString Finder::keep(const QImage &picture, const QRectF &crop, const QString &top, const QString &bottom,
-                     const QVariantMap &look)
-{
-    if (picture.isNull()) {
-        return {};
-    }
-    const StillBands::Look colors{look.value(QStringLiteral("family")).toString(),
-                                  look.value(QStringLiteral("ink")).value<QColor>(),
-                                  look.value(QStringLiteral("ground")).value<QColor>()};
-    const QRectF whole(QPointF(0, 0), QSizeF(picture.size()));
-    const QRect cut = QRectF(crop.x() * whole.width(), crop.y() * whole.height(), crop.width() * whole.width(),
-                             crop.height() * whole.height())
-                          .toAlignedRect()
-                          .intersected(picture.rect());
-    const QImage still = StillBands::draw(cut.isEmpty() ? picture : picture.copy(cut), top, bottom, colors);
-
-    QDir().mkpath(outboxFolder());
-    const QString name = QStringLiteral("still-%1.jpg").arg(QDateTime::currentMSecsSinceEpoch());
-
-    return still.save(outboxFolder() + QLatin1Char('/') + name, "JPG", kJpegQuality) ? name : QString();
 }
