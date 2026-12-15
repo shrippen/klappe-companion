@@ -6,7 +6,7 @@ import Companion.Platform
 import "../shell"
 import "../shell/data.js" as Data
 
-// One kept picture of the monitor, as it was seen, with its bands. A tap opens it large.
+// One kept picture of the monitor, the camera's beside the view, with its line. A tap opens it large.
 ShellPage {
     id: page
 

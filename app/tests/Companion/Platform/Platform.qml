@@ -47,11 +47,12 @@ QtObject {
     property var felt: []
     function feel(touch) { platform.felt = platform.felt.concat([touch]) }
 
-    // What the last `keepStill` was given, and the file it writes; "" when the phone could not.
+    // The size of the last picture `keepStill` was given, null for none yet, and the file it
+    // writes; "" when the phone could not.
     property var kept: null
     property string still: "still-1.jpg"
-    function keepStill(image, crop, top, bottom, look) {
-        platform.kept = { crop: crop, top: top, bottom: bottom }
+    function keepStill(image) {
+        platform.kept = { image: image }
         return platform.still
     }
 

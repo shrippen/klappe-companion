@@ -34,8 +34,8 @@ impl Light {
         self.make(|s| Ok(s.light_keep(&file.to_string())?))
     }
 
-    pub(super) fn picture_bands(self: Pin<&mut Self>) -> QString {
-        self.show(Call::View, |s| Ok(s.light_picture_bands()))
+    pub(super) fn foot(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.light_foot()))
     }
 
     pub(super) fn keep_picture(self: Pin<&mut Self>, file: &QString) -> QString {

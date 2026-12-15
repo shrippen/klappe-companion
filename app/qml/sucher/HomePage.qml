@@ -7,8 +7,8 @@ import Companion.Platform
 import "../shell"
 import "../shell/data.js" as Data
 
-// The Sucher's first page (E-30): the project's camera format, what the bands of a still show, and
-// the stills by location. "Sucher" in the thumb bar opens the viewfinder without a location; a
+// The Sucher's first page (E-30): the project's camera format, what the line under a still says,
+// and the stills by location. "Sucher" in the thumb bar opens the viewfinder without a location; a
 // location's page opens it there.
 ShellPage {
     id: page
@@ -16,7 +16,8 @@ ShellPage {
     property bool hasProject: false
     property var format: ({ name: "" })
     property var formats: []
-    property var fields: ({ top: [], bottom: [], all: [] })
+    // What the line under a still can say, `[{key, name, shown}]`.
+    property var fields: []
     property var places: []
     property var counts: ({})
 
@@ -36,7 +37,7 @@ ShellPage {
         }
         page.format = Data.parse(Sucher.format()) ?? page.format
         page.formats = Data.parse(Sucher.formats()) ?? []
-        page.fields = Data.parse(Sucher.bandFields()) ?? page.fields
+        page.fields = Data.parse(Sucher.footFields()) ?? page.fields
         page.places = Data.parse(Sucher.places()) ?? []
         page.counts = Data.parse(Sucher.counts()) ?? ({})
     }
@@ -47,18 +48,9 @@ ShellPage {
         page.push("FinderPage", { place: place, placeName: name })
     }
 
-    // A field in a band or out of it; a field is in one band at most.
-    function toggle(band, key) {
-        const other = band === "top" ? "bottom" : "top"
-        const next = { top: page.fields.top.slice(), bottom: page.fields.bottom.slice() }
-        const at = next[band].indexOf(key)
-        if (at >= 0) {
-            next[band].splice(at, 1)
-        } else {
-            next[band].push(key)
-            next[other] = next[other].filter(k => k !== key)
-        }
-        if (Sucher.setBandFields(JSON.stringify(next))) {
+    function toggle(key) {
+        const next = page.fields.filter(f => f.shown !== (f.key === key)).map(f => f.key)
+        if (Sucher.setFootFields(JSON.stringify(next))) {
             page.read()
         }
     }
@@ -113,41 +105,23 @@ ShellPage {
 
         SectionCard {
             visible: page.hasProject
-            title: Texts.t("ui.sucher.bands")
+            title: Texts.t("ui.sucher.foot")
 
-            Repeater {
-                model: ["top", "bottom"]
+            Flow {
+                Layout.fillWidth: true
+                spacing: KanteStyle.unit(6)
 
-                ColumnLayout {
-                    id: band
+                Repeater {
+                    model: page.fields
 
-                    required property string modelData
+                    KanteChip {
+                        required property var modelData
 
-                    Layout.fillWidth: true
-                    spacing: KanteStyle.unit(4)
-
-                    Text {
-                        text: Texts.t("ui.sucher.band." + band.modelData)
-                        color: KanteStyle.mutedTextColor
-                        font: KanteStyle.labelFont()
-                    }
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: KanteStyle.unit(6)
-
-                        Repeater {
-                            model: page.fields.all
-
-                            KanteChip {
-                                required property var modelData
-
-                                objectName: "band_" + band.modelData + "_" + modelData.key
-                                checkable: true
-                                checked: (page.fields[band.modelData] ?? []).indexOf(modelData.key) >= 0
-                                text: modelData.name
-                                onClicked: page.toggle(band.modelData, modelData.key)
-                            }
-                        }
+                        objectName: "foot_" + modelData.key
+                        checkable: true
+                        checked: modelData.shown
+                        text: modelData.name
+                        onClicked: page.toggle(modelData.key)
                     }
                 }
             }

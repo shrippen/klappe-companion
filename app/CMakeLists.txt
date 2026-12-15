@@ -50,7 +50,7 @@ qt_add_qml_module(companion_platform
         platform/meter_flow.h platform/meter_flow.cpp platform/traces.h platform/traces.cpp
         platform/trace_provider.h platform/trace_provider.cpp platform/trace_worker.h platform/paths.h platform/permission.h
         platform/finder.h platform/finder.cpp platform/finder_device.h platform/lens_choice.h platform/lens_choice.cpp
-        platform/still_bands.h platform/still_bands.cpp platform/picture_turn.h)
+        platform/picture_turn.h)
 target_include_directories(companion_platform PRIVATE platform)   # the generated registration includes <platform.h>
 target_link_libraries(companion_platform PRIVATE Qt6::Core Qt6::Qml Qt6Keychain::Qt6Keychain Qt6::Network Qt6::Multimedia Qt6::Gui Qt6::Quick)
 if(ANDROID)
@@ -78,11 +78,6 @@ else()
     add_executable(lens_choice_test tests/lens_choice_test.cpp platform/lens_choice.cpp)
     target_include_directories(lens_choice_test PRIVATE platform)
     add_custom_command(TARGET lens_choice_test POST_BUILD COMMAND lens_choice_test)
-    # And the bands a Sucher still carries.
-    add_executable(still_bands_test tests/still_bands_test.cpp platform/still_bands.cpp)
-    target_include_directories(still_bands_test PRIVATE platform)
-    target_link_libraries(still_bands_test PRIVATE Qt6::Gui)
-    add_custom_command(TARGET still_bands_test POST_BUILD COMMAND still_bands_test)
     # And how far the Sucher's picture is turned for the person.
     add_executable(picture_turn_test tests/picture_turn_test.cpp)
     target_include_directories(picture_turn_test PRIVATE platform)
@@ -127,6 +122,7 @@ qt_add_qml_module(companion
         qml/shell/PageCache.qml
         qml/shell/PageLayer.qml
         qml/shell/PageToast.qml
+        qml/shell/StillCard.qml
         qml/shell/ProjectChoicePage.qml
         qml/shell/ProjectsPage.qml
         qml/shell/Reread.qml
@@ -143,6 +139,7 @@ qt_add_qml_module(companion
         qml/licht/AnalysisView.qml
         qml/licht/ChoiceList.qml
         qml/licht/FrameChoice.qml
+        qml/licht/KeptView.qml
         qml/licht/LutSection.qml
         qml/licht/HomePage.qml
         qml/licht/MeasurementPage.qml

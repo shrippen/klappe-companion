@@ -45,9 +45,31 @@ LightCase {
         compare(find("wallColor").tolerance, 1 / 3)
         compare(texts("wallNote").join(), "! Links 0,9 Blenden zu dunkel")
 
+        // The photo beside the wall's colours, with the numbers it says (owner, 15.12.2026).
+        Platform.still = "still-1.jpg"
         find("shutter").clicked()
-        compare(Light.calls.join(), "keep:wall-1.jpg")
+        const card = findChild(win, "stillCard")
+        verify(card, "the card is made")
+        compare(findChild(card, "stillTitle").text, "84 %")
+        verify(findChild(card, "keptPlain").visible)
+        verify(findChild(findChild(card, "keptSeen"), "wallColor").visible)
+        Light.measureJson = measured([])
+        FixedCamera.frame("f2")
+        compare(texts("wallNote").join(), "! Links 0,9 Blenden zu dunkel", "the numbers stand still meanwhile")
+        tryVerify(() => Light.calls.join() === "keep:still-1.jpg", 3000)
         verify(find("meterAnswer").visible)
+        tryVerify(() => findChild(win, "stillCard") === null, 2000, "the card is gone")
+    }
+
+    // A full phone: the wall's numbers are kept, the picture is told lost.
+    function test_the_wall_is_kept_without_its_picture() {
+        Light.measureJson = measured([])
+        measuring()
+        Platform.still = ""
+        find("shutter").clicked()
+        tryVerify(() => Light.calls.join() === "keep:", 3000)
+        verify(find("meterAnswer").text.startsWith("!"), find("meterAnswer").text)
+        Platform.still = "still-1.jpg"
     }
 
     // The camera was lost (asleep, or another app): the page asks for it again without being left.
@@ -228,6 +250,14 @@ LightCase {
         compare(win.pageStack.currentItem.title, "Setup 1")
         compare(find("wallColor").values.length, 768)
         compare(find("wallColor").tolerance, 1 / 3)
+        verify(find("wallColor").visible)
+
+        // Its picture has the colours in it: shown as it is, nothing laid over it.
+        const pair = Object.assign(JSON.parse(Light.measurements.m1), { pair: true, picture: "/m1.jpg" })
+        Light.measurements = { m1: JSON.stringify(pair) }
+        Light.changed()
+        tryVerify(() => find("keptPair").visible, 2000)
+        verify(!find("wallColor").visible)
     }
     // On the Pixel 4 the picture showed above and below an opaque waveform (15.12.2026).
     function test_the_waveform_hides_its_picture_unless_seen_through() {

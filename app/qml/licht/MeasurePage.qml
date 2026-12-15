@@ -12,9 +12,10 @@ import "views.js" as Views
 // The monitor: the camera's picture in one analysis view (false colour, picture with frame lines,
 // S/W, waveform, vectorscope), chosen on the wheel of `CameraFrame`. One button makes it a meter for
 // a greenscreen: the wall's numbers and what is wrong on one line, the grey card, a green shutter
-// (owner, 15.12.2026: elsewhere the numbers say nothing). The shutter keeps the view as seen with
-// how it was set in its bands, with a greenscreen the wall and its numbers. The platform's camera holds its exposure and sends a frame five times a second; the session
-// measures it. The window turns with the phone here.
+// (owner, 15.12.2026: elsewhere the numbers say nothing). The shutter keeps the
+// camera's picture beside the view (`KeptView`), with a greenscreen beside the wall's colours. The
+// platform's camera holds its exposure and sends a frame five times a second; the session measures
+// it. The window turns with the phone here.
 ShellPage {
     id: page
 
@@ -123,8 +124,9 @@ ShellPage {
     }
 
     // The wall in the last frame; nothing to say of a plain picture.
+    // While a picture is made the numbers stand still: it says what is kept.
     function measure() {
-        if (page.greenscreen && !page.carding && page.frame !== "") {
+        if (!page.busy && page.greenscreen && !page.carding && page.frame !== "") {
             page.view = Data.parse(Light.measure(page.frame))
         }
     }
@@ -149,35 +151,19 @@ ShellPage {
         }
     }
 
-    function keep() {
-        if (Light.keep(FixedCamera.takePicture()) !== "") {
-            page.tell("✓ " + Texts.t("ui.light.kept_now"), false)
+    // The card is written: with a greenscreen the wall is kept with it, which is worth keeping
+    // without a picture too.
+    function keep(file) {
+        page.busy = false
+        if (file === "") {
+            page.tell("! " + Texts.t("ui.sucher.not_kept"), true)
         }
-    }
-
-    // The view as seen, with how it was set in its bands.
-    function shoot() {
-        const bands = Data.parse(Light.pictureBands())
-        if (bands === null) {
+        if (file === "" && !page.greenscreen) {
             return
         }
-        page.busy = true
-        const crop = analysis.shown()
-        const done = analysis.grabToImage(result => {
-            page.busy = false
-            const file = Platform.keepStill(result.image, crop, bands.top, bands.bottom, {
-                family: KanteStyle.defaultFont.family,
-                ink: KanteStyle.stageTextColor,
-                ground: Qt.alpha(KanteStyle.stageColor, 0.6)
-            })
-            if (file === "") {
-                page.tell("! " + Texts.t("ui.sucher.not_kept"), true)
-            } else if (Light.keepPicture(file) !== "") {
-                page.tell("✓ " + Texts.t("ui.light.kept_now"), false)
-            }
-        })
-        if (!done) {
-            page.busy = false
+        const id = page.greenscreen ? Light.keep(file) : Light.keepPicture(file)
+        if (id !== "" && file !== "") {
+            page.tell("✓ " + Texts.t("ui.light.kept_now"), false)
         }
     }
 
@@ -280,6 +266,26 @@ ShellPage {
 
             sourceComponent: VideoOutput { fillMode: VideoOutput.Stretch }
         }
+        // The card while it is made, under the frame's ground like the preview. The view as it was
+        // at the shutter, with a greenscreen the wall whatever the view shows.
+        Loader {
+            active: page.busy
+
+            sourceComponent: KeptView {
+                foot: Data.parse(Light.foot()) ?? ({})
+                viewId: page.greenscreen ? "false_color" : page.viewId
+                look: page.look
+                view: page.view
+                video: preview.item
+                turn: page.turn
+                bands: page.greenscreen ? [] : page.bands
+                chain: page.chain
+                traces: FixedCamera.traceNumber
+                side: preview.height
+                // Not inside the signal: the loader must not drop the card that still speaks.
+                onWritten: file => Qt.callLater(page.keep, file)
+            }
+        }
         // Over the preview, which only the view shows.
         CameraFrame {
             id: frame
@@ -297,7 +303,7 @@ ShellPage {
             onFillAsked: filled => page.change("fill", filled)
             onSettings: sheet.open()
             onLeaveAsked: page.Kirigami.PageStack.pop()
-            onShot: page.carding ? page.takeCard() : page.greenscreen ? page.keep() : page.shoot()
+            onShot: page.carding ? page.takeCard() : page.busy = true
 
             tools: ViewTools {
                 upright: frame.lying

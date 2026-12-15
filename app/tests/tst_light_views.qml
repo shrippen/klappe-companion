@@ -153,38 +153,77 @@ LightCase {
         compare(visibleNamed("evenFigure").length, 1, "at once, from the last frame")
     }
 
-    // Owner, 15.12.2026: a picture can be kept without a greenscreen too, as seen, with how the view
-    // was set in its bands.
-    function test_the_monitor_keeps_the_picture_as_seen_data() {
-        return [{ tag: "false colour", view: "false_color" }, { tag: "picture", view: "picture" }, { tag: "waveform", view: "wave" }]
+    // Owner, 15.12.2026: a picture can be kept without a greenscreen too, the camera's beside the
+    // view, with a line under both. A picture without a LUT is the camera's already.
+    function test_the_monitor_keeps_the_picture_and_the_view_data() {
+        const views = [["false_color", true], ["picture", false], ["mono", true], ["wave", true], ["scope", true]]
+        const rows = []
+        for (const size of sizes()) {
+            for (const [view, paired] of views) {
+                rows.push(Object.assign({}, size, { tag: size.tag + " " + view, view: view, paired: paired }))
+            }
+        }
+        return rows
     }
 
-    function test_the_monitor_keeps_the_picture_as_seen(data) {
-        Light.lookValue = Object.assign(Light.lookValue, { greenscreen: false, view: data.view })
+    function test_the_monitor_keeps_the_picture_and_the_view(data) {
+        Light.lookValue = Object.assign(Light.lookValue, { greenscreen: false, view: data.view, fill: true, legend: true })
+        Light.bandsValue = Array.from({ length: 9 }, (_, i) => ({ from: i / 10, to: (i + 1) / 10, color: "green" }))
         Light.measureJson = "null"
         Platform.kept = null
         Platform.still = "still-1.jpg"
-        hold({ width: 829, height: 338 })
+        hold(data)
         verify(find("shutter").enabled, "also without a wall")
         find("shutter").clicked()
-        tryVerify(() => Platform.kept !== null, 3000)
-        compare(Platform.kept.top, "Falschfarbe · ARRI")
-        const crop = Platform.kept.crop
-        verify(crop.x >= 0 && crop.y >= 0 && crop.x + crop.width <= 1.001 && crop.y + crop.height <= 1.001, String(crop))
-        const view = find("meterView")
-        const switches = find("legendSwitch") ?? find("frameSwitch") ?? find("wave_luma")
-        const edge = view.mapToItem(null, crop.x * view.width, 0).x
-        verify(edge >= switches.mapToItem(null, switches.width, 0).x, "no empty ground kept beside it")
-        tryCompare(Light, "calls", ["picture:still-1.jpg"], 2000)
-        verify(visibleNamed("meterAnswer").length === 1, "said")
 
-        // A full phone is told, and the shutter is free again.
+        const card = findChild(win, "stillCard")
+        const plain = findChild(card, "keptPlain")
+        const seen = findChild(card, "keptSeen")
+        const line = findChild(card, "stillLine")
+        waitForRendering(win.contentItem)
+        compare(plain.visible, data.paired)
+        verify(!data.paired || seen.x >= plain.x + plain.width || seen.y >= plain.y + plain.height, "side by side or below")
+        const shown = findChild(seen, "legend")
+        verify(!shown || !shown.visible, "its legend is in the line")
+        compare(findChild(card, "stillScale").visible, data.view === "false_color")
+        fuzzyCompare(line.y, findChild(card, "stillPictures").height, 1, "under the pictures")
+        for (const name of ["stillTitle", "stillSub", "stillPlace", "stillWhen", "stillScale"]) {
+            const item = findChild(line, name)
+            if (!item.visible) {
+                continue
+            }
+            const at = item.mapToItem(card, 0, 0)
+            const end = item.mapToItem(card, item.width, item.height)
+            verify(at.x >= 0 && end.x <= card.width + 1 && end.y <= card.height + 1, name + " runs off at " + end + " of " + card.width + " x " + card.height)
+            verify(!item.truncated, name + " is cut: " + item.text)
+            for (const other of ["stillTitle", "stillSub", "stillMore", "stillPlace", "stillWhen", "stillScale"]) {
+                const second = findChild(line, other)
+                const p = item.mapToItem(line, 0, 0)
+                const q = second.mapToItem(line, 0, 0)
+                // To a pixel: the layout rounds.
+                const apart = p.x + 1 >= q.x + second.width || q.x + 1 >= p.x + item.width || p.y + 1 >= q.y + second.height || q.y + 1 >= p.y + item.height
+                verify(other === name || !second.visible || apart, name + " lies on " + other)
+            }
+        }
+
+        tryVerify(() => Platform.kept !== null, 3000)
+        tryCompare(Light, "calls", ["picture:still-1.jpg"], 2000)
+        tryVerify(() => visibleNamed("meterAnswer").length === 1, 2000, "said")
+    }
+
+    // A full phone is told, and the shutter is free again.
+    function test_a_picture_not_written_is_told() {
+        Light.lookValue = Object.assign(Light.lookValue, { greenscreen: false, view: "false_color" })
         Platform.still = ""
         Platform.kept = null
+        hold({ width: 829, height: 338 })
         find("shutter").clicked()
+        verify(!find("shutter").enabled, "one at a time")
         tryVerify(() => Platform.kept !== null, 3000)
-        compare(Light.calls.length, 1)
         tryVerify(() => find("shutter").enabled, 2000)
+        compare(Light.calls.length, 0)
+        verify(find("meterAnswer").text.startsWith("!"))
+        Platform.still = "still-1.jpg"
     }
 
     // Owner, 15.12.2026: the waveform's signal is chosen beside it, as S/W's; a trace needs no

@@ -1,25 +1,18 @@
-//! The monitor's pictures: kept as seen, with how the view was set in their bands.
+//! The monitor's pictures: kept as seen, with a line under them that says how the view was set.
 
-use companion_licht::{Look, Picture, Template, View, WaveMode};
+use companion_licht::{Look, Picture, Template, View, Wall, WaveMode};
 use serde::Serialize;
 use uuid::Uuid;
 
 use super::PICTURE_EXT;
 use crate::error::ServiceError;
+use crate::foot::{Foot, SEPARATOR};
 use crate::i18n::fill;
 use crate::session::Session;
 
-/// Between two parts of a line.
-const SEPARATOR: &str = " · ";
 pub(super) const NAME_KEY: &str = "ui.light.said.picture";
 const DOUBLE_KEY: &str = "ui.light.tool.gain";
-
-/// The two lines in a picture: how it was set, and when and for what it was taken.
-#[derive(Debug, Serialize)]
-pub struct LightBands {
-    pub top: String,
-    pub bottom: String,
-}
+const EVEN_KEY: &str = "ui.light.even";
 
 /// One kept picture.
 #[derive(Debug, Serialize)]
@@ -65,6 +58,11 @@ fn wave_key(wave: WaveMode) -> String {
 impl Session {
     /// How the view is set: `Falschfarbe · ARRI`, `Bild · Wartburg · 2,39 : 1`.
     pub(super) fn look_text(&self, look: &Look) -> String {
+        self.look_parts(look).join(SEPARATOR)
+    }
+
+    /// The view's name, then each of its settings.
+    fn look_parts(&self, look: &Look) -> Vec<String> {
         let mut parts: Vec<String> = view_keys(look)
             .iter()
             .map(|key| self.text(key).to_string())
@@ -78,21 +76,48 @@ impl Session {
             }
         }
 
-        parts.join(SEPARATOR)
+        parts
     }
 
-    /// The bands for a picture about to be kept.
-    pub fn light_picture_bands(&self) -> LightBands {
-        let project = self
-            .current()
-            .map(|_| self.sheet().project.v.clone())
-            .filter(|name| !name.is_empty());
-        let mut bottom = vec![self.light_time(self.now().timestamp().as_second())];
-        bottom.extend(project);
+    /// The line under a picture about to be kept: how the view is set, with a greenscreen what its
+    /// wall measured. `light_keep` keeps that same wall.
+    pub fn light_foot(&self) -> Foot {
+        let wall = self.light.last.as_ref();
+        let said = match wall.filter(|_| self.light.book.look.greenscreen) {
+            Some(wall) => self.wall_foot(wall),
+            None => self.look_foot(),
+        };
 
-        LightBands {
-            top: self.look_text(&self.light.book.look),
-            bottom: bottom.join(SEPARATOR),
+        Foot {
+            place: self.foot_project().unwrap_or_default(),
+            when: [self.foot_date(), self.foot_time()].join(SEPARATOR),
+            ..said
+        }
+    }
+
+    /// `Falschfarbe`, `ARRI`.
+    fn look_foot(&self) -> Foot {
+        let mut parts = self.look_parts(&self.light.book.look).into_iter();
+
+        Foot {
+            title: parts.next().unwrap_or_default(),
+            sub: parts.next().unwrap_or_default(),
+            more: parts.collect::<Vec<_>>().join(SEPARATOR),
+            ..Foot::default()
+        }
+    }
+
+    /// `82 %`, `in ±⅓ Blende`, `Setup 4 · 2,4 m`.
+    fn wall_foot(&self, wall: &Wall) -> Foot {
+        let setup = &self.light.book.setup;
+        let mut more = vec![self.next_light_name()];
+        more.extend(setup.distance_cm.map(|cm| self.wall_distance(cm)));
+
+        Foot {
+            title: Self::share_text(wall.even),
+            sub: self.text(EVEN_KEY).to_string(),
+            more: more.join(SEPARATOR),
+            ..Foot::default()
         }
     }
 
