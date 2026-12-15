@@ -1,6 +1,9 @@
 #pragma once
 
 #include <QObject>
+#include <QVariantMap>
+#include <QRectF>
+#include <QImage>
 #include <QString>
 #include <QUrl>
 #include <QtQml/qqmlregistration.h>
@@ -64,6 +67,12 @@ public:
     // Lets the device tick as `touch` feels, as far as the person allows it in the system's
     // settings. Where there is no motor (the desktop) nothing.
     Q_INVOKABLE void feel(Platform::Touch touch);
+
+    // Writes `picture` (as the page shows it), cut to `crop` (its share of the picture, 0 to 1;
+    // the frame lines' inside) with a band for `top` and `bottom` into the outbox as a JPEG; its
+    // name, empty when that failed. `look`: {family, ink, ground}.
+    Q_INVOKABLE QString keepStill(const QImage &picture, const QRectF &crop, const QString &top,
+                                  const QString &bottom, const QVariantMap &look);
 
     // Copies a file to a URL chosen in a save dialog (content:// on Android).
     Q_INVOKABLE bool copyOut(const QString &path, const QUrl &targetUrl);

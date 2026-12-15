@@ -129,6 +129,15 @@ impl Look {
         }
     }
 
+    /// The waveform of the mode shown.
+    pub fn wave(&self) -> WaveMode {
+        if self.greenscreen {
+            self.green_wave
+        } else {
+            self.wave_mode
+        }
+    }
+
     /// A look from before the two modes: the wall's own views moved to the greenscreen, the monitor
     /// takes its defaults in their place.
     pub(crate) fn mended(mut self) -> Self {

@@ -10,7 +10,7 @@ import "../shell/data.js" as Data
 // The Sucher (E-30): the back camera's picture over the whole screen as a lens of a focal length
 // shows it on the project's camera format, with the frame lines and the look LUT of Licht
 // (`Light.look`, `Light.chain`, E-29), and the shutter that keeps the frame's inside as seen with
-// its bands (`Finder.keep`, `Sucher.keep`). Whichever lens of the phone comes nearest is used.
+// its bands (`Platform.keepStill`, `Sucher.keep`). Whichever lens of the phone comes nearest is used.
 //
 //   ┌─────────────────────────────────┐
 //   │ ‹  Rittersaal        [Rahmen][LUT][⚙]
@@ -111,7 +111,7 @@ ShellPage {
         const bands = Data.parse(Sucher.bands(focal, page.frameRatio, page.frameRatio > 0 ? 1 : 0,
                                               page.lutName, page.place, NaN, NaN)) ?? ({ top: "", bottom: "" })
         const done = view.grabToImage(result => {
-            const file = Finder.keep(result.image, page.crop(), bands.top, bands.bottom, {
+            const file = Platform.keepStill(result.image, page.crop(), bands.top, bands.bottom, {
                 family: KanteStyle.defaultFont.family,
                 ink: KanteStyle.stageTextColor,
                 ground: Qt.alpha(KanteStyle.stageColor, 0.6)
@@ -254,7 +254,6 @@ ShellPage {
             spacing: KanteStyle.unit(6)
 
             ViewTools {
-                columns: 2
                 viewId: "picture"
                 look: page.look
                 onSwitched: (key, value) => page.change(key, value)

@@ -141,6 +141,7 @@ qt_add_qml_module(companion
         qml/licht/LutSection.qml
         qml/licht/HomePage.qml
         qml/licht/MeasurementPage.qml
+        qml/licht/PicturePage.qml
         qml/licht/MeasurePage.qml
         qml/licht/stops.js
         qml/licht/ViewSheet.qml

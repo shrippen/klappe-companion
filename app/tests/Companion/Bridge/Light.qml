@@ -38,6 +38,9 @@ QtObject {
     function measure(frame) { return light.measureJson }
     function takeCard(frame) { return light.run("card:" + frame) }
     function keep(file) { return light.run("keep:" + file) ? "m1" : "" }
+    function pictureBands() { return JSON.stringify({ top: "Falschfarbe · ARRI", bottom: "21:30" }) }
+    function keepPicture(file) { return light.run("picture:" + file) ? "p1" : "" }
+    function pictureView(id) { return light.measurements[id] ?? "" }
     function setDistance(metres) { return light.run("distance:" + metres) }
     function toggleCheck(check) { return light.run("check:" + check) }
     function nextSetup() { return light.run("next") }

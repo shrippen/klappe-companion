@@ -242,7 +242,7 @@ TestCase {
             cleanup()
             hold(data)
             const tools = { false_color: ["legendSwitch"], mono: ["mono_luma", "mono_blue"], scope: ["gainSwitch", "targetSwitch"] }[view]
-            const all = names.concat(tools).map(n => ({ name: n, item: visibleNamed(n)[0] }))
+            const all = names.filter(n => view !== "scope" || !["evenFigure", "wallNote"].includes(n)).concat(tools).map(n => ({ name: n, item: visibleNamed(n)[0] }))
             for (const one of all) {
                 verify(one.item, view + ": " + one.name)
                 const at = one.item.mapToItem(null, 0, 0)
@@ -333,7 +333,7 @@ TestCase {
         verify(!win.pageStack.currentItem.carding, "the card goes with it")
         FixedCamera.frame("f2")
         waitForRendering(win.contentItem)
-        for (const name of ["wallLine", "cardButton", "shutter", "evenFigure", "wallNote", "meterNote"]) {
+        for (const name of ["wallLine", "cardButton", "evenFigure", "wallNote", "meterNote"]) {
             compare(visibleNamed(name).length, 0, name)
         }
         const large = find("picturePlace").height * find("picturePlace").width
@@ -350,6 +350,83 @@ TestCase {
         tryVerify(() => !sheet.visible, 2000)
         waitForRendering(win.contentItem)
         compare(visibleNamed("evenFigure").length, 1, "at once, from the last frame")
+    }
+
+    // Owner, 15.12.2026: a picture can be kept without a greenscreen too, as seen, with how the view
+    // was set in its bands.
+    function test_the_monitor_keeps_the_picture_as_seen_data() {
+        return [{ tag: "false colour", view: "false_color" }, { tag: "picture", view: "picture" }, { tag: "waveform", view: "wave" }]
+    }
+
+    function test_the_monitor_keeps_the_picture_as_seen(data) {
+        Light.lookValue = Object.assign(Light.lookValue, { greenscreen: false, view: data.view })
+        Light.measureJson = "null"
+        Platform.kept = null
+        Platform.still = "still-1.jpg"
+        hold({ width: 829, height: 338 })
+        verify(find("shutter").enabled, "also without a wall")
+        find("shutter").clicked()
+        tryVerify(() => Platform.kept !== null, 3000)
+        compare(Platform.kept.top, "Falschfarbe · ARRI")
+        const crop = Platform.kept.crop
+        verify(crop.x >= 0 && crop.y >= 0 && crop.x + crop.width <= 1.001 && crop.y + crop.height <= 1.001, String(crop))
+        const view = find("meterView")
+        const switches = find("legendSwitch") ?? find("frameSwitch") ?? find("wave_luma")
+        const edge = view.mapToItem(null, crop.x * view.width, 0).x
+        verify(edge >= switches.mapToItem(null, switches.width, 0).x, "no empty ground kept beside it")
+        tryCompare(Light, "calls", ["picture:still-1.jpg"], 2000)
+        verify(visibleNamed("meterAnswer").length === 1, "said")
+
+        // A full phone is told, and the shutter is free again.
+        Platform.still = ""
+        Platform.kept = null
+        find("shutter").clicked()
+        tryVerify(() => Platform.kept !== null, 3000)
+        compare(Light.calls.length, 1)
+        tryVerify(() => find("shutter").enabled, 2000)
+    }
+
+    function test_a_kept_picture_opens() {
+        Light.measurements = { p1: JSON.stringify({ id: "p1", name: "Bild 1", time_text: "14:20", said: "Falschfarbe · ARRI", picture: null }) }
+        Light.homeJson = home({ items: [{ id: "p1", kind: "picture", name: "Bild 1", time_text: "14:20", said: "Falschfarbe · ARRI", tier: "good" }] })
+        openHome()
+        find("lightItem").clicked()
+        tryCompare(win.pageStack.currentItem, "title", "Bild 1", 2000)
+        compare(find("pictureSaid").text, "Falschfarbe · ARRI")
+    }
+
+    // Owner, 15.12.2026: the waveform's signal is chosen beside it, as S/W's; a trace needs no
+    // numbers of the wall.
+    function test_the_waveform_is_set_beside_it_data() {
+        return sizes()
+    }
+
+    function test_the_waveform_is_set_beside_it(data) {
+        for (const green of [false, true]) {
+            Light.lookValue = Object.assign(Light.lookValue, { greenscreen: green, view: "wave" })
+            cleanup()
+            hold(data)
+            const names = ["wave_luma", "wave_red", "wave_green", "wave_blue", "wave_parade", "throughSwitch"].concat(green ? ["wave_wall"] : [])
+            const wave = visibleNamed(green ? "wallWave" : "pixelWave")[0]
+            for (const name of names) {
+                const item = visibleNamed(name)[0]
+                verify(item, name)
+                const at = item.mapToItem(null, 0, 0)
+                verify(at.x >= 0 && at.y >= 0 && at.x + item.width <= data.width && at.y + item.height <= data.height, name + " runs off at " + at)
+                verify(!over(item, wave), name + " lies on the waveform")
+                for (const other of names.concat(["wheel", "shutter", "fillButton"])) {
+                    verify(other === name || !over(item, visibleNamed(other)[0]), name + " lies on " + other)
+                }
+            }
+            compare(visibleNamed("wave_wall").length, green ? 1 : 0)
+            compare(visibleNamed("wallLine").length, 0)
+            find("wave_red").clicked()
+            compare(Light.lookValue[green ? "green_wave" : "wave_mode"], "red")
+        }
+        Light.lookValue = Object.assign(Light.lookValue, { view: "scope" })
+        cleanup()
+        hold(data)
+        compare(visibleNamed("wallLine").length, 0)
     }
 
     // What went wrong is told there too.
@@ -385,9 +462,12 @@ TestCase {
             cleanup()
             hold(data)
             const wave = visibleNamed("wallWave")[0]
-            for (const name of ["backButton", "wheel", "gearButton", "shutter", "throughSwitch", "evenFigure"]) {
+            for (const name of ["backButton", "wheel", "gearButton", "shutter", "throughSwitch"]) {
                 verify(!over(visibleNamed(name)[0], wave), name + " lies on the waveform, filled " + fill)
             }
+            // The numbers are not shown here and leave no gap.
+            const below = data.width > data.height ? data.height : find("wave_wall").mapToItem(null, 0, 0).y
+            verify(below - wave.mapToItem(null, 0, wave.height).y <= KanteStyle.unit(20), "a gap below: " + wave.mapToItem(null, 0, wave.height).y + " of " + below)
             verify(wave.height >= 180, "high enough to read: " + wave.height)
         }
     }
@@ -423,7 +503,7 @@ TestCase {
     }
 
     function test_the_sheet_opens_in_the_middle(data) {
-        for (const [view, first] of [["wave", "choice_parade"], ["picture", "framePreset"], ["false_color", "choice_arri"], ["scope", "mode_greenscreen"]]) {
+        for (const [view, first] of [["wave", "mode_monitor"], ["picture", "framePreset"], ["false_color", "choice_arri"], ["scope", "mode_greenscreen"]]) {
             Light.lookValue = Object.assign(Light.lookValue, { view: view })
             cleanup()
             hold(data)
@@ -451,7 +531,8 @@ TestCase {
                 verify(!longest || longest.width >= longest.implicitWidth, "the longest choice is not cut")
             }
             keyClick(Qt.Key_Escape)
-            tryVerify(() => !findChild(win, "viewSheet").visible, 2000)
+            // This sheet, not an earlier page's: while it fades it takes the next tap.
+            tryVerify(() => !(tabs?.visible ?? false), 2000)
         }
     }
 
@@ -611,7 +692,7 @@ TestCase {
     }
 
     function test_a_kept_measurement_opens_and_goes() {
-        Light.homeJson = home({ items: [{ id: "m1", name: "Setup 1", time_text: "14:20", even: "84 %", tier: "check" }] })
+        Light.homeJson = home({ items: [{ id: "m1", kind: "wall", name: "Setup 1", time_text: "14:20", said: "84 %", tier: "check" }] })
         const view = JSON.parse(measured([]))
         Light.measurements = { m1: JSON.stringify(Object.assign(view, { id: "m1", name: "Setup 1", time_text: "14:20", key_note: "", unsure_note: "",
             distance: "2,4 m", distance_tier: "good", checks: [], picture: null })) }
@@ -693,8 +774,7 @@ TestCase {
         win.height = 420
         Light.lookValue = Object.assign(Light.lookValue, { view: "wave" })
         measuring()
-        const menu = openSheet()
-        findChild(menu, "choice_parade").clicked()
+        find("wave_parade").clicked()
         compare(Light.lookValue.green_wave, "parade")
         compare(FixedCamera.traces.wave, "parade")
         tryVerify(() => visibleNamed("pixelWave").length === 1, 2000)

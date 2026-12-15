@@ -12,7 +12,8 @@ import "views.js" as Views
 // The monitor: the camera's picture in one analysis view (false colour, picture with frame lines,
 // S/W, waveform, vectorscope), chosen on the wheel of `CameraFrame`. One button makes it a meter for
 // a greenscreen: the wall's numbers and what is wrong on one line, the grey card, a green shutter
-// (owner, 15.12.2026: elsewhere the numbers say nothing). The platform's camera holds its exposure and sends a frame five times a second; the session
+// (owner, 15.12.2026: elsewhere the numbers say nothing). The shutter keeps the view as seen with
+// how it was set in its bands, with a greenscreen the wall and its numbers. The platform's camera holds its exposure and sends a frame five times a second; the session
 // measures it. The window turns with the phone here.
 ShellPage {
     id: page
@@ -48,6 +49,8 @@ ShellPage {
     // The picture view's colour chain (`Light.chain`), null while no LUT is shown.
     property var chain: Data.parse(Light.chain()) ?? null
     readonly property bool greenscreen: page.look.greenscreen ?? false
+    // A picture is being made; no second one meanwhile.
+    property bool busy: false
     // The view shown: the one used last.
     readonly property string viewId: Views.named(page.look.view) ? page.look.view : Views.ALL[0].id
     readonly property var traces: {
@@ -149,6 +152,32 @@ ShellPage {
     function keep() {
         if (Light.keep(FixedCamera.takePicture()) !== "") {
             page.tell("✓ " + Texts.t("ui.light.kept_now"), false)
+        }
+    }
+
+    // The view as seen, with how it was set in its bands.
+    function shoot() {
+        const bands = Data.parse(Light.pictureBands())
+        if (bands === null) {
+            return
+        }
+        page.busy = true
+        const crop = analysis.shown()
+        const done = analysis.grabToImage(result => {
+            page.busy = false
+            const file = Platform.keepStill(result.image, crop, bands.top, bands.bottom, {
+                family: KanteStyle.defaultFont.family,
+                ink: KanteStyle.stageTextColor,
+                ground: Qt.alpha(KanteStyle.stageColor, 0.6)
+            })
+            if (file === "") {
+                page.tell("! " + Texts.t("ui.sucher.not_kept"), true)
+            } else if (Light.keepPicture(file) !== "") {
+                page.tell("✓ " + Texts.t("ui.light.kept_now"), false)
+            }
+        })
+        if (!done) {
+            page.busy = false
         }
     }
 
@@ -261,29 +290,37 @@ ShellPage {
             spoken: Views.ALL.map(v => Texts.t(v.key))
             currentIndex: Views.ALL.findIndex(v => v.id === page.viewId)
             filled: page.look.fill ?? false
-            shutterText: !page.greenscreen ? "" : page.carding ? Texts.t("ui.light.card_take") : Texts.t("ui.light.keep")
-            shutterEnabled: FixedCamera.locked && (page.carding ? page.frame !== "" : page.view !== null)
-            shutterTone: page.carding ? KanteStyle.accentColor : KanteStyle.readable(KanteStyle.positiveTextColor, KanteStyle.stageColor)
+            shutterText: page.carding ? Texts.t("ui.light.card_take") : Texts.t("ui.light.keep")
+            shutterEnabled: FixedCamera.locked && !page.busy && (page.carding ? page.frame !== "" : !page.greenscreen || page.view !== null)
+            shutterTone: page.carding ? KanteStyle.accentColor : !page.greenscreen ? KanteStyle.stageTextColor : KanteStyle.readable(KanteStyle.positiveTextColor, KanteStyle.stageColor)
             onTurned: index => page.change("view", Views.ALL[index].id)
             onFillAsked: filled => page.change("fill", filled)
             onSettings: sheet.open()
             onLeaveAsked: page.Kirigami.PageStack.pop()
-            onShot: page.carding ? page.takeCard() : page.keep()
+            onShot: page.carding ? page.takeCard() : page.greenscreen ? page.keep() : page.shoot()
 
             tools: ViewTools {
-                // One row upright, one column beside the picture on its side.
-                columns: frame.lying ? 1 : Math.max(1, switches.length)
+                upright: frame.lying
+                room: frame.toolsRoom
                 viewId: page.viewId
                 look: page.look
                 onSwitched: (key, value) => page.change(key, value)
             }
-            status: WallLine {
-                measuring: page.greenscreen
-                view: page.carding ? null : page.view
-                answer: page.answer
-                hint: page.carding ? Texts.t("ui.light.card_hint") : ""
-                answerBad: page.answerBad
-                notes: !page.greenscreen ? [] : [page.cameraNote].concat(page.carding ? [] : (page.view?.notes ?? [])).filter(n => n !== "")
+            // The slot takes the line's room at rest, not its height: opened, it lies over the rest.
+            status: Item {
+                implicitHeight: line.implicitHeight
+
+                WallLine {
+                    id: line
+
+                    width: parent.width
+                    measuring: page.greenscreen && (page.carding || !Views.TRACES.includes(page.viewId))
+                    view: page.carding ? null : page.view
+                    answer: page.answer
+                    hint: page.carding ? Texts.t("ui.light.card_hint") : ""
+                    answerBad: page.answerBad
+                    notes: !page.greenscreen ? [] : [page.cameraNote].concat(page.carding ? [] : (page.view?.notes ?? [])).filter(n => n !== "")
+                }
             }
             before: KanteOverlayButton {
                 objectName: "cardButton"
@@ -314,6 +351,8 @@ ShellPage {
             }
 
             AnalysisView {
+                id: analysis
+
                 objectName: "meterView"
                 anchors.fill: parent
                 viewId: page.viewId

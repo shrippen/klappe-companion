@@ -1,7 +1,9 @@
 #include "platform.h"
 
 #include "paths.h"
+#include "still_bands.h"
 
+#include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
@@ -129,6 +131,7 @@ void tickView(Platform::Touch touch)
 }
 #endif
 
+constexpr int kJpegQuality = 90;
 constexpr auto kDataSub = "/data";
 constexpr auto kOutboxSub = "/outbox";     // <cache-path> in android/res/xml/share_paths.xml
 constexpr int kLanguageLetters = 2;
@@ -456,6 +459,28 @@ void Platform::feel(Platform::Touch touch)
 #else
     Q_UNUSED(touch)
 #endif
+}
+
+QString Platform::keepStill(const QImage &picture, const QRectF &crop, const QString &top, const QString &bottom,
+                           const QVariantMap &look)
+{
+    if (picture.isNull()) {
+        return {};
+    }
+    const StillBands::Look colors{look.value(QStringLiteral("family")).toString(),
+                                  look.value(QStringLiteral("ink")).value<QColor>(),
+                                  look.value(QStringLiteral("ground")).value<QColor>()};
+    const QRectF whole(QPointF(0, 0), QSizeF(picture.size()));
+    const QRect cut = QRectF(crop.x() * whole.width(), crop.y() * whole.height(), crop.width() * whole.width(),
+                             crop.height() * whole.height())
+                          .toAlignedRect()
+                          .intersected(picture.rect());
+    const QImage still = StillBands::draw(cut.isEmpty() ? picture : picture.copy(cut), top, bottom, colors);
+
+    QDir().mkpath(outboxFolder());
+    const QString name = QStringLiteral("still-%1.jpg").arg(QDateTime::currentMSecsSinceEpoch());
+
+    return still.save(outboxFolder() + QLatin1Char('/') + name, "JPG", kJpegQuality) ? name : QString();
 }
 
 QString Platform::deviceModel() const

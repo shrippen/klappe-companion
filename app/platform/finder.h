@@ -4,23 +4,18 @@
 #include "finder_device.h"
 #include "lens_choice.h"
 
-#include <QImage>
 #include <QObject>
-#include <QRectF>
 #include <QPointer>
 #include <QString>
-#include <QVariantMap>
 #include <QVideoSink>
 #include <QtQml/qqmlregistration.h>
 #include <memory>
 
 // The Sucher's camera (E-30): shows what a lens of a focal length shows on the project's camera
-// format, with whichever of the phone's lenses comes nearest, and keeps a still as seen with its
-// bands. The same on every system; what differs is behind `FinderDevice`. Knows no module.
+// format, with whichever of the phone's lenses comes nearest. The same on every system; what differs is behind `FinderDevice`. Knows no module.
 //
 //   page: setFormat(w, h), setFocal(mm) ─► LensChoice ─► FinderDevice (camera, zoom)
 //         VideoOutput.videoSink ◄── pictures, turned with the screen
-//         keep(grab, top, bottom, look) ─► StillBands ─► JPEG in the outbox
 class Finder : public QObject
 {
     Q_OBJECT
@@ -64,11 +59,6 @@ public:
     // The film camera's picture area, in mm.
     Q_INVOKABLE void setFormat(double widthMm, double heightMm);
     Q_INVOKABLE void setFocal(double mm);
-    // Writes `picture` (as the page shows it), cut to `crop` (its share of the picture, 0 to 1;
-    // the frame lines' inside) with a band for `top` and `bottom` into the outbox as a JPEG; its
-    // name, empty when that failed. `look`: {family, ink, ground}.
-    Q_INVOKABLE QString keep(const QImage &picture, const QRectF &crop, const QString &top,
-                             const QString &bottom, const QVariantMap &look);
 
 Q_SIGNALS:
     void focalChanged();

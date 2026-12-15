@@ -17,7 +17,9 @@ mod look;
 mod templates;
 mod wall;
 
-pub use book::{too_near, Book, Card, LightError, LutEntry, Measurement, Setup, CHECKS, SCHEMA};
+pub use book::{
+    too_near, Book, Card, LightError, LutEntry, Measurement, Picture, Setup, CHECKS, SCHEMA,
+};
 pub use chain::{matrix_for, Lut, LutError, LutInput, Matrix};
 pub use frame::{Frame, Screen};
 pub use look::{ratio_of, Look, Mono, View, WaveMode};

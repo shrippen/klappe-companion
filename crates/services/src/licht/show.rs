@@ -1,7 +1,7 @@
 //! What the light pages show, worded.
 
 use companion_licht::{
-    self as licht, KeyState, Measurement, Response, Spot, Wall, CHECKS, TOLERANCE,
+    self as licht, KeyState, Measurement, Picture, Response, Spot, Wall, CHECKS, TOLERANCE,
 };
 use serde::Serialize;
 use uuid::Uuid;
@@ -11,6 +11,8 @@ use crate::error::ServiceError;
 use crate::i18n::fill;
 use crate::session::Session;
 
+#[cfg(test)]
+use super::picture::NAME_KEY;
 use super::CM_PER_M;
 
 /// Names of the thirds of the picture, row by row.
@@ -92,13 +94,23 @@ pub struct CheckView {
     pub done: bool,
 }
 
-/// A kept measurement in the list.
+/// What the list holds: a wall measured or a picture of the monitor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kept {
+    Wall,
+    Picture,
+}
+
+/// A kept measurement or picture in the list.
 #[derive(Debug, Serialize)]
 pub struct LightItem {
     pub id: Uuid,
+    pub kind: Kept,
     pub name: String,
     pub time_text: String,
-    pub even: String,
+    /// A wall's share that is even (`84 %`); how a picture's view was set.
+    pub said: String,
     pub tier: Tier,
 }
 
@@ -153,6 +165,7 @@ pub(crate) fn named_keys() -> Vec<String> {
         CLIPPED_KEY,
         NO_SCREEN_KEY,
         SETUP_KEY,
+        NAME_KEY,
         METRES_KEY,
         NEAR_KEY,
         CARD_AT_KEY,
@@ -299,7 +312,7 @@ impl Session {
             .collect()
     }
 
-    fn light_time(&self, at_secs: i64) -> String {
+    pub(super) fn light_time(&self, at_secs: i64) -> String {
         self.when_stamp(stamp_at(at_secs, self.offset_at(at_secs)))
     }
 
@@ -319,13 +332,29 @@ impl Session {
     pub fn light_home(&self) -> LightHome {
         let setup = &self.light.book.setup;
         let near = setup.distance_cm.is_some_and(licht::too_near);
-        let item = |m: &Measurement| LightItem {
+        let wall = |m: &Measurement| LightItem {
             id: m.id,
+            kind: Kept::Wall,
             name: m.name.clone(),
             time_text: self.light_time(m.at.as_second()),
-            even: Self::share_text(m.even),
+            said: Self::share_text(m.even),
             tier: even_tier(m.even, m.unsure),
         };
+        let picture = |p: &Picture| LightItem {
+            id: p.id,
+            kind: Kept::Picture,
+            name: p.name.clone(),
+            time_text: self.light_time(p.at.as_second()),
+            said: self.look_text(&p.look),
+            tier: Tier::Good,
+        };
+        let book = &self.light.book;
+        let walls = book.measurements.iter().map(|m| (m.at, wall(m)));
+        let pictures = book.pictures.iter().map(|p| (p.at, picture(p)));
+        let mut items: Vec<_> = walls.chain(pictures).collect();
+        // The newest first, also of two in one second.
+        items.reverse();
+        items.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
 
         LightHome {
             distance: setup
@@ -348,14 +377,7 @@ impl Session {
                 .unwrap_or_default(),
             checks: self.check_views(&setup.checks),
             done: setup.checks.len(),
-            items: self
-                .light
-                .book
-                .measurements
-                .iter()
-                .rev()
-                .map(item)
-                .collect(),
+            items: items.into_iter().map(|(_, item)| item).collect(),
         }
     }
 

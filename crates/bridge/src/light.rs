@@ -72,6 +72,14 @@ pub(crate) mod qobject {
         /// the measurement's id, empty on failure.
         #[qinvokable]
         fn keep(self: Pin<&mut Light>, file: &QString) -> QString;
+        /// The two lines in a picture about to be kept as JSON, `{top, bottom}`.
+        #[qinvokable]
+        #[cxx_name = "pictureBands"]
+        fn picture_bands(self: Pin<&mut Light>) -> QString;
+        /// Keeps the picture `file` of the outbox, the view as seen; its id, empty on failure.
+        #[qinvokable]
+        #[cxx_name = "keepPicture"]
+        fn keep_picture(self: Pin<&mut Light>, file: &QString) -> QString;
         /// Metres as typed; empty takes the distance away.
         #[qinvokable]
         #[cxx_name = "setDistance"]
@@ -133,5 +141,8 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "measurementView"]
         fn measurement_view(self: Pin<&mut Light>, id: &QString) -> QString;
+        #[qinvokable]
+        #[cxx_name = "pictureView"]
+        fn picture_view(self: Pin<&mut Light>, id: &QString) -> QString;
     }
 }

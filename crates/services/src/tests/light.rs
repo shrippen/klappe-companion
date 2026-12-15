@@ -1,7 +1,7 @@
 //! The light module through the session: measuring, the card, keeping, the setup.
 
 use super::*;
-use crate::licht::Tier;
+use crate::licht::{Kept, Tier};
 use crate::ServiceError;
 
 /// Y, Cb, Cr of a green and a grey with the light `y`.
@@ -178,6 +178,56 @@ fn a_measurement_is_kept_with_its_picture() {
         session.light_measurement(id).unwrap_err().key(),
         "ui.error.gone"
     );
+}
+
+// Owner, 15.12.2026: a picture can always be kept, with how its view was set.
+#[test]
+fn a_picture_is_kept_with_its_settings() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let shoot = |session: &mut crate::Session, look: companion_licht::Look| {
+        std::fs::write(dir.path().join("out/still.jpg"), b"jpeg").unwrap();
+        session.set_light_look(look).unwrap();
+        let bands = session.light_picture_bands();
+        (session.light_keep_picture("still.jpg").unwrap(), bands)
+    };
+    let monitor = companion_licht::Look::default();
+    let (first, bands) = shoot(&mut session, monitor.clone());
+    assert_eq!(bands.top, "Falschfarbe · ARRI");
+    assert!(bands.bottom.starts_with("21:30"), "{}", bands.bottom);
+
+    let framed = companion_licht::Look {
+        view: companion_licht::View::Picture,
+        ..monitor
+    };
+    let (second, bands) = shoot(&mut session, framed);
+    assert_eq!(bands.top, "Bild · 2,39 : 1");
+    session.light_frame(&even_wall()).unwrap();
+    session.light_keep("").unwrap();
+
+    // All of it is there after a restart, each as it was set then.
+    let mut session = open_bare(dir.path(), NOW);
+    let items = session.light_home().items;
+    let kinds: Vec<_> = items.iter().map(|i| (i.kind, i.name.as_str())).collect();
+    assert_eq!(items.len(), 3);
+    assert!(kinds.contains(&(Kept::Wall, "Setup 1")));
+    assert!(kinds.contains(&(Kept::Picture, "Bild 2")));
+    let view = session.light_picture(first).unwrap();
+    assert_eq!(
+        (view.name.as_str(), view.said.as_str()),
+        ("Bild 1", "Falschfarbe · ARRI")
+    );
+    let file = view.picture.unwrap();
+    assert_eq!(std::fs::read(&file).unwrap(), b"jpeg");
+
+    session.rename_light(second, "Küche").unwrap();
+    assert_eq!(session.light_picture(second).unwrap().name, "Küche");
+    session.remove_light(first).unwrap();
+    assert!(!Path::new(&file).exists());
+    assert!(session.light_picture(first).is_err());
+
+    assert!(session.light_keep_picture("gone.jpg").is_err());
+    assert_eq!(session.light_home().items.len(), 2);
 }
 
 #[test]

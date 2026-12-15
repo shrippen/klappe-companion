@@ -11,7 +11,7 @@ import "views.js" as Views
 // page (NF-08).
 //
 //   ┌──────────────────────────────────────┐
-//   │ Modus  FALSCHFARBE  Rahmen  Welle   ×│
+//   │ Modus  FALSCHFARBE  Rahmen          ×│
 //   │        ▔▔▔▔▔▔▔▔▔▔▔                   │
 //   │ [ARRI]   [RED]   [Blackmagic]        │
 //   │ [SmallHD]                            │
@@ -23,14 +23,14 @@ Item {
     // The view shown: the sheet opens with its section, or with the first where it has none.
     property string viewId: ""
     // The sections offered: the Sucher has the frame only.
-    property var sections: ["mode", "false_color", "picture", "wave"]
+    property var sections: ["mode", "false_color", "picture"]
     property bool canChart: true
 
     signal changed(string key, var value)
     signal chart()
     signal modeAsked(bool greenscreen)
 
-    readonly property var names: ({ mode: "ui.light.mode", false_color: "ui.light.view.color", picture: "ui.light.frame.title", wave: "ui.light.view.wave" })
+    readonly property var names: ({ mode: "ui.light.mode", false_color: "ui.light.view.color", picture: "ui.light.frame.title" })
 
     visible: false
 
@@ -78,18 +78,6 @@ Item {
             onChosen: value => {
                 dialog.item.close()
                 root.changed(Views.templateKey(root.look), value)
-            }
-        }
-    }
-    Component {
-        id: waves
-
-        ChoiceList {
-            choices: Views.offered(Views.WAVE_MODES, root.look).map(v => ({ value: v, text: Texts.t("ui.light.wave_mode." + v) }))
-            current: root.look[Views.waveKey(root.look)] ?? ""
-            onChosen: value => {
-                dialog.item.close()
-                root.changed(Views.waveKey(root.look), value)
             }
         }
     }
@@ -173,7 +161,7 @@ Item {
                         id: content
 
                         width: scroll.width
-                        sourceComponent: ({ mode: modes, false_color: colors, picture: frames, wave: waves })[root.sections[sheet.section]]
+                        sourceComponent: ({ mode: modes, false_color: colors, picture: frames })[root.sections[sheet.section]]
                     }
                 }
             }

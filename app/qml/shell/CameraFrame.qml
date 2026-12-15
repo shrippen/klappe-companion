@@ -26,7 +26,7 @@ Item {
     property var spoken: names
     property int currentIndex: 0
     property bool filled: false
-    // What the shutter does; "" for nothing to take: no shutter.
+    // What the shutter does, for a screen reader.
     property string shutterText: ""
     property bool shutterEnabled: true
     property color shutterTone: KanteStyle.stageTextColor
@@ -45,6 +45,8 @@ Item {
     readonly property real insetTop: frame.filled && !frame.lying ? frame.topBar : 0
     readonly property real insetBottom: frame.lying ? frame.over(statusSlot.height) : frame.filled ? frame.bottomBar : 0
 
+    // How high (on its side) or wide the tools may be.
+    readonly property real toolsRoom: lying ? height - 2 * gap - over(statusSlot.height) : width - 2 * gap
     readonly property real leftBar: wheel.width + 2 * gap
     readonly property real rightBar: Math.max(shutter.width, beforeSlot.width, afterSlot.width, modeSlot.width) + 2 * gap
     readonly property real topBar: back.height + 2 * gap
@@ -138,7 +140,6 @@ Item {
         objectName: "shutter"
         x: frame.lying ? frame.width - frame.rightBar / 2 - width / 2 : (frame.width - width) / 2
         y: frame.lying ? (frame.height - height) / 2 : frame.shutterTop
-        visible: text !== ""
         text: frame.shutterText
         enabled: frame.shutterEnabled
         tone: frame.shutterTone

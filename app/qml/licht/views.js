@@ -13,7 +13,7 @@ var ALL = [
 // The choices of the views' menus: the look's key and its values, each with its text.
 // "wall" only where a greenscreen is measured, which keeps its own choice of both.
 var TEMPLATES = ["wall", "arri", "red", "blackmagic", "smallhd"]
-var WAVE_MODES = ["wall", "luma", "parade", "red", "green", "blue"]
+var WAVE_MODES = ["wall", "luma", "red", "green", "blue", "parade"]
 
 function templateKey(look) {
     return look.greenscreen ? "green_template" : "false_template"
@@ -24,6 +24,17 @@ function waveKey(look) {
 function offered(choices, look) {
     return choices.filter(c => look.greenscreen || c !== "wall")
 }
+// The short names of the waveform's switches, as S/W's.
+var WAVE_NAMES = {
+    wall: "ui.light.short.wave_wall",
+    luma: "ui.light.mono.luma",
+    parade: "ui.light.short.parade",
+    red: "ui.light.mono.red",
+    green: "ui.light.mono.green",
+    blue: "ui.light.mono.blue"
+}
+// Where the wall's numbers help: a trace says it itself (owner, 15.12.2026).
+var TRACES = ["wave", "scope"]
 var MONOS = ["luma", "red", "green", "blue"]
 
 // S/W from one signal: the weights of red, green and blue (Rec.709 luma or one channel).

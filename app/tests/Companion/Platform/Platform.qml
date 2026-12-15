@@ -8,7 +8,7 @@ QtObject {
 
     enum SecretStatus { Ok, Missing, Failed }
     enum Turning { Upright, Free }
-    enum Touch { Detent, Stop, Shutter }
+    enum Touch { Grain, Detent, Stop, Shutter }
 
     readonly property string dataDir: ""
     readonly property string outboxDir: ""
@@ -46,6 +46,14 @@ QtObject {
     // What the hand felt, in order.
     property var felt: []
     function feel(touch) { platform.felt = platform.felt.concat([touch]) }
+
+    // What the last `keepStill` was given, and the file it writes; "" when the phone could not.
+    property var kept: null
+    property string still: "still-1.jpg"
+    function keepStill(image, crop, top, bottom, look) {
+        platform.kept = { crop: crop, top: top, bottom: bottom }
+        return platform.still
+    }
 
     function readSecret(key) {
         if (platform.slow) {

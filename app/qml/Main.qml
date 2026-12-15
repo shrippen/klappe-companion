@@ -57,7 +57,8 @@ Kirigami.ApplicationWindow {
             homePage: "licht/HomePage",
             preload: [
                 { name: "licht/HomePage", props: { opened: false }, warm: true },
-                { name: "licht/MeasurementPage", props: { measurementId: "", opened: false }, warm: true }
+                { name: "licht/MeasurementPage", props: { measurementId: "", opened: false }, warm: true },
+                { name: "licht/PicturePage", props: { pictureId: "", opened: false }, warm: true }
             ]
         },
         {

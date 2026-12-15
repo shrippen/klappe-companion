@@ -34,6 +34,14 @@ impl Light {
         self.make(|s| Ok(s.light_keep(&file.to_string())?))
     }
 
+    pub(super) fn picture_bands(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.light_picture_bands()))
+    }
+
+    pub(super) fn keep_picture(self: Pin<&mut Self>, file: &QString) -> QString {
+        self.make(|s| Ok(s.light_keep_picture(&file.to_string())?))
+    }
+
     pub(super) fn set_distance(self: Pin<&mut Self>, metres: &QString) -> bool {
         self.alter(|s| Ok(s.set_light_distance(&metres.to_string())?))
     }
@@ -103,5 +111,9 @@ impl Light {
 
     pub(super) fn measurement_view(self: Pin<&mut Self>, id: &QString) -> QString {
         self.show(Call::View, |s| Ok(s.light_measurement(uuid(id)?)?))
+    }
+
+    pub(super) fn picture_view(self: Pin<&mut Self>, id: &QString) -> QString {
+        self.show(Call::View, |s| Ok(s.light_picture(uuid(id)?)?))
     }
 }
