@@ -20,6 +20,8 @@ QtObject {
     property var calls: []
     // What the last `keep` was given.
     property var kept: null
+    // The file `keep` writes; "" when the phone could not write it.
+    property string file: "still-1.jpg"
 
     function open() { finder.calls = finder.calls.concat(["open"]) }
     function close() { finder.calls = finder.calls.concat(["close"]) }
@@ -27,6 +29,6 @@ QtObject {
     function setFocal(mm) { finder.focal = mm }
     function keep(image, crop, top, bottom, look) {
         finder.kept = { crop: crop, top: top, bottom: bottom }
-        return "still-1.jpg"
+        return finder.file
     }
 }

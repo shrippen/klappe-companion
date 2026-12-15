@@ -48,5 +48,4 @@ QtObject {
     function setName(id, text) { return sucher.run("name:" + id + ":" + text) }
     function setNote(id, text) { return sucher.run("note:" + id + ":" + text) }
     function remove(id) { return sucher.run("remove:" + id) }
-    function restore(id) { return sucher.run("restore:" + id) }
 }

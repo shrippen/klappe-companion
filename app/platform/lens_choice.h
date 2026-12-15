@@ -5,7 +5,7 @@
 
 // Which of the phone's back cameras shows what a lens of a focal length shows on a film camera's
 // format, and at which zoom (E-30: every lens of the phone, on any phone). Only the sums, no
-// device: `FinderCamera` reads the cameras from the system and opens the one chosen.
+// device: `FinderDevice` reads the cameras from the system and opens the one chosen.
 //
 // The width of the picture decides: a lens shows sensor width / focal length of the world.
 //

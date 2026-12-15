@@ -61,7 +61,7 @@ impl Sucher {
                 &lut.to_string(),
                 &place.to_string(),
                 (lat, lon),
-            )?;
+            );
 
             Ok(s.sucher_bands(&shot)?)
         })
@@ -89,7 +89,7 @@ impl Sucher {
                 &lut.to_string(),
                 &place.to_string(),
                 (lat, lon),
-            )?;
+            );
 
             Ok(s.sucher_keep(&file.to_string(), shot)?)
         })
@@ -122,9 +122,5 @@ impl Sucher {
 
     pub(super) fn remove(self: Pin<&mut Self>, id: &QString) -> bool {
         self.alter(|s| Ok(s.sucher_remove(uuid(id)?)?))
-    }
-
-    pub(super) fn restore(self: Pin<&mut Self>, id: &QString) -> bool {
-        self.alter(|s| Ok(s.sucher_restore(uuid(id)?)?))
     }
 }

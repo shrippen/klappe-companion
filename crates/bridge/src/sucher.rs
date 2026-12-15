@@ -134,7 +134,5 @@ pub(crate) mod qobject {
         /// Hides a still; its picture stays.
         #[qinvokable]
         fn remove(self: Pin<&mut Sucher>, id: &QString) -> bool;
-        #[qinvokable]
-        fn restore(self: Pin<&mut Sucher>, id: &QString) -> bool;
     }
 }

@@ -17,9 +17,9 @@ use uuid::Uuid;
 use crate::error::ServiceError;
 use crate::session::Session;
 
-pub use bands::{BandField, BandFieldView, BandFields, BandLines, Bands};
-pub use klappe::PlaceView;
-pub use show::{FormatView, StillView};
+#[cfg(test)]
+pub(crate) use bands::BandField;
+pub(crate) use bands::Bands;
 
 #[cfg(test)]
 pub(crate) use bands::named_keys;
@@ -48,10 +48,10 @@ impl Shot {
         lut: &str,
         place: &str,
         (lat, lon): (f64, f64),
-    ) -> Result<Self, ServiceError> {
+    ) -> Self {
         let place = (!place.is_empty()).then(|| place.to_string());
 
-        Ok(Self {
+        Self {
             focal_mm,
             frame: (frame_w > 0.0).then_some(Frame {
                 width: frame_w,
@@ -60,7 +60,7 @@ impl Shot {
             lut: (!lut.is_empty()).then(|| lut.to_string()),
             place,
             position: (!lat.is_nan() && !lon.is_nan()).then_some(Position { lat, lon }),
-        })
+        }
     }
 }
 
@@ -144,13 +144,9 @@ impl Session {
         self.edit_sucher(|sheet, now| Ok(sheet.set_note(id, note.trim(), now)?))
     }
 
-    /// Hides the still; its file stays, so `sucher_restore` brings it back whole.
+    /// Hides the still; its file stays for the trash that comes with the sync.
     pub fn sucher_remove(&mut self, id: Uuid) -> Result<(), ServiceError> {
         self.edit_sucher(|sheet, now| Ok(sheet.delete_still(id, now)?))
-    }
-
-    pub fn sucher_restore(&mut self, id: Uuid) -> Result<(), ServiceError> {
-        self.edit_sucher(|sheet, now| Ok(sheet.restore_still(id, now)?))
     }
 
     /// Sets the project's camera format, the size of its image area in mm.

@@ -121,7 +121,9 @@ ShellPage {
             page.busy = false
             if (id !== "") {
                 page.kept.tell()
+                return
             }
+            page.lost.tell()
         })
         if (!done) {
             page.busy = false
@@ -283,7 +285,9 @@ ShellPage {
 
             Text {
                 objectName: "finderFocal"
-                text: Texts.number(Math.round(Finder.focal)) + " mm · " + page.format.name
+                // In tenths, as the still's band says it: "35,4 mm · Super 35".
+                text: Texts.t("ui.sucher.focal").replace("%1", Texts.number(Math.round(Finder.focal * 10) / 10))
+                                                .replace("%2", page.format.name)
                 color: KanteStyle.stageTextColor
                 font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
             }
@@ -316,6 +320,14 @@ ShellPage {
         life: 4000
         kind: KanteToast.Kind.Ok
         text: Texts.t("ui.sucher.kept")
+    }
+    // The picture could not be written or kept (a full phone): said, not lost silently.
+    readonly property PageToast lost: PageToast {
+        owner: page
+        above: shutter
+        life: 6000
+        kind: KanteToast.Kind.Warn
+        text: Texts.t("ui.sucher.not_kept")
     }
 
     // Made at the first "⋯".

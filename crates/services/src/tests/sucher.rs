@@ -14,7 +14,7 @@ const BURGHOF: &str = "Burghof";
 const TURM: &str = "Bergfried";
 
 fn shot() -> Shot {
-    Shot::from_parts(50.0, (0.0, 0.0), "", "", (f64::NAN, f64::NAN)).unwrap()
+    Shot::from_parts(50.0, (0.0, 0.0), "", "", (f64::NAN, f64::NAN))
 }
 
 fn pick(dir: &TempDir, name: &str) {
@@ -158,7 +158,7 @@ fn name_and_note_are_kept() {
 }
 
 #[test]
-fn a_removed_still_is_hidden_and_comes_back_with_its_picture() {
+fn a_removed_still_is_hidden_and_keeps_its_picture() {
     let dir = TempDir::new().unwrap();
     let mut session = open(&dir);
     let id = keep(&mut session, &dir, None);
@@ -166,9 +166,6 @@ fn a_removed_still_is_hidden_and_comes_back_with_its_picture() {
     session.sucher_remove(id).unwrap();
     assert!(session.sucher_stills(None).unwrap().is_empty());
     assert!(dir.path().join(format!("data/medien/{id}.jpg")).exists());
-
-    session.sucher_restore(id).unwrap();
-    assert_eq!(session.sucher_stills(None).unwrap().len(), 1);
 }
 
 #[test]
@@ -224,7 +221,7 @@ fn the_format_is_super_35_until_one_is_set() {
 fn the_bands_follow_the_setting() {
     let dir = TempDir::new().unwrap();
     let (mut session, hof, _) = with_places(&dir);
-    let shot = Shot::from_parts(35.5, (2.39, 1.0), "Rec709", hof, (50.97, -10.3)).unwrap();
+    let shot = Shot::from_parts(35.5, (2.39, 1.0), "Rec709", hof, (50.97, -10.3));
 
     let lines = session.sucher_bands(&shot).unwrap();
     assert_eq!(lines.top, "35,5 mm · Super 35 · 21:30");
@@ -301,8 +298,8 @@ fn a_bad_frame_or_focal_length_is_refused() {
     let dir = TempDir::new().unwrap();
     let mut session = open(&dir);
     pick(&dir, "a.jpg");
-    let wide = Shot::from_parts(50.0, (100.0, 1.0), "", "", (f64::NAN, 0.0)).unwrap();
-    let zero = Shot::from_parts(0.0, (0.0, 0.0), "", "", (0.0, 0.0)).unwrap();
+    let wide = Shot::from_parts(50.0, (100.0, 1.0), "", "", (f64::NAN, 0.0));
+    let zero = Shot::from_parts(0.0, (0.0, 0.0), "", "", (0.0, 0.0));
 
     assert!(session.sucher_keep("a.jpg", wide).is_err());
     assert!(session.sucher_keep("a.jpg", zero).is_err());

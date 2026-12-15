@@ -88,7 +88,7 @@ ShellPage {
             visible: page.hasProject && !Finder.available
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: Texts.t("ui.light.no_camera")
+            text: Texts.t("ui.sucher.no_camera")
             color: KanteStyle.warningColor
             font: KanteStyle.defaultFont
         }

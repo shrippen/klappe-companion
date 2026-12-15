@@ -29,6 +29,7 @@ TestCase {
         Finder.error = ""
         Finder.available = true
         Finder.kept = null
+        Finder.file = "still-1.jpg"
         Light.lookValue = { frame_on: true, frame_ratio: 2.39 }
         Light.chainValue = null
         win = null
@@ -110,11 +111,17 @@ TestCase {
     }
 
     function test_a_focal_step_sets_the_focal_length() {
+        Shell.templates = { "ui.sucher.focal": "%1 mm · %2" }
         openFinder()
         find("focal_85").clicked()
         compare(Finder.focal, 85)
         verify(find("focal_85").checked)
         compare(find("finderFocal").text.indexOf("85 mm") === 0, true)
+
+        // In tenths, as the still's band says it.
+        Finder.focal = 35.44
+        compare(find("finderFocal").text.indexOf("35,4 mm") === 0, true, find("finderFocal").text)
+        Shell.templates = {}
     }
 
     function test_out_of_reach_is_said() {
@@ -138,6 +145,17 @@ TestCase {
         tryVerify(() => Sucher.calls.indexOf("keep:still-1.jpg:a-hof") >= 0, 2000)
     }
 
+    // A still the phone could not write is said, not lost silently (review #181).
+    function test_a_still_not_written_is_said() {
+        openFinder()
+        Finder.ready = true
+        Finder.file = ""
+        find("finderShutter").clicked()
+        tryVerify(() => Finder.kept !== null, 2000)
+        tryVerify(() => win.pageStack.currentItem.lost?.shown === true, 2000, "the warning shows")
+        verify(Sucher.calls.every(c => !c.startsWith("keep:")), "nothing kept")
+    }
+
     function test_a_still_is_named_and_removed() {
         openHome()
         win.pageStack.currentItem.push("PlacePage", { place: "a-hof", placeName: "Burghof" })
@@ -153,5 +171,28 @@ TestCase {
         find("stillRemoveAsk").accepted()
         verify(Sucher.calls.includes("remove:s1"))
         tryVerify(() => win.pageStack.currentItem.objectName !== "stillPage", 2000)
+    }
+
+    // A reread after its own save must not undo what is still being typed (review #181).
+    function test_typing_survives_a_reread() {
+        openHome()
+        win.pageStack.currentItem.push("PlacePage", { place: "a-hof", placeName: "Burghof" })
+        tryVerify(() => find("placeStill") !== null, 2000)
+        find("placeStill").clicked()
+        tryVerify(() => find("stillName") !== null && find("stillName").text === "Tor", 2000)
+        const name = find("stillName")
+        name.forceActiveFocus()
+        name.text = "Burg "
+        name.textEdited()
+        tryVerify(() => Sucher.calls.indexOf("name:s1:Burg ") >= 0, 2000, JSON.stringify(Sucher.calls))
+
+        // The session keeps the name trimmed and the bridge says it changed.
+        const still = Sucher.stillsValue["a-hof"][0]
+        still.name = "Burg"
+        Sucher.stillsValue = ({ "a-hof": [still] })
+        Shell.bump()
+        wait(200)
+        verify(name.activeFocus, "still typing")
+        compare(name.text, "Burg ", "the typed text stays")
     }
 }

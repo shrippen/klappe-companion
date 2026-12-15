@@ -6,7 +6,8 @@ use klappe_sucher::{presets, Format};
 use serde::Serialize;
 use uuid::Uuid;
 
-use super::{picture_name, PlaceView};
+use super::klappe::PlaceView;
+use super::picture_name;
 use crate::error::ServiceError;
 use crate::session::Session;
 
