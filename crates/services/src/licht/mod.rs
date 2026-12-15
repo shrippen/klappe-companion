@@ -10,8 +10,11 @@
 //! ```
 
 mod lut;
+mod material;
 mod picture;
 mod show;
+
+use std::collections::BTreeMap;
 
 use companion_licht as licht;
 use companion_licht::{Book, Frame, Look, Response, Wall};
@@ -197,9 +200,10 @@ impl Session {
         })
     }
 
-    /// The settings follow a project joined into an older one; a failed write is logged, as for
+    /// The material and the settings follow a project joined into an older one; a failed write is logged, as for
     /// `prefs.yaml`.
     pub(crate) fn join_light_looks(&mut self, root: impl Fn(Uuid) -> Uuid) {
+        self.join_materials(&root);
         if !self.light.book.clone().join_looks(&root) {
             return;
         }
@@ -212,16 +216,28 @@ impl Session {
         }
     }
 
-    /// The open project gets the settings of the views of `from`.
-    pub(crate) fn copy_light_look(&mut self, from: Uuid) -> Result<(), ServiceError> {
-        let look = self.light.book.look(Some(from));
+    /// The open project gets the material and the settings of the views of `from`; answers the LUTs'
+    /// new ids by their old ones.
+    pub(crate) fn copy_light_look(
+        &mut self,
+        from: Uuid,
+    ) -> Result<BTreeMap<Uuid, Uuid>, ServiceError> {
+        let copied = self.copy_material(from);
+        let mut look = self.light.book.look(Some(from));
+        look.lut = look.lut.and_then(|id| copied.get(&id).copied());
 
-        self.set_light_look(look)
+        self.set_light_look(look).map(|()| copied)
     }
 
     /// The settings of the analysis views in the open project.
     pub fn light_look(&self) -> Look {
-        self.light.book.look(self.current())
+        let look = self.light.book.look(self.current());
+
+        Look {
+            // Taken out meanwhile, also by another device.
+            lut: look.lut.filter(|id| self.lut_entry(*id).is_some()),
+            ..look
+        }
     }
 
     /// The bands of the chosen false colour template, darkest first; none for the wall's own.
@@ -236,6 +252,9 @@ impl Session {
 
     /// Keeps the settings of the analysis views; a wrong one leaves the stored ones.
     pub fn set_light_look(&mut self, look: Look) -> Result<(), ServiceError> {
+        if let Some(id) = look.lut.filter(|id| self.lut_entry(*id).is_none()) {
+            return Err(licht::MaterialError::NotFound(id).into());
+        }
         let project = self.current();
 
         self.edit_light(|book| book.set_look(project, look))

@@ -3,21 +3,21 @@
 //!
 //! ```text
 //! picked .cube in the outbox ──► light_add_lut ──► <id>.cube and its strip <id>.ppm (media),
-//!                                                 the entry in licht.yaml
+//!                                                 the entry in the project's material
 //! light_chain ──► { strip, size, matrix, encode }  the picture view's KanteLutLayer
 //! ```
 
 use companion_licht as licht;
-use companion_licht::{Lut, LutEntry, LutInput};
+use companion_licht::{Item, Lut, LutInput, LutSpec, MaterialError};
 use serde::Serialize;
 use uuid::Uuid;
 
 use crate::error::ServiceError;
 use crate::session::Session;
 
-const CUBE_EXT: &str = "cube";
+pub(super) const CUBE_EXT: &str = "cube";
 /// The strip as binary PPM: Qt reads it without a plug-in, no encoder needed.
-const STRIP_EXT: &str = "ppm";
+pub(super) const STRIP_EXT: &str = "ppm";
 
 /// A loaded LUT as the menu shows it.
 #[derive(Debug, Serialize)]
@@ -57,40 +57,44 @@ impl Session {
         } else {
             lut.title.as_str()
         };
-        let entry = LutEntry {
-            id,
+        let spec = LutSpec {
             name: title.to_string(),
             input: LutInput::default(),
-            size: lut.size,
         };
-        self.edit_light(|book| {
-            book.add_lut(entry);
-            Ok(())
-        })?;
+        self.edit_material(|m, now| m.add_lut(id, spec, lut.size, now))?;
         let _ = self.store().drop_outbox(outbox_file);
 
         Ok(id)
     }
 
+    /// The project's LUTs, the oldest first.
     pub fn light_luts(&self) -> Vec<LutView> {
-        let luts = &self.light.book.luts;
+        let material = self.material();
 
-        luts.iter()
+        material
+            .living::<LutSpec>()
+            .into_iter()
             .map(|l| LutView {
                 id: l.id,
-                name: l.name.clone(),
-                input: l.input,
+                name: l.spec.v.name.clone(),
+                input: l.spec.v.input,
             })
             .collect()
     }
 
     pub fn set_light_lut_input(&mut self, id: Uuid, input: LutInput) -> Result<(), ServiceError> {
-        self.edit_light(|book| book.set_lut_input(id, input))
+        let entry = self.lut_entry(id).ok_or(MaterialError::NotFound(id))?;
+        let spec = LutSpec {
+            input,
+            ..entry.spec.v
+        };
+
+        self.edit_material(|m, now| m.change(id, spec, now))
     }
 
-    /// Removes a LUT and its files for good.
+    /// Takes a LUT out of the project, on every device; its files here go.
     pub fn remove_light_lut(&mut self, id: Uuid) -> Result<(), ServiceError> {
-        self.edit_light(|book| book.remove_lut(id))?;
+        self.edit_material(|m, now| m.delete::<LutSpec>(id, now))?;
         for ext in [CUBE_EXT, STRIP_EXT] {
             if let Err(e) = self.store().forget_media(&format!("{id}.{ext}")) {
                 eprintln!("LUT file {id}.{ext} not removed: {e}");
@@ -98,6 +102,17 @@ impl Session {
         }
 
         Ok(())
+    }
+
+    /// The LUT, while it is in the project.
+    pub(crate) fn lut_entry(&self, id: Uuid) -> Option<Item<LutSpec>> {
+        let material = self.material();
+
+        material
+            .living::<LutSpec>()
+            .into_iter()
+            .find(|l| l.id == id)
+            .cloned()
     }
 
     /// The chain of the picture view; none while no LUT is shown.
@@ -112,7 +127,7 @@ impl Session {
 
     /// The chain of a loaded LUT, for a page with its own choice; none once it is removed.
     pub fn light_chain_of(&self, id: Uuid) -> Result<Option<ChainView>, ServiceError> {
-        let Some(entry) = self.light.book.luts.iter().find(|l| l.id == id) else {
+        let Some(entry) = self.lut_entry(id) else {
             return Ok(None);
         };
         let Some(path) = self
@@ -121,7 +136,7 @@ impl Session {
         else {
             return Ok(None);
         };
-        let encode = match entry.input {
+        let encode = match entry.spec.v.input {
             LutInput::LogC3 => "logc3",
             LutInput::AcesCct => "acescct",
             LutInput::Rec709 => "srgb",
@@ -129,8 +144,8 @@ impl Session {
 
         Ok(Some(ChainView {
             strip: path.to_string_lossy().into_owned(),
-            size: entry.size,
-            matrix: licht::matrix_for(entry.input),
+            size: entry.size.unwrap_or_default(),
+            matrix: licht::matrix_for(entry.spec.v.input),
             encode,
         }))
     }

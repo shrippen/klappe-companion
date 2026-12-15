@@ -137,8 +137,9 @@ impl<S> Item<S> {
     }
 }
 
-/// One device's file, or the union of several.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+/// One device's file, or the union of several. Reading it skips an entry that cannot be shown.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "Value")]
 pub struct Material {
     schema: u32,
     pub luts: Vec<Item<LutSpec>>,
@@ -336,25 +337,33 @@ pub fn read_device(yaml: &str) -> Result<Material, MaterialError> {
     if let Some(index) = yaml.lines().position(|l| l.starts_with(CONFLICT_MARK)) {
         return Err(MaterialError::Conflict { line: index + 1 });
     }
-    let value: Value = serde_norway::from_str(yaml)?;
-    let found = value
-        .get("schema")
-        .and_then(Value::as_u64)
-        .ok_or(MaterialError::NoSchema)?;
-    if found > u64::from(SCHEMA) {
-        return Err(MaterialError::SchemaTooNew { found });
+
+    serde_norway::from_str::<Value>(yaml)?.try_into()
+}
+
+impl TryFrom<Value> for Material {
+    type Error = MaterialError;
+
+    fn try_from(value: Value) -> Result<Self, MaterialError> {
+        let found = value
+            .get("schema")
+            .and_then(Value::as_u64)
+            .ok_or(MaterialError::NoSchema)?;
+        if found > u64::from(SCHEMA) {
+            return Err(MaterialError::SchemaTooNew { found });
+        }
+
+        let mut luts: Vec<Item<LutSpec>> = readable(&value, "luts");
+        luts.retain(|l| l.size.is_some_and(|s| LUT_SIZES.contains(&s)));
+
+        Ok(Self {
+            schema: SCHEMA,
+            luts,
+            frames: readable(&value, "frames"),
+            false_colors: readable(&value, "false_colors"),
+            scope_targets: readable(&value, "scope_targets"),
+        })
     }
-
-    let mut luts: Vec<Item<LutSpec>> = readable(&value, "luts");
-    luts.retain(|l| l.size.is_some_and(|s| LUT_SIZES.contains(&s)));
-
-    Ok(Material {
-        schema: SCHEMA,
-        luts,
-        frames: readable(&value, "frames"),
-        false_colors: readable(&value, "false_colors"),
-        scope_targets: readable(&value, "scope_targets"),
-    })
 }
 
 /// The entries of a list that can be read and shown.

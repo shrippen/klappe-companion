@@ -125,48 +125,6 @@ fn a_kept_wall_keeps_the_numbers_it_showed() {
     assert_eq!(kept.key, Some(wall.level - (wall.level + 1.054)));
 }
 
-fn lut(name: &str) -> LutEntry {
-    LutEntry {
-        id: Uuid::new_v4(),
-        name: name.into(),
-        input: LutInput::LogC3,
-        size: 33,
-    }
-}
-
-#[test]
-fn a_shown_luts_removal_takes_it_off() {
-    let mut book = Book::default();
-    let show = lut("Show");
-    book.add_lut(show.clone());
-    assert_eq!(book.look(None).lut, None, "whoever loaded it shows it");
-    let look = Look {
-        lut: Some(show.id),
-        lut_on: true,
-        ..Look::default()
-    };
-    book.set_look(None, look).unwrap();
-
-    book.set_lut_input(show.id, LutInput::AcesCct).unwrap();
-    assert_eq!(book.luts[0].input, LutInput::AcesCct);
-
-    assert_eq!(book.remove_lut(show.id).unwrap().name, "Show");
-    assert_eq!(book.look(None).lut, None);
-    assert_eq!(book.remove_lut(show.id), Err(LightError::NoLut(show.id)));
-}
-
-#[test]
-fn a_look_names_only_a_loaded_lut() {
-    let mut book = Book::default();
-    let other = Uuid::new_v4();
-    let look = Look {
-        lut: Some(other),
-        ..Look::default()
-    };
-    assert_eq!(book.set_look(None, look), Err(LightError::NoLut(other)));
-    assert_eq!(book.look(None).lut, None);
-}
-
 // Owner, 15.12.2026: the checks are asked once a setup, after its wall is kept; what is ticked then
 // is that wall's too. Ticked later, on the list, it changes no wall kept (review of #189).
 #[test]

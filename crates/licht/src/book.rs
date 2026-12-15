@@ -6,7 +6,6 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::chain::LutInput;
 use crate::frame::Screen;
 use crate::look::Look;
 use crate::wall::Wall;
@@ -42,17 +41,6 @@ pub enum LightError {
     NoName,
     #[error("the view setting {0} is not possible")]
     Look(&'static str),
-    #[error("no LUT {0}")]
-    NoLut(Uuid),
-}
-
-/// A look LUT the person loaded: its file is the media file `<id>.cube`, its strip `<id>.ppm`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct LutEntry {
-    pub id: Uuid,
-    pub name: String,
-    pub input: LutInput,
-    pub size: usize,
 }
 
 /// The setup being lit: what was entered for it so far.
@@ -153,9 +141,6 @@ pub struct Book {
     /// aside for them.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     looks: BTreeMap<Uuid, KeptLook>,
-    /// The look LUTs loaded, the oldest first.
-    #[serde(default)]
-    pub luts: Vec<LutEntry>,
 }
 
 impl Default for Book {
@@ -166,7 +151,6 @@ impl Default for Book {
             measurements: Vec::new(),
             pictures: Vec::new(),
             looks: BTreeMap::new(),
-            luts: Vec::new(),
         }
     }
 }
@@ -333,12 +317,9 @@ impl Book {
             .unwrap_or_default()
     }
 
-    /// Keeps the settings of the analysis views of `project`; a LUT they name must be loaded.
+    /// Keeps the settings of the analysis views of `project`.
     pub fn set_look(&mut self, project: Option<Uuid>, look: Look) -> Result<(), LightError> {
         look.check()?;
-        if let Some(id) = look.lut.filter(|id| !self.luts.iter().any(|l| l.id == *id)) {
-            return Err(LightError::NoLut(id));
-        }
         self.looks
             .insert(project.unwrap_or_default(), KeptLook(look));
 
@@ -361,39 +342,6 @@ impl Book {
         }
 
         !joined.is_empty()
-    }
-
-    /// Adds a loaded LUT; whoever loaded it shows it (Licht and the Sucher each have their choice).
-    pub fn add_lut(&mut self, entry: LutEntry) {
-        self.luts.push(entry);
-    }
-
-    /// Says which space a LUT expects.
-    pub fn set_lut_input(&mut self, id: Uuid, input: LutInput) -> Result<(), LightError> {
-        let entry = self
-            .luts
-            .iter_mut()
-            .find(|l| l.id == id)
-            .ok_or(LightError::NoLut(id))?;
-        entry.input = input;
-
-        Ok(())
-    }
-
-    /// Removes a LUT; the views show none if it was theirs.
-    pub fn remove_lut(&mut self, id: Uuid) -> Result<LutEntry, LightError> {
-        let at = self
-            .luts
-            .iter()
-            .position(|l| l.id == id)
-            .ok_or(LightError::NoLut(id))?;
-        for look in self.looks.values_mut().map(|kept| &mut kept.0) {
-            if look.lut == Some(id) {
-                look.lut = None;
-            }
-        }
-
-        Ok(self.luts.remove(at))
     }
 
     /// Takes a measurement or a picture out of the book; its file, none without one.

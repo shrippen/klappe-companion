@@ -283,7 +283,7 @@ fn the_format_is_super_35_until_one_is_set() {
 fn the_look_is_the_suchers_own() {
     let dir = TempDir::new().unwrap();
     let mut session = open(&dir);
-    let lut = Uuid::new_v4();
+    let lut = super::light::load_lut(&mut session);
     let json = format!(
         r#"{{"frame_on":false,"frame_ratio":1.85,"lut":"{lut}","lut_on":true,"fill":true}}"#
     );
@@ -292,7 +292,6 @@ fn the_look_is_the_suchers_own() {
     session.sucher_set_look(&json).unwrap();
     assert_eq!(session.light_look(), light);
     assert!(session.sucher_set_look(r#"{"frame_ratio":0}"#).is_err());
-    assert!(session.light_chain_of(lut).unwrap().is_none());
     drop(session);
 
     let session = open_at(dir.path(), LATER);

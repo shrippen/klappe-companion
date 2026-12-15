@@ -628,3 +628,74 @@ fn a_wrong_cube_is_refused_and_named() {
     assert_eq!(refused.key(), "ui.error.light_lut");
     assert!(session.light_luts().is_empty());
 }
+
+pub(super) fn load_lut(session: &mut Session) -> Uuid {
+    let file = session
+        .store()
+        .put_outbox_new("import.cube", CUBE.as_bytes())
+        .unwrap();
+    let file = file.file_name().unwrap().to_string_lossy().into_owned();
+
+    session.light_add_lut(&file, "show.cube").unwrap()
+}
+
+// E-29: the material is the project's; a copy of its settings has LUTs of its own.
+#[test]
+fn each_project_has_its_own_luts() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let added = |a| match a {
+        klappe_datenblatt::Added::New(id) => id,
+        klappe_datenblatt::Added::Existing(_) => panic!("a new project"),
+    };
+    let first = added(session.add_project("Eins").unwrap());
+    let lut = load_lut(&mut session);
+    let shown = companion_licht::Look {
+        lut: Some(lut),
+        lut_on: true,
+        ..session.light_look()
+    };
+    session.set_light_look(shown).unwrap();
+    let finder = format!(r#"{{"lut":"{lut}","lut_on":true}}"#);
+    session.sucher_set_look(&finder).unwrap();
+
+    added(session.add_project("Zwei").unwrap());
+    assert!(session.light_luts().is_empty());
+    assert!(session.light_chain_of(lut).unwrap().is_none());
+
+    added(session.add_project_like("Drei", Some(first)).unwrap());
+    let copy = session.light_luts()[0].id;
+    assert_ne!(copy, lut);
+    assert_eq!(session.light_look().lut, Some(copy), "the copy is shown");
+    assert_eq!(session.sucher_look().lut, Some(copy), "in the Sucher too");
+    assert!(session.light_chain().unwrap().is_some());
+
+    session.remove_light_lut(copy).unwrap();
+    assert_eq!(session.light_look().lut, None);
+    session.set_current(Some(first));
+    assert!(
+        session.light_chain().unwrap().is_some(),
+        "the first keeps its file"
+    );
+}
+
+#[test]
+fn a_joined_projects_luts_come_along() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let mut project = |name: &str| match session.add_project(name).unwrap() {
+        klappe_datenblatt::Added::New(id) => (id, load_lut(&mut session)),
+        klappe_datenblatt::Added::Existing(_) => panic!("a new project"),
+    };
+    let (older, first) = project("Eins");
+    let (younger, second) = project("Zwei");
+
+    session.join_projects(older, younger).unwrap();
+    session.set_current(Some(older));
+    let mut luts: Vec<Uuid> = session.light_luts().iter().map(|l| l.id).collect();
+    luts.sort();
+    let mut both = vec![first, second];
+    both.sort();
+    assert_eq!(luts, both);
+    assert!(session.light_chain_of(second).unwrap().is_some());
+}

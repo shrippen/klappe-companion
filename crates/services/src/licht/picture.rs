@@ -73,8 +73,8 @@ impl Session {
             .collect();
         if look.view == View::Picture {
             let lut = look.lut.filter(|_| look.lut_on);
-            let named = self.light.book.luts.iter().find(|l| Some(l.id) == lut);
-            parts.extend(named.map(|l| l.name.clone()));
+            let named = self.light_luts().into_iter().find(|l| Some(l.id) == lut);
+            parts.extend(named.map(|l| l.name));
             if look.frame_on {
                 parts.push(self.ratio_text(look.frame_ratio, 1.0));
             }

@@ -1,6 +1,6 @@
 //! The one error type of the crate.
 
-use companion_licht::{CardFault, LightError, LutError};
+use companion_licht::{CardFault, LightError, LutError, MaterialError};
 use companion_store::StoreError;
 use klappe_datenblatt::VfxError;
 use klappe_remote::RemoteError;
@@ -47,6 +47,8 @@ pub enum ServiceError {
     Photo(String),
     #[error(transparent)]
     Light(#[from] LightError),
+    #[error("light material: {0}")]
+    Material(#[from] MaterialError),
     #[error("grey card: {0}")]
     Card(#[from] CardFault),
     #[error("LUT: {0}")]
@@ -146,7 +148,9 @@ impl ServiceError {
             ServiceError::Light(LightError::NoMeasurement(_)) => Some("ui.error.gone"),
             ServiceError::Light(LightError::Distance(_)) => Some("ui.error.light_distance"),
             ServiceError::Light(LightError::Look(_)) => Some("ui.error.light_look"),
-            ServiceError::Light(LightError::NoLut(_)) => Some("ui.error.gone"),
+            ServiceError::Material(MaterialError::NotFound(_)) => Some("ui.error.gone"),
+            ServiceError::Material(MaterialError::OutOfBounds) => Some("ui.error.light_look"),
+            ServiceError::Material(_) => Some("ui.error.save"),
             ServiceError::Lut(_) => Some("ui.error.light_lut"),
             _ => None,
         }

@@ -69,7 +69,7 @@ pub struct Look {
     pub scope_skin: bool,
     pub scope_targets: bool,
     pub mono: Mono,
-    /// The look LUT on the picture (`Book::luts`), and whether it is shown.
+    /// The look LUT on the picture (`Material::luts`), and whether it is shown.
     pub lut: Option<Uuid>,
     pub lut_on: bool,
     /// The view shown; the meter opens with the one used last.

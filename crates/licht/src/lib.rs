@@ -18,15 +18,13 @@ mod material;
 mod templates;
 mod wall;
 
-pub use book::{
-    too_near, Book, Card, LightError, LutEntry, Measurement, Picture, Setup, CHECKS, SCHEMA,
-};
+pub use book::{too_near, Book, Card, LightError, Measurement, Picture, Setup, CHECKS, SCHEMA};
 pub use chain::{matrix_for, Lut, LutError, LutInput, Matrix};
 pub use frame::{Frame, Screen};
 pub use look::{ratio_of, Look, Mono, View, WaveMode};
 pub use material::{
-    device_file, device_yaml, merge, read_device, FalseColor, FrameSpec, Item, LutSpec, Material,
-    MaterialError, ScopeTarget, DEVICE_FOLDER,
+    device_file, device_yaml, merge, read_device, FalseColor, FrameSpec, Holds, Item, LutSpec,
+    Material, MaterialError, ScopeTarget, Spec, DEVICE_FOLDER,
 };
 pub use templates::{bands, Band, Exposure, Template};
 pub use wall::{
