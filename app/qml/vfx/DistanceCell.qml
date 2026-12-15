@@ -24,6 +24,9 @@ CellFrame {
     readonly property string projectUnitText: row.kind && row.kind.unit_text ? row.kind.unit_text : ""
     readonly property string unitText: reach !== null && !typed ? value.unit_text : projectUnitText
 
+    // NF-04: the least size of a tap target for gloves.
+    readonly property real touch: KanteStyle.unit(48)
+
     // Something was typed since the last save (not only focus in and out).
     property bool typed: false
 
@@ -71,11 +74,18 @@ CellFrame {
         field.focus = false
     }
 
+    implicitHeight: Math.max(KanteStyle.unit(big ? 72 : 52), labelTop + Math.ceil(labelMetrics.height) + touch)
     editor: field
     shownText: cell.oldText !== "" ? cell.oldText : cell.shown(cell.reach)
     labelName: "cellLabel"
     showCarried: true
     onDue: cell.save()
+
+    FontMetrics {
+        id: labelMetrics
+
+        font: KanteStyle.labelFont()
+    }
 
     RowLayout {
         Layout.fillWidth: true
@@ -113,8 +123,12 @@ CellFrame {
             color: KanteStyle.mutedTextColor
             font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
         }
+        // NF-04: Large is 48 dp high; the cell grows to hold it below the label.
         KanteButton {
-            size: KanteButton.Size.Small
+            objectName: "infinityButton"
+            Layout.preferredHeight: cell.touch
+            Layout.minimumWidth: cell.touch
+            size: KanteButton.Size.Large
             text: Data.INFINITE_SIGN
             Accessible.name: Texts.t("ui.focus.infinite")
             onClicked: cell.infinite()

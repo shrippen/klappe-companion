@@ -115,10 +115,10 @@ ShellPage {
                     objectName: "lightItem"
                     Layout.fillWidth: true
                     file: modelData.picture
-                    title: modelData.name
-                    meta: item.wall ? (item.good ? "✓ " : "! ") + modelData.said : modelData.time_text
-                    metaColor: !item.wall ? KanteStyle.mutedTextColor : item.good ? KanteStyle.positiveTextColor : KanteStyle.warningColor
-                    accessibleName: modelData.name + ", " + modelData.said + (item.wall ? " " + Texts.t("ui.light.even") : "") + ", " + modelData.time_text
+                    name: modelData.name
+                    figure: item.wall ? (item.good ? "✓ " : "! ") + modelData.said : modelData.time_text
+                    tier: !item.wall ? KanteTile.Tier.None : item.good ? KanteTile.Tier.Good : KanteTile.Tier.Check
+                    Accessible.name: modelData.name + ", " + modelData.said + (item.wall ? " " + Texts.t("ui.light.even") : "") + ", " + modelData.time_text
                     onClicked: item.wall ? page.push("MeasurementPage", { measurementId: item.modelData.id })
                                          : page.push("PicturePage", { pictureId: item.modelData.id })
                 }

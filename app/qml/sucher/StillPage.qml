@@ -54,14 +54,9 @@ ShellPage {
         }
     }
 
-    // Another still of the location: what is being typed is the one's before, and saved as its.
+    // Another still of the location: what is being typed is the one's before, and saved as its when
+    // the field is left.
     function go(id) {
-        if (nameSaver.editOwner !== "") {
-            nameSaver.due()
-        }
-        if (noteSaver.editOwner !== "") {
-            noteSaver.due()
-        }
         name.focus = false
         note.area.focus = false
         page.stillId = id
@@ -72,6 +67,7 @@ ShellPage {
 
         pictures: page.siblings
         current: page.stillId
+        note: hand.note
         onMoved: id => page.go(id)
         onShareAsked: hand.handOn()
     }
@@ -92,6 +88,8 @@ ShellPage {
         spacing: KanteStyle.unit(12)
 
         PictureStrip {
+            id: strip
+
             objectName: "stillPictures"
             Layout.fillWidth: true
             pictures: page.siblings
@@ -111,7 +109,10 @@ ShellPage {
             id: hand
 
             objectName: "stillShare"
-            make: () => Data.parse(Sucher.share(page.stillId)) ?? ""
+            make: () => {
+                strip.settle()
+                return Data.parse(Sucher.share(page.stillId)) ?? ""
+            }
             fileName: Data.baseName(hand.target)
             mime: "image/jpeg"
         }

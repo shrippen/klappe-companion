@@ -26,6 +26,8 @@ TestCase {
         Sucher.calls = []
         Sucher.stillsValue = ({ "a-hof": ["s1", "s2", "s3", "s4", "s5"].map(id => still(id, "Bild " + id)) })
         Platform.shared = []
+        Platform.canShare = false
+        Sucher.shareFails = false
         Platform.turning = Platform.Turning.Upright
         Light.calls = []
         const comp = Qt.createComponent("../qml/Main.qml")
@@ -166,6 +168,49 @@ TestCase {
         tryVerify(() => !list.visible || list.count === 0, 2000)
         compare(Platform.turning, Platform.Turning.Upright)
         compare(find("pictureStrip").currentIndex, 1, "the page followed")
+    }
+
+    // What the list shows is handed on, also while it still glides to its place.
+    function test_a_share_right_after_a_swipe_takes_the_picture_seen() {
+        Platform.canShare = true
+        const page = open("sucher/StillPage", { stillId: "s1" })
+        const strip = find("pictureStrip")
+        swipeLeft(strip)
+        tryCompare(strip, "currentIndex", 1, 2000)
+        verify(strip.moving, "still gliding")
+        find("stillShare").handOn()
+        compare(Sucher.calls.filter(c => c.startsWith("share:")), ["share:s2"])
+        tryVerify(() => !strip.moving, 3000)
+
+        mouseClick(strip)
+        tryVerify(() => viewer() && viewer().visible, 2000)
+        Sucher.calls = []
+        swipeLeft(viewer())
+        tryCompare(viewer(), "currentIndex", 2, 2000)
+        verify(viewer().moving, "still gliding")
+        findChild(win.Overlay.overlay, "viewerShare").clicked()
+        compare(Sucher.calls.filter(c => c.startsWith("share:")), ["share:s3"])
+        compare(page.stillId, "s3")
+    }
+
+    // The page's own note lies under the full view; without a share dialog it saves into a folder.
+    function test_the_full_view_says_what_became_of_the_share() {
+        open("sucher/StillPage", { stillId: "s1" })
+        mouseClick(find("pictureStrip"))
+        tryVerify(() => viewer() && viewer().visible, 2000)
+        const button = findChild(win.Overlay.overlay, "viewerShare")
+        const note = findChild(win.Overlay.overlay, "viewerNote")
+        verify(button.visible)
+        compare(button.text, Texts.t("ui.save.folder"))
+        Platform.canShare = true
+        compare(button.text, Texts.t("ui.share"))
+        verify(!note.visible)
+        Sucher.shareFails = true
+        button.clicked()
+        verify(note.visible)
+        compare(note.text, Texts.t("ui.share.failed"))
+        swipeLeft(viewer())
+        tryVerify(() => !note.visible, 2000, "of the picture before")
     }
 
     function test_two_fingers_zoom() {
