@@ -268,6 +268,17 @@ TestCase {
         Shell.templates = {}
     }
 
+    // CodeRabbit on #199: the sheet kept the set it was opened with, and the next change here
+    // brought back a focal length taken out in the settings meanwhile.
+    function test_a_lens_taken_out_elsewhere_stays_out() {
+        Sucher.lensesValue = { kind: "set", set: [18, 35, 50], zoom_min: 24, zoom_max: 70 }
+        openFinder()
+        const sheet = openSheet(0).contentItem
+        Sucher.lensesValue = { kind: "set", set: [35, 50], zoom_min: 24, zoom_max: 70 }
+        findChild(sheet, "lensKind").activated(1)
+        compare(Sucher.lensesValue.set.join(), "35,50")
+    }
+
     // Owner, 15.12.2026: a set of one's own, or a zoom turned freely between its ends.
     function test_the_projects_lenses_are_on_the_wheel() {
         Sucher.lensesValue = { kind: "set", set: [21, 40, 75], zoom_min: 24, zoom_max: 70 }

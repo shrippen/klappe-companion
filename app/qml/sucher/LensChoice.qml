@@ -29,6 +29,8 @@ GridLayout {
         panel.scale = Sucher.scale()
     }
     function save(what) {
+        // Read anew: the settings page changes the same set while this one is kept.
+        panel.read()
         const good = Sucher.setLenses(JSON.stringify(Object.assign({}, panel.lenses, what)))
         panel.read()
         if (good) {

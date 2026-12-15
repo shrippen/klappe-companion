@@ -269,7 +269,11 @@ void Finder::show(QVideoFrame frame)
         return;
     }
     frame.setRotation(QtVideo::Rotation(uprightTurn(int(frame.rotation()))));
+    const int run = m_run;
     learn(frame);
+    if (run != m_run) {
+        return;     // its shape chose another camera: this picture is the old one's
+    }
     m_sink->setVideoFrame(frame);
 }
 
