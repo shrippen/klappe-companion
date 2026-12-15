@@ -63,6 +63,15 @@ pub struct Setup {
     pub distance_cm: Option<u32>,
     /// The checks done, by key.
     pub checks: Vec<String>,
+    /// The wall kept last in this setup; none before the first.
+    pub kept: Option<Uuid>,
+}
+
+impl Setup {
+    /// Whether the person is asked for the checks when the wall is kept: once, at the first.
+    pub fn asks(&self) -> bool {
+        self.kept.is_none() && self.checks.len() < CHECKS.len()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -207,7 +216,8 @@ impl Book {
         Ok(())
     }
 
-    /// Ticks a check, or takes the tick away.
+    /// Ticks a check, or takes the tick away. The wall kept last in this setup follows: the checks
+    /// are asked once it is kept.
     pub fn toggle(&mut self, check: &str) -> Result<(), LightError> {
         if !CHECKS.contains(&check) {
             return Err(LightError::NoCheck(check.to_string()));
@@ -218,6 +228,11 @@ impl Book {
                 done.remove(at);
             }
             None => done.push(check.to_string()),
+        }
+
+        let kept = self.setup.kept;
+        if let Some(last) = self.measurements.iter_mut().find(|m| Some(m.id) == kept) {
+            last.checks.clone_from(&self.setup.checks);
         }
 
         Ok(())
@@ -254,6 +269,7 @@ impl Book {
             pair: picture.is_some(),
             picture,
         });
+        self.setup.kept = Some(id);
     }
 
     pub fn measurement(&self, id: Uuid) -> Result<&Measurement, LightError> {

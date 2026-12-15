@@ -160,3 +160,32 @@ fn a_look_names_only_a_loaded_lut() {
     assert_eq!(book.set_look(look), Err(LightError::NoLut(other)));
     assert_eq!(book.look.lut, None);
 }
+
+// Owner, 15.12.2026: the checks are asked at the first wall kept of a setup only; ticked then,
+// they belong to what was just kept, and to nothing older.
+#[test]
+fn the_checks_are_asked_once_and_follow_the_last_wall() {
+    let mut book = Book::default();
+    let (first, second, next) = (Uuid::from_u128(1), Uuid::from_u128(2), Uuid::from_u128(3));
+    assert!(book.setup.asks());
+    book.keep(first, "Setup 1", at(20), &lit(), None);
+    assert!(!book.setup.asks());
+    book.toggle("folds").unwrap();
+    assert_eq!(book.measurement(first).unwrap().checks, ["folds"]);
+
+    book.keep(second, "Setup 2", at(30), &lit(), None);
+    book.toggle("floor").unwrap();
+    assert_eq!(book.measurement(first).unwrap().checks, ["folds"]);
+    assert_eq!(book.measurement(second).unwrap().checks, ["folds", "floor"]);
+
+    book.next_setup();
+    assert!(book.setup.asks());
+    book.toggle("format").unwrap();
+    assert_eq!(book.measurement(second).unwrap().checks, ["folds", "floor"]);
+    for check in CHECKS.iter().filter(|c| **c != "format") {
+        book.toggle(check).unwrap();
+    }
+    assert!(!book.setup.asks(), "all done already");
+    book.keep(next, "Setup 3", at(40), &lit(), None);
+    assert_eq!(book.measurement(next).unwrap().checks.len(), CHECKS.len());
+}

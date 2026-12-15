@@ -175,8 +175,10 @@ ShellPage {
     function tell(text, bad) {
         page.answer = text
         page.answerBad = bad
+        // A failure stays, also when the word before was to go.
+        fade.stop()
         if (!bad) {
-            fade.restart()
+            fade.start()
         }
     }
 
@@ -198,11 +200,16 @@ ShellPage {
         if (file === "") {
             page.tell("! " + Texts.t("ui.sucher.not_kept"), true)
         }
+        const ask = page.greenscreen && !frame.leaving && (Data.parse(Light.homeView())?.asks ?? false)
         const id = page.greenscreen ? Light.keep(file) : file !== "" ? Light.keepPicture(file) : ""
         if (id !== "" && file !== "") {
             page.tell("✓ " + Texts.t("ui.light.kept_now"), false)
         } else {
             frame.stay()
+        }
+        // The setup's checks, at its first wall only, and not in the way of who is leaving.
+        if (id !== "" && ask) {
+            checks.open()
         }
         // Last: whoever waited to leave goes now.
         page.busy = false
@@ -426,6 +433,7 @@ ShellPage {
         }
     }
 
+    CheckSheet { id: checks }
     ViewSheet {
         id: sheet
 

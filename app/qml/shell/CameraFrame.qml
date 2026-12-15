@@ -65,6 +65,7 @@ Item {
 
     // What to do once the picture is written, null for nothing.
     property var next: null
+    readonly property bool leaving: next !== null
 
     function whenWritten(what) {
         if (frame.busy) {

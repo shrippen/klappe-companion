@@ -20,7 +20,7 @@ TestCase {
     }
 
     function home(extra) {
-        return JSON.stringify(Object.assign({ distance: "", distance_note: "", card: "", done: 0, items: [],
+        return JSON.stringify(Object.assign({ distance: "", distance_note: "", card: "", done: 0, items: [], asks: false,
             checks: [{ id: "folds", name: "Stoff ohne Falten", done: false }] }, extra))
     }
 

@@ -163,6 +163,7 @@ fn a_measurement_is_kept_with_its_picture() {
     session.rename_light(id, "Küche").unwrap();
     let home = session.light_home();
     assert_eq!(home.items.len(), 1);
+    assert!(!home.asks, "the first wall of the setup is kept");
     assert_eq!(
         (
             home.items[0].name.as_str(),

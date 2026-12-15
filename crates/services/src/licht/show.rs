@@ -125,6 +125,8 @@ pub struct LightHome {
     pub card: String,
     pub checks: Vec<CheckView>,
     pub done: usize,
+    /// The checks are asked when the wall is kept next: at the first of a setup.
+    pub asks: bool,
     pub items: Vec<LightItem>,
 }
 
@@ -384,6 +386,7 @@ impl Session {
                 .unwrap_or_default(),
             checks: self.check_views(&setup.checks),
             done: setup.checks.len(),
+            asks: setup.asks(),
             items: items.into_iter().map(|(_, item)| item).collect(),
         }
     }

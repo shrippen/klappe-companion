@@ -222,44 +222,9 @@ ShellPage {
             section: ({ title: Texts.t("ui.light.checks"), done: page.view.done, total: page.view.checks.length,
                 complete: page.view.checks.length > 0 && page.view.done === page.view.checks.length })
 
-            Repeater {
-                model: page.view.checks
-
-                CutButton {
-                    id: check
-
-                    required property var modelData
-
-                    objectName: "lightCheck"
-                    Layout.fillWidth: true
-                    color: modelData.done ? KanteStyle.tint2Color : KanteStyle.cardColor
-                    accessibleName: modelData.name
-                    Accessible.checkable: true
-                    Accessible.checked: modelData.done
-                    onClicked: Light.toggleCheck(check.modelData.id)
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: KanteStyle.unit(12)
-                        anchors.rightMargin: KanteStyle.unit(12)
-                        spacing: KanteStyle.unit(10)
-
-                        Text {
-                            text: check.modelData.done ? "✓" : "○"
-                            color: check.modelData.done ? KanteStyle.accentColor : KanteStyle.mutedTextColor
-                            font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize * 1.3, true)
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: check.modelData.name
-                            wrapMode: Text.Wrap
-                            maximumLineCount: 2
-                            elide: Text.ElideRight
-                            color: KanteStyle.textColor
-                            font: KanteStyle.defaultFont
-                        }
-                    }
-                }
+            CheckList {
+                Layout.fillWidth: true
+                checks: page.view.checks
             }
             KanteButton {
                 Layout.fillWidth: true
