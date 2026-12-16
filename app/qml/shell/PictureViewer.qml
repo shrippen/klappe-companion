@@ -29,6 +29,10 @@ Item {
         loader.item.open()
     }
 
+    function close() {
+        loader.item?.close()
+    }
+
     Loader {
         id: loader
 
