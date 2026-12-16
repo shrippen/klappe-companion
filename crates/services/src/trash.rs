@@ -21,7 +21,7 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use companion_store::Store;
-use klappe_datenblatt::{Mark, Reg, Sheet, TrashKind as VfxKind};
+use klappe_datenblatt::{Entity, Mark, Reg, TrashKind as VfxKind};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -355,24 +355,9 @@ impl Session {
 
     fn project_restore(&mut self, project: Uuid) -> Result<(), ServiceError> {
         let head = self.heads().of(project).ok_or(ServiceError::NoProject)?;
-        let mark = head.deleted.v.ok_or(ServiceError::NoProject)?;
-        // Up to schema 8 a deleted project marked its days deleted too, all with its own mark.
-        let marked = |sheet: &Sheet| -> Vec<String> {
-            let days = sheet.days.iter().filter(|d| d.deleted.v == Some(mark));
-            days.map(|d| d.id.to_string()).collect()
-        };
-        let days = self.sheet_of(project).map(marked).unwrap_or_default();
-
-        if !days.is_empty() {
-            self.edit_in(project, |sheet, now| {
-                for day in &days {
-                    sheet.restore(VfxKind::Day, day, now)?;
-                }
-
-                Ok(())
-            })?;
+        if !head.is_deleted() {
+            return Err(ServiceError::NoProject);
         }
-        // Last, as it takes the mark the days are found by: a restore that failed is done again.
         self.edit_head(project, |head, now| head.deleted = Reg::new(None, now.mark))?;
         self.set_current(Some(project));
         self.note_use(project, None);

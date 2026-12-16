@@ -239,13 +239,11 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 - **LF-61 Muss** Sicherung aller Daten des Geräts als eine JSON-Datei und Import davon: ersetzen oder
   zusammenführen. Zusammenführen gilt je Wert: die spätere Änderung gewinnt, auch das Leeren;
   „gelöscht“ ist dabei ein Wert des Eintrags wie andere (LF-63). Das Ergebnis ist auf beiden Geräten
-  gleich, unabhängig von Reihenfolge und Wiederholung; nur welche Projekte gelöscht sind, bleibt auf jedem
-  Gerät, wie es war. Gleiche IDs sind ein Eintrag (6.3); gleiche Namen
+  gleich, unabhängig von Reihenfolge und Wiederholung. Gleiche IDs sind ein Eintrag (6.3); gleiche Namen
   werden nie von selbst vereint, dafür gibt es „zusammenlegen“ (LF-05). Klappen (Take-Nummer, `S<n>`) ändert das Zusammenführen nie;
   doppelte werden gewarnt (LF-16, LF-30). Ein Projekt ist nur auf dem Gerät gelöscht, auf dem es
-  gelöscht wurde, und bleibt dort gelöscht, auch wenn andere darin weiterarbeiten; hier sichtbare
-  Projekte versteckt keine Sicherung beim Zusammenführen (Eigentümer,
-  10.12.2026). Ein gelöschter Drehtag bleibt
+  gelöscht wurde: Zusammenführen überträgt keine Löschung, und eine Fassung, die anderswo sichtbar ist,
+  kommt mit einer Sicherung wieder auf das Gerät (Eigentümer, 16.12.2026). Ein gelöschter Drehtag bleibt
   bestehen, solange er Einträge enthält, die das löschende Gerät nicht in ihm kannte (auch solche, die
   durch Zusammenlegen, LF-05, erst später zu ihm gehören) (sie bleiben sichtbar,
   mit den Behältern, in denen sie liegen, etwa ihrem Drehtag; alles andere bleibt gelöscht). Kollisionen

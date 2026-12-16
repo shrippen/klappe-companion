@@ -233,6 +233,42 @@ fn an_old_backup_is_merged_and_replaces() {
     }
 }
 
+// Deleting a project marked its days deleted too up to schema 8: merged, those marks emptied a
+// project that is in sight here.
+#[test]
+fn an_old_backup_deletes_no_days_with_its_project() {
+    let dir = TempDir::new().unwrap();
+    put_old(&dir);
+    let mut alt = old_projects()
+        .into_iter()
+        .find(|p| p["project"]["v"] == "Alt")
+        .unwrap();
+    let mark = alt["deleted"]["v"].clone();
+    let never: Yaml = serde_norway::from_str("{v: null, at: 0-0-00000000}").unwrap();
+    alt["deleted"] = never.clone();
+    for day in alt["days"].as_sequence_mut().unwrap() {
+        if day["deleted"]["v"] == mark {
+            day["deleted"] = never.clone();
+        }
+    }
+    let file = format!("data/project-{}.yaml", alt["id"].as_str().unwrap());
+    std::fs::write(
+        dir.path().join(file),
+        serde_norway::to_string(&alt).unwrap(),
+    )
+    .unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let id = alt["id"].as_str().unwrap().parse().unwrap();
+    session.open_project(id).unwrap();
+    assert_eq!(days(&session), ["DT01"]);
+
+    std::fs::write(dir.path().join("out/old.json"), old_file().to_string()).unwrap();
+    session.import("old.json", "merge").unwrap();
+
+    session.open_project(id).unwrap();
+    assert_eq!(days(&session), ["DT01"]);
+}
+
 #[test]
 fn the_device_file_of_an_old_app_is_read_into_the_linked_project() {
     let dir = TempDir::new().unwrap();
@@ -368,7 +404,7 @@ fn a_restore_that_failed_can_be_done_again() {
     let key = trash.find(|i| i.label == "Alt").unwrap().key;
     let project: Uuid = key.parse().unwrap();
     let kind = crate::trash_kind("project").unwrap();
-    let tmp = dir.path().join(format!("data/vfx-{project}.yaml.tmp"));
+    let tmp = dir.path().join(format!("data/kopf-{project}.yaml.tmp"));
     std::fs::create_dir(&tmp).unwrap();
     assert!(session.restore(project, kind, &key).is_err());
 
