@@ -46,7 +46,11 @@ over them: the old app is deleted, with its data (owner, 15.12.2026). Before tha
 3. What is in neither is lost: photos, voice notes, the Sucher's pictures and LUT files of
    projects without a folder and of "Kein Projekt", Licht's measurements, walls and pictures, the
    settings of the Sucher, of Licht and of the app.
-   What is to stay is shared from the app first.
+   What is to stay is shared from the app first. A LUT cannot be shared: keep its original `.cube`
+   and load it again.
+
+0.1.0 reads a backup of the app of 11.12.2026 (schema 8), not one of the prerelease of 16.12.2026
+(schema 9 without `backup`).
 
 With 0.1.0 the prerelease `letzter-stand` goes, tag and APK (Gitea first, then GitHub): it has the
 debug key and says that an update keeps the data, which is not true of 0.1.0.
