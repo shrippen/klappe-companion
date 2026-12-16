@@ -18,7 +18,7 @@ import "../shell/views.js" as Views
 // it. The window turns with the phone here.
 // The module's first page; "BILDER" opens the list of what was kept. Kept by PageCache: each opening
 // starts anew (`start`).
-CameraPage {
+LivePage {
     id: page
 
     objectName: "measurePage"
