@@ -3,6 +3,7 @@
 #ifdef Q_OS_ANDROID
 #include "question_turn.h"
 
+#include <QElapsedTimer>
 #include <QJniArray>
 #include <QJniObject>
 
@@ -18,20 +19,32 @@ QuestionTurn::Focus focus()
     return activity.callMethod<jboolean>("hasWindowFocus") ? QuestionTurn::Focus::Here : QuestionTurn::Focus::Gone;
 }
 
+QElapsedTimer started()
+{
+    QElapsedTimer timer;
+    timer.start();
+
+    return timer;
+}
+
 } // namespace
 
-void askAndroid(QObject *context, const QStringList &names, std::function<void()> closed)
+void askAndroid(QObject *context, const QStringList &names, std::function<bool()> granted,
+                std::function<void(bool)> done)
 {
     // Looks itself: Qt's own signals of the app going to the back come late or not at all here.
     auto *look = new QTimer(context);
-    QObject::connect(look, &QTimer::timeout, look, [look, closed, turn = QuestionTurn()]() mutable {
-        if (turn.look(focus()) == QuestionTurn::Step::Wait) {
+    QObject::connect(look, &QTimer::timeout, look, [look, granted, done, turn = QuestionTurn(),
+                                                 since = started()]() mutable {
+        const bool allowed = granted();
+        const auto right = allowed ? QuestionTurn::Right::Granted : QuestionTurn::Right::Missing;
+        if (turn.look(focus(), right, since.restart()) == QuestionTurn::Step::Wait) {
             return;
         }
 
         look->stop();
         look->deleteLater();
-        closed();
+        done(allowed);
     });
     look->start(QuestionTurn::kLookMs);
 
