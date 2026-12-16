@@ -249,6 +249,8 @@ impl Session {
     ) -> Result<(), ServiceError> {
         let at = self.clock.now();
         self.heads.save(&self.store, at, heads, stale)?;
+        // Already here: what follows may fail, and the next edit must be newer all the same.
+        self.note_mark(self.heads.high());
         self.sheets
             .save(&self.store, at, sheets, stale, &self.heads)?;
         self.follow_roots();
@@ -262,8 +264,8 @@ impl Session {
         Ok(())
     }
 
-    /// Adds a project made here and saves it. The head goes first: a project without a document
-    /// is an empty one, a document without a head would be no project's.
+    /// Adds a project made here and saves it. The head goes last: a document without one shows
+    /// nowhere, so a try that broke off is simply done again.
     pub(crate) fn push_project(
         &mut self,
         head: Project,
@@ -271,11 +273,11 @@ impl Session {
         now: Now,
     ) -> Result<(), ServiceError> {
         let id = head.id;
+        self.save_sheets(id, VfxDoc::new(vec![sheet]), now.mark)?;
+
         let mut heads = self.heads.stored().clone();
         heads.insert(id, head);
-        self.save_heads(heads, now.mark)?;
-
-        self.save_sheets(id, VfxDoc::new(vec![sheet]), now.mark)
+        self.save_heads(heads, now.mark)
     }
 
     /// Runs `change` on a copy of the project's head and saves it.

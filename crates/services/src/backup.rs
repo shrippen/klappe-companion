@@ -141,8 +141,8 @@ impl Session {
             schema: klappe_datenblatt::SCHEMA,
             projects: self.heads().stored().values().collect(),
             vfx: self.sheet_docs(),
-            sucher: self.project_files(),
-            material: self.project_files(),
+            sucher: self.project_files()?,
+            material: self.project_files()?,
         };
 
         Ok(serde_json::to_string_pretty(&backup)?)

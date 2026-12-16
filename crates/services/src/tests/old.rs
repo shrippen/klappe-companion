@@ -223,7 +223,13 @@ fn an_old_backup_is_merged_and_replaces() {
             assert_eq!(session.sheet_docs().get(id), Some(doc), "{mode}");
         }
         // It knows no stills: those here are left alone.
-        assert_eq!(session.project_files::<klappe_sucher::Sheet>().len(), 1);
+        assert_eq!(
+            session
+                .project_files::<klappe_sucher::Sheet>()
+                .unwrap()
+                .len(),
+            1
+        );
     }
 }
 
@@ -351,4 +357,24 @@ fn heads_merge_the_same_in_any_order() {
     assert!(results.windows(2).all(|pair| pair[0] == pair[1]));
     assert_eq!(results[0].name.v, "B");
     assert!(results[0].deleted.v.is_some() && results[0].belongs.links().len() == 1);
+}
+
+#[test]
+fn a_restore_that_failed_can_be_done_again() {
+    let dir = TempDir::new().unwrap();
+    put_old(&dir);
+    let mut session = open_bare(dir.path(), NOW);
+    let mut trash = session.trash_view().items.into_iter();
+    let key = trash.find(|i| i.label == "Alt").unwrap().key;
+    let project: Uuid = key.parse().unwrap();
+    let kind = crate::trash_kind("project").unwrap();
+    let tmp = dir.path().join(format!("data/vfx-{project}.yaml.tmp"));
+    std::fs::create_dir(&tmp).unwrap();
+    assert!(session.restore(project, kind, &key).is_err());
+
+    std::fs::remove_dir(tmp).unwrap();
+    session.restore(project, kind, &key).unwrap();
+
+    assert_eq!(session.project_name(), "Alt");
+    assert_eq!(days(&session), ["DT01"]);
 }

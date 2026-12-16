@@ -1,12 +1,12 @@
 //! The stills between the devices of a project (E-30): `unterwegs/sucher/`, against a server kept
 //! in memory.
 
-use klappe_datenblatt::{device_file, device_yaml};
+use klappe_datenblatt::device_file;
 use klappe_remote::Fetched;
 
 use super::klappe::example;
 use super::sucher::{keep, PICTURE};
-use super::sync::{fetch, job, with_account};
+use super::sync::{fetch, job, older_of_both, with_account};
 use super::sync_media::Memory;
 use super::*;
 use crate::sync::SyncUpload;
@@ -165,17 +165,15 @@ fn a_newer_own_file_of_the_sucher_is_named_and_not_written_over() {
 // The project of another phone may be the older one: the stills follow it.
 #[test]
 fn stills_stay_when_the_sync_joins_the_project_into_an_older_one() {
-    let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let dir = TempDir::new().unwrap();
     let mut session = with_account(&dir);
     let id = keep(&mut session, &dir, None);
-    let mut other = open_bare(other_dir.path(), "2026-12-01T08:00:00+01:00");
-    other.add_project("Q").unwrap();
-    let sheet = Fetched {
-        path: device_file(other.device()),
-        bytes: device_yaml(&other.stored()).unwrap().into_bytes(),
-    };
+    let own = session.current().unwrap();
+    let sheet = older_of_both(&mut session, &dir);
 
     let upload = take(&mut session, vec![sheet], vec![]);
+
+    assert_ne!(session.project_root(own), own, "joined into the older");
 
     assert_eq!(shown(&session), [(String::new(), true)]);
     let text = String::from_utf8(upload.stills().unwrap().to_vec()).unwrap();

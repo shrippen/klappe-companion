@@ -275,6 +275,21 @@ pub(super) fn with_account(dir: &TempDir) -> Session {
     session
 }
 
+/// What another device syncs of the project "Q", older than any here, which `session` knows from
+/// its backup: the sync then joins its own linked project into that one.
+pub(super) fn older_of_both(session: &mut Session, dir: &TempDir) -> Fetched {
+    let other_dir = TempDir::new().unwrap();
+    let mut other = open_bare(other_dir.path(), "2026-12-01T08:00:00+01:00");
+    other.add_project("Q").unwrap();
+    super::transfer::hand_over(&other, &other_dir, dir, "q.json");
+    session.import("q.json", "merge").unwrap();
+
+    Fetched {
+        path: device_file(other.device()),
+        bytes: device_yaml(&other.stored()).unwrap().into_bytes(),
+    }
+}
+
 pub(super) fn fetched(session: &Session, job: &SyncJob, files: Vec<Fetched>) -> SyncFetched {
     let connection = session.connect("secret", b"").unwrap();
 
