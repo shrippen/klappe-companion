@@ -133,6 +133,7 @@ ShellPage {
         page.look = look
         page.chain = lut && look.lut_on ? Data.parse(Light.chainOf(lut.id)) : null
         page.lutName = page.chain ? lut.name : ""
+        page.showsPosition = (Data.parse(Sucher.footFields()) ?? []).some(f => f.key === "position" && f.shown)
         page.lenses = Data.parse(Sucher.lenses()) ?? page.lenses
         // A match that is running goes on, unless the one kept was put back meanwhile.
         const kept = Sucher.scale()
@@ -238,18 +239,19 @@ ShellPage {
 
     // What the bridge is told of the still: its focal length as the shutter is pressed.
     property real shotFocal: 0
-    // And where the phone was, `{lat, lon}` or empty; kept only where the line shows it.
+    // And where the phone was, `{lat, lon}` or empty: only where the line shows it is it looked for.
+    property bool showsPosition: false
     property var shotAt: ({})
 
     Binding {
         target: Position
         property: "following"
-        value: page.visible && Qt.application.state === Qt.ApplicationActive
+        value: page.visible && page.showsPosition && Qt.application.state === Qt.ApplicationActive
     }
 
     function shoot() {
         page.shotFocal = Finder.focal
-        page.shotAt = Position.last()
+        page.shotAt = page.showsPosition ? Position.last() : ({})
         page.busy = true
     }
 

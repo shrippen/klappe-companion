@@ -682,6 +682,7 @@ TestCase {
 
     // Audit 15.12.2026: "Position" was offered for the line, but the page never gave one.
     function test_a_still_is_told_where_it_was_taken() {
+        Sucher.fieldsValue = Sucher.fieldsValue.concat([{ key: "position", name: "Position", shown: true }])
         openFinder()
         verify(Position.following, "fresh while the camera shows")
         Finder.ready = true
@@ -692,6 +693,18 @@ TestCase {
 
         win.pageStack.pop()
         tryVerify(() => !Position.following, 2000, "not while other pages show")
+    }
+
+    // Pixel 4, 16.12.2026: followed, and asked for, with the line not showing it.
+    function test_the_position_is_left_alone_unless_shown() {
+        Sucher.fieldsValue = Sucher.fieldsValue.concat([{ key: "position", name: "Position", shown: false }])
+        Position.fix = { lat: 50.97, lon: 10.3 }
+        openFinder()
+        verify(!Position.following, "not followed")
+        Finder.ready = true
+        find("shutter").clicked()
+        tryVerify(() => Sucher.calls.indexOf("keep:still-1.jpg:a-hof") >= 0, 3000)
+        verify(isNaN(Sucher.keptAt[0]), "not told")
     }
 
     function test_the_position_is_asked_for_once_it_is_chosen() {
