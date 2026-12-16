@@ -265,7 +265,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   sich nicht rückgängig machen. Löschen fasst keine Werte an: ein Feld oder Objektiv aus dem
   Papierkorb bringt alle seine Werte in allen Takes zurück; solange es gelöscht ist, lesen sich seine
   Werte als leer. Löschen und Wiederherstellen sind Änderungen mit Marke wie andere; beim
-  Zusammenführen (LF-61) gewinnt die spätere, auf beiden Geräten gleich. Die 14 Tage zählen auf diesem
+  Zusammenführen (LF-61) gewinnt die spätere, auf beiden Geräten gleich; nur das Löschen eines Projekts
+  überträgt es nicht. Die 14 Tage zählen auf diesem
   Gerät ab dem Moment, in dem es das Löschen gesehen hat (bei einem Löschvermerk von einem anderen
   Gerät ab dem Zusammenführen, bei falscher Uhr ab der höchsten Marke). Die Daten im Datenblatt (ID,
   Marken, Werte, Namen, Medieneinträge) werden nie entfernt, damit das Zusammenführen stimmt; hat
