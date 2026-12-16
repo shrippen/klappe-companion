@@ -14260,8 +14260,7 @@
        },
        "filter": [
         {
-         "filter": "Black Pro-Mist",
-         "strength": "1/4"
+         "filter": "Pol"
         }
        ],
        "hdri": false
@@ -14348,8 +14347,7 @@
        },
        "filter": [
         {
-         "filter": "Black Pro-Mist",
-         "strength": "1/2"
+         "filter": "Pol"
         }
        ],
        "hdri": false
