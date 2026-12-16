@@ -3,6 +3,7 @@
 use std::io::Read;
 
 use super::*;
+use crate::ServiceError;
 
 #[test]
 fn export_writes_a_zip_named_after_the_day_and_names_the_gaps() {
@@ -60,6 +61,42 @@ fn an_import_of_another_schema_changes_nothing() {
     }
 
     assert_eq!(session.sheet(), &before);
+}
+
+// Audit 16.12.2026: the backup went by the schema of the VFX sheets, which Klappe counts up; a
+// change of the backup's own form could not be told.
+#[test]
+fn a_backup_names_its_own_version() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, _) = with_take(&dir);
+    let text = session.backup_text().unwrap();
+    let mut doc: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(doc["backup"], 1);
+    assert!(doc.get("schema").is_none(), "each part has its own");
+
+    let before = session.sheet().clone();
+    doc["backup"] = 2.into();
+    std::fs::write(dir.path().join("out/new.json"), doc.to_string()).unwrap();
+    for mode in ["merge", "replace"] {
+        let refused = session.import("new.json", mode).unwrap_err();
+        assert!(
+            matches!(refused, ServiceError::NewerFile { doc: "backup", .. }),
+            "{refused}"
+        );
+    }
+    assert_eq!(session.sheet(), &before);
+}
+
+// Review of #224: the form of the test builds between was refused only by chance, not without projects.
+#[test]
+fn a_backup_between_the_two_forms_is_refused() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    for (file, schema, read) in [("between.json", 9, false), ("old.json", 8, true)] {
+        let text = format!(r#"{{"schema": {schema}, "projects": []}}"#);
+        std::fs::write(dir.path().join("out").join(file), text).unwrap();
+        assert_eq!(session.import(file, "merge").is_ok(), read, "{schema}");
+    }
 }
 
 #[test]
@@ -311,6 +348,43 @@ fn with_broken_twin() -> (TempDir, Session, &'static str, String) {
     hand_over(&from, &from_dir, &to_dir, "in.json");
 
     (to_dir, to, broken, doc)
+}
+
+// Audit 16.12.2026: the stills and LUTs were left out of a backup and only the log said so.
+#[test]
+fn unreadable_stills_and_luts_are_named_until_a_backup_replaces_them() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    super::light_material::load_lut(&mut session);
+    session.sucher_set_format("Mini LF", 36.7, 25.54).unwrap();
+    let project = session.current().unwrap();
+    std::fs::write(
+        dir.path().join("out/b.json"),
+        session.backup_text().unwrap(),
+    )
+    .unwrap();
+    drop(session);
+    let docs = ["sucher", "material"].map(|module| format!("{module}-{project}"));
+    for doc in &docs {
+        let file = dir.path().join(format!("data/{doc}.yaml"));
+        std::fs::write(file, "schema: [unclosed").unwrap();
+    }
+
+    let mut session = open(&dir);
+    let mut named = session.home_view().unreadable;
+    named.sort();
+    assert_eq!(named, [docs[1].as_str(), docs[0].as_str()]);
+
+    // Review of #225: a write that fails leaves the file as it is, and named.
+    let tmp = dir.path().join(format!("data/{}.yaml.tmp", docs[0]));
+    std::fs::create_dir(&tmp).unwrap();
+    assert!(session.import("b.json", "merge").is_err());
+    assert!(session.home_view().unreadable.contains(&docs[0]));
+    std::fs::remove_dir(tmp).unwrap();
+
+    session.import("b.json", "merge").unwrap();
+    assert_eq!(session.home_view().unreadable, Vec::<String>::new());
+    assert_eq!(session.sucher_format().unwrap().name, "Mini LF");
 }
 
 #[test]

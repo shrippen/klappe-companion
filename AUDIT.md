@@ -25,6 +25,8 @@ Geordnet nach Nutzen je Aufwand.
 
 ### 1. Die Sicherungsdatei hat keine eigene Versionsnummer
 
+Behoben: #224
+
 Die Sicherung enthält Projekte, VFX-Daten, Sucherbilder und LUTs (nur ihre Einträge, nicht die Dateien). Als Versionsnummer trägt sie aber die des VFX-Datenblatts, und die wird in Klappe vergeben, also in einem anderen Repo.
 
 **Was es kostet:** Ändert sich der Aufbau der Sicherung, lässt sich das in der Datei nicht kennzeichnen. Kommt etwa ein neuer Teil dazu, liest eine ältere App die Datei ohne Warnung und lässt diesen Teil weg. Umgekehrt ändert jede neue Datenblatt-Fassung die Nummer der Sicherung, auch wenn sich an deren Aufbau nichts geändert hat.
@@ -63,6 +65,8 @@ Bis vor Kurzem standen Name und Löschung eines Projekts im VFX-Datenblatt. Für
 
 ### 3. Projekteinstellungen von Licht und Sucher liegen in Sammeldateien statt beim Projekt
 
+Behoben: #226
+
 Die Einstellungen von Licht und Sucher gehören seit dem 15.12. zum offenen Projekt. Gespeichert werden sie trotzdem in je einer Datei für alle Projekte.
 - Bei Licht steht in derselben Datei auch alles, was nur dem Telefon gehört: Messungen und Bilder.
 - Beim Sucher heißt die Datei für die Einstellungen fast wie die Dateien mit den Bildern: `sucher.yaml` neben `sucher-<Projekt>.yaml`.
@@ -87,6 +91,8 @@ Die Einstellungen von Licht und Sucher gehören seit dem 15.12. zum offenen Proj
 - Absicht: `ARCHITECTURE.md`, „Known deviations“, zweiter Punkt
 
 ### 4. Projektdateien werden auf zwei Arten verwaltet, und nur eine meldet Schäden
+
+Meldung behoben: #225; das Zusammenführen bleibt offen.
 
 Projektname und VFX-Daten laufen über eine ältere Verwaltung, Sucherbilder und LUTs über die neue gemeinsame. Beide lesen, speichern, legen beiseite, führen zusammen und spielen Sicherungen ein. Auch der Abgleich hat zwei Wege.
 

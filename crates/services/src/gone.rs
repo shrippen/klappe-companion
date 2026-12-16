@@ -10,12 +10,13 @@
 
 use std::collections::BTreeSet;
 
-use companion_licht::Material;
+use companion_licht::{Material, Settings};
 use klappe_sucher::Sheet as Stills;
 use uuid::Uuid;
 
 use crate::error::ServiceError;
 use crate::session::Session;
+use crate::sucher::FinderPrefs;
 use crate::sync_media::Held;
 
 impl Session {
@@ -79,10 +80,10 @@ impl Session {
         self.forget_sync(ids)?;
         self.forget_accounts(ids)?;
         self.forget_closes(ids)?;
-        self.forget_finders(ids)?;
 
-        self.forget_light(ids)?;
         for id in ids {
+            self.drop_project_file::<Settings>(*id)?;
+            self.drop_project_file::<FinderPrefs>(*id)?;
             self.store().drop_klappe(&id.to_string())?;
         }
 

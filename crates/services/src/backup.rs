@@ -2,15 +2,19 @@
 //! pictures, voice notes and LUT files are not in it, their entries are.
 //!
 //! ```text
-//! { schema: 9, projects: [ head ],
+//! { backup: 1, projects: [ head ],
 //!   vfx:      { <project id>: the VFX document },
-//!   sucher:   { <project id>: the Sucher's },      a copy of schema 8 and older has none
-//!   material: { <project id>: the monitor's } }    of these two: they stay as they are then
+//!   sucher:   { <project id>: the Sucher's },
+//!   material: { <project id>: the monitor's } }
 //! ```
+//! Each part carries its own schema. A backup of before the heads were apart has no `backup`, but
+//! the schema of its VFX sheets (`schema: 8` and older), and none of the last three parts: what the
+//! device has of these stays then.
 
 use std::collections::BTreeMap;
 
 use companion_licht::Material;
+use klappe_datenblatt::VfxError;
 use klappe_sucher::Sheet as Stills;
 use klappe_unterwegs::Entity;
 use serde::{Deserialize, Serialize};
@@ -21,16 +25,22 @@ use crate::copy::ImportMode;
 use crate::docs::{Doc, Stale};
 use crate::error::ServiceError;
 use crate::head::{take_heads, HeadMap, Project};
-use crate::old::{deletion_marks, free_entries, keep_in_sight, split, HEAD_APART};
+use crate::old::{deletion_marks, free_entries, keep_in_sight, split};
 use crate::session::Session;
 use crate::shared_file::SharedFile;
 use crate::vfx::{SheetMap, VfxDoc};
 
 type Files<T> = BTreeMap<Uuid, T>;
 
+/// The version of this form. Raised when a part is added, moved or dropped; a part that changes
+/// inside raises its own schema.
+const BACKUP_SCHEMA: u32 = 1;
+/// The last schema of the VFX sheets that a backup went by.
+const LAST_SHEETS: u32 = 8;
+
 #[derive(Serialize)]
 struct Written<'a> {
-    schema: u32,
+    backup: u32,
     projects: Vec<&'a Project>,
     vfx: &'a SheetMap,
     sucher: Files<Stills>,
@@ -40,6 +50,7 @@ struct Written<'a> {
 /// As it lies in the file: each part is read by the one who knows it.
 #[derive(Deserialize)]
 struct Raw {
+    backup: Option<u64>,
     schema: Option<u64>,
     projects: Vec<Value>,
     #[serde(default)]
@@ -63,8 +74,7 @@ impl Backup {
     /// Reads all of it or refuses it: half a backup never becomes the data.
     pub(crate) fn read(text: &str) -> Result<Self, ServiceError> {
         let raw: Raw = serde_json::from_str(text)?;
-        klappe_datenblatt::check_schema(raw.schema)?;
-        if raw.schema < Some(HEAD_APART) {
+        if form(raw.backup, raw.schema)? == Form::Sheets {
             return old_backup(raw.projects);
         }
 
@@ -87,6 +97,39 @@ impl Backup {
     }
 }
 
+/// How a backup is built.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Form {
+    /// Heads and the modules' parts.
+    Parts,
+    /// Each project one sheet with its head inside, up to `LAST_SHEETS`.
+    Sheets,
+}
+
+/// The form by its two numbers; one this app does not know is refused.
+fn form(backup: Option<u64>, sheets: Option<u64>) -> Result<Form, ServiceError> {
+    match backup {
+        Some(version) if version > u64::from(BACKUP_SCHEMA) => Err(ServiceError::NewerFile {
+            doc: "backup",
+            schema: u32::try_from(version).unwrap_or(u32::MAX),
+        }),
+        Some(_) => Ok(Form::Parts),
+        None => {
+            klappe_datenblatt::check_schema(sheets)?;
+            // Only test builds before the first release wrote a later one.
+            if let Some(found) = sheets.filter(|s| *s > u64::from(LAST_SHEETS)) {
+                return Err(VfxError::SchemaTooNew {
+                    found,
+                    max: LAST_SHEETS,
+                }
+                .into());
+            }
+
+            Ok(Form::Sheets)
+        }
+    }
+}
+
 /// What is left of a backup without some projects.
 pub(crate) enum Rest {
     /// It held none of them.
@@ -95,12 +138,13 @@ pub(crate) enum Rest {
     Nothing,
 }
 
-/// The backup without the projects, of every schema this app reads; all else stays as it is written
+/// The backup without the projects, of every form this app reads; all else stays as it is written
 /// there, and a part it does not have is not added.
 pub(crate) fn without(backup: &[u8], ids: &[Uuid]) -> Result<Rest, ServiceError> {
     let ids: Vec<String> = ids.iter().map(Uuid::to_string).collect();
     let mut raw: serde_json::Value = serde_json::from_slice(backup)?;
-    klappe_datenblatt::check_schema(raw.get("schema").and_then(|s| s.as_u64()))?;
+    let number = |key| raw.get(key).and_then(serde_json::Value::as_u64);
+    form(number("backup"), number("schema"))?;
     let before = raw.clone();
 
     let projects = raw.get_mut("projects").and_then(|p| p.as_array_mut());
@@ -123,7 +167,7 @@ pub(crate) fn without(backup: &[u8], ids: &[Uuid]) -> Result<Rest, ServiceError>
     })
 }
 
-/// Up to schema 8 each project was one sheet with its head inside.
+/// Reads the projects of `Form::Sheets`.
 fn old_backup(projects: Vec<Value>) -> Result<Backup, ServiceError> {
     let projects: Result<Vec<_>, _> = projects.into_iter().map(split).collect();
     let mut projects = projects?;
@@ -179,7 +223,7 @@ impl Session {
     /// All projects as the text of a backup file.
     pub(crate) fn backup_text(&self) -> Result<String, ServiceError> {
         let backup = Written {
-            schema: klappe_datenblatt::SCHEMA,
+            backup: BACKUP_SCHEMA,
             projects: self.heads().stored().values().collect(),
             vfx: self.sheet_docs(),
             sucher: self.project_files()?,

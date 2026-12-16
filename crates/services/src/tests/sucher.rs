@@ -414,6 +414,24 @@ fn a_new_project_takes_the_settings_of_another_as_a_copy() {
     assert!(nobody.is_err());
 }
 
+// Review of #226: settings put back to the defaults counted as none.
+#[test]
+fn settings_put_back_to_the_defaults_are_the_projects_own() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let older = session.current().unwrap();
+    session.sucher_set_look(r#"{"frame_ratio":1.85}"#).unwrap();
+    session.sucher_set_look(r#"{"frame_ratio":2.39}"#).unwrap();
+    session.add_project("Zweiter Film").unwrap();
+    let younger = session.current().unwrap();
+    session.sucher_set_look(r#"{"frame_ratio":1.33}"#).unwrap();
+
+    session.join_projects(older, younger).unwrap();
+
+    assert_eq!(session.current(), Some(older));
+    assert_eq!(session.sucher_look().frame_ratio, 2.39);
+}
+
 #[test]
 fn a_joined_project_leaves_its_settings_to_one_without() {
     let dir = TempDir::new().unwrap();
