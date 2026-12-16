@@ -6,8 +6,8 @@ import "../shell"
 import "../shell/data.js" as Data
 import "stops.js" as Stops
 
-// One kept measurement: the picture beside the wall's colours (before 15.12.2026 the photo with the
-// colours over it), its numbers, the setup it was made with. A tap opens the picture large.
+// One kept measurement: its picture beside the wall's colours (the colours alone where this device
+// has no picture), its numbers, the setup it was made with. A tap opens the picture large.
 ShellPage {
     id: page
 
@@ -17,7 +17,7 @@ ShellPage {
 
     function blank() {
         return { name: "", time_text: "", stops: Stops.blank(), columns: Stops.COLUMNS, tolerance: 0, even: "", even_tier: "good",
-            low: "", high: "", key: "", key_tier: "good", key_note: "", unsure_note: "", distance: "", distance_tier: "good", checks: [], pair: false }
+            low: "", high: "", key: "", key_tier: "good", key_note: "", unsure_note: "", distance: "", distance_tier: "good", checks: [], picture: null }
     }
 
     folder: "licht/"
@@ -60,12 +60,12 @@ ShellPage {
 
         Image {
             objectName: "keptPair"
-            visible: page.view.pair ?? false
+            visible: page.view.picture !== null
             Layout.fillWidth: true
             Layout.preferredHeight: implicitWidth > 0 ? width * implicitHeight / implicitWidth : 0
             asynchronous: true
             fillMode: Image.PreserveAspectFit
-            source: visible && page.view.picture ? "file://" + page.view.picture : ""
+            source: visible ? "file://" + page.view.picture : ""
             Accessible.role: Accessible.Graphic
             Accessible.name: page.view.name + ", " + page.view.even + " " + Texts.t("ui.light.even")
 
@@ -85,28 +85,14 @@ ShellPage {
             mime: "image/jpeg"
         }
         Rectangle {
-            visible: !page.view.pair
+            visible: page.view.picture === null
             Layout.fillWidth: true
             Layout.preferredHeight: width / Stops.RATIO
             color: KanteStyle.stageColor
 
-            Image {
-                anchors.fill: parent
-                asynchronous: true
-                fillMode: Image.Stretch
-                source: !page.view.pair && page.view.picture ? "file://" + page.view.picture : ""
-            }
-            Text {
-                visible: !page.view.picture && views.currentIndex === 1
-                anchors.centerIn: parent
-                text: Texts.t("ui.light.no_picture")
-                color: KanteStyle.stageTextColor
-                font: KanteStyle.labelFont()
-            }
             WallColor {
                 objectName: "wallColor"
                 anchors.fill: parent
-                visible: views.currentIndex === 0
                 values: page.view.stops
                 columns: page.view.columns
                 tolerance: page.view.tolerance
@@ -117,7 +103,7 @@ ShellPage {
             spacing: KanteStyle.unit(16)
 
             KanteFalseColorScale {
-                visible: !page.view.pair
+                visible: page.view.picture === null
                 Layout.alignment: Qt.AlignTop
                 labels: Stops.SCALE
                 title: Texts.t("ui.light.stops")
@@ -127,15 +113,6 @@ ShellPage {
                 Layout.alignment: Qt.AlignTop
                 spacing: KanteStyle.unit(10)
 
-                KanteSegmented {
-                    id: views
-
-                    visible: !page.view.pair
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: KanteStyle.unit(48)
-                    model: [Texts.t("ui.light.view.color"), Texts.t("ui.light.view.picture")]
-                    onActivated: index => views.currentIndex = index
-                }
                 WallValues {
                     Layout.fillWidth: true
                     view: page.view

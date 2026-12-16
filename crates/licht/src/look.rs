@@ -147,20 +147,6 @@ impl Look {
         }
     }
 
-    /// A look from before the two modes: the wall's own views moved to the greenscreen, the monitor
-    /// takes its defaults in their place.
-    pub(crate) fn mended(mut self) -> Self {
-        let fresh = Self::default();
-        if self.false_template == Template::Wall {
-            self.false_template = fresh.false_template;
-        }
-        if self.wave_mode == WaveMode::Wall {
-            self.wave_mode = fresh.wave_mode;
-        }
-
-        self
-    }
-
     /// Refuses what no view can show: a frame, an opacity, the wall without a greenscreen.
     pub fn check(&self) -> Result<(), LightError> {
         if !RATIO_RANGE.contains(&self.frame_ratio) {
@@ -207,17 +193,6 @@ mod tests {
             ..monitor
         };
         assert_eq!(green.template(), Template::Wall);
-    }
-
-    #[test]
-    fn a_look_from_before_the_modes_keeps_the_rest() {
-        let text = "schema: 1\nlooks:\n  00000000-0000-0000-0000-000000000000:\n    false_template: wall\n    wave_mode: wall\n    mono: green\n";
-        let book: crate::Book = serde_norway::from_str(text).unwrap();
-        let expected = Look {
-            mono: Mono::Green,
-            ..Look::default()
-        };
-        assert_eq!(book.look(None), expected);
     }
 
     #[test]

@@ -39,9 +39,8 @@ struct Closed {
     at: String,
     /// A print of the day's data then (`day_print`).
     print: String,
-    /// Whether the day's ZIP was shared or saved since; none for a close from before this was noted.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    shared: Option<bool>,
+    /// Whether the day's ZIP was shared or saved since.
+    shared: bool,
 }
 
 /// Whether and how the day was closed.
@@ -124,7 +123,7 @@ impl Session {
         let closed = Closed {
             at: self.now().to_string(),
             print: day_print(sheet, day),
-            shared: Some(false),
+            shared: false,
         };
         record.days.insert(day, closed);
         self.store().save(DOC, &record)?;
@@ -139,7 +138,7 @@ impl Session {
 
         let mut record = self.close_record();
         if let Some(closed) = record.days.get_mut(&day) {
-            closed.shared = Some(true);
+            closed.shared = true;
             self.store().save(DOC, &record)?;
         }
 
@@ -177,9 +176,10 @@ impl Session {
             };
         }
 
-        let (state, key) = match closed.shared {
-            Some(false) => (CloseState::Unshared, UNSHARED_KEY),
-            _ => (CloseState::Closed, CLOSED_KEY),
+        let (state, key) = if closed.shared {
+            (CloseState::Closed, CLOSED_KEY)
+        } else {
+            (CloseState::Unshared, UNSHARED_KEY)
         };
 
         DayClose {

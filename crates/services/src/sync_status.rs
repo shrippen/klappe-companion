@@ -53,8 +53,7 @@ struct Last {
     at: String,
     /// The highest mark of the project in the file that went up.
     high: Mark,
-    /// Own media files that were not on the server then; records of before have none.
-    #[serde(default)]
+    /// Own media files that were not on the server then.
     media: usize,
     /// A module's part did not go up then.
     #[serde(default)]
