@@ -400,9 +400,10 @@ fn one_project_on_two() -> (TempDir, TempDir, Session, Session) {
     (dir_a, dir_b, a, b)
 }
 
-// Review of #213: B's deletion hid the project in which A had worked on.
+// Review of #213: B's deletion hid the project in which A had worked on. Deleting clears the own
+// device only; a version that is in sight elsewhere may come back (owner, 16.12.2026).
 #[test]
-fn a_deletion_stays_on_the_device_that_made_it() {
+fn a_deletion_travels_nowhere_and_a_new_version_comes_back() {
     let (dir_a, dir_b, mut a, mut b) = one_project_on_two();
     let project = project_id(&a, "P");
     a.add_day("DT02").unwrap();
@@ -410,12 +411,49 @@ fn a_deletion_stays_on_the_device_that_made_it() {
 
     hand_over(&b, &dir_a, "b.json");
     a.import("b.json", "merge").unwrap();
-    hand_over(&a, &dir_b, "a2.json");
-    b.import("a2.json", "merge").unwrap();
-
     assert_eq!(names(&a), ["P"]);
     assert_eq!(a.home_view().projects[0].days.len(), 2);
-    assert!(names(&b).is_empty());
+
+    hand_over(&a, &dir_b, "a2.json");
+    b.import("a2.json", "merge").unwrap();
+    assert_eq!(names(&b), ["P"]);
+    assert_eq!(b.home_view().projects[0].days.len(), 2);
+}
+
+// Review of #213: a third device took B's deletion for its own.
+#[test]
+fn a_third_device_shows_the_project_in_either_order() {
+    let (_dir_a, _dir_b, mut a, mut b) = one_project_on_two();
+    a.add_day("DT02").unwrap();
+    b.remove_project(project_id(&b, "P")).unwrap();
+
+    let thirds = [[&a, &b], [&b, &a]].map(|order| {
+        let dir = TempDir::new().unwrap();
+        let mut third = open_bare(dir.path(), NOW);
+        for from in order {
+            hand_over(from, &dir, "from.json");
+            third.import("from.json", "merge").unwrap();
+        }
+        assert_eq!(names(&third), ["P"]);
+        assert_eq!(third.home_view().projects[0].days.len(), 2);
+
+        (dir, third)
+    });
+    assert_eq!(thirds[0].1.heads().stored(), thirds[1].1.heads().stored());
+}
+
+#[test]
+fn a_project_in_sight_on_neither_side_stays_in_the_trash() {
+    let (dir_a, _dir_b, mut a, mut b) = one_project_on_two();
+    let project = project_id(&a, "P");
+    a.remove_project(project).unwrap();
+    b.remove_project(project).unwrap();
+
+    hand_over(&b, &dir_a, "b.json");
+    a.import("b.json", "merge").unwrap();
+
+    assert!(names(&a).is_empty());
+    assert_eq!(a.trash_view().items.len(), 1);
 }
 
 #[test]
