@@ -415,8 +415,12 @@ fn a_backup_right_after_does_not_name_the_project() {
     assert!(!held.contains(&medium.to_string()), "{held}");
 }
 
+/// Two projects of `schema8/`; the third is joined into the first.
+const OLD: Uuid = Uuid::from_u128(0x4154f89b_9ba1_46c8_9aff_30e06eb3568d);
+const OLD_APART: Uuid = Uuid::from_u128(0x7795aa9e_bd96_4525_b338_3929bf26701b);
+
 /// A safety copy as the app of schema 8 wrote it: whole projects, no other part.
-fn old_copy(auto: &std::path::Path) -> Vec<Uuid> {
+fn old_copy(auto: &std::path::Path) {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tests/schema8");
     let files = std::fs::read_dir(folder)
         .unwrap()
@@ -428,9 +432,6 @@ fn old_copy(auto: &std::path::Path) -> Vec<Uuid> {
     let copy = json!({ "schema": 8, "projects": projects }).to_string();
     std::fs::create_dir_all(auto).unwrap();
     std::fs::write(auto.join("auto-2026-12-04-080000.json"), copy).unwrap();
-
-    let ids = projects.iter().map(|p| p["id"].as_str().unwrap());
-    ids.map(|id| id.parse().unwrap()).collect()
 }
 
 // Second review of #222: a copy of an older schema was written anew with empty parts, which no
@@ -439,19 +440,16 @@ fn old_copy(auto: &std::path::Path) -> Vec<Uuid> {
 fn a_copy_of_schema_8_can_still_be_joined() {
     let dir = TempDir::new().unwrap();
     let auto = dir.path().join("data/auto");
-    let ids = old_copy(&auto);
+    old_copy(&auto);
     let (mut session, project, _) = filled(&dir);
     session.remove_project(project).unwrap();
     session.forget_copies(&[project]).unwrap();
-    session.forget_copies(&ids[..1]).unwrap();
+    session.forget_copies(&[OLD_APART]).unwrap();
 
     session.merge_copy("auto-2026-12-04-080000.json").unwrap();
 
-    let here = |id: &Uuid| session.heads().of(*id).is_some();
-    assert_eq!(
-        ids.iter().map(here).collect::<Vec<_>>(),
-        [false, true, true]
-    );
+    assert!(session.heads().of(OLD).is_some());
+    assert!(session.heads().of(OLD_APART).is_none());
 }
 
 #[test]
@@ -508,6 +506,9 @@ fn half_written_files_go_too() {
     ] {
         std::fs::write(data.join(file), project.to_string()).unwrap();
     }
+    // That day has its copy: none is written over the half one.
+    std::fs::write(data.join("auto/auto-2026-12-18-070000.json"), "{}").unwrap();
+    std::fs::write(data.join("auto/auto-2026-12-19-070000.json"), "{}").unwrap();
 
     drop(goes_after_due(&dir));
 
