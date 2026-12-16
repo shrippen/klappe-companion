@@ -186,16 +186,17 @@ below means a PR in Klappe, then its revision here.
   head holds the menu, not a back button, and whose list scrolls on its own.
 - Deleted entries stay in the sheet for good (ids, marks, values, names, media entries), so
   merging stays right. LF-63's 14 days (from when this device saw the deletion, recorded in
-  `papierkorb.yaml` by `services/src/trash.rs` on every save) only hide the entry from the
-  trash list and, once per start, remove the files of media that are gone (deleted, or of a
-  deleted take, splat, day or project): the first start that finds one due notes it, a start a
-  day later removes the file, if the medium is still gone with the same mark. Nothing runs
-  while the clock is behind the highest mark. A file is removed only if the server is known to
-  hold it: another device's medium (its file came from the server), or an own one that the
-  media step put or found in the server's listing (`medienserver.yaml`, written by
-  `sync_done`). Without an account, or for a medium never uploaded, the file stays. The sync
-  fetches the files of media that read as living (`media_of`, own ones too, from the device's
-  own folder), never those of a deleted owner, so a restored medium gets its file back.
+  `papierkorb.yaml` by `services/src/trash.rs` on every save) only hide the entry from the trash
+  list and, once per start, remove the files of media that are gone (deleted, or of a deleted
+  take, splat, day or project): the first start that finds one due notes it, a start a day later
+  removes the file, if the medium is still gone with the same mark. Nothing runs while the clock
+  is behind the highest mark. A file is removed only if the server is known to hold it: another
+  device's medium (its file came from the server), or an own one that the media step put or found
+  in the server's listing (`medienserver.yaml`, written by `sync_done`). Without an account, or
+  for a medium never uploaded, the file stays. Licht's own files (pictures, of walls too) go
+  without that: no server ever holds them. A wall without one stays in `licht.yaml`, only hidden.
+  The sync fetches the files of media that read as living (`media_of`, own ones too, from the
+  device's own folder), never those of a deleted owner, so a restored medium gets its file back.
 - A replacing import keeps this device's deleted projects, but inside a project in the backup
   the deletion marks come from the backup.
 - A project keeps the standard template it was made with: fields, units, suggestions or filters

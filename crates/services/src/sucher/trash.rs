@@ -5,7 +5,7 @@ use uuid::Uuid;
 
 use super::picture_name;
 use crate::error::ServiceError;
-use crate::session::Session;
+use crate::session::{shown_ids, Session};
 use crate::trash::{entry_id, TrashKind, Trashed};
 
 /// What can be deleted here.
@@ -59,6 +59,8 @@ impl Session {
 
     pub(crate) fn sucher_restore(&mut self, project: Uuid, key: &str) -> Result<(), ServiceError> {
         let id = entry_id(key)?;
+        // Joined into an older one since: its stills are there.
+        let project = shown_ids(self.stored())(project);
         self.edit_sucher_of(project, |sheet, now| Ok(sheet.restore_still(id, now)?))?;
         self.record_deletions();
 
