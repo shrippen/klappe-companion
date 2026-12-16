@@ -104,6 +104,29 @@ TestCase {
         verify(tiles[0].height < 200, "not a picture a screen")
     }
 
+    // Review of #212: names and notes typed on went into an entry another phone had deleted.
+    function test_a_still_deleted_on_another_phone_closes_its_page() {
+        open("sucher/StillPage", { stillId: "s2" })
+        Sucher.stillsValue = ({ "a-hof": [still("s1", "Bild s1")] })
+
+        Shell.bump()
+
+        tryVerify(() => win.pageStack.currentItem.objectName !== "stillPage", 2000)
+    }
+
+    function test_pictures_still_to_come_are_named_beside_the_zip() {
+        const page = open("sucher/PlacePage", { place: "a-hof", placeName: "Burghof" })
+        const line = findChild(page, "placeToCome")
+        verify(!line.visible)
+        const coming = still("s6", "Bild s6")
+        coming.file = ""
+        Sucher.stillsValue = ({ "a-hof": [still("s1", "Bild s1"), coming] })
+
+        Shell.bump()
+
+        tryVerify(() => line.visible, 2000)
+    }
+
     function test_a_swipe_shows_the_next_and_keeps_what_was_typed() {
         const page = open("sucher/StillPage", { stillId: "s2" })
         const strip = find("pictureStrip")

@@ -265,6 +265,7 @@ impl Session {
         report.refused.extend(material.refused);
         let stills = self.take_files::<Stills>(job.link.project, stills, &job.own);
         report.refused.extend(stills.refused);
+        self.record_deletions();
 
         // A folder never read as a Klappe project (mistyped) gets no `unterwegs/` of ours.
         let dir = self.store().klappe_dir(&job.link.project.to_string())?;
