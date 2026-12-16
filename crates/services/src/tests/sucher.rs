@@ -648,7 +648,8 @@ fn a_document_of_a_later_app_is_left_alone() {
         .replace("schema: 1", "schema: 2\nweather: rain");
     std::fs::write(&path, &later).unwrap();
 
-    assert!(session.sucher_set_name(id, "Tor").is_err());
+    let refused = session.sucher_set_name(id, "Tor").unwrap_err();
 
+    assert_eq!(refused.key(), "ui.error.save");
     assert_eq!(std::fs::read_to_string(&path).unwrap(), later);
 }
