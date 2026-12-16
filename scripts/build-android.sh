@@ -59,6 +59,8 @@ cmake --build "$BUILD_DIR" --target apk
 
 APK=$(find "$BUILD_DIR/android-build/build/outputs/apk" -name "*.apk" | head -1)
 [ -n "$APK" ] || { echo "no APK in $BUILD_DIR" >&2; exit 1; }
+# The package must not carry the internal demo (it cannot be built for Android; this checks it).
+"$REPO_DIR/scripts/check-no-demo.sh" "$APK"
 mkdir -p "$REPO_DIR/dist/android"
 OUT="$REPO_DIR/dist/android/$NAME-$MODE.apk"
 cp "$APK" "$OUT"

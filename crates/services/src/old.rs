@@ -9,6 +9,8 @@
 //! what it finds; the head goes last, so a project is never shown without its data. A document
 //! that cannot be read or moved (a full phone) stays where it is and is named.
 
+use std::collections::BTreeSet;
+
 use companion_store::Store;
 use klappe_datenblatt::{check_schema, read_as_one, Sheet, VfxError};
 use klappe_unterwegs::{roots, Belongs, Deleted, Entity, Mark, Reg, Stamp};
@@ -76,27 +78,27 @@ pub(crate) fn keep_in_sight(projects: &mut [(Project, Sheet)]) -> Vec<bool> {
     kept
 }
 
-/// Takes back the deletion of the days that went with their project: until schema 8 deleting a
-/// project marked them too, all with its own mark. Now the head alone says it; those marks would
-/// empty the project of a device that still has it.
-pub(crate) fn free_days(projects: &mut [(Project, Sheet)]) {
-    let heads: Vec<Project> = projects.iter().map(|(head, _)| head.clone()).collect();
-    let roots = roots(&heads);
-    for (head, sheet) in projects {
-        let root = roots.get(&head.id).copied().unwrap_or(head.id);
-        let Some(mark) = heads
-            .iter()
-            .find(|h| h.id == root)
-            .and_then(|h| h.deleted.v)
-        else {
-            continue;
-        };
-        let with_it = sheet.days.iter_mut().filter(|d| d.deleted.v == Some(mark));
-        for day in with_it {
-            // At the deletion's own mark "not deleted" wins a join.
-            day.deleted.v = None;
+/// Takes back the deletion of what went with its project: until schema 8 deleting a project marked
+/// its days, takes and splats too, all with the project's own mark. Now the head alone says it;
+/// those marks would empty the project of a device that still has it. `marks` are those of the
+/// projects' deletions (`deletion_marks`).
+pub(crate) fn free_entries(projects: &mut [(Project, Sheet)], marks: &BTreeSet<Mark>) {
+    for (_, sheet) in projects {
+        let days = sheet.days.iter_mut().map(|d| &mut d.deleted);
+        let takes = sheet.takes.iter_mut().map(|t| &mut t.deleted);
+        let splats = sheet.splats.iter_mut().map(|s| &mut s.deleted);
+        for deleted in days.chain(takes).chain(splats) {
+            if deleted.v.is_some_and(|mark| marks.contains(&mark)) {
+                // At the deletion's own mark "not deleted" wins a join.
+                deleted.v = None;
+            }
         }
     }
+}
+
+/// The marks of the last deletion or restore of each project; a mark is one edit's alone.
+pub(crate) fn deletion_marks<'a>(heads: impl IntoIterator<Item = &'a Project>) -> BTreeSet<Mark> {
+    heads.into_iter().map(|head| head.deleted.at).collect()
 }
 
 /// The names of the old documents that stay where they are.
@@ -132,7 +134,11 @@ pub(crate) fn migrate(store: &Store, at: Stamp) -> Result<Left, ServiceError> {
     // Those kept in sight go first: if this breaks off, the next start still finds the days that
     // keep them there.
     let kept = keep_in_sight(&mut projects);
-    free_days(&mut projects);
+    // One that broke off has moved some already: their heads still hold the mark.
+    let moved = Docs::<Project>::load(store)?;
+    let heads = projects.iter().map(|(head, _)| head);
+    let marks = deletion_marks(heads.chain(moved.all().values()));
+    free_entries(&mut projects, &marks);
     let mut moves: Vec<_> = kept
         .into_iter()
         .zip(names.into_iter().zip(projects))
