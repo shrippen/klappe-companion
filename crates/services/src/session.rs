@@ -46,8 +46,8 @@ pub struct Session {
     store: Store,
     heads: Heads,
     sheets: Sheets,
-    /// Names of documents of an older schema that could not be read; kept on disk.
-    old_unreadable: Vec<String>,
+    /// Documents of an older schema that could not be read or moved; kept on disk.
+    old: old::Left,
     /// The project the calls work on; `None` on a device without a project.
     current: Option<Uuid>,
     device: DeviceId,
@@ -77,7 +77,7 @@ impl Session {
         device_lang: Language,
     ) -> Result<Self, ServiceError> {
         let store = Store::open(data, outbox)?;
-        let old_unreadable = old::migrate(&store, clock.now())?;
+        let old = old::migrate(&store, clock.now())?;
         let heads = Heads::load(&store)?;
         let sheets = Sheets::load(&store, clock.now(), &heads)?;
 
@@ -93,7 +93,7 @@ impl Session {
             store,
             heads,
             sheets,
-            old_unreadable,
+            old,
             current: None,
             device,
             high,
@@ -206,10 +206,15 @@ impl Session {
         let all = [
             self.heads.unreadable(),
             self.sheets.unreadable(),
-            &self.old_unreadable,
+            &self.old.unreadable,
         ];
 
         all.concat()
+    }
+
+    /// Names of the documents of an older schema that are sound but not moved yet.
+    pub(crate) fn unmoved(&self) -> &[String] {
+        &self.old.unmoved
     }
 
     pub(crate) fn store(&self) -> &Store {

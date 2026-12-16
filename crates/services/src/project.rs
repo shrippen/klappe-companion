@@ -50,6 +50,8 @@ pub struct HomeView {
     pub projects: Vec<ProjectItem>,
     /// Documents that could not be read and were left untouched, shown as a notice.
     pub unreadable: Vec<String>,
+    /// Documents of an older version a full phone could not move yet, shown as a notice.
+    pub unmoved: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -152,6 +154,7 @@ impl Session {
             resume,
             projects,
             unreadable: self.unreadable(),
+            unmoved: self.unmoved().to_vec(),
         }
     }
 

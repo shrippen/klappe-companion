@@ -76,9 +76,17 @@ pub(crate) fn keep_in_sight(projects: &mut [(Project, Sheet)]) -> Vec<bool> {
     kept
 }
 
-/// Moves the old documents over; the names of those that cannot be read or moved.
-pub(crate) fn migrate(store: &Store, at: Stamp) -> Result<Vec<String>, ServiceError> {
-    let mut left = Vec::new();
+/// The names of the old documents that stay where they are.
+#[derive(Debug, Default)]
+pub(crate) struct Left {
+    pub(crate) unreadable: Vec<String>,
+    /// Sound, but not moved yet (a full phone).
+    pub(crate) unmoved: Vec<String>,
+}
+
+/// Moves the old documents over.
+pub(crate) fn migrate(store: &Store, at: Stamp) -> Result<Left, ServiceError> {
+    let mut left = Left::default();
     let mut names = Vec::new();
     let mut projects = Vec::new();
     for name in store.names(PREFIX)? {
@@ -93,7 +101,7 @@ pub(crate) fn migrate(store: &Store, at: Stamp) -> Result<Vec<String>, ServiceEr
             }
             Err(e) => {
                 eprintln!("{name} unreadable, skipped and kept: {e}");
-                left.push(name);
+                left.unreadable.push(name);
             }
         }
     }
@@ -110,8 +118,8 @@ pub(crate) fn migrate(store: &Store, at: Stamp) -> Result<Vec<String>, ServiceEr
     while let Some((name, (head, sheet))) = moves.next() {
         if let Err(e) = move_over(store, at, &name, head, sheet) {
             eprintln!("{name} not moved, the next start tries again: {e}");
-            left.push(name);
-            left.extend(moves.map(|(name, _)| name));
+            left.unmoved.push(name);
+            left.unmoved.extend(moves.map(|(name, _)| name));
             break;
         }
     }

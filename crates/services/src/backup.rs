@@ -20,7 +20,7 @@ use uuid::Uuid;
 use crate::copy::ImportMode;
 use crate::docs::{Doc, Stale};
 use crate::error::ServiceError;
-use crate::head::{merge_heads, HeadMap, Project};
+use crate::head::{take_heads, HeadMap, Project};
 use crate::old::{keep_in_sight, split, HEAD_APART};
 use crate::session::Session;
 use crate::shared_file::SharedFile;
@@ -163,7 +163,7 @@ impl Session {
             ImportMode::Merge => {
                 self.add_files(backup.sucher.unwrap_or_default())?;
                 self.add_files(backup.material.unwrap_or_default())?;
-                let heads = merge_heads(self.heads().stored(), backup.heads);
+                let heads = take_heads(self.heads().stored(), backup.heads);
                 let vfx = merged(self.sheet_docs(), backup.vfx);
 
                 self.replace_projects(heads, vfx, Stale::Keep)

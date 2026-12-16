@@ -443,7 +443,8 @@ fn a_full_phone_starts_and_names_what_is_not_moved_yet() {
     std::fs::create_dir(&tmp).unwrap();
 
     let home = open_bare(dir.path(), NOW).home_view();
-    assert!(home.unreadable.contains(&format!("project-{OLDER}")));
+    assert!(home.unmoved.contains(&format!("project-{OLDER}")));
+    assert!(home.unreadable.is_empty(), "{:?}", home.unreadable);
 
     std::fs::remove_dir(tmp).unwrap();
     let done = TempDir::new().unwrap();

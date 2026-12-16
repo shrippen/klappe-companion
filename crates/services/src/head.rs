@@ -153,6 +153,36 @@ pub(crate) fn merge_heads(own: &HeadMap, other: HeadMap) -> HeadMap {
     out
 }
 
+/// The device's heads with those of a backup. A deletion is the device's own that made it (LF-61):
+/// no project known here is deleted or brought back by the backup, and one that was in sight
+/// stays so, also when the backup joins it into a deleted one.
+pub(crate) fn take_heads(own: &HeadMap, backup: HeadMap) -> HeadMap {
+    let mut out = merge_heads(own, backup);
+    for (id, head) in own {
+        if let Some(merged) = out.get_mut(id) {
+            merged.deleted = head.deleted.clone();
+        }
+    }
+
+    let (before, after) = (roots_of(own), roots_of(&out));
+    for (id, root) in &before {
+        let in_sight = own.get(root).is_some_and(|head| !head.is_deleted());
+        let Some(head) = after.get(id).and_then(|root| out.get_mut(root)) else {
+            continue;
+        };
+        if in_sight {
+            head.deleted.v = None;
+        }
+    }
+
+    out
+}
+
+/// The id each project is shown under.
+fn roots_of(heads: &HeadMap) -> BTreeMap<Uuid, Uuid> {
+    roots(&heads.values().cloned().collect::<Vec<_>>())
+}
+
 /// The heads of the device, as stored and as shown.
 #[derive(Debug)]
 pub(crate) struct Heads {

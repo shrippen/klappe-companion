@@ -671,4 +671,16 @@ TestCase {
         verify(!findChild(win, "thumbBar").visible)
         compare(findChild(home, "moduleTile").hint, "ui.home.no_day", "the tile opens the project's days")
     }
+
+    // Review of #213: a full phone was told its sound documents were unreadable.
+    function test_documents_not_moved_yet_are_not_called_unreadable() {
+        Shell.homeUnmoved = ["project-1"]
+        start(null)
+
+        const notice = findChild(home, "homeNotice")
+        verify(notice)
+        compare(notice.modelData.text, "ui.home.unmoved")
+        verify(notice.visible && notice.height > 0)
+        Shell.homeUnmoved = []
+    }
 }
