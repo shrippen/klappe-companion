@@ -91,6 +91,15 @@ TestCase {
         compare(names(), ["Stoff ohne Falten", "Boden hell"])
     }
 
+    // Review of #203: a name typed and not added was gone with the page, without a word.
+    function test_a_new_name_is_added_when_the_page_is_left() {
+        opened()
+        type(find("checkNew"), "Marker")
+        win.pageStack.pop()
+        tryVerify(() => Light.ownChecks?.some(c => c.name === "Marker") ?? false, 2000)
+        compare(Light.ownChecks.length, 3)
+    }
+
     function test_a_name_is_kept_while_typed() {
         opened()
         type(fields("checkName")[1], "Boden")

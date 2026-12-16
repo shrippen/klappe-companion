@@ -199,6 +199,20 @@ fn a_project_changes_its_checks() {
     assert_eq!(book.checks(project), standard_checks());
 }
 
+// Review of #203: the setup is the same for every project, the list is not.
+#[test]
+fn a_check_taken_off_stays_ticked_elsewhere() {
+    let mut book = Book::default();
+    let (a, b) = (Some(Uuid::from_u128(1)), Some(Uuid::from_u128(2)));
+    let first = book.checks(a)[0].id.clone();
+    book.toggle(a, &first).unwrap();
+
+    book.remove_check(b, &first).unwrap();
+
+    assert_eq!(book.checks_done(a), 1);
+    assert_eq!(book.checks_done(b), 0);
+}
+
 #[test]
 fn a_joined_project_brings_its_checks() {
     let mut book = Book::default();
