@@ -97,24 +97,37 @@ fn write_day(
     let mut previous: Option<(Uuid, &Take)> = None;
     for take in &day.takes {
         let values = fit_values(session, &take.values, lenses)?;
-        let made = match previous {
-            None => session.open_first(id, picture, &take.setup, &values)?,
-            Some((before, last)) if last.setup == take.setup => {
-                let next = session.next_take(before)?;
-                set_values(session, next, &values)?;
-                next
-            }
-            Some((before, _)) => session.open_setup(before, picture, &take.setup, &values)?,
-        };
+        let made = make_take(session, (id, picture), previous, take, &values)?;
         session.set_time(made, &format!("{date} {}", take.time))?;
         if let Some(name) = &take.splat {
-            let splat = splats.get(name).copied();
-            session.set_take_splat(made, Some(splat.ok_or_else(|| missing("splat", name))?))?;
+            let splat = splats.get(name).ok_or_else(|| missing("splat", name))?;
+            session.set_take_splat(made, Some(*splat))?;
         }
         previous = Some((made, take));
     }
 
     Ok(())
+}
+
+/// The take as the person would open it: the day's first, the next of a setup, or a new setup.
+fn make_take(
+    session: &mut Session,
+    (day, picture): (Uuid, &str),
+    previous: Option<(Uuid, &Take)>,
+    take: &Take,
+    values: &Value,
+) -> Result<Uuid, DemoError> {
+    let Some((before, last)) = previous else {
+        return Ok(session.open_first(day, picture, &take.setup, values)?);
+    };
+    if last.setup != take.setup {
+        return Ok(session.open_setup(before, picture, &take.setup, values)?);
+    }
+
+    let next = session.next_take(before)?;
+    set_values(session, next, values)?;
+
+    Ok(next)
 }
 
 fn write_splat(
