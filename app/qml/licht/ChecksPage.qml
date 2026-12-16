@@ -26,6 +26,12 @@ ShellPage {
             page.add()
         }
     }
+    // Beside another page (a wide window) it may never have been the current one.
+    onVisibleChanged: {
+        if (!page.visible) {
+            page.add()
+        }
+    }
 
     function read() {
         page.view = Data.parse(Light.checks()) ?? page.view

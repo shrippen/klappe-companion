@@ -682,6 +682,7 @@ TestCase {
 
     // Audit 15.12.2026: "Position" was offered for the line, but the page never gave one.
     function test_a_still_is_told_where_it_was_taken() {
+        Sucher.fieldsValue = Sucher.fieldsValue.concat([{ key: "position", name: "Position", shown: true }])
         openFinder()
         verify(Position.following, "fresh while the camera shows")
         Finder.ready = true
@@ -692,6 +693,18 @@ TestCase {
 
         win.pageStack.pop()
         tryVerify(() => !Position.following, 2000, "not while other pages show")
+    }
+
+    // Pixel 4, 16.12.2026: followed, and asked for, with the line not showing it.
+    function test_the_position_is_left_alone_unless_shown() {
+        Sucher.fieldsValue = Sucher.fieldsValue.concat([{ key: "position", name: "Position", shown: false }])
+        Position.fix = { lat: 50.97, lon: 10.3 }
+        openFinder()
+        verify(!Position.following, "not followed")
+        Finder.ready = true
+        find("shutter").clicked()
+        tryVerify(() => Sucher.calls.indexOf("keep:still-1.jpg:a-hof") >= 0, 3000)
+        verify(isNaN(Sucher.keptAt[0]), "not told")
     }
 
     function test_the_position_is_asked_for_once_it_is_chosen() {
@@ -708,6 +721,22 @@ TestCase {
         part("foot_position").clicked()
         compare(Position.asked, 1)
         tryVerify(() => part("positionRefused").visible, 1000, "a refusal is said")
+        part("foot_position").clicked()
+        tryVerify(() => !part("positionRefused").visible, 1000, "of no interest once it is not shown")
+    }
+
+    // Review of #208: allowed once only, or a new phone with the old choice: every still lacked it.
+    function test_a_position_shown_is_asked_for_as_the_camera_opens() {
+        Sucher.fieldsValue = Sucher.fieldsValue.concat([{ key: "position", name: "Position", shown: true }])
+        Position.granted = false
+        openFinder()
+        compare(Position.asked, 0, "the camera's own question first")
+        Finder.ready = true
+        compare(Position.asked, 1)
+        compare(win.pageStack.currentItem.answer, "! ui.sucher.position_off", "and a refusal is said")
+        Finder.ready = false
+        Finder.ready = true
+        compare(Position.asked, 1, "once per opening")
     }
 
     // A still the phone could not write is said, not lost silently (review #181).

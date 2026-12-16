@@ -45,7 +45,7 @@ fn the_files_of_this_phone_stay_out_of_every_backup() {
             let wanted = if moves { 0 } else { blocks };
             assert_eq!(count(&format!("{doc}.yaml")), wanted, "{file}: {doc}");
         }
-        for folder in ["klappe/", "medien/"] {
+        for folder in ["klappe/", "medien/", "beiseite/"] {
             assert_eq!(count(folder), blocks, "{file}: {folder}");
         }
     }
@@ -79,8 +79,37 @@ fn an_unreadable_small_file_is_copied_before_it_is_written_anew() {
 
         let copy = dir
             .path()
-            .join(format!("data/auto/einstellungen-{}.yaml", n + 1));
+            .join(format!("data/beiseite/einstellungen-{}.yaml", n + 1));
         assert_eq!(std::fs::read_to_string(copy).unwrap(), *broken);
         assert_eq!(open(&dir).prefs().theme, Theme::Light);
+    }
+}
+
+// Review of #207: account, link and id could not be read and so never be given anew: no sync, no
+// start, but by deleting all the app's data.
+#[test]
+fn what_cannot_be_read_can_be_given_anew() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    session.set_account("https://old.example/", "anna").unwrap();
+    session.link_klappe("Alt").unwrap();
+    drop(session);
+    let docs = ["konten", "klappe", "geraet-id"];
+    for doc in docs {
+        std::fs::write(dir.path().join(format!("data/{doc}.yaml")), "a: [b\n").unwrap();
+    }
+
+    let mut session = open(&dir);
+    assert_eq!(session.account_view().unwrap().url, "");
+    assert_eq!(session.klappe_link().unwrap(), None);
+    session.set_account("https://new.example/", "anna").unwrap();
+    session.link_klappe("Neu").unwrap();
+
+    let session = open(&dir);
+    assert_eq!(session.account().unwrap().url, "https://new.example/");
+    assert_eq!(session.klappe_link().unwrap().unwrap().folder, "Neu");
+    for doc in docs {
+        let copy = dir.path().join(format!("data/beiseite/{doc}-1.yaml"));
+        assert_eq!(std::fs::read_to_string(copy).unwrap(), "a: [b\n", "{doc}");
     }
 }
