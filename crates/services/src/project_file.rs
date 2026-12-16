@@ -45,12 +45,16 @@ impl Session {
         T::from_doc(doc)
     }
 
-    /// The marks of later edits lie above those of every project's document, also after a restart.
-    pub(crate) fn note_file_marks<T: ProjectFile>(&mut self) {
+    /// Once at the start, over the documents of all projects: the marks of later edits lie above
+    /// theirs, and one that cannot be read is named on the start page.
+    pub(crate) fn look_through<T: ProjectFile>(&mut self) {
         for id in self.ids_to_tidy::<T>() {
             match self.project_file::<T>(id) {
                 Ok(file) => self.note_mark(file.high()),
-                Err(e) => eprintln!("{} not read: {e}", doc::<T>(id)),
+                Err(e) => {
+                    eprintln!("{} not read: {e}", doc::<T>(id));
+                    self.note_damaged(doc::<T>(id));
+                }
             }
         }
     }
@@ -60,7 +64,9 @@ impl Session {
         project: Uuid,
         file: &T,
     ) -> Result<(), ServiceError> {
-        self.store().save(&doc::<T>(project), file)?;
+        let name = doc::<T>(project);
+        self.store().save(&name, file)?;
+        self.note_sound(&name);
         self.note_mark(file.high());
 
         Ok(())

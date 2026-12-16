@@ -90,6 +90,8 @@ Die Einstellungen von Licht und Sucher gehören seit dem 15.12. zum offenen Proj
 
 ### 4. Projektdateien werden auf zwei Arten verwaltet, und nur eine meldet Schäden
 
+Meldung behoben: #225; das Zusammenführen bleibt offen.
+
 Projektname und VFX-Daten laufen über eine ältere Verwaltung, Sucherbilder und LUTs über die neue gemeinsame. Beide lesen, speichern, legen beiseite, führen zusammen und spielen Sicherungen ein. Auch der Abgleich hat zwei Wege.
 
 Bei einer unlesbaren Datei verhalten sie sich verschieden:

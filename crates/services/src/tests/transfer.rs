@@ -350,6 +350,43 @@ fn with_broken_twin() -> (TempDir, Session, &'static str, String) {
     (to_dir, to, broken, doc)
 }
 
+// Audit 16.12.2026: the stills and LUTs were left out of a backup and only the log said so.
+#[test]
+fn unreadable_stills_and_luts_are_named_until_a_backup_replaces_them() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    super::light_material::load_lut(&mut session);
+    session.sucher_set_format("Mini LF", 36.7, 25.54).unwrap();
+    let project = session.current().unwrap();
+    std::fs::write(
+        dir.path().join("out/b.json"),
+        session.backup_text().unwrap(),
+    )
+    .unwrap();
+    drop(session);
+    let docs = ["sucher", "material"].map(|module| format!("{module}-{project}"));
+    for doc in &docs {
+        let file = dir.path().join(format!("data/{doc}.yaml"));
+        std::fs::write(file, "schema: [unclosed").unwrap();
+    }
+
+    let mut session = open(&dir);
+    let mut named = session.home_view().unreadable;
+    named.sort();
+    assert_eq!(named, [docs[1].as_str(), docs[0].as_str()]);
+
+    // Review of #225: a write that fails leaves the file as it is, and named.
+    let tmp = dir.path().join(format!("data/{}.yaml.tmp", docs[0]));
+    std::fs::create_dir(&tmp).unwrap();
+    assert!(session.import("b.json", "merge").is_err());
+    assert!(session.home_view().unreadable.contains(&docs[0]));
+    std::fs::remove_dir(tmp).unwrap();
+
+    session.import("b.json", "merge").unwrap();
+    assert_eq!(session.home_view().unreadable, Vec::<String>::new());
+    assert_eq!(session.sucher_format().unwrap().name, "Mini LF");
+}
+
 #[test]
 fn an_import_keeps_the_unreadable_document_it_overwrites() {
     for mode in ["merge", "replace"] {

@@ -267,7 +267,7 @@ fn a_removal_that_broke_off_goes_on_at_the_next_start() {
 
 #[test]
 fn nothing_goes_while_a_project_cannot_be_read() {
-    for what in ["vfx-", "kopf-", "project-"] {
+    for what in ["vfx-", "kopf-", "project-", "sucher-", "material-"] {
         let dir = TempDir::new().unwrap();
         let (mut session, project, medium) = filled(&dir);
         let other = session.add_project("Q").unwrap().id();
@@ -395,6 +395,28 @@ fn no_medium_goes_while_a_project_cannot_be_read() {
 
     let photo = dir.path().join(format!("data/medien/{medium}.jpg"));
     assert!(photo.exists());
+}
+
+// Review of #225: the photo deleted alone, its project still there.
+#[test]
+fn no_medium_goes_while_stills_or_luts_cannot_be_read() {
+    for (what, stays) in [("none-", false), ("sucher-", true), ("material-", true)] {
+        let dir = TempDir::new().unwrap();
+        let (mut session, project, medium) = filled(&dir);
+        let other = session.add_project("Q").unwrap().id();
+        session.open_project(project).unwrap();
+        session.remove_media(medium).unwrap();
+        drop(session);
+        let held = format!("schema: 1\nfiles:\n- {medium}.jpg\n");
+        std::fs::write(dir.path().join("data/medienserver.yaml"), held).unwrap();
+        let file = dir.path().join(format!("data/{what}{other}.yaml"));
+        std::fs::write(file, "schema: 99\n").unwrap();
+
+        drop(wait(&dir));
+
+        let photo = dir.path().join(format!("data/medien/{medium}.jpg"));
+        assert_eq!(photo.exists(), stays, "{what}");
+    }
 }
 
 #[test]
