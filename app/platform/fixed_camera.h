@@ -60,6 +60,8 @@ public:
     Q_INVOKABLE void close();
     // Finds the exposure again, for another picture or other light; opens a camera that was lost.
     Q_INVOKABLE void relock();
+    // So many stops more or less light than it found by itself.
+    Q_INVOKABLE void setExposure(double stops);
     // Writes the last picture as a JPEG into the outbox; its name, empty without a picture.
     Q_INVOKABLE QString takePicture();
     // Which traces to draw for each picture (served as image://traces/wave/<n>, scope/<n>):

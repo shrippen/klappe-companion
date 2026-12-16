@@ -10,12 +10,10 @@
 #include <QCoreApplication>
 #include <QJniObject>
 #include <algorithm>
-#include <array>
 #include <camera/NdkCameraCaptureSession.h>
 #include <camera/NdkCameraDevice.h>
 #include <camera/NdkCameraManager.h>
 #include <camera/NdkCameraMetadata.h>
-#include <cmath>
 #include <media/NdkImageReader.h>
 #include <mutex>
 
@@ -24,9 +22,6 @@ namespace {
 // When the camera offers no 4:3 size of its own.
 constexpr QSize kFallbackSize{640, 480};
 constexpr int kRows = 24;
-
-// Whole half-waves of mains light (50 Hz), so lamps do not flicker through the picture.
-constexpr std::array kTimesMs = {40.0, 20.0, 10.0};
 
 } // namespace
 
@@ -101,23 +96,14 @@ public:
 
     bool fix(double light)
     {
-        double ms = light / m_isoMin;
-        for (const double time : kTimesMs) {
-            if (light / time >= m_isoMin) {
-                ms = time;
-                break;
-            }
-        }
-        const int64_t ns = std::clamp(int64_t(ms * 1e6), m_timeMin, m_timeMax);
-        const int32_t iso = std::clamp(int32_t(std::lround(light / (ns / 1e6))), m_isoMin, m_isoMax);
-
+        const SensorLight::Split split = m_sensor.split(light);
         const uint8_t off = ACAMERA_CONTROL_AE_MODE_OFF;
         const uint8_t locked = ACAMERA_CONTROL_AWB_LOCK_ON;
         ACaptureRequest_setEntry_u8(m_request, ACAMERA_CONTROL_AE_MODE, 1, &off);
         ACaptureRequest_setEntry_u8(m_request, ACAMERA_CONTROL_AWB_LOCK, 1, &locked);
-        ACaptureRequest_setEntry_i64(m_request, ACAMERA_SENSOR_EXPOSURE_TIME, 1, &ns);
-        ACaptureRequest_setEntry_i32(m_request, ACAMERA_SENSOR_SENSITIVITY, 1, &iso);
-        m_fixed = ns / 1e6 * iso;
+        ACaptureRequest_setEntry_i64(m_request, ACAMERA_SENSOR_EXPOSURE_TIME, 1, &split.ns);
+        ACaptureRequest_setEntry_i32(m_request, ACAMERA_SENSOR_SENSITIVITY, 1, &split.iso);
+        m_fixed = split.light();
         return repeat();
     }
 
@@ -156,20 +142,12 @@ private:
             }
             return std::find(e.data.u8, e.data.u8 + e.count, value) != e.data.u8 + e.count;
         };
-        ACameraMetadata_const_entry time;
-        ACameraMetadata_const_entry iso;
         const bool fit = has(ACAMERA_LENS_FACING, ACAMERA_LENS_FACING_BACK)
-            && has(ACAMERA_REQUEST_AVAILABLE_CAPABILITIES, ACAMERA_REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR)
             && has(ACAMERA_TONEMAP_AVAILABLE_TONE_MAP_MODES, ACAMERA_TONEMAP_MODE_CONTRAST_CURVE)
-            && ACameraMetadata_getConstEntry(facts, ACAMERA_SENSOR_INFO_EXPOSURE_TIME_RANGE, &time) == ACAMERA_OK
-            && ACameraMetadata_getConstEntry(facts, ACAMERA_SENSOR_INFO_SENSITIVITY_RANGE, &iso) == ACAMERA_OK;
+            && AndroidCamera::sensorLight(facts, &m_sensor);
         if (!fit) {
             return false;
         }
-        m_timeMin = time.data.i64[0];
-        m_timeMax = time.data.i64[1];
-        m_isoMin = iso.data.i32[0];
-        m_isoMax = iso.data.i32[1];
         const QSize size = CameraPicture::sizeFor(AndroidCamera::sizes(facts), m_rows);
         m_size = size.isValid() ? size : kFallbackSize;
         return true;
@@ -285,10 +263,7 @@ private:
     AImageReader_ImageListener m_imageEvents{};
     int m_rows = 0;
     QSize m_size;
-    int64_t m_timeMin = 0;
-    int64_t m_timeMax = 0;
-    int32_t m_isoMin = 0;
-    int32_t m_isoMax = 0;
+    SensorLight m_sensor;
     double m_fixed = 0;
 };
 

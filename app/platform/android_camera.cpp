@@ -1,6 +1,7 @@
 #include "android_camera.h"
 
 #include <QVideoFrameFormat>
+#include <algorithm>
 #include <cstring>
 
 namespace AndroidCamera {
@@ -31,6 +32,21 @@ void gather(const uint8_t *from, int fromRow, int step, uchar *to, int toRow, in
 bool entry(const ACameraMetadata *facts, uint32_t tag, ACameraMetadata_const_entry *e)
 {
     return ACameraMetadata_getConstEntry(facts, tag, e) == ACAMERA_OK && e->count > 0;
+}
+
+bool sensorLight(const ACameraMetadata *facts, SensorLight *sensor)
+{
+    ACameraMetadata_const_entry can{};
+    ACameraMetadata_const_entry time{};
+    ACameraMetadata_const_entry iso{};
+    if (!entry(facts, ACAMERA_REQUEST_AVAILABLE_CAPABILITIES, &can)
+        || std::find(can.data.u8, can.data.u8 + can.count, ACAMERA_REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR) == can.data.u8 + can.count
+        || !entry(facts, ACAMERA_SENSOR_INFO_EXPOSURE_TIME_RANGE, &time)
+        || !entry(facts, ACAMERA_SENSOR_INFO_SENSITIVITY_RANGE, &iso)) {
+        return false;
+    }
+    *sensor = {time.data.i64[0], time.data.i64[1], iso.data.i32[0], iso.data.i32[1]};
+    return true;
 }
 
 std::vector<QSize> sizes(const ACameraMetadata *facts)

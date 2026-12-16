@@ -382,6 +382,18 @@ TestCase {
         compare(Sucher.scale(), 1)
     }
 
+    // Review of #201: the wheel went on setting the exposure, and the film camera's focal length
+    // could not be set.
+    function test_the_match_takes_the_wheel_from_the_exposure() {
+        openFinder()
+        Finder.ready = true
+        const page = win.pageStack.currentItem
+        page.expose("exposing", true)
+        findChild(openSheet(0).contentItem, "matchStart").clicked()
+        verify(page.tuning)
+        verify(!page.exposing)
+    }
+
     // Review of #199: a change of the view put the running match back without a word.
     function test_the_match_goes_on_when_the_view_changes() {
         openFinder()
@@ -451,6 +463,36 @@ TestCase {
         compare([stripes.x, stripes.width], [-150, 700])
         compare(find("finderFrame").width, 400)
         compare(find("missingView").parent, find("finderPreview").parent.parent, "in the still too")
+    }
+
+    // Owner, 15.12.2026: the exposure can be set by hand, on the same wheel.
+    function test_the_exposure_is_set_on_the_wheel() {
+        openFinder()
+        Finder.ready = true
+        const focal = Finder.focal
+        verify(find("frameSwitch"))
+        find("exposureSwitch").clicked()
+        compare(find("frameSwitch"), null, "it makes room")
+        const wheel = find("wheel")
+        compare(wheel.names.length, 19)
+        compare([wheel.names[0], wheel.names[8], wheel.names[9], wheel.names[13]], ["−3", "−⅓", "±0", "+1⅓"])
+        compare(wheel.currentIndex, 9)
+        wheel.turnTo(13)
+        fuzzyCompare(Finder.exposure.stops, 4 / 3, 0.001)
+        compare(Finder.exposure.meter, Finder.Automatic)
+        compare(Finder.focal, focal, "the lens stays")
+        find("exposureHold").clicked()
+        compare(Finder.exposure.meter, Finder.Held)
+
+        find("exposureSwitch").clicked()
+        compare(wheel.names[0], "18")
+        compare(wheel.currentIndex, 2)
+        verify(find("exposureSwitch").text.endsWith("+1⅓"), "still said: " + find("exposureSwitch").text)
+        find("exposureSwitch").clicked()
+        find("exposureZero").clicked()
+        find("exposureHold").clicked()
+        compare(Finder.exposure, { stops: 0, meter: Finder.Automatic })
+        find("exposureSwitch").clicked()
     }
 
     // Owner, 15.12.2026: the phone's lens is matched by hand with a film camera's.

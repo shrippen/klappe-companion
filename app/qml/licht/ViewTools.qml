@@ -22,7 +22,8 @@ Flow {
     // "Picture behind": the waveform's ground half seen through.
     readonly property real through: 0.5
 
-    // `name`: objectName, `key`: the look's key, `on`: shown as on, `next`: the value a tap saves.
+    // `name`: objectName, `key`: the look's key, `text`: its text's key (or `said`: the text itself),
+    // `on`: shown as on, `next`: the value a tap saves.
     readonly property var switches: ahead.concat(own)
     readonly property var own: {
         const look = tools.look
@@ -79,7 +80,7 @@ Flow {
             objectName: modelData.name
             implicitHeight: KanteStyle.unit(48)
             checked: modelData.on
-            text: Texts.t(modelData.text)
+            text: modelData.said ?? Texts.t(modelData.text)
             Accessible.name: Texts.t(modelData.spoken ?? modelData.text)
             onClicked: tools.switched(modelData.key, modelData.next)
         }
