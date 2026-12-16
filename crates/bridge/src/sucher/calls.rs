@@ -163,7 +163,11 @@ impl Sucher {
         self.alter(|s| Ok(s.sucher_set_note(uuid(id)?, &text.to_string())?))
     }
 
-    pub(super) fn remove(self: Pin<&mut Self>, id: &QString) -> bool {
-        self.alter(|s| Ok(s.sucher_remove(uuid(id)?)?))
+    pub(super) fn remove(mut self: Pin<&mut Self>, id: &QString) -> bool {
+        let done = self
+            .as_mut()
+            .change(|s| Ok(Some(s.sucher_remove(uuid(id)?)?)));
+
+        self.announce_removed(done)
     }
 }

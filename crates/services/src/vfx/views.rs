@@ -144,7 +144,6 @@ pub struct DayView {
     pub takes: Vec<TakeRow>,
     pub splats: Vec<SplatRow>,
     pub take_count: usize,
-    pub splat_count: usize,
     pub open_count: usize,
     pub close: DayClose,
     /// What the day's ZIP holds and lacks.
@@ -259,8 +258,6 @@ pub struct DayShot {
     pub effect: String,
     /// The needed checklist points by name.
     pub points: Vec<String>,
-    pub takes_today: usize,
-    pub takes_total: usize,
     /// "2 heute · 5 gesamt".
     pub takes_text: String,
     pub state: ShotState,

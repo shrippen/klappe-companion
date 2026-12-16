@@ -76,8 +76,11 @@ fn a_measurement_is_renamed_and_removed() {
     assert_eq!(book.measurement(id).unwrap().name, "Küche");
     assert_eq!(book.rename(id, "  "), Err(LightError::NoName));
 
-    assert_eq!(book.remove(id), Ok(None));
-    assert_eq!(book.remove(id), Err(LightError::NoMeasurement(id)));
+    assert_eq!(book.remove(id, Mark::ZERO), Ok(()));
+    assert_eq!(
+        book.remove(id, Mark::ZERO),
+        Err(LightError::NoMeasurement(id))
+    );
     assert_eq!(book.rename(id, "x"), Err(LightError::NoMeasurement(id)));
 }
 
@@ -222,4 +225,21 @@ fn a_joined_project_brings_its_checks() {
     assert!(book.join_looks(|_| old));
     assert_eq!(book.checks(Some(old)).len(), 8);
     assert!(!book.has_own_checks(Some(new)));
+}
+
+// The list is the oldest first, and the last one takes the ticks: what comes back must not be it.
+#[test]
+fn what_was_removed_comes_back_to_its_place() {
+    let mut book = Book::default();
+    let (first, second) = (Uuid::from_u128(1), Uuid::from_u128(2));
+    book.keep(None, first, "Setup 1", at(20), &lit(), None);
+    book.keep(None, second, "Setup 2", at(21), &lit(), None);
+    let before = book.clone();
+
+    book.remove(first, Mark::ZERO).unwrap();
+    assert!(book.measurement(first).is_err());
+    book.restore(first).unwrap();
+
+    assert_eq!(book, before);
+    assert_eq!(book.restore(first), Err(LightError::NoMeasurement(first)));
 }

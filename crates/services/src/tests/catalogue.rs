@@ -121,6 +121,7 @@ fn the_catalogue_holds_no_page_key_the_pages_do_not_use() {
     // page (the lines of "who changed it", `ui.who.*`); so are the names of kinds and units (`named_keys`) and of the languages
     // (`language_keys`).
     let mut named = named_keys();
+    named.extend(crate::trash::named_keys());
     named.extend(language_keys());
     let pages = de.keys().into_iter().filter(|k| {
         k.starts_with(PAGE_PREFIX)

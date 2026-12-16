@@ -229,7 +229,7 @@ impl Session {
 
         Ok(Removed {
             project: id,
-            kind: TrashKind::Project,
+            kind: TrashKind::Project.into(),
             key: id.to_string(),
         })
     }

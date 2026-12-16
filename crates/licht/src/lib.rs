@@ -21,8 +21,8 @@ mod templates;
 mod wall;
 
 pub use book::{
-    standard_checks, too_near, Book, Card, Check, LightError, Measurement, Picture, Setup, CHECKS,
-    SCHEMA,
+    standard_checks, too_near, Book, Card, Check, Gone, Kept, LightError, Measurement, Picture,
+    Setup, CHECKS, SCHEMA,
 };
 pub use chain::{matrix_for, Lut, LutError, LutInput, Matrix};
 pub use frame::{Frame, Screen};

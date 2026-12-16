@@ -573,6 +573,24 @@ fn the_position_is_kept_only_where_it_is_shown() {
     assert!(file(&session).contains("50.97"));
 }
 
+// CodeRabbit, #209: "Rückgängig" names the project as it was, and looked into an empty sheet.
+#[test]
+fn a_still_comes_back_after_its_project_was_joined() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let older = session.add_project("Eins").unwrap().id();
+    let younger = session.add_project("Zwei").unwrap().id();
+    let id = keep(&mut session, &dir, None);
+    let removed = session.sucher_remove(id).unwrap();
+
+    session.join_projects(older, younger).unwrap();
+    session
+        .restore(removed.project, removed.kind, &removed.key)
+        .unwrap();
+
+    assert_eq!(session.sucher_stills(None).unwrap()[0].id, id);
+}
+
 // CodeRabbit, #204: projects joined before the stills followed get theirs at the next start.
 #[test]
 fn stills_left_behind_come_at_the_next_start() {

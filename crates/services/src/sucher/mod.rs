@@ -1,6 +1,6 @@
 //! The Sucher's part of the session: the stills of a project and its camera format. Each project
 //! has its own document (`sucher-<project id>.yaml`); Klappe's `klappe-sucher` holds the data and
-//! its rules. First stage: local only, no sync, trash or backup.
+//! its rules. Deleted stills go to the trash. First stage: local only, no sync or backup.
 //!
 //! ```text
 //! page ─ file in the outbox ─► sucher_keep ─► <data>/medien/<id>.jpg  (store)
@@ -13,16 +13,19 @@ mod lenses;
 mod look;
 mod share;
 mod show;
+mod trash;
 
 use klappe_sucher::{merge, Format, Frame, NewStill, Now, Position, Sheet};
 use uuid::Uuid;
 
 use crate::error::ServiceError;
 use crate::session::Session;
+use crate::trash::Removed;
 use foot::FootField;
 
 pub use lenses::{parse_focal, FinderLenses, LensKind};
 pub use look::FinderLook;
+pub use trash::Kind;
 
 #[cfg(test)]
 pub(crate) use foot::named_keys;
@@ -122,8 +125,18 @@ impl Session {
         &mut self,
         change: impl FnOnce(&mut Sheet, Now) -> Result<T, ServiceError>,
     ) -> Result<T, ServiceError> {
-        let doc = self.sucher_doc()?;
-        let mut sheet = self.sucher_sheet()?;
+        let project = self.current().ok_or(ServiceError::NoSucherProject)?;
+
+        self.edit_sucher_of(project, change)
+    }
+
+    fn edit_sucher_of<T>(
+        &mut self,
+        project: Uuid,
+        change: impl FnOnce(&mut Sheet, Now) -> Result<T, ServiceError>,
+    ) -> Result<T, ServiceError> {
+        let doc = format!("{DOC_PREFIX}{project}");
+        let mut sheet = self.sucher_sheet_of(project)?;
         let now = self.next_now();
         let out = change(&mut sheet, now)?;
         self.store().save(&doc, &sheet)?;
@@ -179,9 +192,17 @@ impl Session {
         self.edit_sucher(|sheet, now| Ok(sheet.set_note(id, note.trim(), now)?))
     }
 
-    /// Hides the still; its file stays for the trash that comes with the sync.
-    pub fn sucher_remove(&mut self, id: Uuid) -> Result<(), ServiceError> {
-        self.edit_sucher(|sheet, now| Ok(sheet.delete_still(id, now)?))
+    /// Moves the still to the trash; its file stays.
+    pub fn sucher_remove(&mut self, id: Uuid) -> Result<Removed, ServiceError> {
+        let project = self.current().ok_or(ServiceError::NoSucherProject)?;
+        self.edit_sucher(|sheet, now| Ok(sheet.delete_still(id, now)?))?;
+        self.record_deletions();
+
+        Ok(Removed {
+            project,
+            kind: Kind::Still.into(),
+            key: id.to_string(),
+        })
     }
 
     /// Sets the project's camera format, the size of its image area in mm.

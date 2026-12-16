@@ -12,7 +12,7 @@ fn a_trash_entry_carries_the_text_of_its_kind() {
     session.delete("take", take).unwrap();
 
     assert_eq!(session.trash_view().items[0].kind_text, "Take");
-    assert_eq!(session.trash_kind_text(TrashKind::Lens), "Objektiv");
+    assert_eq!(session.trash_kind_text(TrashKind::Lens.into()), "Objektiv");
 }
 
 #[test]

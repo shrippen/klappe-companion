@@ -3,6 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::Timestamp;
+use klappe_unterwegs::Mark;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -113,6 +114,45 @@ pub struct Picture {
     pub file: String,
 }
 
+/// What was taken out of the lists: the trash still has it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kept {
+    Wall(Box<Measurement>),
+    Picture(Picture),
+}
+
+impl Kept {
+    pub fn id(&self) -> Uuid {
+        match self {
+            Kept::Wall(wall) => wall.id,
+            Kept::Picture(picture) => picture.id,
+        }
+    }
+
+    pub fn name(&self) -> &str {
+        match self {
+            Kept::Wall(wall) => &wall.name,
+            Kept::Picture(picture) => &picture.name,
+        }
+    }
+
+    /// Its picture's file among the app's media.
+    pub fn file(&self) -> Option<&str> {
+        match self {
+            Kept::Wall(wall) => wall.picture.as_deref(),
+            Kept::Picture(picture) => Some(&picture.file),
+        }
+    }
+}
+
+/// An entry of the trash, with the mark of its deletion.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Gone {
+    pub deleted: Mark,
+    pub what: Kept,
+}
+
 /// The module's document.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Book {
@@ -125,6 +165,9 @@ pub struct Book {
     /// The oldest first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pictures: Vec<Picture>,
+    /// The deleted measurements and pictures, until their files go.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gone: Vec<Gone>,
     /// The settings of the analysis views by project, the nil id for "Kein Projekt" (owner,
     /// 15.12.2026); ones that cannot be read are the defaults, so the measurements are never set
     /// aside for them.
@@ -142,6 +185,7 @@ impl Default for Book {
             setup: Setup::default(),
             measurements: Vec::new(),
             pictures: Vec::new(),
+            gone: Vec::new(),
             looks: BTreeMap::new(),
             check_lists: BTreeMap::new(),
         }
@@ -315,17 +359,47 @@ impl Book {
         !joined.is_empty()
     }
 
-    /// Takes a measurement or a picture out of the book; its file, none without one.
-    pub fn remove(&mut self, id: Uuid) -> Result<Option<String>, LightError> {
-        if let Some(at) = self.pictures.iter().position(|p| p.id == id) {
-            return Ok(Some(self.pictures.remove(at).file));
-        }
-        let at = self.measurements.iter().position(|m| m.id == id);
+    /// Moves a measurement or a picture to the trash.
+    pub fn remove(&mut self, id: Uuid, mark: Mark) -> Result<(), LightError> {
+        let what = if let Some(at) = self.pictures.iter().position(|p| p.id == id) {
+            Kept::Picture(self.pictures.remove(at))
+        } else {
+            let at = self.measurements.iter().position(|m| m.id == id);
+            let at = at.ok_or(LightError::NoMeasurement(id))?;
+            Kept::Wall(Box::new(self.measurements.remove(at)))
+        };
+        self.gone.push(Gone {
+            deleted: mark,
+            what,
+        });
 
-        Ok(self
-            .measurements
+        Ok(())
+    }
+
+    /// Takes a measurement or a picture back, to where it was among the others.
+    pub fn restore(&mut self, id: Uuid) -> Result<(), LightError> {
+        let at = self.gone.iter().position(|g| g.what.id() == id);
+        match self
+            .gone
             .remove(at.ok_or(LightError::NoMeasurement(id))?)
-            .picture)
+            .what
+        {
+            Kept::Wall(wall) => {
+                let at = self.measurements.partition_point(|m| m.at <= wall.at);
+                self.measurements.insert(at, *wall);
+            }
+            Kept::Picture(picture) => {
+                let at = self.pictures.partition_point(|p| p.at <= picture.at);
+                self.pictures.insert(at, picture);
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Forgets the deleted entry whose file is gone for good.
+    pub fn forget(&mut self, file: &str) {
+        self.gone.retain(|g| g.what.file() != Some(file));
     }
 }
 

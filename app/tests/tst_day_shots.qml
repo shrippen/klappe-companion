@@ -13,10 +13,10 @@ TestCase {
 
     readonly property var shots: [
         { id: "s12-1", number: "12.1", name: "Fenster", effect: "Nebel", points: ["Clean Plate", "HDRI"],
-            takes_today: 2, takes_total: 3, takes_text: "2 heute · 3 gesamt", state: "shot",
+            takes_text: "2 heute · 3 gesamt", state: "shot",
             state_text: "gedreht", hdri: true },
         { id: "s12-3", number: "12.3", name: "", effect: "", points: ["Green-/Bluescreen"],
-            takes_today: 0, takes_total: 0, takes_text: "0 heute · 0 gesamt", state: "open",
+            takes_text: "0 heute · 0 gesamt", state: "open",
             state_text: "offen", hdri: false }
     ]
 

@@ -98,7 +98,6 @@ fn a_shot_shows_effect_points_and_its_state() {
     assert_eq!(first.id, "s12-1");
     assert_eq!(first.effect, "Nebel");
     assert_eq!(first.points, ["Clean Plate", "HDRI"]);
-    assert_eq!((first.takes_today, first.takes_total), (1, 1));
     assert_eq!(first.state, ShotState::Shot);
     assert_eq!(first.state_text, "gedreht");
     assert_eq!(first.takes_text, "1 heute · 1 gesamt");
@@ -107,7 +106,7 @@ fn a_shot_shows_effect_points_and_its_state() {
     assert_eq!(second.points, ["Green-/Bluescreen"]);
     assert_eq!(second.state, ShotState::Open);
     assert_eq!(second.state_text, "offen");
-    assert_eq!((second.takes_today, second.takes_total), (0, 0));
+    assert_eq!(second.takes_text, "0 heute · 0 gesamt");
 }
 
 #[test]
@@ -121,8 +120,7 @@ fn takes_count_today_and_in_total() {
 
     let view = session.day_shots(day);
 
-    assert_eq!(view.shots[0].takes_today, 2);
-    assert_eq!(view.shots[0].takes_total, 3);
+    assert_eq!(view.shots[0].takes_text, "2 heute · 3 gesamt");
 }
 
 #[test]
@@ -283,6 +281,6 @@ fn hdri_of_a_deleted_day_does_not_count() {
 
     let first = &session.day_shots(day).shots[0];
 
-    assert_eq!(first.takes_total, 0);
+    assert_eq!(first.takes_text, "0 heute · 0 gesamt");
     assert!(!first.hdri);
 }

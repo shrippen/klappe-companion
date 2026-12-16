@@ -1,7 +1,7 @@
 //! The light module through the session: measuring, the card, keeping, the setup.
 
 use super::*;
-use crate::licht::{Kept, Tier};
+use crate::licht::{Kind, Tier};
 use crate::ServiceError;
 
 /// Y, Cb, Cr of a green and a grey with the light `y`.
@@ -178,7 +178,7 @@ fn a_measurement_is_kept_with_its_picture() {
     );
 
     session.remove_light(id).unwrap();
-    assert!(!Path::new(&file).exists());
+    assert!(Path::new(&file).exists(), "the trash has it");
     assert!(session.light_home().items.is_empty());
     assert_eq!(
         session.light_measurement(id).unwrap_err().key(),
@@ -233,8 +233,8 @@ fn a_picture_is_kept_with_its_settings() {
     let items = session.light_home().items;
     let kinds: Vec<_> = items.iter().map(|i| (i.kind, i.name.as_str())).collect();
     assert_eq!(items.len(), 3);
-    assert!(kinds.contains(&(Kept::Wall, "Setup 1")));
-    assert!(kinds.contains(&(Kept::Picture, "Bild 2")));
+    assert!(kinds.contains(&(Kind::Wall, "Setup 1")));
+    assert!(kinds.contains(&(Kind::Picture, "Bild 2")));
     let view = session.light_picture(first).unwrap();
     assert_eq!(
         (view.name.as_str(), view.said.as_str()),
@@ -246,7 +246,7 @@ fn a_picture_is_kept_with_its_settings() {
     session.rename_light(second, "Küche").unwrap();
     assert_eq!(session.light_picture(second).unwrap().name, "Küche");
     session.remove_light(first).unwrap();
-    assert!(!Path::new(&file).exists());
+    assert!(Path::new(&file).exists(), "the trash has it");
     assert!(session.light_picture(first).is_err());
 
     assert!(session.light_keep_picture("gone.jpg").is_err());
@@ -308,6 +308,19 @@ fn a_name_is_not_given_twice() {
         .map(|i| i.name)
         .collect();
     assert_eq!(names, ["Setup 3", "Setup 2"], "the newest first");
+}
+
+#[test]
+fn a_name_in_the_trash_is_not_given_again() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    session.light_frame(&even_wall()).unwrap();
+    let only = session.light_keep("").unwrap();
+    session.remove_light(only).unwrap();
+
+    session.light_keep("").unwrap();
+
+    assert_eq!(session.light_home().items[0].name, "Setup 2");
 }
 
 #[test]

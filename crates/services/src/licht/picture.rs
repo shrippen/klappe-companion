@@ -161,12 +161,15 @@ impl Session {
 
     /// "Bild 3" after two; never a name another picture has.
     fn next_picture_name(&self) -> String {
-        let pictures = &self.light.book.pictures;
+        let book = &self.light.book;
+        let pictures = &book.pictures;
+        // One in the trash may come back with its name.
+        let gone = |name: &String| book.gone.iter().any(|g| g.what.name() == name);
         let named = |number: usize| fill(self.text(NAME_KEY), &[&number.to_string()]);
 
         (pictures.len() + 1..)
             .map(named)
-            .find(|name| !pictures.iter().any(|p| &p.name == name))
+            .find(|name| !pictures.iter().any(|p| &p.name == name) && !gone(name))
             .unwrap_or_default()
     }
 

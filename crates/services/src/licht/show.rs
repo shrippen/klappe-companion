@@ -6,6 +6,7 @@ use companion_licht::{
 use serde::Serialize;
 use uuid::Uuid;
 
+use super::Kind;
 use crate::clock::stamp_at;
 use crate::error::ServiceError;
 use crate::i18n::fill;
@@ -94,19 +95,11 @@ pub struct CheckView {
     pub done: bool,
 }
 
-/// What the list holds: a wall measured or a picture of the monitor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Kept {
-    Wall,
-    Picture,
-}
-
 /// A kept measurement or picture in the list.
 #[derive(Debug, Serialize)]
 pub struct LightItem {
     pub id: Uuid,
-    pub kind: Kept,
+    pub kind: Kind,
     pub name: String,
     pub time_text: String,
     /// A wall's share that is even (`84 %`); how a picture's view was set.
@@ -333,8 +326,13 @@ impl Session {
 
     /// The name of the next measurement: "Setup 3" after two; a number is not used twice.
     pub(super) fn next_light_name(&self) -> String {
-        let taken = |name: &str| self.light.book.measurements.iter().any(|m| m.name == name);
-        let mut number = self.light.book.measurements.len() + 1;
+        let book = &self.light.book;
+        // One in the trash may come back with its name.
+        let taken = |name: &str| {
+            book.measurements.iter().any(|m| m.name == name)
+                || book.gone.iter().any(|g| g.what.name() == name)
+        };
+        let mut number = book.measurements.len() + 1;
         loop {
             let name = fill(self.text(SETUP_KEY), &[&number.to_string()]);
             if !taken(&name) {
@@ -349,7 +347,7 @@ impl Session {
         let near = setup.distance_cm.is_some_and(licht::too_near);
         let wall = |m: &Measurement| LightItem {
             id: m.id,
-            kind: Kept::Wall,
+            kind: Kind::Wall,
             name: m.name.clone(),
             time_text: self.light_time(m.at.as_second()),
             said: Self::share_text(m.even),
@@ -358,7 +356,7 @@ impl Session {
         };
         let picture = |p: &Picture| LightItem {
             id: p.id,
-            kind: Kept::Picture,
+            kind: Kind::Picture,
             name: p.name.clone(),
             time_text: self.light_time(p.at.as_second()),
             said: p.said.clone(),
