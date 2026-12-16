@@ -3,6 +3,7 @@
 use std::io::Read;
 
 use super::*;
+use crate::ServiceError;
 
 #[test]
 fn export_writes_a_zip_named_after_the_day_and_names_the_gaps() {
@@ -59,6 +60,30 @@ fn an_import_of_another_schema_changes_nothing() {
         assert!(session.import(file, "merge").is_err());
     }
 
+    assert_eq!(session.sheet(), &before);
+}
+
+// Audit 16.12.2026: the backup went by the schema of the VFX sheets, which Klappe counts up; a
+// change of the backup's own form could not be told.
+#[test]
+fn a_backup_names_its_own_version() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, _) = with_take(&dir);
+    let text = session.backup_text().unwrap();
+    let mut doc: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(doc["backup"], 1);
+    assert!(doc.get("schema").is_none(), "each part has its own");
+
+    let before = session.sheet().clone();
+    doc["backup"] = 2.into();
+    std::fs::write(dir.path().join("out/new.json"), doc.to_string()).unwrap();
+    for mode in ["merge", "replace"] {
+        let refused = session.import("new.json", mode).unwrap_err();
+        assert!(
+            matches!(refused, ServiceError::NewerFile { doc: "backup", .. }),
+            "{refused}"
+        );
+    }
     assert_eq!(session.sheet(), &before);
 }
 
