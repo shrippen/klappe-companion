@@ -10,7 +10,7 @@ use klappe_datenblatt::{device_yaml, MediaKind, TrashKind};
 use super::transfer::hand_over;
 use super::*;
 use crate::clock::stamp_at;
-use crate::vfx::backup_text;
+use crate::vfx::VfxDoc;
 
 const DAY: i64 = 24 * 60 * 60;
 const HOUR: i64 = 60 * 60;
@@ -100,7 +100,7 @@ fn file_of(dir: &TempDir, medium: Uuid) -> PathBuf {
 
 /// Tells the session the server holds the file of `medium` (the sync's record).
 fn hold(dir: &TempDir, medium: Uuid) {
-    let text = format!("files:\n- {medium}.jpg\n");
+    let text = format!("schema: 1\nfiles:\n- {medium}.jpg\n");
     std::fs::write(dir.path().join("data/medienserver.yaml"), text).unwrap();
 }
 
@@ -175,7 +175,9 @@ fn a_restore_drops_the_record_and_a_second_delete_starts_14_new_days() {
 
     set_clock(&fx.clock, t0() + 5 * DAY);
     let key = fx.take.to_string();
-    fx.session.restore(project, TrashKind::Take, &key).unwrap();
+    fx.session
+        .restore(project, TrashKind::Take.into(), &key)
+        .unwrap();
     assert!(!record(&dir).contains(&key), "{}", record(&dir));
 
     set_clock(&fx.clock, t0() + 6 * DAY);
@@ -255,8 +257,8 @@ fn the_file_goes_at_a_second_start_a_day_after_due_and_the_data_stays_byte_ident
     let mut fx = with_photo(&dir, t0());
     hold(&dir, fx.medium);
     fx.session.delete("take", fx.take).unwrap();
-    let device = device_yaml(fx.session.stored()).unwrap();
-    let backup = backup_text(fx.session.stored()).unwrap();
+    let device = device_yaml(&fx.session.stored()).unwrap();
+    let backup = fx.session.backup_text().unwrap();
 
     let (s, _) = reopen(&dir, fx.session, KEEP_DAYS, 0);
     assert!(
@@ -270,8 +272,8 @@ fn the_file_goes_at_a_second_start_a_day_after_due_and_the_data_stays_byte_ident
 
     let (s, _) = reopen(&dir, s, KEEP_DAYS, 24 * HOUR);
     assert!(!file_of(&dir, fx.medium).exists());
-    assert_eq!(device_yaml(s.stored()).unwrap(), device);
-    assert_eq!(backup_text(s.stored()).unwrap(), backup);
+    assert_eq!(device_yaml(&s.stored()).unwrap(), device);
+    assert_eq!(s.backup_text().unwrap(), backup);
     // The entry stays in the sheet: only the file left.
     assert_eq!(s.stored()[0].media.len(), 1);
 }
@@ -292,16 +294,18 @@ fn a_medium_of_a_living_take_is_never_due_even_when_its_project_is_joined() {
     b.import("from-a.json", "merge").unwrap();
     let _ = take;
 
-    // Both projects are one now. Move the medium into the other stored project: its owner
-    // lives in a project joined into this one, and only the view knows both.
-    b.change_stored(|sheets, _| {
-        let from = sheets.iter().position(|s| !s.media.is_empty()).unwrap();
-        let to = (from + 1) % sheets.len();
-        let moved = sheets[from].media.remove(0);
-        sheets[to].media.push(moved);
-        Ok(())
-    })
-    .unwrap();
+    // Both projects become one. Move the medium into the other stored sheet: its owner lives in
+    // the first, and only the view knows both.
+    let offer = b.join_offers().remove(0);
+    b.join_projects(offer.older, offer.younger).unwrap();
+    let mut sheets = b.parts(offer.older).to_vec();
+    assert_eq!(sheets.len(), 2);
+    let from = sheets.iter().position(|s| !s.media.is_empty()).unwrap();
+    let moved = sheets[from].media.remove(0);
+    sheets[1 - from].media.push(moved);
+    let doc = VfxDoc::new(sheets);
+    let high = doc.high();
+    b.save_sheets(offer.older, doc, high).unwrap();
 
     let (s, _) = reopen(&dir_b, b, 40, 0);
     let (s, _) = reopen(&dir_b, s, 41, 0);
@@ -381,7 +385,7 @@ fn restoring_the_day_before_the_purge_keeps_the_file() {
 
     let (mut s, _) = reopen(&dir, fx.session, KEEP_DAYS, 0);
     assert!(record(&dir).contains("due:"));
-    s.restore(project, TrashKind::Day, &fx.day.to_string())
+    s.restore(project, TrashKind::Day.into(), &fx.day.to_string())
         .unwrap();
     assert!(!record(&dir).contains(&format!("media/{}", fx.medium)));
 
@@ -406,12 +410,12 @@ fn a_filter_deleted_long_ago_is_still_named_by_a_living_take() {
     let value = json!([{"filter": nd.to_string(), "strength": "0.6"}]);
     set(&mut session, "take", take, "filter", value);
     session.delete("filter", nd).unwrap();
-    let device = device_yaml(session.stored()).unwrap();
+    let device = device_yaml(&session.stored()).unwrap();
 
     let (s, _) = reopen(&dir, session, 30, 0);
     let (s, _) = reopen(&dir, s, 31, 0);
 
-    assert_eq!(device_yaml(s.stored()).unwrap(), device);
+    assert_eq!(device_yaml(&s.stored()).unwrap(), device);
     let view = s.take_view(take).unwrap();
     let row = view.fields.iter().find(|f| f.id == "filter").unwrap();
     assert_eq!(row.value.as_ref().unwrap()[0]["name"], json!("ND"));
@@ -449,10 +453,7 @@ fn the_record_is_in_no_backup_safety_copy_or_device_file() {
     assert!(record(&dir).contains("seen:"));
     let (s, _) = reopen(&dir, fx.session, 1, 0);
 
-    let mut texts = vec![
-        backup_text(s.stored()).unwrap(),
-        device_yaml(s.stored()).unwrap(),
-    ];
+    let mut texts = vec![s.backup_text().unwrap(), device_yaml(&s.stored()).unwrap()];
     for name in s.store().auto_names().unwrap() {
         let bytes = s.store().read_auto(&name).unwrap();
         texts.push(String::from_utf8(bytes).unwrap());
@@ -555,4 +556,109 @@ fn the_file_of_another_devices_medium_goes_as_it_came_from_the_server() {
     drop(b);
 
     assert!(!file_of(&dir_b, a.medium).exists());
+}
+
+// Licht is on this phone only: once the 14 days are over, the file and the entry go.
+#[test]
+fn a_deleted_wall_comes_back_and_goes_after_14_days() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _) = start(dir.path(), t0());
+    std::fs::write(dir.path().join("out/a.jpg"), PHOTO).unwrap();
+    session.light_frame(&super::light::even_wall()).unwrap();
+    let id = session.light_keep("a.jpg").unwrap();
+
+    let gone = session.remove_light(id).unwrap();
+    let item = &session.trash_view().items[0];
+    assert_eq!(
+        (item.kind_text.as_str(), item.label.as_str()),
+        ("Messung", "Setup 1")
+    );
+    session.restore(gone.project, gone.kind, &gone.key).unwrap();
+    assert_eq!(listed(&session), 0);
+    assert!(session.light_measurement(id).unwrap().picture.is_some());
+
+    session.remove_light(id).unwrap();
+    let (session, _) = reopen(&dir, session, KEEP_DAYS, 0);
+    assert_eq!(listed(&session), 0);
+    assert!(file_of(&dir, id).exists(), "the first start only notes it");
+    let (session, _) = reopen(&dir, session, KEEP_DAYS + 1, 0);
+    assert!(!file_of(&dir, id).exists());
+    drop(session);
+    let text = std::fs::read_to_string(dir.path().join("data/licht.yaml")).unwrap();
+    assert!(!text.contains(&id.to_string()));
+}
+
+// A still is in the trash of its project; its file is the only copy, so it stays.
+#[test]
+fn a_deleted_still_comes_back_to_its_project() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _) = start_p(dir.path(), t0());
+    std::fs::write(dir.path().join("out/a.jpg"), PHOTO).unwrap();
+    let nowhere = (f64::NAN, f64::NAN);
+    let shot = crate::Shot::from_parts(50.0, (0.0, 0.0), "", "", nowhere);
+    let id = session.sucher_keep("a.jpg", shot).unwrap();
+
+    let gone = session.sucher_remove(id).unwrap();
+    session.add_project("Q").unwrap();
+    let item = &session.trash_view().items[0];
+    assert_eq!((item.project.as_str(), item.label.as_str()), ("P", "50 mm"));
+    let (session, _) = reopen(&dir, session, KEEP_DAYS, 0);
+    assert_eq!(listed(&session), 0);
+    let (mut session, _) = reopen(&dir, session, KEEP_DAYS + 1, 0);
+    assert!(file_of(&dir, id).exists());
+
+    session.restore(gone.project, gone.kind, &gone.key).unwrap();
+    session.open_project(gone.project).unwrap();
+    assert_eq!(session.sucher_stills(None).unwrap().len(), 1);
+}
+
+// Once the server holds its file it need not stay: a restore fetches it again.
+#[test]
+fn the_file_of_a_still_the_server_holds_goes_after_14_days() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _) = start_p(dir.path(), t0());
+    std::fs::write(dir.path().join("out/a.jpg"), PHOTO).unwrap();
+    let nowhere = (f64::NAN, f64::NAN);
+    let shot = crate::Shot::from_parts(50.0, (0.0, 0.0), "", "", nowhere);
+    let id = session.sucher_keep("a.jpg", shot).unwrap();
+    hold(&dir, id);
+    session.sucher_remove(id).unwrap();
+
+    let (session, _) = reopen(&dir, session, KEEP_DAYS, 0);
+    assert!(file_of(&dir, id).exists(), "the first start only notes it");
+    let (_session, _) = reopen(&dir, session, KEEP_DAYS + 1, 0);
+
+    assert!(!file_of(&dir, id).exists());
+}
+
+#[test]
+fn the_file_of_another_devices_still_goes_as_it_came_from_the_server() {
+    let (dir_a, dir_b) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let (mut a, _) = start_p(dir_a.path(), t0());
+    std::fs::write(dir_a.path().join("out/a.jpg"), PHOTO).unwrap();
+    let nowhere = (f64::NAN, f64::NAN);
+    let shot = crate::Shot::from_parts(50.0, (0.0, 0.0), "", "", nowhere);
+    let id = a.sucher_keep("a.jpg", shot).unwrap();
+    a.sucher_remove(id).unwrap();
+    let project = a.current().unwrap();
+    let stills: klappe_sucher::Sheet = a.project_file(project).unwrap();
+    let (mut b, _) = start(dir_b.path(), t0());
+    hand_over(&a, &dir_a, &dir_b, "one.json");
+    b.import("one.json", "merge").unwrap();
+    b.save_project_file(project, &stills).unwrap();
+    b.store().put_media(&format!("{id}.jpg"), PHOTO).unwrap();
+    b.record_deletions();
+
+    let (b, _) = reopen(&dir_b, b, KEEP_DAYS, 0);
+    let (_b, _) = reopen(&dir_b, b, KEEP_DAYS + 1, 0);
+
+    assert!(!file_of(&dir_b, id).exists());
+}
+
+#[test]
+fn every_kind_is_found_by_its_name() {
+    for name in ["project", "take", "field", "still", "wall", "picture"] {
+        assert_eq!(crate::trash_kind(name).unwrap().name(), name);
+    }
+    assert!(crate::trash_kind("colour").is_err());
 }

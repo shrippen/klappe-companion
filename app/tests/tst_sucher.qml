@@ -33,6 +33,9 @@ TestCase {
         Sucher.scaleValue = 1
         Finder.error = ""
         Finder.available = true
+        Position.fix = ({})
+        Position.granted = true
+        Position.asked = 0
         Platform.kept = null
         Platform.still = "still-1.jpg"
         Sucher.lookValue = { frame_on: true, frame_ratio: 2.39, lut: null, lut_on: false, fill: false }
@@ -370,6 +373,15 @@ TestCase {
         compare(least.text, "24")
     }
 
+    // The settings of the Sucher read their look again after a change from elsewhere.
+    function test_the_settings_follow_a_change_elsewhere() {
+        const section = createTemporaryObject(Qt.createComponent("../qml/sucher/FinderSettings.qml"), win.contentItem, { width: 360 })
+        const before = section.ratio
+        Sucher.lookValue = Object.assign({}, Sucher.lookValue, { frame_ratio: before + 1 })
+        Shell.bump()
+        tryCompare(section, "ratio", before + 1)
+    }
+
     function test_the_match_can_be_reset_while_it_runs() {
         Finder.ready = true
         Sucher.setScale(0.9)
@@ -380,6 +392,18 @@ TestCase {
         compare(Finder.scale, 1)
         win.pageStack.currentItem.endTuning(true)
         compare(Sucher.scale(), 1)
+    }
+
+    // Review of #201: the wheel went on setting the exposure, and the film camera's focal length
+    // could not be set.
+    function test_the_match_takes_the_wheel_from_the_exposure() {
+        openFinder()
+        Finder.ready = true
+        const page = win.pageStack.currentItem
+        page.expose("exposing", true)
+        findChild(openSheet(0).contentItem, "matchStart").clicked()
+        verify(page.tuning)
+        verify(!page.exposing)
     }
 
     // Review of #199: a change of the view put the running match back without a word.
@@ -451,6 +475,36 @@ TestCase {
         compare([stripes.x, stripes.width], [-150, 700])
         compare(find("finderFrame").width, 400)
         compare(find("missingView").parent, find("finderPreview").parent.parent, "in the still too")
+    }
+
+    // Owner, 15.12.2026: the exposure can be set by hand, on the same wheel.
+    function test_the_exposure_is_set_on_the_wheel() {
+        openFinder()
+        Finder.ready = true
+        const focal = Finder.focal
+        verify(find("frameSwitch"))
+        find("exposureSwitch").clicked()
+        compare(find("frameSwitch"), null, "it makes room")
+        const wheel = find("wheel")
+        compare(wheel.names.length, 19)
+        compare([wheel.names[0], wheel.names[8], wheel.names[9], wheel.names[13]], ["−3", "−⅓", "±0", "+1⅓"])
+        compare(wheel.currentIndex, 9)
+        wheel.turnTo(13)
+        fuzzyCompare(Finder.exposure.stops, 4 / 3, 0.001)
+        compare(Finder.exposure.meter, Finder.Automatic)
+        compare(Finder.focal, focal, "the lens stays")
+        find("exposureHold").clicked()
+        compare(Finder.exposure.meter, Finder.Held)
+
+        find("exposureSwitch").clicked()
+        compare(wheel.names[0], "18")
+        compare(wheel.currentIndex, 2)
+        verify(find("exposureSwitch").text.endsWith("+1⅓"), "still said: " + find("exposureSwitch").text)
+        find("exposureSwitch").clicked()
+        find("exposureZero").clicked()
+        find("exposureHold").clicked()
+        compare(Finder.exposure, { stops: 0, meter: Finder.Automatic })
+        find("exposureSwitch").clicked()
     }
 
     // Owner, 15.12.2026: the phone's lens is matched by hand with a film camera's.
@@ -624,6 +678,65 @@ TestCase {
         tryVerify(() => Sucher.calls.indexOf("keep:still-1.jpg:a-hof") >= 0, 3000)
         tryVerify(() => findChild(win, "stillCard") === null, 2000, "the card is gone")
         verify(find("shutter").enabled)
+    }
+
+    // Audit 15.12.2026: "Position" was offered for the line, but the page never gave one.
+    function test_a_still_is_told_where_it_was_taken() {
+        Sucher.fieldsValue = Sucher.fieldsValue.concat([{ key: "position", name: "Position", shown: true }])
+        openFinder()
+        verify(Position.following, "fresh while the camera shows")
+        Finder.ready = true
+        Position.fix = { lat: 50.97, lon: 10.3 }
+        find("shutter").clicked()
+        tryVerify(() => Sucher.calls.indexOf("keep:still-1.jpg:a-hof") >= 0, 3000)
+        compare(Sucher.keptAt, [50.97, 10.3])
+
+        win.pageStack.pop()
+        tryVerify(() => !Position.following, 2000, "not while other pages show")
+    }
+
+    // Pixel 4, 16.12.2026: followed, and asked for, with the line not showing it.
+    function test_the_position_is_left_alone_unless_shown() {
+        Sucher.fieldsValue = Sucher.fieldsValue.concat([{ key: "position", name: "Position", shown: false }])
+        Position.fix = { lat: 50.97, lon: 10.3 }
+        openFinder()
+        verify(!Position.following, "not followed")
+        Finder.ready = true
+        find("shutter").clicked()
+        tryVerify(() => Sucher.calls.indexOf("keep:still-1.jpg:a-hof") >= 0, 3000)
+        verify(isNaN(Sucher.keptAt[0]), "not told")
+    }
+
+    function test_the_position_is_asked_for_once_it_is_chosen() {
+        Sucher.fieldsValue = Sucher.fieldsValue.concat([{ key: "position", name: "Position", shown: false }])
+        openCamera()
+        const sheet = openSheet(4)
+        const part = name => findChild(sheet.contentItem, name)
+        tryVerify(() => part("foot_position") !== null, 2000)
+        part("foot_place").clicked()
+        compare(Position.asked, 0)
+
+        Position.granted = false
+        tryVerify(() => part("foot_position") !== null, 2000)
+        part("foot_position").clicked()
+        compare(Position.asked, 1)
+        tryVerify(() => part("positionRefused").visible, 1000, "a refusal is said")
+        part("foot_position").clicked()
+        tryVerify(() => !part("positionRefused").visible, 1000, "of no interest once it is not shown")
+    }
+
+    // Review of #208: allowed once only, or a new phone with the old choice: every still lacked it.
+    function test_a_position_shown_is_asked_for_as_the_camera_opens() {
+        Sucher.fieldsValue = Sucher.fieldsValue.concat([{ key: "position", name: "Position", shown: true }])
+        Position.granted = false
+        openFinder()
+        compare(Position.asked, 0, "the camera's own question first")
+        Finder.ready = true
+        compare(Position.asked, 1)
+        compare(win.pageStack.currentItem.answer, "! ui.sucher.position_off", "and a refusal is said")
+        Finder.ready = false
+        Finder.ready = true
+        compare(Position.asked, 1, "once per opening")
     }
 
     // A still the phone could not write is said, not lost silently (review #181).

@@ -2,6 +2,7 @@
 
 #include "paths.h"
 #include "permission.h"
+#include "position.h"
 
 #include <QAudioInput>
 #include <QCamera>
@@ -23,7 +24,6 @@
 #include <QVideoSink>
 
 #ifdef Q_OS_ANDROID
-#include <QJniEnvironment>
 #include <QJniObject>
 #endif
 
@@ -38,6 +38,7 @@ constexpr int kNoRequest = -1;
 // A photo comes within a second; the app locked or left right after the shutter loses it, and Qt
 // tells neither a photo nor an error then.
 constexpr int kPhotoWaitMs = 5000;
+constexpr qint64 kFixMaxAgeMs = 30 * 60 * 1000;     // an older last known position is none
 constexpr auto kPhotoStem = "photo";
 constexpr auto kVoiceStem = "voice";
 constexpr auto kPhotoExt = "jpg";
@@ -49,47 +50,6 @@ constexpr auto kKeyCameraFailed = "ui.error.camera_failed";
 constexpr auto kKeyVoiceFailed = "ui.error.voice_failed";
 
 #ifdef Q_OS_ANDROID
-constexpr qint64 kFixMaxAgeMs = 30 * 60 * 1000;     // an older last known position is none
-constexpr auto kProviders = {"gps", "fused", "network", "passive"};
-
-// The newest last known position of the location manager's providers, as lat/lon in `meta`.
-// QtPositioning is not in the Android kit, so this goes through JNI. No permission or no
-// position: nothing is added (a photo without GPS is fine).
-void addFix(QJsonObject &meta)
-{
-    const QJniObject context = QNativeInterface::QAndroidApplication::context();
-    QJniEnvironment env;
-    const QJniObject manager = context.callObjectMethod(
-        "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;",
-        QJniObject::fromString(QStringLiteral("location")).object<jstring>());
-    if (!manager.isValid()) {
-        return;
-    }
-
-    jlong newest = 0;
-    QJniObject best;
-    for (const char *name : kProviders) {
-        const QJniObject loc = manager.callObjectMethod(
-            "getLastKnownLocation", "(Ljava/lang/String;)Landroid/location/Location;",
-            QJniObject::fromString(QLatin1String(name)).object<jstring>());
-        if (env.checkAndClearExceptions() || !loc.isValid()) {
-            continue;       // no permission, or no position from this provider
-        }
-        const jlong time = loc.callMethod<jlong>("getTime");
-        if (time > newest) {
-            newest = time;
-            best = loc;
-        }
-    }
-
-    const qint64 age = QDateTime::currentMSecsSinceEpoch() - newest;
-    if (!best.isValid() || age > kFixMaxAgeMs) {
-        return;
-    }
-    meta.insert(QStringLiteral("lat"), best.callMethod<jdouble>("getLatitude"));
-    meta.insert(QStringLiteral("lon"), best.callMethod<jdouble>("getLongitude"));
-}
-
 QString buildField(const char *name)
 {
     return QJniObject::getStaticObjectField("android/os/Build", name, "Ljava/lang/String;").toString();
@@ -228,7 +188,7 @@ void Capture::openCamera(const QString &owner)
     // Back and open again while asking: only the newest request's answer counts.
     const int asked = ++m_cameraAsks;
     ask(this, QCameraPermission{}, [this, asked](bool granted) {
-        // Back before the answer came (the request may be asked again for a while): no camera.
+        // Back before the answer came: no camera.
         if (!m_wanted || asked != m_cameraAsks) {
             return;
         }
@@ -280,9 +240,11 @@ void Capture::startCamera()
         connect(m_image.get(), &QImageCapture::imageSaved, this,
                 [this](int id, const QString &path) {
                     QJsonObject meta = m_meta;
-#ifdef Q_OS_ANDROID
-                    addFix(meta);
-#endif
+                    // No permission or no position: a photo without GPS is fine.
+                    if (const auto fix = lastFix(kFixMaxAgeMs)) {
+                        meta.insert(QStringLiteral("lat"), fix->lat);
+                        meta.insert(QStringLiteral("lon"), fix->lon);
+                    }
                     m_photoWait.stop();
                     Q_EMIT photoTaken(QFileInfo(path).fileName(),
                                       QString::fromUtf8(QJsonDocument(meta).toJson(QJsonDocument::Compact)),
@@ -356,7 +318,7 @@ void Capture::startVoice(const QString &owner)
     // Stop and start again while asking: only the newest request's answer counts.
     const int asked = ++m_voiceAsks;
     ask(this, QMicrophonePermission{}, [this, asked](bool granted) {
-        // Stopped before the answer came (the request may be asked again for a while): no note.
+        // Stopped before the answer came: no note.
         if (!m_voiceWanted || asked != m_voiceAsks) {
             return;
         }

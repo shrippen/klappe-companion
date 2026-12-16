@@ -1,50 +1,58 @@
-//! The session: owns the store and the sheets of all projects, saves after every accepted
+//! The session: owns the store, the projects and their VFX sheets, saves after every accepted
 //! edit.
 //!
 //! ```text
-//! page -> bridge -> Session -> Store  (<data>/project-<id>.yaml each, prefs.yaml, <outbox>/...)
-//!                      └────> klappe_datenblatt::Sheet (rules), one per project
+//! page -> bridge -> Session -> Store  (<data>/kopf-<id>.yaml, vfx-<id>.yaml, einstellungen.yaml, ...)
+//!                      ├────> Heads   the projects: name, deleted, joined (`head.rs`)
+//!                      └────> Sheets  klappe_datenblatt::Sheet (rules), one shown per project
 //! ```
-//! Projects that were joined (LF-05) are stored apart and read as one: `Sheets` holds what is
-//! stored and what every page and export sees; an edit of the view is written back to
-//! the stored projects (`write_back`).
+//! Projects that were joined (LF-05) read as one; `Sheets` holds what is stored and what every
+//! page and export sees; an edit of the view is written back to the stored sheets.
 //! Every call of the module works on the current project; opening another one switches it.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use companion_store::Store;
-use klappe_datenblatt::{view_ids, write_back, DeviceId, Mark, Now, Sheet, Stamp};
+use klappe_datenblatt::{day_ids, DeviceId, Mark, Now, Sheet, Stamp};
 use uuid::Uuid;
 
 use crate::clock::Clock;
+use crate::docs::Stale;
 use crate::error::ServiceError;
+use crate::head::{HeadMap, Heads, Project};
 use crate::i18n::{Catalogue, Language};
 use crate::licht::Light;
-use crate::prefs::{self, Prefs};
+use crate::memo::{self, Memo};
+use crate::prefs::Prefs;
 use crate::trash::Seen;
-use crate::vfx::Sheets;
-use crate::AutoCopy;
-use serde::de::DeserializeOwned;
+use crate::vfx::{SheetMap, Sheets, VfxDoc};
+use crate::{old, AutoCopy};
+use serde::{Deserialize, Serialize};
 
-/// Name of the document that holds this device's id; it is not part of a backup.
-const DEVICE_DOC: &str = "device";
+/// This installation's id; not part of a backup.
+#[derive(Debug, Serialize, Deserialize)]
+struct OwnId {
+    id: DeviceId,
+}
 
-/// The id a stored project or day is shown under: its own, or the older one it was joined
-/// into (`view_ids`). One answer for the session and the sync.
-pub(crate) fn shown_ids(sheets: &[Sheet]) -> impl Fn(Uuid) -> Uuid {
-    let ids = view_ids(sheets);
-    move |id| ids.get(&id).copied().unwrap_or(id)
+impl Memo for OwnId {
+    const DOC: &'static str = "geraet-id";
 }
 
 /// The one door for every page.
 #[derive(Debug)]
 pub struct Session {
     store: Store,
+    heads: Heads,
     sheets: Sheets,
+    /// Documents of an older schema that could not be read or moved; kept on disk.
+    old: old::Left,
     /// The project the calls work on; `None` on a device without a project.
     current: Option<Uuid>,
     device: DeviceId,
-    /// The highest mark of all sheets: the next edit's mark goes above it.
+    /// The highest mark of all projects, sheets and the modules' documents: the next edit's mark
+    /// goes above it.
     high: Mark,
     clock: Box<dyn Clock>,
     /// The device's language, as the platform names it; shown while the person chose none.
@@ -69,23 +77,23 @@ impl Session {
         device_lang: Language,
     ) -> Result<Self, ServiceError> {
         let store = Store::open(data, outbox)?;
-        let sheets = Sheets::load(&store, clock.now())?;
+        let old = old::migrate(&store, clock.now())?;
+        let heads = Heads::load(&store)?;
+        let sheets = Sheets::load(&store, clock.now(), &heads)?;
 
         let device = device_id(&store)?;
-        let high = sheets.high();
+        let high = sheets.high().max(heads.high());
         // The person's choices are not worth a failed start: unreadable ones give the defaults.
-        let prefs: Prefs = load_or_default(
-            &store,
-            prefs::DOC,
-            "prefs.yaml unreadable, using the defaults",
-        );
+        let prefs: Prefs = memo::read_or_default(&store);
         let catalogue = Catalogue::new(Language::pick(&prefs.language, device_lang))?;
         let seen = Seen::load(&store);
         let light = Light::load(&store, clock.now().timestamp().as_second());
 
         let mut session = Self {
             store,
+            heads,
             sheets,
+            old,
             current: None,
             device,
             high,
@@ -96,10 +104,14 @@ impl Session {
             seen,
             light,
         };
+        // A join that broke off between its two documents is done now.
+        session.follow_roots();
         // The project used last is open again, unless "Kein Projekt" was chosen.
         if !session.prefs.none {
             session.current = session.ordered().first().map(|s| s.id);
         }
+        session.note_file_marks::<companion_licht::Material>();
+        session.note_file_marks::<klappe_sucher::Sheet>();
         // A failed safety copy is no reason to refuse the data.
         if let Err(e) = session.auto_backup(AutoCopy::Daily) {
             eprintln!("safety copy not written: {e}");
@@ -138,14 +150,38 @@ impl Session {
         self.sheets.of(id)
     }
 
-    /// All projects as shown, deleted ones too.
+    /// The projects of the device.
+    pub(crate) fn heads(&self) -> &Heads {
+        &self.heads
+    }
+
+    /// The sheets of all projects as shown, deleted projects too.
     pub(crate) fn view(&self) -> &[Sheet] {
         self.sheets.view()
     }
 
-    /// All projects as stored: what a backup holds and a merge joins.
-    pub(crate) fn stored(&self) -> &[Sheet] {
+    /// The projects that are not deleted, each with its sheet.
+    pub(crate) fn living(&self) -> impl Iterator<Item = (&Project, &Sheet)> {
+        let living = self.heads.living();
+
+        living.filter_map(|p| Some((p, self.sheet_of(p.id)?)))
+    }
+
+    /// The VFX documents of all projects: what a backup holds and a merge joins.
+    pub(crate) fn sheet_docs(&self) -> &SheetMap {
         self.sheets.stored()
+    }
+
+    /// The stored sheets of the project, several where devices began them apart.
+    pub(crate) fn parts(&self, project: Uuid) -> &[Sheet] {
+        self.sheets.parts(self.heads.root(project))
+    }
+
+    /// The name of the project open; empty without one.
+    pub(crate) fn project_name(&self) -> &str {
+        let head = self.current.and_then(|id| self.heads.of(id));
+
+        head.map_or("", |p| &p.name.v)
     }
 
     /// The second of the highest mark: a clock behind it is wrong.
@@ -165,8 +201,20 @@ impl Session {
         self.current = id;
     }
 
-    pub(crate) fn unreadable(&self) -> &[String] {
-        self.sheets.unreadable()
+    /// Names of the documents that could not be read and were left untouched.
+    pub(crate) fn unreadable(&self) -> Vec<String> {
+        let all = [
+            self.heads.unreadable(),
+            self.sheets.unreadable(),
+            &self.old.unreadable,
+        ];
+
+        all.concat()
+    }
+
+    /// Names of the documents of an older schema that are sound but not moved yet.
+    pub(crate) fn unmoved(&self) -> &[String] {
+        &self.old.unmoved
     }
 
     pub(crate) fn store(&self) -> &Store {
@@ -195,17 +243,34 @@ impl Session {
         Now { stamp, mark }
     }
 
-    /// Takes over the projects from outside (an import) and keeps the marks of later edits
-    /// above everything in them. Only a project that differs is written; `Replace` also
-    /// removes the files of the projects that are not in `sheets`.
-    pub(crate) fn replace_sheets(
+    /// Takes over the projects and their sheets from outside (an import) and keeps the marks of
+    /// later edits above everything in them. Only a document that differs is written; `Remove`
+    /// also removes the documents that are in neither list.
+    pub(crate) fn replace_projects(
         &mut self,
-        sheets: Vec<Sheet>,
+        heads: HeadMap,
+        sheets: SheetMap,
         stale: Stale,
     ) -> Result<(), ServiceError> {
-        let high = sheets.iter().map(Sheet::high).max().unwrap_or(Mark::ZERO);
-        self.save_and_take(sheets, high, stale)?;
+        let at = self.clock.now();
+        // All is written first, the heads last: if it breaks off, every project here is still
+        // there and none is shown without its data. The marks count at once, as the next edit
+        // must be newer all the same.
+        let mut all = self.sheets.stored().clone();
+        all.extend(sheets.clone());
+        self.sheets
+            .save(&self.store, at, all, Stale::Keep, &self.heads)?;
+        self.note_mark(self.sheets.high());
+        let mut all = self.heads.stored().clone();
+        all.extend(heads.clone());
+        self.heads.save(&self.store, at, all, Stale::Keep)?;
+        self.note_mark(self.heads.high());
+
+        self.heads.save(&self.store, at, heads, stale)?;
+        self.sheets
+            .save(&self.store, at, sheets, stale, &self.heads)?;
         self.follow_roots();
+        self.saved(self.heads.high().max(self.sheets.high()));
         // "Kein Projekt" stays: the import opens nothing the person did not choose.
         let lost = self.current.is_some_and(|id| !self.is_shown(id));
         if lost || (self.current.is_none() && !self.prefs.none) {
@@ -215,12 +280,43 @@ impl Session {
         Ok(())
     }
 
-    /// Adds a project made here and saves it.
-    pub(crate) fn push_sheet(&mut self, sheet: Sheet, now: Now) -> Result<(), ServiceError> {
-        let mut next = self.sheets.stored().to_vec();
-        next.push(sheet);
+    /// Adds a project made here and saves it. The head goes last: a document without one shows
+    /// nowhere, so a try that broke off is simply done again.
+    pub(crate) fn push_project(
+        &mut self,
+        head: Project,
+        sheet: Sheet,
+        now: Now,
+    ) -> Result<(), ServiceError> {
+        let id = head.id;
+        self.save_sheets(id, VfxDoc::new(vec![sheet]), now.mark)?;
 
-        self.save_and_take(next, now.mark, Stale::Keep)
+        let mut heads = self.heads.stored().clone();
+        heads.insert(id, head);
+        self.save_heads(heads, now.mark)
+    }
+
+    /// Runs `change` on a copy of the project's head and saves it.
+    pub(crate) fn edit_head(
+        &mut self,
+        id: Uuid,
+        change: impl FnOnce(&mut Project, Now),
+    ) -> Result<(), ServiceError> {
+        let now = self.next_now();
+        let mut heads = self.heads.stored().clone();
+        change(heads.get_mut(&id).ok_or(ServiceError::NoProject)?, now);
+
+        self.save_heads(heads, now.mark)
+    }
+
+    /// Joins two projects: from now on they read as one, under the older's id.
+    pub(crate) fn join_heads(&mut self, a: Uuid, b: Uuid) -> Result<(), ServiceError> {
+        let now = self.next_now();
+        let next = self.heads.joined(a, b, now)?;
+        self.save_heads(next, now.mark)?;
+        self.follow_roots();
+
+        Ok(())
     }
 
     pub(crate) fn find_text(&self, key: &str) -> Option<&str> {
@@ -253,8 +349,7 @@ impl Session {
         self.edit_in(id, change)
     }
 
-    /// `edit` on the project `id` as shown; only the stored projects the edit changed are
-    /// written.
+    /// `edit` on the project `id` as shown.
     pub(crate) fn edit_in<T>(
         &mut self,
         id: Uuid,
@@ -265,31 +360,30 @@ impl Session {
         let mut after = before.clone();
         let out = change(&mut after, now)?;
 
-        let mut next = self.sheets.stored().to_vec();
-        write_back(&mut next, &before, &after);
-        self.save_and_take(next, now.mark, Stale::Keep)?;
+        let next = self.sheets.edited(id, &before, &after);
+        self.save_sheets(id, next, now.mark)?;
 
         Ok(out)
     }
 
-    /// Joins entries: `change` works on a copy of the stored projects (not read as one).
-    pub(crate) fn change_stored<T>(
-        &mut self,
-        change: impl FnOnce(&mut Vec<Sheet>, Now) -> Result<T, ServiceError>,
-    ) -> Result<T, ServiceError> {
-        let now = self.next_now();
-        let mut next = self.sheets.stored().to_vec();
-        let out = change(&mut next, now)?;
-        self.save_and_take(next, now.mark, Stale::Keep)?;
-        self.follow_roots();
+    /// The id a project or day is shown under: its own, or the older one it was joined into.
+    fn shown_ids(&self) -> impl Fn(Uuid) -> Uuid {
+        let sheets = self.sheets.stored().values();
+        let mut ids: BTreeMap<Uuid, Uuid> = sheets.flat_map(|d| day_ids(&d.sheets)).collect();
+        let heads = self.heads.stored().keys();
+        ids.extend(heads.map(|id| (*id, self.heads.root(*id))));
 
-        Ok(out)
+        move |id| ids.get(&id).copied().unwrap_or(id)
     }
 
     /// A project or day that was joined into an older one is shown under the older's id: the
     /// project in use and what was used last follow, so the app does not open another one.
     fn follow_roots(&mut self) {
-        let to = shown_ids(self.sheets.stored());
+        let at = self.clock.now();
+        if let Err(e) = self.sheets.follow(&self.store, at, &self.heads) {
+            eprintln!("sheets of a joined project stay apart: {e}");
+        }
+        let to = self.shown_ids();
         self.current = self.current.map(&to);
 
         let mut next = self.prefs.clone();
@@ -305,74 +399,61 @@ impl Session {
             .iter()
             .map(|(p, d)| (to(*p), to(*d)))
             .collect();
-        // The older project keeps its own settings; without any it takes the joined one's.
-        for (project, set) in &self.prefs.finders {
-            if to(*project) != *project {
-                next.finders.remove(project);
-                next.finders.entry(to(*project)).or_insert(set.clone());
-            }
-        }
         self.join_light_looks(&to);
+        self.join_finders(&to);
+        self.join_stills(&to);
         if next == self.prefs {
             return;
         }
 
         if let Err(e) = self.save_prefs(next) {
-            eprintln!("prefs.yaml not written: {e}");
+            eprintln!("einstellungen.yaml not written: {e}");
         }
     }
 
-    /// The one step every write of projects goes through (an edit, an import, a new
-    /// project): saves `next` (see `Sheets::save`), then keeps the marks of later edits above
-    /// `high`, and notes new deletions (`record_deletions`). A write that fails leaves the memory
-    /// as it was.
-    fn save_and_take(
-        &mut self,
-        next: Vec<Sheet>,
-        high: Mark,
-        stale: Stale,
-    ) -> Result<(), ServiceError> {
-        self.sheets
-            .save(&self.store, self.clock.now(), next, stale)?;
-        self.high = self.high.max(high);
-        self.record_deletions();
+    /// Saves the heads, then keeps the marks of later edits above `high` and notes new deletions.
+    /// A write that fails leaves the memory as it was.
+    fn save_heads(&mut self, next: HeadMap, high: Mark) -> Result<(), ServiceError> {
+        let at = self.clock.now();
+        self.heads.save(&self.store, at, next, Stale::Keep)?;
+        self.sheets.show(at, &self.heads);
+        self.saved(high);
 
         Ok(())
     }
-}
 
-/// What an import does with the documents of projects it does not hold.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Stale {
-    Keep,
-    Remove,
-}
+    /// Saves the project's VFX document; otherwise as `save_heads`.
+    pub(crate) fn save_sheets(
+        &mut self,
+        id: Uuid,
+        next: VfxDoc,
+        high: Mark,
+    ) -> Result<(), ServiceError> {
+        let at = self.clock.now();
+        self.sheets.put(&self.store, at, id, next, &self.heads)?;
+        self.saved(high);
 
-/// Reads a memo file; a missing or unreadable one gives the empty value, an unreadable one
-/// also a log line `note`: the file is only a hint or a choice, not worth a failed call. The
-/// next save writes it anew.
-pub(crate) fn load_or_default<T: DeserializeOwned + Default>(
-    store: &Store,
-    doc: &str,
-    note: &str,
-) -> T {
-    match store.load(doc) {
-        Ok(found) => found.unwrap_or_default(),
-        Err(e) => {
-            eprintln!("{note}: {e}");
-            T::default()
-        }
+        Ok(())
+    }
+
+    fn saved(&mut self, high: Mark) {
+        self.high = self.high.max(high);
+        self.record_deletions();
     }
 }
 
-/// This device's id: read from the data folder, or made once and saved there.
+/// This device's id: read from the data folder, or made once and saved there. One that cannot be
+/// read is made anew: to the others this is then one more device, whose entries join as ever. The
+/// photos and voice notes not uploaded yet stay here: each device uploads only its own.
 fn device_id(store: &Store) -> Result<DeviceId, ServiceError> {
-    if let Some(device) = store.load(DEVICE_DOC)? {
-        return Ok(device);
+    match memo::read::<OwnId>(store) {
+        Ok(Some(own)) => return Ok(own.id),
+        Ok(None) => {}
+        Err(e) => eprintln!("{}.yaml unreadable, a new id: {e}", OwnId::DOC),
     }
 
-    let device = DeviceId::new(Uuid::new_v4().as_fields().0);
-    store.save(DEVICE_DOC, &device)?;
+    let id = DeviceId::new(Uuid::new_v4().as_fields().0);
+    memo::write(store, &OwnId { id })?;
 
-    Ok(device)
+    Ok(id)
 }

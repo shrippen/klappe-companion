@@ -6,6 +6,8 @@ use std::time::{Duration, Instant};
 use klappe_datenblatt::{Added, DeviceId, Mark, Now, Sheet, Slate};
 
 use super::*;
+use crate::head::Project;
+use crate::vfx::VfxDoc;
 use crate::ServiceError;
 
 /// The start page must come up inside this (NF-08: 1.5 s on a Pixel 4; the build here is a
@@ -58,10 +60,10 @@ fn a_new_project_is_saved_alone_and_becomes_the_current_one() {
 
     assert!(added.is_new());
     assert_eq!(session.sheet().id, added.id());
-    assert_eq!(session.sheet().project.v, "Mythos");
+    assert_eq!(session.project_name(), "Mythos");
     assert_eq!(
         project_file(&dir).file_name().unwrap().to_str().unwrap(),
-        format!("project-{}.yaml", added.id())
+        format!("vfx-{}.yaml", added.id())
     );
     assert_eq!(
         session.sheet().template,
@@ -305,15 +307,21 @@ fn an_edit_writes_only_the_project_it_changed() {
     let mut session = open_bare(dir.path(), NOW);
     let a = session.add_project("A").unwrap().id();
     let b = session.add_project("B").unwrap().id();
-    let file = |id: Uuid| dir.path().join(format!("data/project-{id}.yaml"));
+    let file = |what: &str, id: Uuid| dir.path().join(format!("data/{what}-{id}.yaml"));
     let sentinel = "# not touched\n";
-    std::fs::write(file(a), sentinel).unwrap();
+    for what in ["kopf", "vfx"] {
+        std::fs::write(file(what, a), sentinel).unwrap();
+    }
 
     session.add_day("DT01").unwrap();
     session.rename_project(b, "B2").unwrap();
 
-    assert_eq!(std::fs::read_to_string(file(a)).unwrap(), sentinel);
-    assert!(std::fs::read_to_string(file(b)).unwrap().contains("B2"));
+    for what in ["kopf", "vfx"] {
+        assert_eq!(std::fs::read_to_string(file(what, a)).unwrap(), sentinel);
+    }
+    let read = |what| std::fs::read_to_string(file(what, b)).unwrap();
+    assert!(read("kopf").contains("B2"));
+    assert!(read("vfx").contains("DT01") && !read("vfx").contains("B2"));
 }
 
 #[test]
@@ -379,6 +387,94 @@ fn a_merge_import_keeps_all_projects_of_both() {
     assert_eq!(b.view(), before);
 }
 
+/// A has project P with DT01, B took it over from A's backup.
+fn one_project_on_two() -> (TempDir, TempDir, Session, Session) {
+    let (dir_a, dir_b) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let mut a = open_bare(dir_a.path(), NOW);
+    let mut b = open_bare(dir_b.path(), NOW);
+    a.add_project("P").unwrap();
+    a.add_day("DT01").unwrap();
+    hand_over(&a, &dir_b, "a.json");
+    b.import("a.json", "merge").unwrap();
+
+    (dir_a, dir_b, a, b)
+}
+
+// Review of #213: B's deletion hid the project in which A had worked on. Deleting clears the own
+// device only; a version that is in sight elsewhere may come back (owner, 16.12.2026).
+#[test]
+fn a_deletion_travels_nowhere_and_a_new_version_comes_back() {
+    let (dir_a, dir_b, mut a, mut b) = one_project_on_two();
+    let project = project_id(&a, "P");
+    a.add_day("DT02").unwrap();
+    b.remove_project(project).unwrap();
+
+    hand_over(&b, &dir_a, "b.json");
+    a.import("b.json", "merge").unwrap();
+    assert_eq!(names(&a), ["P"]);
+    assert_eq!(a.home_view().projects[0].days.len(), 2);
+
+    hand_over(&a, &dir_b, "a2.json");
+    b.import("a2.json", "merge").unwrap();
+    assert_eq!(names(&b), ["P"]);
+    assert_eq!(b.home_view().projects[0].days.len(), 2);
+}
+
+// Review of #213: a third device took B's deletion for its own.
+#[test]
+fn a_third_device_shows_the_project_in_either_order() {
+    let (_dir_a, _dir_b, mut a, mut b) = one_project_on_two();
+    a.add_day("DT02").unwrap();
+    b.remove_project(project_id(&b, "P")).unwrap();
+
+    let thirds = [[&a, &b], [&b, &a]].map(|order| {
+        let dir = TempDir::new().unwrap();
+        let mut third = open_bare(dir.path(), NOW);
+        for from in order {
+            hand_over(from, &dir, "from.json");
+            third.import("from.json", "merge").unwrap();
+        }
+        assert_eq!(names(&third), ["P"]);
+        assert_eq!(third.home_view().projects[0].days.len(), 2);
+
+        (dir, third)
+    });
+    assert_eq!(thirds[0].1.heads().stored(), thirds[1].1.heads().stored());
+}
+
+#[test]
+fn a_project_in_sight_on_neither_side_stays_in_the_trash() {
+    let (dir_a, _dir_b, mut a, mut b) = one_project_on_two();
+    let project = project_id(&a, "P");
+    a.remove_project(project).unwrap();
+    b.remove_project(project).unwrap();
+
+    hand_over(&b, &dir_a, "b.json");
+    a.import("b.json", "merge").unwrap();
+
+    assert!(names(&a).is_empty());
+    assert_eq!(a.trash_view().items.len(), 1);
+}
+
+#[test]
+fn a_project_joined_into_one_deleted_elsewhere_stays_in_sight() {
+    let (dir_a, _dir_b, mut a, mut b) = one_project_on_two();
+    let younger = a.add_project("Q").unwrap().id();
+    hand_over(&a, &_dir_b, "both.json");
+    b.import("both.json", "merge").unwrap();
+    let older = project_id(&b, "P");
+    b.join_projects(older, younger).unwrap();
+    b.remove_project(older).unwrap();
+    // A knows the older one only as deleted.
+    a.remove_project(older).unwrap();
+    assert_eq!(names(&a), ["Q"]);
+
+    hand_over(&b, &dir_a, "b.json");
+    a.import("b.json", "merge").unwrap();
+
+    assert_eq!(a.home_view().projects.len(), 1);
+}
+
 // Review of #176: an import does not open a project the person did not choose.
 #[test]
 fn an_import_keeps_kein_projekt() {
@@ -403,7 +499,7 @@ fn a_replace_import_leaves_only_the_projects_of_the_backup() {
     got.sort();
     assert_eq!(got, ["Gemeinsam", "Nur A"]);
     assert_eq!(project_files(&dir_b).len(), 2);
-    assert!(b.sheet().project.v == "Gemeinsam" || b.sheet().project.v == "Nur A");
+    assert!(b.project_name() == "Gemeinsam" || b.project_name() == "Nur A");
     drop(b);
     assert_eq!(open_bare(dir_b.path(), NOW).view().len(), 2);
 }
@@ -413,7 +509,7 @@ fn a_merge_writes_only_the_projects_that_changed() {
     let (_dir_a, dir_b, a, mut b) = two_devices();
     let own = project_id(&b, "Nur B");
     let sentinel = "# not touched\n";
-    let file = dir_b.path().join(format!("data/project-{own}.yaml"));
+    let file = dir_b.path().join(format!("data/vfx-{own}.yaml"));
     std::fs::write(&file, sentinel).unwrap();
     hand_over(&a, &dir_b, "a.json");
 
@@ -444,7 +540,8 @@ fn the_start_page_comes_up_fast_with_many_projects_and_takes() {
         mark: Mark::new(1, 0, DeviceId::new(1)),
     };
     for p in 0..5 {
-        let mut sheet = Sheet::new(&format!("Projekt {p}"), now);
+        let head = Project::new(&format!("Projekt {p}"), now).unwrap();
+        let mut sheet = Sheet::new(now);
         for d in 0..5 {
             let day = sheet.add_day(&format!("DT{d:02}"), now).unwrap().id();
             for t in 1..=40 {
@@ -456,9 +553,9 @@ fn the_start_page_comes_up_fast_with_many_projects_and_takes() {
                 sheet.add_take(day, slate, now).unwrap();
             }
         }
-        store
-            .save(&format!("project-{}", sheet.id), &sheet)
-            .unwrap();
+        store.save(&format!("kopf-{}", head.id), &head).unwrap();
+        let doc = VfxDoc::new(vec![sheet]);
+        store.save(&format!("vfx-{}", head.id), &doc).unwrap();
     }
 
     let started = Instant::now();
@@ -473,7 +570,7 @@ fn the_start_page_comes_up_fast_with_many_projects_and_takes() {
 
 /// A directory where the prefs' temporary file goes makes every prefs write fail.
 fn break_prefs(dir: &TempDir) {
-    std::fs::create_dir_all(dir.path().join("data/prefs.yaml.tmp")).unwrap();
+    std::fs::create_dir_all(dir.path().join("data/einstellungen.yaml.tmp")).unwrap();
 }
 
 #[test]
@@ -604,4 +701,20 @@ fn a_rename_may_change_the_case_of_its_own_name() {
     session.rename_project(id, "Nachtfalter").unwrap();
 
     assert_eq!(names(&session), ["Nachtfalter"]);
+}
+
+// Review of #213: the name led to a project nobody can open.
+#[test]
+fn a_project_whose_data_cannot_be_read_does_not_hold_its_name() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let lost = session.add_project("P").unwrap().id();
+    drop(session);
+    std::fs::write(project_file(&dir), "sheets: [").unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+
+    let new = session.add_project("P").unwrap();
+
+    assert!(new.is_new() && new.id() != lost);
+    assert!(session.join_offers().is_empty());
 }

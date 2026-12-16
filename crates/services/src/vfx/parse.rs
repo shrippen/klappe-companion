@@ -4,7 +4,7 @@
 use crate::copy::ImportMode;
 use klappe_datenblatt::{
     ChoiceOption, EntityKind, Field, FieldEdit, FieldId, FilterEdit, Kind, Label, LensEdit, Level,
-    MediaKind, Optics, Step, TrashKind, Unit,
+    MediaKind, Optics, Step, Unit,
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
@@ -20,11 +20,6 @@ fn named<T: DeserializeOwned>(what: &'static str, name: &str) -> Result<T, Servi
 
 /// `day`, `take`, `setup`, `splat`, `lens`, `filter`.
 pub fn entity_kind(name: &str) -> Result<EntityKind, ServiceError> {
-    named("kind", name)
-}
-
-/// `project`, `day`, `take`, `splat`, `lens`, `filter`, `field`.
-pub fn trash_kind(name: &str) -> Result<TrashKind, ServiceError> {
     named("kind", name)
 }
 

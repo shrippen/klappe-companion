@@ -45,6 +45,18 @@ void MeterFlow::stop()
     enter(Phase::Off);
 }
 
+void MeterFlow::shift(double stops)
+{
+    if (stops == m_shift) {
+        return;
+    }
+    m_shift = stops;
+    if (m_phase == Phase::Run) {
+        ask(m_found * std::exp2(m_shift));
+        enter(Phase::Run);
+    }
+}
+
 // The step the phase is at.
 MeterFlow::Act MeterFlow::take(const std::vector<double> &cells, const Exposure &exposure, std::int64_t now)
 {
@@ -78,7 +90,8 @@ MeterFlow::Act MeterFlow::take(const std::vector<double> &cells, const Exposure 
     case Phase::Half:
         if (gather(cells, exposure, kCheckFrames)) {
             Act act{Act::Kind::Checked, m_full, reading()};
-            ask(m_asked * 2);
+            m_found = m_asked * 2;
+            ask(m_found * std::exp2(m_shift));
             enter(Phase::Run);
             return act;
         }

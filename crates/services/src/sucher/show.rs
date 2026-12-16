@@ -1,6 +1,6 @@
 //! What the Sucher's pages show: the stills of a location, the counts and the format.
 
-use klappe_sucher::{presets, Format, Still};
+use klappe_sucher::{presets, Format, Sheet, Still};
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -46,6 +46,14 @@ pub struct PlaceStills {
 pub type FormatView = Format;
 
 impl Session {
+    /// How many living stills the project has; none while they cannot be read.
+    pub(crate) fn still_count(&self, project: Uuid) -> usize {
+        let sheet = self.project_file::<Sheet>(project).unwrap_or_default();
+        let living = sheet.stills.iter().filter(|s| s.deleted.v.is_none());
+
+        living.count()
+    }
+
     /// The living stills at a location, or with `None` those without one, newest first.
     pub fn sucher_stills(&self, place: Option<&str>) -> Result<Vec<StillView>, ServiceError> {
         let sheet = self.sucher_sheet()?;

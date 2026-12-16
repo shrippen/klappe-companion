@@ -14,21 +14,31 @@
 //! into it. A file with Git conflict markers or a newer schema is named and left alone; when
 //! it is this device's own, this device does not write it either.
 
+use companion_licht::Material;
 use klappe_datenblatt::Mark;
 use klappe_remote::{Condition, Fetched};
+use klappe_sucher::Sheet as Stills;
 use serde::Serialize;
+use uuid::Uuid;
 
 use crate::account::Connection;
 use crate::devices;
 use crate::error::ServiceError;
 use crate::klappe::{KlappeFiles, KlappeLink};
 use crate::session::Session;
+use crate::shared_file::{folder, SharedFile};
 use crate::sync_media::{MediaRemote, MediaStep};
 use crate::sync_status::SyncDone;
 use crate::vfx;
 
 const NOT_UPLOADED_KEY: &str = "ui.error.klappe_not_uploaded";
 const NO_COPY_KEY: &str = "ui.error.klappe_no_copy";
+const DEVICE_EXT: &str = ".yaml";
+
+/// Whether a path below `unterwegs/<module>/` is no device file: only `*.yaml` right there count.
+fn skipped(path: &str) -> bool {
+    path.contains('/') || !path.ends_with(DEVICE_EXT)
+}
 
 /// How a sync ended: the key of the text of a failure (empty for none) and what it found.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -109,6 +119,10 @@ pub struct SyncFetch {
     job: SyncJob,
     klappe: KlappeFiles,
     devices: Vec<Fetched>,
+    /// The files of `unterwegs/material/`: LUTs, frames, templates.
+    material: Vec<Fetched>,
+    /// The files of `unterwegs/sucher/`.
+    stills: Vec<Fetched>,
     /// The files of `unterwegs/geraete/`: the names of the devices (`devices.rs`).
     names: Vec<Fetched>,
 }
@@ -118,10 +132,16 @@ pub struct SyncFetch {
 pub struct SyncUpload {
     job: SyncJob,
     bytes: Vec<u8>,
+    /// This device's files for `unterwegs/material/` and `unterwegs/sucher/`; none while there is
+    /// nothing to share, or when the one on the server was left alone.
+    material: Option<Vec<u8>>,
+    stills: Option<Vec<u8>>,
     /// This device's file for `unterwegs/geraete/`.
     name: Vec<u8>,
     /// The project's highest mark in `bytes`.
     high: Mark,
+    /// A module's part stays here: edits wait all the same.
+    left_out: bool,
     /// The media files to move once the file is up.
     media: MediaStep,
 }
@@ -221,6 +241,8 @@ impl Session {
             job,
             klappe,
             devices,
+            material,
+            stills,
             names,
         } = fetch;
         if !self.link_holds(&job.link)? {
@@ -239,6 +261,11 @@ impl Session {
         report.devices = incoming.devices;
         report.refused = incoming.refused;
         self.take_in(job.link.project, incoming.sheets)?;
+        let material = self.take_material(job.link.project, material, &job.own);
+        report.refused.extend(material.refused);
+        let stills = self.take_files::<Stills>(job.link.project, stills, &job.own);
+        report.refused.extend(stills.refused);
+        self.record_deletions();
 
         // A folder never read as a Klappe project (mistyped) gets no `unterwegs/` of ours.
         let dir = self.store().klappe_dir(&job.link.project.to_string())?;
@@ -253,9 +280,12 @@ impl Session {
         let high = self.group_high(job.link.project);
         let media = MediaStep {
             store: self.store().clone(),
-            link: job.link.clone(),
             device: self.device(),
-            plan: self.media_plan(job.link.project),
+            plans: vec![
+                self.media_plan(&job.link),
+                self.lut_media_plan(&job.link),
+                self.still_media_plan(&job.link),
+            ],
         };
 
         Ok((
@@ -263,11 +293,23 @@ impl Session {
             Some(SyncUpload {
                 job,
                 bytes,
+                material: material.own,
+                stills: stills.own,
+                left_out: material.left_out || stills.left_out,
                 name,
                 high,
                 media,
             }),
         ))
+    }
+}
+
+impl Session {
+    /// The highest mark of what `project` shares, every module's: what files made now hold at most.
+    pub(crate) fn group_high(&self, project: Uuid) -> Mark {
+        self.sheets_high(project)
+            .max(self.file_high::<Material>(project))
+            .max(self.file_high::<Stills>(project))
     }
 }
 
@@ -315,6 +357,7 @@ fn finish(upload: SyncUpload, mut report: SyncReport, remote: &impl MediaRemote)
         done: Some(Box::new(SyncDone {
             link: upload.job.link,
             high: upload.high,
+            left_out: upload.left_out,
             media_waiting: waiting.up,
             held: waiting.held,
         })),
@@ -327,21 +370,31 @@ impl Connection {
     /// `unterwegs/<module>/`.
     pub(crate) fn fetch_sync(&self, job: SyncJob) -> Result<SyncFetch, ServiceError> {
         let klappe = self.fetch_klappe(&job.link)?;
-        let folder = vfx::sync::folder(&job.link);
+        let sheets = vfx::sync::folder(&job.link);
         // Only the files right in the folder; none while no device wrote one.
         let devices = self
             .client()
-            .fetch_tree(&folder, vfx::sync::skipped)?
+            .fetch_tree(&sheets, skipped)?
             .unwrap_or_default();
-
+        let material = self.fetch_files::<Material>(&job.link)?;
+        let stills = self.fetch_files::<Stills>(&job.link)?;
         let names = self.fetch_names(&job.link);
 
         Ok(SyncFetch {
             job,
             klappe,
             devices,
+            material,
+            stills,
             names,
         })
+    }
+
+    /// The device files of a module; none while no device wrote one.
+    fn fetch_files<T: SharedFile>(&self, link: &KlappeLink) -> Result<Vec<Fetched>, ServiceError> {
+        let files = self.client().fetch_tree(&folder::<T>(link), skipped)?;
+
+        Ok(files.unwrap_or_default())
     }
 
     /// The device name files; a missing folder or a failure gives none: the names are no
@@ -360,15 +413,27 @@ impl Connection {
 
     /// Writes this device's file, and the folders above it where missing.
     pub(crate) fn put_sync(&self, upload: &SyncUpload) -> Result<(), ServiceError> {
-        let folder = vfx::sync::folder(&upload.job.link);
-        self.client().make_folder(&folder)?;
+        let link = &upload.job.link;
+        self.put_own(&vfx::sync::folder(link), upload, &upload.bytes)?;
+        if let Some(bytes) = &upload.material {
+            self.put_own(&folder::<Material>(link), upload, bytes)?;
+        }
+        if let Some(bytes) = &upload.stills {
+            self.put_own(&folder::<Stills>(link), upload, bytes)?;
+        }
+        self.put_name(upload);
+
+        Ok(())
+    }
+
+    fn put_own(&self, folder: &str, upload: &SyncUpload, bytes: &[u8]) -> Result<(), ServiceError> {
+        self.client().make_folder(folder)?;
         // The device's own file: nobody else writes it, so no condition.
         self.client().put(
             &format!("{folder}/{}", upload.job.own),
-            &upload.bytes,
+            bytes,
             Condition::Any,
         )?;
-        self.put_name(upload);
 
         Ok(())
     }
@@ -406,8 +471,18 @@ impl SyncFetch {
             job,
             klappe,
             devices,
+            material: Vec::new(),
+            stills: Vec::new(),
             names: Vec::new(),
         }
+    }
+
+    pub(crate) fn with_material(self, material: Vec<Fetched>) -> Self {
+        Self { material, ..self }
+    }
+
+    pub(crate) fn with_stills(self, stills: Vec<Fetched>) -> Self {
+        Self { stills, ..self }
     }
 
     pub(crate) fn with_names(self, names: Vec<Fetched>) -> Self {
@@ -441,6 +516,7 @@ impl SyncPut {
             done: Some(Box::new(SyncDone {
                 link: self.upload.job.link.clone(),
                 high: self.upload.high,
+                left_out: self.upload.left_out,
                 media_waiting: 0,
                 held: Vec::new(),
             })),
@@ -457,5 +533,31 @@ impl SyncUpload {
 
     pub(crate) fn name(&self) -> &[u8] {
         &self.name
+    }
+
+    pub(crate) fn material(&self) -> Option<&[u8]> {
+        self.material.as_deref()
+    }
+
+    pub(crate) fn stills(&self) -> Option<&[u8]> {
+        self.stills.as_deref()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_device_files_right_in_the_folder_are_fetched() {
+        assert!(!skipped("0000beef.yaml"));
+        for path in [
+            "notiz.txt",
+            "alt",
+            "alt/0000beef.yaml",
+            "x.yaml/0000beef.yaml",
+        ] {
+            assert!(skipped(path), "{path}");
+        }
     }
 }

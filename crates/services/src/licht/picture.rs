@@ -31,7 +31,7 @@ pub struct PictureView {
 }
 
 /// The word a choice has in the catalogue: its name in the document.
-fn choice<T: Serialize>(value: T) -> String {
+pub(super) fn choice<T: Serialize>(value: T) -> String {
     match serde_json::to_value(value) {
         Ok(serde_json::Value::String(name)) => name,
         _ => String::new(),
@@ -51,8 +51,8 @@ fn view_keys(look: &Look) -> Vec<String> {
     }
 }
 
-fn template_key(template: Template) -> String {
-    format!("ui.light.template.{}", choice(template))
+pub(super) fn template_key(template: Template) -> String {
+    format!("ui.light.said.template.{}", choice(template))
 }
 
 fn wave_key(wave: WaveMode) -> String {
@@ -71,10 +71,17 @@ impl Session {
             .iter()
             .map(|key| self.text(key).to_string())
             .collect();
+        if look.view == View::FalseColor {
+            let own = look.own_template().and_then(|id| self.own_template(id));
+            if let Some(own) = own {
+                parts.truncate(1);
+                parts.push(own.name);
+            }
+        }
         if look.view == View::Picture {
             let lut = look.lut.filter(|_| look.lut_on);
-            let named = self.light.book.luts.iter().find(|l| Some(l.id) == lut);
-            parts.extend(named.map(|l| l.name.clone()));
+            let named = self.light_luts().into_iter().find(|l| Some(l.id) == lut);
+            parts.extend(named.map(|l| l.name));
             if look.frame_on {
                 parts.push(self.ratio_text(look.frame_ratio, 1.0));
             }
@@ -125,41 +132,38 @@ impl Session {
         }
     }
 
-    /// Keeps the picture `file` of the outbox, the view as seen. The file goes into the media
-    /// first, so no picture names a file never kept.
+    /// Keeps the picture `file` of the outbox, the view as seen.
     pub fn light_keep_picture(&mut self, file: &str) -> Result<Uuid, ServiceError> {
-        let id = Uuid::new_v4();
-        let media = format!("{id}.{PICTURE_EXT}");
-        self.store().keep_media(file, &media)?;
+        self.keeping(file, |s, keeping| {
+            let id = Uuid::new_v4();
+            let media = format!("{id}.{PICTURE_EXT}");
+            keeping.file(&media)?;
 
-        let picture = Picture {
-            id,
-            name: self.next_picture_name(),
-            at: self.now().timestamp(),
-            said: self.look_text(&self.light_look()),
-            file: media.clone(),
-        };
-        let kept = self.edit_light(|book| {
-            book.keep_picture(picture);
-            Ok(id)
-        });
-        // Saved: a file that stays in the outbox is harmless.
-        let _ = match kept {
-            Ok(_) => self.store().drop_outbox(file),
-            Err(_) => self.store().forget_media(&media),
-        };
-
-        kept
+            let picture = Picture {
+                id,
+                name: s.next_picture_name(),
+                at: s.now().timestamp(),
+                said: s.look_text(&s.light_look()),
+                file: media,
+            };
+            s.edit_light(|book| {
+                book.keep_picture(picture);
+                Ok(id)
+            })
+        })
     }
 
     /// "Bild 3" after two; never a name another picture has.
     fn next_picture_name(&self) -> String {
-        let pictures = &self.light.book.pictures;
+        let book = &self.light.book;
+        let pictures = &book.pictures;
+        // One in the trash may come back with its name.
+        let gone = |name: &String| book.gone.iter().any(|g| g.what.name() == name);
         let named = |number: usize| fill(self.text(NAME_KEY), &[&number.to_string()]);
 
         (pictures.len() + 1..)
             .map(named)
-            .find(|name| !pictures.iter().any(|p| &p.name == name))
+            .find(|name| !pictures.iter().any(|p| &p.name == name) && !gone(name))
             .unwrap_or_default()
     }
 

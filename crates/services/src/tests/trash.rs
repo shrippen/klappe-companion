@@ -9,7 +9,7 @@ use crate::Removed;
 fn removed(session: &Session, kind: TrashKind, key: impl ToString) -> Removed {
     Removed {
         project: session.sheet().id,
-        kind,
+        kind: kind.into(),
         key: key.to_string(),
     }
 }
@@ -31,7 +31,7 @@ fn a_delete_says_what_it_took_and_the_page_lists_it_until_restored() {
     let item = &view.items[0];
     assert_eq!(
         (item.kind, item.label.as_str()),
-        (TrashKind::Take, "12/4 T1")
+        (TrashKind::Take.into(), "12/4 T1")
     );
     assert_eq!(item.day.as_deref(), Some("DT05"));
     assert_eq!(item.project, "P");
@@ -97,7 +97,7 @@ fn a_deleted_project_is_listed_and_comes_back_with_its_days_and_becomes_current(
         what,
         Removed {
             project,
-            kind: TrashKind::Project,
+            kind: crate::head::Kind::Project.into(),
             key: project.to_string()
         }
     );
@@ -219,7 +219,7 @@ fn merging_the_safety_copy_brings_the_replaced_project_back() {
 fn only_a_listed_safety_copy_can_be_merged() {
     let (_dir, mut b) = replaced();
 
-    assert!(b.merge_copy("../data/device.yaml").is_err());
+    assert!(b.merge_copy("../data/geraet-id.yaml").is_err());
     assert!(b.merge_copy("auto-1999-01-01-000000.json").is_err());
 }
 

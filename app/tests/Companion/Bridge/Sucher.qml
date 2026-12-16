@@ -64,9 +64,24 @@ QtObject {
         sucher.fieldsValue = sucher.fieldsValue.map(f => Object.assign({}, f, { shown: next.includes(f.key) }))
         return sucher.run("fields:" + json)
     }
-    function keep(file, focal, fw, fh, lut, place, lat, lon) { return sucher.run("keep:" + file + ":" + place) ? "s1" : "" }
+    // Where the last still was taken, [lat, lon].
+    property var keptAt: []
+    function keep(file, focal, fw, fh, lut, place, lat, lon) {
+        sucher.keptAt = [lat, lon]
+        return sucher.run("keep:" + file + ":" + place) ? "s1" : ""
+    }
     function setPlace(id, place) { return sucher.run("place:" + id + ":" + place) }
     function setName(id, text) { return sucher.run("name:" + id + ":" + text) }
     function setNote(id, text) { return sucher.run("note:" + id + ":" + text) }
-    function remove(id) { return sucher.run("remove:" + id) }
+    // As the bridge: the still is gone and the pages reread before the call is back.
+    function remove(id) {
+        sucher.run("remove:" + id)
+        const left = {}
+        for (const place in sucher.stillsValue) {
+            left[place] = sucher.stillsValue[place].filter(s => s.id !== id)
+        }
+        sucher.stillsValue = left
+        Shell.bump()
+        return true
+    }
 }

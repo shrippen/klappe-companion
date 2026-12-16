@@ -267,6 +267,11 @@ void FixedCamera::relock()
     m_flow.begin();
 }
 
+void FixedCamera::setExposure(double stops)
+{
+    m_flow.shift(stops);
+}
+
 QString FixedCamera::takePicture()
 {
     const QImage picture = CameraPicture::sample(m_last, m_last.width());

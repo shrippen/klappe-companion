@@ -4,13 +4,13 @@
 //! ends the phase.
 //!
 //! ```text
-//! unterwegs/vfx/medien/<device>/<id>.<ext>      written once by its device, never changed
+//! unterwegs/<module>/medien/<device>/<id>.<ext>      written once by its device, never changed
 //!   upload    list medien/<own>/, PUT each own living file the server lacks
 //!   download  GET medien/<born.device>/<id>.<ext> for each living medium without a local
 //!             file; 404 is "not there yet", the next sync tries again
 //! ```
 //! There is no way to cancel a running sync, so the step stays short by the size of the
-//! files (a photo is about 0.5 MB, at most `MEDIA_MAX_BYTES`).
+//! files (a photo is about 0.5 MB; each module says how large its files may be).
 
 use std::collections::BTreeSet;
 
@@ -20,10 +20,45 @@ use klappe_remote::{Client, Condition, Entry, EntryKind, RemoteError};
 use serde::{Deserialize, Serialize};
 
 use crate::error::ServiceError;
-use crate::klappe::KlappeLink;
-use crate::session::load_or_default;
-use crate::vfx::sync::{media_folder, MediaPlan};
-use crate::vfx::MEDIA_MAX_BYTES;
+use crate::memo::{self, Memo};
+
+/// Below `unterwegs/<module>/`: `medien/<device>/<id>.<ext>`.
+const MEDIA_FOLDER: &str = "medien";
+
+/// A living medium of another device: whose file it is, and its file name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct MediaRef {
+    pub(crate) device: DeviceId,
+    pub(crate) name: String,
+}
+
+/// The files of a module's living media in a project: this device's to upload, the others' to
+/// fetch.
+#[derive(Debug)]
+pub(crate) struct MediaPlan {
+    /// `…/unterwegs/<module>/medien`.
+    folder: String,
+    /// A larger file of another device is left out.
+    max_bytes: u64,
+    pub(crate) mine: Vec<String>,
+    pub(crate) others: Vec<MediaRef>,
+}
+
+impl MediaPlan {
+    /// Nothing to move yet; `module` is the module's folder in the project.
+    pub(crate) fn new(module: &str, max_bytes: u64) -> Self {
+        Self {
+            folder: format!("{module}/{MEDIA_FOLDER}"),
+            max_bytes,
+            mine: Vec::new(),
+            others: Vec::new(),
+        }
+    }
+
+    fn of_device(&self, device: DeviceId) -> String {
+        format!("{}/{device}", self.folder)
+    }
+}
 
 /// What the media step does with the server.
 pub(crate) trait MediaRemote {
@@ -52,24 +87,22 @@ impl MediaRemote for Client {
     }
 }
 
-/// Name of the document that holds which own media files the server is known to hold: the
-/// purge of LF-63 removes an own file only then. Never in a backup or export.
-const HELD_DOC: &str = "medienserver";
-
-/// The names of this device's media files the server holds. Only grows: the server does not
-/// forget a file.
+/// The names of this device's media files the server is known to hold: the purge of LF-63 removes
+/// an own file only then. Only grows: the server does not forget a file. Never in a backup or export.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Held {
     #[serde(default)]
     files: BTreeSet<String>,
 }
 
+impl Memo for Held {
+    const DOC: &'static str = "medienserver";
+}
+
 impl Held {
     /// The record; a missing or unreadable one holds nothing, so no file is removed.
     pub(crate) fn load(store: &Store) -> Self {
-        let note = format!("{HELD_DOC}.yaml unreadable, no own file counts as held");
-
-        load_or_default(store, HELD_DOC, &note)
+        memo::read_or_default(store)
     }
 
     pub(crate) fn has(&self, name: &str) -> bool {
@@ -85,7 +118,7 @@ impl Held {
             return Ok(());
         }
 
-        Ok(store.save(HELD_DOC, &held)?)
+        memo::write(store, &held)
     }
 }
 
@@ -100,13 +133,13 @@ pub(crate) struct Waiting {
     pub(crate) held: Vec<String>,
 }
 
-/// What the media step needs: the files, the link and this device, ready for a thread.
+/// What the media step needs: the files, this device and what each module moves, ready for a
+/// thread.
 #[derive(Debug)]
 pub(crate) struct MediaStep {
     pub(crate) store: Store,
-    pub(crate) link: KlappeLink,
     pub(crate) device: DeviceId,
-    pub(crate) plan: MediaPlan,
+    pub(crate) plans: Vec<MediaPlan>,
 }
 
 /// Whether the connection or the login failed: the next file would wait out the same timeout,
@@ -118,34 +151,42 @@ fn lost(e: &RemoteError) -> bool {
 impl MediaStep {
     /// Runs the step; a failure is logged and what was not moved counts as waiting.
     pub(crate) fn run(&self, remote: &impl MediaRemote) -> Waiting {
-        let mut waiting = Waiting::default();
-        if let Err(e) = self.move_files(remote, &mut waiting) {
-            eprintln!("media not synced: {e}");
+        let mut all = Waiting::default();
+        for plan in &self.plans {
+            let mut waiting = Waiting::default();
+            if let Err(e) = self.move_files(plan, remote, &mut waiting) {
+                eprintln!("media not synced: {e}");
+            }
+            all.up += waiting.up;
+            all.down += waiting.down;
+            all.came += waiting.came;
+            all.held.extend(waiting.held);
         }
 
-        waiting
+        all
     }
 
     fn move_files(
         &self,
+        plan: &MediaPlan,
         remote: &impl MediaRemote,
         waiting: &mut Waiting,
     ) -> Result<(), ServiceError> {
-        let own = self.local(&self.plan.mine)?;
+        let own = self.local(&plan.mine)?;
         waiting.up = own.len();
         // An own file lacking here is not waiting: the server may never have had it.
         waiting.down = self
-            .missing_here()?
+            .missing_here(plan)?
             .iter()
             .filter(|o| o.device != self.device)
             .count();
 
         // A failed upload must not keep the downloads from running.
-        if let Err(e) = self.upload(remote, &own, waiting) {
+        if let Err(e) = self.upload(plan, remote, &own, waiting) {
             eprintln!("media not uploaded: {e}");
         }
 
-        self.download(remote, waiting)
+        self.download(plan, remote, waiting)
     }
 
     /// The names of `names` whose file is on this device.
@@ -161,9 +202,9 @@ impl MediaStep {
     }
 
     /// The media of other devices whose file this device lacks.
-    fn missing_here(&self) -> Result<Vec<&crate::vfx::sync::MediaRef>, ServiceError> {
+    fn missing_here<'a>(&self, plan: &'a MediaPlan) -> Result<Vec<&'a MediaRef>, ServiceError> {
         let mut missing = Vec::new();
-        for other in &self.plan.others {
+        for other in &plan.others {
             if self.store.media_path(&other.name)?.is_none() {
                 missing.push(other);
             }
@@ -175,6 +216,7 @@ impl MediaStep {
     /// Puts each of `own` the server lacks; the list of the folder is one request.
     fn upload(
         &self,
+        plan: &MediaPlan,
         remote: &impl MediaRemote,
         own: &[String],
         waiting: &mut Waiting,
@@ -183,7 +225,7 @@ impl MediaStep {
             return Ok(());
         }
 
-        let folder = media_folder(&self.link, self.device);
+        let folder = plan.of_device(self.device);
         let there = match remote.list(&folder)? {
             Some(entries) => entries,
             None => {
@@ -222,11 +264,12 @@ impl MediaStep {
     /// Gets each file of another device this device lacks; one not there yet stays waiting.
     fn download(
         &self,
+        plan: &MediaPlan,
         remote: &impl MediaRemote,
         waiting: &mut Waiting,
     ) -> Result<(), ServiceError> {
-        for other in self.missing_here()? {
-            let path = format!("{}/{}", media_folder(&self.link, other.device), other.name);
+        for other in self.missing_here(plan)? {
+            let path = format!("{}/{}", plan.of_device(other.device), other.name);
             let bytes = match remote.get(&path) {
                 Ok(Some(bytes)) => bytes,
                 Ok(None) => continue,
@@ -238,7 +281,7 @@ impl MediaStep {
                     continue;
                 }
             };
-            if bytes.len() as u64 > MEDIA_MAX_BYTES {
+            if bytes.len() as u64 > plan.max_bytes {
                 eprintln!("medium {} too big, left out", other.name);
                 continue;
             }

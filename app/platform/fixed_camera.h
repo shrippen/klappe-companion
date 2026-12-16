@@ -55,11 +55,13 @@ public:
     void setVideoSink(QVideoSink *sink);
 
     // Asks for the permission, starts the camera and finds the exposure. Called by the tap that opens
-    // the page (see Capture::openCamera). The screen stays on until close().
+    // the page. The screen stays on until close().
     Q_INVOKABLE void open();
     Q_INVOKABLE void close();
     // Finds the exposure again, for another picture or other light; opens a camera that was lost.
     Q_INVOKABLE void relock();
+    // So many stops more or less light than it found by itself.
+    Q_INVOKABLE void setExposure(double stops);
     // Writes the last picture as a JPEG into the outbox; its name, empty without a picture.
     Q_INVOKABLE QString takePicture();
     // Which traces to draw for each picture (served as image://traces/wave/<n>, scope/<n>):

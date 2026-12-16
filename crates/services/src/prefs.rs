@@ -1,5 +1,5 @@
 //! The person's device preferences: theme and language, and what was used last, one small
-//! document beside the projects (`prefs.yaml`; not synced, not in a backup). The language
+//! document beside the projects (`einstellungen.yaml`; not synced, not in a backup). The language
 //! empty means the device's own.
 
 use std::collections::BTreeMap;
@@ -9,11 +9,8 @@ use uuid::Uuid;
 
 use crate::error::ServiceError;
 use crate::i18n::Language;
+use crate::memo::{self, Memo};
 use crate::session::Session;
-use crate::sucher::FinderPrefs;
-
-/// Name of the preferences' document in the data folder.
-pub(crate) const DOC: &str = "prefs";
 
 /// How the app looks.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -50,10 +47,10 @@ pub struct Prefs {
     pub none: bool,
     /// The id of the module used last; its actions stand in the start page's thumb bar.
     pub module: String,
-    /// How the Sucher is set, per project (owner, 15.12.2026).
-    pub(crate) finders: BTreeMap<Uuid, FinderPrefs>,
-    /// This phone's true focal length over the one it tells, once matched beside a film camera.
-    pub(crate) focal_scale: Option<f64>,
+}
+
+impl Memo for Prefs {
+    const DOC: &'static str = "einstellungen";
 }
 
 /// The languages to choose from.
@@ -128,13 +125,13 @@ impl Session {
             ..self.prefs.clone()
         };
         if let Err(e) = self.save_prefs(next) {
-            eprintln!("prefs.yaml not written: {e}");
+            eprintln!("einstellungen.yaml not written: {e}");
         }
     }
 
     /// Writes `next` and keeps it only when that worked.
     pub(crate) fn save_prefs(&mut self, next: Prefs) -> Result<(), ServiceError> {
-        self.store().save(DOC, &next)?;
+        memo::write(self.store(), &next)?;
         self.prefs = next;
 
         Ok(())

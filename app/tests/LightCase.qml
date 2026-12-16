@@ -150,7 +150,6 @@ TestCase {
         "ui.light.mono.green": "G",
         "ui.light.mono.blue": "B",
         "ui.light.tool.lut": "LUT",
-        "ui.light.template.wall": "Wand in Blenden",
         "ui.camera.open": "OPEN",
         "ui.camera.fill": "FILL",
         "ui.light.short.false_color": "FLSCLR",
@@ -159,6 +158,7 @@ TestCase {
         "ui.light.short.wave": "WVFRM",
         "ui.light.short.scope": "VCTSCP",
         "ui.light.short.card": "Karte",
+        "ui.camera.exposure": "BEL",
         "ui.light.short.relock": "Neu",
         "ui.light.short.greenscreen": "GRNSCR"
     })

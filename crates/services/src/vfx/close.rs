@@ -18,10 +18,9 @@ use uuid::Uuid;
 
 use crate::error::ServiceError;
 use crate::i18n::fill;
-use crate::session::{load_or_default, Session};
+use crate::memo::{self, Memo};
+use crate::session::Session;
 
-/// Name of the record's document in the data folder.
-const DOC: &str = "tagesabschluss";
 pub(super) const CLOSED_KEY: &str = "ui.close.marked";
 pub(super) const UNSHARED_KEY: &str = "ui.close.unshared";
 pub(super) const CHANGED_KEY: &str = "ui.close.changed";
@@ -33,15 +32,18 @@ pub(crate) struct CloseRecord {
     days: BTreeMap<Uuid, Closed>,
 }
 
+impl Memo for CloseRecord {
+    const DOC: &'static str = "tagesabschluss";
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 struct Closed {
     /// When it was closed, as a stamp (instant and offset).
     at: String,
     /// A print of the day's data then (`day_print`).
     print: String,
-    /// Whether the day's ZIP was shared or saved since; none for a close from before this was noted.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    shared: Option<bool>,
+    /// Whether the day's ZIP was shared or saved since.
+    shared: bool,
 }
 
 /// Whether and how the day was closed.
@@ -124,10 +126,10 @@ impl Session {
         let closed = Closed {
             at: self.now().to_string(),
             print: day_print(sheet, day),
-            shared: Some(false),
+            shared: false,
         };
         record.days.insert(day, closed);
-        self.store().save(DOC, &record)?;
+        memo::write(self.store(), &record)?;
 
         self.day_close(day)
     }
@@ -139,8 +141,8 @@ impl Session {
 
         let mut record = self.close_record();
         if let Some(closed) = record.days.get_mut(&day) {
-            closed.shared = Some(true);
-            self.store().save(DOC, &record)?;
+            closed.shared = true;
+            memo::write(self.store(), &record)?;
         }
 
         self.day_close(day)
@@ -177,9 +179,10 @@ impl Session {
             };
         }
 
-        let (state, key) = match closed.shared {
-            Some(false) => (CloseState::Unshared, UNSHARED_KEY),
-            _ => (CloseState::Closed, CLOSED_KEY),
+        let (state, key) = if closed.shared {
+            (CloseState::Closed, CLOSED_KEY)
+        } else {
+            (CloseState::Unshared, UNSHARED_KEY)
         };
 
         DayClose {
@@ -190,10 +193,6 @@ impl Session {
 
     /// The record as kept; one that cannot be read counts as empty: it is only a note.
     pub(crate) fn close_record(&self) -> CloseRecord {
-        load_or_default(
-            self.store(),
-            DOC,
-            "day close record unreadable, starting over",
-        )
+        memo::read_or_default(self.store())
     }
 }

@@ -54,6 +54,26 @@ impl Light {
         self.alter(|s| Ok(s.toggle_kept_light_check(&check.to_string())?))
     }
 
+    pub(super) fn checks(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.light_checks()))
+    }
+
+    pub(super) fn add_check(self: Pin<&mut Self>, name: &QString) -> bool {
+        self.alter(|s| Ok(s.add_light_check(&name.to_string())?))
+    }
+
+    pub(super) fn rename_check(self: Pin<&mut Self>, id: &QString, name: &QString) -> bool {
+        self.alter(|s| Ok(s.rename_light_check(&id.to_string(), &name.to_string())?))
+    }
+
+    pub(super) fn remove_check(self: Pin<&mut Self>, id: &QString) -> bool {
+        self.alter(|s| Ok(s.remove_light_check(&id.to_string())?))
+    }
+
+    pub(super) fn reset_checks(self: Pin<&mut Self>) -> bool {
+        self.alter(|s| Ok(s.reset_light_checks()?))
+    }
+
     pub(super) fn checks_asked(self: Pin<&mut Self>) -> bool {
         self.alter(|s| Ok(s.light_checks_asked()?))
     }
@@ -66,8 +86,12 @@ impl Light {
         self.alter(|s| Ok(s.rename_light(uuid(id)?, &name.to_string())?))
     }
 
-    pub(super) fn remove(self: Pin<&mut Self>, id: &QString) -> bool {
-        self.alter(|s| Ok(s.remove_light(uuid(id)?)?))
+    pub(super) fn remove(mut self: Pin<&mut Self>, id: &QString) -> bool {
+        let done = self
+            .as_mut()
+            .change(|s| Ok(Some(s.remove_light(uuid(id)?)?)));
+
+        self.announce_removed(done)
     }
 
     pub(super) fn add_lut(self: Pin<&mut Self>, file: &QString, name: &QString) -> QString {
@@ -109,12 +133,54 @@ impl Light {
         self.show(Call::View, |s| Ok(s.light_bands()))
     }
 
-    pub(super) fn frame_ratio(self: Pin<&mut Self>, width: &QString, height: &QString) -> f64 {
-        let ratio = self.attempt(Call::View, |s| {
-            Ok(s.light_ratio(&width.to_string(), &height.to_string()))
+    pub(super) fn templates(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.light_templates()))
+    }
+
+    pub(super) fn add_template(self: Pin<&mut Self>) -> QString {
+        self.make(|s| Ok(s.light_add_template()?))
+    }
+
+    pub(super) fn own_template(self: Pin<&mut Self>, id: &QString) -> QString {
+        self.show(Call::View, |s| Ok(s.light_own_template(uuid(id)?)?))
+    }
+
+    pub(super) fn set_template(mut self: Pin<&mut Self>, id: &QString, json: &QString) -> bool {
+        let kept = self.as_mut().attempt(Call::Command, |s| {
+            let text = serde_json::from_str(&json.to_string())?;
+            Ok(s.light_set_template(uuid(id)?, text)?)
+        });
+        // Refused bands are no change; kept ones the other pages read again.
+        if kept != Some(true) {
+            return false;
+        }
+        self.succeeded();
+
+        true
+    }
+
+    pub(super) fn add_band(self: Pin<&mut Self>, id: &QString) -> bool {
+        self.alter(|s| Ok(s.light_add_band(uuid(id)?)?))
+    }
+
+    pub(super) fn remove_template(self: Pin<&mut Self>, id: &QString) -> bool {
+        self.alter(|s| Ok(s.light_remove_template(uuid(id)?)?))
+    }
+
+    pub(super) fn frames(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.light_frames()))
+    }
+
+    pub(super) fn add_frame(self: Pin<&mut Self>, width: &QString, height: &QString) -> f64 {
+        let ratio = self.attempt(Call::Command, |s| {
+            Ok(s.light_add_frame(&width.to_string(), &height.to_string())?)
         });
 
         ratio.flatten().unwrap_or(0.0)
+    }
+
+    pub(super) fn remove_frame(self: Pin<&mut Self>, id: &QString) -> bool {
+        self.alter(|s| Ok(s.light_remove_frame(uuid(id)?)?))
     }
 
     pub(super) fn home_view(self: Pin<&mut Self>) -> QString {

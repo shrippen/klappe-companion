@@ -1,7 +1,7 @@
 //! The light module through the session: measuring, the card, keeping, the setup.
 
 use super::*;
-use crate::licht::{Kept, Tier};
+use crate::licht::{Kind, Tier};
 use crate::ServiceError;
 
 /// Y, Cb, Cr of a green and a grey with the light `y`.
@@ -20,7 +20,7 @@ fn frame(exposure: f64, paint: impl Fn(usize, usize) -> [f64; 3]) -> String {
     json!({ "columns": 32, "exposure": exposure, "cells": cells }).to_string()
 }
 
-fn even_wall() -> String {
+pub(super) fn even_wall() -> String {
     frame(2000.0, |_, _| green(60.0))
 }
 
@@ -178,7 +178,7 @@ fn a_measurement_is_kept_with_its_picture() {
     );
 
     session.remove_light(id).unwrap();
-    assert!(!Path::new(&file).exists());
+    assert!(Path::new(&file).exists(), "the trash has it");
     assert!(session.light_home().items.is_empty());
     assert_eq!(
         session.light_measurement(id).unwrap_err().key(),
@@ -233,8 +233,8 @@ fn a_picture_is_kept_with_its_settings() {
     let items = session.light_home().items;
     let kinds: Vec<_> = items.iter().map(|i| (i.kind, i.name.as_str())).collect();
     assert_eq!(items.len(), 3);
-    assert!(kinds.contains(&(Kept::Wall, "Setup 1")));
-    assert!(kinds.contains(&(Kept::Picture, "Bild 2")));
+    assert!(kinds.contains(&(Kind::Wall, "Setup 1")));
+    assert!(kinds.contains(&(Kind::Picture, "Bild 2")));
     let view = session.light_picture(first).unwrap();
     assert_eq!(
         (view.name.as_str(), view.said.as_str()),
@@ -246,7 +246,7 @@ fn a_picture_is_kept_with_its_settings() {
     session.rename_light(second, "Küche").unwrap();
     assert_eq!(session.light_picture(second).unwrap().name, "Küche");
     session.remove_light(first).unwrap();
-    assert!(!Path::new(&file).exists());
+    assert!(Path::new(&file).exists(), "the trash has it");
     assert!(session.light_picture(first).is_err());
 
     assert!(session.light_keep_picture("gone.jpg").is_err());
@@ -276,9 +276,9 @@ fn a_greenscreens_picture_says_its_numbers() {
 
     std::fs::write(dir.path().join("out/still.jpg"), b"jpeg").unwrap();
     let id = session.light_keep("still.jpg").unwrap();
-    assert!(session.light_measurement(id).unwrap().pair);
+    assert!(session.light_measurement(id).unwrap().picture.is_some());
     let bare = session.light_keep("").unwrap();
-    assert!(!session.light_measurement(bare).unwrap().pair);
+    assert!(session.light_measurement(bare).unwrap().picture.is_none());
 }
 
 #[test]
@@ -308,6 +308,19 @@ fn a_name_is_not_given_twice() {
         .map(|i| i.name)
         .collect();
     assert_eq!(names, ["Setup 3", "Setup 2"], "the newest first");
+}
+
+#[test]
+fn a_name_in_the_trash_is_not_given_again() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    session.light_frame(&even_wall()).unwrap();
+    let only = session.light_keep("").unwrap();
+    session.remove_light(only).unwrap();
+
+    session.light_keep("").unwrap();
+
+    assert_eq!(session.light_home().items[0].name, "Setup 2");
 }
 
 #[test]
@@ -560,73 +573,6 @@ fn the_look_is_saved_and_a_wrong_one_refused() {
 
     let session = open_bare(dir.path(), NOW);
     assert_eq!(session.light_look(), look, "read after reopening");
-}
-
-const CUBE: &str =
-    "TITLE \"Show\"\nLUT_3D_SIZE 2\n0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1\n";
-
-#[test]
-fn a_lut_is_loaded_shown_and_removed() {
-    let dir = TempDir::new().unwrap();
-    let mut session = open_bare(dir.path(), NOW);
-    let file = session
-        .store()
-        .put_outbox_new("import.cube", CUBE.as_bytes())
-        .unwrap();
-    let file = file.file_name().unwrap().to_string_lossy().into_owned();
-
-    let id = session.light_add_lut(&file, "show.cube").unwrap();
-    assert_eq!(session.light_luts()[0].name, "Show");
-    assert!(session.light_chain().unwrap().is_none(), "not shown yet");
-    let shown = companion_licht::Look {
-        lut: Some(id),
-        lut_on: true,
-        ..session.light_look()
-    };
-    session.set_light_look(shown).unwrap();
-    let chain = session.light_chain().unwrap().expect("the LUT is shown");
-    assert_eq!((chain.size, chain.encode), (2, "logc3"));
-    let strip = std::fs::read(&chain.strip).unwrap();
-    assert!(strip.starts_with(b"P6\n4 2\n255\n"));
-
-    session
-        .set_light_lut_input(id, companion_licht::LutInput::AcesCct)
-        .unwrap();
-    assert_eq!(session.light_chain().unwrap().unwrap().encode, "acescct");
-
-    // A picture says the LUT it was seen through, also once that LUT is gone.
-    let through = companion_licht::Look {
-        view: companion_licht::View::Picture,
-        frame_on: false,
-        ..session.light_look()
-    };
-    session.set_light_look(through).unwrap();
-    std::fs::write(dir.path().join("out/still.jpg"), b"jpeg").unwrap();
-    let kept = session.light_keep_picture("still.jpg").unwrap();
-    assert_eq!(session.light_picture(kept).unwrap().said, "Bild · Show");
-
-    session.remove_light_lut(id).unwrap();
-    assert!(session.light_chain().unwrap().is_none());
-    assert!(
-        !std::path::Path::new(&chain.strip).exists(),
-        "its files are gone"
-    );
-    assert_eq!(session.light_picture(kept).unwrap().said, "Bild · Show");
-}
-
-#[test]
-fn a_wrong_cube_is_refused_and_named() {
-    let dir = TempDir::new().unwrap();
-    let mut session = open_bare(dir.path(), NOW);
-    let file = session
-        .store()
-        .put_outbox_new("import.cube", b"LUT_3D_SIZE 2\n0 0 0\n")
-        .unwrap();
-    let file = file.file_name().unwrap().to_string_lossy().into_owned();
-
-    let refused = session.light_add_lut(&file, "x.cube").unwrap_err();
-    assert_eq!(refused.key(), "ui.error.light_lut");
-    assert!(session.light_luts().is_empty());
 }
 
 // Owner, 15.12.2026: a picture is handed on under a name that says what it is.

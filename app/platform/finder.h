@@ -3,6 +3,7 @@
 #include "camera_hold.h"
 #include "finder_device.h"
 #include "lens_choice.h"
+#include "sensor_light.h"
 
 #include <QObject>
 #include <QPointer>
@@ -29,6 +30,7 @@ class Finder : public QObject
     Q_PROPERTY(double widest READ widest NOTIFY focalChanged)
     Q_PROPERTY(int reach READ reach NOTIFY focalChanged)
     Q_PROPERTY(double share READ share NOTIFY focalChanged)
+    Q_PROPERTY(double exposureReach READ exposureReach NOTIFY readyChanged)
     Q_PROPERTY(bool ready READ ready NOTIFY readyChanged)
     Q_PROPERTY(QVideoSink *videoSink READ videoSink WRITE setVideoSink)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
@@ -37,6 +39,9 @@ public:
     // How near the focal length asked for came: `Reach` of `LensChoice::Choice`.
     enum Reach { Within, TooWide, TooLong };
     Q_ENUM(Reach)
+    // Who chooses the exposure: the camera all the time, or it stands still (FinderDevice::Meter).
+    enum Meter { Automatic, Held };
+    Q_ENUM(Meter)
 
     explicit Finder(QObject *parent = nullptr);
     ~Finder() override;
@@ -53,6 +58,8 @@ public:
     int reach() const;
     // How much of the view asked for the picture fills, along an edge; 1 within the phone's reach.
     double share() const;
+    // How many stops up and down the open camera can move its exposure; 0 without one.
+    double exposureReach() const;
     // A picture came since the open.
     bool ready() const;
     // The catalogue key of why it does not work, empty while it does.
@@ -61,8 +68,7 @@ public:
     QVideoSink *videoSink() const;
     void setVideoSink(QVideoSink *sink);
 
-    // Asks for the permission and starts the camera; called by the tap that opens the page (see
-    // Capture::openCamera).
+    // Asks for the permission and starts the camera; called as the page is opened.
     Q_INVOKABLE void open();
     Q_INVOKABLE void close();
     // The film camera's picture area, in mm.
@@ -73,6 +79,8 @@ public:
     Q_INVOKABLE void setFocal(double mm);
     // This phone's true focal length over the one it tells (matched beside a film camera).
     Q_INVOKABLE void setScale(double scale);
+    // So many stops more or less light than the camera chose, and whether it goes on choosing.
+    Q_INVOKABLE void setExposure(double stops, Meter meter);
 
 Q_SIGNALS:
     void focalChanged();
@@ -86,6 +94,7 @@ private:
     void fail(const char *key);
     void lose();
     void aim();
+    void expose();
     void learn(const QVideoFrame &frame);
     LensChoice::Format filmed() const;
     void show(QVideoFrame frame);
@@ -114,5 +123,9 @@ private:
     bool m_granted = false;
     bool m_running = false;
     bool m_ready = false;
+    double m_stops = 0;
+    Meter m_meter = Automatic;
+    // Of the open camera.
+    Metering m_metering;
     CameraHold::Backlog m_backlog;
 };

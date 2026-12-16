@@ -36,7 +36,7 @@ fn other_with_take(dir: &TempDir) -> (Fetched, DeviceId, Uuid) {
     let take = other.open_first(day, "12", "4", &json!({})).unwrap();
     let file = Fetched {
         path: device_file(other.device()),
-        bytes: device_yaml(other.stored()).unwrap().into_bytes(),
+        bytes: device_yaml(&other.stored()).unwrap().into_bytes(),
     };
 
     (file, other.device(), take)
@@ -201,7 +201,7 @@ fn after_edit(edit: impl FnOnce(&mut Session, Uuid, Uuid)) -> (String, String) {
     edit(&mut other, take, splat);
     let file = Fetched {
         path: device_file(other.device()),
-        bytes: device_yaml(other.stored()).unwrap().into_bytes(),
+        bytes: device_yaml(&other.stored()).unwrap().into_bytes(),
     };
     let mut session = linked(&dir);
     sync_with(&mut session, vec![file], vec![]);
@@ -285,7 +285,7 @@ fn the_own_name_file_is_not_taken_as_a_name() {
 fn an_unreadable_own_name_is_empty_and_written_anew() {
     let dir = TempDir::new().unwrap();
     let session = open(&dir);
-    std::fs::write(dir.path().join("data/geraet.yaml"), "{{{ not yaml: [").unwrap();
+    std::fs::write(dir.path().join("data/geraet-name.yaml"), "{{{ not yaml: [").unwrap();
 
     assert_eq!(session.device_name(), "");
     session.set_device_name("Kamera A").unwrap();
@@ -298,7 +298,11 @@ fn unreadable_names_of_the_others_are_empty_and_read_anew_by_the_sync() {
     let dir = TempDir::new().unwrap();
     let mut session = linked(&dir);
     let anna = DeviceId::new(1);
-    std::fs::write(dir.path().join("data/geraete.yaml"), "{{{ not yaml: [").unwrap();
+    std::fs::write(
+        dir.path().join("data/andere-geraete.yaml"),
+        "{{{ not yaml: [",
+    )
+    .unwrap();
 
     assert_eq!(session.name_of(anna), "");
     sync_with(

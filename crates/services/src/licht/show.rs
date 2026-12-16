@@ -1,11 +1,12 @@
 //! What the light pages show, worded.
 
 use companion_licht::{
-    self as licht, KeyState, Measurement, Picture, Response, Spot, Wall, CHECKS, TOLERANCE,
+    self as licht, Check, KeyState, Measurement, Picture, Response, Spot, Wall, TOLERANCE,
 };
 use serde::Serialize;
 use uuid::Uuid;
 
+use super::Kind;
 use crate::clock::stamp_at;
 use crate::error::ServiceError;
 use crate::i18n::fill;
@@ -89,24 +90,16 @@ pub struct ResponseView {
 
 #[derive(Debug, Serialize)]
 pub struct CheckView {
-    pub id: &'static str,
+    pub id: String,
     pub name: String,
     pub done: bool,
-}
-
-/// What the list holds: a wall measured or a picture of the monitor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Kept {
-    Wall,
-    Picture,
 }
 
 /// A kept measurement or picture in the list.
 #[derive(Debug, Serialize)]
 pub struct LightItem {
     pub id: Uuid,
-    pub kind: Kept,
+    pub kind: Kind,
     pub name: String,
     pub time_text: String,
     /// A wall's share that is even (`84 %`); how a picture's view was set.
@@ -154,10 +147,8 @@ pub struct MeasurementView {
     pub distance: String,
     pub distance_tier: Tier,
     pub checks: Vec<CheckView>,
-    /// Where the picture is on this device; none without one.
+    /// Where the picture is on this device, the photo beside the wall's colours; none without one.
     pub picture: Option<String>,
-    /// The picture shows the wall's colours beside the photo.
-    pub pair: bool,
 }
 
 /// Every key this file names, for the catalogue tests.
@@ -184,7 +175,8 @@ pub(crate) fn named_keys() -> Vec<String> {
         .chain(SPOT_KEYS)
         .chain(KEY_KEYS)
         .map(str::to_string)
-        .chain(CHECKS.map(|c| format!("{CHECK_PREFIX}{c}")))
+        .chain(licht::CHECKS.map(|c| format!("{CHECK_PREFIX}{c}")))
+        .chain(super::templates::named_keys())
         .collect()
 }
 
@@ -312,13 +304,18 @@ impl Session {
         }
     }
 
-    fn check_views(&self, done: &[String]) -> Vec<CheckView> {
-        CHECKS
-            .into_iter()
-            .map(|id| CheckView {
-                id,
-                name: self.text(&format!("{CHECK_PREFIX}{id}")).to_string(),
-                done: done.iter().any(|d| d == id),
+    /// The checks of `list` with their names, `done` ticked.
+    pub(super) fn check_views(&self, list: Vec<Check>, done: &[String]) -> Vec<CheckView> {
+        list.into_iter()
+            .map(|check| CheckView {
+                name: if check.name.is_empty() {
+                    self.text(&format!("{CHECK_PREFIX}{}", check.id))
+                        .to_string()
+                } else {
+                    check.name
+                },
+                done: done.contains(&check.id),
+                id: check.id,
             })
             .collect()
     }
@@ -329,8 +326,13 @@ impl Session {
 
     /// The name of the next measurement: "Setup 3" after two; a number is not used twice.
     pub(super) fn next_light_name(&self) -> String {
-        let taken = |name: &str| self.light.book.measurements.iter().any(|m| m.name == name);
-        let mut number = self.light.book.measurements.len() + 1;
+        let book = &self.light.book;
+        // One in the trash may come back with its name.
+        let taken = |name: &str| {
+            book.measurements.iter().any(|m| m.name == name)
+                || book.gone.iter().any(|g| g.what.name() == name)
+        };
+        let mut number = book.measurements.len() + 1;
         loop {
             let name = fill(self.text(SETUP_KEY), &[&number.to_string()]);
             if !taken(&name) {
@@ -345,7 +347,7 @@ impl Session {
         let near = setup.distance_cm.is_some_and(licht::too_near);
         let wall = |m: &Measurement| LightItem {
             id: m.id,
-            kind: Kept::Wall,
+            kind: Kind::Wall,
             name: m.name.clone(),
             time_text: self.light_time(m.at.as_second()),
             said: Self::share_text(m.even),
@@ -354,7 +356,7 @@ impl Session {
         };
         let picture = |p: &Picture| LightItem {
             id: p.id,
-            kind: Kept::Picture,
+            kind: Kind::Picture,
             name: p.name.clone(),
             time_text: self.light_time(p.at.as_second()),
             said: p.said.clone(),
@@ -368,6 +370,8 @@ impl Session {
         // The newest first, also of two in one second.
         items.reverse();
         items.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+
+        let project = self.current();
 
         LightHome {
             distance: setup
@@ -388,9 +392,9 @@ impl Session {
                     )
                 })
                 .unwrap_or_default(),
-            checks: self.check_views(&setup.checks),
-            done: setup.checks.len(),
-            asks: setup.asks(),
+            checks: self.check_views(self.light.book.checks(project), &setup.checks),
+            done: self.light.book.checks_done(project),
+            asks: self.light.book.asks(project),
             items: items.into_iter().map(|(_, item)| item).collect(),
         }
     }
@@ -429,9 +433,8 @@ impl Session {
                 .map(|cm| self.wall_distance(cm))
                 .unwrap_or_default(),
             distance_tier: tier(!m.distance_cm.is_some_and(licht::too_near)),
-            checks: self.check_views(&m.checks),
+            checks: self.check_views(m.check_list.clone(), &m.checks),
             picture: picture.map(|p| p.to_string_lossy().into_owned()),
-            pair: m.pair,
         })
     }
 }

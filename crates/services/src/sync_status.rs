@@ -17,12 +17,11 @@ use uuid::Uuid;
 use crate::error::ServiceError;
 use crate::i18n::fill;
 use crate::klappe::KlappeLink;
-use crate::session::{load_or_default, Session};
+use crate::memo::{self, Memo};
+use crate::session::Session;
 use crate::sync::SyncOutcome;
 use crate::sync_media::Held;
 
-/// Name of the record's document in the data folder.
-const DOC: &str = "abgleich";
 const DATE_KEY: &str = "ui.date.day_month";
 
 /// A sync that put this device's file: through which link, and the project's highest mark then.
@@ -30,6 +29,8 @@ const DATE_KEY: &str = "ui.date.day_month";
 pub struct SyncDone {
     pub(crate) link: KlappeLink,
     pub(crate) high: Mark,
+    /// A module's part did not go up, as its file there was left alone.
+    pub(crate) left_out: bool,
     /// Own media files not on the server after the sync.
     pub(crate) media_waiting: usize,
     /// Own media files the server holds (`sync_media::Held`).
@@ -43,6 +44,10 @@ struct Record {
     projects: BTreeMap<Uuid, Last>,
 }
 
+impl Memo for Record {
+    const DOC: &'static str = "abgleich";
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 struct Last {
     /// The Klappe folder it went to: another link starts over.
@@ -51,9 +56,10 @@ struct Last {
     at: String,
     /// The highest mark of the project in the file that went up.
     high: Mark,
-    /// Own media files that were not on the server then; records of before have none.
-    #[serde(default)]
+    /// Own media files that were not on the server then.
     media: usize,
+    /// A module's part did not go up then.
+    left_out: bool,
 }
 
 /// The sync status of the project shown, as the page shows it.
@@ -112,7 +118,7 @@ impl Session {
         Ok(SyncStatus {
             linked: true,
             last: self.when(&last.at),
-            waiting: self.group_high(link.project) > last.high || last.media > 0,
+            waiting: self.group_high(link.project) > last.high || last.media > 0 || last.left_out,
         })
     }
 
@@ -123,9 +129,10 @@ impl Session {
             at: self.now().to_string(),
             high: done.high,
             media: done.media_waiting,
+            left_out: done.left_out,
         };
         record.projects.insert(done.link.project, last);
-        self.store().save(DOC, &record)?;
+        memo::write(self.store(), &record)?;
 
         Ok(())
     }
@@ -133,7 +140,7 @@ impl Session {
     /// The record as kept; one that cannot be read (an earlier form) counts as empty and is
     /// written anew by the next upload: the status is only a hint.
     fn sync_record(&self) -> Record {
-        load_or_default(self.store(), DOC, "sync status unreadable, starting over")
+        memo::read_or_default(self.store())
     }
 
     /// A stamp as `14:20`; with the date before it when it is not today.

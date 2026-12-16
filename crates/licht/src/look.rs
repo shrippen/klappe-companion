@@ -7,7 +7,7 @@ use crate::book::LightError;
 use crate::templates::Template;
 
 /// The frames the person may set, width to height: from a narrow column to a wide strip.
-const RATIO_RANGE: core::ops::RangeInclusive<f64> = 0.2..=10.0;
+pub(crate) const RATIO_RANGE: core::ops::RangeInclusive<f64> = 0.2..=10.0;
 const OPACITY_RANGE: core::ops::RangeInclusive<f64> = 0.0..=1.0;
 
 /// One analysis view of the meter.
@@ -58,6 +58,8 @@ pub struct Look {
     pub legend: bool,
     /// The false colour of the monitor, and of the greenscreen: only there is a wall to show.
     pub false_template: Template,
+    /// A template of the project's own on the monitor, in place of the maker's.
+    pub false_own: Option<Uuid>,
     pub green_template: Template,
     pub wave_opacity: f64,
     /// The waveform of the monitor, and of the greenscreen.
@@ -69,7 +71,7 @@ pub struct Look {
     pub scope_skin: bool,
     pub scope_targets: bool,
     pub mono: Mono,
-    /// The look LUT on the picture (`Book::luts`), and whether it is shown.
+    /// The look LUT on the picture (`Material::luts`), and whether it is shown.
     pub lut: Option<Uuid>,
     pub lut_on: bool,
     /// The view shown; the meter opens with the one used last.
@@ -86,6 +88,7 @@ impl Default for Look {
             frame_ratio: 2.39,
             legend: true,
             false_template: Template::Arri,
+            false_own: None,
             green_template: Template::Wall,
             wave_opacity: 1.0,
             wave_mode: WaveMode::Luma,
@@ -103,14 +106,15 @@ impl Default for Look {
     }
 }
 
-fn number(text: &str) -> Option<f64> {
+/// A number as a person types it, with a comma or a point.
+pub(crate) fn typed(text: &str) -> Option<f64> {
     text.trim().replace(',', ".").parse().ok()
 }
 
 /// The ratio of a width and a height as typed (`2,00` and `1`); none if either is no positive
 /// number or the ratio is out of range.
-pub fn ratio_of(width: &str, height: &str) -> Option<f64> {
-    let (width, height) = (number(width)?, number(height)?);
+pub(crate) fn ratio_of(width: &str, height: &str) -> Option<f64> {
+    let (width, height) = (typed(width)?, typed(height)?);
     if width <= 0.0 || height <= 0.0 {
         return None;
     }
@@ -129,6 +133,11 @@ impl Look {
         }
     }
 
+    /// The project's own template, where it is shown.
+    pub fn own_template(&self) -> Option<Uuid> {
+        self.false_own.filter(|_| !self.greenscreen)
+    }
+
     /// The waveform of the mode shown.
     pub fn wave(&self) -> WaveMode {
         if self.greenscreen {
@@ -136,20 +145,6 @@ impl Look {
         } else {
             self.wave_mode
         }
-    }
-
-    /// A look from before the two modes: the wall's own views moved to the greenscreen, the monitor
-    /// takes its defaults in their place.
-    pub(crate) fn mended(mut self) -> Self {
-        let fresh = Self::default();
-        if self.false_template == Template::Wall {
-            self.false_template = fresh.false_template;
-        }
-        if self.wave_mode == WaveMode::Wall {
-            self.wave_mode = fresh.wave_mode;
-        }
-
-        self
     }
 
     /// Refuses what no view can show: a frame, an opacity, the wall without a greenscreen.
@@ -198,17 +193,6 @@ mod tests {
             ..monitor
         };
         assert_eq!(green.template(), Template::Wall);
-    }
-
-    #[test]
-    fn a_look_from_before_the_modes_keeps_the_rest() {
-        let text = "schema: 1\nlooks:\n  00000000-0000-0000-0000-000000000000:\n    false_template: wall\n    wave_mode: wall\n    mono: green\n";
-        let book: crate::Book = serde_norway::from_str(text).unwrap();
-        let expected = Look {
-            mono: Mono::Green,
-            ..Look::default()
-        };
-        assert_eq!(book.look(None), expected);
     }
 
     #[test]

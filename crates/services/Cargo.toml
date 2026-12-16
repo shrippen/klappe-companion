@@ -12,6 +12,7 @@ klappe-remote.workspace = true
 companion-licht.workspace = true
 companion-store.workspace = true
 klappe-datenblatt.workspace = true
+klappe-unterwegs.workspace = true
 klappe-export.workspace = true
 klappe-store.workspace = true
 klappe-sucher.workspace = true

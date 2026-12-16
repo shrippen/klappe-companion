@@ -9,12 +9,11 @@ publish.workspace = true
 
 [dependencies]
 jiff.workspace = true
+klappe-unterwegs.workspace = true
 serde.workspace = true
+serde_norway.workspace = true
 thiserror.workspace = true
 uuid.workspace = true
-
-[dev-dependencies]
-serde_norway.workspace = true
 
 [lints]
 workspace = true

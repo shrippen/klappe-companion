@@ -20,7 +20,7 @@ TestCase {
         Vfx.dayListJson = JSON.stringify([{ id: "d1", name: "DT01" }])
         Vfx.dayViewJson = JSON.stringify({
             id: "d1", name: "DT01", date: "2026-12-11", incomplete: false, takes: [{ id: "t1", slate: slate, incomplete: false }],
-            splats: [], take_count: 1, splat_count: 0, open_count: 0, close: close
+            splats: [], take_count: 1, open_count: 0, close: close
         })
         Vfx.takeViewJson = JSON.stringify({
             id: "t1", day_id: "d1", slate: slate, time: "2026-12-11T10:00:00+01:00", time_text: "10:00",
@@ -60,6 +60,27 @@ TestCase {
         wait(500)
 
         verify(bottomOf(pane.fillOffer) <= tabs.mapToItem(null, 0, 0).y, bottomOf(pane.fillOffer))
+    }
+
+    // As the offer: "Rückgängig" lay on the tabs.
+    function test_the_undo_stands_above_what_is_below_data() {
+        return [
+            { tag: "takes", tab: 0, below: "mainBar" },
+            { tag: "splats", tab: 1, below: "splatBar" },
+            { tag: "open points", tab: 2, below: "tabBar" }
+        ]
+    }
+
+    function test_the_undo_stands_above_what_is_below(data) {
+        const toast = findChild(win.overlay, "undoToast")
+        const below = findChild(day, data.below)
+        day.openTab(data.tab)
+
+        win.offerUndo("p1", "take", "t2", "Take")
+        wait(500)
+
+        const top = below.mapToItem(null, 0, 0).y
+        verify(bottomOf(toast) <= top && bottomOf(toast) > top - below.height, bottomOf(toast) + " for " + top)
     }
 
     // Review of #155: the offer comes as the field is left, while the keyboard still hides the

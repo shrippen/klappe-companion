@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 import Kante
 import Companion.Bridge
-import "../licht"
 import "../shell"
 import "../shell/data.js" as Data
 
@@ -60,7 +59,7 @@ SectionCard {
 
     Reread {
         page: section
-        source: Sucher
+        source: Shell
         ready: Shell.ready
         onReread: section.read()
     }

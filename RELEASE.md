@@ -40,10 +40,12 @@ over them: the old app is deleted, with its data (owner, 15.12.2026). Before tha
 1. Sync each project with a Klappe folder until its sync page says that nothing is waiting, media
    included. It comes back in the new app: make a project (or take the backup in), sign in there,
    choose the Klappe folder again, sync; for each project.
-2. Make a backup (Settings) and put it on the computer. It holds the data sheets of every project,
-   not the files of photos and voice notes.
-3. What is in neither is lost: photos and voice notes of projects without a folder, Licht's
-   measurements, pictures and LUTs, the Sucher's stills and settings, the settings of the app.
+2. Make a backup (Settings) and put it on the computer. It holds every project with its data
+   sheet, the monitor's LUTs and frames and the Sucher's stills as entries, not the files of
+   pictures, voice notes and LUTs.
+3. What is in neither is lost: photos, voice notes, the Sucher's pictures and LUT files of
+   projects without a folder, Licht's measurements, walls and pictures, the settings of the
+   Sucher, of Licht and of the app.
    What is to stay is shared from the app first.
 
 A debug APK in turn never installs over a release: the owner's phone takes releases, tests run as

@@ -2,10 +2,11 @@ import QtQuick
 import QtQuick.Layouts
 import Kante
 import Companion.Bridge
-import "views.js" as Views
+import "data.js" as Data
 
-// Which frame the picture's lines show: a preset, or a ratio typed as width and height, as the
-// person has it: "2,00" to "1" or "1920" to "1080" (owner, 14.12.2026).
+// Which frame the picture's lines show: a usual one, or one typed as width and height, as the
+// person has it: "2,00" to "1" or "1920" to "1080" (owner, 14.12.2026). What is typed stays with
+// the project, to be chosen again or removed.
 ColumnLayout {
     id: menu
 
@@ -22,11 +23,14 @@ ColumnLayout {
 
     spacing: KanteStyle.unit(8)
 
-    function offer(r) {
-        return Texts.number(Math.round(r * 100) / 100) + " : 1"
+    property var frames: []
+
+    function read() {
+        menu.frames = Data.parse(Light.frames()) ?? []
     }
     function take() {
-        const r = Light.frameRatio(across.text, high.text)
+        const r = Light.addFrame(across.text, high.text)
+        menu.read()
         across.invalid = r === 0
         high.invalid = r === 0
         if (r > 0) {
@@ -37,12 +41,14 @@ ColumnLayout {
     // All in one row on a phone on its side.
     GridLayout {
         Layout.fillWidth: true
-        columns: menu.wide ? Views.FRAMES.length : 2
+        columns: menu.wide ? usual.count : 2
         columnSpacing: KanteStyle.unit(8)
         rowSpacing: KanteStyle.unit(8)
 
         Repeater {
-            model: Views.FRAMES
+            id: usual
+
+            model: menu.frames.filter(f => f.id === "")
 
             KanteButton {
                 required property var modelData
@@ -52,8 +58,44 @@ ColumnLayout {
                 Layout.preferredWidth: 1
                 Layout.preferredHeight: KanteStyle.unit(48)
                 emphasis: Math.abs(modelData.ratio - menu.ratio) < 0.005 ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Normal
-                text: modelData.name !== "" ? modelData.name : menu.offer(modelData.ratio)
+                text: modelData.text
                 onClicked: menu.chosen(modelData.ratio)
+            }
+        }
+    }
+    Flow {
+        visible: own.count > 0
+        Layout.fillWidth: true
+        spacing: KanteStyle.unit(8)
+
+        Repeater {
+            id: own
+
+            model: menu.frames.filter(f => f.id !== "")
+
+            Row {
+                required property var modelData
+
+                spacing: 0
+
+                KanteButton {
+                    objectName: "frameOwn"
+                    height: KanteStyle.unit(48)
+                    emphasis: Math.abs(modelData.ratio - menu.ratio) < 0.005 ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Normal
+                    text: modelData.text
+                    onClicked: menu.chosen(modelData.ratio)
+                }
+                KanteButton {
+                    objectName: "frameRemove"
+                    width: Math.max(implicitWidth, KanteStyle.unit(48))
+                    height: KanteStyle.unit(48)
+                    text: "×"
+                    Accessible.name: Data.fill(Texts.t("ui.light.frame.remove"), [modelData.text])
+                    onClicked: {
+                        Light.removeFrame(modelData.id)
+                        menu.read()
+                    }
+                }
             }
         }
     }
@@ -110,5 +152,13 @@ ColumnLayout {
             text: Texts.t("ui.light.chart_send")
             onClicked: menu.chart()
         }
+    }
+
+    // A sync may bring one.
+    Reread {
+        page: menu
+        source: Shell
+        ready: Shell.ready
+        onReread: menu.read()
     }
 }

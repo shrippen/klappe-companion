@@ -1,6 +1,6 @@
 //! The light module's part of the session: the greenscreen being lit and the measurements kept.
-//! The measurements belong to no project, the settings of the views to the open one; its document
-//! is `<data>/licht.yaml`.
+//! The measurements belong to no project, the settings of the views and the checks before the
+//! shoot to the open one; its document is `<data>/licht.yaml`.
 //!
 //! ```text
 //! page: frame (JSON, several a second) ──► light_frame ──► LightView   nothing is saved
@@ -9,9 +9,17 @@
 //!       view as seen, in the outbox    ──► light_keep_picture ──► picture, saved
 //! ```
 
+mod checks;
+mod frames;
 mod lut;
+mod material;
 mod picture;
 mod show;
+mod sync;
+mod templates;
+mod trash;
+
+use std::collections::BTreeMap;
 
 use companion_licht as licht;
 use companion_licht::{Book, Frame, Look, Response, Wall};
@@ -20,14 +28,18 @@ use uuid::Uuid;
 
 use crate::error::ServiceError;
 use crate::session::Session;
+use crate::trash::Removed;
+use trash::kind_of;
 
+pub use checks::CheckList;
+pub use frames::FrameView;
 pub use lut::{ChainView, LutView};
 pub use picture::PictureView;
 #[cfg(test)]
 pub(crate) use show::named_keys;
-pub use show::{
-    CheckView, Kept, LightHome, LightItem, LightView, MeasurementView, ResponseView, Tier,
-};
+pub use show::{CheckView, LightHome, LightItem, LightView, MeasurementView, ResponseView, Tier};
+pub use templates::{OwnTemplateView, TemplateView, TypedTemplate};
+pub use trash::Kind;
 
 /// Name of the document; in no backup yet (ARCHITECTURE.md, known deviations).
 const DOC: &str = "licht";
@@ -134,30 +146,35 @@ impl Session {
     }
 
     /// Keeps the wall of the last frame with the setup. `picture` is a JPEG in the outbox (the
-    /// photo beside the wall's colours, with the line of `light_foot`), or empty; it goes into the media files first, so no measurement names a file never kept.
+    /// photo beside the wall's colours, with the line of `light_foot`), or empty.
     pub fn light_keep(&mut self, picture: &str) -> Result<Uuid, ServiceError> {
         let wall = self.light.last.clone().ok_or(ServiceError::NoLight)?;
-        let id = Uuid::new_v4();
-        let file = (!picture.is_empty()).then(|| format!("{id}.{PICTURE_EXT}"));
-        if let Some(file) = &file {
-            self.store().keep_media(picture, file)?;
+        if picture.is_empty() {
+            return self.keep_wall(Uuid::new_v4(), &wall, None);
         }
 
-        let name = self.next_light_name();
-        let at = self.now().timestamp();
-        let kept = self.edit_light(|book| {
-            book.keep(id, &name, at, &wall, file.clone());
+        self.keeping(picture, |s, keeping| {
+            let id = Uuid::new_v4();
+            let file = format!("{id}.{PICTURE_EXT}");
+            keeping.file(&file)?;
+
+            s.keep_wall(id, &wall, Some(file))
+        })
+    }
+
+    fn keep_wall(
+        &mut self,
+        id: Uuid,
+        wall: &Wall,
+        file: Option<String>,
+    ) -> Result<Uuid, ServiceError> {
+        let (name, at) = (self.next_light_name(), self.now().timestamp());
+        let project = self.current();
+
+        self.edit_light(|book| {
+            book.keep(project, id, &name, at, wall, file);
             Ok(id)
-        });
-        if let (Err(_), Some(file)) = (&kept, &file) {
-            let _ = self.store().forget_media(file);
-        }
-        // The measurement is saved: a file that stays in the outbox is harmless.
-        if kept.is_ok() && !picture.is_empty() {
-            let _ = self.store().drop_outbox(picture);
-        }
-
-        kept
+        })
     }
 
     /// The distance from the person to the wall in metres as typed (`2,4`); empty takes it away.
@@ -171,24 +188,6 @@ impl Session {
         self.edit_light(|book| book.set_distance(cm))
     }
 
-    /// Ticks a check of the setup, or takes the tick away.
-    pub fn toggle_light_check(&mut self, check: &str) -> Result<(), ServiceError> {
-        self.edit_light(|book| book.toggle(check))
-    }
-
-    /// As `toggle_light_check`, also for the wall just kept.
-    pub fn toggle_kept_light_check(&mut self, check: &str) -> Result<(), ServiceError> {
-        self.edit_light(|book| book.toggle_kept(check))
-    }
-
-    /// The checks are being asked: not again in this setup.
-    pub fn light_checks_asked(&mut self) -> Result<(), ServiceError> {
-        self.edit_light(|book| {
-            book.ask();
-            Ok(())
-        })
-    }
-
     /// Starts the next setup; the measurements stay.
     pub fn next_light_setup(&mut self) -> Result<(), ServiceError> {
         self.edit_light(|book| {
@@ -197,9 +196,10 @@ impl Session {
         })
     }
 
-    /// The settings follow a project joined into an older one; a failed write is logged, as for
-    /// `prefs.yaml`.
+    /// The material and the settings follow a project joined into an older one; a failed write is
+    /// logged, as for the app's settings.
     pub(crate) fn join_light_looks(&mut self, root: impl Fn(Uuid) -> Uuid) {
+        self.join_project_files::<licht::Material>(&root);
         if !self.light.book.clone().join_looks(&root) {
             return;
         }
@@ -212,30 +212,46 @@ impl Session {
         }
     }
 
-    /// The open project gets the settings of the views of `from`.
-    pub(crate) fn copy_light_look(&mut self, from: Uuid) -> Result<(), ServiceError> {
-        let look = self.light.book.look(Some(from));
+    /// The open project gets the material, the settings of the views and the checks of `from`;
+    /// answers the LUTs' new ids by their old ones.
+    pub(crate) fn copy_light_look(
+        &mut self,
+        from: Uuid,
+    ) -> Result<BTreeMap<Uuid, Uuid>, ServiceError> {
+        let copied = self.copy_material(from);
+        let mut look = self.light.book.look(Some(from));
+        look.lut = look.lut.and_then(|id| copied.get(&id).copied());
+        look.false_own = look.false_own.and_then(|id| copied.get(&id).copied());
 
-        self.set_light_look(look)
+        let to = self.current();
+        self.edit_light(|book| {
+            book.copy_checks(from, to);
+            Ok(())
+        })?;
+
+        self.set_light_look(look).map(|()| copied)
     }
 
     /// The settings of the analysis views in the open project.
     pub fn light_look(&self) -> Look {
-        self.light.book.look(self.current())
-    }
+        let look = self.light.book.look(self.current());
 
-    /// The bands of the chosen false colour template, darkest first; none for the wall's own.
-    pub fn light_bands(&self) -> &'static [licht::Band] {
-        licht::bands(self.light_look().template())
-    }
-
-    /// The ratio of a width and a height as typed; none if they make no ratio.
-    pub fn light_ratio(&self, width: &str, height: &str) -> Option<f64> {
-        licht::ratio_of(width, height)
+        Look {
+            // Taken out meanwhile, also by another device.
+            lut: look.lut.filter(|id| self.lut_entry(*id).is_some()),
+            false_own: look.false_own.filter(|id| self.own_template(*id).is_some()),
+            ..look
+        }
     }
 
     /// Keeps the settings of the analysis views; a wrong one leaves the stored ones.
     pub fn set_light_look(&mut self, look: Look) -> Result<(), ServiceError> {
+        if let Some(id) = look.lut.filter(|id| self.lut_entry(*id).is_none()) {
+            return Err(licht::MaterialError::NotFound(id).into());
+        }
+        if let Some(id) = look.false_own.filter(|id| self.own_template(*id).is_none()) {
+            return Err(licht::MaterialError::NotFound(id).into());
+        }
         let project = self.current();
 
         self.edit_light(|book| book.set_look(project, look))
@@ -245,15 +261,18 @@ impl Session {
         self.edit_light(|book| book.rename(id, name))
     }
 
-    /// Removes a measurement or a picture, and its file, for good; the page asks first.
-    pub fn remove_light(&mut self, id: Uuid) -> Result<(), ServiceError> {
-        let gone = self.edit_light(|book| book.remove(id))?;
-        if let Some(file) = gone {
-            if let Err(e) = self.store().forget_media(&file) {
-                eprintln!("picture {file} not removed: {e}");
-            }
-        }
+    /// Moves a measurement or a picture to the trash; its file stays until the trash lets it go.
+    pub fn remove_light(&mut self, id: Uuid) -> Result<Removed, ServiceError> {
+        let now = self.next_now();
+        self.edit_light(|book| book.remove(id, now.mark))?;
+        self.note_mark(now.mark);
+        self.record_deletions();
 
-        Ok(())
+        let kind = self.light.book.gone.last().map(|g| kind_of(&g.what));
+        Ok(Removed {
+            project: Uuid::nil(),
+            kind: kind.unwrap_or(Kind::Wall).into(),
+            key: id.to_string(),
+        })
     }
 }

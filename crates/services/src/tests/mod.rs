@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use klappe_datenblatt::Stamp;
+use klappe_datenblatt::{Sheet, Stamp};
 use serde_json::{json, Value as Json};
 use tempfile::TempDir;
 use uuid::Uuid;
@@ -22,8 +22,12 @@ mod focus;
 mod joins;
 mod klappe;
 mod light;
+mod light_material;
+mod light_sync;
 mod media;
+mod memo;
 mod names;
+mod old;
 mod pages;
 mod pdf;
 mod photo;
@@ -31,6 +35,7 @@ mod projects;
 mod session;
 mod splat_take;
 mod sucher;
+mod sucher_sync;
 mod sync;
 mod sync_media;
 mod sync_status;
@@ -84,6 +89,15 @@ fn with_take(dir: &TempDir) -> (Session, Uuid, Uuid) {
     (session, day, take)
 }
 
+impl Session {
+    /// The VFX sheets of all projects as stored.
+    fn stored(&self) -> Vec<Sheet> {
+        let docs = self.sheet_docs().values();
+
+        docs.flat_map(|d| d.sheets.clone()).collect()
+    }
+}
+
 /// Renames the open project.
 fn rename(session: &mut Session, name: &str) {
     let id = session.current().unwrap();
@@ -95,13 +109,7 @@ fn project_files(dir: &TempDir) -> Vec<std::path::PathBuf> {
     let mut files: Vec<_> = std::fs::read_dir(dir.path().join("data"))
         .unwrap()
         .map(|e| e.unwrap().path())
-        .filter(|p| {
-            p.file_name()
-                .unwrap()
-                .to_str()
-                .unwrap()
-                .starts_with("project-")
-        })
+        .filter(|p| p.file_name().unwrap().to_str().unwrap().starts_with("vfx-"))
         .collect();
     files.sort();
 

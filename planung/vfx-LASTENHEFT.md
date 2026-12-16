@@ -241,7 +241,9 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   „gelöscht“ ist dabei ein Wert des Eintrags wie andere (LF-63). Das Ergebnis ist auf beiden Geräten
   gleich, unabhängig von Reihenfolge und Wiederholung. Gleiche IDs sind ein Eintrag (6.3); gleiche Namen
   werden nie von selbst vereint, dafür gibt es „zusammenlegen“ (LF-05). Klappen (Take-Nummer, `S<n>`) ändert das Zusammenführen nie;
-  doppelte werden gewarnt (LF-16, LF-30). Ein gelöschtes Projekt oder ein gelöschter Drehtag bleibt
+  doppelte werden gewarnt (LF-16, LF-30). Ein Projekt ist nur auf dem Gerät gelöscht, auf dem es
+  gelöscht wurde: Zusammenführen überträgt keine Löschung, und eine Fassung, die anderswo sichtbar ist,
+  kommt mit einer Sicherung wieder auf das Gerät (Eigentümer, 16.12.2026). Ein gelöschter Drehtag bleibt
   bestehen, solange er Einträge enthält, die das löschende Gerät nicht in ihm kannte (auch solche, die
   durch Zusammenlegen, LF-05, erst später zu ihm gehören) (sie bleiben sichtbar,
   mit den Behältern, in denen sie liegen, etwa ihrem Drehtag; alles andere bleibt gelöscht). Kollisionen
@@ -254,7 +256,7 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Import melden es. Seine Werte bleiben gespeichert und sind nach dem Ändern des
   Schlüssels wieder im Export.
 - **LF-63 Muss** Nichts geht durch Löschen verloren. Jedes Löschen (Take, Splat, Drehtag, Objektiv,
-  Feld, Projekt) zeigt einige Sekunden „Rückgängig“; das Gelöschte liegt 14 Tage im Papierkorb
+  Feld, Projekt) zeigt einige Sekunden „Rückgängig“, höchstens bis zur nächsten Seite; das Gelöschte liegt 14 Tage im Papierkorb
   (in den Einstellungen), wiederherstellbar; danach verschwindet der Eintrag aus der Liste, und die
   Dateien der Medien (Fotos, Sprachnotizen), die dann weg sind, werden vom Gerät entfernt. Ein Import
   „Ersetzen“ legt die bisherigen Daten vorher als Sicherung in den Papierkorb; der Papierkorb des
@@ -482,7 +484,7 @@ Drehtag, Bild und Einstellung abgeleitet; die Felder der Standardvorlage haben f
 jedem Gerät, und gelten je Projekt; alle anderen, auch Projekt und Drehtag, zufällig). Löschvermerk und Feld-IDs gelten nur in
 ihrem Projekt. Zeitstempel und Werte von Zeitfeldern
 (ISO 8601 mit Zeitzone), `schema`. Werte je Feld-ID. `datenblatt.json` enthält die Daten des
-Drehtags ohne Änderungsmarken. Die Sicherung (Schema 4, mit `shot` aus LF-73 Schema 5; alle Projekte) enthält zusätzlich je Wert eine
+Drehtags ohne Änderungsmarken. Die Sicherung (Schema 9: `projects` mit den Köpfen aller Projekte, `vfx`, `sucher` und `material` mit den Daten der Module je Projekt) enthält zusätzlich je Wert eine
 Änderungsmarke (Zeit, Zähler, Gerät), je Eintrag den Löschstatus mit Marke und den Papierkorb (LF-63);
 sie dient dem Import (LF-61).
 

@@ -17,8 +17,8 @@ const EARLIER: &str = "2026-12-01T08:00:00+01:00";
 
 /// A WebDAV server in memory: files by path, folders, and a count of the PUTs.
 #[derive(Default)]
-struct Memory {
-    files: RefCell<BTreeMap<String, Vec<u8>>>,
+pub(super) struct Memory {
+    pub(super) files: RefCell<BTreeMap<String, Vec<u8>>>,
     folders: RefCell<Vec<String>>,
     puts: Cell<usize>,
     down: Cell<bool>,
@@ -119,7 +119,7 @@ fn photo(dir: &TempDir, session: &mut Session, take: Uuid, name: &str) -> Uuid {
 fn device_fetched(session: &Session) -> Fetched {
     Fetched {
         path: device_file(session.device()),
-        bytes: device_yaml(session.stored()).unwrap().into_bytes(),
+        bytes: device_yaml(&session.stored()).unwrap().into_bytes(),
     }
 }
 

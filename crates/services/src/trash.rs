@@ -21,19 +21,18 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use companion_store::Store;
-use klappe_datenblatt::{Mark, TrashKind};
+use klappe_datenblatt::{Entity, Mark, Reg, TrashKind as VfxKind};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::clock::stamp_at;
 use crate::copy::SafetyCopy;
 use crate::error::ServiceError;
-use crate::session::{load_or_default, Session};
+use crate::memo::{self, Memo};
+use crate::session::Session;
 use crate::sync_media::Held;
-use crate::vfx::{entry_key, Deletion};
-
-/// Name of the document that holds when each deletion was seen; in no backup, copy or export.
-const DOC: &str = "papierkorb";
+use crate::vfx::trash_kind_key as vfx_kind_key;
+use crate::{head, licht, sucher};
 
 const DAY_SECS: i64 = 24 * 60 * 60;
 /// How long a deleted entry is listed, from when this device saw the deletion.
@@ -42,9 +41,113 @@ const KEEP_SECS: i64 = 14 * DAY_SECS;
 /// cannot remove a file at once.
 const PURGE_DELAY_SECS: i64 = DAY_SECS;
 
-/// The kind of a deleted entry from its name on the page; the module's list, reached through the
-/// shell's part so the bridge's `Shell` names no module.
-pub use crate::vfx::trash_kind;
+/// What a deleted entry is, by the module that holds it. On the page it is one name (`take`,
+/// `still`, `wall`), so no two modules name a kind alike.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum TrashKind {
+    Shell(head::Kind),
+    Vfx(VfxKind),
+    Sucher(sucher::Kind),
+    Light(licht::Kind),
+}
+
+impl From<head::Kind> for TrashKind {
+    fn from(kind: head::Kind) -> Self {
+        TrashKind::Shell(kind)
+    }
+}
+
+impl From<VfxKind> for TrashKind {
+    fn from(kind: VfxKind) -> Self {
+        TrashKind::Vfx(kind)
+    }
+}
+
+impl From<sucher::Kind> for TrashKind {
+    fn from(kind: sucher::Kind) -> Self {
+        TrashKind::Sucher(kind)
+    }
+}
+
+impl From<licht::Kind> for TrashKind {
+    fn from(kind: licht::Kind) -> Self {
+        TrashKind::Light(kind)
+    }
+}
+
+impl TrashKind {
+    /// Its name on the page.
+    pub fn name(self) -> String {
+        let name = serde_json::to_value(self).ok();
+
+        name.and_then(|n| n.as_str().map(str::to_string))
+            .unwrap_or_default()
+    }
+}
+
+/// The kind of a deleted entry from its name on the page.
+pub fn trash_kind(name: &str) -> Result<TrashKind, ServiceError> {
+    serde_json::from_value(name.into()).map_err(|_| ServiceError::Unknown {
+        what: "kind",
+        name: name.to_string(),
+    })
+}
+
+/// The keys of the modules' kinds, for the catalogue tests; VFX names its own.
+#[cfg(test)]
+pub(crate) fn named_keys() -> Vec<&'static str> {
+    vec![
+        head::Kind::Project.key(),
+        sucher::Kind::Still.key(),
+        licht::Kind::Wall.key(),
+        licht::Kind::Picture.key(),
+    ]
+}
+
+/// The id of an entry whose key is one.
+pub(crate) fn entry_id(key: &str) -> Result<Uuid, ServiceError> {
+    Uuid::parse_str(key).map_err(|_| ServiceError::Unknown {
+        what: "entry",
+        name: key.to_string(),
+    })
+}
+
+/// A deleted entry as its module hands it over.
+#[derive(Debug, Clone)]
+pub(crate) struct Trashed {
+    pub(crate) project: Uuid,
+    pub(crate) project_name: String,
+    pub(crate) kind: TrashKind,
+    pub(crate) key: String,
+    pub(crate) label: String,
+    /// The day a take or splat belongs to.
+    pub(crate) day: Option<String>,
+    pub(crate) deleted: Mark,
+    /// The file that goes with the entry once its 14 days are over.
+    pub(crate) file: Option<String>,
+    /// The file may be the only copy: it stays until the server is known to hold it.
+    pub(crate) keep_file: bool,
+}
+
+impl Trashed {
+    /// `<project>/<kind>/<key>`, its key in the record.
+    fn record_key(&self) -> String {
+        format!("{}/{}/{}", self.project, self.kind.name(), self.key)
+    }
+}
+
+/// Something deleted, as the record of when this device saw it needs it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Deletion {
+    /// `Trashed::record_key` of a trash entry, `media/<id>` of a medium that is gone.
+    pub(crate) key: String,
+    pub(crate) mark: Mark,
+    /// The file that may be removed from the device.
+    pub(crate) file: Option<String>,
+    /// As `Trashed::keep_file`.
+    pub(crate) keep_file: bool,
+}
 
 /// When this device saw one deletion.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -65,13 +168,15 @@ pub(crate) struct Seen {
     entries: BTreeMap<String, Record>,
 }
 
+impl Memo for Seen {
+    const DOC: &'static str = "papierkorb";
+}
+
 impl Seen {
     /// The record of the data folder. A missing or unreadable one is empty: everything is
     /// seen now.
     pub(crate) fn load(store: &Store) -> Self {
-        let note = format!("{DOC}.yaml unreadable, everything counts as seen now");
-
-        load_or_default(store, DOC, &note)
+        memo::read_or_default(store)
     }
 
     /// Whether the deletion is past the 14 days at `now`. One without a record, or with
@@ -148,31 +253,23 @@ impl Session {
     /// first. Computed at each call, so a corrected clock shows entries again.
     pub fn trash_view(&self) -> TrashView {
         let now = self.now().timestamp().as_second();
-        let mut found = Vec::new();
-        for sheet in self.view() {
-            for entry in sheet.trash() {
-                let key = entry_key(sheet.id, entry.kind, &entry.key);
-                if self.seen.expired(&key, entry.deleted, now) {
-                    continue;
-                }
-                found.push((sheet, entry));
-            }
-        }
-        found.sort_by_key(|(_, entry)| Reverse(entry.deleted));
+        let mut found = self.trashed();
+        found.retain(|entry| !self.seen.expired(&entry.record_key(), entry.deleted, now));
+        found.sort_by_key(|entry| Reverse(entry.deleted));
 
         let items = found
             .into_iter()
-            .map(|(sheet, entry)| {
+            .map(|entry| {
                 let secs = entry.deleted.secs();
                 let stamp = stamp_at(secs, self.offset_at(secs));
 
                 TrashItem {
-                    project_id: sheet.id,
-                    project: sheet.project.v.clone(),
+                    project_id: entry.project,
+                    project: entry.project_name,
                     kind: entry.kind,
                     kind_text: self.trash_kind_text(entry.kind),
                     key: entry.key,
-                    label: self.trash_name(entry.label),
+                    label: entry.label,
                     day: entry.day,
                     deleted: stamp.to_string(),
                     deleted_text: self.when_stamp(stamp),
@@ -186,19 +283,82 @@ impl Session {
         }
     }
 
-    /// Takes a deleted entry of the project back and saves it. A project comes back as the
-    /// current one.
+    /// Every deleted entry of every module.
+    fn trashed(&self) -> Vec<Trashed> {
+        let mut out = self.project_trash();
+        out.extend(self.vfx_trash());
+        out.extend(self.sucher_trash());
+        out.extend(self.light_trash());
+
+        out
+    }
+
+    /// The deleted projects.
+    fn project_trash(&self) -> Vec<Trashed> {
+        let gone = self.heads().view().iter().filter_map(|p| {
+            Some(Trashed {
+                project: p.id,
+                project_name: p.name.v.clone(),
+                kind: head::Kind::Project.into(),
+                key: p.id.to_string(),
+                label: p.name.v.clone(),
+                day: None,
+                deleted: p.deleted.v?,
+                file: None,
+                keep_file: false,
+            })
+        });
+
+        gone.collect()
+    }
+
+    /// Every trash entry and every medium that is gone.
+    fn deletions(&self) -> Vec<Deletion> {
+        let entries = self.trashed().into_iter().map(|entry| Deletion {
+            key: entry.record_key(),
+            mark: entry.deleted,
+            file: entry.file,
+            keep_file: entry.keep_file,
+        });
+
+        entries.chain(self.vfx_gone_media()).collect()
+    }
+
+    /// The name of a kind of deleted entry: "Take".
+    pub fn trash_kind_text(&self, kind: TrashKind) -> String {
+        let key = match kind {
+            TrashKind::Shell(kind) => kind.key(),
+            TrashKind::Vfx(kind) => vfx_kind_key(kind),
+            TrashKind::Sucher(kind) => kind.key(),
+            TrashKind::Light(kind) => kind.key(),
+        };
+
+        self.text(key).to_string()
+    }
+
+    /// Takes a deleted entry back and saves it. A project comes back as the current one.
     pub fn restore(
         &mut self,
         project: Uuid,
         kind: TrashKind,
         key: &str,
     ) -> Result<(), ServiceError> {
-        self.edit_in(project, |sheet, now| Ok(sheet.restore(kind, key, now)?))?;
-        if kind != TrashKind::Project {
-            return Ok(());
+        match kind {
+            TrashKind::Shell(_) => self.project_restore(project),
+            TrashKind::Vfx(kind) => {
+                self.edit_in(project, |sheet, now| Ok(sheet.restore(kind, key, now)?))
+            }
+            TrashKind::Sucher(_) => self.sucher_restore(project, key),
+            TrashKind::Light(_) => self.light_restore(key),
         }
+    }
 
+    fn project_restore(&mut self, project: Uuid) -> Result<(), ServiceError> {
+        let head = self.heads().of(project).ok_or(ServiceError::NoProject)?;
+        if !head.is_deleted() {
+            return Err(ServiceError::NoProject);
+        }
+        self.edit_head(project, |head, now| head.deleted = Reg::new(None, now.mark))?;
         self.set_current(Some(project));
         self.note_use(project, None);
 
@@ -238,7 +398,7 @@ impl Session {
             };
             // An own file the server is not known to hold may be the only copy: a device that
             // restores the medium later could not get it back.
-            if d.mine && !held.has(&file) {
+            if d.keep_file && !held.has(&file) {
                 continue;
             }
             if record.mark != d.mark {
@@ -262,14 +422,16 @@ impl Session {
         for file in files {
             if let Err(e) = self.store().forget_media(&file) {
                 eprintln!("medium file {file} not removed: {e}");
+                continue;
             }
+            self.light_forget(&file);
         }
     }
 
     /// Writes the record and takes it over; a failed write leaves the memory as it was.
     fn keep_seen(&mut self, next: Seen) {
-        if let Err(e) = self.store().save(DOC, &next) {
-            eprintln!("{DOC}.yaml not written: {e}");
+        if let Err(e) = memo::write(self.store(), &next) {
+            eprintln!("{}.yaml not written: {e}", Seen::DOC);
             return;
         }
 

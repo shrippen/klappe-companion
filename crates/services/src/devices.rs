@@ -3,8 +3,8 @@
 //! vom Set"). Both are the installation's own like the device id: never in a backup.
 //!
 //! ```text
-//! settings page ─▶ geraet.yaml ─▶ sync ─▶ unterwegs/geraete/<this device>.yaml
-//! unterwegs/geraete/<other>.yaml ─▶ sync ─▶ geraete.yaml ─▶ "Zuletzt: VFX-Assistenz · 11:42"
+//! settings page ─▶ geraet-name.yaml ─▶ sync ─▶ unterwegs/geraete/<this device>.yaml
+//! unterwegs/geraete/<other>.yaml ─▶ sync ─▶ andere-geraete.yaml ─▶ "Zuletzt: VFX-Assistenz · 11:42"
 //! ```
 
 use std::collections::BTreeMap;
@@ -15,21 +15,23 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::ServiceError;
 use crate::klappe::KlappeLink;
-use crate::session::{load_or_default, Session};
+use crate::memo::{self, Memo};
+use crate::session::Session;
 
-/// Name of the document that holds this device's name.
-const OWN_DOC: &str = "geraet";
-/// Name of the document that holds the names read from the other devices.
-const KNOWN_DOC: &str = "geraete";
 const FOLDER: &str = "unterwegs/geraete";
 const FILE_EXT: &str = ".yaml";
 /// The schema of a device's name file; a newer one is left alone.
 const SCHEMA: u32 = 1;
 
+/// This device's name.
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Own {
     name: String,
+}
+
+impl Memo for Own {
+    const DOC: &'static str = "geraet-name";
 }
 
 /// The names read from the other devices, by device id as text.
@@ -37,6 +39,10 @@ struct Own {
 #[serde(default)]
 struct Known {
     names: BTreeMap<String, String>,
+}
+
+impl Memo for Known {
+    const DOC: &'static str = "andere-geraete";
 }
 
 /// The content of a device's file in `unterwegs/geraete/`.
@@ -60,7 +66,7 @@ pub(crate) fn folder(link: &KlappeLink) -> String {
 impl Session {
     /// The name the person gave this device; empty for none.
     pub fn device_name(&self) -> String {
-        let own: Own = load_or_default(self.store(), OWN_DOC, "geraet.yaml unreadable");
+        let own: Own = memo::read_or_default(self.store());
 
         own.name
     }
@@ -70,9 +76,7 @@ impl Session {
         let own = Own {
             name: name.trim().to_string(),
         };
-        self.store().save(OWN_DOC, &own)?;
-
-        Ok(())
+        memo::write(self.store(), &own)
     }
 
     /// This device's file for `unterwegs/geraete/`.
@@ -107,7 +111,7 @@ impl Session {
             return;
         }
 
-        if let Err(e) = self.store().save(KNOWN_DOC, &known) {
+        if let Err(e) = memo::write(self.store(), &known) {
             eprintln!("device names not kept: {e}");
         }
     }
@@ -134,10 +138,6 @@ impl Session {
     }
 
     fn known_names(&self) -> Known {
-        load_or_default(
-            self.store(),
-            KNOWN_DOC,
-            "geraete.yaml unreadable, starting over",
-        )
+        memo::read_or_default(self.store())
     }
 }

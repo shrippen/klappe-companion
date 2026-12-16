@@ -4,35 +4,34 @@
 use klappe_datenblatt::{Distance, FieldId, Reach, Unit, Value};
 use serde_norway::Value as Yaml;
 
+use super::old::as_old;
 use super::*;
 use crate::vfx::Saved;
 
 /// The focus fields of a project document as schema 6 wrote them: text, typed on a take.
 fn as_schema_6(dir: &TempDir, take: Uuid, start: &str, end: &str) {
-    let file = project_file(dir);
-    let mut doc: Yaml = serde_norway::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
-    doc["schema"] = 6.into();
-    let text_kind: Yaml = serde_norway::from_str("{type: text}").unwrap();
-    for field in doc["template"]["fields"].as_sequence_mut().unwrap() {
-        if ["focus_start", "focus_end"].contains(&field["id"].as_str().unwrap()) {
-            field["kind"] = text_kind.clone();
+    as_old(dir, 6, |doc| {
+        let text_kind: Yaml = serde_norway::from_str("{type: text}").unwrap();
+        for field in doc["template"]["fields"].as_sequence_mut().unwrap() {
+            if ["focus_start", "focus_end"].contains(&field["id"].as_str().unwrap()) {
+                field["kind"] = text_kind.clone();
+            }
         }
-    }
-    let takes = doc["takes"].as_sequence_mut().unwrap();
-    let held = takes
-        .iter_mut()
-        .find(|t| t["id"].as_str() == Some(&take.to_string()))
-        .unwrap();
-    // Typed when the take was made: its mark, as stored.
-    let at = held["slate"]["at"].clone();
-    for (field, text) in [("focus_start", start), ("focus_end", end)] {
-        let mut reg: Yaml =
-            serde_norway::from_str(&format!("{{v: {{type: text, value: \"{text}\"}}}}")).unwrap();
-        reg["at"] = at.clone();
-        held["values"][field] = reg;
-    }
-
-    std::fs::write(&file, serde_norway::to_string(&doc).unwrap()).unwrap();
+        let takes = doc["takes"].as_sequence_mut().unwrap();
+        let held = takes
+            .iter_mut()
+            .find(|t| t["id"].as_str() == Some(&take.to_string()))
+            .unwrap();
+        // Typed when the take was made: its mark, as stored.
+        let at = held["slate"]["at"].clone();
+        for (field, text) in [("focus_start", start), ("focus_end", end)] {
+            let mut reg: Yaml =
+                serde_norway::from_str(&format!("{{v: {{type: text, value: \"{text}\"}}}}"))
+                    .unwrap();
+            reg["at"] = at.clone();
+            held["values"][field] = reg;
+        }
+    });
 }
 
 fn held(session: &Session, take: Uuid, field: &str) -> Option<Value> {

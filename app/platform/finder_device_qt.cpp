@@ -14,6 +14,8 @@ constexpr double kAssumedWidthMm = 36;
 constexpr double kAssumedFocalMm = 26;
 // Qt tells the zoom range only once a camera runs; this many times is what a phone crops at most.
 constexpr double kZoomMax = 8;
+// Nor the range of the exposure: what a phone's camera moves at least, in stops.
+constexpr double kExposureReach = 2;
 
 class QtFinder final : public FinderDevice
 {
@@ -47,6 +49,26 @@ public:
         if (m_camera) {
             m_camera->zoomTo(float(ratio), -1);
         }
+    }
+
+    // Held, whether the stops still move the exposure is up to the camera's driver.
+    void expose(double stops, Meter meter) override
+    {
+        if (!m_camera) {
+            return;
+        }
+        m_camera->setExposureCompensation(float(stops));
+        if (m_camera->isExposureModeSupported(QCamera::ExposureManual)) {
+            m_camera->setExposureMode(meter == Meter::Held ? QCamera::ExposureManual : QCamera::ExposureAuto);
+        }
+    }
+
+    // Qt does not tell.
+    bool settled() const override { return true; }
+
+    double exposureReach() const override
+    {
+        return m_camera && m_camera->supportedFeatures().testFlag(QCamera::Feature::ExposureCompensation) ? kExposureReach : 0;
     }
 
     void close() override

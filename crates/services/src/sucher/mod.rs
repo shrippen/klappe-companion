@@ -1,6 +1,6 @@
 //! The Sucher's part of the session: the stills of a project and its camera format. Each project
 //! has its own document (`sucher-<project id>.yaml`); Klappe's `klappe-sucher` holds the data and
-//! its rules. First stage: local only, no sync, trash or backup.
+//! its rules. Every device of the project gets them through the sync; a backup holds their entries.
 //!
 //! ```text
 //! page ─ file in the outbox ─► sucher_keep ─► <data>/medien/<id>.jpg  (store)
@@ -13,24 +13,59 @@ mod lenses;
 mod look;
 mod share;
 mod show;
+mod sync;
+mod trash;
 
-use klappe_sucher::{Format, Frame, NewStill, Now, Position, Sheet};
+use klappe_datenblatt::Mark;
+use klappe_sucher::{merge, Format, Frame, NewStill, Now, Position, Sheet, SCHEMA};
+use serde_norway::Value;
 use uuid::Uuid;
 
 use crate::error::ServiceError;
+use crate::project_file::ProjectFile;
 use crate::session::Session;
+use crate::trash::Removed;
+use foot::FootField;
 
 pub use lenses::{parse_focal, FinderLenses, LensKind};
 pub use look::FinderLook;
-pub(crate) use look::FinderPrefs;
+pub use trash::Kind;
 
 #[cfg(test)]
 pub(crate) use foot::named_keys;
 
-/// Name of a project's document, before its id.
-const DOC_PREFIX: &str = "sucher-";
 const MM: &str = "mm";
 const PICTURE_EXT: &str = "jpg";
+
+impl ProjectFile for Sheet {
+    const PREFIX: &'static str = "sucher-";
+
+    fn from_doc(doc: Value) -> Result<Self, ServiceError> {
+        let schema = doc.get("schema").and_then(Value::as_u64).unwrap_or(0);
+        if schema > u64::from(SCHEMA) {
+            return Err(ServiceError::NewerFile {
+                doc: "sucher",
+                schema: u32::try_from(schema).unwrap_or(u32::MAX),
+            });
+        }
+
+        Ok(serde_norway::from_value(doc)?)
+    }
+
+    fn high(&self) -> Mark {
+        let stills = self
+            .stills
+            .iter()
+            .flat_map(|s| [s.born, s.deleted.at, s.place.at, s.name.at, s.note.at]);
+        let format = self.format.as_ref().map(|f| f.at);
+
+        stills.chain(format).max().unwrap_or(Mark::ZERO)
+    }
+
+    fn joined(self, other: Self) -> Self {
+        merge(&[self, other])
+    }
+}
 
 /// What the finder shows when a picture is kept, and what the line under it is made of.
 #[derive(Debug, Clone, PartialEq)]
@@ -73,27 +108,17 @@ impl Session {
         self.current().is_some()
     }
 
-    /// The document of the project open.
-    fn sucher_doc(&self) -> Result<String, ServiceError> {
-        let id = self.current().ok_or(ServiceError::NoSucherProject)?;
-
-        Ok(format!("{DOC_PREFIX}{id}"))
-    }
-
-    /// The project's sheet; an empty one without a project or a document.
+    /// The open project's sheet; an empty one without a project or a document.
     pub(super) fn sucher_sheet(&self) -> Result<Sheet, ServiceError> {
-        let Ok(doc) = self.sucher_doc() else {
-            return Ok(Sheet::default());
-        };
-
-        Ok(self.store().load(&doc)?.unwrap_or_default())
+        match self.current() {
+            Some(project) => self.project_file(project),
+            None => Ok(Sheet::default()),
+        }
     }
 
-    /// Another project's sheet; an empty one without a document.
-    fn sucher_sheet_of(&self, project: Uuid) -> Result<Sheet, ServiceError> {
-        let doc = format!("{DOC_PREFIX}{project}");
-
-        Ok(self.store().load(&doc)?.unwrap_or_default())
+    /// The stills follow a project joined into an older one.
+    pub(crate) fn join_stills(&mut self, root: impl Fn(Uuid) -> Uuid) {
+        self.join_project_files::<Sheet>(root);
     }
 
     /// Runs `change` on the project's sheet and saves it; nothing is kept when it fails.
@@ -101,40 +126,27 @@ impl Session {
         &mut self,
         change: impl FnOnce(&mut Sheet, Now) -> Result<T, ServiceError>,
     ) -> Result<T, ServiceError> {
-        let doc = self.sucher_doc()?;
-        let mut sheet = self.sucher_sheet()?;
-        let now = self.next_now();
-        let out = change(&mut sheet, now)?;
-        self.store().save(&doc, &sheet)?;
-        self.note_mark(now.mark);
+        let project = self.current().ok_or(ServiceError::NoSucherProject)?;
 
-        Ok(out)
+        self.edit_project_file(project, change)
     }
 
-    /// Keeps the picture `file` of the outbox as a still taken now, in the project's format. The
-    /// store copies the file before the still is saved, so no still names a file never kept;
-    /// the outbox file goes after the save and stays when it fails.
-    pub fn sucher_keep(&mut self, file: &str, shot: Shot) -> Result<Uuid, ServiceError> {
-        let store = self.store().clone();
-        let mut name = String::new();
-        let saved = self.edit_sucher(|sheet, now| {
-            let format = sheet.project_format();
-            let id = sheet.add_still(new_still(shot, format, now), now)?;
-            name = picture_name(id);
-            store.keep_media(file, &name)?;
+    /// Keeps the picture `file` of the outbox as a still taken now, in the project's format.
+    pub fn sucher_keep(&mut self, file: &str, mut shot: Shot) -> Result<Uuid, ServiceError> {
+        // The position goes to the project's other devices: only where the person chose to show it.
+        if !self.finder_prefs().foot.0.contains(&FootField::Position) {
+            shot.position = None;
+        }
 
-            Ok(id)
-        });
+        self.keeping(file, |s, keeping| {
+            s.edit_sucher(|sheet, now| {
+                let format = sheet.project_format();
+                let id = sheet.add_still(new_still(shot, format, now), now)?;
+                keeping.file(&picture_name(id))?;
 
-        let Ok(id) = saved else {
-            let _ = self.store().forget_media(&name);
-
-            return saved;
-        };
-        // The still is saved: a file that stays in the outbox is harmless.
-        let _ = self.store().drop_outbox(file);
-
-        Ok(id)
+                Ok(id)
+            })
+        })
     }
 
     /// Assigns the still to a location; `None` takes it away.
@@ -154,9 +166,17 @@ impl Session {
         self.edit_sucher(|sheet, now| Ok(sheet.set_note(id, note.trim(), now)?))
     }
 
-    /// Hides the still; its file stays for the trash that comes with the sync.
-    pub fn sucher_remove(&mut self, id: Uuid) -> Result<(), ServiceError> {
-        self.edit_sucher(|sheet, now| Ok(sheet.delete_still(id, now)?))
+    /// Moves the still to the trash; its file stays.
+    pub fn sucher_remove(&mut self, id: Uuid) -> Result<Removed, ServiceError> {
+        let project = self.current().ok_or(ServiceError::NoSucherProject)?;
+        self.edit_sucher(|sheet, now| Ok(sheet.delete_still(id, now)?))?;
+        self.record_deletions();
+
+        Ok(Removed {
+            project,
+            kind: Kind::Still.into(),
+            key: id.to_string(),
+        })
     }
 
     /// Sets the project's camera format, the size of its image area in mm.

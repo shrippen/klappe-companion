@@ -47,8 +47,10 @@ qt_add_qml_module(companion_platform
     SOURCES platform/platform.h platform/platform.cpp platform/capture.h platform/capture.cpp platform/camera_turn.h
         platform/camera_hold.h platform/camera_picture.h platform/camera_picture.cpp
         platform/fixed_camera.h platform/fixed_camera.cpp platform/camera_device.h platform/camera_device.cpp
-        platform/meter_flow.h platform/meter_flow.cpp platform/traces.h platform/traces.cpp
-        platform/trace_provider.h platform/trace_provider.cpp platform/trace_worker.h platform/paths.h platform/permission.h
+        platform/meter_flow.h platform/meter_flow.cpp platform/sensor_light.h platform/traces.h platform/traces.cpp
+        platform/trace_provider.h platform/trace_provider.cpp platform/trace_worker.h platform/paths.h
+        platform/permission.h platform/permission.cpp platform/question_turn.h
+        platform/position.h platform/position.cpp
         platform/finder.h platform/finder.cpp platform/finder_device.h platform/lens_choice.h platform/lens_choice.cpp
         platform/picture_turn.h)
 target_include_directories(companion_platform PRIVATE platform)   # the generated registration includes <platform.h>
@@ -58,7 +60,7 @@ if(ANDROID)
     target_link_libraries(companion_platform PRIVATE camera2ndk mediandk)
     # The Sucher's cameras: camera2, every lens (finder_device.h).
     target_sources(companion_platform PRIVATE platform/finder_device_android.cpp
-        platform/android_camera.h platform/android_camera.cpp)
+        platform/android_camera.h platform/android_camera.cpp platform/camera_stream.h platform/camera_stream.cpp)
 else()
     # The Sucher's cameras elsewhere: Qt Multimedia (finder_device.h).
     target_sources(companion_platform PRIVATE platform/finder_device_qt.cpp)
@@ -74,6 +76,10 @@ else()
     add_executable(camera_hold_test tests/camera_hold_test.cpp)
     target_include_directories(camera_hold_test PRIVATE platform)
     add_custom_command(TARGET camera_hold_test POST_BUILD COMMAND camera_hold_test)
+    # And when Android's question for a permission is over.
+    add_executable(question_turn_test tests/question_turn_test.cpp)
+    target_include_directories(question_turn_test PRIVATE platform)
+    add_custom_command(TARGET question_turn_test POST_BUILD COMMAND question_turn_test)
     # And which of the phone's cameras the viewfinder takes for a focal length.
     add_executable(lens_choice_test tests/lens_choice_test.cpp platform/lens_choice.cpp)
     target_include_directories(lens_choice_test PRIVATE platform)
@@ -101,16 +107,25 @@ qt_add_qml_module(companion
     VERSION 1.0
     QML_FILES
         qml/Main.qml
+        qml/shell/ViewSheet.qml
+        qml/shell/ViewTools.qml
+        qml/shell/FrameChoice.qml
+        qml/shell/LutSection.qml
+        qml/shell/ChoiceList.qml
+        qml/shell/ModeChoice.qml
+        qml/shell/views.js
         qml/shell/AboutPage.qml
         qml/shell/AppSettings.qml
         qml/shell/AccountPage.qml
         qml/shell/AddDialog.qml
         qml/shell/BottomBar.qml
         qml/shell/CameraFrame.qml
+        qml/shell/LivePage.qml
         qml/shell/ConfirmDialog.qml
         qml/shell/ContentsLines.qml
         qml/shell/CutButton.qml
         qml/shell/data.js
+        qml/shell/exposure.js
         qml/shell/FolderPage.qml
         qml/shell/KlappeSync.qml
         qml/shell/LicencePage.qml
@@ -148,20 +163,15 @@ qt_add_qml_module(companion
         qml/licht/AnalysisView.qml
         qml/licht/CheckList.qml
         qml/licht/CheckSheet.qml
-        qml/licht/ChoiceList.qml
-        qml/licht/FrameChoice.qml
         qml/licht/KeptView.qml
-        qml/licht/LutSection.qml
         qml/licht/ListPage.qml
         qml/licht/MeasurementPage.qml
+        qml/licht/ChecksPage.qml
+        qml/licht/OwnTemplatePage.qml
         qml/licht/PicturePage.qml
         qml/licht/LightSettings.qml
         qml/licht/MeasurePage.qml
-        qml/licht/ModeChoice.qml
         qml/licht/stops.js
-        qml/licht/ViewSheet.qml
-        qml/licht/ViewTools.qml
-        qml/licht/views.js
         qml/licht/WallColor.qml
         qml/licht/WallLine.qml
         qml/licht/WallValues.qml

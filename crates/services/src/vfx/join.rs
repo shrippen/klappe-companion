@@ -11,7 +11,7 @@ use crate::session::Session;
 impl Session {
     /// The days that share a name in a project (LF-05).
     pub(crate) fn day_offers(&self) -> impl Iterator<Item = Offer> + '_ {
-        self.view().iter().filter(|s| s.shown()).flat_map(|sheet| {
+        self.living().flat_map(|(_, sheet)| {
             sheet
                 .day_offers()
                 .into_iter()

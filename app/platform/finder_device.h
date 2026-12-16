@@ -37,5 +37,13 @@ public:
     virtual const char *open(const std::string &id, OnFrame frame, OnLost lost) = 0;
     // The zoom of the open camera, within its range.
     virtual void zoom(double ratio) = 0;
+    // So many stops more or less light than the camera would choose; `Held` stands still at what it
+    // had chosen when first asked to, and moves only with `stops`.
+    enum class Meter { Automatic, Held };
+    virtual void expose(double stops, Meter meter) = 0;
+    // Whether the automatic exposure of the open camera stood still on the last picture.
+    virtual bool settled() const = 0;
+    // How many stops up and down the open camera can.
+    virtual double exposureReach() const = 0;
     virtual void close() = 0;
 };

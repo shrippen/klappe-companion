@@ -5,9 +5,12 @@ use klappe_sucher::Format;
 
 use super::klappe::example;
 use super::*;
+use klappe_sucher::Sheet;
+
+use crate::project_file::ProjectFile;
 use crate::{KlappeFiles, ServiceError, Shot};
 
-const PICTURE: &[u8] = b"JPEG-BYTES";
+pub(super) const PICTURE: &[u8] = b"JPEG-BYTES";
 const LATER: &str = "2026-12-04T09:41:00+01:00";
 const BURGHOF: &str = "Burghof";
 const TURM: &str = "Bergfried";
@@ -38,7 +41,7 @@ fn with_places(dir: &TempDir) -> (Session, &'static str, &'static str) {
     (session, hof, saal)
 }
 
-fn keep(session: &mut Session, dir: &TempDir, place: Option<&str>) -> Uuid {
+pub(super) fn keep(session: &mut Session, dir: &TempDir, place: Option<&str>) -> Uuid {
     pick(dir, "a.jpg");
     let shot = Shot {
         place: place.map(str::to_string),
@@ -283,7 +286,7 @@ fn the_format_is_super_35_until_one_is_set() {
 fn the_look_is_the_suchers_own() {
     let dir = TempDir::new().unwrap();
     let mut session = open(&dir);
-    let lut = Uuid::new_v4();
+    let lut = super::light_material::load_lut(&mut session);
     let json = format!(
         r#"{{"frame_on":false,"frame_ratio":1.85,"lut":"{lut}","lut_on":true,"fill":true}}"#
     );
@@ -292,7 +295,6 @@ fn the_look_is_the_suchers_own() {
     session.sucher_set_look(&json).unwrap();
     assert_eq!(session.light_look(), light);
     assert!(session.sucher_set_look(r#"{"frame_ratio":0}"#).is_err());
-    assert!(session.light_chain_of(lut).unwrap().is_none());
     drop(session);
 
     let session = open_at(dir.path(), LATER);
@@ -522,4 +524,132 @@ fn a_bad_frame_or_focal_length_is_refused() {
                 .count()
                 == 0
     );
+}
+
+// Found 15.12.2026: after two projects became one, the stills of the younger were in no list.
+#[test]
+fn a_joined_projects_stills_come_along() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let older = session.add_project("Eins").unwrap().id();
+    let first = keep(&mut session, &dir, None);
+    let younger = session.add_project("Zwei").unwrap().id();
+    let second = keep(&mut session, &dir, None);
+
+    session.join_projects(older, younger).unwrap();
+    session.set_current(Some(older));
+    let mut stills: Vec<Uuid> = session
+        .sucher_stills(None)
+        .unwrap()
+        .iter()
+        .map(|s| s.id)
+        .collect();
+    stills.sort();
+    let mut both = vec![first, second];
+    both.sort();
+    assert_eq!(stills, both);
+    assert!(!dir
+        .path()
+        .join(format!("data/sucher-{younger}.yaml"))
+        .exists());
+}
+
+// The stills go to the project's other devices: the place they were taken at only if chosen.
+#[test]
+fn the_position_is_kept_only_where_it_is_shown() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let here = || Shot::from_parts(35.0, (0.0, 0.0), "", "", (50.97, 10.3));
+    let file = |session: &crate::Session| {
+        let name = format!("data/sucher-{}.yaml", session.current().unwrap());
+
+        std::fs::read_to_string(dir.path().join(name)).unwrap()
+    };
+
+    pick(&dir, "a.jpg");
+    session.sucher_keep("a.jpg", here()).unwrap();
+    assert!(!file(&session).contains("50.97"));
+
+    session.sucher_set_foot(r#"["position"]"#).unwrap();
+    pick(&dir, "b.jpg");
+    session.sucher_keep("b.jpg", here()).unwrap();
+    assert!(file(&session).contains("50.97"));
+}
+
+// Audit 15.12.2026: Licht kept its edits above what its file already held, the Sucher did not.
+#[test]
+fn an_edit_with_the_clock_set_back_is_still_the_newer_one() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_at(dir.path(), LATER);
+    let id = keep(&mut session, &dir, None);
+    session.sucher_set_name(id, "Tor").unwrap();
+    let project = session.current().unwrap();
+    let high = |session: &Session| session.project_file::<Sheet>(project).unwrap().high();
+    let before = high(&session);
+    drop(session);
+
+    let mut session = open_at(dir.path(), NOW);
+    session.sucher_set_name(id, "Turm").unwrap();
+
+    assert!(high(&session) > before);
+}
+
+// CodeRabbit, #209: "Rückgängig" names the project as it was, and looked into an empty sheet.
+#[test]
+fn a_still_comes_back_after_its_project_was_joined() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let older = session.add_project("Eins").unwrap().id();
+    let younger = session.add_project("Zwei").unwrap().id();
+    let id = keep(&mut session, &dir, None);
+    let removed = session.sucher_remove(id).unwrap();
+
+    session.join_projects(older, younger).unwrap();
+    session
+        .restore(removed.project, removed.kind, &removed.key)
+        .unwrap();
+
+    assert_eq!(session.sucher_stills(None).unwrap()[0].id, id);
+}
+
+// CodeRabbit, #204: projects joined before the stills followed get theirs at the next start.
+#[test]
+fn stills_left_behind_come_at_the_next_start() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let older = session.add_project("Eins").unwrap().id();
+    let younger = session.add_project("Zwei").unwrap().id();
+    keep(&mut session, &dir, None);
+    let left = dir.path().join(format!("data/sucher-{younger}.yaml"));
+    let stills = std::fs::read(&left).unwrap();
+    session.join_projects(older, younger).unwrap();
+    let here = dir.path().join(format!("data/sucher-{older}.yaml"));
+    std::fs::remove_file(here).unwrap();
+    std::fs::write(&left, stills).unwrap();
+    drop(session);
+
+    let mut session = open_bare(dir.path(), NOW);
+    session.set_current(Some(older));
+
+    assert_eq!(session.sucher_stills(None).unwrap().len(), 1);
+}
+
+// CodeRabbit, #204: what a later app wrote was read without what this one does not know, and the
+// next edit wrote it back like that.
+#[test]
+fn a_document_of_a_later_app_is_left_alone() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let id = keep(&mut session, &dir, None);
+    let name = format!("data/sucher-{}.yaml", session.current().unwrap());
+    let path = dir.path().join(name);
+    let later = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace("schema: 1", "schema: 2\nweather: rain");
+    std::fs::write(&path, &later).unwrap();
+
+    let refused = session.sucher_set_name(id, "Tor").unwrap_err();
+
+    assert_eq!(refused.key(), "ui.error.save");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), later);
 }

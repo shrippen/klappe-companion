@@ -4,8 +4,8 @@ import Kante
 import Companion.Bridge
 import Companion.Platform
 import "../shell"
-import "../licht"
 import "../shell/data.js" as Data
+import "../shell/exposure.js" as Exposure
 import "lenses.js" as Lenses
 
 // The Sucher (E-30), the module's first page: the back camera's picture as a lens of a focal length
@@ -21,13 +21,15 @@ import "lenses.js" as Lenses
 //
 // Kept by PageCache for the whole run, like the photo's page: the preview is handed to `Finder`
 // as the page opens.
-ShellPage {
+LivePage {
     id: page
 
     objectName: "finderPage"
 
-    // The whole window, also where pages stand side by side (`Main.qml`).
-    readonly property bool alone: true
+    stage: frame
+    keeper: Sucher
+    badMs: 3 * page.keptMs
+    exposureReach: Finder.exposureReach
     // The location the stills are kept at, "" for none (`Sucher.places`).
     property string place: ""
     property string placeName: ""
@@ -42,10 +44,8 @@ ShellPage {
     property real keptScale: 1
     property real scale: 1
     readonly property real tuneStep: 0.005
-    readonly property int keptMs: 2000
     property bool hasProject: false
     property var format: ({ name: "", width_mm: 0, height_mm: 0 })
-    property var look: ({})
     // The colour chain (`Light.chainOf`), null while no LUT is shown.
     property var chain: null
     property string lutName: ""
@@ -61,16 +61,12 @@ ShellPage {
     readonly property rect wholeRect: page.about(page.contentRect, page.grow)
     // Where the picture lies: all of it, or smaller where the phone's lens is not wide enough.
     readonly property rect pictureRect: page.about(page.contentRect, page.grow * Finder.share)
-    // What became of a still, for a moment.
-    property string answer: ""
-    property bool answerBad: false
-    // The shutter was pressed and the still is being made; no second one meanwhile.
-    property bool busy: false
 
     folder: "sucher/"
     title: Texts.t("ui.sucher.title")
-    header: null
-    padding: 0
+
+    onExposed: Finder.setExposure(page.thirds / 3, page.held ? Finder.Held : Finder.Automatic)
+    onLookTaken: page.read()
 
     // `rect` made larger about the stage's middle.
     function about(rect, times) {
@@ -121,6 +117,7 @@ ShellPage {
         page.look = look
         page.chain = lut && look.lut_on ? Data.parse(Light.chainOf(lut.id)) : null
         page.lutName = page.chain ? lut.name : ""
+        page.showsPosition = (Data.parse(Sucher.footFields()) ?? []).some(f => f.key === "position" && f.shown)
         page.lenses = Data.parse(Sucher.lenses()) ?? page.lenses
         // A match that is running goes on, unless the one kept was put back meanwhile.
         const kept = Sucher.scale()
@@ -137,7 +134,20 @@ ShellPage {
         target: Finder
         enabled: page.opened
 
-        function onReadyChanged() { page.holdLens() }
+        function onReadyChanged() {
+            page.holdLens()
+            page.askPosition()
+        }
+    }
+    Connections {
+        target: Position
+        enabled: page.opened && page.asked
+
+        function onAnswered(granted) {
+            if (!granted && page.showsPosition) {
+                page.tell("! " + Texts.t("ui.sucher.position_off"), true)
+            }
+        }
     }
 
     // The camera starts with the tap that opens the page; its permission is asked then.
@@ -145,6 +155,7 @@ ShellPage {
         if (!page.opened) {
             closing.start()
             page.tuning = false
+            page.exposing = false
             page.place = ""
             page.placeName = ""
             Platform.setTurning(Platform.Turning.Upright)
@@ -157,19 +168,13 @@ ShellPage {
             Finder.videoSink = preview.item.videoSink
         }
         page.answer = ""
+        page.asked = false
         if (page.hasProject) {
             Finder.open()
+            page.askPosition()
         }
     }
     Component.onDestruction: Finder.close()
-
-    // The system's back waits for a picture being made, as the button does.
-    onBackRequested: event => {
-        if (page.busy) {
-            event.accepted = true
-            frame.whenWritten(page.close)
-        }
-    }
 
     // Stopping the camera holds the app for a moment: once the page is out of sight.
     Timer {
@@ -177,28 +182,6 @@ ShellPage {
 
         interval: 600
         onTriggered: Finder.close()
-    }
-
-    // A switch or the sheet behind the gear changed the look: saved at once, shown if it was taken.
-    function change(key, value) {
-        const next = Object.assign({}, page.look)
-        next[key] = value
-        if (Sucher.setLook(JSON.stringify(next))) {
-            page.read()
-        }
-    }
-
-    function tell(text, bad) {
-        page.answer = text
-        page.answerBad = bad
-        fade.restart()
-    }
-
-    Timer {
-        id: fade
-
-        interval: page.keptMs * (page.answerBad ? 3 : 1)
-        onTriggered: page.answer = ""
     }
 
     // Opened from a location's page ("Ohne Drehort" too), its stills are the page below; at a
@@ -225,15 +208,35 @@ ShellPage {
 
     // What the bridge is told of the still: its focal length as the shutter is pressed.
     property real shotFocal: 0
+    // And where the phone was, `{lat, lon}` or empty: only where the line shows it is it looked for.
+    property bool showsPosition: false
+    // Asked since the page opened: the permission may be gone (given once only, a new phone).
+    property bool asked: false
+    property var shotAt: ({})
+
+    Binding {
+        target: Position
+        property: "following"
+        value: page.visible && page.showsPosition && Qt.application.state === Qt.ApplicationActive
+    }
+
+    // Only with the camera running: two questions at once and the system drops one.
+    function askPosition() {
+        if (Finder.ready && page.showsPosition && !page.asked) {
+            page.asked = true
+            Position.ask()
+        }
+    }
 
     function shoot() {
         page.shotFocal = Finder.focal
+        page.shotAt = page.showsPosition ? Position.last() : ({})
         page.busy = true
     }
 
     function keep(file) {
         const id = file !== "" ? Sucher.keep(file, page.shotFocal, page.frameRatio, page.frameRatio > 0 ? 1 : 0,
-                                             page.lutName, page.place, NaN, NaN) : ""
+                                             page.lutName, page.place, page.shotAt.lat ?? NaN, page.shotAt.lon ?? NaN) : ""
         page.tell(id !== "" ? "✓ " + Texts.t("ui.sucher.kept") : "! " + Texts.t("ui.sucher.not_kept"), id === "")
         if (id === "") {
             frame.stay()
@@ -255,7 +258,7 @@ ShellPage {
             sourceComponent: StillCard {
                 columns: 1
                 foot: Data.parse(Sucher.foot(page.shotFocal, page.frameRatio, page.frameRatio > 0 ? 1 : 0,
-                                             page.lutName, page.place, NaN, NaN)) ?? ({})
+                                             page.lutName, page.place, page.shotAt.lat ?? NaN, page.shotAt.lon ?? NaN)) ?? ({})
                 // Not inside the signal: the loader must not drop the card that still speaks.
                 onWritten: file => Qt.callLater(page.keep, file)
 
@@ -275,16 +278,17 @@ ShellPage {
 
             objectName: "cameraFrame"
             anchors.fill: parent
-            names: page.lenses.set.map(mm => Texts.number(mm))
-            spoken: page.lenses.set.map(mm => Texts.number(mm) + " mm")
-            currentIndex: page.step
-            zoom: page.zooms ? { from: page.lenses.zoom_min, to: page.lenses.zoom_max, marks: Lenses.marks(page.lenses.zoom_min, page.lenses.zoom_max) } : null
+            names: page.exposing ? page.exposureNames : page.lenses.set.map(mm => Texts.number(mm))
+            spoken: page.exposing ? page.exposureSpoken
+                : page.lenses.set.map(mm => Texts.number(mm) + " mm")
+            currentIndex: page.exposing ? page.exposureIndex : page.step
+            zoom: page.zooms && !page.exposing ? { from: page.lenses.zoom_min, to: page.lenses.zoom_max, marks: Lenses.marks(page.lenses.zoom_min, page.lenses.zoom_max) } : null
             zoomValue: Finder.wanted
             filled: page.look.fill ?? false
             shutterText: Texts.t("ui.sucher.keep")
             busy: page.busy
             shutterEnabled: Finder.ready && !page.busy && !page.tuning && page.hasProject
-            onTurned: index => page.turn(page.lenses.set[index])
+            onTurned: index => page.exposing ? page.expose("thirds", page.thirdsOffered[index]) : page.turn(page.lenses.set[index])
             onZoomed: mm => page.turn(mm)
             onFillAsked: filled => page.change("fill", filled)
             onSettings: sheet.open()
@@ -457,8 +461,7 @@ ShellPage {
         more: ({ lens: { name: "ui.sucher.lens", body: lensChoice }, format: { name: "ui.sucher.format", body: formatChoice }, foot: { name: "ui.sucher.foot", body: fieldChoice } })
         onLutChanged: page.read()
         canChart: false
-        // In place of the camera, which stops meanwhile; back opens it again.
-        onAllAsked: frame.whenWritten(() => page.swap("shell/SettingsPage", { section: "sucher", returnTo: { name: "sucher/FinderPage", props: { place: page.place, placeName: page.placeName } } }))
+        onAllAsked: page.openSettings("sucher", "sucher/FinderPage", { place: page.place, placeName: page.placeName })
         onChanged: (key, value) => page.change(key, value)
     }
     Component {
@@ -467,9 +470,11 @@ ShellPage {
         ViewTools {
             upright: frame.lying
             room: frame.toolsRoom
-            viewId: "picture"
+            // The frame and the LUT make room while the exposure is set.
+            viewId: page.exposing ? "" : "picture"
             look: page.look
-            onSwitched: (key, value) => page.change(key, value)
+            ahead: Finder.exposureReach > 0 ? Exposure.switches(page, key => Texts.t(key)) : []
+            onSwitched: (key, value) => page.switched(key, value)
         }
     }
     Component {
@@ -491,6 +496,7 @@ ShellPage {
             onChanged: page.read()
             onTuneAsked: {
                 sheet.close()
+                page.exposing = false      // the wheel sets the film camera's focal length
                 page.tuning = true
             }
         }

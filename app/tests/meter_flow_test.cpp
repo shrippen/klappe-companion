@@ -1,6 +1,7 @@
 // How the light meter finds its exposure (platform/meter_flow.h), against a sensor made of numbers.
 // Built and run with the desktop app (CMakeLists.txt): a failure fails the build.
 #include "meter_flow.h"
+#include "sensor_light.h"
 
 #include <algorithm>
 #include <cmath>
@@ -116,6 +117,98 @@ void nearlyWhiteIsClipped()
         s.picture();
     }
     check(near(s.light, 100), "245 counts as clipped");
+}
+
+// Moved by hand, in stops from what it found; the check is not (owner, 15.12.2026).
+void thePersonMovesTheExposure()
+{
+    Scene s;        // finds 800
+    s.begin();
+    s.next(60);
+    s.flow.shift(1);
+    check(near(s.light, 1600), "a stop more");
+    const auto act = s.next(10);
+    check(act.kind == Kind::Frame && near(act.full.light, 1600), "measured with its own light");
+    s.flow.shift(-1.0 / 3);
+    check(near(s.light, 800 * std::exp2(-1.0 / 3)), "from what it found, not from the last");
+
+    s.begin();
+    const auto again = s.next(60);
+    check(near(again.full.light, 800) && near(again.half.light, 400), "found and checked without it");
+    check(near(s.light, 800 * std::exp2(-1.0 / 3)), "then moved again");
+    s.flow.shift(0);
+    check(near(s.light, 800), "and back");
+}
+
+// Review of #201: held right after a turn of the wheel, the stops were taken off a picture still
+// made without them, and the exposure held was dark by as many.
+void heldIsWhatTheAutomaticSettledOn()
+{
+    AutomaticLight camera;
+    check(!camera.light(), "nothing before a picture");
+    camera.saw(700, 0, false);
+    check(near(*camera.light(), 700), "the first on its way is better than none");
+    camera.saw(750, 0, false);
+    check(near(*camera.light(), 750), "until one is there, the last is the nearest");
+    camera.saw(800, 0, true);
+    camera.saw(800, 3, false);
+    check(near(*camera.light(), 800), "on its way to three stops more");
+    camera.saw(6400, 3, true);
+    check(near(*camera.light(), 800), "there, without the stops");
+}
+
+// Pixel 4, 16.12.2026: the Sucher opened again with "FEST" stayed black in a dim room. After a second
+// the camera was still on its way, and that was held.
+void aCameraStillSearchingIsNotHeld()
+{
+    Metering dim;
+    for (int i = 0; i < 2 * Metering::Least; ++i) {
+        dim.saw(false);
+    }
+    check(!dim.done(), "held before it found its light");
+    check(dim.saw(true) && dim.done(), "the first picture it settled on");
+    check(!dim.saw(true), "said once");
+
+    Metering bright;
+    for (int i = 1; i < Metering::Least; ++i) {
+        check(!bright.saw(true), "a second goes by first");
+    }
+    check(bright.saw(true), "settled all along");
+
+    Metering quick;
+    check(!quick.saw(true), "what it says of its first picture is of the one before");
+
+    Metering silent;
+    for (int i = 0; i < Metering::Most; ++i) {
+        silent.saw(false);
+    }
+    check(silent.done(), "a camera that never says so");
+}
+
+// Review of #216: the light changed right after the camera had settled (the phone taken up); the one
+// before was held.
+void aCameraSearchingAgainHasNotSettled()
+{
+    AutomaticLight light;
+    light.saw(50, 0, true);
+    light.saw(500, 0, false);
+    check(!light.settled(), "on its way to another light");
+    light.saw(500, 0, true);
+    check(light.settled() && light.light() == 500, "found it");
+}
+
+// The time follows the mains' light, the gain does the rest; there and back it is the same.
+void lightIsSplitIntoTimeAndGain()
+{
+    const SensorLight sensor{13600, 1000000000, 55, 7111};
+    const auto dark = sensor.split(40 * 200);
+    check(dark.ns == 40000000 && dark.iso == 200, "40 ms while the gain allows it");
+    const auto lit = sensor.split(1000);
+    check(lit.ns == 10000000 && lit.iso == 100, "10 ms");
+    const auto sun = sensor.split(55);
+    check(sun.ns == 1000000 && sun.iso == 55, "shorter only at the least gain");
+    check(near(sensor.split(1e9).light(), 40.0 * 7111), "no more than the sensor can");
+    check(near(sensor.split(8000 * std::exp2(-2) * std::exp2(2)).light(), dark.light()), "down and up again");
 }
 
 // One blown channel is enough: a green wall clips in green while its brightness looks fine.
@@ -276,6 +369,11 @@ void stoppedItStaysQuiet()
 
 int main()
 {
+    lightIsSplitIntoTimeAndGain();
+    heldIsWhatTheAutomaticSettledOn();
+    aCameraStillSearchingIsNotHeld();
+    aCameraSearchingAgainHasNotSettled();
+    thePersonMovesTheExposure();
     aDarkPictureGetsMoreLight();
     aClippedPictureGetsLessLight();
     nearEnoughStays();

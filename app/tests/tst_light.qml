@@ -99,6 +99,43 @@ LightCase {
         tryVerify(() => findChild(win, "stillCard") === null, 2000, "the card is gone")
     }
 
+    // Owner, 15.12.2026: the exposure can be set by hand, on the same wheel. A greenscreen is
+    // measured at the exposure the camera found.
+    function test_the_exposure_is_set_on_the_wheel() {
+        openCamera()
+        FixedCamera.locked = true
+        const page = win.pageStack.currentItem
+        if (page.greenscreen) {
+            find("greenButton").clicked()
+        }
+        const view = page.viewId
+        find("exposureSwitch").clicked()
+        const wheel = find("wheel")
+        compare(wheel.names.length, 19)
+        compare(wheel.currentIndex, 9)
+        compare(find("exposureHold"), null, "it always stands still here")
+        wheel.turnTo(7)
+        fuzzyCompare(FixedCamera.exposure, -2 / 3, 0.001)
+        compare(page.viewId, view, "the view stays")
+
+        // Review of #201: the wall was measured in the picture still made by hand.
+        FixedCamera.frame("by hand")
+        find("greenButton").clicked()
+        compare(page.frame, "")
+        compare(page.view, null)
+        compare(FixedCamera.exposure, 0)
+        compare(find("exposureSwitch"), null)
+        verify(wheel.names.length < 19, "the wheel has the views again")
+        find("greenButton").clicked()
+        fuzzyCompare(FixedCamera.exposure, -2 / 3, 0.001)
+
+        find("exposureSwitch").clicked()
+        find("exposureZero").clicked()
+        compare(FixedCamera.exposure, 0)
+        find("exposureSwitch").clicked()
+        compare(wheel.names.length < 19, true)
+    }
+
     // Left right after the shutter, the camera runs until the picture is drawn: it was kept black
     // (review of #186).
     function test_left_at_once_the_camera_waits_for_the_picture() {
@@ -443,7 +480,7 @@ LightCase {
         verify(find("wallColor").visible)
 
         // Its picture has the colours in it: shown as it is, nothing laid over it.
-        const pair = Object.assign(JSON.parse(Light.measurements.m1), { pair: true, picture: "/m1.jpg" })
+        const pair = Object.assign(JSON.parse(Light.measurements.m1), { picture: "/m1.jpg" })
         Light.measurements = { m1: JSON.stringify(pair) }
         Light.changed()
         tryVerify(() => find("keptPair").visible, 2000)

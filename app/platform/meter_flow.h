@@ -56,6 +56,9 @@ public:
     // The camera is on automatic exposure: finds the exposure from there.
     void begin();
     void stop();
+    // Measures from now on with so many stops more (or less) light than it found; stays for the next
+    // begin(). The exposure is found and checked without it.
+    void shift(double stops);
     // One picture with its exposure; `now` in ms.
     Act take(const std::vector<double> &cells, const Exposure &exposure, std::int64_t now);
 
@@ -77,6 +80,9 @@ private:
     int m_frames = 0;
     int m_tries = 0;
     double m_asked = 0;
+    // The exposure it found, and how far the person moved it, in stops.
+    double m_found = 0;
+    double m_shift = 0;
     // The frames gathered for the next answer.
     std::vector<double> m_sum;
     int m_count = 0;
