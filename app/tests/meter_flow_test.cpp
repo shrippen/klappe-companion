@@ -148,6 +148,8 @@ void heldIsWhatTheAutomaticSettledOn()
     check(!camera.light(), "nothing before a picture");
     camera.saw(700, 0, false);
     check(near(*camera.light(), 700), "the first on its way is better than none");
+    camera.saw(750, 0, false);
+    check(near(*camera.light(), 750), "until one is there, the last is the nearest");
     camera.saw(800, 0, true);
     camera.saw(800, 3, false);
     check(near(*camera.light(), 800), "on its way to three stops more");
