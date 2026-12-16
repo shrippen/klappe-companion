@@ -188,7 +188,7 @@ void Capture::openCamera(const QString &owner)
     // Back and open again while asking: only the newest request's answer counts.
     const int asked = ++m_cameraAsks;
     ask(this, QCameraPermission{}, [this, asked](bool granted) {
-        // Back before the answer came (the request may be asked again for a while): no camera.
+        // Back before the answer came: no camera.
         if (!m_wanted || asked != m_cameraAsks) {
             return;
         }
@@ -318,7 +318,7 @@ void Capture::startVoice(const QString &owner)
     // Stop and start again while asking: only the newest request's answer counts.
     const int asked = ++m_voiceAsks;
     ask(this, QMicrophonePermission{}, [this, asked](bool granted) {
-        // Stopped before the answer came (the request may be asked again for a while): no note.
+        // Stopped before the answer came: no note.
         if (!m_voiceWanted || asked != m_voiceAsks) {
             return;
         }

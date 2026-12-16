@@ -19,6 +19,10 @@ ShellPage {
     // The stills of its location, for the swipe.
     property var siblings: []
 
+    // Its still was deleted on another phone: the page would go on taking a name and a note.
+    property bool lost: false
+    readonly property bool stray: page.lost && page.opened && !page.gone && page.isCurrentPage
+
     folder: "sucher/"
     title: page.still.name !== "" ? page.still.name : page.still.time
     onReload: page.read()
@@ -40,6 +44,7 @@ ShellPage {
             const stills = Data.parse(Sucher.stills(place)) ?? []
             const found = stills.find(s => s.id === page.stillId)
             if (found) {
+                page.lost = false
                 page.still = found
                 page.siblings = stills.map(s => ({ id: s.id, file: s.file, name: [s.name, s.time, s.focal].filter(t => t !== "").join(", ") }))
                 // A reread after its own save must not undo what is being typed ("Burg " kept).
@@ -52,11 +57,19 @@ ShellPage {
                 return
             }
         }
-        // Deleted on another phone: the page would go on taking a name and a note.
-        if (page.opened && page.still.id === page.stillId) {
-            viewer.close()
-            page.leave()
+        page.lost = page.still.id === page.stillId
+    }
+
+    // Closed once nothing is above it, and after what is running now (the page above closing).
+    onStrayChanged: Qt.callLater(page.goIfStray)
+
+    function goIfStray() {
+        if (!page.stray) {
+            return
         }
+        viewer.close()
+        removeAsk.close()
+        page.leave()
     }
 
     // Another still of the location: what is being typed is the one's before, and saved as its when
@@ -83,8 +96,12 @@ ShellPage {
         heading: Texts.t("ui.sucher.remove")
         question: Texts.t("ui.sucher.remove_ask")
         onAccepted: {
+            // Before the call: its reread must not take the still for lost.
+            page.gone = true
             if (Sucher.remove(page.stillId)) {
                 page.leave()
+            } else {
+                page.gone = false
             }
         }
     }

@@ -68,8 +68,7 @@ public:
     QVideoSink *videoSink() const;
     void setVideoSink(QVideoSink *sink);
 
-    // Asks for the permission and starts the camera; called by the tap that opens the page (see
-    // Capture::openCamera).
+    // Asks for the permission and starts the camera; called as the page is opened.
     Q_INVOKABLE void open();
     Q_INVOKABLE void close();
     // The film camera's picture area, in mm.

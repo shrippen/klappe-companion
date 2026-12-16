@@ -17,6 +17,7 @@ Item {
 
     required property var start
     property bool active: false
+    readonly property alias mainButtons: mainBar
     property bool stale: true
     property bool sheetOpen: false
     // The sheet has been opened once: it is made and stays.

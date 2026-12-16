@@ -55,7 +55,7 @@ public:
     void setVideoSink(QVideoSink *sink);
 
     // Asks for the permission, starts the camera and finds the exposure. Called by the tap that opens
-    // the page (see Capture::openCamera). The screen stays on until close().
+    // the page. The screen stays on until close().
     Q_INVOKABLE void open();
     Q_INVOKABLE void close();
     // Finds the exposure again, for another picture or other light; opens a camera that was lost.
