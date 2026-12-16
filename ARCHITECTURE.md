@@ -112,7 +112,7 @@ template there too.
   missing folder, a failure, a bad or newer file of another device are skipped, never fail the
   sync), keeps the names read in `andere-geraete.yaml` and puts this device's name file beside its own
   file. After that, on the same thread, the media step (`services/src/sync_media.rs`, the
-  modules' shares in `vfx/sync.rs` and `licht/sync.rs`): it puts this device's media files the server lacks and
+  modules' shares, each in its `sync.rs`): it puts this device's media files the server lacks and
   fetches the living ones of other devices this device lacks, each through `store/`; a file not
   there yet or a failure leaves the files waiting, counted in the report and in the sync status
   for own files, and never fails the data sync. A module shows who changed something through the session's lookup of these names; it
