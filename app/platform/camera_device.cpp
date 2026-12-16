@@ -6,16 +6,10 @@
 
 #include "android_camera.h"
 #include "camera_picture.h"
+#include "camera_stream.h"
 
 #include <QCoreApplication>
 #include <QJniObject>
-#include <algorithm>
-#include <camera/NdkCameraCaptureSession.h>
-#include <camera/NdkCameraDevice.h>
-#include <camera/NdkCameraManager.h>
-#include <camera/NdkCameraMetadata.h>
-#include <media/NdkImageReader.h>
-#include <mutex>
 
 namespace {
 
@@ -25,86 +19,46 @@ constexpr int kRows = 24;
 
 } // namespace
 
-// The camera2 objects of one run.
+// The stream of one run and what a fixed exposure writes into its request.
 class CameraDevice::System
 {
 public:
-    ~System()
-    {
-        if (m_session) {
-            ACameraCaptureSession_stopRepeating(m_session);
-            ACameraCaptureSession_close(m_session);
-        }
-        if (m_device) {
-            ACameraDevice_close(m_device);
-        }
-        // AImageReader_delete waits for a picture being read while holding the lock that reading
-        // needs: without this both would wait forever. Once the lock is free no picture is read,
-        // and a later one sees `m_closing`.
-        {
-            const std::lock_guard lock(m_reading);
-            m_closing = true;
-        }
-        if (m_request) {
-            ACaptureRequest_free(m_request);
-        }
-        if (m_target) {
-            ACameraOutputTarget_free(m_target);
-        }
-        if (m_outputs) {
-            ACaptureSessionOutputContainer_free(m_outputs);
-        }
-        if (m_output) {
-            ACaptureSessionOutput_free(m_output);
-        }
-        if (m_reader) {
-            AImageReader_delete(m_reader);
-        }
-        if (m_manager) {
-            ACameraManager_delete(m_manager);
-        }
-    }
-
     const char *open(int rows, OnPicture picture, OnExposure exposure, OnLost lost)
     {
-        m_onPicture = std::move(picture);
-        m_onExposure = std::move(exposure);
-        m_onLost = std::move(lost);
         m_rows = rows;
-        m_manager = ACameraManager_create();
-
         const QByteArray id = find();
         if (id.isEmpty()) {
             return KeyFixed;
         }
-        m_deviceEvents = {this, [](void *self, ACameraDevice *) { static_cast<System *>(self)->m_onLost(); },
-                          [](void *self, ACameraDevice *, int) { static_cast<System *>(self)->m_onLost(); }};
-        if (ACameraManager_openCamera(m_manager, id.constData(), &m_deviceEvents, &m_device) != ACAMERA_OK) {
-            return KeyFailed;
-        }
-        return connectReader() && connectSession() && repeat() ? nullptr : KeyFailed;
+
+        CameraStream::Events events;
+        events.picture = [picture = std::move(picture)](qint64 time, QVideoFrame frame) {
+            std::vector<double> cells = CameraPicture::grid(frame, Columns, kRows);
+            picture(time, Picture{std::move(cells), std::move(frame)});
+        };
+        events.result = [exposure = std::move(exposure)](const ACameraMetadata *result) { onResult(result, exposure); };
+        events.lost = std::move(lost);
+
+        return m_stream.open(id.constData(), m_size, std::move(events), setCurve) ? nullptr : KeyFailed;
     }
 
     bool automatic()
     {
         const uint8_t on = ACAMERA_CONTROL_AE_MODE_ON;
         const uint8_t unlocked = ACAMERA_CONTROL_AWB_LOCK_OFF;
-        ACaptureRequest_setEntry_u8(m_request, ACAMERA_CONTROL_AE_MODE, 1, &on);
-        ACaptureRequest_setEntry_u8(m_request, ACAMERA_CONTROL_AWB_LOCK, 1, &unlocked);
-        return repeat();
+        ACaptureRequest_setEntry_u8(m_stream.request(), ACAMERA_CONTROL_AE_MODE, 1, &on);
+        ACaptureRequest_setEntry_u8(m_stream.request(), ACAMERA_CONTROL_AWB_LOCK, 1, &unlocked);
+        return m_stream.repeat();
     }
 
     bool fix(double light)
     {
         const SensorLight::Split split = m_sensor.split(light);
-        const uint8_t off = ACAMERA_CONTROL_AE_MODE_OFF;
         const uint8_t locked = ACAMERA_CONTROL_AWB_LOCK_ON;
-        ACaptureRequest_setEntry_u8(m_request, ACAMERA_CONTROL_AE_MODE, 1, &off);
-        ACaptureRequest_setEntry_u8(m_request, ACAMERA_CONTROL_AWB_LOCK, 1, &locked);
-        ACaptureRequest_setEntry_i64(m_request, ACAMERA_SENSOR_EXPOSURE_TIME, 1, &split.ns);
-        ACaptureRequest_setEntry_i32(m_request, ACAMERA_SENSOR_SENSITIVITY, 1, &split.iso);
+        AndroidCamera::setLight(m_stream.request(), split);
+        ACaptureRequest_setEntry_u8(m_stream.request(), ACAMERA_CONTROL_AWB_LOCK, 1, &locked);
         m_fixed = split.light();
-        return repeat();
+        return m_stream.repeat();
     }
 
     // The exposure fix() really asked for, within what the sensor can.
@@ -114,36 +68,21 @@ private:
     // The first back camera that takes a fixed exposure and a tone curve of ours.
     QByteArray find()
     {
-        ACameraIdList *ids = nullptr;
-        if (ACameraManager_getCameraIdList(m_manager, &ids) != ACAMERA_OK) {
-            return {};
-        }
         QByteArray found;
-        for (int i = 0; i < ids->numCameras && found.isEmpty(); ++i) {
-            ACameraMetadata *facts = nullptr;
-            if (ACameraManager_getCameraCharacteristics(m_manager, ids->cameraIds[i], &facts) != ACAMERA_OK) {
-                continue;
+        m_stream.look([this, &found](const char *id, const ACameraMetadata *facts) {
+            if (!fits(facts)) {
+                return CameraStream::Search::GoOn;
             }
-            if (fits(facts)) {
-                found = ids->cameraIds[i];
-            }
-            ACameraMetadata_free(facts);
-        }
-        ACameraManager_deleteCameraIdList(ids);
+            found = id;
+            return CameraStream::Search::Found;
+        });
         return found;
     }
 
     bool fits(const ACameraMetadata *facts)
     {
-        const auto has = [facts](uint32_t tag, uint8_t value) {
-            ACameraMetadata_const_entry e;
-            if (ACameraMetadata_getConstEntry(facts, tag, &e) != ACAMERA_OK) {
-                return false;
-            }
-            return std::find(e.data.u8, e.data.u8 + e.count, value) != e.data.u8 + e.count;
-        };
-        const bool fit = has(ACAMERA_LENS_FACING, ACAMERA_LENS_FACING_BACK)
-            && has(ACAMERA_TONEMAP_AVAILABLE_TONE_MAP_MODES, ACAMERA_TONEMAP_MODE_CONTRAST_CURVE)
+        const bool fit = AndroidCamera::has(facts, ACAMERA_LENS_FACING, ACAMERA_LENS_FACING_BACK)
+            && AndroidCamera::has(facts, ACAMERA_TONEMAP_AVAILABLE_TONE_MAP_MODES, ACAMERA_TONEMAP_MODE_CONTRAST_CURVE)
             && AndroidCamera::sensorLight(facts, &m_sensor);
         if (!fit) {
             return false;
@@ -153,54 +92,18 @@ private:
         return true;
     }
 
-    bool connectReader()
+    // A curve that is known, so measuring can undo it: no contrast, no local brightening.
+    static void setCurve(ACaptureRequest *request)
     {
-        if (AImageReader_new(m_size.width(), m_size.height(), AIMAGE_FORMAT_YUV_420_888, 3, &m_reader) != AMEDIA_OK) {
-            return false;
-        }
-        m_imageEvents = {this, [](void *self, AImageReader *reader) { static_cast<System *>(self)->onImage(reader); }};
-        AImageReader_setImageListener(m_reader, &m_imageEvents);
-        return true;
-    }
-
-    bool connectSession()
-    {
-        ANativeWindow *window = nullptr;
-        const bool made = AImageReader_getWindow(m_reader, &window) == AMEDIA_OK
-            && ACaptureSessionOutputContainer_create(&m_outputs) == ACAMERA_OK
-            && ACaptureSessionOutput_create(window, &m_output) == ACAMERA_OK
-            && ACaptureSessionOutputContainer_add(m_outputs, m_output) == ACAMERA_OK
-            && ACameraOutputTarget_create(window, &m_target) == ACAMERA_OK
-            && ACameraDevice_createCaptureRequest(m_device, TEMPLATE_PREVIEW, &m_request) == ACAMERA_OK
-            && ACaptureRequest_addTarget(m_request, m_target) == ACAMERA_OK;
-        if (!made) {
-            return false;
-        }
-
-        // A curve that is known, so measuring can undo it: no contrast, no local brightening.
         const std::vector<float> points = CameraPicture::toneCurve();
         const uint8_t curve = ACAMERA_TONEMAP_MODE_CONTRAST_CURVE;
-        ACaptureRequest_setEntry_u8(m_request, ACAMERA_TONEMAP_MODE, 1, &curve);
+        ACaptureRequest_setEntry_u8(request, ACAMERA_TONEMAP_MODE, 1, &curve);
         for (const uint32_t channel : {ACAMERA_TONEMAP_CURVE_RED, ACAMERA_TONEMAP_CURVE_GREEN, ACAMERA_TONEMAP_CURVE_BLUE}) {
-            ACaptureRequest_setEntry_float(m_request, channel, uint32_t(points.size()), points.data());
+            ACaptureRequest_setEntry_float(request, channel, uint32_t(points.size()), points.data());
         }
-
-        const auto nothing = [](void *, ACameraCaptureSession *) {};
-        m_sessionEvents = {this, nothing, nothing, nothing};
-        return ACameraDevice_createCaptureSession(m_device, m_outputs, &m_sessionEvents, &m_session) == ACAMERA_OK;
     }
 
-    bool repeat()
-    {
-        ACameraCaptureSession_captureCallbacks events{};
-        events.context = this;
-        events.onCaptureCompleted = [](void *self, ACameraCaptureSession *, ACaptureRequest *, const ACameraMetadata *result) {
-            static_cast<System *>(self)->onResult(result);
-        };
-        return ACameraCaptureSession_setRepeatingRequest(m_session, &events, 1, &m_request, nullptr) == ACAMERA_OK;
-    }
-
-    void onResult(const ACameraMetadata *result)
+    static void onResult(const ACameraMetadata *result, const OnExposure &onExposure)
     {
         ACameraMetadata_const_entry time;
         ACameraMetadata_const_entry ns;
@@ -220,51 +123,15 @@ private:
         if (ACameraMetadata_getConstEntry(result, ACAMERA_CONTROL_AE_MODE, &mode) == ACAMERA_OK) {
             exposure.automatic = mode.data.u8[0] != ACAMERA_CONTROL_AE_MODE_OFF;
         }
-        m_onExposure(time.data.i64[0], exposure);
+        onExposure(time.data.i64[0], exposure);
     }
 
-    void onImage(AImageReader *reader)
-    {
-        const std::lock_guard lock(m_reading);
-        if (m_closing) {
-            return;
-        }
-        AImage *image = nullptr;
-        if (AImageReader_acquireLatestImage(reader, &image) != AMEDIA_OK || !image) {
-            return;
-        }
-        int64_t time = 0;
-        const bool timed = AImage_getTimestamp(image, &time) == AMEDIA_OK;
-        QVideoFrame frame = AndroidCamera::frame(image, m_size);
-        AImage_delete(image);
-        if (timed && frame.isValid()) {
-            std::vector<double> cells = CameraPicture::grid(frame, Columns, kRows);
-            m_onPicture(time, Picture{std::move(cells), std::move(frame)});
-        }
-    }
-
-    // Held while a picture is read; see the destructor.
-    std::mutex m_reading;
-    bool m_closing = false;
-    OnPicture m_onPicture;
-    OnExposure m_onExposure;
-    OnLost m_onLost;
-    ACameraManager *m_manager = nullptr;
-    ACameraDevice *m_device = nullptr;
-    AImageReader *m_reader = nullptr;
-    ACaptureSessionOutputContainer *m_outputs = nullptr;
-    ACaptureSessionOutput *m_output = nullptr;
-    ACameraOutputTarget *m_target = nullptr;
-    ACaptureRequest *m_request = nullptr;
-    ACameraCaptureSession *m_session = nullptr;
-    // The system keeps pointers to these.
-    ACameraDevice_StateCallbacks m_deviceEvents{};
-    ACameraCaptureSession_stateCallbacks m_sessionEvents{};
-    AImageReader_ImageListener m_imageEvents{};
     int m_rows = 0;
     QSize m_size;
     SensorLight m_sensor;
     double m_fixed = 0;
+    // Last: it stops its threads first.
+    CameraStream m_stream;
 };
 
 bool CameraDevice::available()

@@ -1,0 +1,65 @@
+{
+  "kind": "command",
+  "start": "demo/start.sh {lang}",
+  "today": "real",
+  "timeout": 900,
+  "format": "webp",
+  "viewport": [
+    412,
+    915
+  ],
+  "scale": 2,
+  "shots": [
+    {
+      "name": "start",
+      "steps": []
+    },
+    {
+      "name": "day",
+      "steps": [
+        "const h = Data.parse(Shell.homeView()); const p = h.projects.find(q => q.id === h.open); root.openDay(p.id, p.days[p.days.length - 1].id, '')",
+        "root.pages.open('vfx/TakeListPage', { start: pageStack.currentItem })"
+      ]
+    },
+    {
+      "name": "take",
+      "steps": [
+        "const h = Data.parse(Shell.homeView()); const p = h.projects.find(q => q.id === h.open); root.openDay(p.id, p.days[0].id, '')"
+      ]
+    },
+    {
+      "name": "splat",
+      "steps": [
+        "const h = Data.parse(Shell.homeView()); const p = h.projects.find(q => q.id === h.open); root.openDay(p.id, p.days[0].id, '')",
+        "pageStack.currentItem.jump('splat', pageStack.currentItem.day.splats[0].id)"
+      ]
+    },
+    {
+      "name": "open",
+      "steps": [
+        "const h = Data.parse(Shell.homeView()); const p = h.projects.find(q => q.id === h.open); root.openDay(p.id, p.days[0].id, '')",
+        "pageStack.currentItem.openTab(2)"
+      ]
+    },
+    {
+      "name": "settings",
+      "steps": [
+        "root.pages.open('shell/SettingsPage', { section: 'vfx' })"
+      ]
+    },
+    {
+      "name": "start-light",
+      "steps": [
+        "root.savePrefs('light', root.prefs.language)"
+      ]
+    },
+    {
+      "name": "licht",
+      "manual": "Licht needs the phone's camera (light meter, monitor); without one the view has no picture."
+    },
+    {
+      "name": "sucher",
+      "manual": "The Sucher shows the camera's live picture with the frame; it cannot be taken without a camera."
+    }
+  ]
+}
