@@ -48,7 +48,8 @@ qt_add_qml_module(companion_platform
         platform/camera_hold.h platform/camera_picture.h platform/camera_picture.cpp
         platform/fixed_camera.h platform/fixed_camera.cpp platform/camera_device.h platform/camera_device.cpp
         platform/meter_flow.h platform/meter_flow.cpp platform/sensor_light.h platform/traces.h platform/traces.cpp
-        platform/trace_provider.h platform/trace_provider.cpp platform/trace_worker.h platform/paths.h platform/permission.h
+        platform/trace_provider.h platform/trace_provider.cpp platform/trace_worker.h platform/paths.h
+        platform/permission.h platform/permission.cpp platform/question_turn.h
         platform/position.h platform/position.cpp
         platform/finder.h platform/finder.cpp platform/finder_device.h platform/lens_choice.h platform/lens_choice.cpp
         platform/picture_turn.h)
@@ -75,6 +76,10 @@ else()
     add_executable(camera_hold_test tests/camera_hold_test.cpp)
     target_include_directories(camera_hold_test PRIVATE platform)
     add_custom_command(TARGET camera_hold_test POST_BUILD COMMAND camera_hold_test)
+    # And when Android's question for a permission is over.
+    add_executable(question_turn_test tests/question_turn_test.cpp)
+    target_include_directories(question_turn_test PRIVATE platform)
+    add_custom_command(TARGET question_turn_test POST_BUILD COMMAND question_turn_test)
     # And which of the phone's cameras the viewfinder takes for a focal length.
     add_executable(lens_choice_test tests/lens_choice_test.cpp platform/lens_choice.cpp)
     target_include_directories(lens_choice_test PRIVATE platform)

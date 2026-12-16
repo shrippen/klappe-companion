@@ -95,7 +95,7 @@ impl ServiceError {
                 | VfxError::ZipTooBig
                 | VfxError::Yaml(_),
             ) => "ui.error.save",
-            ServiceError::Yaml(_) => "ui.error.save",
+            ServiceError::Yaml(_) | ServiceError::NewerFile { .. } => "ui.error.save",
             ServiceError::Remote(RemoteError::Address(_)) | ServiceError::NoFolder => {
                 "ui.error.account_address"
             }

@@ -64,6 +64,9 @@ pub(crate) type SheetMap = BTreeMap<Uuid, VfxDoc>;
 #[derive(Debug)]
 pub(crate) struct Sheets {
     docs: Docs<VfxDoc>,
+    /// By project, its document with those of the projects joined into it that are not moved there
+    /// yet (a full phone): shown, edited and synced as if they were.
+    unmoved: SheetMap,
     /// One sheet per project shown, deleted projects too, the oldest project first.
     view: Vec<Sheet>,
     /// What the session shows while there is no project: empty, never saved.
@@ -82,6 +85,7 @@ impl Sheets {
     pub(crate) fn load(store: &Store, at: Stamp, heads: &Heads) -> Result<Self, ServiceError> {
         let mut sheets = Self {
             docs: Docs::load(store)?,
+            unmoved: SheetMap::new(),
             view: Vec::new(),
             blank: blank(at),
         };
@@ -113,7 +117,9 @@ impl Sheets {
 
     /// The stored sheets of the project shown as `id`.
     pub(crate) fn parts(&self, id: Uuid) -> &[Sheet] {
-        self.docs.of(id).map_or(&[], |doc| &doc.sheets)
+        let doc = self.unmoved.get(&id).or_else(|| self.docs.of(id));
+
+        doc.map_or(&[], |doc| &doc.sheets)
     }
 
     pub(crate) fn high(&self) -> Mark {
@@ -160,7 +166,7 @@ impl Sheets {
     }
 
     /// The sheets of a project joined into an older one go into that one's document, then its own
-    /// document goes. What fails is joined at the next start.
+    /// document goes. What fails is joined the next time; until then it is read together.
     pub(crate) fn follow(
         &mut self,
         store: &Store,
@@ -168,29 +174,43 @@ impl Sheets {
         heads: &Heads,
     ) -> Result<(), ServiceError> {
         let mut next = self.docs.all().clone();
-        let joined = self
-            .docs
-            .all()
-            .iter()
-            .filter(|(id, _)| heads.root(**id) != **id);
-        for (id, doc) in joined {
-            let root = heads.root(*id);
-            if self.docs.is_unreadable(root) {
-                continue;
-            }
-            let both = next
-                .get(&root)
-                .map_or_else(|| doc.clone(), |d| d.merge(doc));
-            next.insert(root, both);
-            next.remove(id);
+        for id in self.joined(heads) {
+            next.remove(&id);
         }
+        next.extend(self.unmoved.clone());
 
         self.save(store, at, next, Stale::Remove, heads)
     }
 
-    /// Makes the view anew: after a write, or when the heads changed. A project without a document has an empty sheet, held but not
-    /// written before the first edit.
+    /// The projects that belong to an older one and still have a document, but for those whose
+    /// older one's cannot be read.
+    fn joined(&self, heads: &Heads) -> Vec<Uuid> {
+        let ids = self.docs.all().keys().copied();
+
+        ids.filter(|id| heads.root(*id) != *id && !self.docs.is_unreadable(heads.root(*id)))
+            .collect()
+    }
+
+    fn find_unmoved(&mut self, heads: &Heads) {
+        let mut unmoved = SheetMap::new();
+        for id in self.joined(heads) {
+            let root = heads.root(id);
+            let Some(doc) = self.docs.of(id) else {
+                continue;
+            };
+            let both = match unmoved.get(&root).or_else(|| self.docs.of(root)) {
+                Some(own) => own.merge(doc),
+                None => doc.clone(),
+            };
+            unmoved.insert(root, both);
+        }
+        self.unmoved = unmoved;
+    }
+
+    /// Makes the view anew: after a write, or when the heads changed. A project without a
+    /// document has an empty sheet, held but not written before the first edit.
     pub(crate) fn show(&mut self, at: Stamp, heads: &Heads) {
+        self.find_unmoved(heads);
         self.view.clear();
         for head in heads.view() {
             if self.docs.is_unreadable(head.id) {

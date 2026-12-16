@@ -20,6 +20,8 @@ Kirigami.Page {
     property string takeId: ""
     property string splatId: ""
     property int tab: 0
+    // What a message at the bottom stands above.
+    readonly property Item lowButtons: [takePane.mainButtons, splatPane.mainButtons][start.tab] ?? tabBar
     // What the start page's thumb bar asked for (media.js: a photo, a voice note): begun once
     // for the newest take when the day is entered.
     property string wish: ""
@@ -393,6 +395,8 @@ Kirigami.Page {
 
         // The tabs (LF-02): the last take and splat and the number of open points ride on them.
         Rectangle {
+            id: tabBar
+
             objectName: "tabBar"
             visible: start.day !== null && !start.typing
             Layout.fillWidth: true

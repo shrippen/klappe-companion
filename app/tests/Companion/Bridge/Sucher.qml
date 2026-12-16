@@ -73,5 +73,15 @@ QtObject {
     function setPlace(id, place) { return sucher.run("place:" + id + ":" + place) }
     function setName(id, text) { return sucher.run("name:" + id + ":" + text) }
     function setNote(id, text) { return sucher.run("note:" + id + ":" + text) }
-    function remove(id) { return sucher.run("remove:" + id) }
+    // As the bridge: the still is gone and the pages reread before the call is back.
+    function remove(id) {
+        sucher.run("remove:" + id)
+        const left = {}
+        for (const place in sucher.stillsValue) {
+            left[place] = sucher.stillsValue[place].filter(s => s.id !== id)
+        }
+        sucher.stillsValue = left
+        Shell.bump()
+        return true
+    }
 }

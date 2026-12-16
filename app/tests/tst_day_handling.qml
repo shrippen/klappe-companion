@@ -62,6 +62,27 @@ TestCase {
         verify(bottomOf(pane.fillOffer) <= tabs.mapToItem(null, 0, 0).y, bottomOf(pane.fillOffer))
     }
 
+    // As the offer: "Rückgängig" lay on the tabs.
+    function test_the_undo_stands_above_what_is_below_data() {
+        return [
+            { tag: "takes", tab: 0, below: "mainBar" },
+            { tag: "splats", tab: 1, below: "splatBar" },
+            { tag: "open points", tab: 2, below: "tabBar" }
+        ]
+    }
+
+    function test_the_undo_stands_above_what_is_below(data) {
+        const toast = findChild(win.overlay, "undoToast")
+        const below = findChild(day, data.below)
+        day.openTab(data.tab)
+
+        win.offerUndo("p1", "take", "t2", "Take")
+        wait(500)
+
+        const top = below.mapToItem(null, 0, 0).y
+        verify(bottomOf(toast) <= top && bottomOf(toast) > top - below.height, bottomOf(toast) + " for " + top)
+    }
+
     // Review of #155: the offer comes as the field is left, while the keyboard still hides the
     // tabs; they come back and lift the main buttons under it.
     function test_the_fill_offer_stays_above_the_main_buttons_after_typing() {

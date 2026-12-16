@@ -20,8 +20,8 @@ use uuid::Uuid;
 use crate::copy::ImportMode;
 use crate::docs::{Doc, Stale};
 use crate::error::ServiceError;
-use crate::head::{merge_heads, HeadMap, Project};
-use crate::old::{split, HEAD_APART};
+use crate::head::{take_heads, HeadMap, Project};
+use crate::old::{deletion_marks, free_entries, keep_in_sight, split, HEAD_APART};
 use crate::session::Session;
 use crate::shared_file::SharedFile;
 use crate::vfx::{SheetMap, VfxDoc};
@@ -89,10 +89,15 @@ impl Backup {
 
 /// Up to schema 8 each project was one sheet with its head inside.
 fn old_backup(projects: Vec<Value>) -> Result<Backup, ServiceError> {
+    let projects: Result<Vec<_>, _> = projects.into_iter().map(split).collect();
+    let mut projects = projects?;
+    keep_in_sight(&mut projects);
+    let marks = deletion_marks(projects.iter().map(|(head, _)| head));
+    free_entries(&mut projects, &marks);
+
     let mut heads = HeadMap::new();
     let mut vfx = SheetMap::new();
-    for project in projects {
-        let (head, sheet) = split(project)?;
+    for (head, sheet) in projects {
         vfx.insert(head.id, VfxDoc::new(vec![sheet]));
         heads.insert(head.id, head);
     }
@@ -141,8 +146,8 @@ impl Session {
             schema: klappe_datenblatt::SCHEMA,
             projects: self.heads().stored().values().collect(),
             vfx: self.sheet_docs(),
-            sucher: self.project_files(),
-            material: self.project_files(),
+            sucher: self.project_files()?,
+            material: self.project_files()?,
         };
 
         Ok(serde_json::to_string_pretty(&backup)?)
@@ -160,7 +165,7 @@ impl Session {
             ImportMode::Merge => {
                 self.add_files(backup.sucher.unwrap_or_default())?;
                 self.add_files(backup.material.unwrap_or_default())?;
-                let heads = merge_heads(self.heads().stored(), backup.heads);
+                let heads = take_heads(self.heads().stored(), backup.heads);
                 let vfx = merged(self.sheet_docs(), backup.vfx);
 
                 self.replace_projects(heads, vfx, Stale::Keep)
@@ -172,16 +177,28 @@ impl Session {
                     .filter(|p| p.is_deleted() && !backup.heads.contains_key(&p.id))
                     .map(|p| p.id)
                     .collect();
-                if let Some(stills) = backup.sucher {
-                    self.replace_files(stills, &stay)?;
-                }
-                if let Some(material) = backup.material {
-                    self.replace_files(material, &stay)?;
-                }
                 let heads = with_kept(backup.heads, self.heads().stored(), &stay);
                 let vfx = with_kept(backup.vfx, self.sheet_docs(), &stay);
 
-                self.replace_projects(heads, vfx, Stale::Remove)
+                // All is written before anything goes: one that breaks off (a full phone) takes
+                // no project away.
+                let stills = backup
+                    .sucher
+                    .map(|f| self.put_files(f, &stay))
+                    .transpose()?;
+                let material = backup
+                    .material
+                    .map(|f| self.put_files(f, &stay))
+                    .transpose()?;
+                self.replace_projects(heads, vfx, Stale::Remove)?;
+                if let Some(keep) = stills {
+                    self.drop_files::<klappe_sucher::Sheet>(&keep)?;
+                }
+                if let Some(keep) = material {
+                    self.drop_files::<companion_licht::Material>(&keep)?;
+                }
+
+                Ok(())
             }
         }
     }
