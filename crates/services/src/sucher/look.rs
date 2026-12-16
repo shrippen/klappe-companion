@@ -1,6 +1,8 @@
 //! What the Sucher shows over its picture: the frame lines and the look LUT, its own choice apart
-//! from Licht's (owner, 15.12.2026), kept per project on this device (`prefs.yaml`). The LUTs loaded are one
-//! list for both.
+//! from Licht's (owner, 15.12.2026), kept per project on this device (`prefs.yaml`). The LUTs are the
+//! project's, one list for both.
+
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -64,8 +66,14 @@ impl Session {
     }
 
     /// The open project gets the Sucher's settings of `from`, its camera format too.
-    pub(crate) fn copy_finder(&mut self, from: Uuid) -> Result<(), ServiceError> {
-        if let Some(set) = self.prefs().finders.get(&from).cloned() {
+    /// `luts`: the copies of its LUTs by their old ids.
+    pub(crate) fn copy_finder(
+        &mut self,
+        from: Uuid,
+        luts: &BTreeMap<Uuid, Uuid>,
+    ) -> Result<(), ServiceError> {
+        if let Some(mut set) = self.prefs().finders.get(&from).cloned() {
+            set.look.lut = set.look.lut.and_then(|id| luts.get(&id).copied());
             self.save_finder(set)?;
         }
         let format = self.sucher_sheet_of(from)?.project_format();
@@ -74,7 +82,13 @@ impl Session {
     }
 
     pub fn sucher_look(&self) -> FinderLook {
-        self.finder_prefs().look
+        let look = self.finder_prefs().look;
+
+        FinderLook {
+            // Taken out of the project meanwhile, also by another device.
+            lut: look.lut.filter(|id| self.lut_entry(*id).is_some()),
+            ..look
+        }
     }
 
     /// Keeps the look given as JSON; a ratio that is no frame is refused.

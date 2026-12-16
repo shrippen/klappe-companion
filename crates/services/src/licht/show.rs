@@ -185,6 +185,7 @@ pub(crate) fn named_keys() -> Vec<String> {
         .chain(KEY_KEYS)
         .map(str::to_string)
         .chain(CHECKS.map(|c| format!("{CHECK_PREFIX}{c}")))
+        .chain(super::templates::named_keys())
         .collect()
 }
 

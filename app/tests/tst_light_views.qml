@@ -318,6 +318,14 @@ LightCase {
         findChild(menu, "frameTake").clicked()
         fuzzyCompare(Light.lookValue.frame_ratio, 16 / 9, 0.001)
         compare(Light.lookValue.frame_on, true)
+
+        // It stays with the project, until it is removed.
+        wait(700)
+        const again = openSheet()
+        compare(findChild(again, "frameOwn").text, "1920 : 1080")
+        findChild(again, "frameRemove").clicked()
+        tryVerify(() => findChild(again, "frameOwn") === null, 1000)
+        compare(Light.ownFrames.length, 0)
     }
 
     // Behind the gear, in the middle of the window, the settings of the view shown first.

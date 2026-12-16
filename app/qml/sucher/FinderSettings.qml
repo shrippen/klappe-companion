@@ -60,7 +60,7 @@ SectionCard {
 
     Reread {
         page: section
-        source: Sucher
+        source: Shell
         ready: Shell.ready
         onReread: section.read()
     }

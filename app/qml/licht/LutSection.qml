@@ -45,7 +45,6 @@ ColumnLayout {
     }
 
     spacing: KanteStyle.unit(8)
-    Component.onCompleted: section.read()
 
     KanteSectionLabel {
         Layout.fillWidth: true
@@ -70,7 +69,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.preferredHeight: KanteStyle.unit(48)
             emphasis: modelData.id === section.shown ? KanteButton.Emphasis.Primary : KanteButton.Emphasis.Quiet
-            text: modelData.name + " · " + Texts.t("ui.light.lut_input." + modelData.input)
+            text: modelData.name + " · " + Texts.t(modelData.here === false ? "ui.light.lut_waits" : "ui.light.lut_input." + modelData.input)
             onClicked: section.show(modelData.id)
         }
     }
@@ -124,6 +123,14 @@ ColumnLayout {
                 removeAsk.item.open()
             }
         }
+    }
+
+    // A sync may bring one, or its file.
+    Reread {
+        page: section
+        source: Shell
+        ready: Shell.ready
+        onReread: section.read()
     }
 
     // Made at the first use.

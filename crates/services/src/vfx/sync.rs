@@ -12,27 +12,8 @@ use crate::error::ServiceError;
 use crate::klappe::KlappeLink;
 use crate::session::shown_ids;
 use crate::session::{Session, Stale};
-
-const DEVICE_EXT: &str = ".yaml";
-/// Below `unterwegs/vfx/`: `medien/<device>/<id>.<ext>`.
-const MEDIA_FOLDER: &str = "medien";
-
-/// A living medium of another device: whose file it is, and its file name.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct MediaRef {
-    pub(crate) device: DeviceId,
-    pub(crate) name: String,
-}
-
-/// The files of the living media of a project: this device's to upload, the others' to fetch.
-/// `others` holds this device's own media too, for the case that their file is gone from the
-/// device (removed by the purge of LF-63, the medium restored since): they come back from
-/// the device's own folder on the server.
-#[derive(Debug, Default)]
-pub(crate) struct MediaPlan {
-    pub(crate) mine: Vec<String>,
-    pub(crate) others: Vec<MediaRef>,
-}
+use crate::sync_media::{MediaPlan, MediaRef};
+use crate::vfx::MEDIA_MAX_BYTES;
 
 impl Session {
     /// Merges the sheets of the device files and joins each into the linked project.
@@ -74,10 +55,14 @@ impl Session {
 
     /// The media files of the stored projects shown as one with `project`: this device's
     /// not deleted ones to upload, and to fetch the media that read as living in the joined
-    /// view (`media_of`: not deleted, owner not deleted), by whose file they are.
-    pub(crate) fn media_plan(&self, project: Uuid) -> MediaPlan {
+    /// view (`media_of`: not deleted, owner not deleted), by whose file they are. `others` holds
+    /// this device's own media too, for the case that their file is gone from the device (removed
+    /// by the purge of LF-63, the medium restored since): they come back from the device's own
+    /// folder on the server.
+    pub(crate) fn media_plan(&self, link: &KlappeLink) -> MediaPlan {
+        let project = link.project;
         let shown = shown_ids(self.stored());
-        let mut plan = MediaPlan::default();
+        let mut plan = MediaPlan::new(&folder(link), MEDIA_MAX_BYTES);
 
         let group = self
             .stored()
@@ -109,9 +94,9 @@ impl Session {
         plan
     }
 
-    /// The highest mark of the stored projects shown as one with `project`: what a file made
+    /// The highest mark of the sheets shown as one with `project`: what a file made
     /// now holds at most.
-    pub(crate) fn group_high(&self, project: Uuid) -> Mark {
+    pub(crate) fn sheets_high(&self, project: Uuid) -> Mark {
         let shown = shown_ids(self.stored());
 
         self.stored()
@@ -123,18 +108,8 @@ impl Session {
     }
 }
 
-/// Whether a path below `unterwegs/vfx/` is no device file: only `*.yaml` right there count.
-pub(crate) fn skipped(path: &str) -> bool {
-    path.contains('/') || !path.ends_with(DEVICE_EXT)
-}
-
 pub(crate) fn folder(link: &KlappeLink) -> String {
     format!("{}/{DEVICE_FOLDER}", link.folder)
-}
-
-/// The folder of the media files of `device`.
-pub(crate) fn media_folder(link: &KlappeLink, device: DeviceId) -> String {
-    format!("{}/{MEDIA_FOLDER}/{device}", folder(link))
 }
 
 /// The name of a device's file in the folder.
@@ -188,19 +163,6 @@ pub(crate) fn read_all(files: Vec<Fetched>, own: &str) -> Incoming {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn only_the_device_files_right_in_the_folder_are_fetched() {
-        assert!(!skipped("0000beef.yaml"));
-        for path in [
-            "notiz.txt",
-            "alt",
-            "alt/0000beef.yaml",
-            "x.yaml/0000beef.yaml",
-        ] {
-            assert!(skipped(path), "{path}");
-        }
-    }
 
     #[test]
     fn device_file_goes_into_the_projects_unterwegs_vfx() {

@@ -21,6 +21,8 @@ klappe-remote = { git = "https://github.com/shrippen/klappe.git", rev = "77a2616
 klappe-store = { git = "https://github.com/shrippen/klappe.git", rev = "77a2616d6177dc8f5b27036f0fb644b7896efa34" }
 # The Sucher's stills and rules (E-30), shared with Klappe.
 klappe-sucher = { git = "https://github.com/shrippen/klappe.git", rev = "77a2616d6177dc8f5b27036f0fb644b7896efa34" }
+# Marks and registers of the device files in `unterwegs/`, as every module writes them (E-19).
+klappe-unterwegs = { git = "https://github.com/shrippen/klappe.git", rev = "77a2616d6177dc8f5b27036f0fb644b7896efa34" }
 # The day's PDF (tables_pdf), bytes only.
 klappe-export = { git = "https://github.com/shrippen/klappe.git", rev = "77a2616d6177dc8f5b27036f0fb644b7896efa34" }
 # Photos: JPEG decode, resize, encode (no other format, no default features).

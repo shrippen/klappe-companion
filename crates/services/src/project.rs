@@ -180,7 +180,10 @@ impl Session {
         self.note_use(id, None);
         if let Some(from) = from {
             // The project is made: a view setting that fails to copy is its default.
-            if let Err(e) = self.copy_light_look(from).and(self.copy_finder(from)) {
+            let copied = self
+                .copy_light_look(from)
+                .and_then(|luts| self.copy_finder(from, &luts));
+            if let Err(e) = copied {
                 eprintln!("settings not copied: {e}");
             }
         }

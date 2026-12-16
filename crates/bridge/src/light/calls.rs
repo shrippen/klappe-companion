@@ -109,12 +109,54 @@ impl Light {
         self.show(Call::View, |s| Ok(s.light_bands()))
     }
 
-    pub(super) fn frame_ratio(self: Pin<&mut Self>, width: &QString, height: &QString) -> f64 {
-        let ratio = self.attempt(Call::View, |s| {
-            Ok(s.light_ratio(&width.to_string(), &height.to_string()))
+    pub(super) fn templates(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.light_templates()))
+    }
+
+    pub(super) fn add_template(self: Pin<&mut Self>) -> QString {
+        self.make(|s| Ok(s.light_add_template()?))
+    }
+
+    pub(super) fn own_template(self: Pin<&mut Self>, id: &QString) -> QString {
+        self.show(Call::View, |s| Ok(s.light_own_template(uuid(id)?)?))
+    }
+
+    pub(super) fn set_template(mut self: Pin<&mut Self>, id: &QString, json: &QString) -> bool {
+        let kept = self.as_mut().attempt(Call::Command, |s| {
+            let text = serde_json::from_str(&json.to_string())?;
+            Ok(s.light_set_template(uuid(id)?, text)?)
+        });
+        // Refused bands are no change; kept ones the other pages read again.
+        if kept != Some(true) {
+            return false;
+        }
+        self.succeeded();
+
+        true
+    }
+
+    pub(super) fn add_band(self: Pin<&mut Self>, id: &QString) -> bool {
+        self.alter(|s| Ok(s.light_add_band(uuid(id)?)?))
+    }
+
+    pub(super) fn remove_template(self: Pin<&mut Self>, id: &QString) -> bool {
+        self.alter(|s| Ok(s.light_remove_template(uuid(id)?)?))
+    }
+
+    pub(super) fn frames(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.light_frames()))
+    }
+
+    pub(super) fn add_frame(self: Pin<&mut Self>, width: &QString, height: &QString) -> f64 {
+        let ratio = self.attempt(Call::Command, |s| {
+            Ok(s.light_add_frame(&width.to_string(), &height.to_string())?)
         });
 
         ratio.flatten().unwrap_or(0.0)
+    }
+
+    pub(super) fn remove_frame(self: Pin<&mut Self>, id: &QString) -> bool {
+        self.alter(|s| Ok(s.light_remove_frame(uuid(id)?)?))
     }
 
     pub(super) fn home_view(self: Pin<&mut Self>) -> QString {
