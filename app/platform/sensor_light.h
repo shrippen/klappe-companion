@@ -47,20 +47,23 @@ public:
     // A picture's light, the stops it was asked with; whether it was taken.
     bool saw(double light, double stops, bool settled)
     {
-        if (m_settled && !settled) {
+        m_settled = settled;
+        if (m_once && !settled) {
             return false;
         }
-        m_settled = settled;
+        m_once = settled;
         m_light = light / std::exp2(stops);
         return true;
     }
 
     std::optional<double> light() const { return m_light; }
-    // Whether it has settled on a picture yet.
+    // Whether it stood still on the last picture.
     bool settled() const { return m_settled; }
 
 private:
     std::optional<double> m_light;
+    // Has it settled on any picture yet, and on the last one.
+    bool m_once = false;
     bool m_settled = false;
 };
 

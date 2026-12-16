@@ -41,7 +41,7 @@ public:
     // had chosen when first asked to, and moves only with `stops`.
     enum class Meter { Automatic, Held };
     virtual void expose(double stops, Meter meter) = 0;
-    // Whether the automatic exposure of the open camera has found the light of a picture yet.
+    // Whether the automatic exposure of the open camera stood still on the last picture.
     virtual bool settled() const = 0;
     // How many stops up and down the open camera can.
     virtual double exposureReach() const = 0;

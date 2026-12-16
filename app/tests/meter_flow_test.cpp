@@ -169,6 +169,12 @@ void aCameraStillSearchingIsNotHeld()
     check(dim.saw(true) && dim.done(), "the first picture it settled on");
     check(!dim.saw(true), "said once");
 
+    Metering bright;
+    for (int i = 1; i < Metering::Least; ++i) {
+        check(!bright.saw(true), "a second goes by first");
+    }
+    check(bright.saw(true), "settled all along");
+
     Metering quick;
     check(!quick.saw(true), "what it says of its first picture is of the one before");
 
@@ -177,6 +183,18 @@ void aCameraStillSearchingIsNotHeld()
         silent.saw(false);
     }
     check(silent.done(), "a camera that never says so");
+}
+
+// Review of #216: the light changed right after the camera had settled (the phone taken up); the one
+// before was held.
+void aCameraSearchingAgainHasNotSettled()
+{
+    AutomaticLight light;
+    light.saw(50, 0, true);
+    light.saw(500, 0, false);
+    check(!light.settled(), "on its way to another light");
+    light.saw(500, 0, true);
+    check(light.settled() && light.light() == 500, "found it");
 }
 
 // The time follows the mains' light, the gain does the rest; there and back it is the same.
@@ -354,6 +372,7 @@ int main()
     lightIsSplitIntoTimeAndGain();
     heldIsWhatTheAutomaticSettledOn();
     aCameraStillSearchingIsNotHeld();
+    aCameraSearchingAgainHasNotSettled();
     thePersonMovesTheExposure();
     aDarkPictureGetsMoreLight();
     aClippedPictureGetsLessLight();
