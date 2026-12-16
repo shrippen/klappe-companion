@@ -620,10 +620,6 @@ Kirigami.ApplicationWindow {
         target: root.pageStack
         function onPagePushed() { undoToast.hide() }
     }
-    Connections {
-        target: root.pageLayer
-        function onAboutToShow() { undoToast.hide() }
-    }
 
     // Android's Back closes the window when nothing took the key; with the drawer open it only
     // closes the drawer (one press used to leave the app).
