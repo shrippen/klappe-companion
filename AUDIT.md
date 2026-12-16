@@ -18,6 +18,9 @@ Vor dem ersten Release zählen die Funde 1 bis 4, weil sie gespeicherte Dateien 
 ## Funde
 
 ### 1. Der Code liest noch Zwischenstände, die nie veröffentlicht wurden
+
+Behoben: #205
+
 An vier Stellen versteht die App Dateien aus der Entwicklungszeit:
 - Ansichtseinstellungen von Licht aus der Zeit vor den zwei Betriebsarten.
 - Messungen, deren Bild nur das Foto zeigt. Dafür gibt es eine Kennzeichnung, die heute immer dasselbe sagt wie „hat ein Bild“, und eine eigene Darstellung auf der Seite der Messung.
@@ -35,6 +38,9 @@ An vier Stellen versteht die App Dateien aus der Entwicklungszeit:
 **Beleg:** `crates/licht/src/look.rs:150` (`mended`), `crates/licht/src/book.rs:100` und `:170`, `crates/services/src/licht/show.rs:160`, `app/qml/licht/MeasurementPage.qml:9`, `:63`, `:88`, `:120`, `crates/services/src/vfx/close.rs:42` und `:181`, `crates/services/src/sync_status.rs:54`, `crates/services/src/tests/sync_status.rs:183`
 
 ### 2. Eine leere Checkliste wird als „Standardliste“ gespeichert
+
+Behoben: #206
+
 Zu jeder festgehaltenen Wand speichert Licht die Checkliste, die damals galt. Gilt die Standardliste, speichert die App stattdessen eine leere Liste. Du kannst in einem Projekt aber auch alle Punkte löschen. Dann zeigt die festgehaltene Wand später die Standardpunkte, obwohl es damals keine gab.
 
 **Was es kostet:** Wer die Standardliste später ändert, ändert damit rückwirkend alle alten Messungen. Nach dem Release lässt sich das an den vorhandenen Dateien nicht mehr reparieren, weil die Angabe fehlt.
@@ -48,6 +54,9 @@ Zu jeder festgehaltenen Wand speichert Licht die Checkliste, die damals galt. Gi
 **Beleg:** `crates/licht/src/book.rs:87` und `:230`, `crates/services/src/licht/show.rs:193`, `crates/licht/src/book/checks.rs:75` (`remove_check` ohne Untergrenze)
 
 ### 3. Die Datei für App-Einstellungen enthält auch Projekt- und Telefonwerte
+
+Behoben: #207
+
 In derselben Datei stehen drei Arten von Werten:
 - die Wahl für die App, also Thema, Sprache und zuletzt benutzte Projekte;
 - alle Einstellungen des Suchers je Projekt;
@@ -66,6 +75,9 @@ Die Dateien, die am Gerät bleiben sollen, sind von Androids Sicherung und Gerä
 **Beleg:** `crates/services/src/prefs.rs:54` und `:56`, `crates/services/src/session.rs:355` (`load_or_default`), `crates/licht/src/book.rs:161` (Schutz bei Licht), `app/android/res/xml/data_extraction_rules.xml:16` bis `:41`
 
 ### 4. Zehn gespeicherte Dateien haben keine Versionsnummer, und ihre Namen sind leicht zu verwechseln
+
+Behoben: #207
+
 Projekte, Lichtdaten, Sucherbilder und die Dateien auf dem Server tragen eine Versionsnummer. Zehn kleinere Dateien auf dem Telefon tragen keine: Einstellungen, Konten, Verknüpfungen mit Klappe, Abgleich, Tagesabschluss, Papierkorb, Medien auf dem Server und drei Dateien über Geräte.
 
 Diese drei heißen `device`, `geraet` und `geraete`. Sie enthalten die Kennung dieses Telefons, seinen Namen und die Namen der anderen. Auch sonst sind die Dateinamen teils deutsch, teils englisch.
@@ -81,6 +93,9 @@ Diese drei heißen `device`, `geraet` und `geraete`. Sie enthalten die Kennung d
 **Beleg:** `crates/services/src/session.rs:30`, `crates/services/src/devices.rs:21` und `:23`, `crates/services/src/prefs.rs:16`, `crates/services/src/account.rs:22`, `crates/services/src/klappe.rs:23`, `crates/services/src/sync_status.rs:25`, `crates/services/src/vfx/close.rs:24`, `crates/services/src/trash.rs:36`, `crates/services/src/sync_media.rs:92`, `crates/services/src/tests/sync_status.rs:205`
 
 ### 5. Der Sucher bietet die Angabe „Position“ an, die nie etwas zeigt
+
+Behoben: #208, #209, #212
+
 In den Einstellungen des Suchers lässt sich „Position“ für die Zeile unter dem Bild einschalten. Die Seite gibt aber nie eine Position weiter. Der Weg dahinter ist ganz gebaut, von der Übergabe bis zu den Texten für die Himmelsrichtungen.
 
 Daneben gibt es kleinere Reste:
@@ -98,6 +113,9 @@ Daneben gibt es kleinere Reste:
 **Beleg:** `app/qml/sucher/FinderPage.qml:235` und `:257`, `app/qml/sucher/FootChoice.qml:36`, `crates/services/src/sucher/foot.rs:156` und `:169`; ungelesen: `crates/services/src/licht/show.rs:85`, `crates/services/src/vfx/views.rs:147`, `:262`, `:263`; nie gesendet: `crates/bridge/src/light.rs:47`, `crates/bridge/src/sucher.rs:48`
 
 ### 6. LUTs und Rahmen gehören dem Projekt, heißen aber überall „Licht“
+
+Behoben: #211
+
 Der Sucher benutzt die LUTs und Rahmen eines Projekts genauso wie Licht. Gespeichert sind sie trotzdem unter dem Namen von Licht, auf dem Telefon und im Ordner auf dem Server. `ARCHITECTURE.md` nennt das als bekannte Abweichung.
 
 Nicht genannt ist dort, dass drei Dateien des Suchers auch Oberflächenteile aus dem Ordner von Licht einbinden. Laut `ARCHITECTURE.md` liegt Gemeinsames in der Hülle, also dem Teil, den sich alle Module teilen.
@@ -113,6 +131,9 @@ Nicht genannt ist dort, dass drei Dateien des Suchers auch Oberflächenteile aus
 **Beleg:** `crates/services/src/licht/material.rs:18`, `crates/services/src/licht/sync.rs:2`, `app/qml/sucher/FinderPage.qml:7`, `app/qml/sucher/FinderSettings.qml:5`, `app/qml/sucher/FormatChoice.qml:3`, `ARCHITECTURE.md`, Abschnitt „Known deviations“
 
 ### 7. Licht und Sucher verwalten ihre Projektdateien mit zwei Kopien desselben Codes
+
+Behoben: #210
+
 Lesen, Ändern, Speichern und Zusammenlegen der Projektdatei ist für beide Module fast gleich geschrieben. Die Kopien weichen schon voneinander ab: Licht sorgt dafür, dass eine Änderung auch bei nachgehender Uhr als die neuere gilt, der Sucher nicht. Heute bleibt das ohne Folge, weil der Sucher noch nicht abgleicht.
 
 Auch „ein Bild aus dem Übergabeordner behalten“ ist fünfmal gebaut: Datei kopieren, Eintrag speichern, Übergabedatei löschen.
@@ -128,6 +149,9 @@ Auch „ein Bild aus dem Übergabeordner behalten“ ist fünfmal gebaut: Datei 
 **Beleg:** `crates/services/src/licht/material.rs:35`, `:48`, `:102`, `:114` gegen `crates/services/src/sucher/mod.rs:93`, `:101`, `:113`, `:121`; Bild behalten: `crates/services/src/licht/mod.rs:148`, `crates/services/src/licht/picture.rs:137`, `crates/services/src/licht/lut.rs:53`, `crates/services/src/sucher/mod.rs:138`, `crates/services/src/vfx/media.rs:45`
 
 ### 8. Name und Zustand eines Projekts stecken noch im VFX-Datenblatt
+
+Behoben: #213
+
 Ein Projekt gilt inzwischen für alle Module. Sein Name, seine Löschung und sein Zusammenlegen sind aber weiter Teil des VFX-Datenblatts. `ARCHITECTURE.md` erlaubt das nur, bis ein zweites Modul festgelegt ist, und das ist mit Licht und Sucher eingetreten. Aus demselben Grund enthalten Sicherung und Papierkorb nur VFX-Daten.
 
 **Was es kostet:** Sicherung, Papierkorb und Abgleich des Suchers müssen um das Datenblatt herumgebaut werden. Nach dem Release muss ein Umzug die Projektdateien auf allen Telefonen umwandeln und mit Klappe abgestimmt sein.
@@ -141,6 +165,9 @@ Ein Projekt gilt inzwischen für alle Module. Sein Name, seine Löschung und sei
 **Beleg:** `ARCHITECTURE.md:222`, `crates/services/src/session.rs:277` (`change_stored`), `crates/services/src/copy.rs`, `crates/services/src/vfx/contents.rs` (`backup_contents`), `crates/services/src/trash.rs`
 
 ### 9. Die Kameras von Licht und Sucher sind zweimal gebaut
+
+Behoben: #214, #215
+
 Die beiden Kameraseiten wiederholen dieselben Abläufe: kurze Meldungen, Belichtung von Hand, Warten auf das gespeicherte Bild und den Weg in die Einstellungen. Darunter gibt es auch zwei getrennte Ansteuerungen der Android-Kamera mit demselben Grundablauf: öffnen, verbinden, Bilder holen, schließen.
 
 **Was es kostet:** Die Belichtung von Hand musste in beide Seiten eingebaut werden. Einen Fehler, der nur an einem bestimmten Telefon auftritt, muss man in beiden Ansteuerungen suchen und beheben.
