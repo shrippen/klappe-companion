@@ -18,6 +18,14 @@ ShellPage {
     title: Texts.t("ui.light.checks")
 
     onReload: page.read()
+    // A name typed and not yet added is kept when the page is left, also for a page above it:
+    // there another project may be opened, and the name belongs to this one.
+    readonly property bool current: page.Window.window?.pageStack.currentItem === page
+    onCurrentChanged: {
+        if (!page.current) {
+            page.add()
+        }
+    }
 
     function read() {
         page.view = Data.parse(Light.checks()) ?? page.view

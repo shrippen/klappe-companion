@@ -1,6 +1,6 @@
 //! The light module's part of the session: the greenscreen being lit and the measurements kept.
-//! The measurements belong to no project, the settings of the views to the open one; its document
-//! is `<data>/licht.yaml`.
+//! The measurements belong to no project, the settings of the views and the checks before the
+//! shoot to the open one; its document is `<data>/licht.yaml`.
 //!
 //! ```text
 //! page: frame (JSON, several a second) ──► light_frame ──► LightView   nothing is saved
@@ -212,8 +212,8 @@ impl Session {
         }
     }
 
-    /// The open project gets the material and the settings of the views of `from`; answers the LUTs'
-    /// new ids by their old ones.
+    /// The open project gets the material, the settings of the views and the checks of `from`;
+    /// answers the LUTs' new ids by their old ones.
     pub(crate) fn copy_light_look(
         &mut self,
         from: Uuid,

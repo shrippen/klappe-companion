@@ -26,7 +26,8 @@ ShellPage {
     readonly property int keptMs: 2000
 
     // The exposure by hand: thirds of a stop from the camera's own choice, whether that stands
-    // still, and whether the wheel sets it now. They hold until the app is closed.
+    // still, and whether the wheel sets it now. They hold until the app is closed; a camera opened
+    // anew (another lens, back from the pictures) finds the exposure it holds again.
     property int thirds: 0
     property bool held: false
     property bool exposing: false

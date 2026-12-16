@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 
 // How a camera's sensor gets a fixed amount of light: so long open, at so much gain. Plain numbers,
 // no device, so it is tested (tests/meter_flow_test.cpp).
@@ -36,4 +37,27 @@ struct SensorLight {
         const std::int64_t ns = std::clamp(std::int64_t(ms * 1e6), timeMin, timeMax);
         return {ns, std::clamp(std::int32_t(std::lround(light / (ns / 1e6))), isoMin, isoMax)};
     }
+};
+
+// What the automatic exposure chooses, without the stops it was moved. While it is on its way to a
+// new choice a picture's light and the stops asked for do not belong together, so only a picture
+// it has settled on counts; until the first of those, any.
+class AutomaticLight {
+public:
+    // A picture's light, the stops it was asked with; whether it was taken.
+    bool saw(double light, double stops, bool settled)
+    {
+        if (m_settled && !settled) {
+            return false;
+        }
+        m_settled = settled;
+        m_light = light / std::exp2(stops);
+        return true;
+    }
+
+    std::optional<double> light() const { return m_light; }
+
+private:
+    std::optional<double> m_light;
+    bool m_settled = false;
 };

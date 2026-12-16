@@ -187,3 +187,29 @@ fn a_new_frame_waits_for_the_next_sync() {
 
     assert!(session.group_high(project) > before);
 }
+
+// Review of #202: after a restart the next mark was made from the data sheet alone. With material
+// from a phone ahead of time a new day got a mark below the last sync's, and nothing waited.
+#[test]
+fn a_new_day_waits_after_material_from_a_phone_ahead() {
+    let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let mut ahead = open_bare(other_dir.path(), "2099-01-01T08:00:00+01:00");
+    ahead.add_project("Q").unwrap();
+    ahead.light_add_frame("2", "1").unwrap();
+    let from_ahead = Fetched {
+        path: device_file(ahead.device()),
+        bytes: companion_licht::device_yaml(&ahead.material())
+            .unwrap()
+            .into_bytes(),
+    };
+    let mut session = with_account(&dir);
+    let outcome = sync(&mut session, vec![from_ahead], &Memory::default());
+    session.sync_done(&outcome);
+    assert!(!session.sync_status().unwrap().waiting);
+    drop(session);
+
+    let mut session = open(&dir);
+    session.add_day("DT05").unwrap();
+
+    assert!(session.sync_status().unwrap().waiting);
+}

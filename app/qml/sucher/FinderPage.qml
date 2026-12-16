@@ -469,6 +469,7 @@ CameraPage {
             onChanged: page.read()
             onTuneAsked: {
                 sheet.close()
+                page.exposing = false      // the wheel sets the film camera's focal length
                 page.tuning = true
             }
         }
