@@ -1,5 +1,5 @@
 //! Licht's share of the sync (E-29): the material of the linked project, joined from every device's
-//! file in `unterwegs/licht/`, and the files of its LUTs. The measurements stay on the phone.
+//! file in `unterwegs/material/`, and the files of its LUTs. The measurements stay on the phone.
 
 use companion_licht::{device_yaml, merge, read_device, LutSpec, Material, DEVICE_FOLDER};
 use klappe_datenblatt::Mark;
@@ -44,7 +44,7 @@ impl Session {
                 Err(e) => {
                     eprintln!("light file {} left alone: {e}", file.path);
                     own_ok &= file.path != own;
-                    refused.push(format!("licht/{}", file.path));
+                    refused.push(format!("material/{}", file.path));
                 }
             }
         }
@@ -52,7 +52,7 @@ impl Session {
         let joined = self.join_light(project, incoming);
         if let Err(e) = &joined {
             eprintln!("light material not synced: {e}");
-            refused.push(format!("licht/{own}"));
+            refused.push(format!("material/{own}"));
         }
         let left_out = joined.is_err() || !own_ok;
 
@@ -88,6 +88,16 @@ impl Session {
     pub(crate) fn light_high(&self, project: Uuid) -> Mark {
         self.material_of(self.light_root(project))
             .map_or(Mark::ZERO, |m| m.high())
+    }
+
+    /// The highest mark of every project's material: the next mark lies above it too, else an edit
+    /// after a restart would look older than the last sync.
+    pub(crate) fn materials_high(&self) -> Mark {
+        let projects = self.stored().iter().map(|sheet| sheet.id);
+
+        projects
+            .filter_map(|id| self.material_of(id).ok())
+            .fold(Mark::ZERO, |high, material| high.max(material.high()))
     }
 
     /// The LUT files to move: each lies in the folder of the device that loaded it.

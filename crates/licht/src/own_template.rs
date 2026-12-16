@@ -13,7 +13,7 @@ use crate::material::{FalseColor, Spec};
 use crate::templates::{Band, Exposure};
 
 /// As many as Kante's false colour layer shows.
-pub const MOST_BANDS: usize = 10;
+const MOST_BANDS: usize = 10;
 /// How wide a new band is, where there is room.
 const NEW_WIDTH: f64 = 0.05;
 /// A gap narrower than this is none.
