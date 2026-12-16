@@ -51,6 +51,7 @@ public:
         }
     }
 
+    // Held, whether the stops still move the exposure is up to the camera's driver.
     void expose(double stops, Meter meter) override
     {
         if (!m_camera) {
