@@ -153,29 +153,30 @@ pub(crate) fn merge_heads(own: &HeadMap, other: HeadMap) -> HeadMap {
     out
 }
 
-/// The device's heads with those of a backup. A deletion is the device's own that made it (LF-61):
-/// no project known here is deleted or brought back by the backup, and one that was in sight
-/// stays so, also when the backup joins it into a deleted one.
+/// The device's heads with those of a backup. A deletion is only the device's own that made it
+/// (LF-61): what is in sight on one of the two sides is in sight afterwards, also when the other
+/// joins it into a deleted one.
 pub(crate) fn take_heads(own: &HeadMap, backup: HeadMap) -> HeadMap {
+    let seen = [in_sight(own), in_sight(&backup)].concat();
     let mut out = merge_heads(own, backup);
-    for (id, head) in own {
-        if let Some(merged) = out.get_mut(id) {
-            merged.deleted = head.deleted.clone();
-        }
-    }
 
-    let (before, after) = (roots_of(own), roots_of(&out));
-    for (id, root) in &before {
-        let in_sight = own.get(root).is_some_and(|head| !head.is_deleted());
-        let Some(head) = after.get(id).and_then(|root| out.get_mut(root)) else {
-            continue;
-        };
-        if in_sight {
+    let roots = roots_of(&out);
+    for id in seen {
+        let root = roots.get(&id).copied().unwrap_or(id);
+        if let Some(head) = out.get_mut(&root) {
             head.deleted.v = None;
         }
     }
 
     out
+}
+
+/// The projects shown under an id that is not deleted.
+fn in_sight(heads: &HeadMap) -> Vec<Uuid> {
+    let roots = roots_of(heads).into_iter();
+    let shown = roots.filter(|(_, root)| heads.get(root).is_some_and(|head| !head.is_deleted()));
+
+    shown.map(|(id, _)| id).collect()
 }
 
 /// The id each project is shown under.

@@ -21,7 +21,7 @@ use crate::copy::ImportMode;
 use crate::docs::{Doc, Stale};
 use crate::error::ServiceError;
 use crate::head::{take_heads, HeadMap, Project};
-use crate::old::{keep_in_sight, split, HEAD_APART};
+use crate::old::{free_days, keep_in_sight, split, HEAD_APART};
 use crate::session::Session;
 use crate::shared_file::SharedFile;
 use crate::vfx::{SheetMap, VfxDoc};
@@ -92,6 +92,7 @@ fn old_backup(projects: Vec<Value>) -> Result<Backup, ServiceError> {
     let projects: Result<Vec<_>, _> = projects.into_iter().map(split).collect();
     let mut projects = projects?;
     keep_in_sight(&mut projects);
+    free_days(&mut projects);
 
     let mut heads = HeadMap::new();
     let mut vfx = SheetMap::new();

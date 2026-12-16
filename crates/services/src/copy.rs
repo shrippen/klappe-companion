@@ -24,7 +24,7 @@ const AUTO_KEEP: usize = 7;
 pub enum ImportMode {
     /// The backup becomes the data.
     Replace,
-    /// Both are joined: per value the later change wins, deletions hold (LF-61).
+    /// Both are joined: per value the later change wins; no project is deleted by it (LF-61).
     Merge,
 }
 

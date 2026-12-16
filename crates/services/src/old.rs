@@ -76,6 +76,29 @@ pub(crate) fn keep_in_sight(projects: &mut [(Project, Sheet)]) -> Vec<bool> {
     kept
 }
 
+/// Takes back the deletion of the days that went with their project: until schema 8 deleting a
+/// project marked them too, all with its own mark. Now the head alone says it; those marks would
+/// empty the project of a device that still has it.
+pub(crate) fn free_days(projects: &mut [(Project, Sheet)]) {
+    let heads: Vec<Project> = projects.iter().map(|(head, _)| head.clone()).collect();
+    let roots = roots(&heads);
+    for (head, sheet) in projects {
+        let root = roots.get(&head.id).copied().unwrap_or(head.id);
+        let Some(mark) = heads
+            .iter()
+            .find(|h| h.id == root)
+            .and_then(|h| h.deleted.v)
+        else {
+            continue;
+        };
+        let with_it = sheet.days.iter_mut().filter(|d| d.deleted.v == Some(mark));
+        for day in with_it {
+            // At the deletion's own mark "not deleted" wins a join.
+            day.deleted.v = None;
+        }
+    }
+}
+
 /// The names of the old documents that stay where they are.
 #[derive(Debug, Default)]
 pub(crate) struct Left {
@@ -109,6 +132,7 @@ pub(crate) fn migrate(store: &Store, at: Stamp) -> Result<Left, ServiceError> {
     // Those kept in sight go first: if this breaks off, the next start still finds the days that
     // keep them there.
     let kept = keep_in_sight(&mut projects);
+    free_days(&mut projects);
     let mut moves: Vec<_> = kept
         .into_iter()
         .zip(names.into_iter().zip(projects))
