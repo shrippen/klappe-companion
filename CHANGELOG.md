@@ -25,7 +25,7 @@ The first release: the phone app beside Klappe for work on location and on set. 
 - For Android 10 or newer, installed from the APK below; it is in no store. Updates install over it.
 - The app has no account of its own, no advertising and no tracking. Passwords are kept in Android's keystore.
 - A backup holds entries, not the files of photos, voice notes and stills. Those reach the server only in a project with a Klappe folder.
-- The measurements of Light stay on the phone.
+- The measurements of Light reach neither the other phones nor the backup of the app.
 - Tried on a Pixel 4. On other phones the cameras may offer fewer lenses, and Light says so when it cannot trust a camera.
 
 [All changes up to 0.1.0](https://github.com/shrippen/klappe-companion/commits/v0.1.0)
@@ -50,5 +50,5 @@ Die erste Fassung: die Handy-App neben Klappe für Drehort und Set. Sie führt d
 - Für Android 10 oder neuer, installiert aus der APK unten; in keinem Store. Neue Fassungen lassen sich darüber installieren.
 - Die App hat kein eigenes Konto, keine Werbung und kein Tracking. Passwörter liegen im Schlüsselspeicher von Android.
 - Eine Sicherung enthält die Einträge, nicht die Dateien von Fotos, Sprachnotizen und Standbildern. Diese kommen nur in einem Projekt mit Klappe-Ordner auf den Server.
-- Messungen von Licht bleiben auf dem Handy.
+- Messungen von Licht kommen weder zu den anderen Handys noch in die Sicherung der App.
 - Ausprobiert auf einem Pixel 4. Auf anderen Handys bieten die Kameras womöglich weniger Objektive, und Licht sagt es, wenn es einer Kamera nicht trauen kann.

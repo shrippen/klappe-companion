@@ -46,6 +46,9 @@ over them: the old app is deleted, with its data (owner, 15.12.2026). Before tha
    measurements, pictures and LUTs, the Sucher's stills and settings, the settings of the app.
    What is to stay is shared from the app first.
 
+With 0.1.0 the prerelease `letzter-stand` goes, tag and APK (Gitea first, then GitHub): it has the
+debug key and says that an update keeps the data, which is not true of 0.1.0.
+
 A debug APK in turn never installs over a release: the owner's phone takes releases, tests run as
 "Companion Messung".
 
