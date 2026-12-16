@@ -90,6 +90,19 @@ fn link_to_another_folder_drops_the_old_copy() {
     assert!(session.shot_choices().unwrap().is_empty());
 }
 
+// Review of #207: with the link file unreadable, the folder before is not known.
+#[test]
+fn link_after_an_unreadable_one_drops_the_old_copy() {
+    let dir = TempDir::new().unwrap();
+    drop(linked(&dir));
+    std::fs::write(dir.path().join("data/klappe.yaml"), "projects: [kaputt\n").unwrap();
+    let mut session = open(&dir);
+
+    session.link_klappe("Filme/Anderes.klappe").unwrap();
+
+    assert!(session.shot_choices().unwrap().is_empty());
+}
+
 #[test]
 fn same_link_again_keeps_the_copy() {
     let dir = TempDir::new().unwrap();
