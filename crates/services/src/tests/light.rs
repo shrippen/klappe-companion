@@ -311,6 +311,19 @@ fn a_name_is_not_given_twice() {
 }
 
 #[test]
+fn a_name_in_the_trash_is_not_given_again() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    session.light_frame(&even_wall()).unwrap();
+    let only = session.light_keep("").unwrap();
+    session.remove_light(only).unwrap();
+
+    session.light_keep("").unwrap();
+
+    assert_eq!(session.light_home().items[0].name, "Setup 2");
+}
+
+#[test]
 fn the_setup_is_saved_and_begun_anew() {
     let dir = TempDir::new().unwrap();
     let mut session = open_bare(dir.path(), NOW);
