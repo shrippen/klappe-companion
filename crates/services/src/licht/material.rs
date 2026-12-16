@@ -19,7 +19,7 @@ use crate::session::Session;
 impl ProjectFile for Material {
     const PREFIX: &'static str = "licht-";
 
-    fn read(doc: Value) -> Result<Self, ServiceError> {
+    fn from_doc(doc: Value) -> Result<Self, ServiceError> {
         Ok(Material::try_from(doc)?)
     }
 
