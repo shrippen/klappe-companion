@@ -67,8 +67,6 @@ ColumnLayout {
         }
         // A note still waiting (for the permission, or for the camera to close) is not wanted now.
         strip.endNote()
-        // Asked here, not in the page: Qt refuses a permission request made while a page is made
-        // if an accessibility service is on.
         Capture.openCamera(strip.ownerKey)
         strip.Window.window.pages.open("vfx/CameraPage", { owner: strip.owner, ownerName: strip.ownerName })
     }
