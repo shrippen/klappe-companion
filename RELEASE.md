@@ -35,22 +35,27 @@ fixed: a change reads the older form and has a test for it.
    https://shrippen.github.io/klappe-companion/ shows the release.
 
 0.1.0 is the first with this key. The APKs before it carry a debug key, so Android refuses 0.1.0
-over them: the old app is deleted, with its data (owner, 15.12.2026). Before that, on the phone:
+over them: the old app is deleted, with its data (owner, 15.12.2026). What its backup is worth
+depends on the app: 0.1.0 reads one of the app of 11.12.2026 (schema 8), not one of the prerelease
+of 16.12.2026 (schema 9 without `backup`). With that prerelease step 2 saves nothing: each project
+to keep needs a Klappe folder and step 1 before, also its days, takes and splats; a day's ZIP keeps
+them only to read. Before the old app goes, on the phone:
 
 1. Sync each project with a Klappe folder until its sync page says that nothing is waiting, media
    included. It comes back in the new app: make a project (or take the backup in), sign in there,
    choose the Klappe folder again, sync; for each project.
-2. Make a backup (Settings) and put it on the computer. It holds every project with its data
-   sheet, the monitor's LUTs and frames and the Sucher's stills as entries, not the files of
-   pictures, voice notes and LUTs.
+2. Make a backup (Settings) and put it on the computer. That of the app of 11.12.2026 holds every
+   project with its data sheet, the entries of photos and voice notes but not their files; it has
+   no Sucher and no LUTs yet.
 3. What is in neither is lost: photos, voice notes, the Sucher's pictures and LUT files of
    projects without a folder and of "Kein Projekt", Licht's measurements, walls and pictures, the
    settings of the Sucher, of Licht and of the app.
    What is to stay is shared from the app first. A LUT cannot be shared: keep its original `.cube`
    and load it again.
 
-0.1.0 reads a backup of the app of 11.12.2026 (schema 8), not one of the prerelease of 16.12.2026
-(schema 9 without `backup`).
+Once, with 0.1.0: GitHub Pages is switched on for `docs/` of `main` before step 9, and the project
+is entered in `overview/sites.json` and `projects.json` of `shrippen.github.io` (branch
+`companion-overview` there), else `build-versions.py` leaves it out without a word.
 
 With 0.1.0 the prerelease `letzter-stand` goes, tag and APK (Gitea first, then GitHub): it has the
 debug key and says that an update keeps the data, which is not true of 0.1.0.

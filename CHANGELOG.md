@@ -7,7 +7,7 @@ Gitea and GitHub and of its entry in `#changes` on the landing page (`docs/index
 
 ### English
 
-The first release: the phone app beside Klappe for work on location and on set. It keeps the VFX data sheet of a shooting day, shows whether a greenscreen is lit evenly, and is a viewfinder for the lenses of your film camera. Everything works without a network; the data sheet and the viewfinder's stills go to the other phones and to Klappe once there is one again.
+The first release: the phone app beside Klappe for work on location and on set. It keeps the VFX data sheet of a shooting day, shows whether a greenscreen is lit evenly, and is a viewfinder for the lenses of your film camera. Everything works without a network; once there is one again, the data sheet goes to the other phones and to Klappe, the viewfinder's stills to the other phones.
 
 #### New
 - VFX data sheet: takes and splats per shooting day. "Next take" is one tap and carries the values over; what changed against the take before is marked, what is missing is listed under "Open".
@@ -22,18 +22,18 @@ The first release: the phone app beside Klappe for work on location and on set. 
 - German and English, dark and light.
 
 #### Note
-- For Android 10 or newer, installed from the APK below; it is in no store. Updates install over it.
-- Not over the prerelease `letzter-stand`: it has another key. Sync your projects, then remove it, which deletes its data, and install 0.1.0. A backup made with the prerelease of 16 December 2026 cannot be read.
+- For Android 10 or newer (64-bit ARM), installed from the APK of the GitHub release; it is in no store. Updates install over it.
+- Not over the prerelease `letzter-stand`: it has another key. Sync your projects, then remove it, which deletes its data, and install 0.1.0. A backup made with the prerelease of 16 December 2026 cannot be read: a project without a Klappe folder needs one before, or it is lost.
 - The app has no account of its own, no advertising and no tracking. Passwords are kept in Android's keystore.
 - A backup holds entries, not the files of photos, voice notes and stills. Those reach the server only in a project with a Klappe folder.
-- The measurements and pictures of Light reach neither the other phones nor the backup of the app.
+- The measurements and pictures of Light and the settings of Light and viewfinder reach neither the other phones nor the backup of the app.
 - Tried on a Pixel 4. On other phones the cameras may offer fewer lenses, and Light says so when it cannot trust a camera.
 
 [All changes up to 0.1.0](https://github.com/shrippen/klappe-companion/commits/v0.1.0)
 
 ### Deutsch
 
-Die erste Fassung: die Handy-App neben Klappe für Drehort und Set. Sie führt das VFX-Datenblatt eines Drehtags, zeigt, ob ein Greenscreen gleichmäßig ausgeleuchtet ist, und ist ein Sucher für die Objektive deiner Filmkamera. Alles geht ohne Netz; Datenblatt und Standbilder des Suchers kommen zu den anderen Handys und zu Klappe, sobald es wieder eines gibt.
+Die erste Fassung: die Handy-App neben Klappe für Drehort und Set. Sie führt das VFX-Datenblatt eines Drehtags, zeigt, ob ein Greenscreen gleichmäßig ausgeleuchtet ist, und ist ein Sucher für die Objektive deiner Filmkamera. Alles geht ohne Netz; sobald es wieder eines gibt, kommt das Datenblatt zu den anderen Handys und zu Klappe, die Standbilder des Suchers kommen zu den anderen Handys.
 
 #### Neu
 - VFX-Datenblatt: Takes und Splats je Drehtag. „Nächster Take“ ist ein Tipp und übernimmt die Werte; was sich gegenüber dem vorigen Take geändert hat, ist markiert, was fehlt, steht unter „Offen“.
@@ -48,9 +48,9 @@ Die erste Fassung: die Handy-App neben Klappe für Drehort und Set. Sie führt d
 - Deutsch und Englisch, dunkel und hell.
 
 #### Hinweis
-- Für Android 10 oder neuer, installiert aus der APK unten; in keinem Store. Neue Fassungen lassen sich darüber installieren.
-- Nicht über die Vorabfassung `letzter-stand`: Sie hat einen anderen Schlüssel. Projekte abgleichen, sie dann löschen, samt ihren Daten, und 0.1.0 installieren. Eine Sicherung aus der Vorabfassung vom 16. Dezember 2026 lässt sich nicht einlesen.
+- Für Android 10 oder neuer (64-Bit-ARM), installiert aus der APK im GitHub-Release; in keinem Store. Neue Fassungen lassen sich darüber installieren.
+- Nicht über die Vorabfassung `letzter-stand`: Sie hat einen anderen Schlüssel. Projekte abgleichen, sie dann löschen, samt ihren Daten, und 0.1.0 installieren. Eine Sicherung aus der Vorabfassung vom 16. Dezember 2026 lässt sich nicht einlesen: Ein Projekt ohne Klappe-Ordner braucht vorher einen, sonst ist es verloren.
 - Die App hat kein eigenes Konto, keine Werbung und kein Tracking. Passwörter liegen im Schlüsselspeicher von Android.
 - Eine Sicherung enthält die Einträge, nicht die Dateien von Fotos, Sprachnotizen und Standbildern. Diese kommen nur in einem Projekt mit Klappe-Ordner auf den Server.
-- Messungen und Bilder von Licht kommen weder zu den anderen Handys noch in die Sicherung der App.
+- Messungen und Bilder von Licht und die Einstellungen von Licht und Sucher kommen weder zu den anderen Handys noch in die Sicherung der App.
 - Ausprobiert auf einem Pixel 4. Auf anderen Handys bieten die Kameras womöglich weniger Objektive, und Licht sagt es, wenn es einer Kamera nicht trauen kann.
