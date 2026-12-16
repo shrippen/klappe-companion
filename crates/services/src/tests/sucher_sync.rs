@@ -101,6 +101,23 @@ fn a_still_and_the_format_reach_the_other_phone() {
     assert_eq!(shown(&one), [("Burgtor".to_string(), true)]);
 }
 
+// Review of #212: the 14 days of a deletion from another phone began only with the next save.
+#[test]
+fn a_deletion_the_sync_brings_is_seen_at_once() {
+    let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let (mut one, mut two) = (with_account(&dir), with_account(&other_dir));
+    let id = keep(&mut one, &dir, None);
+    let from_one = file(&mut one);
+    take(&mut two, vec![], vec![from_one]);
+    two.sucher_remove(id).unwrap();
+    let from_two = file(&mut two);
+
+    take(&mut one, vec![], vec![from_two]);
+
+    let seen = std::fs::read_to_string(dir.path().join("data/papierkorb.yaml"));
+    assert!(seen.unwrap_or_default().contains(&id.to_string()));
+}
+
 #[test]
 fn a_picture_the_server_holds_comes_back_to_its_own_phone() {
     let dir = TempDir::new().unwrap();
