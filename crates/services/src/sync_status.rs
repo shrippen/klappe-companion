@@ -96,6 +96,12 @@ impl Session {
         }
     }
 
+    pub(crate) fn forget_sync(&self, ids: &[Uuid]) -> Result<(), ServiceError> {
+        memo::change(self.store(), |record: &mut Record| {
+            record.projects.retain(|id, _| !ids.contains(id));
+        })
+    }
+
     /// The status of the project shown.
     pub fn sync_status(&self) -> Result<SyncStatus, ServiceError> {
         let Some(link) = self.klappe_link()? else {

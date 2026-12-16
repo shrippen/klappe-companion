@@ -216,7 +216,7 @@ impl Session {
     }
 
     /// Deletes the project from this device's list; it stays in the data, hidden with all the
-    /// modules keep of it (LF-63). No other device hears of it.
+    /// modules keep of it, until the trash lets it go (LF-63, `gone.rs`). No other device hears of it.
     pub fn remove_project(&mut self, id: Uuid) -> Result<Removed, ServiceError> {
         self.shown_project(id)?;
         self.edit_head(id, |head, now| {

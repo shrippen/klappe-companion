@@ -88,7 +88,8 @@ impl MediaRemote for Client {
 }
 
 /// The names of this device's media files the server is known to hold: the purge of LF-63 removes
-/// an own file only then. Only grows: the server does not forget a file. Never in a backup or export.
+/// an own file of a project still here only then. The server does not forget a file, so a name goes
+/// only with its project. Never in a backup or export.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Held {
     #[serde(default)]
@@ -107,6 +108,13 @@ impl Held {
 
     pub(crate) fn has(&self, name: &str) -> bool {
         self.files.contains(name)
+    }
+
+    /// Takes out the files of a project that leaves the phone.
+    pub(crate) fn forget(store: &Store, names: &BTreeSet<String>) -> Result<(), ServiceError> {
+        memo::change(store, |held: &mut Self| {
+            held.files.retain(|name| !names.contains(name));
+        })
     }
 
     /// Adds `names` and writes the record, when something is new.

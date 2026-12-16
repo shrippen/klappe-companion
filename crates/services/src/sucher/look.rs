@@ -81,6 +81,12 @@ impl Session {
         memo::read_or_default(self.store())
     }
 
+    pub(crate) fn forget_finders(&self, ids: &[Uuid]) -> Result<(), ServiceError> {
+        memo::change(self.store(), |finders: &mut Finders| {
+            finders.projects.retain(|id, _| !ids.contains(id));
+        })
+    }
+
     /// The older project keeps its own settings; without any it takes those of the one joined into
     /// it. A failed write is logged: they are only settings.
     pub(crate) fn join_finders(&self, root: impl Fn(Uuid) -> Uuid) {

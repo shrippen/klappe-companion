@@ -40,6 +40,8 @@ impl Session {
     }
 
     /// The LUT files to move: each lies in the folder of the device that loaded it.
+    /// `others` holds this device's own too: a project that left the phone and is taken anew from
+    /// its folder gets them back from there.
     pub(crate) fn lut_media_plan(&self, link: &KlappeLink) -> MediaPlan {
         let mut plan = MediaPlan::new(&folder::<Material>(link), LUT_MAX_BYTES);
         let material: Material = self
@@ -49,10 +51,9 @@ impl Session {
             let name = format!("{}.{CUBE_EXT}", lut.id);
             let device = lut.born.device();
             if device == self.device() {
-                plan.mine.push(name);
-            } else {
-                plan.others.push(MediaRef { device, name });
+                plan.mine.push(name.clone());
             }
+            plan.others.push(MediaRef { device, name });
         }
 
         plan

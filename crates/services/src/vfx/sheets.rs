@@ -110,6 +110,10 @@ impl Sheets {
         self.docs.unreadable()
     }
 
+    pub(crate) fn is_unreadable(&self, id: Uuid) -> bool {
+        self.docs.is_unreadable(id)
+    }
+
     /// The project `id` as shown; none while its document cannot be read.
     pub(crate) fn of(&self, id: Uuid) -> Option<&Sheet> {
         self.view.iter().find(|s| s.id == id)

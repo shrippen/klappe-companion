@@ -337,6 +337,12 @@ impl Book {
         Ok(())
     }
 
+    /// Forgets what is set in these projects.
+    pub fn forget_projects(&mut self, ids: &[Uuid]) {
+        self.looks.retain(|id, _| !ids.contains(id));
+        self.check_lists.retain(|id, _| !ids.contains(id));
+    }
+
     /// A project joined into `root` leaves it its settings, unless `root` has its own. False when
     /// there is nothing to do.
     pub fn join_looks(&mut self, root: impl Fn(Uuid) -> Uuid) -> bool {

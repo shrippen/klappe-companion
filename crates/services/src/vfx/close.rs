@@ -9,7 +9,7 @@
 //!            until `shared`, then closed
 //! ```
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use klappe_datenblatt::Sheet;
@@ -189,6 +189,18 @@ impl Session {
             state,
             text: fill(self.text(key), &[&time]),
         }
+    }
+
+    /// Forgets when the days of the projects were closed, but for days another project has too.
+    pub(crate) fn forget_closes(&self, projects: &[Uuid]) -> Result<(), ServiceError> {
+        let docs = self.sheet_docs().iter();
+        let stay = docs.filter(|(id, _)| !projects.contains(id));
+        let sheets = stay.flat_map(|(_, doc)| &doc.sheets);
+        let days: BTreeSet<Uuid> = sheets.flat_map(|s| s.days.iter().map(|d| d.id)).collect();
+
+        memo::change(self.store(), |record: &mut CloseRecord| {
+            record.days.retain(|day, _| days.contains(day));
+        })
     }
 
     /// The record as kept; one that cannot be read counts as empty: it is only a note.

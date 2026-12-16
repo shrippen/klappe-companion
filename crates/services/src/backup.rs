@@ -87,6 +87,42 @@ impl Backup {
     }
 }
 
+/// What is left of a backup without some projects.
+pub(crate) enum Rest {
+    /// It held none of them.
+    Same,
+    Less(String),
+    Nothing,
+}
+
+/// The backup without the projects, of every schema this app reads; all else stays as it is written
+/// there, and a part it does not have is not added.
+pub(crate) fn without(backup: &[u8], ids: &[Uuid]) -> Result<Rest, ServiceError> {
+    let ids: Vec<String> = ids.iter().map(Uuid::to_string).collect();
+    let mut raw: serde_json::Value = serde_json::from_slice(backup)?;
+    klappe_datenblatt::check_schema(raw.get("schema").and_then(|s| s.as_u64()))?;
+    let before = raw.clone();
+
+    let projects = raw.get_mut("projects").and_then(|p| p.as_array_mut());
+    let projects = projects.ok_or(ServiceError::Unknown {
+        what: "part of a backup",
+        name: "projects".to_string(),
+    })?;
+    projects.retain(|p| !ids.iter().any(|id| p["id"] == id.as_str()));
+    let left = projects.len();
+    for part in ["vfx", "sucher", "material"] {
+        if let Some(files) = raw.get_mut(part).and_then(|f| f.as_object_mut()) {
+            files.retain(|id, _| !ids.contains(id));
+        }
+    }
+
+    Ok(match left {
+        _ if raw == before => Rest::Same,
+        0 => Rest::Nothing,
+        _ => Rest::Less(serde_json::to_string_pretty(&raw)?),
+    })
+}
+
 /// Up to schema 8 each project was one sheet with its head inside.
 fn old_backup(projects: Vec<Value>) -> Result<Backup, ServiceError> {
     let projects: Result<Vec<_>, _> = projects.into_iter().map(split).collect();

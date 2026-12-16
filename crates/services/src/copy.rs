@@ -4,8 +4,9 @@
 use std::path::PathBuf;
 
 use serde::Serialize;
+use uuid::Uuid;
 
-use crate::backup::Backup;
+use crate::backup::{without, Backup, Rest};
 use crate::error::ServiceError;
 use crate::project::Offer;
 use crate::session::Session;
@@ -159,6 +160,32 @@ impl Session {
         let ids: Vec<String> = off_fields(self).into_iter().map(|id| id.0).collect();
 
         Ok(self.field_labels(&ids))
+    }
+
+    /// Takes the projects out of the copies in `auto/`: those of their own documents go, a backup
+    /// is written anew without them, and one that holds no other goes too. One this app cannot read
+    /// stays as it is.
+    pub(crate) fn forget_copies(&self, ids: &[Uuid]) -> Result<(), ServiceError> {
+        self.store().drop_half_auto()?;
+        for name in self.store().auto_names()? {
+            if ids.iter().any(|id| name.contains(&id.to_string())) {
+                self.store().remove_auto(&name)?;
+                continue;
+            }
+            if safety_copy(&name).is_none() {
+                continue;
+            }
+
+            let bytes = self.store().read_auto(&name)?;
+            match without(&bytes, ids) {
+                Ok(Rest::Same) => {}
+                Ok(Rest::Less(text)) => self.store().put_auto(&name, text.as_bytes())?,
+                Ok(Rest::Nothing) => self.store().remove_auto(&name)?,
+                Err(e) => eprintln!("safety copy {name} unreadable, kept: {e}"),
+            }
+        }
+
+        Ok(())
     }
 
     /// The safety copies of the `auto/` folder (backups, not the copies of unreadable

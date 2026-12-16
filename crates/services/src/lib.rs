@@ -10,6 +10,7 @@ mod devices;
 mod docs;
 mod error;
 mod foot;
+mod gone;
 mod handout;
 mod head;
 mod i18n;
