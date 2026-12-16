@@ -4,6 +4,8 @@
 # Usage: scripts/build-android.sh [debug|release] [messung]   -> dist/android/klappe-companion-<mode>.apk
 # `messung` builds "Companion Messung" (id ...KlappeCompanion.messung, own data) for
 # scripts/measure-android.sh -> dist/android/klappe-companion-messung-<mode>.apk
+# A release APK is signed when COMPANION_KEYSTORE_PATH, COMPANION_KEYSTORE_PASSWORD,
+# COMPANION_KEY_ALIAS and COMPANION_KEY_PASSWORD are set (scripts/sign-apk.sh), else it stays unsigned.
 set -euo pipefail
 MODE="${1:-debug}"
 VARIANT="${2:-}"
@@ -38,6 +40,12 @@ for dir in "$NDK" "$QT/android_arm64_v8a" "$QT/gcc_64" "$KF6/lib/qml/org/kde/kir
     [ -d "$dir" ] || { echo "missing: $dir" >&2; exit 1; }
 done
 
+# The Rust that builds is the one whose licences the app shows (from the repository's folder, as
+# rust-toolchain.toml decides).
+if [ "$MODE" = "release" ]; then
+    (cd "$REPO_DIR" && scripts/check-rust.sh)
+fi
+
 cmake -S "$REPO_DIR/app" -B "$BUILD_DIR" -G Ninja -Wno-dev \
     -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
     -DCMAKE_BUILD_TYPE="${MODE^}" \
@@ -52,5 +60,11 @@ cmake --build "$BUILD_DIR" --target apk
 APK=$(find "$BUILD_DIR/android-build/build/outputs/apk" -name "*.apk" | head -1)
 [ -n "$APK" ] || { echo "no APK in $BUILD_DIR" >&2; exit 1; }
 mkdir -p "$REPO_DIR/dist/android"
-cp "$APK" "$REPO_DIR/dist/android/$NAME-$MODE.apk"
-echo "APK: $REPO_DIR/dist/android/$NAME-$MODE.apk"
+OUT="$REPO_DIR/dist/android/$NAME-$MODE.apk"
+cp "$APK" "$OUT"
+
+# Signed here, not by Gradle: androiddeployqt fails when it finds no unsigned APK.
+if [ "$MODE" = "release" ] && [ -n "${COMPANION_KEYSTORE_PATH:-}" ]; then
+    ANDROID_SDK_ROOT="$SDK_ROOT" "$REPO_DIR/scripts/sign-apk.sh" "$APK" "$OUT"
+fi
+echo "APK: $OUT"
