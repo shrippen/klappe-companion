@@ -15,7 +15,7 @@ Vor dem Release zählen die Funde 1 bis 3, weil sie gespeicherte Dateien betreff
 | Quelldateien | 388 | 434 |
 | Einträge in der Bestandsliste | 0 | 0 |
 | größte Datei (Zeilen) | 783 (ein Test); außerhalb der Tests 708 (`app/qml/vfx/TakePane.qml`) | 792 (`app/tests/tst_sucher.qml`, ein Test); außerhalb der Tests 711 (`app/qml/vfx/TakePane.qml`) |
-| längste Funktion (Zeilen ohne Leerzeilen, nur Rust gemessen) | 64 (ein Test); außerhalb der Tests 59 (`take_sync`) | 64 (`take_sync` in `crates/services/src/sync.rs`) |
+| längste Funktion (Zeilen ohne Leerzeilen, nur Rust gemessen) | 59 (ein Test); außerhalb der Tests 54 (`take_sync`) | 64 (`take_sync` in `crates/services/src/sync.rs`) |
 
 Die Grenzen der Strukturprüfung liegen bei 800 Zeilen je Datei und 80 je Funktion.
 
@@ -25,7 +25,7 @@ Geordnet nach Nutzen je Aufwand.
 
 ### 1. Die Sicherungsdatei hat keine eigene Versionsnummer
 
-Die Sicherung enthält Projekte, VFX-Daten, Sucherbilder (als Einträge) und LUTs. Als Versionsnummer trägt sie aber die des VFX-Datenblatts, und die wird in Klappe vergeben, also in einem anderen Repo.
+Die Sicherung enthält Projekte, VFX-Daten, Sucherbilder und LUTs (nur ihre Einträge, nicht die Dateien). Als Versionsnummer trägt sie aber die des VFX-Datenblatts, und die wird in Klappe vergeben, also in einem anderen Repo.
 
 **Was es kostet:** Ändert sich der Aufbau der Sicherung, lässt sich das in der Datei nicht kennzeichnen. Kommt etwa ein neuer Teil dazu, liest eine ältere App die Datei ohne Warnung und lässt diesen Teil weg. Umgekehrt ändert jede neue Datenblatt-Fassung die Nummer der Sicherung, auch wenn sich an deren Aufbau nichts geändert hat.
 
@@ -72,7 +72,7 @@ Die Einstellungen von Licht und Sucher gehören seit dem 15.12. zum offenen Proj
 - Ein unlesbarer Eintrag in einer Checkliste genügt, und die App legt die ganze Licht-Datei beiseite, samt allen Messungen.
 - `ARCHITECTURE.md` schreibt, dass diese Einstellungen „noch“ nicht in Sicherung und Abgleich sind. Wenn sie dazukommen sollen, müssen die Dateien ohnehin geteilt werden.
 
-**Vorschlag:** Die Einstellungen je Projekt vor dem Release über die gemeinsame Stelle in eigene Projektdateien legen, sodass in `licht.yaml` nur Messungen und Bilder des Telefons bleiben.
+**Vorschlag:** Die Einstellungen je Projekt vor dem Release über die gemeinsame Stelle in eigene Projektdateien legen, sodass in `licht.yaml` nur Messungen und Bilder des Telefons und der Aufbau bleiben. Die Einstellungen für „Kein Projekt“ brauchen dabei ihre eigene Datei.
 
 **Nach dem Release teurer:** ja. Dann braucht die Trennung eine Umwandlung auf jedem Telefon. Vorher genügt es, die Einstellungen neu zu wählen, denn sie gehen beim Wechsel auf 0.1.0 laut `RELEASE.md` sowieso verloren.
 
@@ -92,7 +92,7 @@ Projektname und VFX-Daten laufen über eine ältere Verwaltung, Sucherbilder und
 
 Bei einer unlesbaren Datei verhalten sie sich verschieden:
 - **Projektname oder VFX:** Die Startseite nennt die Datei, und der Papierkorb löscht nichts endgültig.
-- **Sucherbilder oder LUTs:** Es gibt nur einen Eintrag im Protokoll. Die Sicherung wird ohne diese Daten geschrieben, der Papierkorb zeigt die Bilder nicht, und die Inhaltsangabe der Sicherung zählt null Bilder.
+- **Sucherbilder oder LUTs:** Es gibt nur einen Eintrag im Protokoll; bei einem mit Klappe verknüpften Projekt nennt der Abgleich die Datei als nicht gelesen. Die Sicherung wird ohne diese Daten geschrieben, der Papierkorb zeigt die Bilder nicht, und die Inhaltsangabe der Sicherung zählt null Bilder.
 
 **Was es kostet:** Wer eine Sicherung macht, erfährt nicht, dass Sucherbilder darin fehlen. Jede Verbesserung am Speichern muss zweimal gebaut werden, und jedes weitere Modul muss sich für einen der beiden Wege entscheiden.
 
