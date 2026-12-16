@@ -1,146 +1,207 @@
-# Code-Audit Klappe Companion, 11.12.2026, Stand d4a9f79
+# Code-Audit Klappe Companion, 15.12.2026, Stand 9259e77
 
 ## Urteil
-Das Repo ist wartbar und etwa so gut wie beim letzten Audit. Alle acht Funde vom 07.12. sind behoben, und die längste Funktion ist kürzer geworden. Der neue Baustein „Licht“ sitzt zum größten Teil dort, wo `ARCHITECTURE.md` ihn vorsieht.
+Das Repo ist wartbar und etwas besser aufgestellt als beim letzten Audit. Alle neun Funde vom 11.12. sind behoben, die Strukturprüfung meldet keinen Verstoß, und keine Quelldatei außerhalb der Tests ist noch nahe an der Größengrenze, obwohl gut hundert Dateien dazugekommen sind.
 
-Schlechter geworden ist die Größe einzelner Dateien: Die neue Kamerasteuerung für die Lichtmessung liegt sieben Zeilen unter der Grenze, die Kontoseite hat sich fast verdoppelt, und die Take-Seite ist um ein Viertel gewachsen. Neue Kopien sind klein und lassen sich meist mit einem kurzen Umbau zusammenführen.
+Schlechter geworden ist die Trennung der Module: Der Sucher ist nach dem Vorbild von Licht entstanden. Er hat dabei Code kopiert und benutzt Teile von Licht mit.
+
+Vor dem ersten Release zählen die Funde 1 bis 4, weil sie gespeicherte Dateien betreffen. Danach braucht jede solche Änderung eine Umwandlung der Daten auf den Telefonen. Bei Fund 6 und 8 genügt vorher eine Entscheidung.
 
 ## Kennzahlen
 | | letztes Audit | jetzt |
 |---|---|---|
-| Quelldateien | 218 | 275 |
+| Quelldateien | 275 | 388 |
 | Einträge in der Bestandsliste | 0 | 0 |
-| größte Datei (Zeilen) | 712 (ein Test); außerhalb der Tests 589 (`app/qml/vfx/TakePane.qml`) | 793 (`app/platform/fixed_camera.cpp`, Grenze 800); größter Test 783 (`crates/services/src/tests/pages.rs`) |
-| längste Funktion (Zeilen) | 69 (`take_sync`) | 57 (`start_nextcloud_login` in `crates/bridge/src/shell/login.rs`) |
+| größte Datei (Zeilen) | 793 (`app/platform/fixed_camera.cpp`) | 783 (`crates/services/src/tests/pages.rs`, ein Test); außerhalb der Tests 708 (`app/qml/vfx/TakePane.qml`) |
+| längste Funktion (Zeilen) | 57 (`start_nextcloud_login`) | 64 (ein Test in `crates/services/src/tests/light.rs`); außerhalb der Tests 59 (`take_sync` in `crates/services/src/sync.rs`) |
 
 ## Funde
 
-### 1. Ein Projekt lässt sich auf zwei Wegen umbenennen, und nur einer prüft, ob der Name schon vergeben ist
-Auf der Projektseite führt „Umbenennen“ über eine Prüfung: Gibt es den Namen schon, wird das andere Projekt angeboten und nichts umbenannt. In den Einstellungen des Projekts steht dasselbe Namensfeld noch einmal. Dieser Weg prüft nicht auf vergebene Namen. Er speichert außerdem schon während des Tippens, also auch halbe Namen.
+### 1. Der Code liest noch Zwischenstände, die nie veröffentlicht wurden
 
-**Was es kostet:** Jede Regel für Projektnamen muss an zwei Stellen eingebaut werden. Der geplante Umzug des Projektkopfs (Name, gelöscht, zusammengelegt) aus dem VFX-Datenblatt in die Hülle muss beide Wege mitnehmen.
+Behoben: #205
 
-**Vorschlag:** Das Namensfeld aus den Einstellungen und den zweiten Weg entfernen; „Umbenennen“ auf der Projektseite bleibt.
+An vier Stellen versteht die App Dateien aus der Entwicklungszeit:
+- Ansichtseinstellungen von Licht aus der Zeit vor den zwei Betriebsarten.
+- Messungen, deren Bild nur das Foto zeigt. Dafür gibt es eine Kennzeichnung, die heute immer dasselbe sagt wie „hat ein Bild“, und eine eigene Darstellung auf der Seite der Messung.
+- Tagesabschlüsse ohne Angabe, ob geteilt wurde.
+- Abgleichsvermerke ohne Zahl der Mediendateien.
 
-**Aufwand:** klein. **Risiko:** gering. Der geprüfte Weg ist getestet (`crates/services/src/tests/projects.rs`, `app/tests/tst_project_names.qml`). Drei Testdateien der Sitzung benutzen den anderen Weg und müssen umgestellt werden. Das Feld in den Einstellungen verschwindet sichtbar.
+**Was es kostet:** Nach dem Release lässt sich nicht mehr unterscheiden, welche alte Form es draußen wirklich gibt. Jede Änderung an der Seite der Messung muss zwei Darstellungen mitnehmen.
 
-**Beleg:** `app/qml/vfx/ProjectSettings.qml:55`, `crates/services/src/vfx/edit.rs:530`, `crates/bridge/src/vfx.rs:271`; geprüfter Weg: `app/qml/vfx/ProjectPage.qml:74`, `crates/services/src/project.rs:167`.
+**Vorschlag:** Die vier Lesewege samt ihren Tests vor dem Release entfernen; die Farbtafel für Messungen ganz ohne Bild bleibt.
 
-### 2. Die Kamerasteuerung der Lichtmessung steht kurz vor der Größengrenze und mischt drei Aufgaben
-Eine einzige Datei spricht mit der Android-Kamera, rechnet Bilder um und entscheidet den Ablauf: warten, Belichtung suchen, mit halber Belichtung prüfen, messen. Dieser Ablauf ist reine Rechnung und brauchte kein Gerät. Er steckt aber in derselben Klasse wie die Kamera und hat darum keinen automatischen Test. Für die Reihenfolge von Foto und Sprachnotiz wurde genau das schon getrennt und getestet (`camera_turn.h`).
+**Aufwand:** klein.
 
-**Was es kostet:** Schon die nächste Änderung von mehr als sieben Zeilen überschreitet die Grenze. Jede Änderung daran, wie die Belichtung gesucht oder geprüft wird, lässt sich nur am Telefon prüfen.
+**Risiko:** gering, Tests sind vorhanden. Auf deinem eigenen Telefon sehen ältere Messungen danach anders aus, und ältere Einträge müssen einmal umgewandelt oder verworfen werden.
 
-**Vorschlag:** Die Datei an zwei Nähten teilen: der Umgang mit der Android-Kamera in eine eigene Datei, der Ablauf nach dem Muster von `camera_turn.h` in eine Klasse ohne Gerät mit eigenem Test.
+**Beleg:** `crates/licht/src/look.rs:150` (`mended`), `crates/licht/src/book.rs:100` und `:170`, `crates/services/src/licht/show.rs:160`, `app/qml/licht/MeasurementPage.qml:9`, `:63`, `:88`, `:120`, `crates/services/src/vfx/close.rs:42` und `:181`, `crates/services/src/sync_status.rs:54`, `crates/services/src/tests/sync_status.rs:183`
 
-**Aufwand:** mittel. **Risiko:** höher als bei den anderen Funden. Für diese Datei gibt es keinen Test; die Seitentests benutzen eine nachgebaute Kamera. Zuerst den Test für den Ablauf schreiben, danach am Telefon nachmessen. Nicht vor dem Einsatz am 14.12.2026 umbauen.
+### 2. Eine leere Checkliste wird als „Standardliste“ gespeichert
 
-**Beleg:** Android-Kamera `app/platform/fixed_camera.cpp:79` bis `:415`; Ablauf ebenda `:580` (`relock`), `:655` (`take`), `:707` (`asked`), `:720` (`peak`), `:748` (`aim`); Vorbild `app/platform/camera_turn.h`, `app/tests/camera_turn_test.cpp`.
+Behoben: #206
 
-### 3. Was bei der Lichtmessung als „gut“ gilt, ist auf drei Bausteine verteilt
-Laut `ARCHITECTURE.md` stehen die Regeln des Lichtmoduls in seinem eigenen Baustein (`crates/licht`), damit er später ganz zu Klappe umziehen kann. Drei Regeln stehen aber eine Schicht höher, bei den Texten der Seiten:
-- ab 90 Prozent gleichmäßiger Fläche ist die Wand gut,
-- ab 1 Prozent überbelichteter Fläche kommt ein Hinweis,
-- ob der Abstand zur Wand reicht, wird dort an zwei Stellen verglichen.
+Zu jeder festgehaltenen Wand speichert Licht die Checkliste, die damals galt. Gilt die Standardliste, speichert die App stattdessen eine leere Liste. Du kannst in einem Projekt aber auch alle Punkte löschen. Dann zeigt die festgehaltene Wand später die Standardpunkte, obwohl es damals keine gab.
 
-Die Grenze „gut bis ein Drittel Blende“ steht im Baustein und ein zweites Mal von Hand in der Oberfläche. Auch der Unterschied zwischen Wand und Graukarte wird zweimal berechnet.
+**Was es kostet:** Wer die Standardliste später ändert, ändert damit rückwirkend alle alten Messungen. Nach dem Release lässt sich das an den vorhandenen Dateien nicht mehr reparieren, weil die Angabe fehlt.
 
-**Was es kostet:** Wer die Drittelblende ändert, muss zwei Stellen gleich halten. Vergisst er eine, passen Farben und Prozentzahl nicht mehr zusammen. Beim Umzug zu Klappe blieben die übrigen Regeln zurück, und Klappe würde dieselbe Messung anders bewerten.
+**Vorschlag:** Zu jeder Messung immer die vollständige Liste speichern, auch die Standardliste.
 
-**Vorschlag:** Die drei Bewertungen und den Vergleich mit der Graukarte in `crates/licht` legen. Die Oberfläche bekommt die Grenze mit der Messung geliefert.
+**Aufwand:** klein.
 
-**Aufwand:** klein. **Risiko:** gering, beide Bausteine und die Seiten sind getestet (`crates/licht/src/wall/tests.rs`, `crates/services/src/tests/light.rs`, `app/tests/tst_light.qml`).
+**Risiko:** gering, Checklisten und Messungen haben Tests.
 
-**Beleg:** `crates/services/src/licht/show.rs:17`, `:180`, `:257`, `:318`, `:391`; Drittelblende `crates/licht/src/wall.rs:8` und `app/qml/licht/stops.js:6`; Graukarte `crates/licht/src/book.rs:167` und `crates/services/src/licht/show.rs:247`.
+**Beleg:** `crates/licht/src/book.rs:87` und `:230`, `crates/services/src/licht/show.rs:193`, `crates/licht/src/book/checks.rs:75` (`remove_check` ohne Untergrenze)
 
-### 4. „Merkdatei lesen, und wenn sie kaputt ist, leer anfangen“ ist siebenmal geschrieben
-Die App hält neben den Projekten kleine Merkdateien: Einstellungen, Gerätename, Namen der anderen Geräte, Abgleichsstand, Tagesabschlüsse, Löschzeitpunkte, hochgeladene Fotos. Jede hat ihren eigenen Lesecode mit demselben Ablauf: lesen, bei einem Fehler eine Zeile ins Protokoll schreiben, leer weitermachen. Das Lichtmodul macht es anders: Es legt eine unlesbare Datei zuerst beiseite. Die anderen sieben tun das nicht; das nächste Speichern überschreibt die kaputte Datei.
+### 3. Die Datei für App-Einstellungen enthält auch Projekt- und Telefonwerte
 
-**Was es kostet:** Soll auch dort eine kaputte Datei erst gesichert werden, sind sieben Stellen zu ändern. Jede neue Merkdatei bringt eine weitere Kopie mit.
+Behoben: #207
 
-**Vorschlag:** Eine gemeinsame Funktion in der Sitzung, die liest, protokolliert und sonst leer zurückgibt. Alle sieben benutzen sie.
+In derselben Datei stehen drei Arten von Werten:
+- die Wahl für die App, also Thema, Sprache und zuletzt benutzte Projekte;
+- alle Einstellungen des Suchers je Projekt;
+- die Korrektur der Brennweite, die nur für die Linse dieses einen Telefons gilt.
 
-**Aufwand:** klein. **Risiko:** gering; das Verhalten bleibt gleich. Für die Löschzeitpunkte prüft ein Test die unlesbare Datei (`crates/services/src/tests/trash_age.rs:424`). Für die anderen sechs gehört ein gemeinsamer Test zuerst dazu.
+Die Dateien, die am Gerät bleiben sollen, sind von Androids Sicherung und Geräteumzug ausgenommen, diese nicht. Ein neues Telefon kann also die Linsenkorrektur des alten übernehmen. Ist ein einziger Wert unlesbar, beginnt außerdem die ganze Datei leer, und das nächste Speichern überschreibt sie. Licht schützt seine Einstellungen davor, der Sucher nicht.
 
-**Beleg:** `crates/services/src/session.rs:77`, `crates/services/src/devices.rs:63`, `crates/services/src/devices.rs:141`, `crates/services/src/sync_status.rs:137`, `crates/services/src/vfx/close.rs:166`, `crates/services/src/trash.rs:72`, `crates/services/src/sync_media.rs:69`; abweichend `crates/services/src/licht/mod.rs:46`.
+**Was es kostet:** Jede neue Einstellung des Suchers kann Thema, Sprache und Projektwahl mitreißen. Eine Trennung nach dem Release braucht eine Umwandlung.
 
-### 5. Ein Projekt oder einen Drehtag zu öffnen ist viermal gebaut
-Die Startseite und die Projektseite öffnen beide sowohl Drehtage als auch Projekte. Jede der vier Stellen wiederholt denselben Ablauf: Zeitmessung beginnen, die Sitzung umschalten, Zeit festhalten, Seite öffnen, bei einem Fehler die Messung verwerfen. Die Startseite holt den Namen der Seite aus der Modulliste, die Projektseite nennt ihn fest.
+**Vorschlag:** Die Linsenkorrektur in eine eigene Datei legen, die am Gerät bleibt, und die Sucher-Einstellungen in eine eigene Datei des Suchers mit demselben Schutz wie bei Licht.
 
-**Was es kostet:** Ein weiterer Weg zu einem Drehtag, etwa aus einer Suche, braucht eine fünfte Kopie. Wer beim Öffnen etwas ergänzt, muss vier Stellen treffen; fehlt eine, öffnet dieselbe Seite je nach Weg verschieden.
+**Aufwand:** mittel.
 
-**Vorschlag:** Je eine Funktion „Projekt öffnen“ und „Drehtag öffnen“ im Hauptfenster, die beide Seiten aufrufen.
+**Risiko:** gering bis mittel. Die Einstellungen des Suchers sind getestet, der Umzug auf ein neues Telefon nicht.
 
-**Aufwand:** klein. **Risiko:** gering, beide Seiten haben Tests (`app/tests/tst_home.qml`, `app/tests/tst_day_handling.qml`, `app/tests/tst_project_names.qml`).
+**Beleg:** `crates/services/src/prefs.rs:54` und `:56`, `crates/services/src/session.rs:355` (`load_or_default`), `crates/licht/src/book.rs:161` (Schutz bei Licht), `app/android/res/xml/data_extraction_rules.xml:16` bis `:41`
 
-**Beleg:** `app/qml/shell/ProjectsPage.qml:37`, `app/qml/shell/ProjectsPage.qml:53`, `app/qml/vfx/ProjectPage.qml:48`, `app/qml/vfx/ProjectPage.qml:79`.
+### 4. Zehn gespeicherte Dateien haben keine Versionsnummer, und ihre Namen sind leicht zu verwechseln
 
-### 6. Die Meldung mit „Rückgängig“ ist viermal von Hand gebaut
-Vier kurze Meldungen am unteren Rand bieten eine Handlung an: „gelöscht“ in der Hülle, „Foto gelöscht“ in der Medienleiste und zwei auf der Take-Seite. Alle vier setzen Mitte, Breite und die Dauer von zehn Sekunden selbst. Medienleiste und Take-Seite haben zusätzlich je eigenen Code, der die Meldung beim Verlassen der Seite entfernt. Nur die beiden auf der Take-Seite halten Abstand zu den Knöpfen unten; das war ein Punkt aus der QA-Runde (Q4-06).
+Behoben: #207
 
-**Was es kostet:** Eine andere Dauer oder Lage braucht vier gleiche Änderungen. Der Abstand zu den Knöpfen zeigt, dass eine Verbesserung nur einen Teil der Stellen erreicht hat.
+Projekte, Lichtdaten, Sucherbilder und die Dateien auf dem Server tragen eine Versionsnummer. Zehn kleinere Dateien auf dem Telefon tragen keine: Einstellungen, Konten, Verknüpfungen mit Klappe, Abgleich, Tagesabschluss, Papierkorb, Medien auf dem Server und drei Dateien über Geräte.
 
-**Vorschlag:** Ein gemeinsames Stück in `app/qml/shell/` mit Lage, Breite, Dauer und Aufräumen. Die Stellen geben nur Text, Handlung und Abstand an.
+Diese drei heißen `device`, `geraet` und `geraete`. Sie enthalten die Kennung dieses Telefons, seinen Namen und die Namen der anderen. Auch sonst sind die Dateinamen teils deutsch, teils englisch.
 
-**Aufwand:** klein. **Risiko:** gering, es gibt Tests für Take-Seite, Medien und Papierkorb (`app/tests/tst_fill_offer.qml`, `app/tests/tst_media.qml`, `app/tests/tst_take_trash.qml`).
+**Was es kostet:** Ohne Versionsnummer muss eine spätere Fassung raten, welche Form vor ihr liegt. Nach dem Release ist auch jedes Umbenennen eine Umwandlung. Die Namen stehen zusätzlich in den zwei Android-Listen, und der Test dazu kennt Papierkorb und Medienliste nicht.
 
-**Beleg:** `app/qml/Main.qml:437`, `app/qml/vfx/MediaStrip.qml:301`, `app/qml/vfx/TakePane.qml:697`, `app/qml/vfx/TakePane.qml:712`; Aufräumen `app/qml/vfx/TakePane.qml:687`; Abstand `app/qml/vfx/TakePane.qml:104`.
+**Vorschlag:** Vor dem Release allen zehn Dateien über eine gemeinsame Stelle eine Versionsnummer geben, die drei Gerätedateien eindeutig benennen und den Test auf die ganze Liste erweitern.
 
-### 7. Die Kontoseite erledigt vier Aufgaben und ist von 363 auf 674 Zeilen gewachsen
-Auf der Seite „Abgleich“ stehen vier Abläufe in einer Datei: Anmeldung über Nextcloud im Browser, Konto mit Adresse und Passwort, Übernehmen des Kontos eines anderen Projekts, Klappe-Ordner mit Abgleich. Sie teilen sich rund zehn Merker dafür, was gerade läuft. Wer einen Ablauf ändert, muss prüfen, was die anderen drei mit denselben Merkern tun.
+**Aufwand:** mittel.
 
-**Was es kostet:** Eine weitere Anmeldeart oder ein neuer Schritt beim Abgleich ändert die gemeinsame Regel, wann die Seite beschäftigt ist, und kann die anderen Abläufe stören.
+**Risiko:** mittel. Das Lesen der Dateien ist getestet. Deine vorhandenen Daten müssen einmal umgezogen werden, vor allem die Gerätekennung, weil der Abgleich an ihr hängt.
 
-**Vorschlag:** Die Nextcloud-Anmeldung und die Karte „Klappe-Ordner und Abgleich“ als eigene Stücke mit eigenem Zustand herauslösen. Die Seite verbindet sie nur noch.
+**Beleg:** `crates/services/src/session.rs:30`, `crates/services/src/devices.rs:21` und `:23`, `crates/services/src/prefs.rs:16`, `crates/services/src/account.rs:22`, `crates/services/src/klappe.rs:23`, `crates/services/src/sync_status.rs:25`, `crates/services/src/vfx/close.rs:24`, `crates/services/src/trash.rs:36`, `crates/services/src/sync_media.rs:92`, `crates/services/src/tests/sync_status.rs:205`
 
-**Aufwand:** mittel. **Risiko:** gering bis mittel. Die Seite ist gut getestet (`app/tests/tst_account.qml`, `app/tests/tst_project_settings.qml`). Die Anmeldung am echten Server bleibt von Hand zu prüfen.
+### 5. Der Sucher bietet die Angabe „Position“ an, die nie etwas zeigt
 
-**Beleg:** gemeinsame Merker `app/qml/shell/AccountPage.qml:64` bis `:92`; Übernehmen `:193`, `:202`; Nextcloud `:259`, `:276`, `:367`; Passwort und Prüfung `:142`, `:247`; Abgleich `:306`, `:318`, `:395`.
+Behoben: #208, #209, #212
 
-### 8. Das Aussehen und Verhalten eines Eingabefelds ist je Feldart neu gebaut
-Text, Zahl, Entfernung und Uhrzeit haben je eine eigene Datei, und das ist richtig so. Der Rahmen darum ist aber in allen vieren kopiert: Beschriftung, Warnfarbe bei einer Lücke, das Zeichen für „geändert“, und dass ein Neulesen der Daten den getippten Text nicht überschreibt. Das Zeichen für „vom letzten Take übernommen“ kam in Zahl und Entfernung als gleiche Zeilen dazu.
+In den Einstellungen des Suchers lässt sich „Position“ für die Zeile unter dem Bild einschalten. Die Seite gibt aber nie eine Position weiter. Der Weg dahinter ist ganz gebaut, von der Übergabe bis zu den Texten für die Himmelsrichtungen.
 
-Ähnlich beim Speichern während des Tippens: Das VFX-Modul hat dafür ein eigenes Stück. Die App-Einstellungen und die Lichtseite bauen es mit eigenem Zeitgeber nach.
+Daneben gibt es kleinere Reste:
+- Vier Werte werden berechnet, aber von keiner Seite gelesen.
+- Licht und Sucher haben eine Meldung „gelöscht“, die sie nie senden.
 
-**Was es kostet:** Ein neues Zeichen oder eine andere Darstellung einer Lücke muss in vier Dateien gleich nachgezogen werden. Eine neue Feldart mit Eingabe beginnt mit einer weiteren Kopie.
+**Was es kostet:** Wer den Sucher ändert, pflegt einen Weg mit, den niemand benutzt. Du siehst einen Schalter ohne Wirkung.
 
-**Vorschlag:** Einen gemeinsamen Rahmen für die vier Felder, in den jede Art nur ihre Eingabe setzt. Das Stück zum Speichern beim Tippen zieht nach `app/qml/shell/`, damit alle Seiten es benutzen können.
+**Vorschlag:** Entscheiden, ob der Sucher die Position bekommt. Wenn nicht zum ersten Release, den Schalter und den Weg dahinter entfernen, die ungelesenen Werte in jedem Fall.
 
-**Aufwand:** mittel. **Risiko:** mittel. Tippen, Entfernung und Herkunft der Werte sind getestet (`app/tests/tst_typing.qml`, `app/tests/tst_distance.qml`, `app/tests/tst_origin.qml`). Abstände und Höhen muss man ansehen.
+**Aufwand:** klein (entfernen) oder mittel (die Position wirklich holen).
 
-**Beleg:** `app/qml/vfx/TextCell.qml:44`, `:56`, `:72`; `app/qml/vfx/NumberCell.qml:55`, `:70`, `:102`; `app/qml/vfx/DistanceCell.qml:82`, `:97`, `:122`; `app/qml/vfx/TimeCell.qml:60`, `:72`, `:133`; Speichern beim Tippen `app/qml/vfx/SaveWhileTyping.qml:39`, `app/qml/shell/SettingsPage.qml:114`, `app/qml/licht/HomePage.qml:128`.
+**Risiko:** gering, die Zeile unter dem Bild ist getestet. Das Dateiformat muss sich nicht ändern, die Position darf dort fehlen.
 
-### 9. Zwei Stücke Code werden nicht mehr oder bald nicht mehr gebraucht
-- Ein Aufruf setzt die Uhrzeit eines Splats auf „jetzt“. Keine Seite benutzt ihn; nur ein Test ruft ihn auf.
-- Der einmalige Umzug vom alten gemeinsamen Konto zum Konto je Projekt läuft bei jedem Start mit, und der erste Abgleich wartet auf ihn. Er hat ein eigenes Stück in der Oberfläche, Aufrufe in der Brücke und Code in der Sitzung. Es gibt noch keine veröffentlichte Version; gebraucht wird er nur auf Geräten, die die alte Fassung hatten.
+**Beleg:** `app/qml/sucher/FinderPage.qml:235` und `:257`, `app/qml/sucher/FootChoice.qml:36`, `crates/services/src/sucher/foot.rs:156` und `:169`; ungelesen: `crates/services/src/licht/show.rs:85`, `crates/services/src/vfx/views.rs:147`, `:262`, `:263`; nie gesendet: `crates/bridge/src/light.rs:47`, `crates/bridge/src/sucher.rs:48`
 
-**Was es kostet:** Jede Änderung am Start, am Schlüsselspeicher oder am Konto muss den Umzug mitdenken und mittesten.
+### 6. LUTs und Rahmen gehören dem Projekt, heißen aber überall „Licht“
 
-**Vorschlag:** Den unbenutzten Aufruf gleich entfernen. Den Umzug entfernen, sobald bestätigt ist, dass er auf allen eigenen Geräten gelaufen ist.
+Behoben: #211
 
-**Aufwand:** klein. **Risiko:** gering. Läuft ein Gerät noch mit dem alten Konto, muss man sich dort einmal neu anmelden.
+Der Sucher benutzt die LUTs und Rahmen eines Projekts genauso wie Licht. Gespeichert sind sie trotzdem unter dem Namen von Licht, auf dem Telefon und im Ordner auf dem Server. `ARCHITECTURE.md` nennt das als bekannte Abweichung.
 
-**Beleg:** unbenutzt `crates/bridge/src/vfx.rs:204`, `crates/bridge/src/vfx/commands.rs:151`, `crates/services/src/vfx/edit.rs:341`; Umzug `app/qml/shell/AccountMover.qml`, `app/qml/Main.qml:295`, `crates/bridge/src/shell/account.rs:43`, `crates/services/src/account.rs:311`, `:340`, `:360`.
+Nicht genannt ist dort, dass drei Dateien des Suchers auch Oberflächenteile aus dem Ordner von Licht einbinden. Laut `ARCHITECTURE.md` liegt Gemeinsames in der Hülle, also dem Teil, den sich alle Module teilen.
+
+**Was es kostet:** Eine Änderung an der Ansichtswahl von Licht kann den Sucher brechen, ohne dass man es dem Ordner ansieht. Ein neuer Name für den Serverordner betrifft nach dem Release jedes Telefon, jeden Server und die Formatbeschreibung in Klappe.
+
+**Vorschlag:** Vor dem Release entscheiden, ob der Ordner auf dem Server einen neutralen Namen bekommt oder „licht“ auf Dauer bleibt. Die gemeinsamen Oberflächenteile danach in die Hülle verschieben.
+
+**Aufwand:** mittel für den Namen, weil Klappe mitziehen muss; mittel für die Oberflächenteile.
+
+**Risiko:** mittel beim Namen, weil der Abgleich betroffen ist. Gering bei den Oberflächenteilen, weil beide Module Oberflächentests haben.
+
+**Beleg:** `crates/services/src/licht/material.rs:18`, `crates/services/src/licht/sync.rs:2`, `app/qml/sucher/FinderPage.qml:7`, `app/qml/sucher/FinderSettings.qml:5`, `app/qml/sucher/FormatChoice.qml:3`, `ARCHITECTURE.md`, Abschnitt „Known deviations“
+
+### 7. Licht und Sucher verwalten ihre Projektdateien mit zwei Kopien desselben Codes
+
+Behoben: #210
+
+Lesen, Ändern, Speichern und Zusammenlegen der Projektdatei ist für beide Module fast gleich geschrieben. Die Kopien weichen schon voneinander ab: Licht sorgt dafür, dass eine Änderung auch bei nachgehender Uhr als die neuere gilt, der Sucher nicht. Heute bleibt das ohne Folge, weil der Sucher noch nicht abgleicht.
+
+Auch „ein Bild aus dem Übergabeordner behalten“ ist fünfmal gebaut: Datei kopieren, Eintrag speichern, Übergabedatei löschen.
+
+**Was es kostet:** Der nächste Schritt, der Abgleich des Suchers, baut auf der Kopie ohne diesen Schutz auf. Jedes weitere Modul brächte die nächste Kopie.
+
+**Vorschlag:** Vor dem Abgleich des Suchers eine gemeinsame Stelle für Projektdateien eines Moduls bauen, mit dem Schutz von Licht, und eine für das Behalten eines Bildes.
+
+**Aufwand:** mittel.
+
+**Risiko:** gering. Speichern und Zusammenlegen haben in beiden Modulen Tests; für die nachgehende Uhr beim Sucher braucht es einen neuen.
+
+**Beleg:** `crates/services/src/licht/material.rs:35`, `:48`, `:102`, `:114` gegen `crates/services/src/sucher/mod.rs:93`, `:101`, `:113`, `:121`; Bild behalten: `crates/services/src/licht/mod.rs:148`, `crates/services/src/licht/picture.rs:137`, `crates/services/src/licht/lut.rs:53`, `crates/services/src/sucher/mod.rs:138`, `crates/services/src/vfx/media.rs:45`
+
+### 8. Name und Zustand eines Projekts stecken noch im VFX-Datenblatt
+
+Behoben: #213
+
+Ein Projekt gilt inzwischen für alle Module. Sein Name, seine Löschung und sein Zusammenlegen sind aber weiter Teil des VFX-Datenblatts. `ARCHITECTURE.md` erlaubt das nur, bis ein zweites Modul festgelegt ist, und das ist mit Licht und Sucher eingetreten. Aus demselben Grund enthalten Sicherung und Papierkorb nur VFX-Daten.
+
+**Was es kostet:** Sicherung, Papierkorb und Abgleich des Suchers müssen um das Datenblatt herumgebaut werden. Nach dem Release muss ein Umzug die Projektdateien auf allen Telefonen umwandeln und mit Klappe abgestimmt sein.
+
+**Vorschlag:** Vor dem Release entscheiden: jetzt herauslösen, oder bewusst dabei bleiben und `ARCHITECTURE.md` entsprechend ändern.
+
+**Aufwand:** groß beim Herauslösen, klein beim Festschreiben.
+
+**Risiko:** hoch beim Herauslösen. Es gibt viele Tests, aber Klappe liest dasselbe Format.
+
+**Beleg:** `ARCHITECTURE.md:222`, `crates/services/src/session.rs:277` (`change_stored`), `crates/services/src/copy.rs`, `crates/services/src/vfx/contents.rs` (`backup_contents`), `crates/services/src/trash.rs`
+
+### 9. Die Kameras von Licht und Sucher sind zweimal gebaut
+
+Behoben: #214, #215
+
+Die beiden Kameraseiten wiederholen dieselben Abläufe: kurze Meldungen, Belichtung von Hand, Warten auf das gespeicherte Bild und den Weg in die Einstellungen. Darunter gibt es auch zwei getrennte Ansteuerungen der Android-Kamera mit demselben Grundablauf: öffnen, verbinden, Bilder holen, schließen.
+
+**Was es kostet:** Die Belichtung von Hand musste in beide Seiten eingebaut werden. Einen Fehler, der nur an einem bestimmten Telefon auftritt, muss man in beiden Ansteuerungen suchen und beheben.
+
+**Vorschlag:** Zuerst nur die gemeinsamen Abläufe der beiden Seiten in einen Baustein der Hülle legen. Die Ansteuerung erst zusammenführen, wenn sie ohnehin geändert wird, nicht kurz vor dem Release.
+
+**Aufwand:** mittel für die Seiten, groß für die Ansteuerung.
+
+**Risiko:** gering bei den Seiten, dafür gibt es Oberflächentests. Hoch bei der Ansteuerung: Für sie gibt es keine automatischen Tests, nur Versuche am Telefon.
+
+**Beleg:** `app/qml/licht/MeasurePage.qml:165`, `:173`, `:196`, `:353`, `:469` gegen `app/qml/sucher/FinderPage.qml:100`, `:182`, `:190`, `:277`, `:461`; `app/platform/camera_device.cpp:156`, `:166`, `:226` gegen `app/platform/finder_device_android.cpp:272`, `:282`, `:328`
 
 ## Seit dem letzten Audit
-- **Behoben:**
-  - **1 (Antwort des Schlüsselspeichers viermal übersetzt):** Ein gemeinsames Stück holt das Passwort und nennt die Meldung. „Tag abschließen“ zeigt jetzt die richtige Ursache (#134).
-  - **2 (Regel des Tagesabschlusses in der Oberfläche):** Die Sitzung lehnt ohne ZIP und Sicherung ab (#129). Den Abgleich starten die Seiten über eine Funktion der Hülle (#134).
-  - **3 (Zeittext an sechs Stellen):** Die Sitzung liefert den fertigen Text (#128, #132).
-  - **4 (Filter- und Objektivliste doppelt):** Beide benutzen eine gemeinsame Liste (#127).
-  - **5 (Abgleich liest Gerätedateien des Moduls selbst):** Das Lesen liegt beim VFX-Modul (#136).
-  - **6 (zwei Wege, Seiten zu öffnen):** Alle Seiten öffnen über den Zwischenspeicher (#133, #134).
-  - **7 (zwei Klappe-Stände):** Alle Klappe-Bausteine kommen aus einem Stand (#125).
-  - **8 (`ARCHITECTURE.md` kannte nur eine Plattform-Klasse):** Sie nennt jetzt alle (#126, ergänzt mit dem Lichtmodul #151).
-- **Offen:** Kein Fund vom 07.12. ist offen.
+- **Behoben:** alle neun Funde vom 11.12. In der alten `AUDIT.md` war das nicht vermerkt.
+  - **1 (zwei Wege, ein Projekt umzubenennen):** #163.
+  - **2 (Kamerasteuerung der Lichtmessung):** aufgeteilt, die Datei hat jetzt 384 statt 793 Zeilen (#168).
+  - **3 (Lichtregeln auf drei Bausteine verteilt):** #162.
+  - **4 (Merkdateien siebenmal gelesen):** eine gemeinsame Funktion (#160).
+  - **5 (Projekt oder Drehtag öffnen viermal gebaut):** #167.
+  - **6 (Meldung mit „Rückgängig“ viermal gebaut):** #166.
+  - **7 (Kontoseite zu groß):** in drei Dateien geteilt (#161).
+  - **8 (Eingabefelder je Feldart neu gebaut):** gemeinsamer Rahmen (#165).
+  - **9 (nicht mehr gebrauchter Code):** entfernt (#170).
+- **Offen:** Kein Fund vom 11.12. ist offen.
 - **Reste aus früheren Audits, weiter offen:**
-  - Kontoprüfung und Ordnerliste wiederholen in der Brücke denselben Aufbau der Verbindung (`crates/bridge/src/shell/account.rs`, `check_account` und `list_folders`).
+  - Kontoprüfung und Ordnerliste wiederholen denselben Aufbau der Verbindung (`crates/bridge/src/shell/account.rs`).
   - Die Art eines gelöschten Eintrags liest weiter die Brücke (`crates/bridge/src/call.rs`, `kind_name`).
-  - Das Thema hat eine eigene Lesefunktion (`crates/services/src/prefs.rs:28`).
-- **`ARCHITECTURE.md`:** Bausteine und Schichten stimmen mit dem Code überein, bis auf die Lichtregeln in Fund 3. Zwei Dateien verweisen auf einen Abschnitt „Sync with Klappe“, den es dort nicht gibt; gemeint ist der Punkt „Sync“ unter „Layers“ (`crates/services/src/sync.rs:1`, `crates/services/src/klappe.rs:2`).
-- **Abgelehnt:** In `AUDIT.md` und den dazu gelesenen PRs steht keine Ablehnung.
+  - Das Thema hat eine eigene Lesefunktion (`crates/services/src/prefs.rs`, `from_name`).
+  - Zwei Dateien verweisen auf einen Abschnitt „Sync with Klappe“, den es in `ARCHITECTURE.md` nicht gibt (`crates/services/src/sync.rs:1`, `crates/services/src/klappe.rs:2`).
+- **`ARCHITECTURE.md`:** Wo ich die Bausteine mit dem Code verglichen habe, stimmen sie überein, bis auf die Oberflächenteile von Licht im Sucher (Fund 6). Eine genannte Abweichung hat ihre Frist überschritten (Fund 8).
+- **Abgelehnt:** Es ist keine Ablehnung vermerkt.
 
 ## Nicht geprüft
-- Verhalten am Telefon, also auch nicht, ob der Umzug des alten Kontos (Fund 9) dort schon gelaufen ist.
-- Testläufe: Die Angaben zu den Tests stammen aus dem Lesen, nicht aus einem eigenen Lauf.
-- Nur überflogen oder stichprobenweise gesucht, nicht ganz gelesen: Tests, Skripte (`scripts/qactl.py`, `scripts/qa-session.sh`), CI und einige kleine VFX-Seiten.
+- Testläufe: Die Angaben zu den Tests stammen aus dem Lesen, nicht aus einem eigenen Lauf. Ausgeführt habe ich nur die Strukturprüfung und Messungen der Datei- und Funktionslängen.
+- Verhalten am Telefon, auch nicht der Umzug auf ein neues Gerät (Fund 3). Dass die Datei mitwandern kann, folgt aus den Ausnahmelisten.
+- Nur überflogen oder stichprobenweise gelesen: die VFX-Seiten, die Kontoseite, Foto- und Sprachaufnahme, Tests, Skripte, CI und die Planungsunterlagen.
+- Klappe selbst gehört nicht zum Audit. Dort liest das Datenblatt noch die Fassungen 4 bis 7. Das ist laut Kommentar Absicht, weil es am Set schon benutzt wird, deshalb ist es hier kein Fund.

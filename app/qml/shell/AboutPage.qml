@@ -28,5 +28,21 @@ ShellPage {
                 wrapMode: Text.Wrap
             }
         }
+
+        SectionCard {
+            title: Texts.t("ui.about.licences")
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: Texts.t("ui.about.licences.text")
+                color: KanteStyle.mutedTextColor
+                wrapMode: Text.Wrap
+            }
+            KanteButton {
+                objectName: "licenceTexts"
+                text: Texts.t("ui.about.licences.texts")
+                onClicked: page.push("LicencePage", {})
+            }
+        }
     }
 }

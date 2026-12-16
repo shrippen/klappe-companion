@@ -23,9 +23,13 @@ Bausteine, Schichten und wohin Neues gehört: `ARCHITECTURE.md`, nur dort.
 - Android: `scripts/build-android.sh [debug|release]` → `dist/android/`. Braucht Qt 6.11.3
   unter `~/Qt` (Host und `android_arm64_v8a`), NDK 27.2 unter `~/android-sdk`, Kirigami und QtKeychain für
   Android unter `~/kf6-android` (gebaut von `../mitori-app/scripts/build-kf6-android.sh`)
+  (ohne Mitori: `scripts/build-deps-android.sh`, wie die Release-CI)
   und ein eigenes rustup unter `~/.local/share/klappe-companion-rust` (nicht `~/.cargo`,
   damit andere Repos beim System-Rust bleiben).
-- Gerät: `adb install -r dist/android/klappe-companion-debug.apk`, Log mit `adb logcat`.
+- Gerät: `scripts/build-android.sh debug messung` baut „Companion Messung“ mit eigenen Daten, dann
+  `adb install -r dist/android/klappe-companion-messung-debug.apk` (ein Release-Build ist ohne
+  Schlüssel unsigniert; `scripts/measure-android.sh` signiert und installiert ihn); Log mit `adb logcat`. Die App
+  selbst bekommt nur Releases (`RELEASE.md`): ein Debug-APK passt nicht über deren Schlüssel.
 
 ## Konventionen
 - Rust (stable), cargo fmt, clippy ohne Warnungen.
@@ -51,5 +55,8 @@ Bausteine, Schichten und wohin Neues gehört: `ARCHITECTURE.md`, nur dort.
 
 ## Repository
 - CI: `.github/workflows/ci.yml` auf dem GitHub-Spiegel meldet `github / test` an Gitea; der
-  Merge wartet auf diesen Status. Das APK baut nur lokal (`scripts/build-android.sh`).
+  Merge wartet auf diesen Status.
+- APK: zum Testen lokal (`scripts/build-android.sh`, ohne Schlüssel unsigniert), für ein Release
+  nur von GitHub (`.github/workflows/release.yml`, Schritte in `RELEASE.md`). Ab 0.1.0 sind
+  gespeicherte Formate, Ids und Namen fest.
 - PR-Agent: `.gitea/workflows/pr-agent.yml`, Einstellungen in `.gitea/pr-agent/` (Skill `pr-review`).

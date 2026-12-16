@@ -132,7 +132,7 @@ dependencies = [
 
 [[package]]
 name = "companion-demo"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "companion-services",
  "jiff 0.2.46",
@@ -145,7 +145,7 @@ dependencies = [
 
 [[package]]
 name = "companion-licht"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "jiff 0.2.46",
  "klappe-unterwegs",
@@ -157,7 +157,7 @@ dependencies = [
 
 [[package]]
 name = "companion-services"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "companion-licht",
  "companion-store",
@@ -180,7 +180,7 @@ dependencies = [
 
 [[package]]
 name = "companion-store"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "serde",
  "serde_norway",
@@ -190,7 +190,7 @@ dependencies = [
 
 [[package]]
 name = "companion_bridge"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "companion-services",
  "cxx",

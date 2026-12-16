@@ -128,6 +128,7 @@ qt_add_qml_module(companion
         qml/shell/exposure.js
         qml/shell/FolderPage.qml
         qml/shell/KlappeSync.qml
+        qml/shell/LicencePage.qml
         qml/shell/NextcloudLogin.qml
         qml/shell/ScopeLine.qml
         qml/shell/Secret.qml
@@ -229,12 +230,6 @@ qt_add_qml_module(companion
         qml/vfx/VfxPage.qml
         qml/vfx/YesNoCell.qml)
 
-# QtKeychain is linked statically on Android; its licence asks that the binary carries it.
-qt_add_resources(companion "licences"
-    PREFIX "/licences"
-    BASE third_party
-    FILES third_party/qtkeychain/COPYING)
-
 # Kante (scripts/sync-kante.sh) as the QML module "Kante" in the resources.
 file(GLOB_RECURSE KANTE_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS qml/Kante/*)
 qt_add_resources(companion "kante"
@@ -261,8 +256,8 @@ if(ANDROID)
     set_target_properties(companion PROPERTIES
         QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android"
         QT_ANDROID_PACKAGE_NAME "io.github.shrippen.KlappeCompanion"
-        QT_ANDROID_VERSION_NAME "0.0.1"
-        QT_ANDROID_VERSION_CODE "1"
+        QT_ANDROID_VERSION_NAME "0.1.0"
+        QT_ANDROID_VERSION_CODE "100"
         QT_ANDROID_MIN_SDK_VERSION "29"
         QT_ANDROID_TARGET_SDK_VERSION "35"
         QT_ANDROID_COMPILE_SDK_VERSION "36"
