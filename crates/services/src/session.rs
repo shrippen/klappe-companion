@@ -54,6 +54,8 @@ pub struct Session {
     /// The highest mark of all projects, sheets and the modules' documents: the next edit's mark
     /// goes above it.
     high: Mark,
+    /// Names of the modules' documents that could not be read at the start (`project_file`).
+    pub(crate) damaged: Vec<String>,
     clock: Box<dyn Clock>,
     /// The device's language, as the platform names it; shown while the person chose none.
     device_lang: Language,
@@ -97,6 +99,7 @@ impl Session {
             current: None,
             device,
             high,
+            damaged: Vec::new(),
             clock,
             device_lang,
             catalogue,
@@ -110,8 +113,8 @@ impl Session {
         if !session.prefs.none {
             session.current = session.ordered().first().map(|s| s.id);
         }
-        session.note_file_marks::<companion_licht::Material>();
-        session.note_file_marks::<klappe_sucher::Sheet>();
+        session.look_through::<companion_licht::Material>();
+        session.look_through::<klappe_sucher::Sheet>();
         // A failed safety copy is no reason to refuse the data.
         if let Err(e) = session.auto_backup(AutoCopy::Daily) {
             eprintln!("safety copy not written: {e}");
@@ -212,6 +215,7 @@ impl Session {
             self.heads.unreadable(),
             self.sheets.unreadable(),
             &self.old.unreadable,
+            &self.damaged,
         ];
 
         all.concat()

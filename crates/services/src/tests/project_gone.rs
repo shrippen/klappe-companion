@@ -267,7 +267,7 @@ fn a_removal_that_broke_off_goes_on_at_the_next_start() {
 
 #[test]
 fn nothing_goes_while_a_project_cannot_be_read() {
-    for what in ["vfx-", "kopf-", "project-"] {
+    for what in ["vfx-", "kopf-", "project-", "sucher-", "material-"] {
         let dir = TempDir::new().unwrap();
         let (mut session, project, medium) = filled(&dir);
         let other = session.add_project("Q").unwrap().id();

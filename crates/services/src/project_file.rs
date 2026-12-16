@@ -45,12 +45,16 @@ impl Session {
         T::from_doc(doc)
     }
 
-    /// The marks of later edits lie above those of every project's document, also after a restart.
-    pub(crate) fn note_file_marks<T: ProjectFile>(&mut self) {
+    /// Once at the start, over the documents of all projects: the marks of later edits lie above
+    /// theirs, and one that cannot be read is named on the start page.
+    pub(crate) fn look_through<T: ProjectFile>(&mut self) {
         for id in self.ids_to_tidy::<T>() {
             match self.project_file::<T>(id) {
                 Ok(file) => self.note_mark(file.high()),
-                Err(e) => eprintln!("{} not read: {e}", doc::<T>(id)),
+                Err(e) => {
+                    eprintln!("{} not read: {e}", doc::<T>(id));
+                    self.damaged.push(doc::<T>(id));
+                }
             }
         }
     }
@@ -131,8 +135,10 @@ impl Session {
     }
 
     /// Copies a document that cannot be read into `auto/`, so `file` can take its place.
-    fn set_aside<T: ProjectFile>(&self, id: Uuid, file: T) -> Result<T, ServiceError> {
-        keep_aside(self.store(), self.now(), &doc::<T>(id))?;
+    fn set_aside<T: ProjectFile>(&mut self, id: Uuid, file: T) -> Result<T, ServiceError> {
+        let name = doc::<T>(id);
+        keep_aside(self.store(), self.now(), &name)?;
+        self.damaged.retain(|n| *n != name);
 
         Ok(file)
     }
