@@ -23,9 +23,9 @@ fn a_kept_measurement_holds_the_setup_of_its_moment() {
     let wall = lit();
     book.set_card(wall.level + 0.7, at(10));
     book.set_distance(Some(240)).unwrap();
-    book.toggle("folds").unwrap();
+    book.toggle(None, "folds").unwrap();
     let id = Uuid::from_u128(1);
-    book.keep(id, "Setup 1", at(20), &wall, Some("a.jpg".into()));
+    book.keep(None, id, "Setup 1", at(20), &wall, Some("a.jpg".into()));
 
     book.next_setup();
     let kept = book.measurement(id).unwrap();
@@ -39,7 +39,7 @@ fn a_kept_measurement_holds_the_setup_of_its_moment() {
 #[test]
 fn without_a_card_the_key_is_unknown() {
     let mut book = Book::default();
-    book.keep(Uuid::from_u128(1), "Setup 1", at(20), &lit(), None);
+    book.keep(None, Uuid::from_u128(1), "Setup 1", at(20), &lit(), None);
 
     assert_eq!(book.measurements[0].key, None);
 }
@@ -47,12 +47,12 @@ fn without_a_card_the_key_is_unknown() {
 #[test]
 fn a_check_is_ticked_and_unticked() {
     let mut book = Book::default();
-    book.toggle("floor").unwrap();
-    book.toggle("folds").unwrap();
-    book.toggle("floor").unwrap();
+    book.toggle(None, "floor").unwrap();
+    book.toggle(None, "folds").unwrap();
+    book.toggle(None, "floor").unwrap();
 
     assert_eq!(book.setup.checks, ["folds"]);
-    assert_eq!(book.toggle("x"), Err(LightError::NoCheck("x".into())));
+    assert_eq!(book.toggle(None, "x"), Err(LightError::NoCheck("x".into())));
 }
 
 #[test]
@@ -70,7 +70,7 @@ fn a_distance_must_make_sense() {
 fn a_measurement_is_renamed_and_removed() {
     let mut book = Book::default();
     let id = Uuid::from_u128(1);
-    book.keep(id, "Setup 1", at(20), &lit(), None);
+    book.keep(None, id, "Setup 1", at(20), &lit(), None);
 
     book.rename(id, "  Küche ").unwrap();
     assert_eq!(book.measurement(id).unwrap().name, "Küche");
@@ -118,7 +118,7 @@ fn a_kept_wall_keeps_the_numbers_it_showed() {
     wall.even = 0.8958;
     book.set_card(wall.level + 1.054, at(10));
     let id = Uuid::from_u128(1);
-    book.keep(id, "Setup 1", at(20), &wall, None);
+    book.keep(None, id, "Setup 1", at(20), &wall, None);
 
     let kept = book.measurement(id).unwrap();
     assert_eq!(kept.even, 0.8958);
@@ -131,15 +131,15 @@ fn a_kept_wall_keeps_the_numbers_it_showed() {
 fn the_checks_are_asked_once_and_belong_to_the_wall_kept() {
     let mut book = Book::default();
     let (first, second) = (Uuid::from_u128(1), Uuid::from_u128(2));
-    book.keep(first, "Setup 1", at(20), &lit(), None);
-    book.keep(second, "Setup 2", at(30), &lit(), None);
-    assert!(book.setup.asks(), "kept, not asked yet");
+    book.keep(None, first, "Setup 1", at(20), &lit(), None);
+    book.keep(None, second, "Setup 2", at(30), &lit(), None);
+    assert!(book.asks(None), "kept, not asked yet");
     book.ask();
-    assert!(!book.setup.asks());
+    assert!(!book.asks(None));
 
-    book.toggle_kept("folds").unwrap();
-    book.toggle_kept("shadows").unwrap();
-    book.toggle("shadows").unwrap();
+    book.toggle_kept(None, "folds").unwrap();
+    book.toggle_kept(None, "shadows").unwrap();
+    book.toggle(None, "shadows").unwrap();
     assert_eq!(book.setup.checks, ["folds"]);
     assert!(book.measurement(first).unwrap().checks.is_empty());
     assert_eq!(
@@ -148,9 +148,78 @@ fn the_checks_are_asked_once_and_belong_to_the_wall_kept() {
     );
 
     book.next_setup();
-    assert!(book.setup.asks());
+    assert!(book.asks(None));
     for check in CHECKS {
-        book.toggle(check).unwrap();
+        book.toggle(None, check).unwrap();
     }
-    assert!(!book.setup.asks(), "all done already");
+    assert!(!book.asks(None), "all done already");
+}
+
+// Owner, 15.12.2026: each project may change the list.
+#[test]
+fn a_project_changes_its_checks() {
+    let mut book = Book::default();
+    let project = Some(Uuid::from_u128(7));
+    book.keep(project, Uuid::from_u128(1), "Setup 1", at(10), &lit(), None);
+    book.toggle(project, "folds").unwrap();
+    book.add_check(project, " Marker geklebt ").unwrap();
+    book.rename_check(project, "floor", "Boden hell").unwrap();
+    book.remove_check(project, "folds").unwrap();
+
+    let names: Vec<_> = book
+        .checks(project)
+        .iter()
+        .map(|c| c.name.clone())
+        .collect();
+    assert_eq!(
+        (names[0].as_str(), names[6].as_str()),
+        ("Boden hell", "Marker geklebt")
+    );
+    assert_eq!(
+        book.checks_done(project),
+        0,
+        "the one ticked is off the list"
+    );
+    assert_eq!(
+        book.checks(None),
+        standard_checks(),
+        "the others keep theirs"
+    );
+    assert_eq!(book.add_check(project, " "), Err(LightError::NoName));
+    assert_eq!(
+        book.remove_check(project, "x"),
+        Err(LightError::NoCheck("x".into()))
+    );
+
+    // A wall kept names them as they were.
+    book.keep(project, Uuid::from_u128(2), "Setup 2", at(20), &lit(), None);
+    book.reset_checks(project);
+    assert!(book.measurements[0].check_list.is_empty());
+    assert_eq!(book.measurements[1].check_list.len(), 7);
+    assert_eq!(book.checks(project), standard_checks());
+}
+
+// Review of #203: the setup is the same for every project, the list is not.
+#[test]
+fn a_check_taken_off_stays_ticked_elsewhere() {
+    let mut book = Book::default();
+    let (a, b) = (Some(Uuid::from_u128(1)), Some(Uuid::from_u128(2)));
+    let first = book.checks(a)[0].id.clone();
+    book.toggle(a, &first).unwrap();
+
+    book.remove_check(b, &first).unwrap();
+
+    assert_eq!(book.checks_done(a), 1);
+    assert_eq!(book.checks_done(b), 0);
+}
+
+#[test]
+fn a_joined_project_brings_its_checks() {
+    let mut book = Book::default();
+    let (old, new) = (Uuid::from_u128(1), Uuid::from_u128(2));
+    book.add_check(Some(new), "Marker").unwrap();
+
+    assert!(book.join_looks(|_| old));
+    assert_eq!(book.checks(Some(old)).len(), 8);
+    assert!(!book.has_own_checks(Some(new)));
 }

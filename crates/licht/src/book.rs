@@ -1,6 +1,6 @@
 //! What the module keeps: the setup being lit and the measurements of earlier ones.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -9,6 +9,9 @@ use uuid::Uuid;
 use crate::frame::Screen;
 use crate::look::Look;
 use crate::wall::Wall;
+
+mod checks;
+pub use checks::{standard_checks, Check, CHECKS};
 
 /// The version of the document.
 pub const SCHEMA: u32 = 1;
@@ -20,11 +23,6 @@ const MAX_DISTANCE_CM: u32 = 10_000;
 pub fn too_near(cm: u32) -> bool {
     cm < MIN_DISTANCE_CM
 }
-
-/// What to look at before the shoot, by key; the catalogue names them.
-pub const CHECKS: [&str; 7] = [
-    "folds", "floor", "shadows", "kelvin", "separate", "shutter", "format",
-];
 
 /// What an edit can be refused for.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -57,14 +55,6 @@ pub struct Setup {
     pub asked: bool,
 }
 
-impl Setup {
-    /// Whether the person is to be asked for the checks once a wall is kept: one time, and not
-    /// when all are done.
-    pub fn asks(&self) -> bool {
-        !self.asked && self.checks.len() < CHECKS.len()
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Card {
     pub level: f64,
@@ -94,6 +84,9 @@ pub struct Measurement {
     pub key: Option<f64>,
     pub distance_cm: Option<u32>,
     pub checks: Vec<String>,
+    /// The list as it was then; empty: the standard one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub check_list: Vec<Check>,
     pub columns: usize,
     /// Per cell the stops from the middle, to a hundredth as the measuring page shows them; null:
     /// not wall.
@@ -141,6 +134,9 @@ pub struct Book {
     /// aside for them.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     looks: BTreeMap<Uuid, KeptLook>,
+    /// The checks of the projects that changed them, the nil id for "Kein Projekt".
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    check_lists: BTreeMap<Uuid, Vec<Check>>,
 }
 
 impl Default for Book {
@@ -151,6 +147,7 @@ impl Default for Book {
             measurements: Vec::new(),
             pictures: Vec::new(),
             looks: BTreeMap::new(),
+            check_lists: BTreeMap::new(),
         }
     }
 }
@@ -215,47 +212,26 @@ impl Book {
         self.setup.asked = true;
     }
 
-    /// Ticks a check as `toggle` does, also for the wall just kept: asked after it, the answer is
-    /// about it.
-    pub fn toggle_kept(&mut self, check: &str) -> Result<(), LightError> {
-        self.toggle(check)?;
-        if let Some(last) = self.measurements.last_mut() {
-            last.checks.clone_from(&self.setup.checks);
-        }
-
-        Ok(())
-    }
-
-    /// Ticks a check, or takes the tick away; the walls kept stay as they were.
-    pub fn toggle(&mut self, check: &str) -> Result<(), LightError> {
-        if !CHECKS.contains(&check) {
-            return Err(LightError::NoCheck(check.to_string()));
-        }
-        let done = &mut self.setup.checks;
-        match done.iter().position(|c| c == check) {
-            Some(at) => {
-                done.remove(at);
-            }
-            None => done.push(check.to_string()),
-        }
-
-        Ok(())
-    }
-
     /// Starts the next setup: card, distance and checks are empty again.
     pub fn next_setup(&mut self) {
         self.setup = Setup::default();
     }
 
-    /// Keeps the wall with the setup as it is now.
+    /// Keeps the wall with the setup as it is now, and the checks of `project`.
     pub fn keep(
         &mut self,
+        project: Option<Uuid>,
         id: Uuid,
         name: &str,
         at: Timestamp,
         wall: &Wall,
         picture: Option<String>,
     ) {
+        let check_list = if self.has_own_checks(project) {
+            self.checks(project)
+        } else {
+            Vec::new()
+        };
         self.measurements.push(Measurement {
             id,
             name: name.to_string(),
@@ -267,6 +243,7 @@ impl Book {
             key: self.setup.card.map(|c| c.key(wall)),
             distance_cm: self.setup.distance_cm,
             checks: self.setup.checks.clone(),
+            check_list,
             columns: wall.columns,
             stops: wall.stops.iter().map(|s| s.map(hundredth)).collect(),
             unsure: wall.unsure,
@@ -329,15 +306,19 @@ impl Book {
     /// A project joined into `root` leaves it its settings, unless `root` has its own. False when
     /// there is nothing to do.
     pub fn join_looks(&mut self, root: impl Fn(Uuid) -> Uuid) -> bool {
-        let joined: Vec<Uuid> = self
+        let joined: BTreeSet<Uuid> = self
             .looks
             .keys()
+            .chain(self.check_lists.keys())
             .copied()
             .filter(|id| root(*id) != *id)
             .collect();
         for id in &joined {
             if let Some(look) = self.looks.remove(id) {
                 self.looks.entry(root(*id)).or_insert(look);
+            }
+            if let Some(list) = self.check_lists.remove(id) {
+                self.check_lists.entry(root(*id)).or_insert(list);
             }
         }
 

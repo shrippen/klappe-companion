@@ -92,6 +92,24 @@ pub(crate) mod qobject {
         #[cxx_name = "toggleKeptCheck"]
         fn toggle_kept_check(self: Pin<&mut Light>, check: &QString) -> bool;
 
+        /// The project's list of checks as JSON, `{checks: [{id, name, done}], own}`; `own` once it
+        /// was changed.
+        #[qinvokable]
+        fn checks(self: Pin<&mut Light>) -> QString;
+        #[qinvokable]
+        #[cxx_name = "addCheck"]
+        fn add_check(self: Pin<&mut Light>, name: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "renameCheck"]
+        fn rename_check(self: Pin<&mut Light>, id: &QString, name: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "removeCheck"]
+        fn remove_check(self: Pin<&mut Light>, id: &QString) -> bool;
+        /// The standard checks again.
+        #[qinvokable]
+        #[cxx_name = "resetChecks"]
+        fn reset_checks(self: Pin<&mut Light>) -> bool;
+
         /// The checks are being asked: not again in this setup.
         #[qinvokable]
         #[cxx_name = "checksAsked"]

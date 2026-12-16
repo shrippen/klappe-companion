@@ -1,7 +1,7 @@
 //! What the light pages show, worded.
 
 use companion_licht::{
-    self as licht, KeyState, Measurement, Picture, Response, Spot, Wall, CHECKS, TOLERANCE,
+    self as licht, Check, KeyState, Measurement, Picture, Response, Spot, Wall, TOLERANCE,
 };
 use serde::Serialize;
 use uuid::Uuid;
@@ -89,7 +89,7 @@ pub struct ResponseView {
 
 #[derive(Debug, Serialize)]
 pub struct CheckView {
-    pub id: &'static str,
+    pub id: String,
     pub name: String,
     pub done: bool,
 }
@@ -184,9 +184,18 @@ pub(crate) fn named_keys() -> Vec<String> {
         .chain(SPOT_KEYS)
         .chain(KEY_KEYS)
         .map(str::to_string)
-        .chain(CHECKS.map(|c| format!("{CHECK_PREFIX}{c}")))
+        .chain(licht::CHECKS.map(|c| format!("{CHECK_PREFIX}{c}")))
         .chain(super::templates::named_keys())
         .collect()
+}
+
+/// The checks as they were when the wall was kept.
+fn kept_list(wall: &Measurement) -> Vec<Check> {
+    if wall.check_list.is_empty() {
+        return licht::standard_checks();
+    }
+
+    wall.check_list.clone()
 }
 
 fn tier(good: bool) -> Tier {
@@ -313,13 +322,18 @@ impl Session {
         }
     }
 
-    fn check_views(&self, done: &[String]) -> Vec<CheckView> {
-        CHECKS
-            .into_iter()
-            .map(|id| CheckView {
-                id,
-                name: self.text(&format!("{CHECK_PREFIX}{id}")).to_string(),
-                done: done.iter().any(|d| d == id),
+    /// The checks of `list` with their names, `done` ticked.
+    pub(super) fn check_views(&self, list: Vec<Check>, done: &[String]) -> Vec<CheckView> {
+        list.into_iter()
+            .map(|check| CheckView {
+                name: if check.name.is_empty() {
+                    self.text(&format!("{CHECK_PREFIX}{}", check.id))
+                        .to_string()
+                } else {
+                    check.name
+                },
+                done: done.contains(&check.id),
+                id: check.id,
             })
             .collect()
     }
@@ -370,6 +384,8 @@ impl Session {
         items.reverse();
         items.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
 
+        let project = self.current();
+
         LightHome {
             distance: setup
                 .distance_cm
@@ -389,9 +405,9 @@ impl Session {
                     )
                 })
                 .unwrap_or_default(),
-            checks: self.check_views(&setup.checks),
-            done: setup.checks.len(),
-            asks: setup.asks(),
+            checks: self.check_views(self.light.book.checks(project), &setup.checks),
+            done: self.light.book.checks_done(project),
+            asks: self.light.book.asks(project),
             items: items.into_iter().map(|(_, item)| item).collect(),
         }
     }
@@ -430,7 +446,7 @@ impl Session {
                 .map(|cm| self.wall_distance(cm))
                 .unwrap_or_default(),
             distance_tier: tier(!m.distance_cm.is_some_and(licht::too_near)),
-            checks: self.check_views(&m.checks),
+            checks: self.check_views(kept_list(m), &m.checks),
             picture: picture.map(|p| p.to_string_lossy().into_owned()),
             pair: m.pair,
         })
