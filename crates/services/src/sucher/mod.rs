@@ -19,6 +19,7 @@ use uuid::Uuid;
 
 use crate::error::ServiceError;
 use crate::session::Session;
+use foot::FootField;
 
 pub use lenses::{parse_focal, FinderLenses, LensKind};
 pub use look::FinderLook;
@@ -134,7 +135,11 @@ impl Session {
     /// Keeps the picture `file` of the outbox as a still taken now, in the project's format. The
     /// store copies the file before the still is saved, so no still names a file never kept;
     /// the outbox file goes after the save and stays when it fails.
-    pub fn sucher_keep(&mut self, file: &str, shot: Shot) -> Result<Uuid, ServiceError> {
+    pub fn sucher_keep(&mut self, file: &str, mut shot: Shot) -> Result<Uuid, ServiceError> {
+        // The position goes to the project's other devices: only where the person chose to show it.
+        if !self.finder_prefs().foot.0.contains(&FootField::Position) {
+            shot.position = None;
+        }
         let store = self.store().clone();
         let mut name = String::new();
         let saved = self.edit_sucher(|sheet, now| {
