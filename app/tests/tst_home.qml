@@ -575,7 +575,7 @@ TestCase {
         compare(pane.sheetOpen, false)
     }
 
-    // Typing in a field ends the stay at the end: the field must not leave when the note comes in.
+    // Typing in a field ends the stay at the media: the field must not leave when the note comes in.
     function test_a_field_typed_in_stays_in_sight() {
         dayWith(takes)
         longTake()
