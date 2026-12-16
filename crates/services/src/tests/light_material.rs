@@ -1,5 +1,6 @@
 //! The monitor's material of a project (E-29): LUTs, frames, false colour templates.
 
+use super::light::even_wall;
 use super::*;
 
 const CUBE: &str =
@@ -260,4 +261,20 @@ fn a_projects_checks_are_its_own_and_copied() {
 
     session.reset_light_checks().unwrap();
     assert!(!session.light_checks().own);
+}
+
+// Audit 15.12.2026: an empty list was stored as "the standard one", so a wall kept without any
+// check showed the standard ones.
+#[test]
+fn a_wall_kept_without_checks_shows_none() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    for check in session.light_checks().checks {
+        session.remove_light_check(&check.id).unwrap();
+    }
+    session.light_frame(&even_wall()).unwrap();
+
+    let id = session.light_keep("").unwrap();
+
+    assert!(session.light_measurement(id).unwrap().checks.is_empty());
 }
