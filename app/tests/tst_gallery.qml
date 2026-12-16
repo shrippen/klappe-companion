@@ -114,6 +114,36 @@ TestCase {
         tryVerify(() => win.pageStack.currentItem.objectName !== "stillPage", 2000)
     }
 
+    // Review of #212: the reread of its own removal closed the page, and the answer to it the one
+    // below.
+    function test_removing_a_still_goes_back_to_its_location() {
+        open("sucher/ListPage", {})
+        const place = open("sucher/PlacePage", { place: "a-hof", placeName: "Burghof" })
+        open("sucher/StillPage", { stillId: "s2" })
+
+        find("stillRemoveAsk").accepted()
+
+        wait(500)
+        compare(win.pageStack.currentItem, place)
+    }
+
+    function test_a_still_deleted_elsewhere_closes_its_own_page_only() {
+        const place = open("sucher/PlacePage", { place: "a-hof", placeName: "Burghof" })
+        const page = open("sucher/StillPage", { stillId: "s2" })
+        const ask = find("stillRemoveAsk")
+        const above = open("sucher/ListPage", {})
+        ask.open()
+        Sucher.stillsValue = ({ "a-hof": [still("s1", "Bild s1")] })
+
+        Shell.bump()
+        wait(500)
+        compare(win.pageStack.currentItem, above)
+
+        win.pageStack.pop()
+        tryVerify(() => win.pageStack.currentItem === place, 2000)
+        verify(!ask.shown, "nothing left to ask about")
+    }
+
     function test_pictures_still_to_come_are_named_beside_the_zip() {
         const page = open("sucher/PlacePage", { place: "a-hof", placeName: "Burghof" })
         const line = findChild(page, "placeToCome")
