@@ -47,9 +47,10 @@ public:
     // A picture's light, the stops it was asked with; whether it was taken.
     bool saw(double light, double stops, bool settled)
     {
-        if (m_light && !settled) {
+        if (m_settled && !settled) {
             return false;
         }
+        m_settled = settled;
         m_light = light / std::exp2(stops);
         return true;
     }
@@ -58,4 +59,5 @@ public:
 
 private:
     std::optional<double> m_light;
+    bool m_settled = false;
 };
