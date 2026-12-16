@@ -29,10 +29,10 @@ pub use frame::{Frame, Screen};
 pub use frames::{frames, is_offered, Offered};
 pub use look::{Look, Mono, View, WaveMode};
 pub use material::{
-    device_file, device_yaml, merge, read_device, FalseColor, FrameSpec, Holds, Item, LutSpec,
-    Material, MaterialError, ScopeTarget, Spec, DEVICE_FOLDER,
+    device_yaml, merge, read_device, FalseColor, FrameSpec, Holds, Item, LutSpec, Material,
+    MaterialError, ScopeTarget, Spec, DEVICE_FOLDER,
 };
-pub use own_template::{TypedBand, MOST_BANDS};
+pub use own_template::TypedBand;
 pub use templates::{bands, Band, Exposure, Template};
 pub use wall::{
     card, is_clipped, is_even, key_state, response, wall, CardFault, Column, KeyState, Response,

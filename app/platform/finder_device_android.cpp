@@ -4,7 +4,6 @@
 
 #include <QSize>
 #include <algorithm>
-#include <atomic>
 #include <camera/NdkCameraCaptureSession.h>
 #include <camera/NdkCameraDevice.h>
 #include <camera/NdkCameraManager.h>
@@ -12,6 +11,7 @@
 #include <cmath>
 #include <media/NdkImageReader.h>
 #include <mutex>
+#include <optional>
 
 namespace {
 
@@ -146,8 +146,8 @@ public:
         if (!m_request || m_exposureStep <= 0) {
             return;
         }
-        if (meter == Meter::Held && m_byHand && (m_held > 0 || hold())) {
-            fix(m_held * std::exp2(stops));
+        if (meter == Meter::Held && m_byHand && (m_held.light || hold())) {
+            fix(*m_held.light * std::exp2(stops));
         } else {
             moveAutomatic(stops, meter);
         }
@@ -184,8 +184,7 @@ private:
     // to stand still: the stops may then not move it back (Pixel 4, 15.12.2026).
     void moveAutomatic(double stops, Meter meter)
     {
-        m_held = 0;
-        m_stops = stops;
+        m_held = {};
         const int32_t steps = std::clamp(int32_t(std::lround(stops / m_exposureStep)), -m_exposureSteps, m_exposureSteps);
         const uint8_t on = ACAMERA_CONTROL_AE_MODE_ON;
         const uint8_t lock = meter == Meter::Held ? ACAMERA_CONTROL_AE_LOCK_ON : ACAMERA_CONTROL_AE_LOCK_OFF;
@@ -197,15 +196,16 @@ private:
     // Takes over what the camera chose last, without the stops it was moved; false before a picture.
     bool hold()
     {
-        m_held = m_light / std::exp2(m_stops);
-        return m_held > 0;
+        const std::lock_guard lock(m_seeing);
+        m_held = {m_automatic.light(), m_boost};
+        return m_held.light.has_value();
     }
 
     void fix(double light)
     {
         const SensorLight::Split split = m_sensor.split(light);
         const uint8_t off = ACAMERA_CONTROL_AE_MODE_OFF;
-        const int32_t boost = m_boost;
+        const int32_t boost = m_held.boost;
         ACaptureRequest_setEntry_u8(m_request, ACAMERA_CONTROL_AE_MODE, 1, &off);
         ACaptureRequest_setEntry_i64(m_request, ACAMERA_SENSOR_EXPOSURE_TIME, 1, &split.ns);
         ACaptureRequest_setEntry_i32(m_request, ACAMERA_SENSOR_SENSITIVITY, 1, &split.iso);
@@ -222,11 +222,22 @@ private:
         ACameraMetadata_const_entry ns{};
         ACameraMetadata_const_entry iso{};
         ACameraMetadata_const_entry boost{};
+        ACameraMetadata_const_entry state{};
+        ACameraMetadata_const_entry steps{};
         if (!entry(result, ACAMERA_CONTROL_AE_MODE, &mode) || mode.data.u8[0] == ACAMERA_CONTROL_AE_MODE_OFF
             || !entry(result, ACAMERA_SENSOR_EXPOSURE_TIME, &ns) || !entry(result, ACAMERA_SENSOR_SENSITIVITY, &iso)) {
             return;
         }
-        m_light = ns.data.i64[0] / 1e6 * iso.data.i32[0];
+        const bool searching = entry(result, ACAMERA_CONTROL_AE_STATE, &state)
+            && (state.data.u8[0] == ACAMERA_CONTROL_AE_STATE_INACTIVE
+                || state.data.u8[0] == ACAMERA_CONTROL_AE_STATE_SEARCHING);
+        const double stops = entry(result, ACAMERA_CONTROL_AE_EXPOSURE_COMPENSATION, &steps)
+            ? steps.data.i32[0] * m_exposureStep
+            : 0;
+        const std::lock_guard lock(m_seeing);
+        if (!m_automatic.saw(ns.data.i64[0] / 1e6 * iso.data.i32[0], stops, !searching)) {
+            return;
+        }
         m_boost = entry(result, ACAMERA_CONTROL_POST_RAW_SENSITIVITY_BOOST, &boost) ? boost.data.i32[0] : 0;
     }
 
@@ -257,9 +268,12 @@ private:
             : QSize();
         m_turn = entry(facts, ACAMERA_SENSOR_ORIENTATION, &e) ? e.data.i32[0] : 0;
         m_byHand = AndroidCamera::sensorLight(facts, &m_sensor);
-        m_light = 0;
-        m_held = 0;
-        m_stops = 0;
+        m_held = {};
+        {
+            const std::lock_guard lock(m_seeing);
+            m_automatic = {};
+            m_boost = 0;
+        }
         ACameraMetadata_const_entry step{};
         ACameraMetadata_const_entry range{};
         const bool moves = entry(facts, ACAMERA_CONTROL_AE_COMPENSATION_STEP, &step)
@@ -394,15 +408,18 @@ private:
     // The exposure moves in steps of so many stops, as many up as down.
     double m_exposureStep = 0;
     int32_t m_exposureSteps = 0;
-    // An exposure of ours: what the sensor can, what is held (ms times ISO, 0 for nothing) and the
-    // stops the camera's own was moved.
+    // An exposure of ours: what the sensor can, and what is held: light in ms times ISO (none when
+    // the camera chooses) and the brightening after the sensor.
     SensorLight m_sensor;
     bool m_byHand = false;
-    double m_held = 0;
-    double m_stops = 0;
+    struct Held {
+        std::optional<double> light;
+        int32_t boost = 0;
+    } m_held;
     // The last automatic exposure and its brightening; written by the system's thread.
-    std::atomic<double> m_light = 0;
-    std::atomic<int32_t> m_boost = 0;
+    std::mutex m_seeing;
+    AutomaticLight m_automatic;
+    int32_t m_boost = 0;
     int m_turn = 0;
 };
 
