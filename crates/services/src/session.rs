@@ -100,6 +100,7 @@ impl Session {
         if !session.prefs.none {
             session.current = session.ordered().first().map(|s| s.id);
         }
+        session.note_mark(session.materials_high());
         // A failed safety copy is no reason to refuse the data.
         if let Err(e) = session.auto_backup(AutoCopy::Daily) {
             eprintln!("safety copy not written: {e}");

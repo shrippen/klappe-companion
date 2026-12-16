@@ -42,11 +42,13 @@ ColumnLayout {
     // All in one row on a phone on its side.
     GridLayout {
         Layout.fillWidth: true
-        columns: menu.wide ? 5 : 2
+        columns: menu.wide ? usual.count : 2
         columnSpacing: KanteStyle.unit(8)
         rowSpacing: KanteStyle.unit(8)
 
         Repeater {
+            id: usual
+
             model: menu.frames.filter(f => f.id === "")
 
             KanteButton {

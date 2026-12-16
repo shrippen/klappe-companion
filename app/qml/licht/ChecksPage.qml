@@ -18,6 +18,12 @@ ShellPage {
     title: Texts.t("ui.light.checks")
 
     onReload: page.read()
+    // A name typed and not yet added is kept when the page goes.
+    onVisibleChanged: {
+        if (!page.visible) {
+            page.add()
+        }
+    }
 
     function read() {
         page.view = Data.parse(Light.checks()) ?? page.view
