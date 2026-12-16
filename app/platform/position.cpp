@@ -2,10 +2,10 @@
 
 #include "permission.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 
 #ifdef Q_OS_ANDROID
-#include <QCoreApplication>
 #include <QJniEnvironment>
 #include <QJniObject>
 #endif
@@ -159,7 +159,9 @@ void Position::ask()
 {
     QLocationPermission where;
     where.setAccuracy(QLocationPermission::Precise);
-    ::ask(this, where, [this](bool granted) {
+    ::ask(this, where, [this](bool precise) {
+        // Only the approximate one given counts as refused here, but the position comes all the same.
+        const bool granted = precise || qApp->checkPermission(QLocationPermission{}) == Qt::PermissionStatus::Granted;
 #ifdef Q_OS_ANDROID
         // Followed before the permission came: nothing was requested then.
         if (granted && m_following) {
