@@ -25,10 +25,12 @@ inline QStringList permissionNames(const QLocationPermission &)
             QStringLiteral("android.permission.ACCESS_COARSE_LOCATION")};
 }
 
-// Puts Android's question on the screen; `closed` once the person is back from it. Past Qt: while
-// an accessibility service (KDE Connect on the owner's phone) reads the screen, Qt shows no
-// question and answers "denied", beside a running camera for as long as it runs.
-void askAndroid(QObject *context, const QStringList &names, std::function<void()> closed);
+// Puts Android's question on the screen; `done` tells, once the person is back from it, what
+// `granted` says then. Past Qt: while an accessibility service (KDE Connect on the owner's phone)
+// reads the screen, Qt shows no question and answers "denied", beside a running camera for as long
+// as it runs.
+void askAndroid(QObject *context, const QStringList &names, std::function<bool()> granted,
+                std::function<void(bool)> done);
 
 // Asks for a permission and tells `done` whether it was granted.
 template<typename Permission>
@@ -44,7 +46,7 @@ void ask(QObject *context, const Permission &permission, std::function<void(bool
     }
 
 #ifdef Q_OS_ANDROID
-    askAndroid(context, permissionNames(permission), [done, granted] { done(granted()); });
+    askAndroid(context, permissionNames(permission), granted, done);
 #else
     qApp->requestPermission(permission, context,
                             [done](const QPermission &answer) { done(answer.status() == Qt::PermissionStatus::Granted); });
