@@ -33,3 +33,63 @@ fn android_package_leaves_out_the_ffmpeg_backend() {
     assert!(gradle.contains("'avcodec'"));
     assert!(main.contains(r#"qputenv("QT_MEDIA_BACKEND", "android")"#));
 }
+
+/// What the app says of its Rust crates is what it is built with: else a release stops at its
+/// last step (review #200).
+#[test]
+fn the_licences_of_the_crates_are_current() {
+    let script = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../scripts/crate-licences.py"
+    );
+    let run = std::process::Command::new("python3")
+        .args([script, "--check"])
+        .output()
+        .unwrap();
+
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+}
+
+/// The parts a reviewer found missing before the first release (#200), and the texts they ask.
+#[test]
+fn the_app_carries_the_licences_of_what_is_built_in() {
+    let qt = include_str!("../../../../app/third_party/qt.txt");
+    let rust = include_str!("../../../../app/third_party/rust-std.txt");
+
+    for part in [
+        "Freetype",
+        "Harfbuzz",
+        "Libpng",
+        "Pcre2",
+        "Libjpeg",
+        "doubleconversion",
+        "md4c",
+        "yoga",
+        "The FreeType Project LICENSE",
+        "Independent JPEG Group",
+    ] {
+        assert!(qt.contains(part), "{part}");
+    }
+    for part in ["The Rust Project Developers", "gimli", "Unicode"] {
+        assert!(rust.contains(part), "{part}");
+    }
+}
+
+/// The list names the version of Qt a release is built with; Rust's is checked by the build
+/// (`scripts/check-rust.sh`).
+#[test]
+fn the_licences_are_those_of_the_qt_built_with() {
+    let build = include_str!("../../../../scripts/build-deps-android.sh");
+    let version = build
+        .lines()
+        .find_map(|l| l.strip_prefix("QT_VERSION=\""))
+        .and_then(|l| l.strip_suffix('"'))
+        .unwrap();
+    let qt = include_str!("../../../../app/third_party/qt.txt");
+
+    assert!(qt.contains(&format!("Qt {version} ")));
+}

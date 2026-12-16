@@ -5,5 +5,6 @@ set -eu
 cd "$(dirname "$0")/.."
 scripts/qml-files.test.sh
 scripts/glyphs.test.sh
+scripts/release.test.sh
 export QT_QPA_PLATFORM=offscreen
 exec /usr/lib/qt6/bin/qmltestrunner -import app/qml -import app/tests -input app/tests "$@"
