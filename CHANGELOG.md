@@ -26,7 +26,7 @@ The first release: the phone app beside Klappe for work on location and on set. 
 - Not over the prerelease `letzter-stand`: it has another key. Sync your projects, then remove it, which deletes its data, and install 0.1.0. A backup made with the prerelease of 16 December 2026 cannot be read: a project without a Klappe folder needs one before, or it is lost.
 - The app has no account of its own, no advertising and no tracking. Passwords are kept in Android's keystore.
 - A backup holds entries, not the files of photos, voice notes and stills. Those reach the server only in a project with a Klappe folder.
-- The measurements and pictures of Light and the settings of Light and viewfinder reach neither the other phones nor the backup of the app.
+- The measurements and pictures of Light and the settings of Light and viewfinder (but for LUTs, your own frames and templates) reach neither the other phones nor the backup of the app.
 - Tried on a Pixel 4. On other phones the cameras may offer fewer lenses, and Light says so when it cannot trust a camera.
 
 [All changes up to 0.1.0](https://github.com/shrippen/klappe-companion/commits/v0.1.0)
@@ -52,5 +52,5 @@ Die erste Fassung: die Handy-App neben Klappe für Drehort und Set. Sie führt d
 - Nicht über die Vorabfassung `letzter-stand`: Sie hat einen anderen Schlüssel. Projekte abgleichen, sie dann löschen, samt ihren Daten, und 0.1.0 installieren. Eine Sicherung aus der Vorabfassung vom 16. Dezember 2026 lässt sich nicht einlesen: Ein Projekt ohne Klappe-Ordner braucht vorher einen, sonst ist es verloren.
 - Die App hat kein eigenes Konto, keine Werbung und kein Tracking. Passwörter liegen im Schlüsselspeicher von Android.
 - Eine Sicherung enthält die Einträge, nicht die Dateien von Fotos, Sprachnotizen und Standbildern. Diese kommen nur in einem Projekt mit Klappe-Ordner auf den Server.
-- Messungen und Bilder von Licht und die Einstellungen von Licht und Sucher kommen weder zu den anderen Handys noch in die Sicherung der App.
+- Messungen und Bilder von Licht und die Einstellungen von Licht und Sucher (außer LUTs, eigenen Rahmen und Vorlagen) kommen weder zu den anderen Handys noch in die Sicherung der App.
 - Ausprobiert auf einem Pixel 4. Auf anderen Handys bieten die Kameras womöglich weniger Objektive, und Licht sagt es, wenn es einer Kamera nicht trauen kann.

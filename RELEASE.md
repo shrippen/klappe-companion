@@ -54,8 +54,8 @@ them only to read. Before the old app goes, on the phone:
    and load it again.
 
 Once, with 0.1.0: GitHub Pages is switched on for `docs/` of `main` before step 9, and the project
-is entered in `overview/sites.json` and `projects.json` of `shrippen.github.io` (branch
-`companion-overview` there), else `build-versions.py` leaves it out without a word.
+is entered in `overview/sites.json` and `projects.json` of `shrippen.github.io`, else
+`build-versions.py` leaves it out without a word.
 
 With 0.1.0 the prerelease `letzter-stand` goes, tag and APK (Gitea first, then GitHub): it has the
 debug key and says that an update keeps the data, which is not true of 0.1.0.
