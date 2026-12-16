@@ -5,6 +5,9 @@ use klappe_sucher::Format;
 
 use super::klappe::example;
 use super::*;
+use klappe_sucher::Sheet;
+
+use crate::project_file::ProjectFile;
 use crate::{KlappeFiles, ServiceError, Shot};
 
 const PICTURE: &[u8] = b"JPEG-BYTES";
@@ -573,6 +576,24 @@ fn the_position_is_kept_only_where_it_is_shown() {
     assert!(file(&session).contains("50.97"));
 }
 
+// Audit 15.12.2026: Licht kept its edits above what its file already held, the Sucher did not.
+#[test]
+fn an_edit_with_the_clock_set_back_is_still_the_newer_one() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_at(dir.path(), LATER);
+    let id = keep(&mut session, &dir, None);
+    session.sucher_set_name(id, "Tor").unwrap();
+    let project = session.current().unwrap();
+    let high = |session: &Session| session.project_file::<Sheet>(project).unwrap().high();
+    let before = high(&session);
+    drop(session);
+
+    let mut session = open_at(dir.path(), NOW);
+    session.sucher_set_name(id, "Turm").unwrap();
+
+    assert!(high(&session) > before);
+}
+
 // CodeRabbit, #209: "Rückgängig" names the project as it was, and looked into an empty sheet.
 #[test]
 fn a_still_comes_back_after_its_project_was_joined() {
@@ -611,4 +632,24 @@ fn stills_left_behind_come_at_the_next_start() {
     session.set_current(Some(older));
 
     assert_eq!(session.sucher_stills(None).unwrap().len(), 1);
+}
+
+// CodeRabbit, #204: what a later app wrote was read without what this one does not know, and the
+// next edit wrote it back like that.
+#[test]
+fn a_document_of_a_later_app_is_left_alone() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let id = keep(&mut session, &dir, None);
+    let name = format!("data/sucher-{}.yaml", session.current().unwrap());
+    let path = dir.path().join(name);
+    let later = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace("schema: 1", "schema: 2\nweather: rain");
+    std::fs::write(&path, &later).unwrap();
+
+    let refused = session.sucher_set_name(id, "Tor").unwrap_err();
+
+    assert_eq!(refused.key(), "ui.error.save");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), later);
 }

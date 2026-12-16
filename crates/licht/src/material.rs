@@ -1,6 +1,7 @@
-//! What a project's devices share for the monitor (Klappe's FORMAT.md, "Licht", E-29): look LUTs,
-//! frames, false colour templates and targets of the vectorscope. Each device writes its own file
-//! `unterwegs/material/<device>.yaml`; what holds is the union, per value the later mark.
+//! What a project's devices share for the monitor (Klappe's FORMAT.md, "Gemeinsames Material",
+//! E-29): look LUTs, frames, false colour templates and targets of the vectorscope. Each device
+//! writes its own file `unterwegs/material/<device>.yaml`; what holds is the union, per value the
+//! later mark.
 //!
 //! ```text
 //! schema: 1

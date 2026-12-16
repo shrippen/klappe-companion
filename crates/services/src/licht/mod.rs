@@ -146,31 +146,35 @@ impl Session {
     }
 
     /// Keeps the wall of the last frame with the setup. `picture` is a JPEG in the outbox (the
-    /// photo beside the wall's colours, with the line of `light_foot`), or empty; it goes into the media files first, so no measurement names a file never kept.
+    /// photo beside the wall's colours, with the line of `light_foot`), or empty.
     pub fn light_keep(&mut self, picture: &str) -> Result<Uuid, ServiceError> {
         let wall = self.light.last.clone().ok_or(ServiceError::NoLight)?;
-        let id = Uuid::new_v4();
-        let file = (!picture.is_empty()).then(|| format!("{id}.{PICTURE_EXT}"));
-        if let Some(file) = &file {
-            self.store().keep_media(picture, file)?;
+        if picture.is_empty() {
+            return self.keep_wall(Uuid::new_v4(), &wall, None);
         }
 
-        let name = self.next_light_name();
-        let at = self.now().timestamp();
+        self.keeping(picture, |s, keeping| {
+            let id = Uuid::new_v4();
+            let file = format!("{id}.{PICTURE_EXT}");
+            keeping.file(&file)?;
+
+            s.keep_wall(id, &wall, Some(file))
+        })
+    }
+
+    fn keep_wall(
+        &mut self,
+        id: Uuid,
+        wall: &Wall,
+        file: Option<String>,
+    ) -> Result<Uuid, ServiceError> {
+        let (name, at) = (self.next_light_name(), self.now().timestamp());
         let project = self.current();
-        let kept = self.edit_light(|book| {
-            book.keep(project, id, &name, at, &wall, file.clone());
-            Ok(id)
-        });
-        if let (Err(_), Some(file)) = (&kept, &file) {
-            let _ = self.store().forget_media(file);
-        }
-        // The measurement is saved: a file that stays in the outbox is harmless.
-        if kept.is_ok() && !picture.is_empty() {
-            let _ = self.store().drop_outbox(picture);
-        }
 
-        kept
+        self.edit_light(|book| {
+            book.keep(project, id, &name, at, wall, file);
+            Ok(id)
+        })
     }
 
     /// The distance from the person to the wall in metres as typed (`2,4`); empty takes it away.
@@ -195,7 +199,7 @@ impl Session {
     /// The material and the settings follow a project joined into an older one; a failed write is
     /// logged, as for the app's settings.
     pub(crate) fn join_light_looks(&mut self, root: impl Fn(Uuid) -> Uuid) {
-        self.join_materials(&root);
+        self.join_project_files::<licht::Material>(&root);
         if !self.light.book.clone().join_looks(&root) {
             return;
         }

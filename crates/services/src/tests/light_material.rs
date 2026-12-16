@@ -70,6 +70,27 @@ fn a_wrong_cube_is_refused_and_named() {
     assert!(session.light_luts().is_empty());
 }
 
+// CodeRabbit, #210: the files of a LUT whose entry cannot be saved stayed behind.
+#[test]
+fn a_lut_that_cannot_be_saved_leaves_no_file() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let project = session.add_project("Eins").unwrap().id();
+    let doc = format!("data/licht-{project}.yaml.tmp");
+    std::fs::create_dir(dir.path().join(doc)).unwrap();
+    let file = session
+        .store()
+        .put_outbox_new("import.cube", CUBE.as_bytes())
+        .unwrap();
+    let file = file.file_name().unwrap().to_string_lossy().into_owned();
+
+    assert!(session.light_add_lut(&file, "x.cube").is_err());
+
+    let left = std::fs::read_dir(dir.path().join("data/medien")).unwrap();
+    assert_eq!(left.count(), 0);
+    assert!(session.store().read_outbox(&file).is_ok());
+}
+
 pub(super) fn load_lut(session: &mut Session) -> Uuid {
     let file = session
         .store()

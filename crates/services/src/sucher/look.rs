@@ -112,7 +112,9 @@ impl Session {
             set.look.lut = set.look.lut.and_then(|id| luts.get(&id).copied());
             self.save_finder(set)?;
         }
-        let format = self.sucher_sheet_of(from)?.project_format();
+        let format = self
+            .project_file::<klappe_sucher::Sheet>(from)?
+            .project_format();
 
         self.sucher_set_format(&format.name, format.width_mm, format.height_mm)
     }

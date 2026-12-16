@@ -39,9 +39,7 @@ pub(crate) fn file_name(media: &Media) -> String {
 }
 
 impl Session {
-    /// Attaches the file `outbox_file` as a medium of the take or splat `owner`. The store copies
-    /// the file before the entry is saved, so no entry names a file that was never kept; the
-    /// outbox file goes after the save, and stays when it fails.
+    /// Attaches the file `outbox_file` as a medium of the take or splat `owner`.
     pub fn attach_media(
         &mut self,
         owner: Uuid,
@@ -52,27 +50,15 @@ impl Session {
             return Err(ServiceError::MediaTooBig);
         }
 
-        let store = self.store().clone();
-        let mut name = String::new();
-        let saved = self.edit(|sheet, now| {
-            let id = sheet.add_media(owner, kind, now)?;
-            let media = sheet.media.iter().find(|m| m.id == id);
-            name = media.map(file_name).unwrap_or_default();
-            store.keep_media(outbox_file, &name)?;
+        self.keeping(outbox_file, |s, keeping| {
+            s.edit(|sheet, now| {
+                let id = sheet.add_media(owner, kind, now)?;
+                let media = sheet.media.iter().find(|m| m.id == id);
+                keeping.file(&media.map(file_name).unwrap_or_default())?;
 
-            Ok(id)
-        });
-
-        // The outbox file goes only once the entry is saved; a failed save leaves it for a retry.
-        let Ok(id) = saved else {
-            let _ = self.store().forget_media(&name);
-
-            return saved;
-        };
-        // The entry is saved: a file that stays in the outbox is harmless.
-        let _ = self.store().drop_outbox(outbox_file);
-
-        Ok(id)
+                Ok(id)
+            })
+        })
     }
 
     /// Deletes a medium; its file stays, so `restore_media` brings it back whole.

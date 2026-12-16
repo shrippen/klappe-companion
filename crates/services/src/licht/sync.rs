@@ -69,12 +69,11 @@ impl Session {
         mut all: Vec<Material>,
     ) -> Result<Option<Vec<u8>>, ServiceError> {
         let id = self.light_root(project);
-        let before = self.material_of(id)?;
+        let before = self.project_file::<Material>(id)?;
         all.push(before.clone());
         let joined = merge(&all);
         if joined != before {
-            self.save_material(id, &joined)?;
-            self.note_mark(joined.high());
+            self.save_project_file(id, &joined)?;
             self.drop_deleted_luts(&joined);
         }
         if joined == Material::default() {
@@ -86,25 +85,15 @@ impl Session {
 
     /// The highest mark of the linked project's material.
     pub(crate) fn light_high(&self, project: Uuid) -> Mark {
-        self.material_of(self.light_root(project))
+        self.project_file::<Material>(self.light_root(project))
             .map_or(Mark::ZERO, |m| m.high())
-    }
-
-    /// The highest mark of every project's material: the next mark lies above it too, else an edit
-    /// after a restart would look older than the last sync.
-    pub(crate) fn materials_high(&self) -> Mark {
-        let projects = self.stored().iter().map(|sheet| sheet.id);
-
-        projects
-            .filter_map(|id| self.material_of(id).ok())
-            .fold(Mark::ZERO, |high, material| high.max(material.high()))
     }
 
     /// The LUT files to move: each lies in the folder of the device that loaded it.
     pub(crate) fn light_media_plan(&self, link: &KlappeLink) -> MediaPlan {
         let mut plan = MediaPlan::new(&folder(link), LUT_MAX_BYTES);
-        let material = self
-            .material_of(self.light_root(link.project))
+        let material: Material = self
+            .project_file(self.light_root(link.project))
             .unwrap_or_default();
         for lut in material.living::<LutSpec>() {
             let name = format!("{}.{CUBE_EXT}", lut.id);

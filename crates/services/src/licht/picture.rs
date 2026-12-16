@@ -132,31 +132,25 @@ impl Session {
         }
     }
 
-    /// Keeps the picture `file` of the outbox, the view as seen. The file goes into the media
-    /// first, so no picture names a file never kept.
+    /// Keeps the picture `file` of the outbox, the view as seen.
     pub fn light_keep_picture(&mut self, file: &str) -> Result<Uuid, ServiceError> {
-        let id = Uuid::new_v4();
-        let media = format!("{id}.{PICTURE_EXT}");
-        self.store().keep_media(file, &media)?;
+        self.keeping(file, |s, keeping| {
+            let id = Uuid::new_v4();
+            let media = format!("{id}.{PICTURE_EXT}");
+            keeping.file(&media)?;
 
-        let picture = Picture {
-            id,
-            name: self.next_picture_name(),
-            at: self.now().timestamp(),
-            said: self.look_text(&self.light_look()),
-            file: media.clone(),
-        };
-        let kept = self.edit_light(|book| {
-            book.keep_picture(picture);
-            Ok(id)
-        });
-        // Saved: a file that stays in the outbox is harmless.
-        let _ = match kept {
-            Ok(_) => self.store().drop_outbox(file),
-            Err(_) => self.store().forget_media(&media),
-        };
-
-        kept
+            let picture = Picture {
+                id,
+                name: s.next_picture_name(),
+                at: s.now().timestamp(),
+                said: s.look_text(&s.light_look()),
+                file: media,
+            };
+            s.edit_light(|book| {
+                book.keep_picture(picture);
+                Ok(id)
+            })
+        })
     }
 
     /// "Bild 3" after two; never a name another picture has.
