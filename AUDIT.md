@@ -63,6 +63,8 @@ Bis vor Kurzem standen Name und Löschung eines Projekts im VFX-Datenblatt. Für
 
 ### 3. Projekteinstellungen von Licht und Sucher liegen in Sammeldateien statt beim Projekt
 
+Behoben: #226
+
 Die Einstellungen von Licht und Sucher gehören seit dem 15.12. zum offenen Projekt. Gespeichert werden sie trotzdem in je einer Datei für alle Projekte.
 - Bei Licht steht in derselben Datei auch alles, was nur dem Telefon gehört: Messungen und Bilder.
 - Beim Sucher heißt die Datei für die Einstellungen fast wie die Dateien mit den Bildern: `sucher.yaml` neben `sucher-<Projekt>.yaml`.
