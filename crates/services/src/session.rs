@@ -222,6 +222,13 @@ impl Session {
         &self.old.unmoved
     }
 
+    /// The first document of a project that nobody knows the content of, if there is one.
+    pub(crate) fn unknown(&self) -> Option<String> {
+        let first = self.unreadable().into_iter().next();
+
+        first.or_else(|| self.unmoved().first().cloned())
+    }
+
     pub(crate) fn store(&self) -> &Store {
         &self.store
     }
@@ -292,16 +299,17 @@ impl Session {
         let mut sheets = self.sheets.stored().clone();
         sheets.retain(|id, _| !ids.contains(id));
         self.sheets
-            .save(&self.store, at, sheets, Stale::Remove, &self.heads)?;
+            .save(&self.store, at, sheets.clone(), Stale::Remove, &self.heads)?;
         let mut heads = self.heads.stored().clone();
         heads.retain(|id, _| *id == root || !ids.contains(id));
         self.heads
             .save(&self.store, at, heads.clone(), Stale::Remove)?;
         heads.remove(&root);
         self.heads.save(&self.store, at, heads, Stale::Remove)?;
-        self.sheets.show(at, &self.heads);
 
-        Ok(())
+        // With its head still there `root` had an empty sheet held.
+        self.sheets
+            .save(&self.store, at, sheets, Stale::Keep, &self.heads)
     }
 
     /// Adds a project made here and saves it. The head goes last: a document without one shows

@@ -203,8 +203,8 @@ below means a PR in Klappe, then its revision here.
   A project deleted here leaves the phone whole after the same days and the same two starts
   (`services/src/gone.rs`, owner, 16.12.2026): head, documents, files, also those no server holds,
   link, copy, account and settings, its password through the shell; a file another project shows
-  stays, and nothing goes while a document cannot be read. The safety copies hold it until newer
-  ones take their place.
+  stays, and nothing leaves the trash while a project document cannot be read. The safety copies
+  are written anew without it.
 - A replacing import keeps this device's deleted projects, but inside a project in the backup
   the deletion marks come from the backup.
 - A project keeps the standard template it was made with: fields, units, suggestions or filters

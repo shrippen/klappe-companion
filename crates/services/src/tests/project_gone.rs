@@ -8,6 +8,7 @@ use klappe_remote::Fetched;
 use super::light_material::CUBE;
 use super::sucher::keep;
 use super::sync::{fetch, job, with_account};
+use super::sync_media::Memory;
 use super::transfer::hand_over;
 use super::*;
 
@@ -40,11 +41,11 @@ fn photo(dir: &TempDir, session: &mut Session, take: Uuid) -> Uuid {
         .unwrap()
 }
 
-/// The files of the data folder that name the project or hold its id, without the safety copies.
+/// The files of the data folder, the safety copies too, that name the project or hold its id.
 fn traces(dir: &TempDir, project: Uuid) -> Vec<PathBuf> {
     let id = project.to_string();
     let data = dir.path().join("data");
-    let files = [data.clone(), data.join("klappe")]
+    let files = [data.clone(), data.join("klappe"), data.join("auto")]
         .into_iter()
         .filter_map(|d| std::fs::read_dir(d).ok())
         .flatten()
@@ -66,6 +67,25 @@ fn goes(dir: &TempDir) -> Session {
     }
 
     session
+}
+
+fn goes_after_due(dir: &TempDir) -> Session {
+    drop(open_bare(dir.path(), DUE));
+
+    goes(dir)
+}
+
+/// What the sync puts on the server, after it took these sheets and this material.
+fn upload(session: &mut Session, sheets: Vec<Fetched>, light: Vec<Fetched>) -> Box<crate::SyncPut> {
+    let job = job(session);
+    let connection = session.connect("secret", b"").unwrap();
+    let fetched = fetch(&job, super::klappe::example(), sheets).with_material(light);
+    let taken = session.sync_take(crate::SyncFetched::new(connection, Ok(fetched)));
+    let crate::SyncStep::Upload(put) = taken.step else {
+        panic!("an upload was expected");
+    };
+
+    put
 }
 
 fn media(dir: &TempDir) -> usize {
@@ -262,4 +282,135 @@ fn nothing_goes_while_a_project_cannot_be_read() {
         let photo = dir.path().join(format!("data/medien/{medium}.jpg"));
         assert!(photo.exists(), "{what}");
     }
+}
+
+// Review of #222: Licht's measurements are on this phone only, and were written over as empty.
+#[test]
+fn nothing_goes_while_licht_cannot_be_read() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, project, medium) = filled(&dir);
+    session.remove_project(project).unwrap();
+    drop(session);
+    let file = dir.path().join("data/licht.yaml");
+    let newer = "schema: 99\nmeasurements: []\n";
+    std::fs::write(&file, newer).unwrap();
+
+    let session = wait(&dir);
+
+    assert!(session.heads().of(project).is_some());
+    assert_eq!(std::fs::read_to_string(file).unwrap(), newer);
+    let photo = dir.path().join(format!("data/medien/{medium}.jpg"));
+    assert!(photo.exists());
+}
+
+// Review of #222: the copies of `auto/` kept the project, for good when it was the last one.
+#[test]
+fn the_safety_copies_keep_the_other_projects_only() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, project, _) = filled(&dir);
+    let other = session.add_project("Q").unwrap().id();
+    session.remove_project(project).unwrap();
+    drop(session);
+    let auto = dir.path().join("data/auto");
+    std::fs::create_dir_all(&auto).unwrap();
+    std::fs::write(auto.join(format!("schema-8-project-{project}.yaml")), "P").unwrap();
+    std::fs::write(auto.join("auto-2026-12-04-080000.json"), "half {").unwrap();
+
+    let mut session = goes_after_due(&dir);
+
+    assert_eq!(traces(&dir, project), Vec::<PathBuf>::new());
+    let copies = session.safety_copies();
+    assert!(copies.len() >= 2, "{copies:?}");
+    session.remove_project(other).unwrap();
+    session.merge_copy(&copies[0].name).unwrap();
+    assert!(session
+        .heads()
+        .of(other)
+        .is_some_and(|p| p.deleted.v.is_none()));
+    assert!(session.heads().of(project).is_none());
+}
+
+#[test]
+fn a_copy_of_the_last_project_goes_whole() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, project, _) = filled(&dir);
+    session.remove_project(project).unwrap();
+    drop(session);
+    drop(open_bare(dir.path(), "2026-12-05T08:00:00+01:00"));
+
+    let session = goes_after_due(&dir);
+
+    assert!(session.safety_copies().is_empty());
+}
+
+// Review of #222: the photo came back from the folder, the LUT loaded here did not.
+#[test]
+fn files_made_here_come_back_from_the_folder() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, project, medium) = filled(&dir);
+    let server = Memory::default();
+    let job = job(&session);
+    let fetched = fetch(&job, super::klappe::example(), vec![]);
+    let own = session.take_sync(fetched).unwrap().1.unwrap();
+    let file = |bytes: &[u8]| Fetched {
+        path: klappe_datenblatt::device_file(session.device()),
+        bytes: bytes.to_vec(),
+    };
+    let sheet = file(&session.own_bytes(project).unwrap());
+    let light = file(own.material().unwrap());
+    upload(&mut session, vec![], vec![]).finished(&server);
+    session.remove_project(project).unwrap();
+    drop(session);
+    let mut session = goes_after_due(&dir);
+    assert_eq!(media(&dir), 0);
+
+    session.add_project("P").unwrap();
+    session.link_klappe("Filme/Wartburg.klappe").unwrap();
+    session
+        .set_account("https://cloud.example/dav/", "anna")
+        .unwrap();
+    session.set_certificates("off").unwrap();
+    upload(&mut session, vec![sheet], vec![light]).finished(&server);
+
+    let photo = dir.path().join(format!("data/medien/{medium}.jpg"));
+    assert!(photo.exists());
+    let here: Vec<bool> = session.light_luts().iter().map(|l| l.here).collect();
+    assert_eq!(here, [true]);
+}
+
+// Review of #222: single media went by what could be read, so a photo another project shows too.
+#[test]
+fn no_medium_goes_while_a_project_cannot_be_read() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, project, medium) = filled(&dir);
+    let other = session.add_project("Q").unwrap().id();
+    session.remove_project(project).unwrap();
+    drop(session);
+    let held = format!("schema: 1\nfiles:\n- {medium}.jpg\n");
+    std::fs::write(dir.path().join("data/medienserver.yaml"), held).unwrap();
+    let file = dir.path().join(format!("data/vfx-{other}.yaml"));
+    std::fs::write(file, "schema: 99\n").unwrap();
+
+    drop(wait(&dir));
+
+    let photo = dir.path().join(format!("data/medien/{medium}.jpg"));
+    assert!(photo.exists());
+}
+
+#[test]
+fn a_backup_right_after_does_not_name_the_project() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, project, medium) = filled(&dir);
+    session.add_project("Q").unwrap();
+    session.remove_project(project).unwrap();
+    drop(session);
+    let held = format!("schema: 1\nfiles:\n- {medium}.jpg\n");
+    let record = dir.path().join("data/medienserver.yaml");
+    std::fs::write(&record, held).unwrap();
+
+    let text = wait(&dir).backup_text().unwrap();
+
+    assert!(!text.contains(&project.to_string()));
+    let held = std::fs::read_to_string(record).unwrap();
+    assert!(!held.contains(&medium.to_string()), "{held}");
 }

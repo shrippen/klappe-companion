@@ -397,10 +397,16 @@ impl Session {
     /// Removes deleted projects and the files of media that are gone for 14 days, once per start.
     /// The first start that finds one due only notes it; a later one at least a day after that
     /// removes it, if it is still gone with the same mark. A start with the clock behind the
-    /// highest mark does nothing. A failure is logged; the next start tries again.
+    /// highest mark, or with a document that cannot be read, does nothing. A failure is logged; the
+    /// next start tries again.
     pub(crate) fn purge(&mut self) {
         let now = self.now().timestamp().as_second();
         if now < self.high_secs() {
+            return;
+        }
+        // Nobody knows which files it names.
+        if let Some(name) = self.unknown() {
+            eprintln!("{name} unreadable: nothing leaves the trash");
             return;
         }
 

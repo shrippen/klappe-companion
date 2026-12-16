@@ -3,7 +3,7 @@
 //! backup or from its Klappe folder.
 //!
 //! ```text
-//! what is kept by project ─► its files, but for those another project shows ─► data ─► head
+//! what is kept by project ─► safety copies ─► its files, but for those another project shows ─► data ─► head
 //! ```
 //! The head goes last: one that broke off is still in the list of deleted projects, and the next
 //! start goes on.
@@ -16,6 +16,7 @@ use uuid::Uuid;
 
 use crate::error::ServiceError;
 use crate::session::Session;
+use crate::sync_media::Held;
 
 impl Session {
     /// Removes the projects from this phone. A failure is logged; the next start goes on.
@@ -34,6 +35,8 @@ impl Session {
 
         let files = self.files_only_of(&ids, &others)?;
         self.forget_settings(&ids)?;
+        self.forget_copies(&ids)?;
+        Held::forget(self.store(), &files)?;
         for file in files {
             self.store().forget_media(&file)?;
         }
@@ -46,21 +49,12 @@ impl Session {
     }
 
     /// The files of `ids` but for those of `others`: deleted and taken anew from its folder, a
-    /// project has the same pictures. While a document cannot be read nobody knows which, and
-    /// all stays.
+    /// project has the same pictures.
     fn files_only_of(
         &self,
         ids: &[Uuid],
         others: &[Uuid],
     ) -> Result<BTreeSet<String>, ServiceError> {
-        let unknown = [&self.unreadable(), self.unmoved()].concat();
-        if let Some(name) = unknown.into_iter().next() {
-            return Err(ServiceError::Unknown {
-                what: "document",
-                name,
-            });
-        }
-
         let kept = self.files_of_all(others)?;
         let mut files = self.files_of_all(ids)?;
         files.retain(|file| !kept.contains(file));

@@ -1,10 +1,11 @@
 //! The light module's share of the trash (`crate::trash`). Its entries belong to no project: they
 //! carry the nil id.
 
-use companion_licht::Kept;
+use companion_licht::{Book, Kept};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use super::DOC;
 use crate::error::ServiceError;
 use crate::session::Session;
 use crate::trash::{entry_id, TrashKind, Trashed};
@@ -60,8 +61,13 @@ impl Session {
         Ok(())
     }
 
-    /// Forgets what is set in these projects.
+    /// Forgets what is set in these projects. A document that cannot be read is an error and stays:
+    /// the book is empty then, and its measurements are on this phone only.
     pub(crate) fn forget_light(&mut self, ids: &[Uuid]) -> Result<(), ServiceError> {
+        if let Some(book) = self.store().load::<Book>(DOC)? {
+            book.check()?;
+        }
+
         self.edit_light(|book| {
             book.forget_projects(ids);
             Ok(())

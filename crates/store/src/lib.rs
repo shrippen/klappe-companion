@@ -153,7 +153,11 @@ impl Store {
         let dir = self.data.join(AUTO_DIR);
         fs::create_dir_all(&dir).map_err(|source| io(&dir, source))?;
 
-        write_synced(&dir.join(file), bytes)
+        // Beside the folder first: a copy written anew is whole, the old or the new one.
+        let tmp = self.data.join(format!("{file}.{MEDIA_TMP_EXT}"));
+        write_synced(&tmp, bytes)?;
+        let to = dir.join(file);
+        fs::rename(&tmp, &to).map_err(|source| io(&to, source))
     }
 
     /// Copies document `name` unchanged to `<data>/beiseite/<name>-1.yaml`, or the next number
