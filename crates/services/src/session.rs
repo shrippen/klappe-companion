@@ -52,7 +52,7 @@ pub struct Session {
     /// The project the calls work on; `None` on a device without a project.
     current: Option<Uuid>,
     device: DeviceId,
-    /// The highest mark of all sheets: the next edit's mark goes above it.
+    /// The highest mark of all sheets and the modules' documents: the next edit's mark goes above it.
     high: Mark,
     clock: Box<dyn Clock>,
     /// The device's language, as the platform names it; shown while the person chose none.
@@ -100,10 +100,14 @@ impl Session {
             seen,
             light,
         };
+        // Projects joined before may have left something behind.
+        session.follow_roots();
         // The project used last is open again, unless "Kein Projekt" was chosen.
         if !session.prefs.none {
             session.current = session.ordered().first().map(|s| s.id);
         }
+        session.note_file_marks::<companion_licht::Material>();
+        session.note_file_marks::<klappe_sucher::Sheet>();
         // A failed safety copy is no reason to refuse the data.
         if let Err(e) = session.auto_backup(AutoCopy::Daily) {
             eprintln!("safety copy not written: {e}");

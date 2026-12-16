@@ -17,7 +17,8 @@ mod sync;
 mod trash;
 
 use klappe_datenblatt::Mark;
-use klappe_sucher::{merge, Format, Frame, NewStill, Now, Position, Sheet};
+use klappe_sucher::{merge, Format, Frame, NewStill, Now, Position, Sheet, SCHEMA};
+use serde_norway::Value;
 use uuid::Uuid;
 
 use crate::error::ServiceError;
@@ -38,6 +39,18 @@ const PICTURE_EXT: &str = "jpg";
 
 impl ProjectFile for Sheet {
     const PREFIX: &'static str = "sucher-";
+
+    fn read(doc: Value) -> Result<Self, ServiceError> {
+        let schema = doc.get("schema").and_then(Value::as_u64).unwrap_or(0);
+        if schema > u64::from(SCHEMA) {
+            return Err(ServiceError::NewerFile {
+                doc: "sucher",
+                schema: u32::try_from(schema).unwrap_or(u32::MAX),
+            });
+        }
+
+        Ok(serde_norway::from_value(doc)?)
+    }
 
     fn high(&self) -> Mark {
         let stills = self
