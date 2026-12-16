@@ -615,6 +615,27 @@ TestCase {
         verify(inSight(findChild(win.pages.items["vfx/StartPage"], "mediaNote")))
     }
 
+    // Review of #220: the fields stayed scrolled to their end, below all media of the take.
+    function test_a_note_from_the_start_page_is_in_sight_above_many_media() {
+        dayWith(takes)
+        longTake()
+        const view = JSON.parse(Vfx.takeViewJson)
+        view.media = Array.from({ length: 17 }, (_, i) => ({ id: "m" + i, kind: "voice", file: "/m", time_text: "10:" + (10 + i) }))
+        Vfx.takeViewJson = JSON.stringify(view)
+        start(resume(0))
+
+        mouseClick(button("ui.home.note"))
+        tryVerify(() => Capture.recording, 2000)
+        wait(700)
+        const page = win.pages.items["vfx/StartPage"]
+        verify(inSight(findChild(page, "stopButton")), "the button that ends it")
+
+        Capture.recording = false
+        Capture.failed("ui.error.mic_denied")
+        wait(100)
+        verify(inSight(findChild(page, "mediaNote")), "why it failed")
+    }
+
     // "Export" lies where "Notiz" was: a double tap must not open it, which would end the note.
     function test_a_double_tap_does_not_hit_the_tabs() {
         dayWith(takes)

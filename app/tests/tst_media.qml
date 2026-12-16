@@ -129,7 +129,9 @@ TestCase {
 
         one(strip, "mediaOpen").clicked()
 
-        tryCompare(one(strip, "mediaNote"), "visible", true)
+        // In sight wherever the list is scrolled to (review of #220).
+        compare(strip.unopened.shown, true)
+        compare(strip.unopened.text, "ui.media.open_failed")
     }
 
     function test_delete_asks_the_bridge_and_undo_restores() {

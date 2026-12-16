@@ -123,8 +123,7 @@ ColumnLayout {
             return
         }
         if (!Platform.open(item.file, strip.mimes[item.kind])) {
-            strip.refused = false
-            strip.note = Texts.t("ui.media.open_failed")
+            unopenedToast.tell()
         }
     }
 
@@ -310,6 +309,15 @@ ColumnLayout {
         above: strip.above
         actionText: Texts.t("ui.trash.undo")
         onActionTriggered: Vfx.restoreMedia(undoToast.media)
+    }
+    // The medium tapped may lie far below the note.
+    readonly property PageToast unopened: PageToast {
+        id: unopenedToast
+
+        owner: strip
+        above: strip.above
+        kind: KanteToast.Kind.Danger
+        text: Texts.t("ui.media.open_failed")
     }
     // Nothing to tap: it goes sooner.
     readonly property PageToast kept: PageToast {
