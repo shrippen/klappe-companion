@@ -60,6 +60,8 @@ impl Session {
 
     pub(crate) fn sucher_restore(&mut self, project: Uuid, key: &str) -> Result<(), ServiceError> {
         let id = entry_id(key)?;
+        // Joined into an older one since: its stills are there.
+        let project = self.heads().root(project);
         self.edit_project_file(project, |sheet: &mut Sheet, now| {
             sheet.restore_still(id, now)
         })?;
