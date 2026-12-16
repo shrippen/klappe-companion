@@ -120,9 +120,6 @@ template there too.
   run on the session's state one after the other with every edit, so no input is lost.
   Recording never waits: offline the app works on and syncs later; an unreadable or newer
   Klappe project is named, the last copy stays in use.
-- Each of the app's small files (settings, accounts, links, records) is read and written through
-  `services/src/memo.rs`: it carries a schema number, and one that cannot be read is copied to
-  `auto/` before it is written anew.
 - Every accepted input is saved by the session at once; no layer above it has a save step.
 - Safety copy: when the session opens (once a day) and before an import replaces the data,
   `services/` has `store/` write a backup into `<data>/auto/`; the newest 7 are kept. A project
