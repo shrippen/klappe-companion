@@ -1,6 +1,7 @@
-//! What a project's devices share for the monitor (Klappe's FORMAT.md, "Licht", E-29): look LUTs,
-//! frames, false colour templates and targets of the vectorscope. Each device writes its own file
-//! `unterwegs/material/<device>.yaml`; what holds is the union, per value the later mark.
+//! What a project's devices share for the monitor (Klappe's FORMAT.md, "Gemeinsames Material",
+//! E-29): look LUTs, frames, false colour templates and targets of the vectorscope. Each device
+//! writes its own file `unterwegs/material/<device>.yaml`; what holds is the union, per value the
+//! later mark.
 //!
 //! ```text
 //! schema: 1
@@ -13,7 +14,7 @@
 
 use std::collections::BTreeMap;
 
-use klappe_unterwegs::{Deleted, DeviceId, Mark, Now, Reg};
+use klappe_unterwegs::{Deleted, Mark, Now, Reg};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_norway::Value;
@@ -318,11 +319,6 @@ fn union<'a, S: Spec + 'a>(lists: impl Iterator<Item = &'a Vec<Item<S>>>) -> Vec
     }
 
     found.into_values().collect()
-}
-
-/// The name of a device's file in `DEVICE_FOLDER`.
-pub fn device_file(device: DeviceId) -> String {
-    format!("{device}.yaml")
 }
 
 /// The whole file.

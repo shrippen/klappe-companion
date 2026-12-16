@@ -8,6 +8,7 @@ use companion_licht::{
     merge, FalseColor, FrameSpec, Holds, LutSpec, Material, MaterialError, ScopeTarget, Spec,
 };
 use klappe_datenblatt::{Mark, Now};
+use serde_norway::Value;
 use uuid::Uuid;
 
 use super::lut::{CUBE_EXT, STRIP_EXT};
@@ -17,6 +18,10 @@ use crate::session::Session;
 
 impl ProjectFile for Material {
     const PREFIX: &'static str = "material-";
+
+    fn from_doc(doc: Value) -> Result<Self, ServiceError> {
+        Ok(Material::try_from(doc)?)
+    }
 
     fn high(&self) -> Mark {
         Material::high(self)
@@ -30,7 +35,7 @@ impl ProjectFile for Material {
 impl Session {
     /// The open project's material. One that cannot be read shows as empty; it is never written
     /// over (`edit_material`).
-    pub(super) fn material(&self) -> Material {
+    pub(crate) fn material(&self) -> Material {
         self.project_file(self.current().unwrap_or_default())
             .unwrap_or_else(|e| {
                 eprintln!("light material not read: {e}");
