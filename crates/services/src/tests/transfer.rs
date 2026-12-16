@@ -87,6 +87,18 @@ fn a_backup_names_its_own_version() {
     assert_eq!(session.sheet(), &before);
 }
 
+// Review of #224: the form of the test builds between was refused only by chance, not without projects.
+#[test]
+fn a_backup_between_the_two_forms_is_refused() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    for (file, schema, read) in [("between.json", 9, false), ("old.json", 8, true)] {
+        let text = format!(r#"{{"schema": {schema}, "projects": []}}"#);
+        std::fs::write(dir.path().join("out").join(file), text).unwrap();
+        assert_eq!(session.import(file, "merge").is_ok(), read, "{schema}");
+    }
+}
+
 #[test]
 fn an_import_of_garbage_or_a_missing_file_is_an_error() {
     let dir = TempDir::new().unwrap();

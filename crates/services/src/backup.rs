@@ -14,6 +14,7 @@
 use std::collections::BTreeMap;
 
 use companion_licht::Material;
+use klappe_datenblatt::VfxError;
 use klappe_sucher::Sheet as Stills;
 use klappe_unterwegs::Entity;
 use serde::{Deserialize, Serialize};
@@ -34,6 +35,8 @@ type Files<T> = BTreeMap<Uuid, T>;
 /// The version of this form. Raised when a part is added, moved or dropped; a part that changes
 /// inside raises its own schema.
 const BACKUP_SCHEMA: u32 = 1;
+/// The last schema of the VFX sheets that a backup went by.
+const LAST_SHEETS: u32 = 8;
 
 #[derive(Serialize)]
 struct Written<'a> {
@@ -99,7 +102,7 @@ impl Backup {
 enum Form {
     /// Heads and the modules' parts.
     Parts,
-    /// Each project one sheet with its head inside, up to schema 8 of the sheet.
+    /// Each project one sheet with its head inside, up to `LAST_SHEETS`.
     Sheets,
 }
 
@@ -113,6 +116,15 @@ fn form(backup: Option<u64>, sheets: Option<u64>) -> Result<Form, ServiceError> 
         Some(_) => Ok(Form::Parts),
         None => {
             klappe_datenblatt::check_schema(sheets)?;
+            // Only test builds before the first release wrote a later one.
+            if let Some(found) = sheets.filter(|s| *s > u64::from(LAST_SHEETS)) {
+                return Err(VfxError::SchemaTooNew {
+                    found,
+                    max: LAST_SHEETS,
+                }
+                .into());
+            }
+
             Ok(Form::Sheets)
         }
     }
