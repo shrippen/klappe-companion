@@ -19,11 +19,7 @@ constexpr int kPhoneHeight = 915;
 // first shot, while the pages are made.
 constexpr int kSettleMs = 2500;
 // Back to the start page, whatever a shot left open (Main.qml).
-const QString kReset = QStringLiteral("pageStack.get(0).footer.visible = true; root.toStart()");
-// Before the picture: the start page's buttons show through a page above it on the desktop, as a
-// ghost over the page's bottom bar. Only on a page above it: the start page is the shot itself.
-const QString kHideBelow = QStringLiteral("if (pageStack.currentIndex > 0) { pageStack.get(0).footer.visible = false }");
-constexpr int kHideMs = 300;
+const QString kReset = QStringLiteral("root.toStart()");
 
 // One step of a shot: JavaScript in the window's scope (Main.qml: root, the singletons).
 void run(QObject *window, const QString &script)
@@ -68,9 +64,6 @@ void Demo::shoot(QObject *object)
             QTimer::singleShot(delay, window, [window, script = step.toString()] { run(window, script); });
             delay += kSettleMs;
         }
-
-        QTimer::singleShot(delay, window, [window] { run(window, kHideBelow); });
-        delay += kHideMs;
 
         QTimer::singleShot(delay, window, [window, dir, name = shot.value(QStringLiteral("name")).toString()] {
             if (!window->grabWindow().save(dir.filePath(name + QStringLiteral(".png")))) {

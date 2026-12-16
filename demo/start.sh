@@ -3,7 +3,7 @@
 # writes the project through the app's session into scratch folders, then the app starts on them.
 #   demo/start.sh [de|en]
 # With SHOT_DIR and SHOT_PLAN (demo/tools/screenshots.py in shrippen.github.io) it takes the shots
-# of demo/shots.json offscreen at phone size and quits. The demo build never ships:
+# of demo/shots.json out of sight at phone size and quits. The demo build never ships:
 # COMPANION_DEMO is off by default and every release package is checked (scripts/check-no-demo.sh).
 set -eu
 cd "$(dirname "$0")/.."
@@ -27,8 +27,12 @@ mkdir -p "$data"
 DEMO_UTC_OFFSET=$(python3 -c 'import time; print(-(time.altzone if time.localtime().tm_isdst > 0 else time.timezone))') \
     "$CARGO_TARGET_DIR/debug/companion-demo" demo/world.json "$lang" "$data"
 
-# Shots: offscreen, phone size, twice the pixels.
-if [ -n "${SHOT_PLAN:-}" ]; then
-    export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}" QT_SCALE_FACTOR="${QT_SCALE_FACTOR:-2}"
+if [ -z "${SHOT_PLAN:-}" ]; then
+    "$build/companion"
+    exit
 fi
-"$build/companion"
+
+# Shots: in an X server of their own, twice the pixels. Qt's offscreen platform draws without
+# OpenGL, and cards that scrolled away show through the bars there.
+export QT_QPA_PLATFORM=xcb QT_SCALE_FACTOR="${QT_SCALE_FACTOR:-2}" LIBGL_ALWAYS_SOFTWARE=1 QSG_RHI_BACKEND=opengl
+xvfb-run -a -s "-screen 0 1400x2200x24" "$build/companion"
