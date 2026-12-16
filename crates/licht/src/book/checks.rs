@@ -71,11 +71,11 @@ impl Book {
         Ok(())
     }
 
-    /// Takes a check off the list; the walls kept still name it.
+    /// Takes a check off the list; the walls kept still name it. Its tick stays in the setup, which
+    /// is the same for every project.
     pub fn remove_check(&mut self, project: Option<Uuid>, id: &str) -> Result<(), LightError> {
         self.known(project, id)?;
         self.own_checks(project).retain(|c| c.id != id);
-        self.setup.checks.retain(|c| c != id);
 
         Ok(())
     }

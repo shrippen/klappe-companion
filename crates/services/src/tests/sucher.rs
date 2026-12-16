@@ -550,3 +550,25 @@ fn a_joined_projects_stills_come_along() {
         .join(format!("data/sucher-{younger}.yaml"))
         .exists());
 }
+
+// CodeRabbit, #204: projects joined before the stills followed get theirs at the next start.
+#[test]
+fn stills_left_behind_come_at_the_next_start() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let older = session.add_project("Eins").unwrap().id();
+    let younger = session.add_project("Zwei").unwrap().id();
+    keep(&mut session, &dir, None);
+    let left = dir.path().join(format!("data/sucher-{younger}.yaml"));
+    let stills = std::fs::read(&left).unwrap();
+    session.join_projects(older, younger).unwrap();
+    let here = dir.path().join(format!("data/sucher-{older}.yaml"));
+    std::fs::remove_file(here).unwrap();
+    std::fs::write(&left, stills).unwrap();
+    drop(session);
+
+    let mut session = open_bare(dir.path(), NOW);
+    session.set_current(Some(older));
+
+    assert_eq!(session.sucher_stills(None).unwrap().len(), 1);
+}

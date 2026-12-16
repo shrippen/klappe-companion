@@ -24,7 +24,7 @@ fn doc(project: Uuid) -> String {
 impl Session {
     /// The open project's material. One that cannot be read shows as empty; it is never written
     /// over (`edit_material`).
-    pub(super) fn material(&self) -> Material {
+    pub(crate) fn material(&self) -> Material {
         self.material_of(self.current().unwrap_or_default())
             .unwrap_or_else(|e| {
                 eprintln!("light material not read: {e}");

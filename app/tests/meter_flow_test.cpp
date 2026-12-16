@@ -140,6 +140,21 @@ void thePersonMovesTheExposure()
     check(near(s.light, 800), "and back");
 }
 
+// Review of #201: held right after a turn of the wheel, the stops were taken off a picture still
+// made without them, and the exposure held was dark by as many.
+void heldIsWhatTheAutomaticSettledOn()
+{
+    AutomaticLight camera;
+    check(!camera.light(), "nothing before a picture");
+    camera.saw(700, 0, false);
+    check(near(*camera.light(), 700), "the first on its way is better than none");
+    camera.saw(800, 0, true);
+    camera.saw(800, 3, false);
+    check(near(*camera.light(), 800), "on its way to three stops more");
+    camera.saw(6400, 3, true);
+    check(near(*camera.light(), 800), "there, without the stops");
+}
+
 // The time follows the mains' light, the gain does the rest; there and back it is the same.
 void lightIsSplitIntoTimeAndGain()
 {
@@ -313,6 +328,7 @@ void stoppedItStaysQuiet()
 int main()
 {
     lightIsSplitIntoTimeAndGain();
+    heldIsWhatTheAutomaticSettledOn();
     thePersonMovesTheExposure();
     aDarkPictureGetsMoreLight();
     aClippedPictureGetsLessLight();
