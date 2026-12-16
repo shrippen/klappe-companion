@@ -108,6 +108,15 @@ impl Session {
         }
     }
 
+    /// The LUT files of the project.
+    pub(crate) fn lut_files(&self, project: Uuid) -> Result<Vec<String>, ServiceError> {
+        let material: Material = self.project_file(project)?;
+        let names =
+            |lut: &Item<LutSpec>| [CUBE_EXT, STRIP_EXT].map(|ext| format!("{}.{ext}", lut.id));
+
+        Ok(material.luts.iter().flat_map(names).collect())
+    }
+
     fn drop_lut_files(&self, id: Uuid) {
         for ext in [CUBE_EXT, STRIP_EXT] {
             if let Err(e) = self.store().forget_media(&format!("{id}.{ext}")) {

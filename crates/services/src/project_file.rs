@@ -126,6 +126,10 @@ impl Session {
         Ok(())
     }
 
+    pub(crate) fn drop_project_file<T: ProjectFile>(&self, id: Uuid) -> Result<(), ServiceError> {
+        Ok(self.store().remove(&doc::<T>(id))?)
+    }
+
     /// Copies a document that cannot be read into `auto/`, so `file` can take its place.
     fn set_aside<T: ProjectFile>(&self, id: Uuid, file: T) -> Result<T, ServiceError> {
         keep_aside(self.store(), self.now(), &doc::<T>(id))?;

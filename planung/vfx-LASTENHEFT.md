@@ -255,7 +255,7 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   das später angelegte Feld als ausgeschaltet, bis sein Schlüssel geändert wird; die Vorlage und der
   Import melden es. Seine Werte bleiben gespeichert und sind nach dem Ändern des
   Schlüssels wieder im Export.
-- **LF-63 Muss** Nichts geht durch Löschen verloren. Jedes Löschen (Take, Splat, Drehtag, Objektiv,
+- **LF-63 Muss** Nichts geht durch Löschen sofort verloren. Jedes Löschen (Take, Splat, Drehtag, Objektiv,
   Feld, Projekt) zeigt einige Sekunden „Rückgängig“, höchstens bis zur nächsten Seite; das Gelöschte liegt 14 Tage im Papierkorb
   (in den Einstellungen), wiederherstellbar; danach verschwindet der Eintrag aus der Liste, und die
   Dateien der Medien (Fotos, Sprachnotizen), die dann weg sind, werden vom Gerät entfernt. Ein Import
@@ -280,6 +280,13 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Was das Zusammenführen als gelöscht übernimmt, liegt auf diesem Gerät ab dann 14 Tage im Papierkorb.
   Die bei „Ersetzen“ abgelegte Sicherung wird wie ein Import zurückgeholt (ersetzen oder
   zusammenführen); das Gerät behält bei „Ersetzen“ seine Löschvermerke und belegten IDs.
+  Ein gelöschtes Projekt wird nach den 14 Tagen ganz von diesem Gerät entfernt (Eigentümer,
+  16.12.2026): Daten, Bilder, Sprachnotizen und LUTs, auch die, die kein Server hat, Verknüpfung, Konto samt
+  Passwort und Einstellungen, ebenfalls frühestens beim zweiten Start. Was ein anderes Projekt zeigt,
+  bleibt. Auch die automatischen Kopien enthalten es dann nicht mehr, und die Exporte und Sicherungen,
+  die noch im Zwischenspeicher der App liegen, gehen mit; was geteilt oder gespeichert wurde, bleibt.
+  Solange ein Projekt auf dem Gerät nicht lesbar ist, wird nichts entfernt. Später kann eine neue
+  Fassung wieder auf das Gerät kommen: mit einer Sicherung oder aus seinem Klappe-Ordner.
 - **LF-62 Soll** `datenblatt.pdf` je Drehtag: eine Tabelle der Takes mit einer Spalte je
   eingeschaltetem Take-Feld, dazu die Splats.
 

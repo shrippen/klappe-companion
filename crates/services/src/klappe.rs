@@ -174,6 +174,12 @@ impl Session {
     fn links(&self) -> Links {
         memo::read_or_default(self.store())
     }
+
+    pub(crate) fn forget_links(&self, ids: &[Uuid]) -> Result<(), ServiceError> {
+        memo::change(self.store(), |links: &mut Links| {
+            links.projects.retain(|id, _| !ids.contains(id));
+        })
+    }
 }
 
 impl Connection {

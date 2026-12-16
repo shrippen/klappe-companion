@@ -59,6 +59,18 @@ pub(crate) fn read_or_default<T: Memo + Default>(store: &Store) -> T {
     }
 }
 
+/// Changes the file as kept. One that cannot be read is an error and stays as it is: for a step that
+/// is done again later and must not lose what is in it.
+pub(crate) fn change<T: Memo + Default>(
+    store: &Store,
+    change: impl FnOnce(&mut T),
+) -> Result<(), ServiceError> {
+    let mut content: T = read(store)?.unwrap_or_default();
+    change(&mut content);
+
+    write(store, &content)
+}
+
 /// Writes the file anew; one that could not be read is copied aside first.
 pub(crate) fn write<T: Memo>(store: &Store, content: &T) -> Result<(), ServiceError> {
     if read::<T>(store).is_err() {

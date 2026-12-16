@@ -31,6 +31,7 @@ mod old;
 mod pages;
 mod pdf;
 mod photo;
+mod project_gone;
 mod projects;
 mod session;
 mod splat_take;

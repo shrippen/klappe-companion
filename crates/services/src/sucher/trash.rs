@@ -58,6 +58,13 @@ impl Session {
         out
     }
 
+    /// The pictures of the project's stills.
+    pub(crate) fn sucher_files(&self, project: Uuid) -> Result<Vec<String>, ServiceError> {
+        let sheet: Sheet = self.project_file(project)?;
+
+        Ok(sheet.stills.iter().map(|s| picture_name(s.id)).collect())
+    }
+
     pub(crate) fn sucher_restore(&mut self, project: Uuid, key: &str) -> Result<(), ServiceError> {
         let id = entry_id(key)?;
         // Joined into an older one since: its stills are there.

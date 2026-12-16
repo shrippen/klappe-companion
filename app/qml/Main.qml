@@ -507,6 +507,12 @@ Kirigami.ApplicationWindow {
 
     Connections {
         target: Platform
+        // Of a project that left the phone (LF-63): a failure is tried again at the next start.
+        function onSecretDeleted(key, status) {
+            if (status !== Platform.SecretStatus.Failed && JSON.parse(Shell.goneSecrets()).includes(key)) {
+                Shell.secretGone(key)
+            }
+        }
         function onOnlineChanged() {
             if (Platform.online) {
                 root.syncIfWaiting()
@@ -674,6 +680,10 @@ Kirigami.ApplicationWindow {
         Shell.open(Platform.dataDir, Platform.outboxDir, Platform.language)
         root.loadPrefs()
         if (Shell.ready) {
+            // The password of a project that left the phone (LF-63) goes with it.
+            for (const key of JSON.parse(Shell.goneSecrets())) {
+                Platform.deleteSecret(key)
+            }
             root.syncAtStart()
         }
     }

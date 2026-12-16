@@ -307,7 +307,9 @@ fn an_old_backup_deletes_no_days_with_its_project() {
 fn a_deleted_group_comes_back_whole_after_a_move_that_broke_off() {
     let dir = TempDir::new().unwrap();
     put_old(&dir);
-    let mark = read_yaml(&old_doc(&dir, DELETED))["deleted"].clone();
+    // Its own mark: no other document that is still to be moved holds it.
+    let mark: Yaml =
+        serde_norway::from_str("{v: 1796330500-0-cf48f740, at: 1796330500-0-cf48f740}").unwrap();
     for (id, whole) in [(OLDER, true), (YOUNGER, false)] {
         let mut doc = read_yaml(&old_doc(&dir, id));
         delete_old(&mut doc, &mark);

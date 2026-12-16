@@ -117,7 +117,7 @@ impl Session {
             eprintln!("safety copy not written: {e}");
         }
         session.record_deletions();
-        session.purge_media();
+        session.purge();
 
         Ok(session)
     }
@@ -172,6 +172,11 @@ impl Session {
         self.sheets.stored()
     }
 
+    /// Whether the project has a VFX document that cannot be read.
+    pub(crate) fn sheet_unreadable(&self, id: Uuid) -> bool {
+        self.sheets.is_unreadable(id)
+    }
+
     /// The stored sheets of the project, several where devices began them apart.
     pub(crate) fn parts(&self, project: Uuid) -> &[Sheet] {
         self.sheets.parts(self.heads.root(project))
@@ -215,6 +220,13 @@ impl Session {
     /// Names of the documents of an older schema that are sound but not moved yet.
     pub(crate) fn unmoved(&self) -> &[String] {
         &self.old.unmoved
+    }
+
+    /// The first document of a project that nobody knows the content of, if there is one.
+    pub(crate) fn unknown(&self) -> Option<String> {
+        let first = self.unreadable().into_iter().next();
+
+        first.or_else(|| self.unmoved().first().cloned())
     }
 
     pub(crate) fn store(&self) -> &Store {
@@ -278,6 +290,26 @@ impl Session {
         }
 
         Ok(())
+    }
+
+    /// Removes the VFX documents, then the heads of the projects. That of `root`, which holds the
+    /// deletion, goes last: without it one joined into it would be in sight again.
+    pub(crate) fn drop_docs(&mut self, root: Uuid, ids: &[Uuid]) -> Result<(), ServiceError> {
+        let at = self.clock.now();
+        let mut sheets = self.sheets.stored().clone();
+        sheets.retain(|id, _| !ids.contains(id));
+        self.sheets
+            .save(&self.store, at, sheets.clone(), Stale::Remove, &self.heads)?;
+        let mut heads = self.heads.stored().clone();
+        heads.retain(|id, _| *id == root || !ids.contains(id));
+        self.heads
+            .save(&self.store, at, heads.clone(), Stale::Remove)?;
+        heads.remove(&root);
+        self.heads.save(&self.store, at, heads, Stale::Remove)?;
+
+        // With its head still there `root` had an empty sheet held.
+        self.sheets
+            .save(&self.store, at, sheets, Stale::Keep, &self.heads)
     }
 
     /// Adds a project made here and saves it. The head goes last: a document without one shows
