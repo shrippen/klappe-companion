@@ -25,8 +25,6 @@ use crate::vfx::VfxDoc;
 
 /// Documents of the projects: `project-<id>`.
 const PREFIX: &str = "project-";
-/// The first schema of a sheet that names no project.
-pub(crate) const HEAD_APART: u64 = 9;
 
 /// The project's part of such a sheet.
 #[derive(Deserialize)]

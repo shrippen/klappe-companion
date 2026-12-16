@@ -492,7 +492,7 @@ Drehtag, Bild und Einstellung abgeleitet; die Felder der Standardvorlage haben f
 jedem Gerät, und gelten je Projekt; alle anderen, auch Projekt und Drehtag, zufällig). Löschvermerk und Feld-IDs gelten nur in
 ihrem Projekt. Zeitstempel und Werte von Zeitfeldern
 (ISO 8601 mit Zeitzone), `schema`. Werte je Feld-ID. `datenblatt.json` enthält die Daten des
-Drehtags ohne Änderungsmarken. Die Sicherung (Schema 9: `projects` mit den Köpfen aller Projekte, `vfx`, `sucher` und `material` mit den Daten der Module je Projekt) enthält zusätzlich je Wert eine
+Drehtags ohne Änderungsmarken. Die Sicherung (`backup`: 1, ihre eigene Nummer; `projects` mit den Köpfen aller Projekte, `vfx`, `sucher` und `material` mit den Daten der Module je Projekt, jeder Teil mit seinem eigenen `schema`) enthält zusätzlich je Wert eine
 Änderungsmarke (Zeit, Zähler, Gerät), je Eintrag den Löschstatus mit Marke und den Papierkorb (LF-63);
 sie dient dem Import (LF-61).
 

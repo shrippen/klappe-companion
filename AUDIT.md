@@ -25,6 +25,8 @@ Geordnet nach Nutzen je Aufwand.
 
 ### 1. Die Sicherungsdatei hat keine eigene Versionsnummer
 
+Behoben: #224
+
 Die Sicherung enthält Projekte, VFX-Daten, Sucherbilder und LUTs (nur ihre Einträge, nicht die Dateien). Als Versionsnummer trägt sie aber die des VFX-Datenblatts, und die wird in Klappe vergeben, also in einem anderen Repo.
 
 **Was es kostet:** Ändert sich der Aufbau der Sicherung, lässt sich das in der Datei nicht kennzeichnen. Kommt etwa ein neuer Teil dazu, liest eine ältere App die Datei ohne Warnung und lässt diesen Teil weg. Umgekehrt ändert jede neue Datenblatt-Fassung die Nummer der Sicherung, auch wenn sich an deren Aufbau nichts geändert hat.

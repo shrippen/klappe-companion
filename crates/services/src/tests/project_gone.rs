@@ -460,7 +460,8 @@ fn a_copy_this_app_does_not_know_stays_as_it_is() {
     std::fs::create_dir_all(&auto).unwrap();
     let copies = [
         json!([]),
-        json!({ "schema": 9, "heads": {} }),
+        json!({ "backup": 1, "heads": {} }),
+        json!({ "backup": 99, "projects": [{ "id": project }] }),
         json!({ "schema": 99, "projects": [{ "id": project }] }),
     ];
     for (n, copy) in copies.iter().enumerate() {
