@@ -254,7 +254,7 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Import melden es. Seine Werte bleiben gespeichert und sind nach dem Ändern des
   Schlüssels wieder im Export.
 - **LF-63 Muss** Nichts geht durch Löschen verloren. Jedes Löschen (Take, Splat, Drehtag, Objektiv,
-  Feld, Projekt) zeigt einige Sekunden „Rückgängig“; das Gelöschte liegt 14 Tage im Papierkorb
+  Feld, Projekt) zeigt einige Sekunden „Rückgängig“, höchstens bis zur nächsten Seite; das Gelöschte liegt 14 Tage im Papierkorb
   (in den Einstellungen), wiederherstellbar; danach verschwindet der Eintrag aus der Liste, und die
   Dateien der Medien (Fotos, Sprachnotizen), die dann weg sind, werden vom Gerät entfernt. Ein Import
   „Ersetzen“ legt die bisherigen Daten vorher als Sicherung in den Papierkorb; der Papierkorb des

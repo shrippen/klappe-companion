@@ -16,11 +16,17 @@ Item {
     // What the dialog and its accept button are called; empty is "Löschen".
     property string heading: ""
 
+    readonly property bool shown: dialog.item?.opened ?? false
+
     signal accepted()
 
     function open() {
         dialog.active = true
         dialog.item.open()
+    }
+
+    function close() {
+        dialog.item?.close()
     }
 
     Loader {
