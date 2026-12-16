@@ -131,6 +131,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "companion-demo"
+version = "0.0.1"
+dependencies = [
+ "companion-services",
+ "jiff 0.2.46",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
 name = "companion-licht"
 version = "0.0.1"
 dependencies = [

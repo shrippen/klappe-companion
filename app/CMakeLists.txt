@@ -246,6 +246,17 @@ target_link_libraries(companion PRIVATE
     Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2 Qt6::Multimedia KF6::Kirigami
     companion_bridge_qml companion_platformplugin)
 
+# Internal demo (Studio Weber data, screenshots only). Never in published builds, so never on
+# Android: scripts/check-no-demo.sh checks every package.
+option(COMPANION_DEMO "Include the internal demo mode (development only)" OFF)
+if(COMPANION_DEMO)
+    if(ANDROID)
+        message(FATAL_ERROR "COMPANION_DEMO is for screenshots on the desktop; never build it for Android")
+    endif()
+    target_compile_definitions(companion PRIVATE COMPANION_DEMO)
+    target_sources(companion PRIVATE demo/demo.cpp demo/demo.h)
+endif()
+
 if(ANDROID)
     set_target_properties(companion PROPERTIES
         QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android"
