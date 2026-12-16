@@ -230,6 +230,7 @@ Item {
         BottomBar {
             id: mainBar
 
+            objectName: "splatBar"
             Layout.fillWidth: true
 
             KanteButton {

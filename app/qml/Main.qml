@@ -614,6 +614,16 @@ Kirigami.ApplicationWindow {
         actionText: Texts.t("ui.trash.undo")
         onActionTriggered: Shell.restore(root.undo.project, root.undo.kind, root.undo.key)
     }
+    // Whoever opens the next page has gone on, and a camera has its buttons where the message is;
+    // the entry is still in the trash.
+    Connections {
+        target: root.pageStack
+        function onPagePushed() { undoToast.hide() }
+    }
+    Connections {
+        target: root.pageLayer
+        function onAboutToShow() { undoToast.hide() }
+    }
 
     // Android's Back closes the window when nothing took the key; with the drawer open it only
     // closes the drawer (one press used to leave the app).

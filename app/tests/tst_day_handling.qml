@@ -64,7 +64,11 @@ TestCase {
 
     // As the offer: "Rückgängig" lay on the tabs.
     function test_the_undo_stands_above_what_is_below_data() {
-        return [{ tag: "takes", tab: 0, below: "mainBar" }, { tag: "open points", tab: 2, below: "tabBar" }]
+        return [
+            { tag: "takes", tab: 0, below: "mainBar" },
+            { tag: "splats", tab: 1, below: "splatBar" },
+            { tag: "open points", tab: 2, below: "tabBar" }
+        ]
     }
 
     function test_the_undo_stands_above_what_is_below(data) {
