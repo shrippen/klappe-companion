@@ -26,6 +26,7 @@ const AUTO_DIR: &str = "auto";
 const ASIDE_DIR: &str = "beiseite";
 const MEDIA_DIR: &str = "medien";
 const MEDIA_TMP_EXT: &str = "tmp";
+const AUTO_TMP: &str = "half.tmp";
 
 /// What can go wrong reading or writing the app's files.
 #[derive(Debug, thiserror::Error)]
@@ -95,9 +96,11 @@ impl Store {
             .map_err(|source| io(&self.data, source))
     }
 
-    /// Removes document `name`; one that is not there is no error.
+    /// Removes document `name` and what a broken-off `save` left of it; one that is not there is no
+    /// error.
     pub fn remove(&self, name: &str) -> Result<(), StoreError> {
         let path = self.doc_path(name)?;
+        remove_if_there(&self.data.join(format!("{name}.{TMP_EXT}")))?;
         remove_if_there(&path)
     }
 
@@ -153,8 +156,9 @@ impl Store {
         let dir = self.data.join(AUTO_DIR);
         fs::create_dir_all(&dir).map_err(|source| io(&dir, source))?;
 
-        // Beside the folder first: a copy written anew is whole, the old or the new one.
-        let tmp = self.data.join(format!("{file}.{MEDIA_TMP_EXT}"));
+        // A copy written anew is whole, the old or the new one. One name for all: at most one half
+        // copy is ever left behind.
+        let tmp = dir.join(AUTO_TMP);
         write_synced(&tmp, bytes)?;
         let to = dir.join(file);
         fs::rename(&tmp, &to).map_err(|source| io(&to, source))
@@ -219,6 +223,11 @@ impl Store {
         fs::read(&path).map_err(|source| io(&path, source))
     }
 
+    /// Removes what a broken-off `put_auto` left.
+    pub fn drop_half_auto(&self) -> Result<(), StoreError> {
+        self.remove_auto(AUTO_TMP)
+    }
+
     /// Removes a safety copy; one that is not there is no error.
     pub fn remove_auto(&self, file: &str) -> Result<(), StoreError> {
         check_name(file)?;
@@ -278,11 +287,27 @@ impl Store {
         remove_if_there(&path)
     }
 
-    /// Removes media file `name`; one that is not there is no error.
+    /// Removes every file of the outbox. Only at start: what lies there then was handed on, or
+    /// belongs to a page that is gone.
+    pub fn clear_outbox(&self) -> Result<(), StoreError> {
+        let entries = fs::read_dir(&self.outbox).map_err(|source| io(&self.outbox, source))?;
+        for entry in entries {
+            let path = entry.map_err(|source| io(&self.outbox, source))?.path();
+            if path.is_file() {
+                remove_if_there(&path)?;
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Removes media file `name` and what a broken-off `put_media` left of it; one that is not
+    /// there is no error.
     pub fn forget_media(&self, name: &str) -> Result<(), StoreError> {
         check_name(name)?;
-        let path = self.data.join(MEDIA_DIR).join(name);
-        remove_if_there(&path)
+        let dir = self.data.join(MEDIA_DIR);
+        remove_if_there(&dir.join(format!("{name}.{MEDIA_TMP_EXT}")))?;
+        remove_if_there(&dir.join(name))
     }
 
     /// The size of a file in the outbox.

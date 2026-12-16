@@ -283,9 +283,10 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   Ein gelöschtes Projekt wird nach den 14 Tagen ganz von diesem Gerät entfernt (Eigentümer,
   16.12.2026): Daten, Bilder, Sprachnotizen und LUTs, auch die, die kein Server hat, Verknüpfung, Konto samt
   Passwort und Einstellungen, ebenfalls frühestens beim zweiten Start. Was ein anderes Projekt zeigt,
-  bleibt. Auch die automatischen Kopien enthalten es dann nicht mehr. Solange ein Projekt auf dem Gerät
-  nicht lesbar ist, wird nichts entfernt. Später kann eine neue Fassung wieder auf das Gerät kommen: mit einer Sicherung oder aus
-  seinem Klappe-Ordner.
+  bleibt. Auch die automatischen Kopien enthalten es dann nicht mehr, und die Exporte und Sicherungen,
+  die noch im Zwischenspeicher der App liegen, gehen mit; was geteilt oder gespeichert wurde, bleibt.
+  Solange ein Projekt auf dem Gerät nicht lesbar ist, wird nichts entfernt. Später kann eine neue
+  Fassung wieder auf das Gerät kommen: mit einer Sicherung oder aus seinem Klappe-Ordner.
 - **LF-62 Soll** `datenblatt.pdf` je Drehtag: eine Tabelle der Takes mit einer Spalte je
   eingeschaltetem Take-Feld, dazu die Splats.
 

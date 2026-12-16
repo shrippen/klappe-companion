@@ -3,7 +3,7 @@
 //! backup or from its Klappe folder.
 //!
 //! ```text
-//! what is kept by project ─► safety copies ─► its files, but for those another project shows ─► data ─► head
+//! what is kept by project ─► copies, outbox ─► its files, but for those another project shows ─► data ─► head
 //! ```
 //! The head goes last: one that broke off is still in the list of deleted projects, and the next
 //! start goes on.
@@ -36,6 +36,7 @@ impl Session {
         let files = self.files_only_of(&ids, &others)?;
         self.forget_settings(&ids)?;
         self.forget_copies(&ids)?;
+        self.store().clear_outbox()?;
         Held::forget(self.store(), &files)?;
         for file in files {
             self.store().forget_media(&file)?;

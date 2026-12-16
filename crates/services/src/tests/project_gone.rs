@@ -9,7 +9,6 @@ use super::light_material::CUBE;
 use super::sucher::keep;
 use super::sync::{fetch, job, with_account};
 use super::sync_media::Memory;
-use super::transfer::hand_over;
 use super::*;
 
 /// 14 days after `NOW`, and the start a day later that removes.
@@ -194,12 +193,13 @@ fn a_joined_project_never_comes_back_when_the_removal_breaks_off() {
 fn a_backup_brings_a_project_back_that_left_the_phone() {
     let dir = TempDir::new().unwrap();
     let (mut session, project, _) = filled(&dir);
-    hand_over(&session, &dir, &dir, "kept.json");
+    let kept = session.backup_text().unwrap();
     session.remove_project(project).unwrap();
     drop(session);
     let mut session = wait(&dir);
     assert!(session.home_view().projects.is_empty());
 
+    std::fs::write(dir.path().join("out/kept.json"), kept).unwrap();
     session.import("kept.json", "merge").unwrap();
 
     session.open_project(project).unwrap();
@@ -413,4 +413,104 @@ fn a_backup_right_after_does_not_name_the_project() {
     assert!(!text.contains(&project.to_string()));
     let held = std::fs::read_to_string(record).unwrap();
     assert!(!held.contains(&medium.to_string()), "{held}");
+}
+
+/// A safety copy as the app of schema 8 wrote it: whole projects, no other part.
+fn old_copy(auto: &std::path::Path) -> Vec<Uuid> {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tests/schema8");
+    let files = std::fs::read_dir(folder)
+        .unwrap()
+        .map(|f| f.unwrap().path());
+    let projects: Vec<serde_json::Value> = files
+        .filter(|f| f.to_string_lossy().contains("project-"))
+        .map(|f| serde_norway::from_str(&std::fs::read_to_string(f).unwrap()).unwrap())
+        .collect();
+    let copy = json!({ "schema": 8, "projects": projects }).to_string();
+    std::fs::create_dir_all(auto).unwrap();
+    std::fs::write(auto.join("auto-2026-12-04-080000.json"), copy).unwrap();
+
+    let ids = projects.iter().map(|p| p["id"].as_str().unwrap());
+    ids.map(|id| id.parse().unwrap()).collect()
+}
+
+// Second review of #222: a copy of an older schema was written anew with empty parts, which no
+// reader takes.
+#[test]
+fn a_copy_of_schema_8_can_still_be_joined() {
+    let dir = TempDir::new().unwrap();
+    let auto = dir.path().join("data/auto");
+    let ids = old_copy(&auto);
+    let (mut session, project, _) = filled(&dir);
+    session.remove_project(project).unwrap();
+    session.forget_copies(&[project]).unwrap();
+    session.forget_copies(&ids[..1]).unwrap();
+
+    session.merge_copy("auto-2026-12-04-080000.json").unwrap();
+
+    let here = |id: &Uuid| session.heads().of(*id).is_some();
+    assert_eq!(
+        ids.iter().map(here).collect::<Vec<_>>(),
+        [false, true, true]
+    );
+}
+
+#[test]
+fn a_copy_this_app_does_not_know_stays_as_it_is() {
+    let dir = TempDir::new().unwrap();
+    let (session, project, _) = filled(&dir);
+    let auto = dir.path().join("data/auto");
+    std::fs::create_dir_all(&auto).unwrap();
+    let copies = [
+        json!([]),
+        json!({ "schema": 9, "heads": {} }),
+        json!({ "schema": 99, "projects": [{ "id": project }] }),
+    ];
+    for (n, copy) in copies.iter().enumerate() {
+        let file = auto.join(format!("auto-2026-12-04-08000{n}.json"));
+        std::fs::write(&file, copy.to_string()).unwrap();
+
+        session.forget_copies(&[project]).unwrap();
+
+        assert_eq!(std::fs::read_to_string(file).unwrap(), copy.to_string());
+    }
+}
+
+// Second review of #222: an export and a backup lay there for good.
+#[test]
+fn what_was_handed_on_goes_too() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, project, _) = filled(&dir);
+    session.export_day(session.sheet().days[0].id).unwrap();
+    session.backup().unwrap();
+    session.remove_project(project).unwrap();
+    drop(session);
+
+    drop(goes_after_due(&dir));
+
+    let left = std::fs::read_dir(dir.path().join("out")).unwrap().count();
+    assert_eq!(left, 0);
+}
+
+// A crash in the middle of a write leaves the half file beside the whole one.
+#[test]
+fn half_written_files_go_too() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, project, medium) = filled(&dir);
+    session.remove_project(project).unwrap();
+    drop(session);
+    let data = dir.path().join("data");
+    std::fs::create_dir_all(data.join("auto")).unwrap();
+    for file in [
+        format!("vfx-{project}.yaml.tmp"),
+        format!("kopf-{project}.yaml.tmp"),
+        format!("medien/{medium}.jpg.tmp"),
+        "auto/half.tmp".to_string(),
+    ] {
+        std::fs::write(data.join(file), project.to_string()).unwrap();
+    }
+
+    drop(goes_after_due(&dir));
+
+    assert_eq!(traces(&dir, project), Vec::<PathBuf>::new());
+    assert_eq!(media(&dir), 0);
 }

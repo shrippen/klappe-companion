@@ -163,9 +163,10 @@ impl Session {
     }
 
     /// Takes the projects out of the copies in `auto/`: those of their own documents go, a backup
-    /// is written anew without them, and one that holds no other goes too. One that is no backup
-    /// any more stays: nothing can be read from it here either.
+    /// is written anew without them, and one that holds no other goes too. One this app cannot read
+    /// stays as it is.
     pub(crate) fn forget_copies(&self, ids: &[Uuid]) -> Result<(), ServiceError> {
+        self.store().drop_half_auto()?;
         for name in self.store().auto_names()? {
             if ids.iter().any(|id| name.contains(&id.to_string())) {
                 self.store().remove_auto(&name)?;

@@ -95,19 +95,23 @@ pub(crate) enum Rest {
     Nothing,
 }
 
-/// The backup without the projects, of every schema; all else stays as it is written there.
-pub(crate) fn without(backup: &[u8], ids: &[Uuid]) -> Result<Rest, serde_json::Error> {
+/// The backup without the projects, of every schema this app reads; all else stays as it is written
+/// there, and a part it does not have is not added.
+pub(crate) fn without(backup: &[u8], ids: &[Uuid]) -> Result<Rest, ServiceError> {
     let ids: Vec<String> = ids.iter().map(Uuid::to_string).collect();
     let mut raw: serde_json::Value = serde_json::from_slice(backup)?;
+    klappe_datenblatt::check_schema(raw.get("schema").and_then(|s| s.as_u64()))?;
     let before = raw.clone();
 
-    let mut left = 0;
-    if let Some(projects) = raw["projects"].as_array_mut() {
-        projects.retain(|p| !ids.iter().any(|id| p["id"] == id.as_str()));
-        left = projects.len();
-    }
+    let projects = raw.get_mut("projects").and_then(|p| p.as_array_mut());
+    let projects = projects.ok_or(ServiceError::Unknown {
+        what: "part of a backup",
+        name: "projects".to_string(),
+    })?;
+    projects.retain(|p| !ids.iter().any(|id| p["id"] == id.as_str()));
+    let left = projects.len();
     for part in ["vfx", "sucher", "material"] {
-        if let Some(files) = raw[part].as_object_mut() {
+        if let Some(files) = raw.get_mut(part).and_then(|f| f.as_object_mut()) {
             files.retain(|id, _| !ids.contains(id));
         }
     }
