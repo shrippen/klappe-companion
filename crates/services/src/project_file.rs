@@ -18,7 +18,7 @@ pub(crate) trait ProjectFile: Default + Serialize + DeserializeOwned {
     const PREFIX: &'static str;
 
     /// The document as kept; one that a later app wrote is refused.
-    fn read(doc: Value) -> Result<Self, ServiceError>;
+    fn from_doc(doc: Value) -> Result<Self, ServiceError>;
 
     /// The highest mark in it.
     fn high(&self) -> Mark;
@@ -39,7 +39,7 @@ impl Session {
             return Ok(T::default());
         };
 
-        T::read(doc)
+        T::from_doc(doc)
     }
 
     /// The marks of later edits lie above those of every project's document, also after a restart.
