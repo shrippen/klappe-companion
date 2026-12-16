@@ -348,3 +348,55 @@ fn days_of_one_name_are_offered_after_the_projects_are_joined() {
     assert_eq!(offers.len(), 1);
     assert_eq!(offers[0].kind, OfferKind::Day);
 }
+
+/// A folder where the project's document is first written makes each save of it fail, as a full
+/// phone does.
+fn break_doc(dir: &TempDir, project: Uuid) -> std::path::PathBuf {
+    let tmp = dir.path().join(format!("data/vfx-{project}.yaml.tmp"));
+    std::fs::create_dir(&tmp).unwrap();
+
+    tmp
+}
+
+// CodeRabbit on #213: the head was joined, the sheets were not moved, and the younger's days were
+// neither shown nor synced until a later start.
+#[test]
+fn a_join_whose_move_fails_still_shows_and_syncs_both() {
+    let (da, _db, mut a, _b) = two_projects();
+    let offer = a.join_offers().remove(0);
+    let tmp = break_doc(&da, offer.older);
+
+    a.join_projects(offer.older, offer.younger).unwrap();
+
+    let names = |s: &Session| -> Vec<String> {
+        let mut names: Vec<String> = s.day_list().into_iter().map(|d| d.name).collect();
+        names.sort();
+
+        names
+    };
+    assert_eq!(names(&a), ["DT01", "DT02"]);
+    let file = String::from_utf8(a.own_bytes(offer.older).unwrap()).unwrap();
+    assert!(file.contains("DT01") && file.contains("DT02"));
+
+    // Edited before the move is made up for, nothing of it is lost.
+    std::fs::remove_dir(tmp).unwrap();
+    a.add_day("DT03").unwrap();
+    let a = open_bare(da.path(), NOW);
+    assert_eq!(names(&a).len(), 3);
+    assert_eq!(project_files(&da).len(), 1);
+}
+
+#[test]
+fn an_edit_after_a_failed_import_is_the_newest() {
+    let (da, db) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let mut a = open_bare(da.path(), NOW);
+    a.add_project("A").unwrap();
+    let mut b = open_bare(db.path(), "2026-12-24T08:00:00+01:00");
+    let project = b.add_project("B").unwrap().id();
+    hand_over(&b, &db, &da, "b.json");
+    break_doc(&da, project);
+
+    assert!(a.import("b.json", "merge").is_err());
+
+    assert!(a.next_now().mark > a.heads().high());
+}

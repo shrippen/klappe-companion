@@ -10,7 +10,7 @@ use crate::session::Session;
 use crate::shared_file::{folder, SharedFile};
 use crate::sync_media::{MediaPlan, MediaRef};
 
-/// A still has the camera's own resolution: 50 megapixels as JPEG are about 20 MB.
+/// Far above a still, which has about the size of a phone's screen: only keeps a wrong file out.
 const PICTURE_MAX_BYTES: u64 = 40 * 1024 * 1024;
 
 impl SharedFile for Sheet {

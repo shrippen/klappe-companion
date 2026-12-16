@@ -52,6 +52,11 @@ ShellPage {
                 return
             }
         }
+        // Deleted on another phone: the page would go on taking a name and a note.
+        if (page.opened && page.still.id === page.stillId) {
+            viewer.close()
+            page.leave()
+        }
     }
 
     // Another still of the location: what is being typed is the one's before, and saved as its when

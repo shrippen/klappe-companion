@@ -1,12 +1,12 @@
 //! The stills between the devices of a project (E-30): `unterwegs/sucher/`, against a server kept
 //! in memory.
 
-use klappe_datenblatt::{device_file, device_yaml};
+use klappe_datenblatt::device_file;
 use klappe_remote::Fetched;
 
 use super::klappe::example;
 use super::sucher::{keep, PICTURE};
-use super::sync::{fetch, job, with_account};
+use super::sync::{fetch, job, older_of_both, with_account};
 use super::sync_media::Memory;
 use super::*;
 use crate::sync::SyncUpload;
@@ -101,6 +101,23 @@ fn a_still_and_the_format_reach_the_other_phone() {
     assert_eq!(shown(&one), [("Burgtor".to_string(), true)]);
 }
 
+// Review of #212: the 14 days of a deletion from another phone began only with the next save.
+#[test]
+fn a_deletion_the_sync_brings_is_seen_at_once() {
+    let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let (mut one, mut two) = (with_account(&dir), with_account(&other_dir));
+    let id = keep(&mut one, &dir, None);
+    let from_one = file(&mut one);
+    take(&mut two, vec![], vec![from_one]);
+    two.sucher_remove(id).unwrap();
+    let from_two = file(&mut two);
+
+    take(&mut one, vec![], vec![from_two]);
+
+    let seen = std::fs::read_to_string(dir.path().join("data/papierkorb.yaml"));
+    assert!(seen.unwrap_or_default().contains(&id.to_string()));
+}
+
 #[test]
 fn a_picture_the_server_holds_comes_back_to_its_own_phone() {
     let dir = TempDir::new().unwrap();
@@ -148,17 +165,15 @@ fn a_newer_own_file_of_the_sucher_is_named_and_not_written_over() {
 // The project of another phone may be the older one: the stills follow it.
 #[test]
 fn stills_stay_when_the_sync_joins_the_project_into_an_older_one() {
-    let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let dir = TempDir::new().unwrap();
     let mut session = with_account(&dir);
     let id = keep(&mut session, &dir, None);
-    let mut other = open_bare(other_dir.path(), "2026-12-01T08:00:00+01:00");
-    other.add_project("Q").unwrap();
-    let sheet = Fetched {
-        path: device_file(other.device()),
-        bytes: device_yaml(&other.stored()).unwrap().into_bytes(),
-    };
+    let own = session.current().unwrap();
+    let sheet = older_of_both(&mut session, &dir);
 
     let upload = take(&mut session, vec![sheet], vec![]);
+
+    assert_ne!(session.project_root(own), own, "joined into the older");
 
     assert_eq!(shown(&session), [(String::new(), true)]);
     let text = String::from_utf8(upload.stills().unwrap().to_vec()).unwrap();

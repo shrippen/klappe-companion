@@ -363,7 +363,6 @@ impl Session {
         };
         let days = self.sheet_of(project).map(marked).unwrap_or_default();
 
-        self.edit_head(project, |head, now| head.deleted = Reg::new(None, now.mark))?;
         if !days.is_empty() {
             self.edit_in(project, |sheet, now| {
                 for day in &days {
@@ -373,6 +372,8 @@ impl Session {
                 Ok(())
             })?;
         }
+        // Last, as it takes the mark the days are found by: a restore that failed is done again.
+        self.edit_head(project, |head, now| head.deleted = Reg::new(None, now.mark))?;
         self.set_current(Some(project));
         self.note_use(project, None);
 

@@ -435,3 +435,14 @@ fn the_zip_does_not_promise_a_photo_this_device_lacks() {
         ]
     );
 }
+
+// A folder that cannot be listed gave a backup without the stills, and "Replace" went on.
+#[test]
+fn a_backup_that_cannot_see_the_files_is_refused() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    session.add_project("A").unwrap();
+    std::fs::rename(dir.path().join("data"), dir.path().join("away")).unwrap();
+
+    assert!(session.backup_text().is_err());
+}
