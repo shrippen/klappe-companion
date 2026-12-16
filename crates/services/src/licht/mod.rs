@@ -15,7 +15,7 @@ mod lut;
 mod material;
 mod picture;
 mod show;
-pub(crate) mod sync;
+mod sync;
 mod templates;
 mod trash;
 

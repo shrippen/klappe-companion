@@ -18,6 +18,7 @@ mod prefs;
 mod project;
 mod project_file;
 mod session;
+mod shared_file;
 mod sucher;
 mod sync;
 mod sync_media;

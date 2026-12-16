@@ -613,6 +613,49 @@ fn a_deleted_still_comes_back_to_its_project() {
     assert_eq!(session.sucher_stills(None).unwrap().len(), 1);
 }
 
+// Once the server holds its file it need not stay: a restore fetches it again.
+#[test]
+fn the_file_of_a_still_the_server_holds_goes_after_14_days() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _) = start_p(dir.path(), t0());
+    std::fs::write(dir.path().join("out/a.jpg"), PHOTO).unwrap();
+    let nowhere = (f64::NAN, f64::NAN);
+    let shot = crate::Shot::from_parts(50.0, (0.0, 0.0), "", "", nowhere);
+    let id = session.sucher_keep("a.jpg", shot).unwrap();
+    hold(&dir, id);
+    session.sucher_remove(id).unwrap();
+
+    let (session, _) = reopen(&dir, session, KEEP_DAYS, 0);
+    assert!(file_of(&dir, id).exists(), "the first start only notes it");
+    let (_session, _) = reopen(&dir, session, KEEP_DAYS + 1, 0);
+
+    assert!(!file_of(&dir, id).exists());
+}
+
+#[test]
+fn the_file_of_another_devices_still_goes_as_it_came_from_the_server() {
+    let (dir_a, dir_b) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let (mut a, _) = start_p(dir_a.path(), t0());
+    std::fs::write(dir_a.path().join("out/a.jpg"), PHOTO).unwrap();
+    let nowhere = (f64::NAN, f64::NAN);
+    let shot = crate::Shot::from_parts(50.0, (0.0, 0.0), "", "", nowhere);
+    let id = a.sucher_keep("a.jpg", shot).unwrap();
+    a.sucher_remove(id).unwrap();
+    let project = a.current().unwrap();
+    let stills: klappe_sucher::Sheet = a.project_file(project).unwrap();
+    let (mut b, _) = start(dir_b.path(), t0());
+    hand_over(&a, &dir_a, &dir_b, "one.json");
+    b.import("one.json", "merge").unwrap();
+    b.save_project_file(project, &stills).unwrap();
+    b.store().put_media(&format!("{id}.jpg"), PHOTO).unwrap();
+    b.record_deletions();
+
+    let (b, _) = reopen(&dir_b, b, KEEP_DAYS, 0);
+    let (_b, _) = reopen(&dir_b, b, KEEP_DAYS + 1, 0);
+
+    assert!(!file_of(&dir_b, id).exists());
+}
+
 #[test]
 fn every_kind_is_found_by_its_name() {
     for name in ["project", "take", "field", "still", "wall", "picture"] {

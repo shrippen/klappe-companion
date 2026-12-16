@@ -10,7 +10,7 @@ use klappe_sucher::Sheet;
 use crate::project_file::ProjectFile;
 use crate::{KlappeFiles, ServiceError, Shot};
 
-const PICTURE: &[u8] = b"JPEG-BYTES";
+pub(super) const PICTURE: &[u8] = b"JPEG-BYTES";
 const LATER: &str = "2026-12-04T09:41:00+01:00";
 const BURGHOF: &str = "Burghof";
 const TURM: &str = "Bergfried";
@@ -41,7 +41,7 @@ fn with_places(dir: &TempDir) -> (Session, &'static str, &'static str) {
     (session, hof, saal)
 }
 
-fn keep(session: &mut Session, dir: &TempDir, place: Option<&str>) -> Uuid {
+pub(super) fn keep(session: &mut Session, dir: &TempDir, place: Option<&str>) -> Uuid {
     pick(dir, "a.jpg");
     let shot = Shot {
         place: place.map(str::to_string),
