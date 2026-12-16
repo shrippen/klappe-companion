@@ -22,13 +22,14 @@ use serde_norway::Value;
 use uuid::Uuid;
 
 use crate::error::ServiceError;
-use crate::project_file::ProjectFile;
+use crate::project_file::{known_schema, ProjectFile};
 use crate::session::Session;
 use crate::trash::Removed;
 use foot::FootField;
 
 pub use lenses::{parse_focal, FinderLenses, LensKind};
 pub use look::FinderLook;
+pub(crate) use look::FinderPrefs;
 pub use trash::Kind;
 
 #[cfg(test)]
@@ -41,13 +42,7 @@ impl ProjectFile for Sheet {
     const PREFIX: &'static str = "sucher-";
 
     fn from_doc(doc: Value) -> Result<Self, ServiceError> {
-        let schema = doc.get("schema").and_then(Value::as_u64).unwrap_or(0);
-        if schema > u64::from(SCHEMA) {
-            return Err(ServiceError::NewerFile {
-                doc: "sucher",
-                schema: u32::try_from(schema).unwrap_or(u32::MAX),
-            });
-        }
+        known_schema(&doc, "sucher", SCHEMA)?;
 
         Ok(serde_norway::from_value(doc)?)
     }
@@ -116,9 +111,10 @@ impl Session {
         }
     }
 
-    /// The stills follow a project joined into an older one.
-    pub(crate) fn join_stills(&mut self, root: impl Fn(Uuid) -> Uuid) {
-        self.join_project_files::<Sheet>(root);
+    /// The stills and the settings follow a project joined into an older one.
+    pub(crate) fn join_sucher(&mut self, root: impl Fn(Uuid) -> Uuid) {
+        self.join_project_files::<Sheet>(&root);
+        self.join_project_files::<FinderPrefs>(&root);
     }
 
     /// Runs `change` on the project's sheet and saves it; nothing is kept when it fails.

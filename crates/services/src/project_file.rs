@@ -30,6 +30,19 @@ pub(crate) trait ProjectFile: Default + Serialize + DeserializeOwned {
     fn joined(self, other: Self) -> Self;
 }
 
+/// Refuses a document of a later app: writing it back would lose what this one cannot read.
+pub(crate) fn known_schema(doc: &Value, name: &'static str, max: u32) -> Result<(), ServiceError> {
+    let schema = doc.get("schema").and_then(Value::as_u64).unwrap_or(0);
+    if schema > u64::from(max) {
+        return Err(ServiceError::NewerFile {
+            doc: name,
+            schema: u32::try_from(schema).unwrap_or(u32::MAX),
+        });
+    }
+
+    Ok(())
+}
+
 fn doc<T: ProjectFile>(project: Uuid) -> String {
     format!("{}{project}", T::PREFIX)
 }
@@ -105,14 +118,33 @@ impl Session {
     ) -> Result<Vec<Uuid>, ServiceError> {
         let keep = files.keys().chain(stay).copied().collect();
         for (id, file) in files {
-            let file = match self.project_file::<T>(id) {
-                Ok(_) => file,
-                Err(_) => self.set_aside(id, file)?,
-            };
-            self.save_project_file(id, &file)?;
+            self.put_file(id, file)?;
         }
 
         Ok(keep)
+    }
+
+    /// Writes `file` over the project's document; one that cannot be read is copied aside first.
+    pub(crate) fn put_file<T: ProjectFile>(
+        &mut self,
+        id: Uuid,
+        file: T,
+    ) -> Result<(), ServiceError> {
+        let file = match self.project_file::<T>(id) {
+            Ok(_) => file,
+            Err(_) => self.set_aside(id, file)?,
+        };
+
+        self.save_project_file(id, &file)
+    }
+
+    /// For settings, written anew with `put_file`: ones that cannot be read are the defaults, as
+    /// the module must work all the same.
+    pub(crate) fn file_or_default<T: ProjectFile>(&self, project: Uuid) -> T {
+        self.project_file(project).unwrap_or_else(|e| {
+            eprintln!("{} unreadable, the defaults: {e}", doc::<T>(project));
+            T::default()
+        })
     }
 
     /// Removes the documents of the projects not in `keep`, but for those that cannot be read.

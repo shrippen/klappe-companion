@@ -8,7 +8,7 @@ use crate::Theme;
 const XML: &str = "../../app/android/res/xml";
 
 /// The person's own files, which go along to a new phone.
-const MOVING: [&str; 2] = ["einstellungen", "sucher"];
+const MOVING: [&str; 1] = ["einstellungen"];
 
 /// The name of every file with an `impl Memo for` in the crate.
 fn memos(dir: &Path, found: &mut Vec<String>) {
@@ -34,7 +34,7 @@ fn the_files_of_this_phone_stay_out_of_every_backup() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut found = Vec::new();
     memos(&root.join("src"), &mut found);
-    assert_eq!(found.len(), 12, "{found:?}");
+    assert_eq!(found.len(), 11, "{found:?}");
 
     // Cloud backup and device transfer in the first file, the one block of the second.
     for (file, blocks) in [("data_extraction_rules.xml", 2), ("backup_rules.xml", 1)] {

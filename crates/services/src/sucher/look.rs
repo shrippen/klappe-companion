@@ -1,16 +1,18 @@
 //! What the Sucher shows over its picture: the frame lines and the look LUT, its own choice apart
-//! from Licht's (owner, 15.12.2026), kept per project on this device (`sucher.yaml`). The LUTs are the
-//! project's, one list for both.
+//! from Licht's (owner, 15.12.2026), kept on this device, per project
+//! (`einstellungen-sucher-<project id>.yaml`). The LUTs are the project's, one list for both.
 
 use std::collections::BTreeMap;
 
+use klappe_datenblatt::Mark;
 use serde::{Deserialize, Serialize};
+use serde_norway::Value;
 use uuid::Uuid;
 
 use super::foot::FootFields;
 use super::lenses::FinderLenses;
 use crate::error::ServiceError;
-use crate::memo::{self, Memo};
+use crate::project_file::{known_schema, ProjectFile};
 use crate::session::Session;
 
 const FRAME_RATIO: f64 = 2.39;
@@ -40,71 +42,66 @@ impl Default for FinderLook {
     }
 }
 
-/// How the Sucher is set in one project.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+const SCHEMA: u32 = 1;
+
+/// How the Sucher is set in one project (owner, 15.12.2026).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct FinderPrefs {
+    pub(super) schema: u32,
     /// What the line under a still shows.
     pub(super) foot: FootFields,
     pub(super) look: FinderLook,
     pub(super) lenses: FinderLenses,
 }
 
-/// How the Sucher is set, by project (owner, 15.12.2026).
-#[derive(Debug, Default, Serialize, Deserialize)]
-#[serde(default)]
-struct Finders {
-    projects: BTreeMap<Uuid, FinderPrefs>,
+impl Default for FinderPrefs {
+    fn default() -> Self {
+        Self {
+            schema: SCHEMA,
+            foot: FootFields::default(),
+            look: FinderLook::default(),
+            lenses: FinderLenses::default(),
+        }
+    }
 }
 
-impl Memo for Finders {
-    const DOC: &'static str = "sucher";
+impl ProjectFile for FinderPrefs {
+    const PREFIX: &'static str = "einstellungen-sucher-";
+
+    fn from_doc(doc: Value) -> Result<Self, ServiceError> {
+        known_schema(&doc, "einstellungen-sucher", SCHEMA)?;
+
+        Ok(serde_norway::from_value(doc)?)
+    }
+
+    /// Settings carry no marks: they stay on this device.
+    fn high(&self) -> Mark {
+        Mark::ZERO
+    }
+
+    /// The older project keeps its own; without any it takes those of the one joined into it.
+    fn joined(self, other: Self) -> Self {
+        if self == Self::default() {
+            return other;
+        }
+
+        self
+    }
 }
 
 impl Session {
     /// The open project's settings, the defaults until it has its own.
     pub(super) fn finder_prefs(&self) -> FinderPrefs {
         self.current()
-            .and_then(|id| self.finders().projects.remove(&id))
+            .map(|id| self.file_or_default(id))
             .unwrap_or_default()
     }
 
     pub(super) fn save_finder(&mut self, set: FinderPrefs) -> Result<(), ServiceError> {
         let project = self.current().ok_or(ServiceError::NoProject)?;
-        let mut next = self.finders();
-        next.projects.insert(project, set);
 
-        memo::write(self.store(), &next)
-    }
-
-    fn finders(&self) -> Finders {
-        memo::read_or_default(self.store())
-    }
-
-    pub(crate) fn forget_finders(&self, ids: &[Uuid]) -> Result<(), ServiceError> {
-        memo::change(self.store(), |finders: &mut Finders| {
-            finders.projects.retain(|id, _| !ids.contains(id));
-        })
-    }
-
-    /// The older project keeps its own settings; without any it takes those of the one joined into
-    /// it. A failed write is logged: they are only settings.
-    pub(crate) fn join_finders(&self, root: impl Fn(Uuid) -> Uuid) {
-        let mut next = self.finders();
-        let joined: Vec<Uuid> = next.projects.keys().copied().collect();
-        let joined: Vec<Uuid> = joined.into_iter().filter(|id| root(*id) != *id).collect();
-        if joined.is_empty() {
-            return;
-        }
-
-        for id in joined {
-            if let Some(set) = next.projects.remove(&id) {
-                next.projects.entry(root(id)).or_insert(set);
-            }
-        }
-        if let Err(e) = memo::write(self.store(), &next) {
-            eprintln!("{}.yaml not written: {e}", Finders::DOC);
-        }
+        self.put_file(project, set)
     }
 
     /// The open project gets the Sucher's settings of `from`, its camera format too.
@@ -114,10 +111,9 @@ impl Session {
         from: Uuid,
         luts: &BTreeMap<Uuid, Uuid>,
     ) -> Result<(), ServiceError> {
-        if let Some(mut set) = self.finders().projects.remove(&from) {
-            set.look.lut = set.look.lut.and_then(|id| luts.get(&id).copied());
-            self.save_finder(set)?;
-        }
+        let mut set: FinderPrefs = self.file_or_default(from);
+        set.look.lut = set.look.lut.and_then(|id| luts.get(&id).copied());
+        self.save_finder(set)?;
         let format = self
             .project_file::<klappe_sucher::Sheet>(from)?
             .project_format();

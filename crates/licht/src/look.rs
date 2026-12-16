@@ -1,4 +1,4 @@
-//! The settings of the analysis views, kept per phone.
+//! The settings of the analysis views.
 
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -196,24 +196,12 @@ mod tests {
     }
 
     #[test]
-    fn a_book_without_a_look_reads() {
-        let book: crate::Book = serde_norway::from_str("schema: 1\n").unwrap();
-        assert_eq!(book.look(None), Look::default());
+    fn a_look_reads_with_the_defaults_for_what_it_lacks() {
         let part: Look = serde_norway::from_str("view: scope\nwave_mode: parade\n").unwrap();
         assert_eq!(
             (part.view, part.wave_mode, part.legend),
             (View::Scope, WaveMode::Parade, true)
         );
-    }
-
-    // Review #177: a look an earlier build wrote (`view: ""`) set the whole book aside, with its
-    // measurements; only the look goes back to its defaults.
-    #[test]
-    fn a_book_with_an_unreadable_look_keeps_the_rest() {
-        let text = "schema: 1\nsetup:\n  distance_cm: 300\nlooks:\n  00000000-0000-0000-0000-000000000000:\n    view: \"\"\n    legend: false\n";
-        let book: crate::Book = serde_norway::from_str(text).unwrap();
-        assert_eq!(book.setup.distance_cm, Some(300));
-        assert_eq!(book.look(None), Look::default());
     }
 
     // Review #185: a picture kept in a view a later app no longer knows set the measurements aside.
@@ -223,16 +211,6 @@ mod tests {
         let book: crate::Book = serde_norway::from_str(text).unwrap();
         assert_eq!(book.setup.distance_cm, Some(300));
         assert_eq!(book.pictures.len(), 1);
-    }
-
-    // Review #177: a look with a wrong number read, and every later setLook was refused.
-    #[test]
-    fn a_book_with_wrong_numbers_in_its_look_reads_the_defaults() {
-        let book: crate::Book = serde_norway::from_str(
-            "schema: 1\nlooks:\n  00000000-0000-0000-0000-000000000000:\n    frame_ratio: 50\n",
-        )
-        .unwrap();
-        assert_eq!(book.look(None), Look::default());
     }
 
     #[test]

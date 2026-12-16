@@ -1,6 +1,6 @@
 //! The light module's part of the session: the greenscreen being lit and the measurements kept.
-//! The measurements belong to no project, the settings of the views and the checks before the
-//! shoot to the open one; its document is `<data>/licht.yaml`.
+//! The measurements belong to no project (`<data>/licht.yaml`), the settings of the views and the
+//! checks before the shoot to the open one (`<data>/einstellungen-licht-<project id>.yaml`).
 //!
 //! ```text
 //! page: frame (JSON, several a second) ──► light_frame ──► LightView   nothing is saved
@@ -14,6 +14,7 @@ mod frames;
 mod lut;
 mod material;
 mod picture;
+mod settings;
 mod show;
 mod sync;
 mod templates;
@@ -22,7 +23,7 @@ mod trash;
 use std::collections::BTreeMap;
 
 use companion_licht as licht;
-use companion_licht::{Book, Frame, Look, Response, Wall};
+use companion_licht::{Book, Frame, Look, Response, Settings, Wall};
 use companion_store::Store;
 use uuid::Uuid;
 
@@ -169,10 +170,10 @@ impl Session {
         file: Option<String>,
     ) -> Result<Uuid, ServiceError> {
         let (name, at) = (self.next_light_name(), self.now().timestamp());
-        let project = self.current();
+        let checks = self.light_settings().checks();
 
         self.edit_light(|book| {
-            book.keep(project, id, &name, at, wall, file);
+            book.keep(checks, id, &name, at, wall, file);
             Ok(id)
         })
     }
@@ -196,20 +197,10 @@ impl Session {
         })
     }
 
-    /// The material and the settings follow a project joined into an older one; a failed write is
-    /// logged, as for the app's settings.
-    pub(crate) fn join_light_looks(&mut self, root: impl Fn(Uuid) -> Uuid) {
+    /// The material and the settings follow a project joined into an older one.
+    pub(crate) fn join_light(&mut self, root: impl Fn(Uuid) -> Uuid) {
         self.join_project_files::<licht::Material>(&root);
-        if !self.light.book.clone().join_looks(&root) {
-            return;
-        }
-        let saved = self.edit_light(|book| {
-            book.join_looks(&root);
-            Ok(())
-        });
-        if let Err(e) = saved {
-            eprintln!("{DOC}.yaml not written: {e}");
-        }
+        self.join_project_files::<Settings>(&root);
     }
 
     /// The open project gets the material, the settings of the views and the checks of `from`;
@@ -219,22 +210,20 @@ impl Session {
         from: Uuid,
     ) -> Result<BTreeMap<Uuid, Uuid>, ServiceError> {
         let copied = self.copy_material(from);
-        let mut look = self.light.book.look(Some(from));
+        let mut set: Settings = self.file_or_default(from);
+        let mut look = set.look();
         look.lut = look.lut.and_then(|id| copied.get(&id).copied());
         look.false_own = look.false_own.and_then(|id| copied.get(&id).copied());
+        set.set_look(look)?;
 
-        let to = self.current();
-        self.edit_light(|book| {
-            book.copy_checks(from, to);
-            Ok(())
-        })?;
+        self.put_file(self.current().unwrap_or_default(), set)?;
 
-        self.set_light_look(look).map(|()| copied)
+        Ok(copied)
     }
 
     /// The settings of the analysis views in the open project.
     pub fn light_look(&self) -> Look {
-        let look = self.light.book.look(self.current());
+        let look = self.light_settings().look();
 
         Look {
             // Taken out meanwhile, also by another device.
@@ -252,9 +241,8 @@ impl Session {
         if let Some(id) = look.false_own.filter(|id| self.own_template(*id).is_none()) {
             return Err(licht::MaterialError::NotFound(id).into());
         }
-        let project = self.current();
 
-        self.edit_light(|book| book.set_look(project, look))
+        self.edit_light_settings(|set| set.set_look(look))
     }
 
     pub fn rename_light(&mut self, id: Uuid, name: &str) -> Result<(), ServiceError> {
