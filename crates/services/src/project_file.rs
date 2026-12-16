@@ -96,25 +96,31 @@ impl Session {
         Ok(())
     }
 
-    /// `files`, of a backup, become the documents; of the others only those of the projects that
-    /// `stay` are left, and those that cannot be read.
-    pub(crate) fn replace_files<T: ProjectFile>(
+    /// Writes `files`, of a backup, over the documents. The projects whose documents are to stay
+    /// after it: theirs and `stay`; the others go with `drop_files`.
+    pub(crate) fn put_files<T: ProjectFile>(
         &mut self,
         files: BTreeMap<Uuid, T>,
         stay: &[Uuid],
-    ) -> Result<(), ServiceError> {
-        let own = self.project_files::<T>()?;
-        for id in own.keys().filter(|id| !files.contains_key(id)) {
-            if !stay.contains(id) {
-                self.store().remove(&doc::<T>(*id))?;
-            }
-        }
+    ) -> Result<Vec<Uuid>, ServiceError> {
+        let keep = files.keys().chain(stay).copied().collect();
         for (id, file) in files {
             let file = match self.project_file::<T>(id) {
                 Ok(_) => file,
                 Err(_) => self.set_aside(id, file)?,
             };
             self.save_project_file(id, &file)?;
+        }
+
+        Ok(keep)
+    }
+
+    /// Removes the documents of the projects not in `keep`, but for those that cannot be read.
+    pub(crate) fn drop_files<T: ProjectFile>(&mut self, keep: &[Uuid]) -> Result<(), ServiceError> {
+        for id in self.project_files::<T>()?.keys() {
+            if !keep.contains(id) {
+                self.store().remove(&doc::<T>(*id))?;
+            }
         }
 
         Ok(())
