@@ -117,7 +117,7 @@ pub struct SyncFetch {
     job: SyncJob,
     klappe: KlappeFiles,
     devices: Vec<Fetched>,
-    /// The files of `unterwegs/licht/`: the monitor's material.
+    /// The files of `unterwegs/material/`: the monitor's material.
     light: Vec<Fetched>,
     /// The files of `unterwegs/geraete/`: the names of the devices (`devices.rs`).
     names: Vec<Fetched>,
@@ -128,7 +128,7 @@ pub struct SyncFetch {
 pub struct SyncUpload {
     job: SyncJob,
     bytes: Vec<u8>,
-    /// This device's file for `unterwegs/licht/`; none while there is nothing to share, or when
+    /// This device's file for `unterwegs/material/`; none while there is nothing to share, or when
     /// the one on the server was left alone.
     light: Option<Vec<u8>>,
     /// This device's file for `unterwegs/geraete/`.
