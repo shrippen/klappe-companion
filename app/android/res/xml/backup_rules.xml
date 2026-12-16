@@ -7,6 +7,7 @@
     <exclude domain="file" path="data/klappe.yaml" />
     <exclude domain="file" path="data/klappe/" />
     <exclude domain="file" path="data/medien/" />
+    <exclude domain="file" path="data/beiseite/" />
     <exclude domain="file" path="data/abgleich.yaml" />
     <exclude domain="file" path="data/geraet-name.yaml" />
     <exclude domain="file" path="data/andere-geraete.yaml" />

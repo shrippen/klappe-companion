@@ -25,7 +25,11 @@ Flow {
             foot.read()
             foot.changed()
         }
-        if (key === "position" && next.includes(key)) {
+        if (key !== "position") {
+            return
+        }
+        foot.refused = false
+        if (next.includes(key)) {
             Position.ask()
         }
     }

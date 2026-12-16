@@ -57,7 +57,7 @@ impl Session {
         let Some(project) = self.current() else {
             return Ok(None);
         };
-        let links = self.links()?;
+        let links = self.links();
 
         Ok(self.link_of(&links, project))
     }
@@ -71,11 +71,12 @@ impl Session {
         }
 
         // The copy of another folder would offer the shots of the wrong Klappe project. It
-        // goes first: cut short, the link stays the old one, never the copy of the old folder.
-        let mut links = self.links()?;
+        // goes first, also when the folder before is not known (no link, or an unreadable one):
+        // cut short, the link stays the old one, never the copy of the old folder.
+        let mut links = self.links();
         let project = self.link_of(&links, current).map_or(current, |l| l.project);
         let before = links.projects.insert(project, folder.to_string());
-        if before.is_some_and(|old| old != folder) {
+        if before.as_deref() != Some(folder) {
             self.store().drop_klappe(&project.to_string())?;
         }
         memo::write(self.store(), &links)?;
@@ -84,7 +85,7 @@ impl Session {
 
     /// Whether `link` is still saved as it is: a fetch for a changed one belongs elsewhere.
     pub(crate) fn link_holds(&self, link: &KlappeLink) -> Result<bool, ServiceError> {
-        let folder = self.links()?.projects.get(&link.project).cloned();
+        let folder = self.links().projects.get(&link.project).cloned();
         Ok(folder.as_ref() == Some(&link.folder))
     }
 
@@ -171,8 +172,8 @@ impl Session {
         }
     }
 
-    fn links(&self) -> Result<Links, ServiceError> {
-        Ok(memo::read(self.store())?.unwrap_or_default())
+    fn links(&self) -> Links {
+        memo::read_or_default(self.store())
     }
 }
 

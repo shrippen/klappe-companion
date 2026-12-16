@@ -157,6 +157,46 @@ void heldIsWhatTheAutomaticSettledOn()
     check(near(*camera.light(), 800), "there, without the stops");
 }
 
+// Pixel 4, 16.12.2026: the Sucher opened again with "FEST" stayed black in a dim room. After a second
+// the camera was still on its way, and that was held.
+void aCameraStillSearchingIsNotHeld()
+{
+    Metering dim;
+    for (int i = 0; i < 2 * Metering::Least; ++i) {
+        dim.saw(false);
+    }
+    check(!dim.done(), "held before it found its light");
+    check(dim.saw(true) && dim.done(), "the first picture it settled on");
+    check(!dim.saw(true), "said once");
+
+    Metering bright;
+    for (int i = 1; i < Metering::Least; ++i) {
+        check(!bright.saw(true), "a second goes by first");
+    }
+    check(bright.saw(true), "settled all along");
+
+    Metering quick;
+    check(!quick.saw(true), "what it says of its first picture is of the one before");
+
+    Metering silent;
+    for (int i = 0; i < Metering::Most; ++i) {
+        silent.saw(false);
+    }
+    check(silent.done(), "a camera that never says so");
+}
+
+// Review of #216: the light changed right after the camera had settled (the phone taken up); the one
+// before was held.
+void aCameraSearchingAgainHasNotSettled()
+{
+    AutomaticLight light;
+    light.saw(50, 0, true);
+    light.saw(500, 0, false);
+    check(!light.settled(), "on its way to another light");
+    light.saw(500, 0, true);
+    check(light.settled() && light.light() == 500, "found it");
+}
+
 // The time follows the mains' light, the gain does the rest; there and back it is the same.
 void lightIsSplitIntoTimeAndGain()
 {
@@ -331,6 +371,8 @@ int main()
 {
     lightIsSplitIntoTimeAndGain();
     heldIsWhatTheAutomaticSettledOn();
+    aCameraStillSearchingIsNotHeld();
+    aCameraSearchingAgainHasNotSettled();
     thePersonMovesTheExposure();
     aDarkPictureGetsMoreLight();
     aClippedPictureGetsLessLight();

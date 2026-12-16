@@ -5,7 +5,7 @@
 //! ```text
 //! konten.yaml   schema: 1 ─┐
 //!               accounts:  ├─ read ─▶ Accounts ─ write ─▶ konten.yaml
-//!                 …       ─┘                        └─ was unreadable: first to auto/konten-1.yaml
+//!                 …       ─┘                        └─ was unreadable: first to beiseite/konten-1.yaml
 //! ```
 
 use companion_store::Store;
@@ -47,8 +47,8 @@ pub(crate) fn read<T: Memo>(store: &Store) -> Result<Option<T>, ServiceError> {
     Ok(Some(written.content))
 }
 
-/// For a file that is only a hint or a choice, not worth a failed call: one that cannot be read
-/// counts as empty and is logged.
+/// One that cannot be read counts as empty and is logged: what it held can be given or found anew,
+/// and an error here would leave no way to do that.
 pub(crate) fn read_or_default<T: Memo + Default>(store: &Store) -> T {
     match read(store) {
         Ok(found) => found.unwrap_or_default(),
@@ -59,10 +59,10 @@ pub(crate) fn read_or_default<T: Memo + Default>(store: &Store) -> T {
     }
 }
 
-/// Writes the file anew; one that could not be read is copied to `auto/` first.
+/// Writes the file anew; one that could not be read is copied aside first.
 pub(crate) fn write<T: Memo>(store: &Store, content: &T) -> Result<(), ServiceError> {
     if read::<T>(store).is_err() {
-        store.copy_to_auto(T::DOC, &free_name(store, T::DOC)?)?;
+        store.set_aside(T::DOC)?;
     }
 
     Ok(store.save(
@@ -72,17 +72,4 @@ pub(crate) fn write<T: Memo>(store: &Store, content: &T) -> Result<(), ServiceEr
             content,
         },
     )?)
-}
-
-/// `konten-1.yaml`, or the next number without a copy yet.
-fn free_name(store: &Store, doc: &str) -> Result<String, ServiceError> {
-    let names = store.auto_names()?;
-    let mut number = 1;
-    loop {
-        let name = format!("{doc}-{number}.yaml");
-        if !names.contains(&name) {
-            return Ok(name);
-        }
-        number += 1;
-    }
 }
