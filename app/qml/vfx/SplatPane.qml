@@ -14,6 +14,7 @@ Item {
 
     required property var start
     property bool active: false
+    readonly property alias mainButtons: mainBar
     property bool stale: true
     property var view: null
     readonly property string splatId: start.shownSplat

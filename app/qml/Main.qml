@@ -610,6 +610,7 @@ Kirigami.ApplicationWindow {
         objectName: "undoToast"
 
         parent: root.overlay
+        above: root.pageStack.currentItem?.lowButtons ?? root.pageStack.currentItem?.footer ?? null
         actionText: Texts.t("ui.trash.undo")
         onActionTriggered: Shell.restore(root.undo.project, root.undo.kind, root.undo.key)
     }

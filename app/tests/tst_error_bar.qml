@@ -162,4 +162,18 @@ TestCase {
         toast.actionTriggered()
         compare(Shell.restored, ["p2", "take", "t1"])
     }
+
+    // Seen on the Pixel 4: "Rückgängig" lay on the button of the Sucher's thumb bar.
+    function test_the_undo_lies_above_the_thumb_bar() {
+        const toast = findChild(win.overlay, "undoToast")
+        win.showPage("sucher/ListPage", {})
+        const bar = win.pageStack.currentItem.footer
+        tryVerify(() => bar.visible && bar.height > 0, 5000)
+
+        Shell.removed("p1", "still", "s1", "Bild")
+
+        const bottom = () => toast.mapToItem(null, 0, toast.height).y
+        const edge = bar.mapToItem(null, 0, 0).y
+        tryVerify(() => bottom() <= edge && bottom() > edge - bar.height, 2000, `${bottom()} for ${edge}`)
+    }
 }
