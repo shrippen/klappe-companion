@@ -12,7 +12,7 @@ build=${COMPANION_DEMO_BUILD:-$cache/build-demo}
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$cache/target-demo}"
 
 cmake -S app -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCOMPANION_DEMO=ON >/dev/null
-cmake --build "$build" >/dev/null
+cmake --build "$build" >&2     # ninja tells compiler errors on stdout
 cargo build -q -p companion-demo
 
 lang="${1:-${DEMO_LANG:-de}}"
@@ -33,6 +33,8 @@ if [ -z "${SHOT_PLAN:-}" ]; then
 fi
 
 # Shots: in an X server of their own, twice the pixels. Qt's offscreen platform draws without
-# OpenGL, and cards that scrolled away show through the bars there.
-export QT_QPA_PLATFORM=xcb QT_SCALE_FACTOR="${QT_SCALE_FACTOR:-2}" LIBGL_ALWAYS_SOFTWARE=1 QSG_RHI_BACKEND=opengl
+# OpenGL, and cards that scrolled away show through the bars there. Without a terminal Qt would log
+# to the journal, where nobody looks for the step that failed.
+export QT_FORCE_STDERR_LOGGING=1 \
+    QT_QPA_PLATFORM=xcb QT_SCALE_FACTOR="${QT_SCALE_FACTOR:-2}" LIBGL_ALWAYS_SOFTWARE=1 QSG_RHI_BACKEND=opengl
 xvfb-run -a -s "-screen 0 1400x2200x24" "$build/companion"

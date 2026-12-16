@@ -22,7 +22,7 @@ impl DemoClock {
     }
 
     /// Today where the clock is: `DEMO_TODAY` (`2026-12-16`) fixes it.
-    pub fn today(&self, fixed: Option<&str>) -> Result<Date, DemoError> {
+    pub(crate) fn today(&self, fixed: Option<&str>) -> Result<Date, DemoError> {
         if let Some(text) = fixed {
             return text
                 .parse()

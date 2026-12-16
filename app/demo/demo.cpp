@@ -21,13 +21,21 @@ constexpr int kSettleMs = 2500;
 // Back to the start page, whatever a shot left open (Main.qml).
 const QString kReset = QStringLiteral("root.toStart()");
 
+// A wrong picture must not reach the landing page: ends without one, for demo/start.sh to report.
+// Later, as exit() does nothing before the event loop runs.
+void fail(const QString &why)
+{
+    qCritical("Demo: %s", qPrintable(why));
+    QTimer::singleShot(0, qApp, [] { QCoreApplication::exit(1); });
+}
+
 // One step of a shot: JavaScript in the window's scope (Main.qml: root, the singletons).
 void run(QObject *window, const QString &script)
 {
     QQmlExpression expression(qmlContext(window), window, script);
     expression.evaluate();
     if (expression.hasError()) {
-        qWarning("Demo: step failed: %s", qPrintable(expression.error().toString()));
+        fail(QStringLiteral("step failed: ") + expression.error().toString());
     }
 }
 
@@ -38,7 +46,11 @@ void Demo::shoot(QObject *object)
     auto *window = qobject_cast<QQuickWindow *>(object);
     const QJsonArray plan = QJsonDocument::fromJson(qgetenv("SHOT_PLAN")).array();
     const QDir dir(qEnvironmentVariable("SHOT_DIR"));
+    if (qEnvironmentVariableIsEmpty("SHOT_PLAN")) {
+        return;
+    }
     if (!window || plan.isEmpty() || dir.path() == QLatin1String(".")) {
+        fail(QStringLiteral("no window, an empty SHOT_PLAN or no SHOT_DIR"));
         return;
     }
 
@@ -67,7 +79,7 @@ void Demo::shoot(QObject *object)
 
         QTimer::singleShot(delay, window, [window, dir, name = shot.value(QStringLiteral("name")).toString()] {
             if (!window->grabWindow().save(dir.filePath(name + QStringLiteral(".png")))) {
-                qWarning("Demo: shot %s not saved", qPrintable(name));
+                fail(QStringLiteral("not saved: ") + name);
             }
         });
         delay += kSettleMs / 3;
