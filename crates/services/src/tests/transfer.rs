@@ -338,6 +338,13 @@ fn unreadable_stills_and_luts_are_named_until_a_backup_replaces_them() {
     named.sort();
     assert_eq!(named, [docs[1].as_str(), docs[0].as_str()]);
 
+    // Review of #225: a write that fails leaves the file as it is, and named.
+    let tmp = dir.path().join(format!("data/{}.yaml.tmp", docs[0]));
+    std::fs::create_dir(&tmp).unwrap();
+    assert!(session.import("b.json", "merge").is_err());
+    assert!(session.home_view().unreadable.contains(&docs[0]));
+    std::fs::remove_dir(tmp).unwrap();
+
     session.import("b.json", "merge").unwrap();
     assert_eq!(session.home_view().unreadable, Vec::<String>::new());
     assert_eq!(session.sucher_format().unwrap().name, "Mini LF");

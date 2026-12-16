@@ -53,7 +53,7 @@ impl Session {
                 Ok(file) => self.note_mark(file.high()),
                 Err(e) => {
                     eprintln!("{} not read: {e}", doc::<T>(id));
-                    self.damaged.push(doc::<T>(id));
+                    self.note_damaged(doc::<T>(id));
                 }
             }
         }
@@ -64,7 +64,9 @@ impl Session {
         project: Uuid,
         file: &T,
     ) -> Result<(), ServiceError> {
-        self.store().save(&doc::<T>(project), file)?;
+        let name = doc::<T>(project);
+        self.store().save(&name, file)?;
+        self.note_sound(&name);
         self.note_mark(file.high());
 
         Ok(())
@@ -135,10 +137,8 @@ impl Session {
     }
 
     /// Copies a document that cannot be read into `auto/`, so `file` can take its place.
-    fn set_aside<T: ProjectFile>(&mut self, id: Uuid, file: T) -> Result<T, ServiceError> {
-        let name = doc::<T>(id);
-        keep_aside(self.store(), self.now(), &name)?;
-        self.damaged.retain(|n| *n != name);
+    fn set_aside<T: ProjectFile>(&self, id: Uuid, file: T) -> Result<T, ServiceError> {
+        keep_aside(self.store(), self.now(), &doc::<T>(id))?;
 
         Ok(file)
     }

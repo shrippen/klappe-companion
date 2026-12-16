@@ -55,7 +55,7 @@ pub struct Session {
     /// goes above it.
     high: Mark,
     /// Names of the modules' documents that could not be read at the start (`project_file`).
-    pub(crate) damaged: Vec<String>,
+    damaged: Vec<String>,
     clock: Box<dyn Clock>,
     /// The device's language, as the platform names it; shown while the person chose none.
     device_lang: Language,
@@ -249,6 +249,15 @@ impl Session {
     /// Keeps the marks of later edits above `mark`, after a write that is no project's.
     pub(crate) fn note_mark(&mut self, mark: Mark) {
         self.high = self.high.max(mark);
+    }
+
+    /// Names a module's document that cannot be read, until it is written anew.
+    pub(crate) fn note_damaged(&mut self, name: String) {
+        self.damaged.push(name);
+    }
+
+    pub(crate) fn note_sound(&mut self, name: &str) {
+        self.damaged.retain(|n| n != name);
     }
 
     /// The moment of the next edit, its mark above every mark the device holds.
