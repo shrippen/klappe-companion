@@ -60,7 +60,7 @@ if(ANDROID)
     target_link_libraries(companion_platform PRIVATE camera2ndk mediandk)
     # The Sucher's cameras: camera2, every lens (finder_device.h).
     target_sources(companion_platform PRIVATE platform/finder_device_android.cpp
-        platform/android_camera.h platform/android_camera.cpp)
+        platform/android_camera.h platform/android_camera.cpp platform/camera_stream.h platform/camera_stream.cpp)
 else()
     # The Sucher's cameras elsewhere: Qt Multimedia (finder_device.h).
     target_sources(companion_platform PRIVATE platform/finder_device_qt.cpp)
