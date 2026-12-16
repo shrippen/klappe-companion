@@ -58,6 +58,16 @@ fn traces(dir: &TempDir, project: Uuid) -> Vec<PathBuf> {
         .collect()
 }
 
+/// The start a day later, after which the keystore let the passwords go.
+fn goes(dir: &TempDir) -> Session {
+    let mut session = open_bare(dir.path(), GOES);
+    for key in session.gone_secrets() {
+        session.secret_gone(&key).unwrap();
+    }
+
+    session
+}
+
 fn media(dir: &TempDir) -> usize {
     std::fs::read_dir(dir.path().join("data/medien"))
         .unwrap()
@@ -86,17 +96,78 @@ fn a_deleted_project_leaves_the_phone_with_all_that_is_its_own() {
     let due = open_bare(dir.path(), DUE);
     assert!(due.heads().of(project).is_some(), "only noted");
     drop(due);
-    let session = open_bare(dir.path(), GOES);
+    let session = goes(&dir);
 
     assert_eq!(traces(&dir, project), Vec::<PathBuf>::new());
     assert_eq!(media(&dir), 1);
     assert!(dir.path().join(format!("data/medien/{stays}.jpg")).exists());
-    assert_eq!(session.gone_secrets().len(), 1);
-    assert!(session.gone_secrets()[0].contains(&project.to_string()));
     let home = session.home_view();
     assert_eq!((home.projects.len(), home.projects[0].id), (1, other));
+}
+
+// Review of #222: an app closed before the keystore answered left the password for good.
+#[test]
+fn the_password_is_named_until_the_keystore_let_it_go() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, project, _) = filled(&dir);
+    session.remove_project(project).unwrap();
     drop(session);
-    assert!(open_bare(dir.path(), GOES).gone_secrets().is_empty());
+    let secrets = wait(&dir).gone_secrets();
+    assert!(secrets.len() == 1 && secrets[0].contains(&project.to_string()));
+
+    let mut session = open_bare(dir.path(), GOES);
+    assert_eq!(session.gone_secrets(), secrets, "after a restart too");
+    session.secret_gone(&secrets[0]).unwrap();
+
+    assert!(session.gone_secrets().is_empty());
+    assert_eq!(traces(&dir, project), Vec::<PathBuf>::new());
+}
+
+// Review of #222: what cannot be read is not empty.
+#[test]
+fn nothing_goes_while_the_accounts_cannot_be_read() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, project, medium) = filled(&dir);
+    session.remove_project(project).unwrap();
+    drop(session);
+    let file = dir.path().join("data/konten.yaml");
+    let newer = "schema: 99\nprojects: {}\n";
+    std::fs::write(&file, newer).unwrap();
+
+    let session = wait(&dir);
+
+    assert!(session.heads().of(project).is_some());
+    assert_eq!(std::fs::read_to_string(file).unwrap(), newer);
+    assert!(dir
+        .path()
+        .join(format!("data/medien/{medium}.jpg"))
+        .exists());
+}
+
+#[test]
+fn a_joined_project_never_comes_back_when_the_removal_breaks_off() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, older, _) = filled(&dir);
+    let younger = session.add_project("Q").unwrap().id();
+    session.join_projects(older, younger).unwrap();
+    session.remove_project(older).unwrap();
+    drop(session);
+    // The head of the younger one cannot go.
+    let head = dir.path().join(format!("data/kopf-{younger}.yaml"));
+    drop(open_bare(dir.path(), DUE));
+    let mut session = open_bare(dir.path(), DUE);
+    let text = std::fs::read(&head).unwrap();
+    std::fs::remove_file(&head).unwrap();
+    std::fs::create_dir(&head).unwrap();
+
+    session.drop_projects(&[older]);
+    drop(session);
+    std::fs::remove_dir(&head).unwrap();
+    std::fs::write(&head, text).unwrap();
+
+    assert!(goes(&dir).home_view().projects.is_empty());
+    assert_eq!(traces(&dir, older), Vec::<PathBuf>::new());
+    assert!(!head.exists());
 }
 
 #[test]
@@ -132,6 +203,11 @@ fn a_photo_another_project_shows_stays() {
     session
         .take_sync(fetch(&job, super::klappe::example(), vec![file]))
         .unwrap();
+    let out = dir.path().join("out/day.zip");
+    std::fs::write(&out, b"ZIP").unwrap();
+    session
+        .close_day(session.sheet().days[0].id, &out, &out)
+        .unwrap();
     // The server holds it, so the trash may let the file go.
     let held = format!("schema: 1\nfiles:\n- {medium}.jpg\n");
     std::fs::write(dir.path().join("data/medienserver.yaml"), held).unwrap();
@@ -140,6 +216,13 @@ fn a_photo_another_project_shows_stays() {
     let session = wait(&dir);
 
     assert_eq!(session.heads().stored().len(), 1);
+    let sheet = session.sheet();
+    let close = session.close_of(&session.close_record(), sheet, sheet.days[0].id);
+    assert_eq!(
+        close.state,
+        crate::CloseState::Unshared,
+        "its day is still closed"
+    );
     assert!(dir
         .path()
         .join(format!("data/medien/{medium}.jpg"))
@@ -157,26 +240,26 @@ fn a_removal_that_broke_off_goes_on_at_the_next_start() {
     assert!(wait(&dir).heads().of(project).is_some());
 
     std::fs::remove_dir(tmp).unwrap();
-    drop(open_bare(dir.path(), GOES));
+    drop(goes(&dir));
 
     assert_eq!(traces(&dir, project), Vec::<PathBuf>::new());
 }
 
 #[test]
 fn nothing_goes_while_a_project_cannot_be_read() {
-    let dir = TempDir::new().unwrap();
-    let (mut session, project, medium) = filled(&dir);
-    let other = session.add_project("Q").unwrap().id();
-    session.remove_project(project).unwrap();
-    drop(session);
-    let file = dir.path().join(format!("data/vfx-{other}.yaml"));
-    std::fs::write(file, "schema: [unclosed").unwrap();
+    for what in ["vfx-", "kopf-", "project-"] {
+        let dir = TempDir::new().unwrap();
+        let (mut session, project, medium) = filled(&dir);
+        let other = session.add_project("Q").unwrap().id();
+        session.remove_project(project).unwrap();
+        drop(session);
+        let file = dir.path().join(format!("data/{what}{other}.yaml"));
+        std::fs::write(file, "schema: [unclosed").unwrap();
 
-    let session = wait(&dir);
+        let session = wait(&dir);
 
-    assert!(session.heads().of(project).is_some());
-    assert!(dir
-        .path()
-        .join(format!("data/medien/{medium}.jpg"))
-        .exists());
+        assert!(session.heads().of(project).is_some(), "{what}");
+        let photo = dir.path().join(format!("data/medien/{medium}.jpg"));
+        assert!(photo.exists(), "{what}");
+    }
 }

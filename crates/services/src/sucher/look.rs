@@ -82,10 +82,9 @@ impl Session {
     }
 
     pub(crate) fn forget_finders(&self, ids: &[Uuid]) -> Result<(), ServiceError> {
-        let mut next = self.finders();
-        next.projects.retain(|id, _| !ids.contains(id));
-
-        memo::write(self.store(), &next)
+        memo::change(self.store(), |finders: &mut Finders| {
+            finders.projects.retain(|id, _| !ids.contains(id));
+        })
     }
 
     /// The older project keeps its own settings; without any it takes those of the one joined into

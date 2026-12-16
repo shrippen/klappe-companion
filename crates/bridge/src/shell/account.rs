@@ -21,7 +21,11 @@ impl Shell {
     }
 
     pub(super) fn gone_secrets(self: Pin<&mut Self>) -> QString {
-        self.show(Call::View, |s| Ok(s.gone_secrets().to_vec()))
+        self.show(Call::View, |s| Ok(s.gone_secrets()))
+    }
+
+    pub(super) fn secret_gone(self: Pin<&mut Self>, key: &QString) -> bool {
+        self.alter(|s| Ok(s.secret_gone(&key.to_string())?))
     }
 
     pub(super) fn account_view(self: Pin<&mut Self>) -> QString {

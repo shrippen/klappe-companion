@@ -65,8 +65,6 @@ pub struct Session {
     pub(crate) seen: Seen,
     /// The light module (`licht.yaml`); it belongs to no project.
     pub(crate) light: Light,
-    /// The passwords of projects that left the phone at this start, by keystore name.
-    pub(crate) gone_secrets: Vec<String>,
 }
 
 impl Session {
@@ -105,7 +103,6 @@ impl Session {
             prefs,
             seen,
             light,
-            gone_secrets: Vec::new(),
         };
         // A join that broke off between its two documents is done now.
         session.follow_roots();
@@ -288,15 +285,19 @@ impl Session {
         Ok(())
     }
 
-    /// Removes the VFX documents, then the heads of the projects.
-    pub(crate) fn drop_docs(&mut self, ids: &[Uuid]) -> Result<(), ServiceError> {
+    /// Removes the VFX documents, then the heads of the projects. That of `root`, which holds the
+    /// deletion, goes last: without it one joined into it would be in sight again.
+    pub(crate) fn drop_docs(&mut self, root: Uuid, ids: &[Uuid]) -> Result<(), ServiceError> {
         let at = self.clock.now();
         let mut sheets = self.sheets.stored().clone();
         sheets.retain(|id, _| !ids.contains(id));
         self.sheets
             .save(&self.store, at, sheets, Stale::Remove, &self.heads)?;
         let mut heads = self.heads.stored().clone();
-        heads.retain(|id, _| !ids.contains(id));
+        heads.retain(|id, _| *id == root || !ids.contains(id));
+        self.heads
+            .save(&self.store, at, heads.clone(), Stale::Remove)?;
+        heads.remove(&root);
         self.heads.save(&self.store, at, heads, Stale::Remove)?;
         self.sheets.show(at, &self.heads);
 

@@ -97,10 +97,9 @@ impl Session {
     }
 
     pub(crate) fn forget_sync(&self, ids: &[Uuid]) -> Result<(), ServiceError> {
-        let mut record = self.sync_record();
-        record.projects.retain(|id, _| !ids.contains(id));
-
-        memo::write(self.store(), &record)
+        memo::change(self.store(), |record: &mut Record| {
+            record.projects.retain(|id, _| !ids.contains(id));
+        })
     }
 
     /// The status of the project shown.

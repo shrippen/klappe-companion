@@ -176,10 +176,9 @@ impl Session {
     }
 
     pub(crate) fn forget_links(&self, ids: &[Uuid]) -> Result<(), ServiceError> {
-        let mut links = self.links();
-        links.projects.retain(|id, _| !ids.contains(id));
-
-        memo::write(self.store(), &links)
+        memo::change(self.store(), |links: &mut Links| {
+            links.projects.retain(|id, _| !ids.contains(id));
+        })
     }
 }
 

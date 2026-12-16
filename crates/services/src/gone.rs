@@ -3,7 +3,7 @@
 //! backup or from its Klappe folder.
 //!
 //! ```text
-//! its files, but for those another project shows ─► what is set by project ─► data ─► head
+//! what is kept by project ─► its files, but for those another project shows ─► data ─► head
 //! ```
 //! The head goes last: one that broke off is still in the list of deleted projects, and the next
 //! start goes on.
@@ -18,7 +18,7 @@ use crate::error::ServiceError;
 use crate::session::Session;
 
 impl Session {
-    /// Removes the projects from this phone. A failure is logged; that project stays as it is.
+    /// Removes the projects from this phone. A failure is logged; the next start goes on.
     pub(crate) fn drop_projects(&mut self, projects: &[Uuid]) {
         for project in projects {
             if let Err(e) = self.drop_project(*project) {
@@ -32,16 +32,17 @@ impl Session {
         let (ids, others): (Vec<Uuid>, Vec<Uuid>) =
             stored.partition(|id| self.heads().root(*id) == project);
 
-        for file in self.files_only_of(&ids, &others)? {
+        let files = self.files_only_of(&ids, &others)?;
+        self.forget_settings(&ids)?;
+        for file in files {
             self.store().forget_media(&file)?;
         }
-        self.forget_settings(&ids)?;
         for id in &ids {
             self.drop_project_file::<Stills>(*id)?;
             self.drop_project_file::<Material>(*id)?;
         }
 
-        self.drop_docs(&ids)
+        self.drop_docs(project, &ids)
     }
 
     /// The files of `ids` but for those of `others`: deleted and taken anew from its folder, a
@@ -52,10 +53,11 @@ impl Session {
         ids: &[Uuid],
         others: &[Uuid],
     ) -> Result<BTreeSet<String>, ServiceError> {
-        if let Some(name) = self.heads().unreadable().first() {
+        let unknown = [&self.unreadable(), self.unmoved()].concat();
+        if let Some(name) = unknown.into_iter().next() {
             return Err(ServiceError::Unknown {
                 what: "document",
-                name: name.clone(),
+                name,
             });
         }
 
@@ -75,18 +77,21 @@ impl Session {
         Ok(files)
     }
 
-    /// What the app keeps by project beside its data: link, copy, account, closes, settings.
+    /// What the app keeps by project beside its data: link, copy, account, closes, settings. A file
+    /// that cannot be read ends it before any data went.
     fn forget_settings(&mut self, ids: &[Uuid]) -> Result<(), ServiceError> {
-        for id in ids {
-            self.store().drop_klappe(&id.to_string())?;
-        }
         self.forget_links(ids)?;
         self.forget_sync(ids)?;
         self.forget_accounts(ids)?;
         self.forget_closes(ids)?;
         self.forget_finders(ids)?;
 
-        self.forget_light(ids)
+        self.forget_light(ids)?;
+        for id in ids {
+            self.store().drop_klappe(&id.to_string())?;
+        }
+
+        Ok(())
     }
 
     /// The files in the media folder that belong to the project. An error where a document cannot

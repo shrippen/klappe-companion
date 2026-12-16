@@ -71,6 +71,16 @@ TestCase {
 
         compare(Platform.deleted, ["webdav ben y"])
         compare(Object.keys(Platform.secrets), ["webdav anna x"])
+        compare(Shell.goneKeys, [])
+    }
+
+    function test_a_password_the_keystore_kept_is_tried_again() {
+        Platform.deleteFails = true
+        Shell.goneKeys = ["webdav ben y"]
+        start()
+        Platform.deleteFails = false
+
+        compare(Shell.goneKeys, ["webdav ben y"])
     }
 
     function test_no_key_syncs_nothing() {

@@ -54,6 +54,9 @@ pub struct Account {
 #[serde(default)]
 struct Accounts {
     projects: BTreeMap<Uuid, Account>,
+    /// The keystore names of passwords that are to go, as their projects left the phone.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    gone_secrets: Vec<String>,
 }
 
 impl Memo for Accounts {
@@ -146,24 +149,32 @@ impl Session {
         memo::read_or_default(self.store())
     }
 
-    /// Their passwords are in the system's keystore: the shell asks for their names
-    /// (`gone_secrets`) and has the platform delete them.
-    pub(crate) fn forget_accounts(&mut self, ids: &[Uuid]) -> Result<(), ServiceError> {
-        let mut accounts = self.accounts();
-        let gone = ids
-            .iter()
-            .filter_map(|id| Some((*id, accounts.projects.get(id)?)));
-        let secrets: Vec<String> = gone.map(|(id, account)| secret_key(id, account)).collect();
-        accounts.projects.retain(|id, _| !ids.contains(id));
-        memo::write(self.store(), &accounts)?;
-        self.gone_secrets.extend(secrets);
-
-        Ok(())
+    /// Their passwords are in the system's keystore: the shell has the platform delete them
+    /// (`gone_secrets`), and their names stay here until that is done.
+    pub(crate) fn forget_accounts(&self, ids: &[Uuid]) -> Result<(), ServiceError> {
+        memo::change(self.store(), |accounts: &mut Accounts| {
+            for id in ids {
+                if let Some(account) = accounts.projects.remove(id) {
+                    accounts.gone_secrets.push(secret_key(*id, &account));
+                }
+            }
+        })
     }
 
-    /// The keystore names of the passwords of projects that left the phone at this start.
-    pub fn gone_secrets(&self) -> &[String] {
-        &self.gone_secrets
+    /// The keystore names of the passwords of projects that left the phone.
+    pub fn gone_secrets(&self) -> Vec<String> {
+        self.accounts().gone_secrets
+    }
+
+    /// The keystore holds the password `key` no longer.
+    pub fn secret_gone(&mut self, key: &str) -> Result<(), ServiceError> {
+        if !self.gone_secrets().iter().any(|k| k == key) {
+            return Ok(());
+        }
+
+        memo::change(self.store(), |accounts: &mut Accounts| {
+            accounts.gone_secrets.retain(|k| k != key);
+        })
     }
 
     /// The account entry of the project shown and the project that holds it (a join may put
@@ -254,7 +265,11 @@ impl Session {
             .entry_of(&accounts.projects, current)
             .map_or((current, Account::default()), |(id, a)| (*id, a.clone()));
 
-        accounts.projects.insert(holder, change(account)?);
+        let account = change(account)?;
+        // Back from a backup with the same account: its password is not to go any more.
+        let key = secret_key(holder, &account);
+        accounts.gone_secrets.retain(|k| *k != key);
+        accounts.projects.insert(holder, account);
         memo::write(self.store(), &accounts)?;
         Ok(())
     }
