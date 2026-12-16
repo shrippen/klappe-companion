@@ -63,6 +63,9 @@ public:
         }
     }
 
+    // Qt does not tell.
+    bool settled() const override { return true; }
+
     double exposureReach() const override
     {
         return m_camera && m_camera->supportedFeatures().testFlag(QCamera::Feature::ExposureCompensation) ? kExposureReach : 0;

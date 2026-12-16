@@ -129,6 +129,12 @@ public:
         m_stream.repeat();
     }
 
+    bool settled() const override
+    {
+        const std::lock_guard lock(m_seeing);
+        return m_automatic.settled();
+    }
+
     double exposureReach() const override
     {
         return m_exposureStep * m_exposureSteps;
@@ -272,7 +278,7 @@ private:
         int32_t boost = 0;
     } m_held;
     // The last automatic exposure and its brightening; written by the system's thread.
-    std::mutex m_seeing;
+    mutable std::mutex m_seeing;
     AutomaticLight m_automatic;
     int32_t m_boost = 0;
     int m_turn = 0;
