@@ -387,6 +387,56 @@ fn a_merge_import_keeps_all_projects_of_both() {
     assert_eq!(b.view(), before);
 }
 
+/// A has project P with DT01, B took it over from A's backup.
+fn one_project_on_two() -> (TempDir, TempDir, Session, Session) {
+    let (dir_a, dir_b) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let mut a = open_bare(dir_a.path(), NOW);
+    let mut b = open_bare(dir_b.path(), NOW);
+    a.add_project("P").unwrap();
+    a.add_day("DT01").unwrap();
+    hand_over(&a, &dir_b, "a.json");
+    b.import("a.json", "merge").unwrap();
+
+    (dir_a, dir_b, a, b)
+}
+
+// Review of #213: B's deletion hid the project in which A had worked on.
+#[test]
+fn a_deletion_stays_on_the_device_that_made_it() {
+    let (dir_a, dir_b, mut a, mut b) = one_project_on_two();
+    let project = project_id(&a, "P");
+    a.add_day("DT02").unwrap();
+    b.remove_project(project).unwrap();
+
+    hand_over(&b, &dir_a, "b.json");
+    a.import("b.json", "merge").unwrap();
+    hand_over(&a, &dir_b, "a2.json");
+    b.import("a2.json", "merge").unwrap();
+
+    assert_eq!(names(&a), ["P"]);
+    assert_eq!(a.home_view().projects[0].days.len(), 2);
+    assert!(names(&b).is_empty());
+}
+
+#[test]
+fn a_project_joined_into_one_deleted_elsewhere_stays_in_sight() {
+    let (dir_a, _dir_b, mut a, mut b) = one_project_on_two();
+    let younger = a.add_project("Q").unwrap().id();
+    hand_over(&a, &_dir_b, "both.json");
+    b.import("both.json", "merge").unwrap();
+    let older = project_id(&b, "P");
+    b.join_projects(older, younger).unwrap();
+    b.remove_project(older).unwrap();
+    // A knows the older one only as deleted.
+    a.remove_project(older).unwrap();
+    assert_eq!(names(&a), ["Q"]);
+
+    hand_over(&b, &dir_a, "b.json");
+    a.import("b.json", "merge").unwrap();
+
+    assert_eq!(a.home_view().projects.len(), 1);
+}
+
 // Review of #176: an import does not open a project the person did not choose.
 #[test]
 fn an_import_keeps_kein_projekt() {
@@ -613,4 +663,20 @@ fn a_rename_may_change_the_case_of_its_own_name() {
     session.rename_project(id, "Nachtfalter").unwrap();
 
     assert_eq!(names(&session), ["Nachtfalter"]);
+}
+
+// Review of #213: the name led to a project nobody can open.
+#[test]
+fn a_project_whose_data_cannot_be_read_does_not_hold_its_name() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let lost = session.add_project("P").unwrap().id();
+    drop(session);
+    std::fs::write(project_file(&dir), "sheets: [").unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+
+    let new = session.add_project("P").unwrap();
+
+    assert!(new.is_new() && new.id() != lost);
+    assert!(session.join_offers().is_empty());
 }

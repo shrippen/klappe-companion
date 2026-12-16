@@ -46,8 +46,8 @@ pub struct Session {
     store: Store,
     heads: Heads,
     sheets: Sheets,
-    /// Names of documents of an older schema that could not be read; kept on disk.
-    old_unreadable: Vec<String>,
+    /// Documents of an older schema that could not be read or moved; kept on disk.
+    old: old::Left,
     /// The project the calls work on; `None` on a device without a project.
     current: Option<Uuid>,
     device: DeviceId,
@@ -77,7 +77,7 @@ impl Session {
         device_lang: Language,
     ) -> Result<Self, ServiceError> {
         let store = Store::open(data, outbox)?;
-        let old_unreadable = old::migrate(&store, clock.now())?;
+        let old = old::migrate(&store, clock.now())?;
         let heads = Heads::load(&store)?;
         let sheets = Sheets::load(&store, clock.now(), &heads)?;
 
@@ -93,7 +93,7 @@ impl Session {
             store,
             heads,
             sheets,
-            old_unreadable,
+            old,
             current: None,
             device,
             high,
@@ -206,10 +206,15 @@ impl Session {
         let all = [
             self.heads.unreadable(),
             self.sheets.unreadable(),
-            &self.old_unreadable,
+            &self.old.unreadable,
         ];
 
         all.concat()
+    }
+
+    /// Names of the documents of an older schema that are sound but not moved yet.
+    pub(crate) fn unmoved(&self) -> &[String] {
+        &self.old.unmoved
     }
 
     pub(crate) fn store(&self) -> &Store {
@@ -248,9 +253,20 @@ impl Session {
         stale: Stale,
     ) -> Result<(), ServiceError> {
         let at = self.clock.now();
-        self.heads.save(&self.store, at, heads, stale)?;
-        // Already here: what follows may fail, and the next edit must be newer all the same.
+        // All is written first, the heads last: if it breaks off, every project here is still
+        // there and none is shown without its data. The marks count at once, as the next edit
+        // must be newer all the same.
+        let mut all = self.sheets.stored().clone();
+        all.extend(sheets.clone());
+        self.sheets
+            .save(&self.store, at, all, Stale::Keep, &self.heads)?;
+        self.note_mark(self.sheets.high());
+        let mut all = self.heads.stored().clone();
+        all.extend(heads.clone());
+        self.heads.save(&self.store, at, all, Stale::Keep)?;
         self.note_mark(self.heads.high());
+
+        self.heads.save(&self.store, at, heads, stale)?;
         self.sheets
             .save(&self.store, at, sheets, stale, &self.heads)?;
         self.follow_roots();

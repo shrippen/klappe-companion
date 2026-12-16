@@ -239,9 +239,13 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
 - **LF-61 Muss** Sicherung aller Daten des Geräts als eine JSON-Datei und Import davon: ersetzen oder
   zusammenführen. Zusammenführen gilt je Wert: die spätere Änderung gewinnt, auch das Leeren;
   „gelöscht“ ist dabei ein Wert des Eintrags wie andere (LF-63). Das Ergebnis ist auf beiden Geräten
-  gleich, unabhängig von Reihenfolge und Wiederholung. Gleiche IDs sind ein Eintrag (6.3); gleiche Namen
+  gleich, unabhängig von Reihenfolge und Wiederholung; nur welche Projekte gelöscht sind, bleibt auf jedem
+  Gerät, wie es war. Gleiche IDs sind ein Eintrag (6.3); gleiche Namen
   werden nie von selbst vereint, dafür gibt es „zusammenlegen“ (LF-05). Klappen (Take-Nummer, `S<n>`) ändert das Zusammenführen nie;
-  doppelte werden gewarnt (LF-16, LF-30). Ein gelöschtes Projekt oder ein gelöschter Drehtag bleibt
+  doppelte werden gewarnt (LF-16, LF-30). Ein Projekt ist nur auf dem Gerät gelöscht, auf dem es
+  gelöscht wurde, und bleibt dort gelöscht, auch wenn andere darin weiterarbeiten; hier sichtbare
+  Projekte versteckt keine Sicherung beim Zusammenführen (Eigentümer,
+  10.12.2026). Ein gelöschter Drehtag bleibt
   bestehen, solange er Einträge enthält, die das löschende Gerät nicht in ihm kannte (auch solche, die
   durch Zusammenlegen, LF-05, erst später zu ihm gehören) (sie bleiben sichtbar,
   mit den Behältern, in denen sie liegen, etwa ihrem Drehtag; alles andere bleibt gelöscht). Kollisionen
@@ -482,7 +486,7 @@ Drehtag, Bild und Einstellung abgeleitet; die Felder der Standardvorlage haben f
 jedem Gerät, und gelten je Projekt; alle anderen, auch Projekt und Drehtag, zufällig). Löschvermerk und Feld-IDs gelten nur in
 ihrem Projekt. Zeitstempel und Werte von Zeitfeldern
 (ISO 8601 mit Zeitzone), `schema`. Werte je Feld-ID. `datenblatt.json` enthält die Daten des
-Drehtags ohne Änderungsmarken. Die Sicherung (Schema 4, mit `shot` aus LF-73 Schema 5; alle Projekte) enthält zusätzlich je Wert eine
+Drehtags ohne Änderungsmarken. Die Sicherung (Schema 9: `projects` mit den Köpfen aller Projekte, `vfx`, `sucher` und `material` mit den Daten der Module je Projekt) enthält zusätzlich je Wert eine
 Änderungsmarke (Zeit, Zähler, Gerät), je Eintrag den Löschstatus mit Marke und den Papierkorb (LF-63);
 sie dient dem Import (LF-61).
 
