@@ -220,9 +220,12 @@ impl Session {
         from: Uuid,
         into: Uuid,
     ) -> Result<(), ServiceError> {
-        let both = self
-            .project_file::<T>(into)?
-            .joined(self.project_file(from)?);
+        let file = self.project_file::<T>(from)?;
+        // One without a document takes it as it is: settings cannot tell that from the defaults.
+        let both = match self.store().load::<Value>(&doc::<T>(into))? {
+            Some(own) => T::from_doc(own)?.joined(file),
+            None => file,
+        };
         self.save_project_file(into, &both)?;
 
         Ok(self.store().remove(&doc::<T>(from))?)

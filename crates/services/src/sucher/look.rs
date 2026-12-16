@@ -80,12 +80,8 @@ impl ProjectFile for FinderPrefs {
         Mark::ZERO
     }
 
-    /// The older project keeps its own; without any it takes those of the one joined into it.
-    fn joined(self, other: Self) -> Self {
-        if self == Self::default() {
-            return other;
-        }
-
+    /// The older project keeps its own.
+    fn joined(self, _: Self) -> Self {
         self
     }
 }
