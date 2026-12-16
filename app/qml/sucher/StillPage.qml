@@ -168,6 +168,7 @@ ShellPage {
             KanteComboBox {
                 objectName: "stillPlace"
                 Layout.fillWidth: true
+                Layout.preferredHeight: KanteStyle.unit(48)
                 model: [{ id: "", name: Texts.t("ui.sucher.no_place") }].concat(page.places)
                 textRole: "name"
                 currentIndex: Math.max(0, model.findIndex(p => p.id === page.still.place))

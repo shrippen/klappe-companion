@@ -248,6 +248,11 @@ TestCase {
         compare(strip.model[strip.currentIndex].id, page.stillId)
     }
 
+    function test_the_choice_of_the_location_is_large_enough() {
+        open("sucher/StillPage", { stillId: "s1" })
+        verify(find("stillPlace").height >= 48, find("stillPlace").height)
+    }
+
     function test_two_fingers_zoom() {
         open("sucher/StillPage", { stillId: "s1" })
         mouseClick(find("pictureStrip"))

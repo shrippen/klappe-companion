@@ -126,7 +126,9 @@ ColumnLayout {
                 KanteComboBox {
                     id: firstBox
 
+                    objectName: "join_first"
                     Layout.fillWidth: true
+                    Layout.preferredHeight: KanteStyle.unit(48)
                     model: root.candidates
                     textRole: "label"
                     currentIndex: 0
@@ -138,7 +140,9 @@ ColumnLayout {
                 KanteComboBox {
                     id: secondBox
 
+                    objectName: "join_second"
                     Layout.fillWidth: true
+                    Layout.preferredHeight: KanteStyle.unit(48)
                     model: root.candidates
                     textRole: "label"
                     currentIndex: 1
@@ -164,6 +168,7 @@ ColumnLayout {
         }
     }
     KanteButton {
+        objectName: "joinByHand"
         visible: root.manual
         Layout.fillWidth: true
         Layout.preferredHeight: KanteStyle.unit(52)
