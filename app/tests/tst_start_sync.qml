@@ -21,6 +21,7 @@ TestCase {
         Shell.syncing = false
         Shell.syncedPassword = ""
         Shell.startKey = ""
+        Shell.goneKeys = []
         Shell.error = ""
         Shell.syncAnswer = JSON.stringify({
             key: "", report: { devices: 1, refused: [], klappe: "", upload: true }
@@ -59,6 +60,17 @@ TestCase {
         start()
 
         tryCompare(Shell, "syncedPassword", "geheim")
+    }
+
+    // A project left the phone at this start: its password goes too, no other.
+    function test_the_password_of_a_gone_project_is_deleted() {
+        Platform.secrets = { "webdav anna x": "geheim", "webdav ben y": "zwei" }
+        Platform.deleted = []
+        Shell.goneKeys = ["webdav ben y"]
+        start()
+
+        compare(Platform.deleted, ["webdav ben y"])
+        compare(Object.keys(Platform.secrets), ["webdav anna x"])
     }
 
     function test_no_key_syncs_nothing() {

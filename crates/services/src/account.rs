@@ -146,6 +146,26 @@ impl Session {
         memo::read_or_default(self.store())
     }
 
+    /// Their passwords are in the system's keystore: the shell asks for their names
+    /// (`gone_secrets`) and has the platform delete them.
+    pub(crate) fn forget_accounts(&mut self, ids: &[Uuid]) -> Result<(), ServiceError> {
+        let mut accounts = self.accounts();
+        let gone = ids
+            .iter()
+            .filter_map(|id| Some((*id, accounts.projects.get(id)?)));
+        let secrets: Vec<String> = gone.map(|(id, account)| secret_key(id, account)).collect();
+        accounts.projects.retain(|id, _| !ids.contains(id));
+        memo::write(self.store(), &accounts)?;
+        self.gone_secrets.extend(secrets);
+
+        Ok(())
+    }
+
+    /// The keystore names of the passwords of projects that left the phone at this start.
+    pub fn gone_secrets(&self) -> &[String] {
+        &self.gone_secrets
+    }
+
     /// The account entry of the project shown and the project that holds it (a join may put
     /// it under an older one).
     fn account_entry(&self) -> Result<Option<(Uuid, Account)>, ServiceError> {

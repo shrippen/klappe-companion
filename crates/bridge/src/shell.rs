@@ -132,6 +132,11 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "startSyncKey"]
         fn start_sync_key(self: Pin<&mut Shell>) -> QString;
+        /// The keystore names of the passwords of projects that left the phone at this start, as a
+        /// JSON list; the shell deletes them.
+        #[qinvokable]
+        #[cxx_name = "goneSecrets"]
+        fn gone_secrets(self: Pin<&mut Shell>) -> QString;
         #[qinvokable]
         #[cxx_name = "setAccount"]
         fn set_account(self: Pin<&mut Shell>, url: &QString, user: &QString) -> bool;

@@ -191,6 +191,19 @@ impl Session {
         }
     }
 
+    /// Forgets when the days of the projects were closed.
+    pub(crate) fn forget_closes(&self, projects: &[Uuid]) -> Result<(), ServiceError> {
+        let docs = projects.iter().filter_map(|id| self.sheet_docs().get(id));
+        let days: Vec<Uuid> = docs
+            .flat_map(|d| &d.sheets)
+            .flat_map(|s| s.days.iter().map(|d| d.id))
+            .collect();
+        let mut record = self.close_record();
+        record.days.retain(|id, _| !days.contains(id));
+
+        memo::write(self.store(), &record)
+    }
+
     /// The record as kept; one that cannot be read counts as empty: it is only a note.
     pub(crate) fn close_record(&self) -> CloseRecord {
         memo::read_or_default(self.store())

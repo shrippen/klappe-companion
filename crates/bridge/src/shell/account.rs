@@ -20,6 +20,10 @@ impl Shell {
         QString::from(key.flatten().unwrap_or_default().as_str())
     }
 
+    pub(super) fn gone_secrets(self: Pin<&mut Self>) -> QString {
+        self.show(Call::View, |s| Ok(s.gone_secrets().to_vec()))
+    }
+
     pub(super) fn account_view(self: Pin<&mut Self>) -> QString {
         self.show(Call::View, |s| Ok(s.account_view()?))
     }

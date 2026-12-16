@@ -674,6 +674,10 @@ Kirigami.ApplicationWindow {
         Shell.open(Platform.dataDir, Platform.outboxDir, Platform.language)
         root.loadPrefs()
         if (Shell.ready) {
+            // The password of a project that left the phone (LF-63) goes with it.
+            for (const key of JSON.parse(Shell.goneSecrets())) {
+                Platform.deleteSecret(key)
+            }
             root.syncAtStart()
         }
     }

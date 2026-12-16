@@ -1,11 +1,12 @@
 //! The VFX share of the trash: which kinds the pages delete, and the name of an entry.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use klappe_datenblatt::{EntityKind, Mark, TrashKind, TrashName};
+use klappe_datenblatt::{EntityKind, Mark, Sheet, TrashKind, TrashName};
 use uuid::Uuid;
 
 use super::media::file_name;
+use crate::error::ServiceError;
 use crate::session::Session;
 use crate::trash::{Deletion, Removed, Trashed};
 
@@ -23,6 +24,14 @@ pub(super) fn trashed(kind: EntityKind) -> Option<TrashKind> {
 
 /// Key prefix of a medium that is gone, in the record of when deletions were seen.
 const MEDIA_KEY: &str = "media";
+
+/// The media of the sheet that are not gone.
+fn shown_media(sheet: &Sheet) -> Vec<Uuid> {
+    let gone: BTreeSet<Uuid> = sheet.gone_media().iter().map(|g| g.id).collect();
+    let ids = sheet.media.iter().map(|m| m.id);
+
+    ids.filter(|id| !gone.contains(id)).collect()
+}
 
 impl Session {
     /// The deleted entries of the projects that are not deleted themselves.
@@ -46,8 +55,10 @@ impl Session {
     }
 
     /// Every medium that is gone, of the projects as shown (joined ones read as one, so a medium
-    /// of a living take is never gone for want of its owner); all of a deleted project's.
+    /// of a living take is never gone for want of its owner); all of a deleted project's, but for
+    /// those another project shows (deleted here, then taken anew from its folder).
     pub(crate) fn vfx_gone_media(&self) -> Vec<Deletion> {
+        let shown: BTreeSet<Uuid> = self.living().flat_map(|(_, s)| shown_media(s)).collect();
         let mut out = Vec::new();
         for sheet in self.view() {
             let project = self.heads().of(sheet.id).and_then(|p| p.deleted.v);
@@ -57,6 +68,9 @@ impl Session {
                 let Some(mark) = gone.get(&medium.id).copied().or(project) else {
                     continue;
                 };
+                if shown.contains(&medium.id) {
+                    continue;
+                }
                 out.push(Deletion {
                     key: format!("{MEDIA_KEY}/{}", medium.id),
                     mark,
@@ -68,6 +82,20 @@ impl Session {
         }
 
         out
+    }
+
+    /// The photos and voice notes of the project, as stored under its own id.
+    pub(crate) fn vfx_files(&self, project: Uuid) -> Result<BTreeSet<String>, ServiceError> {
+        if self.sheet_unreadable(project) {
+            return Err(ServiceError::Unknown {
+                what: "document",
+                name: format!("vfx-{project}"),
+            });
+        }
+        let doc = self.sheet_docs().get(&project);
+        let media = doc.iter().flat_map(|d| &d.sheets).flat_map(|s| &s.media);
+
+        Ok(media.map(file_name).collect())
     }
 
     /// What the current project's delete took, for the page's "Rückgängig".

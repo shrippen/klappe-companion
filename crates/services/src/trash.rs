@@ -6,15 +6,16 @@
 //! restore -> restore(project, kind, key)      an edit with a mark; saved at once
 //! ```
 //! After 14 days (counted on this device from when it saw the deletion, `papierkorb.yaml`) an
-//! entry leaves the list, and once per start the files of media that are gone are removed.
-//! The data of the sheet is never touched, so merging stays right and a restore by another
+//! entry leaves the list, and once per start the files of media that are gone are removed, and
+//! deleted projects with all that is theirs (`crate::gone`).
+//! In a project that stays the data of the sheet is never touched, so merging stays right and a restore by another
 //! device brings the entry back; the media file comes back with the next sync.
 //!
 //! ```text
 //! save  -> record_deletions()   new or changed deletion: seen = now (or the high mark, if
 //!                               the clock is behind); restored: record dropped
-//! start -> purge_media()        gone and 14 days seen: first start writes `due`,
-//!                               a later start >= 24 h after it removes the file
+//! start -> purge()              gone and 14 days seen: first start writes `due`,
+//!                               a later start >= 24 h after it removes it
 //! ```
 
 use std::cmp::Reverse;
@@ -187,6 +188,20 @@ impl Seen {
         };
 
         record.mark == mark && now - record.seen >= KEEP_SECS
+    }
+
+    /// Whether the deletion's file or data go now: past the 14 days, and noted as due by a start
+    /// at least a day ago. The first one that finds it due is this note.
+    fn is_ripe(&mut self, key: &str, mark: Mark, now: i64) -> bool {
+        let Some(record) = self.entries.get_mut(key).filter(|r| r.mark == mark) else {
+            return false;
+        };
+        if now - record.seen < KEEP_SECS {
+            record.due = None;
+            return false;
+        }
+
+        now - *record.due.get_or_insert(now) >= PURGE_DELAY_SECS
     }
 
     /// Takes over what is deleted now: a new key or another mark is seen at `at`, a key no
@@ -379,11 +394,11 @@ impl Session {
         self.keep_seen(next);
     }
 
-    /// Removes the files of media that are gone for 14 days, once per start. The first start
-    /// that finds a medium due only notes it; a later one at least a day after that removes
-    /// the file, if the medium is still gone with the same mark. A start with the clock behind
-    /// the highest mark does nothing. A failure is logged and ends the pass.
-    pub(crate) fn purge_media(&mut self) {
+    /// Removes deleted projects and the files of media that are gone for 14 days, once per start.
+    /// The first start that finds one due only notes it; a later one at least a day after that
+    /// removes it, if it is still gone with the same mark. A start with the clock behind the
+    /// highest mark does nothing. A failure is logged; the next start tries again.
+    pub(crate) fn purge(&mut self) {
         let now = self.now().timestamp().as_second();
         if now < self.high_secs() {
             return;
@@ -393,7 +408,7 @@ impl Session {
         let mut next = self.seen.clone();
         let mut files = Vec::new();
         for d in self.deletions() {
-            let (Some(file), Some(record)) = (d.file, next.entries.get_mut(&d.key)) else {
+            let Some(file) = d.file else {
                 continue;
             };
             // An own file the server is not known to hold may be the only copy: a device that
@@ -401,18 +416,14 @@ impl Session {
             if d.keep_file && !held.has(&file) {
                 continue;
             }
-            if record.mark != d.mark {
-                continue;
+            if next.is_ripe(&d.key, d.mark, now) {
+                files.push(file);
             }
-
-            if now - record.seen < KEEP_SECS {
-                record.due = None;
-                continue;
-            }
-            match record.due {
-                None => record.due = Some(now),
-                Some(due) if now - due >= PURGE_DELAY_SECS => files.push(file),
-                Some(_) => {}
+        }
+        let mut projects = Vec::new();
+        for entry in self.project_trash() {
+            if next.is_ripe(&entry.record_key(), entry.deleted, now) {
+                projects.push(entry.project);
             }
         }
 
@@ -425,6 +436,10 @@ impl Session {
                 continue;
             }
             self.light_forget(&file);
+        }
+        if !projects.is_empty() {
+            self.drop_projects(&projects);
+            self.record_deletions();
         }
     }
 

@@ -60,6 +60,14 @@ impl Session {
         Ok(())
     }
 
+    /// Forgets what is set in these projects.
+    pub(crate) fn forget_light(&mut self, ids: &[Uuid]) -> Result<(), ServiceError> {
+        self.edit_light(|book| {
+            book.forget_projects(ids);
+            Ok(())
+        })
+    }
+
     /// The trash let the file go: its entry goes too.
     pub(crate) fn light_forget(&mut self, file: &str) {
         if !self
