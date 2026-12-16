@@ -44,8 +44,8 @@ over them: the old app is deleted, with its data (owner, 15.12.2026). Before tha
    sheet, the monitor's LUTs and frames and the Sucher's stills as entries, not the files of
    pictures, voice notes and LUTs.
 3. What is in neither is lost: photos, voice notes, the Sucher's pictures and LUT files of
-   projects without a folder and of "Kein Projekt", Licht's measurements, walls and pictures, the settings of the
-   Sucher, of Licht and of the app.
+   projects without a folder and of "Kein Projekt", Licht's measurements, walls and pictures, the
+   settings of the Sucher, of Licht and of the app.
    What is to stay is shared from the app first.
 
 With 0.1.0 the prerelease `letzter-stand` goes, tag and APK (Gitea first, then GitHub): it has the
