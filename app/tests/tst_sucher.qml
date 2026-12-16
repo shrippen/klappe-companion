@@ -721,6 +721,22 @@ TestCase {
         part("foot_position").clicked()
         compare(Position.asked, 1)
         tryVerify(() => part("positionRefused").visible, 1000, "a refusal is said")
+        part("foot_position").clicked()
+        tryVerify(() => !part("positionRefused").visible, 1000, "of no interest once it is not shown")
+    }
+
+    // Review of #208: allowed once only, or a new phone with the old choice: every still lacked it.
+    function test_a_position_shown_is_asked_for_as_the_camera_opens() {
+        Sucher.fieldsValue = Sucher.fieldsValue.concat([{ key: "position", name: "Position", shown: true }])
+        Position.granted = false
+        openFinder()
+        compare(Position.asked, 0, "the camera's own question first")
+        Finder.ready = true
+        compare(Position.asked, 1)
+        compare(win.pageStack.currentItem.answer, "! ui.sucher.position_off", "and a refusal is said")
+        Finder.ready = false
+        Finder.ready = true
+        compare(Position.asked, 1, "once per opening")
     }
 
     // A still the phone could not write is said, not lost silently (review #181).

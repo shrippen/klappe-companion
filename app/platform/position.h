@@ -13,7 +13,7 @@ struct Fix
     double lon = 0;
 };
 
-// The newest position the system knows, at most `maxAgeMs` old; none without the permission. On the
+// The newest position the system knows, at most `maxAgeMs` old, of several as new the most exact; none without the permission. On the
 // desktop none. QtPositioning is not in the Android kit, so it goes through JNI.
 std::optional<Fix> lastFix(qint64 maxAgeMs);
 
