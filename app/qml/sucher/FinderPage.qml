@@ -21,7 +21,7 @@ import "lenses.js" as Lenses
 //
 // Kept by PageCache for the whole run, like the photo's page: the preview is handed to `Finder`
 // as the page opens.
-CameraPage {
+LivePage {
     id: page
 
     objectName: "finderPage"

@@ -115,7 +115,7 @@ qt_add_qml_module(companion
         qml/shell/AddDialog.qml
         qml/shell/BottomBar.qml
         qml/shell/CameraFrame.qml
-        qml/shell/CameraPage.qml
+        qml/shell/LivePage.qml
         qml/shell/ConfirmDialog.qml
         qml/shell/ContentsLines.qml
         qml/shell/CutButton.qml
