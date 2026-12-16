@@ -17,6 +17,7 @@ Item {
 
     required property var start
     property bool active: false
+    readonly property alias mainButtons: mainBar
     property bool stale: true
     property bool sheetOpen: false
     // The sheet has been opened once: it is made and stays.
@@ -95,10 +96,10 @@ Item {
         filledToast.tell()
     }
 
-    // A photo or a voice note (media.js) of the take shown, as by its button. The strip that shows
-    // the running note, its end and a failure stands at the end of the fields: they stay scrolled to it.
+    // A photo or a voice note (media.js) of the take shown, as by its button. The strip shows
+    // the running note, its end and a failure at its top: the fields stay scrolled to it.
     function capture(kind) {
-        fieldsView.atEnd = true
+        fieldsView.atStrip = true
         fieldsView.follow()
         if (kind === Media.VOICE) {
             strip.startVoice()
@@ -111,7 +112,7 @@ Item {
     // last, which would take the focus back and scroll to itself.
     function toTop() {
         pane.focus = true
-        fieldsView.atEnd = false
+        fieldsView.atStrip = false
         fieldsView.contentY = 0
     }
 
@@ -454,22 +455,24 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             flickableDirection: Flickable.VerticalFlick
 
-            // Kept at the end while the content grows (a message), until the person scrolls or types.
-            property bool atEnd: false
+            // Kept at the strip of media, or at the end if that shows it too, while the content grows
+            // (a message), until the person scrolls or types.
+            property bool atStrip: false
 
             function follow() {
-                if (fieldsView.atEnd) {
-                    fieldsView.contentY = Math.max(0, fieldsView.contentHeight - fieldsView.height)
+                if (fieldsView.atStrip) {
+                    const end = fieldsView.contentHeight - fieldsView.height
+                    fieldsView.contentY = Math.max(0, Math.min(strip.y, end))
                 }
             }
             onContentHeightChanged: Qt.callLater(fieldsView.follow)
             onHeightChanged: Qt.callLater(fieldsView.follow)
-            onMovementStarted: fieldsView.atEnd = false
+            onMovementStarted: fieldsView.atStrip = false
             Connections {
                 target: keyboard
                 function onFocusItemChanged() {
                     if (keyboard.focusItem?.cursorPosition !== undefined) {
-                        fieldsView.atEnd = false
+                        fieldsView.atStrip = false
                     }
                 }
             }

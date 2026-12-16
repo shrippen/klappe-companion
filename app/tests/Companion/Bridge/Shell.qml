@@ -26,13 +26,15 @@ QtObject {
 
     // The projects of the home view; empty unless a test sets them.
     property var homeProjects: []
+    property var homeUnreadable: []
+    property var homeUnmoved: []
     // "Weiter" of the home view: `{project_id, project, day_id, day, tile: {takes, open}}`.
     property var homeResume: null
     // The open project's id, null for "Kein Projekt"; the first project unless a test sets it.
     property var homeOpen: undefined
     function homeView() {
         const open = shell.homeOpen !== undefined ? shell.homeOpen : (shell.homeProjects[0]?.id ?? null)
-        return JSON.stringify({ open: open, resume: shell.homeResume, projects: shell.homeProjects, unreadable: [] })
+        return JSON.stringify({ open: open, resume: shell.homeResume, projects: shell.homeProjects, unreadable: shell.homeUnreadable, unmoved: shell.homeUnmoved })
     }
     // The projects added: `{name, from}`.
     property var added: []

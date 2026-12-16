@@ -3,6 +3,7 @@
 #include "camera_hold.h"
 #include "finder_device.h"
 #include "lens_choice.h"
+#include "sensor_light.h"
 
 #include <QObject>
 #include <QPointer>
@@ -67,8 +68,7 @@ public:
     QVideoSink *videoSink() const;
     void setVideoSink(QVideoSink *sink);
 
-    // Asks for the permission and starts the camera; called by the tap that opens the page (see
-    // Capture::openCamera).
+    // Asks for the permission and starts the camera; called as the page is opened.
     Q_INVOKABLE void open();
     Q_INVOKABLE void close();
     // The film camera's picture area, in mm.
@@ -125,7 +125,7 @@ private:
     bool m_ready = false;
     double m_stops = 0;
     Meter m_meter = Automatic;
-    // Pictures of the open camera, up to `kMetered`.
-    int m_pictures = 0;
+    // Of the open camera.
+    Metering m_metering;
     CameraHold::Backlog m_backlog;
 };

@@ -16,7 +16,8 @@
     <!-- Whether the network is there, to sync by itself when it comes back (LF-75). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- Photos and voice notes of a take or splat (LF-79); the position goes into the photo's EXIF.
+    <!-- Photos and voice notes of a take or splat (LF-79); the position goes into the photo's EXIF,
+         and into a still of the Sucher where the person chose to show it.
          A phone without a camera may install the app: the desktop and tablets can record data
          without one. Each permission is asked when it is first needed. -->
     <uses-permission android:name="android.permission.CAMERA" />

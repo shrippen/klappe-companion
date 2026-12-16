@@ -47,7 +47,7 @@ impl Session {
 
     /// The marks of later edits lie above those of every project's document, also after a restart.
     pub(crate) fn note_file_marks<T: ProjectFile>(&mut self) {
-        for id in self.file_ids::<T>() {
+        for id in self.ids_to_tidy::<T>() {
             match self.project_file::<T>(id) {
                 Ok(file) => self.note_mark(file.high()),
                 Err(e) => eprintln!("{} not read: {e}", doc::<T>(id)),
@@ -66,17 +66,18 @@ impl Session {
         Ok(())
     }
 
-    /// The documents of all projects that can be read; one that cannot is named in the log.
-    pub(crate) fn project_files<T: ProjectFile>(&self) -> BTreeMap<Uuid, T> {
+    /// The documents of all projects that can be read; one that cannot is named in the log. Where
+    /// the folder itself cannot be read it is an error: a backup would pass for complete.
+    pub(crate) fn project_files<T: ProjectFile>(&self) -> Result<BTreeMap<Uuid, T>, ServiceError> {
         let mut out = BTreeMap::new();
-        for id in self.file_ids::<T>() {
+        for id in self.file_ids::<T>()? {
             match self.project_file(id) {
                 Ok(file) => drop(out.insert(id, file)),
                 Err(e) => eprintln!("{} left out: {e}", doc::<T>(id)),
             }
         }
 
-        out
+        Ok(out)
     }
 
     /// Joins `files`, of a backup, with the documents here.
@@ -95,25 +96,31 @@ impl Session {
         Ok(())
     }
 
-    /// `files`, of a backup, become the documents; of the others only those of the projects that
-    /// `stay` are left, and those that cannot be read.
-    pub(crate) fn replace_files<T: ProjectFile>(
+    /// Writes `files`, of a backup, over the documents. The projects whose documents are to stay
+    /// after it: theirs and `stay`; the others go with `drop_files`.
+    pub(crate) fn put_files<T: ProjectFile>(
         &mut self,
         files: BTreeMap<Uuid, T>,
         stay: &[Uuid],
-    ) -> Result<(), ServiceError> {
-        let own = self.project_files::<T>();
-        for id in own.keys().filter(|id| !files.contains_key(id)) {
-            if !stay.contains(id) {
-                self.store().remove(&doc::<T>(*id))?;
-            }
-        }
+    ) -> Result<Vec<Uuid>, ServiceError> {
+        let keep = files.keys().chain(stay).copied().collect();
         for (id, file) in files {
             let file = match self.project_file::<T>(id) {
                 Ok(_) => file,
                 Err(_) => self.set_aside(id, file)?,
             };
             self.save_project_file(id, &file)?;
+        }
+
+        Ok(keep)
+    }
+
+    /// Removes the documents of the projects not in `keep`, but for those that cannot be read.
+    pub(crate) fn drop_files<T: ProjectFile>(&mut self, keep: &[Uuid]) -> Result<(), ServiceError> {
+        for id in self.project_files::<T>()?.keys() {
+            if !keep.contains(id) {
+                self.store().remove(&doc::<T>(*id))?;
+            }
         }
 
         Ok(())
@@ -126,11 +133,19 @@ impl Session {
         Ok(file)
     }
 
-    fn file_ids<T: ProjectFile>(&self) -> Vec<Uuid> {
-        let names = self.store().names(T::PREFIX).unwrap_or_default();
+    fn file_ids<T: ProjectFile>(&self) -> Result<Vec<Uuid>, ServiceError> {
+        let names = self.store().names(T::PREFIX)?;
         let ids = names.iter().filter_map(|n| n.strip_prefix(T::PREFIX));
 
-        ids.filter_map(|id| id.parse().ok()).collect()
+        Ok(ids.filter_map(|id| id.parse().ok()).collect())
+    }
+
+    /// For what is done again at the next start: none when the folder cannot be read.
+    fn ids_to_tidy<T: ProjectFile>(&self) -> Vec<Uuid> {
+        self.file_ids::<T>().unwrap_or_else(|e| {
+            eprintln!("{}* not listed: {e}", T::PREFIX);
+            Vec::new()
+        })
     }
 
     /// Runs `change` on the project's document and saves it; nothing is kept when it fails.
@@ -156,7 +171,7 @@ impl Session {
     /// The document of a project joined into an older one becomes part of that one's. What fails
     /// stays where it is, for the next time.
     pub(crate) fn join_project_files<T: ProjectFile>(&mut self, root: impl Fn(Uuid) -> Uuid) {
-        let ids = self.file_ids::<T>();
+        let ids = self.ids_to_tidy::<T>();
         for id in ids.into_iter().filter(|id| root(*id) != *id) {
             if let Err(e) = self.join_project_file::<T>(id, root(id)) {
                 eprintln!("{} not joined: {e}", doc::<T>(id));

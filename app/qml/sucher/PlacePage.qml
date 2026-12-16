@@ -61,6 +61,18 @@ ShellPage {
             mime: "application/zip"
         }
 
+        // Kept on another phone, the picture not fetched yet: the ZIP is made without it.
+        Text {
+            readonly property int count: page.stills.filter(s => s.file === "").length
+
+            objectName: "placeToCome"
+            visible: count > 0
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            text: "! " + Data.fill(Texts.t("ui.sucher.to_come"), [Texts.number(count)])
+            color: KanteStyle.warningColor
+            font: KanteStyle.defaultFont
+        }
         Text {
             objectName: "placeEmpty"
             visible: page.stills.length === 0

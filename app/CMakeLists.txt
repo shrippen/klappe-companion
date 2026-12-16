@@ -48,7 +48,8 @@ qt_add_qml_module(companion_platform
         platform/camera_hold.h platform/camera_picture.h platform/camera_picture.cpp
         platform/fixed_camera.h platform/fixed_camera.cpp platform/camera_device.h platform/camera_device.cpp
         platform/meter_flow.h platform/meter_flow.cpp platform/sensor_light.h platform/traces.h platform/traces.cpp
-        platform/trace_provider.h platform/trace_provider.cpp platform/trace_worker.h platform/paths.h platform/permission.h
+        platform/trace_provider.h platform/trace_provider.cpp platform/trace_worker.h platform/paths.h
+        platform/permission.h platform/permission.cpp platform/question_turn.h
         platform/position.h platform/position.cpp
         platform/finder.h platform/finder.cpp platform/finder_device.h platform/lens_choice.h platform/lens_choice.cpp
         platform/picture_turn.h)
@@ -59,7 +60,7 @@ if(ANDROID)
     target_link_libraries(companion_platform PRIVATE camera2ndk mediandk)
     # The Sucher's cameras: camera2, every lens (finder_device.h).
     target_sources(companion_platform PRIVATE platform/finder_device_android.cpp
-        platform/android_camera.h platform/android_camera.cpp)
+        platform/android_camera.h platform/android_camera.cpp platform/camera_stream.h platform/camera_stream.cpp)
 else()
     # The Sucher's cameras elsewhere: Qt Multimedia (finder_device.h).
     target_sources(companion_platform PRIVATE platform/finder_device_qt.cpp)
@@ -75,6 +76,10 @@ else()
     add_executable(camera_hold_test tests/camera_hold_test.cpp)
     target_include_directories(camera_hold_test PRIVATE platform)
     add_custom_command(TARGET camera_hold_test POST_BUILD COMMAND camera_hold_test)
+    # And when Android's question for a permission is over.
+    add_executable(question_turn_test tests/question_turn_test.cpp)
+    target_include_directories(question_turn_test PRIVATE platform)
+    add_custom_command(TARGET question_turn_test POST_BUILD COMMAND question_turn_test)
     # And which of the phone's cameras the viewfinder takes for a focal length.
     add_executable(lens_choice_test tests/lens_choice_test.cpp platform/lens_choice.cpp)
     target_include_directories(lens_choice_test PRIVATE platform)
@@ -115,7 +120,7 @@ qt_add_qml_module(companion
         qml/shell/AddDialog.qml
         qml/shell/BottomBar.qml
         qml/shell/CameraFrame.qml
-        qml/shell/CameraPage.qml
+        qml/shell/LivePage.qml
         qml/shell/ConfirmDialog.qml
         qml/shell/ContentsLines.qml
         qml/shell/CutButton.qml
@@ -235,6 +240,17 @@ qt_add_resources(companion "kante"
 target_link_libraries(companion PRIVATE
     Qt6::Quick Qt6::QuickControls2 Qt6::QuickDialogs2 Qt6::Multimedia KF6::Kirigami
     companion_bridge_qml companion_platformplugin)
+
+# Internal demo (Studio Weber data, screenshots only). Never in published builds, so never on
+# Android: scripts/check-no-demo.sh checks every package.
+option(COMPANION_DEMO "Include the internal demo mode (development only)" OFF)
+if(COMPANION_DEMO)
+    if(ANDROID)
+        message(FATAL_ERROR "COMPANION_DEMO is for screenshots on the desktop; never build it for Android")
+    endif()
+    target_compile_definitions(companion PRIVATE COMPANION_DEMO)
+    target_sources(companion PRIVATE demo/demo.cpp demo/demo.h)
+endif()
 
 if(ANDROID)
     set_target_properties(companion PROPERTIES

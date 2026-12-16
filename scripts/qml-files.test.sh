@@ -12,4 +12,14 @@ for file in $(cd app && find qml -name '*.qml' -o -name '*.js' | grep -v '^qml/K
         missing=1
     fi
 done
+
+# The app holds all pages in one module, where a name stands for one file; the tests take the file
+# beside the page. So a type of a name two folders have is another one in the app (CameraPage,
+# 16.12.2026: the Sucher did not open on the phone). Pages opened by their path may share one.
+for name in $(find app/qml -name '*.qml' -exec basename {} .qml \; | sort | uniq -d); do
+    if grep -rqE "(^|[^A-Za-z/.])$name \{" app/qml --include='*.qml'; then
+        echo "two files of one name, used as a type: $name"
+        missing=1
+    fi
+done
 exit $missing

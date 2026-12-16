@@ -46,8 +46,8 @@ pub struct Session {
     store: Store,
     heads: Heads,
     sheets: Sheets,
-    /// Names of documents of an older schema that could not be read; kept on disk.
-    old_unreadable: Vec<String>,
+    /// Documents of an older schema that could not be read or moved; kept on disk.
+    old: old::Left,
     /// The project the calls work on; `None` on a device without a project.
     current: Option<Uuid>,
     device: DeviceId,
@@ -77,7 +77,7 @@ impl Session {
         device_lang: Language,
     ) -> Result<Self, ServiceError> {
         let store = Store::open(data, outbox)?;
-        let old_unreadable = old::migrate(&store, clock.now())?;
+        let old = old::migrate(&store, clock.now())?;
         let heads = Heads::load(&store)?;
         let sheets = Sheets::load(&store, clock.now(), &heads)?;
 
@@ -93,7 +93,7 @@ impl Session {
             store,
             heads,
             sheets,
-            old_unreadable,
+            old,
             current: None,
             device,
             high,
@@ -206,10 +206,15 @@ impl Session {
         let all = [
             self.heads.unreadable(),
             self.sheets.unreadable(),
-            &self.old_unreadable,
+            &self.old.unreadable,
         ];
 
         all.concat()
+    }
+
+    /// Names of the documents of an older schema that are sound but not moved yet.
+    pub(crate) fn unmoved(&self) -> &[String] {
+        &self.old.unmoved
     }
 
     pub(crate) fn store(&self) -> &Store {
@@ -248,6 +253,19 @@ impl Session {
         stale: Stale,
     ) -> Result<(), ServiceError> {
         let at = self.clock.now();
+        // All is written first, the heads last: if it breaks off, every project here is still
+        // there and none is shown without its data. The marks count at once, as the next edit
+        // must be newer all the same.
+        let mut all = self.sheets.stored().clone();
+        all.extend(sheets.clone());
+        self.sheets
+            .save(&self.store, at, all, Stale::Keep, &self.heads)?;
+        self.note_mark(self.sheets.high());
+        let mut all = self.heads.stored().clone();
+        all.extend(heads.clone());
+        self.heads.save(&self.store, at, all, Stale::Keep)?;
+        self.note_mark(self.heads.high());
+
         self.heads.save(&self.store, at, heads, stale)?;
         self.sheets
             .save(&self.store, at, sheets, stale, &self.heads)?;
@@ -262,8 +280,8 @@ impl Session {
         Ok(())
     }
 
-    /// Adds a project made here and saves it. The head goes first: a project without a document
-    /// is an empty one, a document without a head would be no project's.
+    /// Adds a project made here and saves it. The head goes last: a document without one shows
+    /// nowhere, so a try that broke off is simply done again.
     pub(crate) fn push_project(
         &mut self,
         head: Project,
@@ -271,11 +289,11 @@ impl Session {
         now: Now,
     ) -> Result<(), ServiceError> {
         let id = head.id;
+        self.save_sheets(id, VfxDoc::new(vec![sheet]), now.mark)?;
+
         let mut heads = self.heads.stored().clone();
         heads.insert(id, head);
-        self.save_heads(heads, now.mark)?;
-
-        self.save_sheets(id, VfxDoc::new(vec![sheet]), now.mark)
+        self.save_heads(heads, now.mark)
     }
 
     /// Runs `change` on a copy of the project's head and saves it.
@@ -424,10 +442,14 @@ impl Session {
     }
 }
 
-/// This device's id: read from the data folder, or made once and saved there.
+/// This device's id: read from the data folder, or made once and saved there. One that cannot be
+/// read is made anew: to the others this is then one more device, whose entries join as ever. The
+/// photos and voice notes not uploaded yet stay here: each device uploads only its own.
 fn device_id(store: &Store) -> Result<DeviceId, ServiceError> {
-    if let Some(own) = memo::read::<OwnId>(store)? {
-        return Ok(own.id);
+    match memo::read::<OwnId>(store) {
+        Ok(Some(own)) => return Ok(own.id),
+        Ok(None) => {}
+        Err(e) => eprintln!("{}.yaml unreadable, a new id: {e}", OwnId::DOC),
     }
 
     let id = DeviceId::new(Uuid::new_v4().as_fields().0);

@@ -12,8 +12,7 @@ use std::collections::BTreeMap;
 
 use companion_store::Store;
 use klappe_unterwegs::{
-    age, clean_name, roots, same_name, Belongs, Deleted, Entity, Mark, Now, Part, Reg, SetError,
-    Stamp,
+    age, clean_name, roots, Belongs, Deleted, Entity, Mark, Now, Part, Reg, SetError, Stamp,
 };
 use serde::{Deserialize, Serialize};
 use serde_norway::Value;
@@ -154,6 +153,37 @@ pub(crate) fn merge_heads(own: &HeadMap, other: HeadMap) -> HeadMap {
     out
 }
 
+/// The device's heads with those of a backup. A deletion is only the device's own that made it
+/// (LF-61): what is in sight on one of the two sides is in sight afterwards, also when the other
+/// joins it into a deleted one.
+pub(crate) fn take_heads(own: &HeadMap, backup: HeadMap) -> HeadMap {
+    let seen = [in_sight(own), in_sight(&backup)].concat();
+    let mut out = merge_heads(own, backup);
+
+    let roots = roots_of(&out);
+    for id in seen {
+        let root = roots.get(&id).copied().unwrap_or(id);
+        if let Some(head) = out.get_mut(&root) {
+            head.deleted.v = None;
+        }
+    }
+
+    out
+}
+
+/// The projects shown under an id that is not deleted.
+fn in_sight(heads: &HeadMap) -> Vec<Uuid> {
+    let roots = roots_of(heads).into_iter();
+    let shown = roots.filter(|(_, root)| heads.get(root).is_some_and(|head| !head.is_deleted()));
+
+    shown.map(|(id, _)| id).collect()
+}
+
+/// The id each project is shown under.
+fn roots_of(heads: &HeadMap) -> BTreeMap<Uuid, Uuid> {
+    roots(&heads.values().cloned().collect::<Vec<_>>())
+}
+
 /// The heads of the device, as stored and as shown.
 #[derive(Debug)]
 pub(crate) struct Heads {
@@ -204,24 +234,8 @@ impl Heads {
         marks.max().unwrap_or(Mark::ZERO)
     }
 
-    /// The shown project of this name.
-    pub(crate) fn find(&self, name: &str) -> Option<&Project> {
-        self.living().find(|p| same_name(&p.name.v, name))
-    }
-
     pub(crate) fn living(&self) -> impl Iterator<Item = &Project> {
         self.view.iter().filter(|p| !p.is_deleted())
-    }
-
-    /// Pairs (older, younger) of shown projects of one name: each later one with the oldest.
-    pub(crate) fn offers(&self) -> Vec<(Uuid, Uuid)> {
-        let younger = self.living().filter_map(|p| {
-            let oldest = self.find(&p.name.v)?;
-
-            (oldest.id != p.id).then_some((oldest.id, p.id))
-        });
-
-        younger.collect()
     }
 
     /// `next` with the projects `a` and `b` joined: the younger belongs to the older.

@@ -21,7 +21,7 @@ import "lenses.js" as Lenses
 //
 // Kept by PageCache for the whole run, like the photo's page: the preview is handed to `Finder`
 // as the page opens.
-CameraPage {
+LivePage {
     id: page
 
     objectName: "finderPage"
@@ -117,6 +117,7 @@ CameraPage {
         page.look = look
         page.chain = lut && look.lut_on ? Data.parse(Light.chainOf(lut.id)) : null
         page.lutName = page.chain ? lut.name : ""
+        page.showsPosition = (Data.parse(Sucher.footFields()) ?? []).some(f => f.key === "position" && f.shown)
         page.lenses = Data.parse(Sucher.lenses()) ?? page.lenses
         // A match that is running goes on, unless the one kept was put back meanwhile.
         const kept = Sucher.scale()
@@ -133,7 +134,20 @@ CameraPage {
         target: Finder
         enabled: page.opened
 
-        function onReadyChanged() { page.holdLens() }
+        function onReadyChanged() {
+            page.holdLens()
+            page.askPosition()
+        }
+    }
+    Connections {
+        target: Position
+        enabled: page.opened && page.asked
+
+        function onAnswered(granted) {
+            if (!granted && page.showsPosition) {
+                page.tell("! " + Texts.t("ui.sucher.position_off"), true)
+            }
+        }
     }
 
     // The camera starts with the tap that opens the page; its permission is asked then.
@@ -154,8 +168,10 @@ CameraPage {
             Finder.videoSink = preview.item.videoSink
         }
         page.answer = ""
+        page.asked = false
         if (page.hasProject) {
             Finder.open()
+            page.askPosition()
         }
     }
     Component.onDestruction: Finder.close()
@@ -192,18 +208,29 @@ CameraPage {
 
     // What the bridge is told of the still: its focal length as the shutter is pressed.
     property real shotFocal: 0
-    // And where the phone was, `{lat, lon}` or empty; kept only where the line shows it.
+    // And where the phone was, `{lat, lon}` or empty: only where the line shows it is it looked for.
+    property bool showsPosition: false
+    // Asked since the page opened: the permission may be gone (given once only, a new phone).
+    property bool asked: false
     property var shotAt: ({})
 
     Binding {
         target: Position
         property: "following"
-        value: page.visible && Qt.application.state === Qt.ApplicationActive
+        value: page.visible && page.showsPosition && Qt.application.state === Qt.ApplicationActive
+    }
+
+    // Only with the camera running: two questions at once and the system drops one.
+    function askPosition() {
+        if (Finder.ready && page.showsPosition && !page.asked) {
+            page.asked = true
+            Position.ask()
+        }
     }
 
     function shoot() {
         page.shotFocal = Finder.focal
-        page.shotAt = Position.last()
+        page.shotAt = page.showsPosition ? Position.last() : ({})
         page.busy = true
     }
 
