@@ -40,7 +40,7 @@ const PICTURE_EXT: &str = "jpg";
 impl ProjectFile for Sheet {
     const PREFIX: &'static str = "sucher-";
 
-    fn read(doc: Value) -> Result<Self, ServiceError> {
+    fn from_doc(doc: Value) -> Result<Self, ServiceError> {
         let schema = doc.get("schema").and_then(Value::as_u64).unwrap_or(0);
         if schema > u64::from(SCHEMA) {
             return Err(ServiceError::NewerFile {
