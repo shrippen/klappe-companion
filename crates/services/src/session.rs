@@ -351,10 +351,14 @@ pub(crate) enum Stale {
     Remove,
 }
 
-/// This device's id: read from the data folder, or made once and saved there.
+/// This device's id: read from the data folder, or made once and saved there. One that cannot be
+/// read is made anew: to the others this is then one more device, whose entries join as ever. The
+/// photos and voice notes not uploaded yet stay here: each device uploads only its own.
 fn device_id(store: &Store) -> Result<DeviceId, ServiceError> {
-    if let Some(own) = memo::read::<OwnId>(store)? {
-        return Ok(own.id);
+    match memo::read::<OwnId>(store) {
+        Ok(Some(own)) => return Ok(own.id),
+        Ok(None) => {}
+        Err(e) => eprintln!("{}.yaml unreadable, a new id: {e}", OwnId::DOC),
     }
 
     let id = DeviceId::new(Uuid::new_v4().as_fields().0);

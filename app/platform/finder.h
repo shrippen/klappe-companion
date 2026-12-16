@@ -3,6 +3,7 @@
 #include "camera_hold.h"
 #include "finder_device.h"
 #include "lens_choice.h"
+#include "sensor_light.h"
 
 #include <QObject>
 #include <QPointer>
@@ -125,7 +126,7 @@ private:
     bool m_ready = false;
     double m_stops = 0;
     Meter m_meter = Automatic;
-    // Pictures of the open camera, up to `kMetered`.
-    int m_pictures = 0;
+    // Of the open camera.
+    Metering m_metering;
     CameraHold::Backlog m_backlog;
 };

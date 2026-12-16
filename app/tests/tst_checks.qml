@@ -108,6 +108,18 @@ TestCase {
         tryVerify(() => Light.ownChecks?.some(c => c.name === "Marker") ?? false, 2000, "before another is chosen")
     }
 
+    // Review of #203: reached by the tab key beside another page, this one is never the current.
+    function test_a_new_name_typed_beside_another_page_is_added() {
+        opened()
+        const page = win.pageStack.currentItem
+        win.pageStack.currentIndex = win.pageStack.depth - 2
+        const field = findChild(page, "checkNew")
+        field.text = "Marker"
+        win.pageStack.pop()
+        tryVerify(() => Light.ownChecks?.some(c => c.name === "Marker") ?? false, 2000)
+        compare(Light.ownChecks.length, 3)
+    }
+
     function test_a_name_is_kept_while_typed() {
         opened()
         type(fields("checkName")[1], "Boden")

@@ -13,8 +13,6 @@ namespace {
 
 constexpr auto kKeyDenied = "ui.error.camera_denied";
 constexpr auto kKeyNone = "ui.error.camera_failed";
-// Pictures a camera's automatic exposure needs to settle.
-constexpr int kMetered = 30;
 // Super 35 until the page sets the project's format (FORMAT.md, `unterwegs/sucher/`).
 constexpr LensChoice::Format kSuper35{24.89, 18.66};
 
@@ -163,7 +161,7 @@ void Finder::expose()
     if (!m_running || !m_device) {
         return;
     }
-    const bool held = m_meter == Held && m_pictures >= kMetered;
+    const bool held = m_meter == Held && m_metering.done();
     m_device->expose(m_stops, held ? FinderDevice::Meter::Held : FinderDevice::Meter::Automatic);
 }
 
@@ -276,7 +274,7 @@ void Finder::aim()
             return;
         }
         m_open = choice.id;
-        m_pictures = 0;
+        m_metering = {};
         expose();
     }
     m_device->zoom(choice.zoom);
@@ -299,7 +297,7 @@ void Finder::show(QVideoFrame frame)
     if (run != m_run) {
         return;     // its shape chose another camera: this picture is the old one's
     }
-    if (m_pictures < kMetered && ++m_pictures == kMetered) {
+    if (m_metering.saw(m_device->settled())) {
         expose();
     }
     // After `learn`: who waits for the first picture asks how far the phone reaches.
