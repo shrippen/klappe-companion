@@ -373,6 +373,15 @@ TestCase {
         compare(least.text, "24")
     }
 
+    // The settings of the Sucher read their look again after a change from elsewhere.
+    function test_the_settings_follow_a_change_elsewhere() {
+        const section = createTemporaryObject(Qt.createComponent("../qml/sucher/FinderSettings.qml"), win.contentItem, { width: 360 })
+        const before = section.ratio
+        Sucher.lookValue = Object.assign({}, Sucher.lookValue, { frame_ratio: before + 1 })
+        Shell.bump()
+        tryCompare(section, "ratio", before + 1)
+    }
+
     function test_the_match_can_be_reset_while_it_runs() {
         Finder.ready = true
         Sucher.setScale(0.9)
@@ -383,6 +392,18 @@ TestCase {
         compare(Finder.scale, 1)
         win.pageStack.currentItem.endTuning(true)
         compare(Sucher.scale(), 1)
+    }
+
+    // Review of #201: the wheel went on setting the exposure, and the film camera's focal length
+    // could not be set.
+    function test_the_match_takes_the_wheel_from_the_exposure() {
+        openFinder()
+        Finder.ready = true
+        const page = win.pageStack.currentItem
+        page.expose("exposing", true)
+        findChild(openSheet(0).contentItem, "matchStart").clicked()
+        verify(page.tuning)
+        verify(!page.exposing)
     }
 
     // Review of #199: a change of the view put the running match back without a word.

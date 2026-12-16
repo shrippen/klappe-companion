@@ -593,3 +593,44 @@ fn an_edit_with_the_clock_set_back_is_still_the_newer_one() {
 
     assert!(high(&session) > before);
 }
+
+// CodeRabbit, #204: projects joined before the stills followed get theirs at the next start.
+#[test]
+fn stills_left_behind_come_at_the_next_start() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let older = session.add_project("Eins").unwrap().id();
+    let younger = session.add_project("Zwei").unwrap().id();
+    keep(&mut session, &dir, None);
+    let left = dir.path().join(format!("data/sucher-{younger}.yaml"));
+    let stills = std::fs::read(&left).unwrap();
+    session.join_projects(older, younger).unwrap();
+    let here = dir.path().join(format!("data/sucher-{older}.yaml"));
+    std::fs::remove_file(here).unwrap();
+    std::fs::write(&left, stills).unwrap();
+    drop(session);
+
+    let mut session = open_bare(dir.path(), NOW);
+    session.set_current(Some(older));
+
+    assert_eq!(session.sucher_stills(None).unwrap().len(), 1);
+}
+
+// CodeRabbit, #204: what a later app wrote was read without what this one does not know, and the
+// next edit wrote it back like that.
+#[test]
+fn a_document_of_a_later_app_is_left_alone() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    let id = keep(&mut session, &dir, None);
+    let name = format!("data/sucher-{}.yaml", session.current().unwrap());
+    let path = dir.path().join(name);
+    let later = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace("schema: 1", "schema: 2\nweather: rain");
+    std::fs::write(&path, &later).unwrap();
+
+    assert!(session.sucher_set_name(id, "Tor").is_err());
+
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), later);
+}

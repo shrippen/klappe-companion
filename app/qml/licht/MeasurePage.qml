@@ -182,6 +182,9 @@ ShellPage {
         page.view = null
         page.change("greenscreen", on)
         page.expose("thirds", page.thirds)
+        if (page.thirds !== 0) {
+            page.frame = ""         // made with the exposure by hand: the wall waits for the next
+        }
         page.measure()
     }
 
