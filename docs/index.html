@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Klappe Companion — the film set on your phone</title>
+<meta name="description" content="The phone app beside Klappe for location and set: VFX data sheet, greenscreen light and a viewfinder for your film camera's lenses. Offline, shared over your own server.">
+<meta property="og:title" content="Klappe Companion — the film set on your phone">
+<meta property="og:description" content="The phone app beside Klappe for location and set: VFX data sheet, greenscreen light and a viewfinder for your film camera's lenses. Offline, shared over your own server.">
+<meta property="og:image" content="https://shrippen.github.io/klappe-companion/social-preview.png">
+<meta property="og:url" content="https://shrippen.github.io/klappe-companion/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<!-- Umami tracker: mandatory on every landing page, same tag and ID everywhere, do not change -->
+<script defer src="https://um.arianw.de/script.js" data-website-id="056d39ee-6a9d-4b14-9902-5a1ac399df08"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://shrippen.github.io/v1/shrippen.css">
+<script src="https://shrippen.github.io/v1/shrippen.js"></script>
+</head>
+<body>
+
+<nav class="nav"><div class="nav-inner">
+  <a class="nav-brand" href="#"><img src="icon.svg" alt="">Klappe Companion</a>
+  <div class="nav-links">
+    <a href="#features"><span lang="en">Features</span><span lang="de">Funktionen</span></a>
+    <a href="#install">Installation</a>
+    <a href="#changes"><span lang="en">Changes</span><span lang="de">Änderungen</span></a>
+    <a class="nav-hl" href="https://github.com/shrippen/klappe-companion">GitHub</a>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="de" aria-pressed="false">DE</button>
+    </div>
+  </div>
+</div></nav>
+
+<header class="hero">
+  <img class="hero-wm" src="icon-mono.svg" alt="" aria-hidden="true">
+  <div class="hero-main">
+    <h1 style="--title-size:clamp(2.8rem,8.4vw,6.6rem);--title-size-narrow:clamp(2.2rem,14vw,11rem)">Klappe <br class="split">Companion</h1>
+    <p class="tagline" lang="en">The phone app beside Klappe, for work on location and on set: the VFX data sheet of a shooting day, a light meter for the greenscreen and a viewfinder for the lenses of your film camera.</p><p class="tagline" lang="de">Die Handy-App neben Klappe für Drehort und Set: das VFX-Datenblatt eines Drehtags, ein Belichtungsmesser für den Greenscreen und ein Sucher für die Objektive deiner Filmkamera.</p>
+  </div>
+
+  <div class="hero-side">
+    <div class="install-card">
+      <label>Download</label>
+      <p class="install-note" lang="en">Signed APK for Android 10 or newer (64-bit ARM), from the GitHub release. In no store.</p><p class="install-note" lang="de">Signierte APK für Android 10 oder neuer (64-Bit-ARM), aus dem GitHub-Release. In keinem Store.</p>
+      <div class="install-links">
+        <a class="btn btn-primary" href="https://github.com/shrippen/klappe-companion/releases/latest">Download</a>
+        <a class="btn btn-ghost" href="#install"><span lang="en">How to install</span><span lang="de">So geht es</span></a>
+      </div>
+    </div>
+
+    <div class="hero-shot">
+      <img lang="en" src="shots/release-0.1.0-start-en.webp" alt="Klappe Companion: the start page with the open project and its tools">
+      <img lang="de" src="shots/release-0.1.0-start-de.webp" alt="Klappe Companion: die Startseite mit dem offenen Projekt und seinen Werkzeugen">
+    </div>
+  </div>
+</header>
+
+<main>
+<div class="section"><div class="callout callout-warn"><span lang="en"><strong>Note:</strong> built with AI assistance and at its first release. Tried on one phone, a Pixel 4. Make a backup after each shooting day.</span><span lang="de"><strong>Hinweis:</strong> mit KI-Unterstützung entstanden und in der ersten Fassung. Ausprobiert auf einem Handy, einem Pixel 4. Mach nach jedem Drehtag eine Sicherung.</span></div></div>
+
+<section class="features" id="features">
+  <div class="feat" data-tier="yellow">
+    <span class="feat-tag"><span lang="en">Data sheet</span><span lang="de">Datenblatt</span></span>
+    <h3 lang="en">Every take, in one tap</h3><h3 lang="de">Jeder Take mit einem Tipp</h3>
+    <p lang="en">"Next take" carries the values over and marks what changed. Your project decides which fields are asked; the app says what is still missing.</p><p lang="de">„Nächster Take“ übernimmt die Werte und markiert, was sich geändert hat. Dein Projekt legt fest, was gefragt wird; die App sagt, was noch fehlt.</p>
+  </div>
+  <div class="feat" data-tier="blue">
+    <span class="feat-tag"><span lang="en">Light</span><span lang="de">Licht</span></span>
+    <h3 lang="en">Is the greenscreen even?</h3><h3 lang="de">Ist der Greenscreen gleichmäßig?</h3>
+    <p lang="en">The phone's camera measures the wall in stops and shows where it is off. As a monitor it takes your LUT, false colours, waveform and vectorscope.</p><p lang="de">Die Kamera des Handys misst die Wand in Blenden und zeigt, wo es nicht stimmt. Als Monitor nimmt sie dein LUT, Falschfarben, Waveform und Vektorskop.</p>
+  </div>
+  <div class="feat" data-tier="red">
+    <span class="feat-tag"><span lang="en">Viewfinder</span><span lang="de">Sucher</span></span>
+    <h3 lang="en">Your lenses, before the camera is there</h3><h3 lang="de">Deine Objektive, bevor die Kamera da ist</h3>
+    <p lang="en">Choose camera format and focal length and see the frame. Stills are kept per location, with lens, format and notes.</p><p lang="de">Kameraformat und Brennweite wählen und den Ausschnitt sehen. Standbilder bleiben je Drehort, mit Objektiv, Format und Notiz.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="showcase">
+    <div class="showcase-text">
+      <span class="showcase-tag"><span lang="en">Take</span><span lang="de">Take</span></span>
+      <h2 lang="en">Only what changed</h2><h2 lang="de">Nur was sich ändert</h2>
+      <p lang="en">Lens, focus, filters and camera values come over from the take before; a Δ marks what you changed. Large targets, dark by default, made for one hand on set.</p><p lang="de">Objektiv, Fokus, Filter und Kamerawerte kommen vom Take davor; ein Δ zeigt, was du geändert hast. Große Tippflächen, dunkel als Vorgabe, für eine Hand am Set gemacht.</p>
+    </div>
+    <figure>
+      <img lang="en" src="shots/release-0.1.0-take-en.webp" alt="A take with its fields" loading="lazy">
+      <img lang="de" src="shots/release-0.1.0-take-de.webp" alt="Ein Take mit seinen Feldern" loading="lazy">
+    </figure>
+  </div>
+</section>
+
+<section class="section">
+  <div class="showcase">
+    <div class="showcase-text">
+      <span class="showcase-tag"><span lang="en">Splats</span><span lang="de">Splats</span></span>
+      <h2 lang="en">What the scan still needs</h2><h2 lang="de">Was dem Scan noch fehlt</h2>
+      <p lang="en">Each splat carries its own reminder: pattern, colour chart, light, measured room. What is missing shows in orange. At the end of the day one ZIP holds it all: a file per take, tables as CSV and PDF.</p><p lang="de">Jeder Splat bringt seine Erinnerung mit: Muster, Farbtafel, Licht, vermessener Raum. Was fehlt, steht in Orange da. Am Ende des Tages steckt alles in einem ZIP: eine Datei je Take, Tabellen als CSV und PDF.</p>
+    </div>
+    <figure>
+      <img lang="en" src="shots/release-0.1.0-splat-en.webp" alt="A splat with its reminder list" loading="lazy">
+      <img lang="de" src="shots/release-0.1.0-splat-de.webp" alt="Ein Splat mit seiner Erinnerungsliste" loading="lazy">
+    </figure>
+  </div>
+</section>
+
+<section class="section">
+  <h2 lang="en">How it works</h2><h2 lang="de">So funktioniert es</h2>
+  <ul lang="en"><li>One project is open for data sheet, light and viewfinder, with its own settings.</li><li>Everything is saved at once on the phone and works without a network.</li><li>If the project has a Klappe folder on a WebDAV server, for example your Nextcloud, the phones of a team join their entries there and <strong>Klappe</strong> on the desktop reads the data sheets. There is no server of ours, no account with us, no tracking.</li></ul>
+  <ul lang="de"><li>Ein Projekt ist für Datenblatt, Licht und Sucher zugleich offen, mit eigenen Einstellungen.</li><li>Alles wird sofort auf dem Handy gespeichert und geht ohne Netz.</li><li>Hat das Projekt einen Klappe-Ordner auf einem WebDAV-Server, zum Beispiel deiner Nextcloud, führen die Handys eines Teams dort ihre Einträge zusammen, und <strong>Klappe</strong> am Rechner liest die Datenblätter. Kein Server von uns, kein Konto bei uns, kein Tracking.</li></ul>
+</section>
+
+<section class="section" id="install">
+  <h2>Installation</h2>
+  <ol class="steps" lang="en"><li>Download the APK from the <a href="https://github.com/shrippen/klappe-companion/releases/latest">latest release</a> on the phone.</li><li>Open it and allow your browser to install apps when Android asks. Over the prerelease it does not install: see <a href="#v0.1.0">the notes</a>.</li><li>Make a project. To share it with others: settings, "App", "Server and sync", sign in and choose the Klappe folder.</li></ol>
+  <ol class="steps" lang="de"><li>Die APK aus dem <a href="https://github.com/shrippen/klappe-companion/releases/latest">neuesten Release</a> auf dem Handy herunterladen.</li><li>Öffnen und dem Browser das Installieren erlauben, wenn Android fragt. Über die Vorabfassung geht es nicht, siehe <a href="#v0.1.0">Hinweise</a>.</li><li>Ein Projekt anlegen. Zum Teilen mit anderen: Einstellungen, „App“, „Server und Abgleich“, anmelden und den Klappe-Ordner wählen.</li></ol>
+</section>
+
+<section class="section" id="changes">
+  <h2 lang="en">Changes</h2><h2 lang="de">Änderungen</h2>
+  <ol class="changelog">
+    <li class="release" id="v0.1.0">
+      <div class="release-head"><b class="release-version">0.1.0</b><time datetime="2026-12-16"><span lang="en">16 Dec 2026</span><span lang="de">16. Dez. 2026</span></time></div>
+      <div class="release-body" lang="en">
+        <p class="release-lead">The first release: the phone app beside Klappe for work on location and on set. It keeps the VFX data sheet of a shooting day, shows whether a greenscreen is lit evenly, and is a viewfinder for the lenses of your film camera. Everything works without a network; once there is one again, the data sheet goes to the other phones and to Klappe, the viewfinder's stills to the other phones.</p>
+        <div class="release-group" data-kind="new"><h3>New</h3><ul><li>VFX data sheet: takes and splats per shooting day. "Next take" is one tap and carries the values over; what changed against the take before is marked, what is missing is listed under "Open".</li><li>Your own fields: each project decides what is asked per day, per setup, per take and per splat, with suggestions, lens and filter lists.</li><li>Photos at a take or a splat, voice notes at a take.</li><li>Export of a day as one ZIP: a file per take and splat, tables as CSV and PDF, photos and voice notes. The app names the gaps before. "Close the day" does the open points, sync, export and backup in one go.</li><li>Light: the phone's camera as a monitor with your LUT, false colours, waveform and vectorscope, and a measurement of how evenly a greenscreen is lit, in stops.</li><li>Viewfinder: shows your focal lengths on your camera format, with frame lines and LUT. Stills are kept per location with what was set and, if you choose it, the place.</li><li>One project for all three, with its own settings; a new project can take over the settings of another.</li><li>Sync over WebDAV with a Klappe project, for example in a Nextcloud: several phones work in the same project, also offline, and the later change of a value wins. The app signs in to a Nextcloud through the browser.</li><li>Trash for 14 days; after that a deleted project and its files leave the phone at one of the next starts of the app. A safety copy every day, and a backup of all entries as one file.</li><li>German and English, dark and light.</li></ul></div>
+        <div class="release-group" data-kind="note"><h3>Note</h3><ul><li>For Android 10 or newer (64-bit ARM), installed from the APK of the GitHub release; it is in no store. Updates install over it.</li><li>Not over the prerelease <code>letzter-stand</code>: it has another key. Sync your projects, then remove it, which deletes its data, and install 0.1.0. A backup made with the prerelease of 16 December 2026 cannot be read: a project without a Klappe folder needs one before, or it is lost.</li><li>The app has no account of its own, no advertising and no tracking. Passwords are kept in Android's keystore.</li><li>A backup holds entries, not the files of photos, voice notes, stills and LUTs. Those reach the server only in a project with a Klappe folder.</li><li>The measurements and pictures of Light and the settings of Light and viewfinder (but for the camera format, LUTs, your own frames and templates) reach neither the other phones nor the backup of the app.</li><li>Tried on a Pixel 4. On other phones the cameras may offer fewer lenses, and Light says so when it cannot trust a camera.</li></ul></div>
+        <a class="release-notes" href="https://github.com/shrippen/klappe-companion/commits/v0.1.0">All changes up to 0.1.0 →</a>
+      </div>
+      <div class="release-body" lang="de">
+        <p class="release-lead">Die erste Fassung: die Handy-App neben Klappe für Drehort und Set. Sie führt das VFX-Datenblatt eines Drehtags, zeigt, ob ein Greenscreen gleichmäßig ausgeleuchtet ist, und ist ein Sucher für die Objektive deiner Filmkamera. Alles geht ohne Netz; sobald es wieder eines gibt, kommt das Datenblatt zu den anderen Handys und zu Klappe, die Standbilder des Suchers kommen zu den anderen Handys.</p>
+        <div class="release-group" data-kind="new"><h3>Neu</h3><ul><li>VFX-Datenblatt: Takes und Splats je Drehtag. „Nächster Take“ ist ein Tipp und übernimmt die Werte; was sich gegenüber dem vorigen Take geändert hat, ist markiert, was fehlt, steht unter „Offen“.</li><li>Eigene Felder: Jedes Projekt legt fest, was je Drehtag, Einstellung, Take und Splat gefragt wird, mit Vorschlägen, Objektiv- und Filterliste.</li><li>Fotos an Take und Splat, Sprachnotizen am Take.</li><li>Export eines Drehtags als ein ZIP: eine Datei je Take und Splat, Tabellen als CSV und PDF, Fotos und Sprachnotizen. Vorher nennt die App die Lücken. „Tag abschließen“ führt durch offene Punkte, Abgleich, Export und Sicherung.</li><li>Licht: die Kamera des Handys als Monitor mit deinem LUT, Falschfarben, Waveform und Vektorskop, dazu die Messung in Blenden, wie gleichmäßig ein Greenscreen ausgeleuchtet ist.</li><li>Sucher: zeigt deine Brennweiten auf deinem Kameraformat, mit Rahmen und LUT. Standbilder bleiben je Drehort mit dem, was eingestellt war, und auf Wunsch mit der Position.</li><li>Ein Projekt für alle drei, mit eigenen Einstellungen; ein neues Projekt kann die Einstellungen eines anderen übernehmen.</li><li>Abgleich über WebDAV mit einem Klappe-Projekt, zum Beispiel in einer Nextcloud: Mehrere Handys arbeiten im selben Projekt, auch offline, und je Wert gilt die spätere Änderung. An einer Nextcloud meldet sich die App über den Browser an.</li><li>Papierkorb für 14 Tage; danach verlässt ein gelöschtes Projekt mit seinen Dateien das Telefon bei einem der nächsten Starts der App. Täglich eine Sicherungskopie und eine Sicherung aller Einträge als eine Datei.</li><li>Deutsch und Englisch, dunkel und hell.</li></ul></div>
+        <div class="release-group" data-kind="note"><h3>Hinweis</h3><ul><li>Für Android 10 oder neuer (64-Bit-ARM), installiert aus der APK im GitHub-Release; in keinem Store. Neue Fassungen lassen sich darüber installieren.</li><li>Nicht über die Vorabfassung <code>letzter-stand</code>: Sie hat einen anderen Schlüssel. Projekte abgleichen, sie dann löschen, samt ihren Daten, und 0.1.0 installieren. Eine Sicherung aus der Vorabfassung vom 16. Dezember 2026 lässt sich nicht einlesen: Ein Projekt ohne Klappe-Ordner braucht vorher einen, sonst ist es verloren.</li><li>Die App hat kein eigenes Konto, keine Werbung und kein Tracking. Passwörter liegen im Schlüsselspeicher von Android.</li><li>Eine Sicherung enthält die Einträge, nicht die Dateien von Fotos, Sprachnotizen, Standbildern und LUTs. Diese kommen nur in einem Projekt mit Klappe-Ordner auf den Server.</li><li>Messungen und Bilder von Licht und die Einstellungen von Licht und Sucher (außer Kameraformat, LUTs, eigenen Rahmen und Vorlagen) kommen weder zu den anderen Handys noch in die Sicherung der App.</li><li>Ausprobiert auf einem Pixel 4. Auf anderen Handys bieten die Kameras womöglich weniger Objektive, und Licht sagt es, wenn es einer Kamera nicht trauen kann.</li></ul></div>
+        <a class="release-notes" href="https://github.com/shrippen/klappe-companion/commits/v0.1.0">Alle Änderungen bis 0.1.0 →</a>
+      </div>
+    </li>
+  </ol>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="foot-inner">
+    <div class="foot-brand">
+      <img src="icon.svg" alt="">
+      <div><span class="foot-name">Klappe Companion</span>
+        <span class="foot-tag"><span lang="en">The film set on your phone</span><span lang="de">Das Filmset auf dem Handy</span></span></div>
+    </div>
+    <nav class="foot-cols" aria-label="Footer">
+      <div><h4><span lang="en">Project</span><span lang="de">Projekt</span></h4>
+        <a href="#features"><span lang="en">Features</span><span lang="de">Funktionen</span></a><a href="#changes"><span lang="en">Changes</span><span lang="de">Änderungen</span></a></div>
+      <div><h4><span lang="en">Source</span><span lang="de">Quelltext</span></h4>
+        <a href="https://github.com/shrippen/klappe-companion">GitHub</a><a href="https://github.com/shrippen/klappe-companion/issues">Issues</a></div>
+    </nav>
+  </div>
+  <div class="foot-meta"><p>MIT · shrippen · <a href="#changes">v0.1.0</a></p></div>
+</footer>
+
+</body>
+</html>

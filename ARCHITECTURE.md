@@ -177,7 +177,7 @@ below means a PR in Klappe, then its revision here.
   media files `<id>.cube` and their strip `<id>.ppm`, made on each device) is shared with the sync,
   but what is removed is not in the trash. Own targets of the vectorscope are kept and merged, but no page makes them yet.
 - Licht's measurements and pictures belong to no project: it only serves to set the light on set (owner, 11.12.2026), so
-  `licht.yaml` and its pictures are in no backup, export or sync, a removed measurement or
+  `licht.yaml` and its pictures are in no backup of the app, export or sync, a removed measurement or
   picture is only in this phone's trash, and its file goes after the 14 days, and its crate lives here, not in Klappe.
 - `app/qml/licht/MeasurePage.qml` and `app/qml/sucher/FinderPage.qml` have no head: the picture
   takes the whole screen, so their back button is `CameraFrame`'s.
