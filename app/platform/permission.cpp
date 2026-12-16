@@ -36,15 +36,15 @@ void askAndroid(QObject *context, const QStringList &names, std::function<bool()
     auto *look = new QTimer(context);
     QObject::connect(look, &QTimer::timeout, look, [look, granted, done, turn = QuestionTurn(),
                                                  since = started()]() mutable {
-        const bool allowed = granted();
-        const auto right = allowed ? QuestionTurn::Right::Granted : QuestionTurn::Right::Missing;
+        const auto right = granted() ? QuestionTurn::Right::Granted : QuestionTurn::Right::Missing;
         if (turn.look(focus(), right, since.restart()) == QuestionTurn::Step::Wait) {
             return;
         }
 
         look->stop();
         look->deleteLater();
-        done(allowed);
+        // Read again: it may have come between the two looks above.
+        done(granted());
     });
     look->start(QuestionTurn::kLookMs);
 
