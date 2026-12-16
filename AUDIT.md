@@ -1,207 +1,189 @@
-# Code-Audit Klappe Companion, 15.12.2026, Stand 9259e77
+# Code-Audit Klappe Companion, 16.12.2026, Stand 3fde8c1
 
 ## Urteil
-Das Repo ist wartbar und etwas besser aufgestellt als beim letzten Audit. Alle neun Funde vom 11.12. sind behoben, die Strukturprüfung meldet keinen Verstoß, und keine Quelldatei außerhalb der Tests ist noch nahe an der Größengrenze, obwohl gut hundert Dateien dazugekommen sind.
 
-Schlechter geworden ist die Trennung der Module: Der Sucher ist nach dem Vorbild von Licht entstanden. Er hat dabei Code kopiert und benutzt Teile von Licht mit.
+Das Repo ist wartbar und besser aufgestellt als beim letzten Audit. Von den neun alten Funden sind sieben ganz behoben und zwei bis auf einen Rest (5 und 6). Der Code ist seitdem um 46 Dateien gewachsen, die Strukturprüfung meldet trotzdem keinen Verstoß.
 
-Vor dem ersten Release zählen die Funde 1 bis 4, weil sie gespeicherte Dateien betreffen. Danach braucht jede solche Änderung eine Umwandlung der Daten auf den Telefonen. Bei Fund 6 und 8 genügt vorher eine Entscheidung.
+Die neue gemeinsame Verwaltung der Projektdateien ist ein klarer Fortschritt, steht aber neben der älteren, statt sie zu ersetzen. Außerdem ist neuer Umzugscode für Daten dazugekommen, die es nach dem ersten Release nirgends mehr geben soll.
+
+Vor dem Release zählen die Funde 1 bis 3, weil sie gespeicherte Dateien betreffen. Die Funde 4 bis 6 werden durch das Release nicht teurer.
 
 ## Kennzahlen
+
 | | letztes Audit | jetzt |
 |---|---|---|
-| Quelldateien | 275 | 388 |
+| Quelldateien | 388 | 434 |
 | Einträge in der Bestandsliste | 0 | 0 |
-| größte Datei (Zeilen) | 793 (`app/platform/fixed_camera.cpp`) | 783 (`crates/services/src/tests/pages.rs`, ein Test); außerhalb der Tests 708 (`app/qml/vfx/TakePane.qml`) |
-| längste Funktion (Zeilen) | 57 (`start_nextcloud_login`) | 64 (ein Test in `crates/services/src/tests/light.rs`); außerhalb der Tests 59 (`take_sync` in `crates/services/src/sync.rs`) |
+| größte Datei (Zeilen) | 783 (ein Test); außerhalb der Tests 708 (`app/qml/vfx/TakePane.qml`) | 792 (`app/tests/tst_sucher.qml`, ein Test); außerhalb der Tests 711 (`app/qml/vfx/TakePane.qml`) |
+| längste Funktion (Zeilen ohne Leerzeilen, nur Rust gemessen) | 59 (ein Test); außerhalb der Tests 54 (`take_sync`) | 64 (`take_sync` in `crates/services/src/sync.rs`) |
+
+Die Grenzen der Strukturprüfung liegen bei 800 Zeilen je Datei und 80 je Funktion.
 
 ## Funde
 
-### 1. Der Code liest noch Zwischenstände, die nie veröffentlicht wurden
+Geordnet nach Nutzen je Aufwand.
 
-Behoben: #205
+### 1. Die Sicherungsdatei hat keine eigene Versionsnummer
 
-An vier Stellen versteht die App Dateien aus der Entwicklungszeit:
-- Ansichtseinstellungen von Licht aus der Zeit vor den zwei Betriebsarten.
-- Messungen, deren Bild nur das Foto zeigt. Dafür gibt es eine Kennzeichnung, die heute immer dasselbe sagt wie „hat ein Bild“, und eine eigene Darstellung auf der Seite der Messung.
-- Tagesabschlüsse ohne Angabe, ob geteilt wurde.
-- Abgleichsvermerke ohne Zahl der Mediendateien.
+Die Sicherung enthält Projekte, VFX-Daten, Sucherbilder und LUTs (nur ihre Einträge, nicht die Dateien). Als Versionsnummer trägt sie aber die des VFX-Datenblatts, und die wird in Klappe vergeben, also in einem anderen Repo.
 
-**Was es kostet:** Nach dem Release lässt sich nicht mehr unterscheiden, welche alte Form es draußen wirklich gibt. Jede Änderung an der Seite der Messung muss zwei Darstellungen mitnehmen.
+**Was es kostet:** Ändert sich der Aufbau der Sicherung, lässt sich das in der Datei nicht kennzeichnen. Kommt etwa ein neuer Teil dazu, liest eine ältere App die Datei ohne Warnung und lässt diesen Teil weg. Umgekehrt ändert jede neue Datenblatt-Fassung die Nummer der Sicherung, auch wenn sich an deren Aufbau nichts geändert hat.
 
-**Vorschlag:** Die vier Lesewege samt ihren Tests vor dem Release entfernen; die Farbtafel für Messungen ganz ohne Bild bleibt.
+**Vorschlag:** Der Sicherung vor dem Release ein eigenes Feld mit einer eigenen Versionsnummer geben. Die Teile darin behalten ihre eigenen Nummern.
+
+**Nach dem Release teurer:** ja. Sicherungen liegen dann bei Nutzern, und die Form ohne eigene Nummer muss auf Dauer lesbar bleiben.
 
 **Aufwand:** klein.
 
-**Risiko:** gering, Tests sind vorhanden. Auf deinem eigenen Telefon sehen ältere Messungen danach anders aus, und ältere Einträge müssen einmal umgewandelt oder verworfen werden.
+**Risiko:** gering, Sichern und Einspielen haben Tests. Ob Klappe diese Datei auch liest, habe ich nicht geprüft; das gehört vorher geklärt.
 
-**Beleg:** `crates/licht/src/look.rs:150` (`mended`), `crates/licht/src/book.rs:100` und `:170`, `crates/services/src/licht/show.rs:160`, `app/qml/licht/MeasurementPage.qml:9`, `:63`, `:88`, `:120`, `crates/services/src/vfx/close.rs:42` und `:181`, `crates/services/src/sync_status.rs:54`, `crates/services/src/tests/sync_status.rs:183`
+**Beleg:** `crates/services/src/backup.rs:182` (Nummer beim Schreiben), `:66` und `:103` (Prüfung beim Lesen), `:32` bis `:38` (Inhalt)
 
-### 2. Eine leere Checkliste wird als „Standardliste“ gespeichert
+### 2. Umzugscode für alte Daten käme ins erste Release, obwohl es diese Daten dann nicht mehr gibt
 
-Behoben: #206
+Bis vor Kurzem standen Name und Löschung eines Projekts im VFX-Datenblatt. Für diese alte Form gibt es einen Umzug beim Start, ein eigenes Lesen alter Sicherungen und einen Hinweis „Noch nicht umgestellt“ auf der Startseite. Laut `RELEASE.md` lässt sich 0.1.0 aber nicht über die alte App installieren: Sie wird mit ihren Daten gelöscht. Der Umzug beim Start findet in der Release-App also nichts vor.
 
-Zu jeder festgehaltenen Wand speichert Licht die Checkliste, die damals galt. Gilt die Standardliste, speichert die App stattdessen eine leere Liste. Du kannst in einem Projekt aber auch alle Punkte löschen. Dann zeigt die festgehaltene Wand später die Standardpunkte, obwohl es damals keine gab.
+**Was es kostet:** 180 Zeilen Umzugscode, gut 550 Zeilen Tests und knapp 4000 Zeilen Beispieldaten müssen bei jeder Änderung an Projekten, Sicherung und Papierkorb mitgepflegt werden. Alter Fund 1 war von derselben Art.
 
-**Was es kostet:** Wer die Standardliste später ändert, ändert damit rückwirkend alle alten Messungen. Nach dem Release lässt sich das an den vorhandenen Dateien nicht mehr reparieren, weil die Angabe fehlt.
+**Vorschlag:** Auf dem Telefon zuerst mit der aktuellen Fassung umziehen und eine neue Sicherung machen, danach Umzug, altes Sicherungslesen, Hinweis und Tests entfernen. Das Lesen alter Gerätedateien aus dem Serverordner bleibt, denn das liegt im Datenblatt von Klappe.
 
-**Vorschlag:** Zu jeder Messung immer die vollständige Liste speichern, auch die Standardliste.
+**Nach dem Release teurer:** ja. Danach weiß niemand sicher, ob noch jemand eine alte Sicherung hat, und der Code muss bleiben.
 
-**Aufwand:** klein.
+**Aufwand:** mittel, aber fast nur Löschen.
 
-**Risiko:** gering, Checklisten und Messungen haben Tests.
+**Risiko:** gering im Code. Eine Sicherung aus der Zeit vor der Umstellung wäre danach nicht mehr lesbar. Deshalb muss vorher feststehen, dass die letzte Sicherung von der aktuellen Fassung stammt.
 
-**Beleg:** `crates/licht/src/book.rs:87` und `:230`, `crates/services/src/licht/show.rs:193`, `crates/licht/src/book/checks.rs:75` (`remove_check` ohne Untergrenze)
+**Beleg:**
+- Umzug: `crates/services/src/old.rs` (ganze Datei, Einstieg `:113`), `crates/services/src/session.rs:50`, `:80`, `:214`, `:221`, `:229`
+- alte Sicherung: `crates/services/src/backup.rs:24`, `:67`, `:127`
+- altes VFX-Lesen: `crates/services/src/vfx/sheets.rs:56`
+- Hinweis: `crates/services/src/project.rs:54`, `:157`, `app/qml/shell/ProjectsPage.qml:28`, `:47`, `:187`, `crates/services/src/i18n/de.yaml:224`, `en.yaml:224`
+- Tests: `crates/services/src/tests/old.rs`, `tests/schema8/`, `tests/project_gone.rs:422` bis `:440`, `app/tests/tst_home.qml:698`
+- Begründung: `RELEASE.md:37` und `:38`
 
-### 3. Die Datei für App-Einstellungen enthält auch Projekt- und Telefonwerte
+### 3. Projekteinstellungen von Licht und Sucher liegen in Sammeldateien statt beim Projekt
 
-Behoben: #207
+Die Einstellungen von Licht und Sucher gehören seit dem 15.12. zum offenen Projekt. Gespeichert werden sie trotzdem in je einer Datei für alle Projekte.
+- Bei Licht steht in derselben Datei auch alles, was nur dem Telefon gehört: Messungen und Bilder.
+- Beim Sucher heißt die Datei für die Einstellungen fast wie die Dateien mit den Bildern: `sucher.yaml` neben `sucher-<Projekt>.yaml`.
 
-In derselben Datei stehen drei Arten von Werten:
-- die Wahl für die App, also Thema, Sprache und zuletzt benutzte Projekte;
-- alle Einstellungen des Suchers je Projekt;
-- die Korrektur der Brennweite, die nur für die Linse dieses einen Telefons gilt.
+**Was es kostet:**
+- Vergessen, Zusammenlegen und Übernehmen der Einstellungen sind für beide Module einzeln geschrieben, obwohl es für Projektdateien eine gemeinsame Stelle gibt.
+- Ein unlesbarer Eintrag in einer Checkliste genügt, und die App legt die ganze Licht-Datei beiseite, samt allen Messungen.
+- `ARCHITECTURE.md` schreibt, dass diese Einstellungen „noch“ nicht in Sicherung und Abgleich sind. Wenn sie dazukommen sollen, müssen die Dateien ohnehin geteilt werden.
 
-Die Dateien, die am Gerät bleiben sollen, sind von Androids Sicherung und Geräteumzug ausgenommen, diese nicht. Ein neues Telefon kann also die Linsenkorrektur des alten übernehmen. Ist ein einziger Wert unlesbar, beginnt außerdem die ganze Datei leer, und das nächste Speichern überschreibt sie. Licht schützt seine Einstellungen davor, der Sucher nicht.
+**Vorschlag:** Die Einstellungen je Projekt vor dem Release über die gemeinsame Stelle in eigene Projektdateien legen, sodass in `licht.yaml` nur Messungen und Bilder des Telefons und der Aufbau bleiben. Die Einstellungen für „Kein Projekt“ brauchen dabei ihre eigene Datei.
 
-**Was es kostet:** Jede neue Einstellung des Suchers kann Thema, Sprache und Projektwahl mitreißen. Eine Trennung nach dem Release braucht eine Umwandlung.
-
-**Vorschlag:** Die Linsenkorrektur in eine eigene Datei legen, die am Gerät bleibt, und die Sucher-Einstellungen in eine eigene Datei des Suchers mit demselben Schutz wie bei Licht.
-
-**Aufwand:** mittel.
-
-**Risiko:** gering bis mittel. Die Einstellungen des Suchers sind getestet, der Umzug auf ein neues Telefon nicht.
-
-**Beleg:** `crates/services/src/prefs.rs:54` und `:56`, `crates/services/src/session.rs:355` (`load_or_default`), `crates/licht/src/book.rs:161` (Schutz bei Licht), `app/android/res/xml/data_extraction_rules.xml:16` bis `:41`
-
-### 4. Zehn gespeicherte Dateien haben keine Versionsnummer, und ihre Namen sind leicht zu verwechseln
-
-Behoben: #207
-
-Projekte, Lichtdaten, Sucherbilder und die Dateien auf dem Server tragen eine Versionsnummer. Zehn kleinere Dateien auf dem Telefon tragen keine: Einstellungen, Konten, Verknüpfungen mit Klappe, Abgleich, Tagesabschluss, Papierkorb, Medien auf dem Server und drei Dateien über Geräte.
-
-Diese drei heißen `device`, `geraet` und `geraete`. Sie enthalten die Kennung dieses Telefons, seinen Namen und die Namen der anderen. Auch sonst sind die Dateinamen teils deutsch, teils englisch.
-
-**Was es kostet:** Ohne Versionsnummer muss eine spätere Fassung raten, welche Form vor ihr liegt. Nach dem Release ist auch jedes Umbenennen eine Umwandlung. Die Namen stehen zusätzlich in den zwei Android-Listen, und der Test dazu kennt Papierkorb und Medienliste nicht.
-
-**Vorschlag:** Vor dem Release allen zehn Dateien über eine gemeinsame Stelle eine Versionsnummer geben, die drei Gerätedateien eindeutig benennen und den Test auf die ganze Liste erweitern.
+**Nach dem Release teurer:** ja. Dann braucht die Trennung eine Umwandlung auf jedem Telefon. Vorher genügt es, die Einstellungen neu zu wählen, denn sie gehen beim Wechsel auf 0.1.0 laut `RELEASE.md` sowieso verloren.
 
 **Aufwand:** mittel.
 
-**Risiko:** mittel. Das Lesen der Dateien ist getestet. Deine vorhandenen Daten müssen einmal umgezogen werden, vor allem die Gerätekennung, weil der Abgleich an ihr hängt.
+**Risiko:** gering bis mittel. Das Zusammenlegen der Licht-Einstellungen ist getestet. Ob jeder Fall beim Sucher einen Test hat, habe ich nicht einzeln geprüft.
 
-**Beleg:** `crates/services/src/session.rs:30`, `crates/services/src/devices.rs:21` und `:23`, `crates/services/src/prefs.rs:16`, `crates/services/src/account.rs:22`, `crates/services/src/klappe.rs:23`, `crates/services/src/sync_status.rs:25`, `crates/services/src/vfx/close.rs:24`, `crates/services/src/trash.rs:36`, `crates/services/src/sync_media.rs:92`, `crates/services/src/tests/sync_status.rs:205`
+**Beleg:**
+- Licht: `crates/licht/src/book.rs:158` bis `:178` (eine Datei für alles), `:341`, `:348`; `crates/services/src/licht/mod.rs:57` bis `:88` (Beiseitelegen), `:201`, `:217`; `crates/services/src/licht/trash.rs:66`
+- Sucher: `crates/services/src/sucher/look.rs:57` bis `:62`, `:84`, `:92`, `:112`; Bilder `crates/services/src/sucher/mod.rs:40`
+- gemeinsame Stelle: `crates/services/src/project_file.rs`
+- Absicht: `ARCHITECTURE.md`, „Known deviations“, zweiter Punkt
 
-### 5. Der Sucher bietet die Angabe „Position“ an, die nie etwas zeigt
+### 4. Projektdateien werden auf zwei Arten verwaltet, und nur eine meldet Schäden
 
-Behoben: #208, #209, #212
+Projektname und VFX-Daten laufen über eine ältere Verwaltung, Sucherbilder und LUTs über die neue gemeinsame. Beide lesen, speichern, legen beiseite, führen zusammen und spielen Sicherungen ein. Auch der Abgleich hat zwei Wege.
 
-In den Einstellungen des Suchers lässt sich „Position“ für die Zeile unter dem Bild einschalten. Die Seite gibt aber nie eine Position weiter. Der Weg dahinter ist ganz gebaut, von der Übergabe bis zu den Texten für die Himmelsrichtungen.
+Bei einer unlesbaren Datei verhalten sie sich verschieden:
+- **Projektname oder VFX:** Die Startseite nennt die Datei, und der Papierkorb löscht nichts endgültig.
+- **Sucherbilder oder LUTs:** Es gibt nur einen Eintrag im Protokoll; bei einem mit Klappe verknüpften Projekt nennt der Abgleich die Datei als nicht gelesen. Die Sicherung wird ohne diese Daten geschrieben, der Papierkorb zeigt die Bilder nicht, und die Inhaltsangabe der Sicherung zählt null Bilder.
 
-Daneben gibt es kleinere Reste:
-- Vier Werte werden berechnet, aber von keiner Seite gelesen.
-- Licht und Sucher haben eine Meldung „gelöscht“, die sie nie senden.
+**Was es kostet:** Wer eine Sicherung macht, erfährt nicht, dass Sucherbilder darin fehlen. Jede Verbesserung am Speichern muss zweimal gebaut werden, und jedes weitere Modul muss sich für einen der beiden Wege entscheiden.
 
-**Was es kostet:** Wer den Sucher ändert, pflegt einen Weg mit, den niemand benutzt. Du siehst einen Schalter ohne Wirkung.
+**Vorschlag:** Zuerst auch unlesbare Dateien von Sucher und LUTs auf der Startseite nennen, danach beide Verwaltungen zu einer zusammenführen.
 
-**Vorschlag:** Entscheiden, ob der Sucher die Position bekommt. Wenn nicht zum ersten Release, den Schalter und den Weg dahinter entfernen, die ungelesenen Werte in jedem Fall.
+**Nach dem Release teurer:** nein. Die Dateien selbst ändern sich nicht. Die Meldung gehört wegen der Sicherungen trotzdem vor das Release.
 
-**Aufwand:** klein (entfernen) oder mittel (die Position wirklich holen).
+**Aufwand:** klein für die Meldung, groß für das Zusammenführen.
 
-**Risiko:** gering, die Zeile unter dem Bild ist getestet. Das Dateiformat muss sich nicht ändern, die Position darf dort fehlen.
+**Risiko:** gering bei der Meldung. Mittel beim Zusammenführen: Es gibt Tests, aber alle Projektdaten hängen daran.
 
-**Beleg:** `app/qml/sucher/FinderPage.qml:235` und `:257`, `app/qml/sucher/FootChoice.qml:36`, `crates/services/src/sucher/foot.rs:156` und `:169`; ungelesen: `crates/services/src/licht/show.rs:85`, `crates/services/src/vfx/views.rs:147`, `:262`, `:263`; nie gesendet: `crates/bridge/src/light.rs:47`, `crates/bridge/src/sucher.rs:48`
+**Beleg:**
+- zwei Verwaltungen: `crates/services/src/docs.rs:40`, `:61`, `:116` gegen `crates/services/src/project_file.rs:33`, `:71`, `:58`
+- Sicherung einspielen: `crates/services/src/backup.rs:157`, `:171` gegen `project_file.rs:84`, `:101`, `:119`
+- Zusammenlegen: `crates/services/src/vfx/sheets.rs:174` gegen `project_file.rs:177`
+- Abgleich: `crates/services/src/vfx/sync.rs:121` gegen `crates/services/src/shared_file.rs:48`; Medienlisten `vfx/sync.rs:58`, `licht/sync.rs:45`, `sucher/sync.rs:32`
+- mit Meldung: `crates/services/src/session.rs:210`, `:226`, `crates/services/src/trash.rs:408`
+- ohne Meldung: `project_file.rs:76`, `crates/services/src/sucher/trash.rs:32`, `crates/services/src/sucher/show.rs:51`
 
-### 6. LUTs und Rahmen gehören dem Projekt, heißen aber überall „Licht“
+### 5. LUTs, Rahmen und Vorlagen gehören dem Projekt, werden aber weiter von Licht verwaltet
 
-Behoben: #211
+Das ist der Rest des alten Funds 6. Die Dateien haben jetzt neutrale Namen, und die gemeinsamen Oberflächenteile liegen in der Hülle, also dem Teil, den sich alle Module teilen. Diese Teile fragen aber weiter Licht nach LUTs, Rahmen und Vorlagen, und der Sucher tut es auch.
 
-Der Sucher benutzt die LUTs und Rahmen eines Projekts genauso wie Licht. Gespeichert sind sie trotzdem unter dem Namen von Licht, auf dem Telefon und im Ordner auf dem Server. `ARCHITECTURE.md` nennt das als bekannte Abweichung.
+`ARCHITECTURE.md` nennt das für die Oberfläche als bekannte Abweichung. Nicht genannt ist, dass der Sucher auch in der Dienstschicht (dem Teil, der die Daten verwaltet) eine Funktion von Licht aufruft.
 
-Nicht genannt ist dort, dass drei Dateien des Suchers auch Oberflächenteile aus dem Ordner von Licht einbinden. Laut `ARCHITECTURE.md` liegt Gemeinsames in der Hülle, also dem Teil, den sich alle Module teilen.
+**Was es kostet:** Eine Änderung an der LUT-Liste von Licht kann den Sucher brechen. Ein weiteres Modul mit Kamerabild müsste ebenfalls an Licht hängen.
 
-**Was es kostet:** Eine Änderung an der Ansichtswahl von Licht kann den Sucher brechen, ohne dass man es dem Ordner ansieht. Ein neuer Name für den Serverordner betrifft nach dem Release jedes Telefon, jeden Server und die Formatbeschreibung in Klappe.
+**Vorschlag:** Die Verwaltung von LUTs, Rahmen und Vorlagen aus dem Licht-Teil in den Hüllenteil verschieben und über das Objekt der Hülle anbieten. Bis dahin den Aufruf in `ARCHITECTURE.md` nachtragen.
 
-**Vorschlag:** Vor dem Release entscheiden, ob der Ordner auf dem Server einen neutralen Namen bekommt oder „licht“ auf Dauer bleibt. Die gemeinsamen Oberflächenteile danach in die Hülle verschieben.
-
-**Aufwand:** mittel für den Namen, weil Klappe mitziehen muss; mittel für die Oberflächenteile.
-
-**Risiko:** mittel beim Namen, weil der Abgleich betroffen ist. Gering bei den Oberflächenteilen, weil beide Module Oberflächentests haben.
-
-**Beleg:** `crates/services/src/licht/material.rs:18`, `crates/services/src/licht/sync.rs:2`, `app/qml/sucher/FinderPage.qml:7`, `app/qml/sucher/FinderSettings.qml:5`, `app/qml/sucher/FormatChoice.qml:3`, `ARCHITECTURE.md`, Abschnitt „Known deviations“
-
-### 7. Licht und Sucher verwalten ihre Projektdateien mit zwei Kopien desselben Codes
-
-Behoben: #210
-
-Lesen, Ändern, Speichern und Zusammenlegen der Projektdatei ist für beide Module fast gleich geschrieben. Die Kopien weichen schon voneinander ab: Licht sorgt dafür, dass eine Änderung auch bei nachgehender Uhr als die neuere gilt, der Sucher nicht. Heute bleibt das ohne Folge, weil der Sucher noch nicht abgleicht.
-
-Auch „ein Bild aus dem Übergabeordner behalten“ ist fünfmal gebaut: Datei kopieren, Eintrag speichern, Übergabedatei löschen.
-
-**Was es kostet:** Der nächste Schritt, der Abgleich des Suchers, baut auf der Kopie ohne diesen Schutz auf. Jedes weitere Modul brächte die nächste Kopie.
-
-**Vorschlag:** Vor dem Abgleich des Suchers eine gemeinsame Stelle für Projektdateien eines Moduls bauen, mit dem Schutz von Licht, und eine für das Behalten eines Bildes.
+**Nach dem Release teurer:** nein. Dateien und Serverordner heißen schon neutral.
 
 **Aufwand:** mittel.
 
-**Risiko:** gering. Speichern und Zusammenlegen haben in beiden Modulen Tests; für die nachgehende Uhr beim Sucher braucht es einen neuen.
+**Risiko:** gering, LUTs und Rahmen haben Tests in der Dienstschicht und in der Oberfläche.
 
-**Beleg:** `crates/services/src/licht/material.rs:35`, `:48`, `:102`, `:114` gegen `crates/services/src/sucher/mod.rs:93`, `:101`, `:113`, `:121`; Bild behalten: `crates/services/src/licht/mod.rs:148`, `crates/services/src/licht/picture.rs:137`, `crates/services/src/licht/lut.rs:53`, `crates/services/src/sucher/mod.rs:138`, `crates/services/src/vfx/media.rs:45`
+**Beleg:**
+- Oberfläche der Hülle: `app/qml/shell/LutSection.qml:21`, `:32`, `:92`, `:151`, `:168`; `app/qml/shell/ViewSheet.qml:33`, `:72`; `app/qml/shell/FrameChoice.qml:29`, `:32`, `:95`
+- Sucher: `app/qml/sucher/FinderPage.qml:115`, `:118`; `crates/services/src/sucher/look.rs:133` ruft `crates/services/src/licht/lut.rs:156`
+- Verwaltung bei Licht: `crates/services/src/licht/material.rs`, `lut.rs`, `frames.rs`; `crates/services/src/licht/mod.rs:202`; `crates/bridge/src/light.rs:128` bis `:198`
 
-### 8. Name und Zustand eines Projekts stecken noch im VFX-Datenblatt
+### 6. Ein neues Modul muss an vielen Stellen von Hand eingetragen werden
 
-Behoben: #213
+In der Oberfläche gibt es eine einzige Liste der Module. In der Dienstschicht dagegen zählen Start, Zusammenlegen, Sicherung, Papierkorb, endgültiges Löschen, Abgleich und das Anlegen eines Projekts aus einem anderen die Module jeweils selbst auf. Dazu liegt die Inhaltsangabe der Sicherung, eine Sache der Hülle, im VFX-Teil und fragt dort den Sucher.
 
-Ein Projekt gilt inzwischen für alle Module. Sein Name, seine Löschung und sein Zusammenlegen sind aber weiter Teil des VFX-Datenblatts. `ARCHITECTURE.md` erlaubt das nur, bis ein zweites Modul festgelegt ist, und das ist mit Licht und Sucher eingetreten. Aus demselben Grund enthalten Sicherung und Papierkorb nur VFX-Daten.
+`ARCHITECTURE.md` nennt nur, dass die Hülle an einigen Stellen VFX kennt.
 
-**Was es kostet:** Sicherung, Papierkorb und Abgleich des Suchers müssen um das Datenblatt herumgebaut werden. Nach dem Release muss ein Umzug die Projektdateien auf allen Telefonen umwandeln und mit Klappe abgestimmt sein.
+**Was es kostet:** Begehung und Drehtag sind geplant. Wer dabei eine Stelle vergisst, bekommt an den meisten Stellen keinen Fehler, sondern zum Beispiel Daten, die in der Sicherung fehlen oder beim Löschen des Projekts liegen bleiben.
 
-**Vorschlag:** Vor dem Release entscheiden: jetzt herauslösen, oder bewusst dabei bleiben und `ARCHITECTURE.md` entsprechend ändern.
+**Vorschlag:** Vor dem nächsten Modul festlegen, was jedes Modul der Hülle liefern muss (Dateien, Papierkorb, Sicherungsteil, Abgleichsteil), und die Hülle nur noch eine Liste durchgehen lassen; die Inhaltsangabe zieht dabei in die Hülle.
 
-**Aufwand:** groß beim Herauslösen, klein beim Festschreiben.
+**Nach dem Release teurer:** nein, teurer wird es mit jedem neuen Modul.
 
-**Risiko:** hoch beim Herauslösen. Es gibt viele Tests, aber Klappe liest dasselbe Format.
+**Aufwand:** groß, in mehreren Schritten. Papierkorb und Löschen lassen sich einzeln vorziehen.
 
-**Beleg:** `ARCHITECTURE.md:222`, `crates/services/src/session.rs:277` (`change_stored`), `crates/services/src/copy.rs`, `crates/services/src/vfx/contents.rs` (`backup_contents`), `crates/services/src/trash.rs`
+**Risiko:** mittel. Sicherung, Papierkorb und Abgleich sind getestet, aber alle Module sind betroffen.
 
-### 9. Die Kameras von Licht und Sucher sind zweimal gebaut
-
-Behoben: #214, #215
-
-Die beiden Kameraseiten wiederholen dieselben Abläufe: kurze Meldungen, Belichtung von Hand, Warten auf das gespeicherte Bild und den Weg in die Einstellungen. Darunter gibt es auch zwei getrennte Ansteuerungen der Android-Kamera mit demselben Grundablauf: öffnen, verbinden, Bilder holen, schließen.
-
-**Was es kostet:** Die Belichtung von Hand musste in beide Seiten eingebaut werden. Einen Fehler, der nur an einem bestimmten Telefon auftritt, muss man in beiden Ansteuerungen suchen und beheben.
-
-**Vorschlag:** Zuerst nur die gemeinsamen Abläufe der beiden Seiten in einen Baustein der Hülle legen. Die Ansteuerung erst zusammenführen, wenn sie ohnehin geändert wird, nicht kurz vor dem Release.
-
-**Aufwand:** mittel für die Seiten, groß für die Ansteuerung.
-
-**Risiko:** gering bei den Seiten, dafür gibt es Oberflächentests. Hoch bei der Ansteuerung: Für sie gibt es keine automatischen Tests, nur Versuche am Telefon.
-
-**Beleg:** `app/qml/licht/MeasurePage.qml:165`, `:173`, `:196`, `:353`, `:469` gegen `app/qml/sucher/FinderPage.qml:100`, `:182`, `:190`, `:277`, `:461`; `app/platform/camera_device.cpp:156`, `:166`, `:226` gegen `app/platform/finder_device_android.cpp:272`, `:282`, `:328`
+**Beleg:**
+- `crates/services/src/session.rs:113`, `:114`, `:434` bis `:436`
+- `crates/services/src/gone.rs:45`, `:46`, `:78` bis `:84`, `:95` bis `:97`
+- `crates/services/src/backup.rs:32` bis `:38`, `:113`, `:184` bis `:186`, `:202`, `:203`, `:221` bis `:235`
+- `crates/services/src/trash.rs:49` bis `:78`, `:303` bis `:306`, `:345` bis `:348`, `:361` bis `:367`
+- `crates/services/src/sync.rs:123` bis `:125`, `:264` bis `:267`, `:284` bis `:288`, `:311`, `:312`, `:379`, `:380`, `:418` bis `:423`
+- `crates/services/src/project.rs:191` bis `:193`
+- Inhaltsangabe: `crates/services/src/vfx/contents.rs:99` bis `:120`, Aufruf des Suchers `:105`
 
 ## Seit dem letzten Audit
-- **Behoben:** alle neun Funde vom 11.12. In der alten `AUDIT.md` war das nicht vermerkt.
-  - **1 (zwei Wege, ein Projekt umzubenennen):** #163.
-  - **2 (Kamerasteuerung der Lichtmessung):** aufgeteilt, die Datei hat jetzt 384 statt 793 Zeilen (#168).
-  - **3 (Lichtregeln auf drei Bausteine verteilt):** #162.
-  - **4 (Merkdateien siebenmal gelesen):** eine gemeinsame Funktion (#160).
-  - **5 (Projekt oder Drehtag öffnen viermal gebaut):** #167.
-  - **6 (Meldung mit „Rückgängig“ viermal gebaut):** #166.
-  - **7 (Kontoseite zu groß):** in drei Dateien geteilt (#161).
-  - **8 (Eingabefelder je Feldart neu gebaut):** gemeinsamer Rahmen (#165).
-  - **9 (nicht mehr gebrauchter Code):** entfernt (#170).
-- **Offen:** Kein Fund vom 11.12. ist offen.
-- **Reste aus früheren Audits, weiter offen:**
-  - Kontoprüfung und Ordnerliste wiederholen denselben Aufbau der Verbindung (`crates/bridge/src/shell/account.rs`).
-  - Die Art eines gelöschten Eintrags liest weiter die Brücke (`crates/bridge/src/call.rs`, `kind_name`).
-  - Das Thema hat eine eigene Lesefunktion (`crates/services/src/prefs.rs`, `from_name`).
-  - Zwei Dateien verweisen auf einen Abschnitt „Sync with Klappe“, den es in `ARCHITECTURE.md` nicht gibt (`crates/services/src/sync.rs:1`, `crates/services/src/klappe.rs:2`).
-- **`ARCHITECTURE.md`:** Wo ich die Bausteine mit dem Code verglichen habe, stimmen sie überein, bis auf die Oberflächenteile von Licht im Sucher (Fund 6). Eine genannte Abweichung hat ihre Frist überschritten (Fund 8).
+
+Ich habe alle neun Funde vom 15.12. am Code nachgeprüft.
+
+- **Behoben:**
+  - **1 (Dateien aus der Entwicklungszeit):** Die vier Lesewege sind weg. Neuer Umzugscode derselben Art ist dazugekommen (Fund 2).
+  - **2 (Checkliste je Messung):** Jede Messung speichert jetzt die vollständige Liste.
+  - **3 (App-Einstellungen gemischt):** Linsenkorrektur und Sucher-Einstellungen haben eigene Dateien. Die Linsenkorrektur bleibt am Gerät, und unlesbare Dateien werden vorher kopiert.
+  - **4 (Versionsnummern und Namen):** Die kleinen Dateien tragen eine Nummer, die Gerätedateien sind eindeutig benannt, und ein Test geht die Liste durch. Offen war nie genannt: die Sicherungsdatei (Fund 1).
+  - **7 (zwei Kopien der Projektdateien):** Licht und Sucher benutzen eine gemeinsame Stelle, mit Schutz gegen eine nachgehende Uhr. Die ältere Verwaltung daneben ist Fund 4.
+  - **8 (Projektname im VFX-Datenblatt):** Name und Zustand haben eine eigene Datei. Sicherung und Papierkorb enthalten auch den Sucher.
+  - **9 (zwei Kameras):** Die Abläufe beider Seiten liegen in einem gemeinsamen Baustein (`app/qml/shell/LivePage.qml`), und Öffnen, Bilderholen und Schließen der Android-Kamera in einem zweiten (`app/platform/camera_stream.cpp`). Was noch getrennt ist, unterscheidet sich in der Sache.
+- **Teilweise behoben:**
+  - **5 (Position und ungelesene Werte):** Der Sucher gibt die Position jetzt weiter, und die Meldung „gelöscht“ wird gesendet. Von den vier ungelesenen Werten ist einer übrig: ob sich mit der Kamera messen lässt (`usable`, `crates/services/src/licht/show.rs:86`). Die Seite liest nur den Text daneben. Aufwand klein.
+  - **6 (LUTs und Rahmen heißen „Licht“):** Namen und Oberflächenteile sind erledigt, die Zuständigkeit nicht (Fund 5).
+- **Reste aus früheren Audits:**
+  - Erledigt: Die Brücke liest die Art eines gelöschten Eintrags nicht mehr selbst.
+  - Offen: Kontoprüfung und Ordnerliste wiederholen denselben Aufbau der Verbindung (`crates/bridge/src/shell/account.rs:58` und `:90`).
+  - Offen: Das Thema hat eine eigene Lesefunktion (`crates/services/src/prefs.rs:26`).
+  - Offen: Zwei Dateien verweisen auf einen Abschnitt „Sync with Klappe“, den es in `ARCHITECTURE.md` nicht gibt (`crates/services/src/sync.rs:1`, `crates/services/src/klappe.rs:2`).
+- **`ARCHITECTURE.md`:** Zwei Abweichungen fehlen dort: der Aufruf vom Sucher zu Licht (Fund 5) und der von VFX zum Sucher (Fund 6).
 - **Abgelehnt:** Es ist keine Ablehnung vermerkt.
 
 ## Nicht geprüft
-- Testläufe: Die Angaben zu den Tests stammen aus dem Lesen, nicht aus einem eigenen Lauf. Ausgeführt habe ich nur die Strukturprüfung und Messungen der Datei- und Funktionslängen.
-- Verhalten am Telefon, auch nicht der Umzug auf ein neues Gerät (Fund 3). Dass die Datei mitwandern kann, folgt aus den Ausnahmelisten.
-- Nur überflogen oder stichprobenweise gelesen: die VFX-Seiten, die Kontoseite, Foto- und Sprachaufnahme, Tests, Skripte, CI und die Planungsunterlagen.
-- Klappe selbst gehört nicht zum Audit. Dort liest das Datenblatt noch die Fassungen 4 bis 7. Das ist laut Kommentar Absicht, weil es am Set schon benutzt wird, deshalb ist es hier kein Fund.
+
+- **Testläufe:** Ich habe die Tests nicht ausgeführt. Angaben dazu stammen aus dem Lesen. Gelaufen sind nur die Strukturprüfung (434 Dateien, kein Verstoß) und eigene Zählungen.
+- **Verhalten am Telefon:** Das betrifft auch die Umstellung auf 0.1.0. Dass der Umzugscode dort nichts vorfindet, folgt aus `RELEASE.md`.
+- **Nur stichprobenweise oder per Suche durchgesehen:** die VFX-Seiten, die Konto- und Einstellungsseiten, Foto- und Sprachaufnahme, die Ansichten von Licht, die Tests, Skripte und CI.
+- **Klappe:** Das Repo gehört nicht zum Audit. Dort liest das Datenblatt ältere Fassungen weiter, laut letztem Audit mit Absicht.
