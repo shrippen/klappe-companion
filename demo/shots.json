@@ -24,20 +24,20 @@
     {
       "name": "take",
       "steps": [
-        "const h = Data.parse(Shell.homeView()); root.openDay(h.resume.project_id, h.resume.day_id, '')"
+        "const h = Data.parse(Shell.homeView()); const p = h.projects.find(q => q.id === h.open); root.openDay(p.id, p.days[0].id, '')"
       ]
     },
     {
       "name": "splat",
       "steps": [
-        "const h = Data.parse(Shell.homeView()); root.openDay(h.resume.project_id, h.resume.day_id, '')",
+        "const h = Data.parse(Shell.homeView()); const p = h.projects.find(q => q.id === h.open); root.openDay(p.id, p.days[0].id, '')",
         "pageStack.currentItem.jump('splat', pageStack.currentItem.day.splats[0].id)"
       ]
     },
     {
       "name": "open",
       "steps": [
-        "const h = Data.parse(Shell.homeView()); root.openDay(h.resume.project_id, h.resume.day_id, '')",
+        "const h = Data.parse(Shell.homeView()); const p = h.projects.find(q => q.id === h.open); root.openDay(p.id, p.days[0].id, '')",
         "pageStack.currentItem.openTab(2)"
       ]
     },
