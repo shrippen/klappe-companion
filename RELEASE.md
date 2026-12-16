@@ -44,7 +44,7 @@ over them: the old app is deleted, with its data (owner, 15.12.2026). Before tha
    sheet, the monitor's LUTs and frames and the Sucher's stills as entries, not the files of
    pictures, voice notes and LUTs.
 3. What is in neither is lost: photos, voice notes, the Sucher's pictures and LUT files of
-   projects without a folder, Licht's measurements, walls and pictures, the settings of the
+   projects without a folder and of "Kein Projekt", Licht's measurements, walls and pictures, the settings of the
    Sucher, of Licht and of the app.
    What is to stay is shared from the app first.
 

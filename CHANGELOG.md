@@ -18,7 +18,7 @@ The first release: the phone app beside Klappe for work on location and on set. 
 - Viewfinder: shows your focal lengths on your camera format, with frame lines and LUT. Stills are kept per location with what was set and, if you choose it, the place.
 - One project for all three, with its own settings; a new project can take over the settings of another.
 - Sync over WebDAV with a Klappe project, for example in a Nextcloud: several phones work in the same project, also offline, and the later change of a value wins. The app signs in to a Nextcloud through the browser.
-- Trash for 14 days, a safety copy every day, and a backup of all entries as one file.
+- Trash for 14 days, after which a deleted project and its files leave the phone; a safety copy every day, and a backup of all entries as one file.
 - German and English, dark and light.
 
 #### Note
@@ -43,7 +43,7 @@ Die erste Fassung: die Handy-App neben Klappe für Drehort und Set. Sie führt d
 - Sucher: zeigt deine Brennweiten auf deinem Kameraformat, mit Rahmen und LUT. Standbilder bleiben je Drehort mit dem, was eingestellt war, und auf Wunsch mit der Position.
 - Ein Projekt für alle drei, mit eigenen Einstellungen; ein neues Projekt kann die Einstellungen eines anderen übernehmen.
 - Abgleich über WebDAV mit einem Klappe-Projekt, zum Beispiel in einer Nextcloud: Mehrere Handys arbeiten im selben Projekt, auch offline, und je Wert gilt die spätere Änderung. An einer Nextcloud meldet sich die App über den Browser an.
-- Papierkorb für 14 Tage, täglich eine Sicherungskopie und eine Sicherung aller Einträge als eine Datei.
+- Papierkorb für 14 Tage, danach verlässt ein gelöschtes Projekt mit seinen Dateien das Telefon; täglich eine Sicherungskopie und eine Sicherung aller Einträge als eine Datei.
 - Deutsch und Englisch, dunkel und hell.
 
 #### Hinweis
