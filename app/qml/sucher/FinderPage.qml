@@ -21,13 +21,15 @@ import "lenses.js" as Lenses
 //
 // Kept by PageCache for the whole run, like the photo's page: the preview is handed to `Finder`
 // as the page opens.
-ShellPage {
+LivePage {
     id: page
 
     objectName: "finderPage"
 
-    // The whole window, also where pages stand side by side (`Main.qml`).
-    readonly property bool alone: true
+    stage: frame
+    keeper: Sucher
+    badMs: 3 * page.keptMs
+    exposureReach: Finder.exposureReach
     // The location the stills are kept at, "" for none (`Sucher.places`).
     property string place: ""
     property string placeName: ""
@@ -41,18 +43,9 @@ ShellPage {
     // The match as last read: `scale` is the one being made while `tuning`.
     property real keptScale: 1
     property real scale: 1
-    // The exposure by hand: thirds of a stop from the camera's own choice, whether that stands
-    // still, and whether the wheel sets it now. They hold until the app is closed; a camera opened
-    // anew (another lens, back from the pictures) finds the exposure it holds again.
-    property int thirds: 0
-    property bool held: false
-    property bool exposing: false
-    readonly property var thirdsOffered: Exposure.thirds(Finder.exposureReach)
     readonly property real tuneStep: 0.005
-    readonly property int keptMs: 2000
     property bool hasProject: false
     property var format: ({ name: "", width_mm: 0, height_mm: 0 })
-    property var look: ({})
     // The colour chain (`Light.chainOf`), null while no LUT is shown.
     property var chain: null
     property string lutName: ""
@@ -68,16 +61,12 @@ ShellPage {
     readonly property rect wholeRect: page.about(page.contentRect, page.grow)
     // Where the picture lies: all of it, or smaller where the phone's lens is not wide enough.
     readonly property rect pictureRect: page.about(page.contentRect, page.grow * Finder.share)
-    // What became of a still, for a moment.
-    property string answer: ""
-    property bool answerBad: false
-    // The shutter was pressed and the still is being made; no second one meanwhile.
-    property bool busy: false
 
     folder: "sucher/"
     title: Texts.t("ui.sucher.title")
-    header: null
-    padding: 0
+
+    onExposed: Finder.setExposure(page.thirds / 3, page.held ? Finder.Held : Finder.Automatic)
+    onLookTaken: page.read()
 
     // `rect` made larger about the stage's middle.
     function about(rect, times) {
@@ -104,10 +93,6 @@ ShellPage {
         if (mm !== Finder.wanted) {
             Finder.setFocal(mm)
         }
-    }
-    function expose(key, value) {
-        page[key] = value
-        Finder.setExposure(page.thirds / 3, page.held ? Finder.Held : Finder.Automatic)
     }
     function tune(scale) {
         page.scale = Math.max(Lenses.SCALE_MIN, Math.min(Lenses.SCALE_MAX, scale))
@@ -191,42 +176,12 @@ ShellPage {
     }
     Component.onDestruction: Finder.close()
 
-    // The system's back waits for a picture being made, as the button does.
-    onBackRequested: event => {
-        if (page.busy) {
-            event.accepted = true
-            frame.whenWritten(page.close)
-        }
-    }
-
     // Stopping the camera holds the app for a moment: once the page is out of sight.
     Timer {
         id: closing
 
         interval: 600
         onTriggered: Finder.close()
-    }
-
-    // A switch or the sheet behind the gear changed the look: saved at once, shown if it was taken.
-    function change(key, value) {
-        const next = Object.assign({}, page.look)
-        next[key] = value
-        if (Sucher.setLook(JSON.stringify(next))) {
-            page.read()
-        }
-    }
-
-    function tell(text, bad) {
-        page.answer = text
-        page.answerBad = bad
-        fade.restart()
-    }
-
-    Timer {
-        id: fade
-
-        interval: page.keptMs * (page.answerBad ? 3 : 1)
-        onTriggered: page.answer = ""
     }
 
     // Opened from a location's page ("Ohne Drehort" too), its stills are the page below; at a
@@ -323,10 +278,10 @@ ShellPage {
 
             objectName: "cameraFrame"
             anchors.fill: parent
-            names: page.exposing ? page.thirdsOffered.map(Exposure.text) : page.lenses.set.map(mm => Texts.number(mm))
-            spoken: page.exposing ? page.thirdsOffered.map(t => Data.fill(Texts.t("ui.camera.exposure_stops"), [Exposure.text(t)]))
+            names: page.exposing ? page.exposureNames : page.lenses.set.map(mm => Texts.number(mm))
+            spoken: page.exposing ? page.exposureSpoken
                 : page.lenses.set.map(mm => Texts.number(mm) + " mm")
-            currentIndex: page.exposing ? Math.max(0, page.thirdsOffered.indexOf(page.thirds)) : page.step
+            currentIndex: page.exposing ? page.exposureIndex : page.step
             zoom: page.zooms && !page.exposing ? { from: page.lenses.zoom_min, to: page.lenses.zoom_max, marks: Lenses.marks(page.lenses.zoom_min, page.lenses.zoom_max) } : null
             zoomValue: Finder.wanted
             filled: page.look.fill ?? false
@@ -506,8 +461,7 @@ ShellPage {
         more: ({ lens: { name: "ui.sucher.lens", body: lensChoice }, format: { name: "ui.sucher.format", body: formatChoice }, foot: { name: "ui.sucher.foot", body: fieldChoice } })
         onLutChanged: page.read()
         canChart: false
-        // In place of the camera, which stops meanwhile; back opens it again.
-        onAllAsked: frame.whenWritten(() => page.swap("shell/SettingsPage", { section: "sucher", returnTo: { name: "sucher/FinderPage", props: { place: page.place, placeName: page.placeName } } }))
+        onAllAsked: page.openSettings("sucher", "sucher/FinderPage", { place: page.place, placeName: page.placeName })
         onChanged: (key, value) => page.change(key, value)
     }
     Component {
@@ -520,7 +474,7 @@ ShellPage {
             viewId: page.exposing ? "" : "picture"
             look: page.look
             ahead: Finder.exposureReach > 0 ? Exposure.switches(page, key => Texts.t(key)) : []
-            onSwitched: (key, value) => ["exposing", "thirds", "held"].includes(key) ? page.expose(key, value) : page.change(key, value)
+            onSwitched: (key, value) => page.switched(key, value)
         }
     }
     Component {
