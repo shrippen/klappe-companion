@@ -7,6 +7,7 @@
 
 use klappe_datenblatt::{Mark, Now};
 use serde::{de::DeserializeOwned, Serialize};
+use serde_norway::Value;
 use uuid::Uuid;
 
 use crate::error::ServiceError;
@@ -15,6 +16,9 @@ use crate::session::Session;
 pub(crate) trait ProjectFile: Default + Serialize + DeserializeOwned {
     /// The document's name before the project's id.
     const PREFIX: &'static str;
+
+    /// The document as kept; one that a later app wrote is refused.
+    fn read(doc: Value) -> Result<Self, ServiceError>;
 
     /// The highest mark in it.
     fn high(&self) -> Mark;
@@ -28,10 +32,31 @@ fn doc<T: ProjectFile>(project: Uuid) -> String {
 }
 
 impl Session {
-    /// The project's document; an empty one while it has none. One that cannot be read is an
-    /// error, so nothing is written over it.
+    /// The project's document; an empty one while it has none. One that cannot be read, or that a
+    /// later app wrote, is an error, so nothing is written over it.
     pub(crate) fn project_file<T: ProjectFile>(&self, project: Uuid) -> Result<T, ServiceError> {
-        Ok(self.store().load(&doc::<T>(project))?.unwrap_or_default())
+        let Some(doc) = self.store().load::<Value>(&doc::<T>(project))? else {
+            return Ok(T::default());
+        };
+
+        T::read(doc)
+    }
+
+    /// The marks of later edits lie above those of every project's document, also after a restart.
+    pub(crate) fn note_file_marks<T: ProjectFile>(&mut self) {
+        for id in self.file_ids::<T>() {
+            match self.project_file::<T>(id) {
+                Ok(file) => self.note_mark(file.high()),
+                Err(e) => eprintln!("{} not read: {e}", doc::<T>(id)),
+            }
+        }
+    }
+
+    fn file_ids<T: ProjectFile>(&self) -> Vec<Uuid> {
+        let names = self.store().names(T::PREFIX).unwrap_or_default();
+        let ids = names.iter().filter_map(|n| n.strip_prefix(T::PREFIX));
+
+        ids.filter_map(|id| id.parse().ok()).collect()
     }
 
     pub(crate) fn save_project_file<T: ProjectFile>(
@@ -68,11 +93,7 @@ impl Session {
     /// The document of a project joined into an older one becomes part of that one's. What fails
     /// stays where it is, for the next time.
     pub(crate) fn join_project_files<T: ProjectFile>(&mut self, root: impl Fn(Uuid) -> Uuid) {
-        let names = self.store().names(T::PREFIX).unwrap_or_default();
-        let ids: Vec<Uuid> = names
-            .iter()
-            .filter_map(|n| n.strip_prefix(T::PREFIX)?.parse().ok())
-            .collect();
+        let ids = self.file_ids::<T>();
         for id in ids.into_iter().filter(|id| root(*id) != *id) {
             if let Err(e) = self.join_project_file::<T>(id, root(id)) {
                 eprintln!("{} not joined: {e}", doc::<T>(id));

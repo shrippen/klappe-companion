@@ -1,4 +1,4 @@
-use klappe_unterwegs::Stamp;
+use klappe_unterwegs::{DeviceId, Stamp};
 
 use super::*;
 use crate::templates::Exposure;
