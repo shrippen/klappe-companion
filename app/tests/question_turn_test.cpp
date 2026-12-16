@@ -41,7 +41,7 @@ void overWithTheAnswer()
     check(turn.look(Focus::Here) == Step::Over, "answered");
 }
 
-// The first version gave up after three seconds with the question still on the screen.
+// The time without a question does not count while one is open.
 void aPersonMayThinkLong()
 {
     QuestionTurn turn;

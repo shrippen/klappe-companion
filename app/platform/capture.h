@@ -67,7 +67,7 @@ public:
     void setVideoSink(QVideoSink *sink);
 
     // Asks for the camera (and the position, for the EXIF), then starts the preview. Called by
-    // the tap that opens the camera page: the page is kept and does not know when it is wanted.
+    // the tap that opens the camera page.
     // `owner` (opaque, a take or splat) comes back with the photo.
     Q_INVOKABLE void openCamera(const QString &owner);
     Q_INVOKABLE void closeCamera();
