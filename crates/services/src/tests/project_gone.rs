@@ -28,6 +28,7 @@ fn filled(dir: &TempDir) -> (Session, Uuid, Uuid) {
     session.light_add_lut("show.cube", "show.cube").unwrap();
     let look = session.light_look();
     session.set_light_look(look).unwrap();
+    session.sucher_set_look(r#"{"frame_ratio":1.85}"#).unwrap();
 
     (session, project, medium)
 }
@@ -284,11 +285,12 @@ fn nothing_goes_while_a_project_cannot_be_read() {
     }
 }
 
-// Review of #222: Licht's measurements are on this phone only, and were written over as empty.
+// Review of #222: Licht's measurements are on this phone only. They are no project's, so the removal
+// leaves their file alone, also one it could not read.
 #[test]
-fn nothing_goes_while_licht_cannot_be_read() {
+fn a_project_goes_without_the_measurements() {
     let dir = TempDir::new().unwrap();
-    let (mut session, project, medium) = filled(&dir);
+    let (mut session, project, _) = filled(&dir);
     session.remove_project(project).unwrap();
     drop(session);
     let file = dir.path().join("data/licht.yaml");
@@ -297,10 +299,8 @@ fn nothing_goes_while_licht_cannot_be_read() {
 
     let session = wait(&dir);
 
-    assert!(session.heads().of(project).is_some());
+    assert!(session.heads().of(project).is_none());
     assert_eq!(std::fs::read_to_string(file).unwrap(), newer);
-    let photo = dir.path().join(format!("data/medien/{medium}.jpg"));
-    assert!(photo.exists());
 }
 
 // Review of #222: the copies of `auto/` kept the project, for good when it was the last one.

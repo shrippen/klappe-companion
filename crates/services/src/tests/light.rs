@@ -612,3 +612,31 @@ fn a_kept_picture_is_handed_on_by_its_name() {
     );
     assert!(session.light_share(uuid::Uuid::nil()).is_err());
 }
+
+// Audit 16.12.2026: one entry of a check list that did not read set the measurements aside.
+#[test]
+fn settings_that_cannot_be_read_leave_the_measurements_alone() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    session.light_frame(&even_wall()).unwrap();
+    session.light_keep("").unwrap();
+    session.add_light_check("Marker").unwrap();
+    drop(session);
+    let name = format!("einstellungen-licht-{}", Uuid::nil());
+    let file = dir.path().join(format!("data/{name}.yaml"));
+    let broken = "schema: 1\nchecks:\n- name: without an id\n";
+    std::fs::write(&file, broken).unwrap();
+
+    let mut session = open_bare(dir.path(), NOW);
+    assert_eq!(session.light_home().items.len(), 1);
+    assert!(!session.light_checks().own, "the standard ones");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), broken);
+
+    // Set anew, what could not be read is kept aside.
+    session.add_light_check("Boden").unwrap();
+    assert_eq!(session.light_checks().checks.len(), 8);
+    let mut auto = std::fs::read_dir(dir.path().join("data/auto")).unwrap();
+    let copy = auto.next().unwrap().unwrap().path();
+    assert!(copy.to_string_lossy().contains(&name), "{copy:?}");
+    assert_eq!(std::fs::read_to_string(copy).unwrap(), broken);
+}

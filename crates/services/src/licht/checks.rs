@@ -16,50 +16,45 @@ pub struct CheckList {
 
 impl Session {
     pub fn light_checks(&self) -> CheckList {
-        let project = self.current();
-        let book = &self.light.book;
+        let set = self.light_settings();
 
         CheckList {
-            checks: self.check_views(book.checks(project), &[]),
-            own: book.has_own_checks(project),
+            checks: self.check_views(set.checks(), &[]),
+            own: set.has_own_checks(),
         }
     }
 
     pub fn add_light_check(&mut self, name: &str) -> Result<(), ServiceError> {
-        let project = self.current();
-        self.edit_light(|book| book.add_check(project, name))
+        self.edit_light_settings(|set| set.add_check(name))
     }
 
     pub fn rename_light_check(&mut self, id: &str, name: &str) -> Result<(), ServiceError> {
-        let project = self.current();
-        self.edit_light(|book| book.rename_check(project, id, name))
+        self.edit_light_settings(|set| set.rename_check(id, name))
     }
 
     /// Takes a check off the list; the walls kept still name it.
     pub fn remove_light_check(&mut self, id: &str) -> Result<(), ServiceError> {
-        let project = self.current();
-        self.edit_light(|book| book.remove_check(project, id))
+        self.edit_light_settings(|set| set.remove_check(id))
     }
 
     /// The standard list again.
     pub fn reset_light_checks(&mut self) -> Result<(), ServiceError> {
-        let project = self.current();
-        self.edit_light(|book| {
-            book.reset_checks(project);
+        self.edit_light_settings(|set| {
+            set.reset_checks();
             Ok(())
         })
     }
 
     /// Ticks a check of the setup, or takes the tick away.
     pub fn toggle_light_check(&mut self, check: &str) -> Result<(), ServiceError> {
-        let project = self.current();
-        self.edit_light(|book| book.toggle(project, check))
+        let checks = self.light_settings().checks();
+        self.edit_light(|book| book.toggle(&checks, check))
     }
 
     /// As `toggle_light_check`, also for the wall just kept.
     pub fn toggle_kept_light_check(&mut self, check: &str) -> Result<(), ServiceError> {
-        let project = self.current();
-        self.edit_light(|book| book.toggle_kept(project, check))
+        let checks = self.light_settings().checks();
+        self.edit_light(|book| book.toggle_kept(&checks, check))
     }
 
     /// The checks are being asked: not again in this setup.

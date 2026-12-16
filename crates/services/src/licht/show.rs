@@ -371,7 +371,7 @@ impl Session {
         items.reverse();
         items.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
 
-        let project = self.current();
+        let checks = self.light_settings().checks();
 
         LightHome {
             distance: setup
@@ -392,9 +392,9 @@ impl Session {
                     )
                 })
                 .unwrap_or_default(),
-            checks: self.check_views(self.light.book.checks(project), &setup.checks),
-            done: self.light.book.checks_done(project),
-            asks: self.light.book.asks(project),
+            done: book.checks_done(&checks),
+            asks: book.asks(&checks),
+            checks: self.check_views(checks, &setup.checks),
             items: items.into_iter().map(|(_, item)| item).collect(),
         }
     }

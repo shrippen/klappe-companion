@@ -444,9 +444,8 @@ impl Session {
             .iter()
             .map(|(p, d)| (to(*p), to(*d)))
             .collect();
-        self.join_light_looks(&to);
-        self.join_finders(&to);
-        self.join_stills(&to);
+        self.join_light(&to);
+        self.join_sucher(&to);
         if next == self.prefs {
             return;
         }

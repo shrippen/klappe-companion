@@ -1,6 +1,5 @@
-//! What the module keeps: the setup being lit and the measurements of earlier ones.
-
-use std::collections::{BTreeMap, BTreeSet};
+//! What the module keeps on this phone: the setup being lit and the measurements of earlier ones.
+//! It belongs to no project; what one sets is in `Settings`.
 
 use jiff::Timestamp;
 use klappe_unterwegs::Mark;
@@ -8,11 +7,10 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::frame::Screen;
-use crate::look::Look;
+use crate::settings::Check;
 use crate::wall::Wall;
 
 mod checks;
-pub use checks::{standard_checks, Check, CHECKS};
 
 /// The version of the document.
 pub const SCHEMA: u32 = 1;
@@ -168,14 +166,6 @@ pub struct Book {
     /// The deleted measurements and pictures, until their files go.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub gone: Vec<Gone>,
-    /// The settings of the analysis views by project, the nil id for "Kein Projekt" (owner,
-    /// 15.12.2026); ones that cannot be read are the defaults, so the measurements are never set
-    /// aside for them.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    looks: BTreeMap<Uuid, KeptLook>,
-    /// The checks of the projects that changed them, the nil id for "Kein Projekt".
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    check_lists: BTreeMap<Uuid, Vec<Check>>,
 }
 
 impl Default for Book {
@@ -186,36 +176,8 @@ impl Default for Book {
             measurements: Vec::new(),
             pictures: Vec::new(),
             gone: Vec::new(),
-            looks: BTreeMap::new(),
-            check_lists: BTreeMap::new(),
         }
     }
-}
-
-/// A look in the document.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(transparent)]
-struct KeptLook(#[serde(deserialize_with = "look_or_default")] Look);
-
-/// A look as written, or the defaults for one this app cannot read or would refuse.
-fn look_or_default<'de, D: serde::Deserializer<'de>>(reader: D) -> Result<Look, D::Error> {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum Written {
-        Known(Look),
-        Other(serde::de::IgnoredAny),
-    }
-
-    let look = match Written::deserialize(reader)? {
-        Written::Known(look) => look,
-        Written::Other(_) => return Ok(Look::default()),
-    };
-
-    Ok(if look.check().is_ok() {
-        look
-    } else {
-        Look::default()
-    })
 }
 
 /// Cells as the measuring page shows them, so a kept wall is coloured the same.
@@ -257,10 +219,10 @@ impl Book {
         self.setup = Setup::default();
     }
 
-    /// Keeps the wall with the setup as it is now, and the checks of `project`.
+    /// Keeps the wall with the setup as it is now, and the list its `checks` are of.
     pub fn keep(
         &mut self,
-        project: Option<Uuid>,
+        checks: Vec<Check>,
         id: Uuid,
         name: &str,
         at: Timestamp,
@@ -278,7 +240,7 @@ impl Book {
             key: self.setup.card.map(|c| c.key(wall)),
             distance_cm: self.setup.distance_cm,
             checks: self.setup.checks.clone(),
-            check_list: self.checks(project),
+            check_list: checks,
             columns: wall.columns,
             stops: wall.stops.iter().map(|s| s.map(hundredth)).collect(),
             unsure: wall.unsure,
@@ -318,51 +280,6 @@ impl Book {
         *kept = name.to_string();
 
         Ok(())
-    }
-
-    /// The settings of the analysis views in `project`, the defaults until it has its own.
-    pub fn look(&self, project: Option<Uuid>) -> Look {
-        self.looks
-            .get(&project.unwrap_or_default())
-            .map(|kept| kept.0.clone())
-            .unwrap_or_default()
-    }
-
-    /// Keeps the settings of the analysis views of `project`.
-    pub fn set_look(&mut self, project: Option<Uuid>, look: Look) -> Result<(), LightError> {
-        look.check()?;
-        self.looks
-            .insert(project.unwrap_or_default(), KeptLook(look));
-
-        Ok(())
-    }
-
-    /// Forgets what is set in these projects.
-    pub fn forget_projects(&mut self, ids: &[Uuid]) {
-        self.looks.retain(|id, _| !ids.contains(id));
-        self.check_lists.retain(|id, _| !ids.contains(id));
-    }
-
-    /// A project joined into `root` leaves it its settings, unless `root` has its own. False when
-    /// there is nothing to do.
-    pub fn join_looks(&mut self, root: impl Fn(Uuid) -> Uuid) -> bool {
-        let joined: BTreeSet<Uuid> = self
-            .looks
-            .keys()
-            .chain(self.check_lists.keys())
-            .copied()
-            .filter(|id| root(*id) != *id)
-            .collect();
-        for id in &joined {
-            if let Some(look) = self.looks.remove(id) {
-                self.looks.entry(root(*id)).or_insert(look);
-            }
-            if let Some(list) = self.check_lists.remove(id) {
-                self.check_lists.entry(root(*id)).or_insert(list);
-            }
-        }
-
-        !joined.is_empty()
     }
 
     /// Moves a measurement or a picture to the trash.
