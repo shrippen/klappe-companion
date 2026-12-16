@@ -17,10 +17,8 @@ use uuid::Uuid;
 
 use crate::account::Connection;
 use crate::error::ServiceError;
+use crate::memo::{self, Memo};
 use crate::session::{shown_ids, Session};
-
-/// Name of the links' document in the data folder.
-const DOC: &str = "klappe";
 
 /// What the Companion never reads of a Klappe project: images, locked script versions and
 /// the set data (synced on its own). Hidden ones (Klappe's backups) are left out too.
@@ -31,6 +29,10 @@ const SKIP: [&str; 3] = ["bilder", "drehbuch/fassungen", "unterwegs"];
 #[serde(default)]
 struct Links {
     projects: BTreeMap<Uuid, String>,
+}
+
+impl Memo for Links {
+    const DOC: &'static str = "klappe";
 }
 
 /// A project and the folder of its Klappe project, relative to the account's address
@@ -55,7 +57,7 @@ impl Session {
         let Some(project) = self.current() else {
             return Ok(None);
         };
-        let links = self.links()?;
+        let links = self.links();
 
         Ok(self.link_of(&links, project))
     }
@@ -69,20 +71,21 @@ impl Session {
         }
 
         // The copy of another folder would offer the shots of the wrong Klappe project. It
-        // goes first: cut short, the link stays the old one, never the copy of the old folder.
-        let mut links = self.links()?;
+        // goes first, also when the folder before is not known (no link, or an unreadable one):
+        // cut short, the link stays the old one, never the copy of the old folder.
+        let mut links = self.links();
         let project = self.link_of(&links, current).map_or(current, |l| l.project);
         let before = links.projects.insert(project, folder.to_string());
-        if before.is_some_and(|old| old != folder) {
+        if before.as_deref() != Some(folder) {
             self.store().drop_klappe(&project.to_string())?;
         }
-        self.store().save(DOC, &links)?;
+        memo::write(self.store(), &links)?;
         Ok(())
     }
 
     /// Whether `link` is still saved as it is: a fetch for a changed one belongs elsewhere.
     pub(crate) fn link_holds(&self, link: &KlappeLink) -> Result<bool, ServiceError> {
-        let folder = self.links()?.projects.get(&link.project).cloned();
+        let folder = self.links().projects.get(&link.project).cloned();
         Ok(folder.as_ref() == Some(&link.folder))
     }
 
@@ -169,8 +172,8 @@ impl Session {
         }
     }
 
-    fn links(&self) -> Result<Links, ServiceError> {
-        Ok(self.store().load(DOC)?.unwrap_or_default())
+    fn links(&self) -> Links {
+        memo::read_or_default(self.store())
     }
 }
 

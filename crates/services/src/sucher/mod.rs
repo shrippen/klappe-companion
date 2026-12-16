@@ -22,7 +22,6 @@ use crate::session::Session;
 
 pub use lenses::{parse_focal, FinderLenses, LensKind};
 pub use look::FinderLook;
-pub(crate) use look::FinderPrefs;
 
 #[cfg(test)]
 pub(crate) use foot::named_keys;

@@ -190,8 +190,8 @@ impl Session {
         })
     }
 
-    /// The material and the settings follow a project joined into an older one; a failed write is logged, as for
-    /// `prefs.yaml`.
+    /// The material and the settings follow a project joined into an older one; a failed write is
+    /// logged, as for the app's settings.
     pub(crate) fn join_light_looks(&mut self, root: impl Fn(Uuid) -> Uuid) {
         self.join_materials(&root);
         if !self.light.book.clone().join_looks(&root) {

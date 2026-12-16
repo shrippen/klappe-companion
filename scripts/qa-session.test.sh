@@ -286,7 +286,7 @@ for _ in $(seq $((DIALOG_WAIT_S * 5))); do
 done
 [ -d "$own" ] || fail "no data folder $own in the sandbox"
 # Only the device id exists; a project would be a second file.
-[ "$(find "$own" -type f -printf '%f\n')" = device.yaml ] \
+[ "$(find "$own" -type f -printf '%f\n')" = geraet-id.yaml ] \
     || fail "the new session starts with data: $(find "$own" -type f)"
 echo "ok: data in the sandbox"
 

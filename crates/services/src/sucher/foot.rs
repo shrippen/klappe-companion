@@ -1,4 +1,4 @@
-//! The line under a Sucher's still, and the person's choice of what stands in it (`prefs.yaml`,
+//! The line under a Sucher's still, and the person's choice of what stands in it (`sucher.yaml`,
 //! of this device). The focal length always does: it is what a still is for.
 
 use klappe_sucher::{Position, Sheet};

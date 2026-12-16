@@ -16,10 +16,9 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::error::ServiceError;
+use crate::memo::{self, Memo};
 use crate::session::Session;
 
-/// Name of the accounts' document in the data folder.
-const DOC: &str = "konten";
 const HTTPS: &str = "https://";
 /// A Klappe project is a folder named `<name>.klappe` (Klappe's `FORMAT.md`).
 const PROJECT_SUFFIX: &str = ".klappe";
@@ -55,6 +54,10 @@ pub struct Account {
 #[serde(default)]
 struct Accounts {
     projects: BTreeMap<Uuid, Account>,
+}
+
+impl Memo for Accounts {
+    const DOC: &'static str = "konten";
 }
 
 /// The account of another project that this project may take over.
@@ -139,8 +142,8 @@ fn secret_key(project: Uuid, account: &Account) -> String {
 }
 
 impl Session {
-    fn accounts(&self) -> Result<Accounts, ServiceError> {
-        Ok(self.store().load(DOC)?.unwrap_or_default())
+    fn accounts(&self) -> Accounts {
+        memo::read_or_default(self.store())
     }
 
     /// The account entry of the project shown and the project that holds it (a join may put
@@ -149,7 +152,7 @@ impl Session {
         let Some(project) = self.current() else {
             return Ok(None);
         };
-        let accounts = self.accounts()?;
+        let accounts = self.accounts();
 
         Ok(self
             .entry_of(&accounts.projects, project)
@@ -185,7 +188,7 @@ impl Session {
 
     /// The accounts of the other shown projects, in the order the projects are listed.
     fn account_offers(&self) -> Result<Vec<AccountOffer>, ServiceError> {
-        let accounts = self.accounts()?;
+        let accounts = self.accounts();
         let mut offers = Vec::new();
         for sheet in self.ordered() {
             if Some(sheet.id) == self.current() {
@@ -226,13 +229,13 @@ impl Session {
         change: impl FnOnce(Account) -> Result<Account, ServiceError>,
     ) -> Result<(), ServiceError> {
         let current = self.current().ok_or(ServiceError::NoProject)?;
-        let mut accounts = self.accounts()?;
+        let mut accounts = self.accounts();
         let (holder, account) = self
             .entry_of(&accounts.projects, current)
             .map_or((current, Account::default()), |(id, a)| (*id, a.clone()));
 
         accounts.projects.insert(holder, change(account)?);
-        self.store().save(DOC, &accounts)?;
+        memo::write(self.store(), &accounts)?;
         Ok(())
     }
 
@@ -276,7 +279,7 @@ impl Session {
     /// Takes over address, user and certificate check of the account of `from`, another
     /// shown project. The page copies the password for this project.
     pub fn adopt_account(&mut self, from: Uuid) -> Result<(), ServiceError> {
-        let accounts = self.accounts()?;
+        let accounts = self.accounts();
         let taken = self
             .entry_of(&accounts.projects, from)
             .filter(|_| self.is_shown(from) && Some(from) != self.current())
@@ -291,7 +294,7 @@ impl Session {
     /// the password entry of `account_view().secret_key` before.
     pub fn clear_account(&mut self) -> Result<(), ServiceError> {
         let current = self.current().ok_or(ServiceError::NoProject)?;
-        let mut accounts = self.accounts()?;
+        let mut accounts = self.accounts();
         let Some(holder) = self
             .entry_of(&accounts.projects, current)
             .map(|(id, _)| *id)
@@ -300,7 +303,7 @@ impl Session {
         };
 
         accounts.projects.remove(&holder);
-        self.store().save(DOC, &accounts)?;
+        memo::write(self.store(), &accounts)?;
         Ok(())
     }
 

@@ -2,7 +2,7 @@
 //! deleting and joining one, and which one and which day were used last.
 //!
 //! ```text
-//! prefs.yaml  recent: [P2, P1]   projects, the one used last first
+//! einstellungen.yaml  recent: [P2, P1]   projects, the one used last first
 //!             days:   P1 -> D3   the day used last, per project
 //! ```
 
@@ -224,7 +224,7 @@ impl Session {
         next.recent.retain(|p| *p != id);
         next.days.remove(&id);
         if let Err(e) = self.save_prefs(next) {
-            eprintln!("prefs.yaml not written: {e}");
+            eprintln!("einstellungen.yaml not written: {e}");
         }
 
         Ok(Removed {
@@ -317,7 +317,7 @@ impl Session {
             return;
         }
         if let Err(e) = self.save_prefs(next) {
-            eprintln!("prefs.yaml not written: {e}");
+            eprintln!("einstellungen.yaml not written: {e}");
         }
     }
 
@@ -334,7 +334,7 @@ impl Session {
     /// `Session::open`.
     pub(crate) fn note_use(&mut self, project: Uuid, day: Option<Uuid>) {
         if let Err(e) = self.touch(project, day) {
-            eprintln!("prefs.yaml not written: {e}");
+            eprintln!("einstellungen.yaml not written: {e}");
         }
     }
 

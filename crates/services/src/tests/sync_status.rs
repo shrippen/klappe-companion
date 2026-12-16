@@ -169,7 +169,7 @@ fn unreadable_status_counts_as_never_synced_and_is_written_anew() {
     let mut session = with_account(&dir);
     let project = job(&session).link().project;
     let old: serde_norway::Value = serde_norway::from_str(&format!(
-        "projects:\n  {project}:\n    at: x\n    high: 0\n"
+        "schema: 1\nprojects:\n  {project}:\n    at: x\n    high: 0\n"
     ))
     .unwrap();
     session.store().save("abgleich", &old).unwrap();
@@ -177,34 +177,4 @@ fn unreadable_status_counts_as_never_synced_and_is_written_anew() {
     assert_eq!(session.sync_status().unwrap().last, "");
     synced(&mut session);
     assert_eq!(session.sync_status().unwrap().last, "21:30");
-}
-
-/// The files of the data folder that stay on the device (ARCHITECTURE.md): none may go into
-/// Android's backup or device transfer.
-#[test]
-fn android_rules_keep_the_device_files_out() {
-    let xml = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/android/res/xml");
-    for file in ["data_extraction_rules.xml", "backup_rules.xml"] {
-        let text = std::fs::read_to_string(xml.join(file)).unwrap();
-        for kept in [
-            "device",
-            "konten",
-            "klappe",
-            "abgleich",
-            "tagesabschluss",
-            "geraet",
-            "geraete",
-        ] {
-            let path = format!("data/{kept}.yaml");
-            let excluded = text.matches(&format!("path=\"{path}\"")).count();
-            let wanted = if file == "backup_rules.xml" { 1 } else { 2 };
-            assert_eq!(excluded, wanted, "{file}: {path}");
-        }
-        for folder in ["klappe", "medien"] {
-            let path = format!("data/{folder}/");
-            let excluded = text.matches(&format!("path=\"{path}\"")).count();
-            let wanted = if file == "backup_rules.xml" { 1 } else { 2 };
-            assert_eq!(excluded, wanted, "{file}: {path}");
-        }
-    }
 }

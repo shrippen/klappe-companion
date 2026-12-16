@@ -2,7 +2,7 @@
 //! edit.
 //!
 //! ```text
-//! page -> bridge -> Session -> Store  (<data>/project-<id>.yaml each, prefs.yaml, <outbox>/...)
+//! page -> bridge -> Session -> Store  (<data>/project-<id>.yaml each, einstellungen.yaml, <outbox>/...)
 //!                      └────> klappe_datenblatt::Sheet (rules), one per project
 //! ```
 //! Projects that were joined (LF-05) are stored apart and read as one: `Sheets` holds what is
@@ -20,14 +20,22 @@ use crate::clock::Clock;
 use crate::error::ServiceError;
 use crate::i18n::{Catalogue, Language};
 use crate::licht::Light;
-use crate::prefs::{self, Prefs};
+use crate::memo::{self, Memo};
+use crate::prefs::Prefs;
 use crate::trash::Seen;
 use crate::vfx::Sheets;
 use crate::AutoCopy;
-use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 
-/// Name of the document that holds this device's id; it is not part of a backup.
-const DEVICE_DOC: &str = "device";
+/// This installation's id; not part of a backup.
+#[derive(Debug, Serialize, Deserialize)]
+struct OwnId {
+    id: DeviceId,
+}
+
+impl Memo for OwnId {
+    const DOC: &'static str = "geraet-id";
+}
 
 /// The id a stored project or day is shown under: its own, or the older one it was joined
 /// into (`view_ids`). One answer for the session and the sync.
@@ -74,11 +82,7 @@ impl Session {
         let device = device_id(&store)?;
         let high = sheets.high();
         // The person's choices are not worth a failed start: unreadable ones give the defaults.
-        let prefs: Prefs = load_or_default(
-            &store,
-            prefs::DOC,
-            "prefs.yaml unreadable, using the defaults",
-        );
+        let prefs: Prefs = memo::read_or_default(&store);
         let catalogue = Catalogue::new(Language::pick(&prefs.language, device_lang))?;
         let seen = Seen::load(&store);
         let light = Light::load(&store, clock.now().timestamp().as_second());
@@ -308,21 +312,15 @@ impl Session {
             .iter()
             .map(|(p, d)| (to(*p), to(*d)))
             .collect();
-        // The older project keeps its own settings; without any it takes the joined one's.
-        for (project, set) in &self.prefs.finders {
-            if to(*project) != *project {
-                next.finders.remove(project);
-                next.finders.entry(to(*project)).or_insert(set.clone());
-            }
-        }
         self.join_light_looks(&to);
+        self.join_finders(&to);
         self.join_stills(&to);
         if next == self.prefs {
             return;
         }
 
         if let Err(e) = self.save_prefs(next) {
-            eprintln!("prefs.yaml not written: {e}");
+            eprintln!("einstellungen.yaml not written: {e}");
         }
     }
 
@@ -352,31 +350,18 @@ pub(crate) enum Stale {
     Remove,
 }
 
-/// Reads a memo file; a missing or unreadable one gives the empty value, an unreadable one
-/// also a log line `note`: the file is only a hint or a choice, not worth a failed call. The
-/// next save writes it anew.
-pub(crate) fn load_or_default<T: DeserializeOwned + Default>(
-    store: &Store,
-    doc: &str,
-    note: &str,
-) -> T {
-    match store.load(doc) {
-        Ok(found) => found.unwrap_or_default(),
-        Err(e) => {
-            eprintln!("{note}: {e}");
-            T::default()
-        }
-    }
-}
-
-/// This device's id: read from the data folder, or made once and saved there.
+/// This device's id: read from the data folder, or made once and saved there. One that cannot be
+/// read is made anew: to the others this is then one more device, whose entries join as ever. The
+/// photos and voice notes not uploaded yet stay here: each device uploads only its own.
 fn device_id(store: &Store) -> Result<DeviceId, ServiceError> {
-    if let Some(device) = store.load(DEVICE_DOC)? {
-        return Ok(device);
+    match memo::read::<OwnId>(store) {
+        Ok(Some(own)) => return Ok(own.id),
+        Ok(None) => {}
+        Err(e) => eprintln!("{}.yaml unreadable, a new id: {e}", OwnId::DOC),
     }
 
-    let device = DeviceId::new(Uuid::new_v4().as_fields().0);
-    store.save(DEVICE_DOC, &device)?;
+    let id = DeviceId::new(Uuid::new_v4().as_fields().0);
+    memo::write(store, &OwnId { id })?;
 
-    Ok(device)
+    Ok(id)
 }

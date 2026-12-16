@@ -3,11 +3,12 @@
 //! ```text
 //! <data>/<name>.yaml      documents, written atomically: <name>.yaml.tmp, fsync, rename
 //! <data>/auto/<file>      the app's own safety copies, a flat folder, never shared
+//! <data>/beiseite/<file>  documents that could not be read, before they are written anew
 //! <data>/medien/<id>.<ext> photos and voice notes, never in a backup or safety copy
 //! <outbox>/<file>         finished exports and files picked for import
 //! <data>/klappe/<id>/     the copy of a linked Klappe project as last fetched (klappe.rs)
 //! ```
-//! Names are flat (`project-<id>`, `prefs`); a name with a path separator is refused, so no
+//! Names are flat (`project-<id>`, `licht`); a name with a path separator is refused, so no
 //! caller can leave the two folders.
 
 use std::fs::{self, File};
@@ -22,6 +23,7 @@ mod klappe;
 const DOC_EXT: &str = "yaml";
 const TMP_EXT: &str = "yaml.tmp";
 const AUTO_DIR: &str = "auto";
+const ASIDE_DIR: &str = "beiseite";
 const MEDIA_DIR: &str = "medien";
 const MEDIA_TMP_EXT: &str = "tmp";
 
@@ -152,6 +154,27 @@ impl Store {
         fs::create_dir_all(&dir).map_err(|source| io(&dir, source))?;
 
         write_synced(&dir.join(file), bytes)
+    }
+
+    /// Copies document `name` unchanged to `<data>/beiseite/<name>-1.yaml`, or the next number
+    /// without a copy yet. The copy is synced before this returns. Apart from `auto/`, as a
+    /// document that stays on this phone has a copy that stays too.
+    pub fn set_aside(&self, name: &str) -> Result<(), StoreError> {
+        let path = self.doc_path(name)?;
+        let bytes = fs::read(&path).map_err(|source| io(&path, source))?;
+        let dir = self.data.join(ASIDE_DIR);
+        fs::create_dir_all(&dir).map_err(|source| io(&dir, source))?;
+
+        let mut number = 1;
+        let free = loop {
+            let file = dir.join(format!("{name}-{number}.{DOC_EXT}"));
+            if !file.exists() {
+                break file;
+            }
+            number += 1;
+        };
+
+        write_synced(&free, &bytes)
     }
 
     /// Copies document `name` unchanged into `<data>/auto/` as `file`, so a later write of

@@ -219,7 +219,7 @@ fn merging_the_safety_copy_brings_the_replaced_project_back() {
 fn only_a_listed_safety_copy_can_be_merged() {
     let (_dir, mut b) = replaced();
 
-    assert!(b.merge_copy("../data/device.yaml").is_err());
+    assert!(b.merge_copy("../data/geraet-id.yaml").is_err());
     assert!(b.merge_copy("auto-1999-01-01-000000.json").is_err());
 }
 

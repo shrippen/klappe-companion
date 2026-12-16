@@ -1,12 +1,12 @@
 //! The focal lengths the Sucher offers in a project: a set of primes, or a zoom lens turned freely
 //! between two ends (owner, 15.12.2026); and how far this phone's own lenses differ from what they
-//! say of themselves (`prefs.yaml`).
+//! say of themselves (`linse.yaml`).
 
 use serde::{Deserialize, Serialize};
 
 use super::look::FinderPrefs;
 use crate::error::ServiceError;
-use crate::prefs::Prefs;
+use crate::memo::{self, Memo};
 use crate::session::Session;
 
 /// The focal lengths a lens can have, in mm.
@@ -71,6 +71,19 @@ impl FinderLenses {
     }
 }
 
+/// This phone's lens, matched once beside a film camera. It stays on this phone: another one's lens
+/// is another.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct OwnLens {
+    /// The true focal length over the one the phone tells.
+    scale: Option<f64>,
+}
+
+impl Memo for OwnLens {
+    const DOC: &'static str = "linse";
+}
+
 fn is_focal(mm: f64) -> bool {
     (FOCAL_MIN..=FOCAL_MAX).contains(&mm)
 }
@@ -107,7 +120,9 @@ impl Session {
 
     /// This phone's true focal length over the one it tells; 1 until it was matched.
     pub fn sucher_scale(&self) -> f64 {
-        self.prefs().focal_scale.unwrap_or(1.0)
+        memo::read_or_default::<OwnLens>(self.store())
+            .scale
+            .unwrap_or(1.0)
     }
 
     pub fn sucher_set_scale(&mut self, scale: f64) -> Result<(), ServiceError> {
@@ -118,10 +133,7 @@ impl Session {
             });
         }
 
-        self.save_prefs(Prefs {
-            focal_scale: Some(scale),
-            ..self.prefs().clone()
-        })
+        memo::write(self.store(), &OwnLens { scale: Some(scale) })
     }
 }
 

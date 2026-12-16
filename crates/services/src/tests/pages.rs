@@ -357,17 +357,17 @@ fn a_date_of_a_day_is_taken_in_the_german_form_too() {
 #[test]
 fn preferences_that_cannot_be_read_give_the_defaults_not_a_failed_start() {
     for text in [
-        "theme: neon\nlanguage: de\n",
-        "theme: light\n",
+        "schema: 1\ntheme: neon\nlanguage: de\n",
+        "schema: 1\ntheme: light\n",
         "- not a map\n",
     ] {
         let dir = TempDir::new().unwrap();
         std::fs::create_dir_all(dir.path().join("data")).unwrap();
-        std::fs::write(dir.path().join("data/prefs.yaml"), text).unwrap();
+        std::fs::write(dir.path().join("data/einstellungen.yaml"), text).unwrap();
 
         let session = open(&dir);
 
-        let kept = if text.starts_with("theme: light") {
+        let kept = if text.contains("theme: light") {
             Theme::Light
         } else {
             Theme::Dark

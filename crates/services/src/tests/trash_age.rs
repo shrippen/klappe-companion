@@ -100,7 +100,7 @@ fn file_of(dir: &TempDir, medium: Uuid) -> PathBuf {
 
 /// Tells the session the server holds the file of `medium` (the sync's record).
 fn hold(dir: &TempDir, medium: Uuid) {
-    let text = format!("files:\n- {medium}.jpg\n");
+    let text = format!("schema: 1\nfiles:\n- {medium}.jpg\n");
     std::fs::write(dir.path().join("data/medienserver.yaml"), text).unwrap();
 }
 
