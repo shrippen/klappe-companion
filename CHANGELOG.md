@@ -14,8 +14,8 @@ The first release: the phone app beside Klappe for work on location and on set. 
 - Your own fields: each project decides what is asked per day, per setup, per take and per splat, with suggestions, lens and filter lists.
 - Photos and voice notes at a take or a splat.
 - Export of a day as one ZIP: a file per take and splat, tables as CSV and PDF, photos and voice notes. The app names the gaps before. "Close the day" does the open points, sync, export and backup in one go.
-- Licht: the phone's camera as a monitor with your LUT, false colours, waveform and vectorscope, and a measurement of how evenly a greenscreen is lit, in stops.
-- Sucher: a viewfinder that shows your focal lengths on your camera format, with frame lines and LUT. Stills are kept per location with what was set and, if you choose it, the place.
+- Light: the phone's camera as a monitor with your LUT, false colours, waveform and vectorscope, and a measurement of how evenly a greenscreen is lit, in stops.
+- Viewfinder: shows your focal lengths on your camera format, with frame lines and LUT. Stills are kept per location with what was set and, if you choose it, the place.
 - One project for all three, with its own settings; a new project can take over the settings of another.
 - Sync over WebDAV with a Klappe project, for example in a Nextcloud: several phones work in the same project, also offline, and the later change of a value wins. The app signs in to a Nextcloud through the browser.
 - Trash for 14 days, a safety copy every day, and a backup of all entries as one file.
@@ -25,8 +25,8 @@ The first release: the phone app beside Klappe for work on location and on set. 
 - For Android 10 or newer, installed from the APK below; it is in no store. Updates install over it.
 - The app has no account of its own, no advertising and no tracking. Passwords are kept in Android's keystore.
 - A backup holds entries, not the files of photos, voice notes and stills. Those reach the server only in a project with a Klappe folder.
-- Licht's measurements stay on the phone.
-- Tried on a Pixel 4. On other phones the cameras may offer fewer lenses, and Licht says so when it cannot trust a camera.
+- The measurements of Light stay on the phone.
+- Tried on a Pixel 4. On other phones the cameras may offer fewer lenses, and Light says so when it cannot trust a camera.
 
 [All changes up to 0.1.0](https://github.com/shrippen/klappe-companion/commits/v0.1.0)
 
