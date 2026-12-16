@@ -351,7 +351,8 @@ pub(crate) enum Stale {
 }
 
 /// This device's id: read from the data folder, or made once and saved there. One that cannot be
-/// read is made anew: to the others this is then one more device, whose entries join as ever.
+/// read is made anew: to the others this is then one more device, whose entries join as ever. The
+/// photos and voice notes not uploaded yet stay here: each device uploads only its own.
 fn device_id(store: &Store) -> Result<DeviceId, ServiceError> {
     match memo::read::<OwnId>(store) {
         Ok(Some(own)) => return Ok(own.id),

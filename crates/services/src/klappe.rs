@@ -71,11 +71,12 @@ impl Session {
         }
 
         // The copy of another folder would offer the shots of the wrong Klappe project. It
-        // goes first: cut short, the link stays the old one, never the copy of the old folder.
+        // goes first, also when the folder before is not known (no link, or an unreadable one):
+        // cut short, the link stays the old one, never the copy of the old folder.
         let mut links = self.links();
         let project = self.link_of(&links, current).map_or(current, |l| l.project);
         let before = links.projects.insert(project, folder.to_string());
-        if before.is_some_and(|old| old != folder) {
+        if before.as_deref() != Some(folder) {
             self.store().drop_klappe(&project.to_string())?;
         }
         memo::write(self.store(), &links)?;
