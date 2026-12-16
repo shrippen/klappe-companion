@@ -1,4 +1,4 @@
-//! The monitor's material between the devices of a project (E-29): `unterwegs/licht/`, against a
+//! The monitor's material between the devices of a project (E-29): `unterwegs/material/`, against a
 //! server kept in memory.
 
 use klappe_datenblatt::{device_file, device_yaml};
@@ -12,7 +12,7 @@ use super::*;
 use crate::sync::SyncUpload;
 use crate::{SyncFetched, SyncOutcome, SyncStep};
 
-const FOLDER: &str = "Filme/Wartburg.klappe/unterwegs/licht";
+const FOLDER: &str = "Filme/Wartburg.klappe/unterwegs/material";
 
 /// Takes the device files as fetched; this device's upload.
 fn take(session: &mut Session, sheets: Vec<Fetched>, light: Vec<Fetched>) -> SyncUpload {
@@ -112,7 +112,7 @@ fn a_newer_own_file_is_named_and_not_written_over() {
         .take_sync(fetch(&job, example(), vec![]).with_light(vec![newer.clone()]))
         .unwrap();
 
-    assert_eq!(report.refused, [format!("licht/{}", newer.path)]);
+    assert_eq!(report.refused, [format!("material/{}", newer.path)]);
     assert!(report.upload, "the data sheet goes up all the same");
     assert!(upload.unwrap().light().is_none());
 }
@@ -186,4 +186,30 @@ fn a_new_frame_waits_for_the_next_sync() {
     session.light_add_frame("2", "1").unwrap();
 
     assert!(session.group_high(project) > before);
+}
+
+// Review of #202: after a restart the next mark was made from the data sheet alone. With material
+// from a phone ahead of time a new day got a mark below the last sync's, and nothing waited.
+#[test]
+fn a_new_day_waits_after_material_from_a_phone_ahead() {
+    let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let mut ahead = open_bare(other_dir.path(), "2099-01-01T08:00:00+01:00");
+    ahead.add_project("Q").unwrap();
+    ahead.light_add_frame("2", "1").unwrap();
+    let from_ahead = Fetched {
+        path: device_file(ahead.device()),
+        bytes: companion_licht::device_yaml(&ahead.material())
+            .unwrap()
+            .into_bytes(),
+    };
+    let mut session = with_account(&dir);
+    let outcome = sync(&mut session, vec![from_ahead], &Memory::default());
+    session.sync_done(&outcome);
+    assert!(!session.sync_status().unwrap().waiting);
+    drop(session);
+
+    let mut session = open(&dir);
+    session.add_day("DT05").unwrap();
+
+    assert!(session.sync_status().unwrap().waiting);
 }

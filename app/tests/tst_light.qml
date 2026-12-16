@@ -118,7 +118,11 @@ LightCase {
         fuzzyCompare(FixedCamera.exposure, -2 / 3, 0.001)
         compare(page.viewId, view, "the view stays")
 
+        // Review of #201: the wall was measured in the picture still made by hand.
+        FixedCamera.frame("by hand")
         find("greenButton").clicked()
+        compare(page.frame, "")
+        compare(page.view, null)
         compare(FixedCamera.exposure, 0)
         compare(find("exposureSwitch"), null)
         verify(wheel.names.length < 19, "the wheel has the views again")
