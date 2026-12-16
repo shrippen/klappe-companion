@@ -5,6 +5,9 @@
 #include <QQuickStyle>
 
 #include "platform/trace_provider.h"
+#ifdef COMPANION_DEMO
+#include "demo/demo.h"
+#endif
 
 int main(int argc, char *argv[])
 {
@@ -32,5 +35,13 @@ int main(int argc, char *argv[])
                      []() { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.setInitialProperties({{QStringLiteral("startEpochMs"), startEpochMs}});
     engine.loadFromModule("Companion", "Main");
+#ifdef COMPANION_DEMO
+    // scripts/check-no-demo.sh looks for this mark in the binary: a release that carries it fails.
+    // Split here, so shipped sources do not carry it.
+    qInfo("COMPANION-DEMO" "-BUILD");
+    if (!engine.rootObjects().isEmpty()) {
+        Demo::shoot(engine.rootObjects().first());
+    }
+#endif
     return app.exec();
 }

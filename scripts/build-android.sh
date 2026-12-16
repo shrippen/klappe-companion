@@ -54,3 +54,5 @@ APK=$(find "$BUILD_DIR/android-build/build/outputs/apk" -name "*.apk" | head -1)
 mkdir -p "$REPO_DIR/dist/android"
 cp "$APK" "$REPO_DIR/dist/android/$NAME-$MODE.apk"
 echo "APK: $REPO_DIR/dist/android/$NAME-$MODE.apk"
+# The package must not carry the internal demo (it cannot be built for Android; this checks it).
+"$REPO_DIR/scripts/check-no-demo.sh" "$REPO_DIR/dist/android/$NAME-$MODE.apk"
