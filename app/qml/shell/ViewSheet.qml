@@ -3,7 +3,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import Kante
 import Companion.Bridge
-import "../shell/data.js" as Data
+import "data.js" as Data
 import "views.js" as Views
 
 // What the gear opens, in the middle of the window (owner, 15.12.2026): one tab for each thing to

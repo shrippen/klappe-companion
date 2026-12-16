@@ -1,5 +1,5 @@
 //! The material of the open project (E-29): its LUTs, frames, false colour templates and targets of
-//! the vectorscope, in `licht-<project id>.yaml`; "Kein Projekt" has its own, under the nil id. The
+//! the vectorscope, in `material-<project id>.yaml`; "Kein Projekt" has its own, under the nil id. The
 //! data and its rules are in `companion-licht`.
 
 use std::collections::BTreeMap;
@@ -17,7 +17,7 @@ use crate::project_file::ProjectFile;
 use crate::session::Session;
 
 impl ProjectFile for Material {
-    const PREFIX: &'static str = "licht-";
+    const PREFIX: &'static str = "material-";
 
     fn from_doc(doc: Value) -> Result<Self, ServiceError> {
         Ok(Material::try_from(doc)?)

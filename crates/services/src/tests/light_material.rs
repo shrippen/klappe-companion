@@ -76,7 +76,7 @@ fn a_lut_that_cannot_be_saved_leaves_no_file() {
     let dir = TempDir::new().unwrap();
     let mut session = open_bare(dir.path(), NOW);
     let project = session.add_project("Eins").unwrap().id();
-    let doc = format!("data/licht-{project}.yaml.tmp");
+    let doc = format!("data/material-{project}.yaml.tmp");
     std::fs::create_dir(dir.path().join(doc)).unwrap();
     let file = session
         .store()

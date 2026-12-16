@@ -1,6 +1,6 @@
 import QtQuick
 import Companion.Bridge
-import "../licht"
+import "../shell"
 import "../shell/data.js" as Data
 
 // The project's camera format, which the focal lengths are seen on.

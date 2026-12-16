@@ -4,7 +4,7 @@ import Kante
 import Companion.Bridge
 import "../shell"
 import "../shell/data.js" as Data
-import "views.js" as Views
+import "../shell/views.js" as Views
 
 // The module's section of the settings: all the camera page's gear offers, one below the other.
 SectionCard {

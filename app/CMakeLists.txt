@@ -102,6 +102,13 @@ qt_add_qml_module(companion
     VERSION 1.0
     QML_FILES
         qml/Main.qml
+        qml/shell/ViewSheet.qml
+        qml/shell/ViewTools.qml
+        qml/shell/FrameChoice.qml
+        qml/shell/LutSection.qml
+        qml/shell/ChoiceList.qml
+        qml/shell/ModeChoice.qml
+        qml/shell/views.js
         qml/shell/AboutPage.qml
         qml/shell/AppSettings.qml
         qml/shell/AccountPage.qml
@@ -149,10 +156,7 @@ qt_add_qml_module(companion
         qml/licht/AnalysisView.qml
         qml/licht/CheckList.qml
         qml/licht/CheckSheet.qml
-        qml/licht/ChoiceList.qml
-        qml/licht/FrameChoice.qml
         qml/licht/KeptView.qml
-        qml/licht/LutSection.qml
         qml/licht/ListPage.qml
         qml/licht/MeasurementPage.qml
         qml/licht/ChecksPage.qml
@@ -160,11 +164,7 @@ qt_add_qml_module(companion
         qml/licht/PicturePage.qml
         qml/licht/LightSettings.qml
         qml/licht/MeasurePage.qml
-        qml/licht/ModeChoice.qml
         qml/licht/stops.js
-        qml/licht/ViewSheet.qml
-        qml/licht/ViewTools.qml
-        qml/licht/views.js
         qml/licht/WallColor.qml
         qml/licht/WallLine.qml
         qml/licht/WallValues.qml

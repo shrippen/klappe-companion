@@ -5,6 +5,7 @@ import Companion.Bridge
 import Companion.Platform
 import Kante
 import "../qml/licht"
+import "../qml/shell"
 
 // The light module's views: what is chosen and set beside them, the settings sheet, and that nothing
 // lies on anything, upright and on its side.

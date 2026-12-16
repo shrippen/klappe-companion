@@ -2,7 +2,7 @@ import QtQuick
 import Kante
 import Companion.Bridge
 import "stops.js" as Stops
-import "views.js" as Views
+import "../shell/views.js" as Views
 
 // One analysis view of the meter: the picture with its frame lines, false colour (the wall in
 // stops, or a camera maker's scale per pixel), S/W, the waveform or the vectorscope. How it looks

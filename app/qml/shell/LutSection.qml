@@ -4,8 +4,7 @@ import QtQuick.Layouts
 import Kante
 import Companion.Bridge
 import Companion.Platform
-import "../shell"
-import "../shell/data.js" as Data
+import "data.js" as Data
 
 // The look LUTs of the monitor (owner, 14.12.2026): loaded from a .cube file, one shown on the
 // picture view. Each says the space it expects (LogC3, ACEScct, Rec.709): the app turns the
