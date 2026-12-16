@@ -8,7 +8,7 @@
 
 use std::collections::BTreeSet;
 
-use klappe_datenblatt::{clean_name, Added, Reg, Sheet};
+use klappe_datenblatt::{clean_name, same_name, Added, Reg, Sheet};
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -169,7 +169,7 @@ impl Session {
         from: Option<Uuid>,
     ) -> Result<Added, ServiceError> {
         let name = clean_name(name)?;
-        if let Some(project) = self.heads().find(&name) {
+        if let Some(project) = self.project_named(&name) {
             return Ok(Added::Existing(project.id));
         }
 
@@ -202,7 +202,7 @@ impl Session {
         self.shown_project(id)?;
 
         let name = clean_name(name)?;
-        let taken = self.heads().find(&name).map(|p| p.id);
+        let taken = self.project_named(&name).map(|p| p.id);
         if let Some(other) = taken.filter(|other| *other != id) {
             return Ok(Added::Existing(other));
         }
@@ -239,26 +239,31 @@ impl Session {
         })
     }
 
+    /// The project of this name, the oldest first. One whose data cannot be read does not count:
+    /// nobody could open it.
+    fn project_named(&self, name: &str) -> Option<&Project> {
+        let mut projects = self.living().map(|(project, _)| project);
+
+        projects.find(|p| same_name(&p.name.v, name))
+    }
+
     /// The projects, and in each project the days, that share a name (LF-05).
     pub fn join_offers(&self) -> Vec<Offer> {
-        let name = |id: Uuid| {
-            let head = self.heads().of(id);
-            head.map(|p| p.name.v.clone()).unwrap_or_default()
-        };
         let size = |id: Uuid| self.sheet_of(id).map(size_of).unwrap_or_default();
-        let projects = self
-            .heads()
-            .offers()
-            .into_iter()
-            .map(|(older, younger)| Offer {
+        // Each later one with the oldest of its name.
+        let projects = self.living().filter_map(|(younger, _)| {
+            let older = self.project_named(&younger.name.v)?;
+
+            (older.id != younger.id).then(|| Offer {
                 kind: OfferKind::Project,
-                project: older,
-                older,
-                younger,
-                name: name(older),
-                older_size: size(older),
-                younger_size: size(younger),
-            });
+                project: older.id,
+                older: older.id,
+                younger: younger.id,
+                name: older.name.v.clone(),
+                older_size: size(older.id),
+                younger_size: size(younger.id),
+            })
+        });
 
         projects.chain(self.day_offers()).collect()
     }

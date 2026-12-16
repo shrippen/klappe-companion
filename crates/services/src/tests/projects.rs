@@ -614,3 +614,19 @@ fn a_rename_may_change_the_case_of_its_own_name() {
 
     assert_eq!(names(&session), ["Nachtfalter"]);
 }
+
+// Review of #213: the name led to a project nobody can open.
+#[test]
+fn a_project_whose_data_cannot_be_read_does_not_hold_its_name() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let lost = session.add_project("P").unwrap().id();
+    drop(session);
+    std::fs::write(project_file(&dir), "sheets: [").unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+
+    let new = session.add_project("P").unwrap();
+
+    assert!(new.is_new() && new.id() != lost);
+    assert!(session.join_offers().is_empty());
+}

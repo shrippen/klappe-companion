@@ -8,7 +8,7 @@
 //! <outbox>/<file>         finished exports and files picked for import
 //! <data>/klappe/<id>/     the copy of a linked Klappe project as last fetched (klappe.rs)
 //! ```
-//! Names are flat (`project-<id>`, `licht`); a name with a path separator is refused, so no
+//! Names are flat (`kopf-<id>`, `licht`); a name with a path separator is refused, so no
 //! caller can leave the two folders.
 
 use std::fs::{self, File};

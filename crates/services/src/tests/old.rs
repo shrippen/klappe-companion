@@ -158,8 +158,8 @@ fn a_move_that_broke_off_is_finished_at_the_next_start() {
     put_old(&done);
     let want = open_bare(done.path(), NOW);
 
-    // What a start leaves that broke off: after the copy, after a head, after the sheets.
-    for written in [&[] as &[&str], &["kopf-"], &["kopf-", "vfx-"]] {
+    // What a start leaves that broke off: after the copy, after the sheets, after a head.
+    for written in [&[] as &[&str], &["vfx-"], &["vfx-", "kopf-"]] {
         let dir = TempDir::new().unwrap();
         put_old(&dir);
         for file in files(&done, "data") {
@@ -377,4 +377,76 @@ fn a_restore_that_failed_can_be_done_again() {
 
     assert_eq!(session.project_name(), "Alt");
     assert_eq!(days(&session), ["DT01"]);
+}
+
+const DELETED: &str = "7795aa9e-bd96-4525-b338-3929bf26701b";
+
+fn read_yaml(path: &Path) -> Yaml {
+    serde_norway::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+}
+
+fn write_yaml(path: &Path, doc: &Yaml) {
+    std::fs::write(path, serde_norway::to_string(doc).unwrap()).unwrap();
+}
+
+fn old_doc(dir: &TempDir, id: &str) -> PathBuf {
+    dir.path().join(format!("data/project-{id}.yaml"))
+}
+
+/// A day another phone made after the project was deleted here: that app showed the project then.
+fn live_day(doc: &mut Yaml) {
+    doc["days"][0]["deleted"] = serde_norway::from_str("{v: null, at: 0-0-00000000}").unwrap();
+}
+
+// Review of #213: the move hid a project that was in sight, and after 14 days for good.
+#[test]
+fn a_deleted_project_with_a_later_day_stays_in_sight() {
+    let dir = TempDir::new().unwrap();
+    put_old(&dir);
+    let mut doc = read_yaml(&old_doc(&dir, DELETED));
+    live_day(&mut doc);
+    write_yaml(&old_doc(&dir, DELETED), &doc);
+
+    let mut session = open_bare(dir.path(), NOW);
+
+    assert_eq!(session.home_view().projects.len(), 2);
+    session.open_project(DELETED.parse().unwrap()).unwrap();
+    assert_eq!(days(&session), ["DT01"]);
+}
+
+#[test]
+fn a_later_day_in_a_project_joined_into_a_deleted_one_keeps_both_in_sight() {
+    let dir = TempDir::new().unwrap();
+    put_old(&dir);
+    // The older one is deleted; DT07 of the one joined into it came later.
+    let mut doc = read_yaml(&old_doc(&dir, OLDER));
+    let mark = read_yaml(&old_doc(&dir, DELETED))["deleted"].clone();
+    for list in ["days", "takes", "splats"] {
+        for entry in doc[list].as_sequence_mut().unwrap() {
+            entry["deleted"] = mark.clone();
+        }
+    }
+    doc["deleted"] = mark;
+    write_yaml(&old_doc(&dir, OLDER), &doc);
+
+    let mut session = open_bare(dir.path(), NOW);
+
+    session.open_project(OLDER.parse().unwrap()).unwrap();
+    assert_eq!(days(&session), ["DT07"]);
+}
+
+#[test]
+fn a_full_phone_starts_and_names_what_is_not_moved_yet() {
+    let dir = TempDir::new().unwrap();
+    put_old(&dir);
+    let tmp = dir.path().join(format!("data/vfx-{OLDER}.yaml.tmp"));
+    std::fs::create_dir(&tmp).unwrap();
+
+    let home = open_bare(dir.path(), NOW).home_view();
+    assert!(home.unreadable.contains(&format!("project-{OLDER}")));
+
+    std::fs::remove_dir(tmp).unwrap();
+    let done = TempDir::new().unwrap();
+    put_old(&done);
+    same_data(&open_bare(dir.path(), NOW), &open_bare(done.path(), NOW));
 }

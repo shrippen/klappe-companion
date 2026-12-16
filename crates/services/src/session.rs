@@ -248,9 +248,20 @@ impl Session {
         stale: Stale,
     ) -> Result<(), ServiceError> {
         let at = self.clock.now();
-        self.heads.save(&self.store, at, heads, stale)?;
-        // Already here: what follows may fail, and the next edit must be newer all the same.
+        // All is written first, the heads last: if it breaks off, every project here is still
+        // there and none is shown without its data. The marks count at once, as the next edit
+        // must be newer all the same.
+        let mut all = self.sheets.stored().clone();
+        all.extend(sheets.clone());
+        self.sheets
+            .save(&self.store, at, all, Stale::Keep, &self.heads)?;
+        self.note_mark(self.sheets.high());
+        let mut all = self.heads.stored().clone();
+        all.extend(heads.clone());
+        self.heads.save(&self.store, at, all, Stale::Keep)?;
         self.note_mark(self.heads.high());
+
+        self.heads.save(&self.store, at, heads, stale)?;
         self.sheets
             .save(&self.store, at, sheets, stale, &self.heads)?;
         self.follow_roots();
