@@ -18,7 +18,7 @@ use uuid::Uuid;
 use crate::account::Connection;
 use crate::error::ServiceError;
 use crate::memo::{self, Memo};
-use crate::session::{shown_ids, Session};
+use crate::session::Session;
 
 /// What the Companion never reads of a Klappe project: images, locked script versions and
 /// the set data (synced on its own). Hidden ones (Klappe's backups) are left out too.
@@ -106,9 +106,8 @@ impl Session {
         by_project: &'a BTreeMap<Uuid, T>,
         project: Uuid,
     ) -> Option<(&'a Uuid, &'a T)> {
-        let shown_id = shown_ids(self.stored());
-        let shown = |id: &Uuid| shown_id(*id);
-        let born = |id: &Uuid| self.stored().iter().find(|s| s.id == *id).map(|s| s.born);
+        let shown = |id: &Uuid| self.heads().root(*id);
+        let born = |id: &Uuid| self.heads().stored().get(id).map(|p| p.born);
         let own = by_project.get_key_value(&project);
         let joined = || {
             let mut found: Vec<_> = by_project

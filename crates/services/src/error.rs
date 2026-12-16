@@ -31,6 +31,8 @@ pub enum ServiceError {
     Unknown { what: &'static str, name: String },
     #[error("there is no such project")]
     NoProject,
+    #[error("both are one project already")]
+    OneProject,
     #[error("the edit is not an object of known parts: {0}")]
     BadEdit(String),
     #[error(transparent)]

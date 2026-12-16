@@ -25,7 +25,7 @@ Kirigami.Page {
     id: home
 
     // What the bridge's `homeView` gave: `{resume, projects}`.
-    property var view: ({ open: null, resume: null, projects: [], unreadable: [] })
+    property var view: ({ open: null, resume: null, projects: [], unreadable: [], unmoved: [] })
     readonly property var resume: home.view.resume
     readonly property bool empty: home.view.projects.length === 0
     // The open project's entry of the list, null for "Kein Projekt".
@@ -44,7 +44,7 @@ Kirigami.Page {
     readonly property var tools: (home.Window.window?.modules ?? []).filter(m => m.homePage)
 
     function refresh() {
-        home.view = Data.parse(Shell.homeView()) ?? { open: null, resume: null, projects: [], unreadable: [] }
+        home.view = Data.parse(Shell.homeView()) ?? { open: null, resume: null, projects: [], unreadable: [], unmoved: [] }
     }
 
     function choose() {
@@ -179,22 +179,34 @@ Kirigami.Page {
             page: home
         }
 
-        // Project documents that could not be read; they stay on the device untouched.
-        Rectangle {
-            visible: home.view.unreadable.length > 0
-            Layout.fillWidth: true
-            implicitHeight: notice.implicitHeight + 2 * KanteStyle.unit(12)
-            color: KanteStyle.tint2Color
+        // Project documents that could not be read or not be moved yet; they stay on the device
+        // untouched.
+        Repeater {
+            model: [
+                { text: "ui.home.unreadable", names: home.view.unreadable },
+                { text: "ui.home.unmoved", names: home.view.unmoved }
+            ].filter(n => n.names.length > 0)
 
-            Text {
-                id: notice
+            Rectangle {
+                id: box
 
-                anchors.fill: parent
-                anchors.margins: KanteStyle.unit(12)
-                wrapMode: Text.Wrap
-                text: Data.fill(Texts.t("ui.home.unreadable"), [home.view.unreadable.join(", ")])
-                color: KanteStyle.warningColor
-                font: KanteStyle.defaultFont
+                required property var modelData
+
+                objectName: "homeNotice"
+                Layout.fillWidth: true
+                implicitHeight: notice.implicitHeight + 2 * KanteStyle.unit(12)
+                color: KanteStyle.tint2Color
+
+                Text {
+                    id: notice
+
+                    anchors.fill: parent
+                    anchors.margins: KanteStyle.unit(12)
+                    wrapMode: Text.Wrap
+                    text: Data.fill(Texts.t(box.modelData.text), [box.modelData.names.join(", ")])
+                    color: KanteStyle.warningColor
+                    font: KanteStyle.defaultFont
+                }
             }
         }
 

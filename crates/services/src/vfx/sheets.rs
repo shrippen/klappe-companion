@@ -1,76 +1,103 @@
-//! The VFX data of the session: the projects as stored, as shown, and the documents that
-//! could not be read. Saving goes through here, so a write that fails leaves the memory as
-//! it was.
+//! The VFX data of the session, per project: as stored, as shown, and the documents that could
+//! not be read. Saving goes through here, so a write that fails leaves the memory as it was.
+//!
+//! ```text
+//! <data>/vfx-<project>.yaml   schema, sheets: [ … ]   several where devices began them apart
+//! view                        one sheet per project (`read_as_one`), under the project's id
+//! ```
+
+use std::collections::BTreeMap;
 
 use companion_store::Store;
-use klappe_datenblatt::{check_schema, read_as_one, Mark, Now, Sheet, Stamp};
+use klappe_datenblatt::{
+    check_schema, merge_sheets, read_as_one, write_back, Mark, Now, Sheet, Stamp, SCHEMA,
+};
+use serde::{Deserialize, Serialize};
 use serde_norway::Value;
 use uuid::Uuid;
 
+use crate::docs::{Doc, Docs, Stale};
 use crate::error::ServiceError;
-use crate::session::Stale;
+use crate::head::Heads;
 
-/// Documents of the projects: `project-<id>`.
-const PROJECT_PREFIX: &str = "project-";
-
-/// Name of a project's document in the data folder.
-fn doc_name(id: Uuid) -> String {
-    format!("{PROJECT_PREFIX}{id}")
+/// A project's VFX document: the same content as a device file.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) struct VfxDoc {
+    schema: u32,
+    pub(crate) sheets: Vec<Sheet>,
 }
+
+impl VfxDoc {
+    pub(crate) fn new(sheets: Vec<Sheet>) -> Self {
+        Self {
+            schema: SCHEMA,
+            sheets,
+        }
+    }
+
+    /// Both as one document: a sheet in both is merged.
+    pub(crate) fn merge(&self, other: &Self) -> Self {
+        Self::new(merge_sheets(&self.sheets, &other.sheets))
+    }
+
+    pub(crate) fn high(&self) -> Mark {
+        let marks = self.sheets.iter().map(Sheet::high);
+
+        marks.max().unwrap_or(Mark::ZERO)
+    }
+}
+
+impl Doc for VfxDoc {
+    const PREFIX: &'static str = "vfx-";
+
+    fn read(doc: Value) -> Result<Self, ServiceError> {
+        check_schema(doc.get("schema").and_then(Value::as_u64))?;
+        let doc: Self = serde_norway::from_value(doc)?;
+        let sheets: Result<Vec<Sheet>, _> = doc.sheets.into_iter().map(Sheet::read_up).collect();
+
+        Ok(Self::new(sheets?))
+    }
+}
+
+pub(crate) type SheetMap = BTreeMap<Uuid, VfxDoc>;
 
 #[derive(Debug)]
 pub(crate) struct Sheets {
-    /// Every project of the device as stored, deleted ones too (they are hidden, not
-    /// removed), joined ones apart.
-    stored: Vec<Sheet>,
-    /// The projects as shown: each project with those joined into it (`read_as_one`).
+    docs: Docs<VfxDoc>,
+    /// By project, its document with those of the projects joined into it that are not moved there
+    /// yet (a full phone): shown, edited and synced as if they were.
+    unmoved: SheetMap,
+    /// One sheet per project shown, deleted projects too, the oldest project first.
     view: Vec<Sheet>,
     /// What the session shows while there is no project: empty, never saved.
     blank: Sheet,
-    /// Names of the project documents that could not be read; kept on disk, copied aside
-    /// before a write replaces one.
-    unreadable: Vec<String>,
+}
+
+/// An empty sheet that is older than every edit.
+fn blank(at: Stamp) -> Sheet {
+    Sheet::new(Now {
+        stamp: at,
+        mark: Mark::ZERO,
+    })
 }
 
 impl Sheets {
-    /// Reads the saved projects. A document that cannot be read (damaged, another schema
-    /// than this app knows) is skipped and left on disk as it is; its name is kept, so one
-    /// bad file does not lock the rest.
-    pub(crate) fn load(store: &Store, at: Stamp) -> Result<Self, ServiceError> {
-        let mut stored = Vec::new();
-        let mut unreadable = Vec::new();
-        for name in store.names(PROJECT_PREFIX)? {
-            match read_project(store, &name) {
-                Ok(Some(sheet)) => stored.push(sheet),
-                Ok(None) => {}
-                Err(e) => {
-                    eprintln!("{name} unreadable, skipped and kept: {e}");
-                    unreadable.push(name);
-                }
-            }
-        }
-        let blank = Sheet::new(
-            "",
-            Now {
-                stamp: at,
-                mark: Mark::ZERO,
-            },
-        );
+    pub(crate) fn load(store: &Store, at: Stamp, heads: &Heads) -> Result<Self, ServiceError> {
+        let mut sheets = Self {
+            docs: Docs::load(store)?,
+            unmoved: SheetMap::new(),
+            view: Vec::new(),
+            blank: blank(at),
+        };
+        sheets.show(at, heads);
 
-        Ok(Self {
-            view: read_as_one(&stored),
-            stored,
-            blank,
-            unreadable,
-        })
+        Ok(sheets)
     }
 
-    /// All projects as stored: what a backup holds and a merge joins.
-    pub(crate) fn stored(&self) -> &[Sheet] {
-        &self.stored
+    pub(crate) fn stored(&self) -> &SheetMap {
+        self.docs.all()
     }
 
-    /// All projects as shown, deleted ones too.
     pub(crate) fn view(&self) -> &[Sheet] {
         &self.view
     }
@@ -80,96 +107,123 @@ impl Sheets {
     }
 
     pub(crate) fn unreadable(&self) -> &[String] {
-        &self.unreadable
+        self.docs.unreadable()
     }
 
-    /// The project `id` as shown.
+    /// The project `id` as shown; none while its document cannot be read.
     pub(crate) fn of(&self, id: Uuid) -> Option<&Sheet> {
         self.view.iter().find(|s| s.id == id)
     }
 
-    /// The highest mark of all stored projects.
+    /// The stored sheets of the project shown as `id`.
+    pub(crate) fn parts(&self, id: Uuid) -> &[Sheet] {
+        let doc = self.unmoved.get(&id).or_else(|| self.docs.of(id));
+
+        doc.map_or(&[], |doc| &doc.sheets)
+    }
+
     pub(crate) fn high(&self) -> Mark {
-        self.stored
-            .iter()
-            .map(Sheet::high)
-            .max()
-            .unwrap_or(Mark::ZERO)
+        let marks = self.docs.all().values().map(VfxDoc::high);
+
+        marks.max().unwrap_or(Mark::ZERO)
     }
 
-    /// Before a write of the documents of `ids`: one that was skipped as unreadable is
-    /// copied unchanged into `auto/` first, then it counts as replaced. A failed copy
-    /// refuses the write.
-    fn keep_unreadable(
-        &mut self,
-        store: &Store,
-        at: Stamp,
-        ids: impl Iterator<Item = Uuid>,
-    ) -> Result<(), ServiceError> {
-        let at = at.local();
-        for id in ids {
-            let name = doc_name(id);
-            if !self.unreadable.contains(&name) {
-                continue;
-            }
+    /// The project's document with the edit `before` -> `after` of its shown sheet.
+    pub(crate) fn edited(&self, id: Uuid, before: &Sheet, after: &Sheet) -> VfxDoc {
+        let mut sheets = self.parts(id).to_vec();
+        write_back(&mut sheets, before, after);
 
-            let file = format!(
-                "unreadable-{name}-{}-{:02}{:02}{:02}.yaml",
-                at.date(),
-                at.hour(),
-                at.minute(),
-                at.second()
-            );
-            store.copy_to_auto(&name, &file)?;
-            self.unreadable.retain(|n| *n != name);
-        }
-
-        Ok(())
+        VfxDoc::new(sheets)
     }
 
-    /// The one step every write of projects goes through (an edit, an import, a new
-    /// project): copies an unreadable document aside before it is replaced, saves the
-    /// stored projects that differ from `next`, with `Stale::Remove` removes the files of
-    /// those not in `next`, then takes `next` over.
     pub(crate) fn save(
         &mut self,
         store: &Store,
         at: Stamp,
-        next: Vec<Sheet>,
+        next: SheetMap,
         stale: Stale,
+        heads: &Heads,
     ) -> Result<(), ServiceError> {
-        self.keep_unreadable(store, at, next.iter().map(|s| s.id))?;
-        for sheet in &next {
-            if self.stored.iter().find(|s| s.id == sheet.id) != Some(sheet) {
-                store.save(&doc_name(sheet.id), sheet)?;
-            }
-        }
-        if stale == Stale::Remove {
-            for old in self
-                .stored
-                .iter()
-                .filter(|o| !next.iter().any(|s| s.id == o.id))
-            {
-                store.remove(&doc_name(old.id))?;
-            }
-        }
-
-        self.view = read_as_one(&next);
-        self.stored = next;
+        self.docs.save(store, at, next, stale)?;
+        self.show(at, heads);
 
         Ok(())
     }
-}
 
-/// One project document; another schema than this app knows is refused before parsing.
-fn read_project(store: &Store, name: &str) -> Result<Option<Sheet>, ServiceError> {
-    let Some(doc) = store.load::<Value>(name)? else {
-        return Ok(None);
-    };
-    check_schema(doc.get("schema").and_then(Value::as_u64))?;
+    /// Saves the project's document.
+    pub(crate) fn put(
+        &mut self,
+        store: &Store,
+        at: Stamp,
+        id: Uuid,
+        doc: VfxDoc,
+        heads: &Heads,
+    ) -> Result<(), ServiceError> {
+        self.docs.put(store, at, id, doc)?;
+        self.show(at, heads);
 
-    let sheet: Sheet = serde_norway::from_value(doc)?;
-    // Read is read up: an older schema is written as the current one (LF-18: focus text to
-    // a distance where it reads as one).
-    Ok(Some(sheet.read_up()?))
+        Ok(())
+    }
+
+    /// The sheets of a project joined into an older one go into that one's document, then its own
+    /// document goes. What fails is joined the next time; until then it is read together.
+    pub(crate) fn follow(
+        &mut self,
+        store: &Store,
+        at: Stamp,
+        heads: &Heads,
+    ) -> Result<(), ServiceError> {
+        let mut next = self.docs.all().clone();
+        for id in self.joined(heads) {
+            next.remove(&id);
+        }
+        next.extend(self.unmoved.clone());
+
+        self.save(store, at, next, Stale::Remove, heads)
+    }
+
+    /// The projects that belong to an older one and still have a document, but for those whose
+    /// older one's cannot be read.
+    fn joined(&self, heads: &Heads) -> Vec<Uuid> {
+        let ids = self.docs.all().keys().copied();
+
+        ids.filter(|id| heads.root(*id) != *id && !self.docs.is_unreadable(heads.root(*id)))
+            .collect()
+    }
+
+    fn find_unmoved(&mut self, heads: &Heads) {
+        let mut unmoved = SheetMap::new();
+        for id in self.joined(heads) {
+            let root = heads.root(id);
+            let Some(doc) = self.docs.of(id) else {
+                continue;
+            };
+            let both = match unmoved.get(&root).or_else(|| self.docs.of(root)) {
+                Some(own) => own.merge(doc),
+                None => doc.clone(),
+            };
+            unmoved.insert(root, both);
+        }
+        self.unmoved = unmoved;
+    }
+
+    /// Makes the view anew: after a write, or when the heads changed. A project without a
+    /// document has an empty sheet, held but not written before the first edit.
+    pub(crate) fn show(&mut self, at: Stamp, heads: &Heads) {
+        self.find_unmoved(heads);
+        self.view.clear();
+        for head in heads.view() {
+            if self.docs.is_unreadable(head.id) {
+                continue;
+            }
+            if self.parts(head.id).is_empty() {
+                self.docs.hold(head.id, VfxDoc::new(vec![blank(at)]));
+            }
+            let Some(mut sheet) = read_as_one(self.parts(head.id)) else {
+                continue;
+            };
+            sheet.id = head.id;
+            self.view.push(sheet);
+        }
+    }
 }

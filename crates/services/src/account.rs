@@ -190,19 +190,19 @@ impl Session {
     fn account_offers(&self) -> Result<Vec<AccountOffer>, ServiceError> {
         let accounts = self.accounts();
         let mut offers = Vec::new();
-        for sheet in self.ordered() {
-            if Some(sheet.id) == self.current() {
+        for project in self.ordered() {
+            if Some(project.id) == self.current() {
                 continue;
             }
-            let Some((holder, account)) = self.entry_of(&accounts.projects, sheet.id) else {
+            let Some((holder, account)) = self.entry_of(&accounts.projects, project.id) else {
                 continue;
             };
             if account.url.is_empty() {
                 continue;
             }
             offers.push(AccountOffer {
-                project: sheet.id,
-                name: sheet.project.v.clone(),
+                project: project.id,
+                name: project.name.v.clone(),
                 url: account.url.clone(),
                 user: account.user.clone(),
                 secret_key: secret_key(*holder, account),

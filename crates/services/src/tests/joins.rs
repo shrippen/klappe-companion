@@ -139,14 +139,10 @@ fn two_projects_of_a_name_are_offered_after_the_import() {
 }
 
 #[test]
-fn joining_projects_shows_one_project_and_leaves_the_files_of_the_older_alone() {
+fn joining_projects_shows_one_project_and_loses_no_sheet() {
     let (da, _db, mut a, _b) = two_projects();
     let offer = a.join_offers().remove(0);
-    let old_file = da
-        .path()
-        .join("data")
-        .join(format!("project-{}.yaml", offer.older));
-    let before = std::fs::read(&old_file).unwrap();
+    let before = a.stored();
 
     let notes = a.join_projects(offer.younger, offer.older).unwrap();
 
@@ -157,9 +153,11 @@ fn joining_projects_shows_one_project_and_leaves_the_files_of_the_older_alone() 
     assert_eq!(home.projects[0].days.len(), 2);
     assert_eq!(a.sheet().id, offer.older);
     assert!(a.join_offers().is_empty());
-    assert_eq!(std::fs::read(&old_file).unwrap(), before);
-    assert_eq!(project_files(&da).len(), 2);
-    // The backup keeps both projects apart.
+    let mut after = a.stored();
+    after.sort_by_key(|s| before.iter().position(|b| b.id == s.id));
+    assert_eq!(after, before);
+    assert_eq!(project_files(&da).len(), 1);
+    // The backup keeps both heads apart.
     let text = std::fs::read_to_string(a.backup().unwrap()).unwrap();
     assert!(text.matches("\"belongs\"").count() >= 2);
     let reopened = open_at(da.path(), NOW);
@@ -174,10 +172,12 @@ fn a_new_day_in_a_joined_project_is_stored_in_the_older() {
 
     let day = a.add_day("DT09").unwrap().id();
 
-    let old = a.stored().iter().find(|s| s.id == offer.older).unwrap();
-    let young = a.stored().iter().find(|s| s.id == offer.younger).unwrap();
-    assert!(old.days.iter().any(|d| d.id == day));
-    assert_eq!(young.days.len(), 1);
+    // Both sheets lie in the older's document; the new day went into the older sheet.
+    let parts = a.parts(offer.older);
+    assert_eq!(parts.len(), 2);
+    let holds = |id| parts.iter().position(|s| s.days.iter().any(|d| d.id == id));
+    assert_eq!(holds(day), Some(0));
+    assert_eq!(a.parts(offer.younger), parts);
 }
 
 #[test]
@@ -302,7 +302,7 @@ fn a_project_that_gains_an_older_member_stays_the_current_one() {
     a.import("d.json", "merge").unwrap();
 
     assert_eq!(a.sheet().id, p0);
-    assert_eq!(a.sheet().project.v, "Mythos");
+    assert_eq!(a.project_name(), "Mythos");
     assert_eq!(a.prefs().recent[0], p0);
     assert_eq!(a.prefs().days.get(&p0), Some(&day));
     assert!(!a.prefs().recent.contains(&p1));
@@ -347,4 +347,56 @@ fn days_of_one_name_are_offered_after_the_projects_are_joined() {
     let offers = a.join_offers();
     assert_eq!(offers.len(), 1);
     assert_eq!(offers[0].kind, OfferKind::Day);
+}
+
+/// A folder where the project's document is first written makes each save of it fail, as a full
+/// phone does.
+fn break_doc(dir: &TempDir, project: Uuid) -> std::path::PathBuf {
+    let tmp = dir.path().join(format!("data/vfx-{project}.yaml.tmp"));
+    std::fs::create_dir(&tmp).unwrap();
+
+    tmp
+}
+
+// CodeRabbit on #213: the head was joined, the sheets were not moved, and the younger's days were
+// neither shown nor synced until a later start.
+#[test]
+fn a_join_whose_move_fails_still_shows_and_syncs_both() {
+    let (da, _db, mut a, _b) = two_projects();
+    let offer = a.join_offers().remove(0);
+    let tmp = break_doc(&da, offer.older);
+
+    a.join_projects(offer.older, offer.younger).unwrap();
+
+    let names = |s: &Session| -> Vec<String> {
+        let mut names: Vec<String> = s.day_list().into_iter().map(|d| d.name).collect();
+        names.sort();
+
+        names
+    };
+    assert_eq!(names(&a), ["DT01", "DT02"]);
+    let file = String::from_utf8(a.own_bytes(offer.older).unwrap()).unwrap();
+    assert!(file.contains("DT01") && file.contains("DT02"));
+
+    // Edited before the move is made up for, nothing of it is lost.
+    std::fs::remove_dir(tmp).unwrap();
+    a.add_day("DT03").unwrap();
+    let a = open_bare(da.path(), NOW);
+    assert_eq!(names(&a).len(), 3);
+    assert_eq!(project_files(&da).len(), 1);
+}
+
+#[test]
+fn an_edit_after_a_failed_import_is_the_newest() {
+    let (da, db) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let mut a = open_bare(da.path(), NOW);
+    a.add_project("A").unwrap();
+    let mut b = open_bare(db.path(), "2026-12-24T08:00:00+01:00");
+    let project = b.add_project("B").unwrap().id();
+    hand_over(&b, &db, &da, "b.json");
+    break_doc(&da, project);
+
+    assert!(a.import("b.json", "merge").is_err());
+
+    assert!(a.next_now().mark > a.heads().high());
 }

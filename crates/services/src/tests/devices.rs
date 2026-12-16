@@ -36,7 +36,7 @@ fn other_with_take(dir: &TempDir) -> (Fetched, DeviceId, Uuid) {
     let take = other.open_first(day, "12", "4", &json!({})).unwrap();
     let file = Fetched {
         path: device_file(other.device()),
-        bytes: device_yaml(other.stored()).unwrap().into_bytes(),
+        bytes: device_yaml(&other.stored()).unwrap().into_bytes(),
     };
 
     (file, other.device(), take)
@@ -201,7 +201,7 @@ fn after_edit(edit: impl FnOnce(&mut Session, Uuid, Uuid)) -> (String, String) {
     edit(&mut other, take, splat);
     let file = Fetched {
         path: device_file(other.device()),
-        bytes: device_yaml(other.stored()).unwrap().into_bytes(),
+        bytes: device_yaml(&other.stored()).unwrap().into_bytes(),
     };
     let mut session = linked(&dir);
     sync_with(&mut session, vec![file], vec![]);

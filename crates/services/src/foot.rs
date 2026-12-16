@@ -40,9 +40,7 @@ impl Session {
 
     /// The name of the project open; none without one or while it has no name.
     pub(crate) fn foot_project(&self) -> Option<String> {
-        self.current()
-            .map(|_| self.sheet().project.v.clone())
-            .filter(|name| !name.is_empty())
+        Some(self.project_name().to_string()).filter(|name| !name.is_empty())
     }
 
     /// Today, with the year: the picture leaves the app.

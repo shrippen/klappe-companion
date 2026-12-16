@@ -346,7 +346,7 @@ TestCase {
 
         page.run()
 
-        compare(findNamed(page, "closeBackupWithout0").text, "Ohne Fotos und Sprachnotizen")
+        compare(findNamed(page, "closeBackupWithout0").text, "Ohne die Dateien der Fotos, Sucherbilder und Sprachnotizen")
     }
 
     function test_the_open_button_is_hidden_while_the_flow_runs() {

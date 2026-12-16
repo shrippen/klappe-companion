@@ -2,6 +2,7 @@
 
 use klappe_datenblatt::MediaKind;
 
+use super::old::as_old;
 use super::*;
 use crate::vfx::MEDIA_MAX_BYTES;
 
@@ -191,9 +192,9 @@ fn backup_and_safety_copy_hold_entries_not_files() {
     }
 }
 
-/// The owner's phone holds schema 7: reading it as 8 and saving loses nothing.
+/// A phone that still holds schema 7: reading it as 9 and saving loses nothing.
 #[test]
-fn schema_7_loses_nothing_when_saved_as_8() {
+fn schema_7_loses_nothing_when_saved_as_9() {
     let dir = TempDir::new().unwrap();
     let (mut session, day, take) = with_take(&dir);
     let splat = session.add_splat(day).unwrap();
@@ -202,12 +203,9 @@ fn schema_7_loses_nothing_when_saved_as_8() {
     let before = session.sheet().clone();
     drop(session);
 
-    let file = project_file(&dir);
-    let text = std::fs::read_to_string(&file).unwrap();
-    let mut doc: serde_norway::Value = serde_norway::from_str(&text).unwrap();
-    doc["schema"] = 7.into();
-    doc.as_mapping_mut().unwrap().remove("media");
-    std::fs::write(&file, serde_norway::to_string(&doc).unwrap()).unwrap();
+    as_old(&dir, 7, |doc| {
+        doc.as_mapping_mut().unwrap().remove("media");
+    });
 
     let mut session = open(&dir);
     session.add_day("DT06").unwrap();
@@ -221,8 +219,8 @@ fn schema_7_loses_nothing_when_saved_as_8() {
     assert!(after.take(take).is_ok() && after.splat(splat).is_ok());
     assert!(after.lenses.iter().any(|l| l.id == lens));
     assert!(after.filters.iter().any(|f| f.id == filter));
-    let saved = std::fs::read_to_string(&file).unwrap();
-    assert!(saved.contains("schema: 8\n"), "{saved}");
+    let saved = std::fs::read_to_string(project_file(&dir)).unwrap();
+    assert!(saved.contains("schema: 9\n"), "{saved}");
 }
 
 #[test]

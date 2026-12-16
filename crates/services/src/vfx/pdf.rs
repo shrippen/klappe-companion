@@ -26,7 +26,7 @@ impl Session {
     pub(crate) fn day_tables(&self, day: Uuid) -> Result<Vec<ReportTable>, ServiceError> {
         // Each title names day and project, so a printed sheet is known: "Takes · DT05 · Film".
         let name = &self.sheet().day(day)?.name.v;
-        let place = format!("{name} · {}", self.sheet().project.v);
+        let place = format!("{name} · {}", self.project_name());
 
         let mut tables = vec![self.take_table(day, &place)];
         let splats = self.splat_table(day, &place);
@@ -38,7 +38,7 @@ impl Session {
     }
 
     /// The names of a level's enabled fields: the columns after the fixed ones.
-    fn heads(&self, level: Level) -> Vec<String> {
+    fn field_heads(&self, level: Level) -> Vec<String> {
         let fields = self.sheet().template.active(level);
 
         fields.iter().map(|f| self.label_text(&f.label)).collect()
@@ -75,7 +75,7 @@ impl Session {
             self.text(SLATE_HEAD_KEY).to_string(),
             self.text(TIME_HEAD_KEY).to_string(),
         ];
-        head.extend(self.heads(Level::Take));
+        head.extend(self.field_heads(Level::Take));
 
         let rows = self
             .sheet()
@@ -101,7 +101,7 @@ impl Session {
             self.text(ROOM_HEAD_KEY).to_string(),
             self.text(TIME_HEAD_KEY).to_string(),
         ];
-        head.extend(self.heads(Level::Splat));
+        head.extend(self.field_heads(Level::Splat));
 
         let rows = self
             .sheet()

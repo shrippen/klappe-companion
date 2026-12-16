@@ -1,12 +1,12 @@
 //! The monitor's material between the devices of a project (E-29): `unterwegs/material/`, against a
 //! server kept in memory.
 
-use klappe_datenblatt::{device_file, device_yaml};
+use klappe_datenblatt::device_file;
 use klappe_remote::Fetched;
 
 use super::klappe::example;
 use super::light_material::load_lut;
-use super::sync::{fetch, job, with_account};
+use super::sync::{fetch, job, older_of_both, with_account};
 use super::sync_media::Memory;
 use super::*;
 use crate::sync::SyncUpload;
@@ -159,17 +159,15 @@ fn material_that_cannot_be_read_is_named() {
 // The project of another phone may be the older one: the material follows it.
 #[test]
 fn material_stays_when_the_project_joins_an_older_one() {
-    let (dir, other_dir) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let dir = TempDir::new().unwrap();
     let mut session = with_account(&dir);
     session.light_add_frame("2", "1").unwrap();
-    let mut other = open_bare(other_dir.path(), "2026-12-01T08:00:00+01:00");
-    other.add_project("Q").unwrap();
-    let sheet = Fetched {
-        path: device_file(other.device()),
-        bytes: device_yaml(other.stored()).unwrap().into_bytes(),
-    };
+    let own = session.current().unwrap();
+    let sheet = older_of_both(&mut session, &dir);
 
     let upload = take(&mut session, vec![sheet], vec![]);
+
+    assert_ne!(session.project_root(own), own, "joined into the older");
 
     assert_eq!(own_frames(&session), ["2 : 1"]);
     let text = String::from_utf8(upload.material().unwrap().to_vec()).unwrap();

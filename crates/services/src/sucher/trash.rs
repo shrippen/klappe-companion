@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use super::picture_name;
 use crate::error::ServiceError;
-use crate::session::{shown_ids, Session};
+use crate::session::Session;
 use crate::trash::{entry_id, TrashKind, Trashed};
 
 /// What can be deleted here.
@@ -28,7 +28,7 @@ impl Session {
     /// A project whose stills cannot be read has none here; its document stays as it is.
     pub(crate) fn sucher_trash(&self) -> Vec<Trashed> {
         let mut out = Vec::new();
-        for project in self.view().iter().filter(|s| s.deleted.v.is_none()) {
+        for project in self.heads().living() {
             let Ok(sheet) = self.project_file::<Sheet>(project.id) else {
                 continue;
             };
@@ -42,7 +42,7 @@ impl Session {
                 };
                 out.push(Trashed {
                     project: project.id,
-                    project_name: project.project.v.clone(),
+                    project_name: project.name.v.clone(),
                     kind: TrashKind::Sucher(Kind::Still),
                     key: still.id.to_string(),
                     label,
@@ -61,7 +61,7 @@ impl Session {
     pub(crate) fn sucher_restore(&mut self, project: Uuid, key: &str) -> Result<(), ServiceError> {
         let id = entry_id(key)?;
         // Joined into an older one since: its stills are there.
-        let project = shown_ids(self.stored())(project);
+        let project = self.heads().root(project);
         self.edit_project_file(project, |sheet: &mut Sheet, now| {
             sheet.restore_still(id, now)
         })?;

@@ -1,0 +1,205 @@
+//! What a backup holds (LF-61): every project with what the modules keep for it, as JSON. The
+//! pictures, voice notes and LUT files are not in it, their entries are.
+//!
+//! ```text
+//! { schema: 9, projects: [ head ],
+//!   vfx:      { <project id>: the VFX document },
+//!   sucher:   { <project id>: the Sucher's },      a copy of schema 8 and older has none
+//!   material: { <project id>: the monitor's } }    of these two: they stay as they are then
+//! ```
+
+use std::collections::BTreeMap;
+
+use companion_licht::Material;
+use klappe_sucher::Sheet as Stills;
+use klappe_unterwegs::Entity;
+use serde::{Deserialize, Serialize};
+use serde_norway::Value;
+use uuid::Uuid;
+
+use crate::copy::ImportMode;
+use crate::docs::{Doc, Stale};
+use crate::error::ServiceError;
+use crate::head::{take_heads, HeadMap, Project};
+use crate::old::{deletion_marks, free_entries, keep_in_sight, split, HEAD_APART};
+use crate::session::Session;
+use crate::shared_file::SharedFile;
+use crate::vfx::{SheetMap, VfxDoc};
+
+type Files<T> = BTreeMap<Uuid, T>;
+
+#[derive(Serialize)]
+struct Written<'a> {
+    schema: u32,
+    projects: Vec<&'a Project>,
+    vfx: &'a SheetMap,
+    sucher: Files<Stills>,
+    material: Files<Material>,
+}
+
+/// As it lies in the file: each part is read by the one who knows it.
+#[derive(Deserialize)]
+struct Raw {
+    schema: Option<u64>,
+    projects: Vec<Value>,
+    #[serde(default)]
+    vfx: Files<Value>,
+    #[serde(default)]
+    sucher: Option<Files<Value>>,
+    #[serde(default)]
+    material: Option<Files<Value>>,
+}
+
+/// A backup, read.
+pub(crate) struct Backup {
+    heads: HeadMap,
+    vfx: SheetMap,
+    /// None in a backup that knows nothing of them.
+    sucher: Option<Files<Stills>>,
+    material: Option<Files<Material>>,
+}
+
+impl Backup {
+    /// Reads all of it or refuses it: half a backup never becomes the data.
+    pub(crate) fn read(text: &str) -> Result<Self, ServiceError> {
+        let raw: Raw = serde_json::from_str(text)?;
+        klappe_datenblatt::check_schema(raw.schema)?;
+        if raw.schema < Some(HEAD_APART) {
+            return old_backup(raw.projects);
+        }
+
+        let mut heads = HeadMap::new();
+        for head in raw.projects {
+            let head = Project::read(head)?;
+            heads.insert(head.id, head);
+        }
+        let mut vfx = SheetMap::new();
+        for (id, doc) in raw.vfx {
+            vfx.insert(id, VfxDoc::read(doc)?);
+        }
+
+        Ok(Self {
+            heads,
+            vfx,
+            sucher: raw.sucher.map(files).transpose()?,
+            material: raw.material.map(files).transpose()?,
+        })
+    }
+}
+
+/// Up to schema 8 each project was one sheet with its head inside.
+fn old_backup(projects: Vec<Value>) -> Result<Backup, ServiceError> {
+    let projects: Result<Vec<_>, _> = projects.into_iter().map(split).collect();
+    let mut projects = projects?;
+    keep_in_sight(&mut projects);
+    let marks = deletion_marks(projects.iter().map(|(head, _)| head));
+    free_entries(&mut projects, &marks);
+
+    let mut heads = HeadMap::new();
+    let mut vfx = SheetMap::new();
+    for (head, sheet) in projects {
+        vfx.insert(head.id, VfxDoc::new(vec![sheet]));
+        heads.insert(head.id, head);
+    }
+
+    Ok(Backup {
+        heads,
+        vfx,
+        sucher: None,
+        material: None,
+    })
+}
+
+/// Through the module's own reader, which refuses a newer schema.
+fn files<T: SharedFile>(raw: Files<Value>) -> Result<Files<T>, ServiceError> {
+    raw.into_iter()
+        .map(|(id, file)| Ok((id, T::read(&serde_norway::to_string(&file)?)?)))
+        .collect()
+}
+
+/// Both: a document in both is joined.
+fn merged(own: &SheetMap, other: SheetMap) -> SheetMap {
+    let mut out = own.clone();
+    for (id, doc) in other {
+        let both = match out.get(&id) {
+            Some(mine) => mine.merge(&doc),
+            None => doc,
+        };
+        out.insert(id, both);
+    }
+
+    out
+}
+
+/// The backup's, and of the own those that `stay`.
+fn with_kept<T: Clone>(mut backup: Files<T>, own: &Files<T>, stay: &[Uuid]) -> Files<T> {
+    let kept = own.iter().filter(|(id, _)| stay.contains(id));
+    backup.extend(kept.map(|(id, doc)| (*id, doc.clone())));
+
+    backup
+}
+
+impl Session {
+    /// All projects as the text of a backup file.
+    pub(crate) fn backup_text(&self) -> Result<String, ServiceError> {
+        let backup = Written {
+            schema: klappe_datenblatt::SCHEMA,
+            projects: self.heads().stored().values().collect(),
+            vfx: self.sheet_docs(),
+            sucher: self.project_files()?,
+            material: self.project_files()?,
+        };
+
+        Ok(serde_json::to_string_pretty(&backup)?)
+    }
+
+    /// The backup becomes the data, or both are joined.
+    pub(crate) fn take_backup(
+        &mut self,
+        backup: Backup,
+        mode: ImportMode,
+    ) -> Result<(), ServiceError> {
+        // The modules' files go first: without its head a file shows nowhere and an import that
+        // broke off is simply done again.
+        match mode {
+            ImportMode::Merge => {
+                self.add_files(backup.sucher.unwrap_or_default())?;
+                self.add_files(backup.material.unwrap_or_default())?;
+                let heads = take_heads(self.heads().stored(), backup.heads);
+                let vfx = merged(self.sheet_docs(), backup.vfx);
+
+                self.replace_projects(heads, vfx, Stale::Keep)
+            }
+            ImportMode::Replace => {
+                // Of a project deleted here, which the backup does not know, everything stays.
+                let own = self.heads().stored().values();
+                let stay: Vec<Uuid> = own
+                    .filter(|p| p.is_deleted() && !backup.heads.contains_key(&p.id))
+                    .map(|p| p.id)
+                    .collect();
+                let heads = with_kept(backup.heads, self.heads().stored(), &stay);
+                let vfx = with_kept(backup.vfx, self.sheet_docs(), &stay);
+
+                // All is written before anything goes: one that breaks off (a full phone) takes
+                // no project away.
+                let stills = backup
+                    .sucher
+                    .map(|f| self.put_files(f, &stay))
+                    .transpose()?;
+                let material = backup
+                    .material
+                    .map(|f| self.put_files(f, &stay))
+                    .transpose()?;
+                self.replace_projects(heads, vfx, Stale::Remove)?;
+                if let Some(keep) = stills {
+                    self.drop_files::<klappe_sucher::Sheet>(&keep)?;
+                }
+                if let Some(keep) = material {
+                    self.drop_files::<companion_licht::Material>(&keep)?;
+                }
+
+                Ok(())
+            }
+        }
+    }
+}

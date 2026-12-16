@@ -1,7 +1,11 @@
 //! The VFX share of the trash: which kinds the pages delete, and the name of an entry.
 
-use klappe_datenblatt::{EntityKind, TrashKind, TrashName};
+use std::collections::BTreeMap;
 
+use klappe_datenblatt::{EntityKind, Mark, TrashKind, TrashName};
+use uuid::Uuid;
+
+use super::media::file_name;
 use crate::session::Session;
 use crate::trash::{Deletion, Removed, Trashed};
 
@@ -21,13 +25,13 @@ pub(super) fn trashed(kind: EntityKind) -> Option<TrashKind> {
 const MEDIA_KEY: &str = "media";
 
 impl Session {
-    /// The deleted entries of the projects as shown.
+    /// The deleted entries of the projects that are not deleted themselves.
     pub(crate) fn vfx_trash(&self) -> Vec<Trashed> {
         let mut out = Vec::new();
-        for sheet in self.view() {
+        for (project, sheet) in self.living() {
             out.extend(sheet.trash().into_iter().map(|entry| Trashed {
-                project: sheet.id,
-                project_name: sheet.project.v.clone(),
+                project: project.id,
+                project_name: project.name.v.clone(),
                 kind: entry.kind.into(),
                 key: entry.key,
                 label: self.trash_name(entry.label),
@@ -42,18 +46,23 @@ impl Session {
     }
 
     /// Every medium that is gone, of the projects as shown (joined ones read as one, so a medium
-    /// of a living take is never gone for want of its owner).
+    /// of a living take is never gone for want of its owner); all of a deleted project's.
     pub(crate) fn vfx_gone_media(&self) -> Vec<Deletion> {
         let mut out = Vec::new();
         for sheet in self.view() {
-            for gone in sheet.gone_media() {
-                let born = sheet.media.iter().find(|m| m.id == gone.id).map(|m| m.born);
+            let project = self.heads().of(sheet.id).and_then(|p| p.deleted.v);
+            let gone: BTreeMap<Uuid, Mark> =
+                sheet.gone_media().iter().map(|g| (g.id, g.mark)).collect();
+            for medium in &sheet.media {
+                let Some(mark) = gone.get(&medium.id).copied().or(project) else {
+                    continue;
+                };
                 out.push(Deletion {
-                    key: format!("{MEDIA_KEY}/{}", gone.id),
-                    mark: gone.mark,
-                    file: Some(format!("{}.{}", gone.id, gone.kind.ext())),
+                    key: format!("{MEDIA_KEY}/{}", medium.id),
+                    mark,
+                    file: Some(file_name(medium)),
                     // Made here: the server may not have it yet.
-                    keep_file: born.is_some_and(|b| b.device() == self.device()),
+                    keep_file: medium.born.device() == self.device(),
                 });
             }
         }

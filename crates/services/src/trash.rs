@@ -21,7 +21,7 @@ use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use companion_store::Store;
-use klappe_datenblatt::{Mark, TrashKind as VfxKind};
+use klappe_datenblatt::{Entity, Mark, Reg, TrashKind as VfxKind};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -32,7 +32,7 @@ use crate::memo::{self, Memo};
 use crate::session::Session;
 use crate::sync_media::Held;
 use crate::vfx::trash_kind_key as vfx_kind_key;
-use crate::{licht, sucher};
+use crate::{head, licht, sucher};
 
 const DAY_SECS: i64 = 24 * 60 * 60;
 /// How long a deleted entry is listed, from when this device saw the deletion.
@@ -46,9 +46,16 @@ const PURGE_DELAY_SECS: i64 = DAY_SECS;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum TrashKind {
+    Shell(head::Kind),
     Vfx(VfxKind),
     Sucher(sucher::Kind),
     Light(licht::Kind),
+}
+
+impl From<head::Kind> for TrashKind {
+    fn from(kind: head::Kind) -> Self {
+        TrashKind::Shell(kind)
+    }
 }
 
 impl From<VfxKind> for TrashKind {
@@ -91,6 +98,7 @@ pub fn trash_kind(name: &str) -> Result<TrashKind, ServiceError> {
 #[cfg(test)]
 pub(crate) fn named_keys() -> Vec<&'static str> {
     vec![
+        head::Kind::Project.key(),
         sucher::Kind::Still.key(),
         licht::Kind::Wall.key(),
         licht::Kind::Picture.key(),
@@ -277,11 +285,31 @@ impl Session {
 
     /// Every deleted entry of every module.
     fn trashed(&self) -> Vec<Trashed> {
-        let mut out = self.vfx_trash();
+        let mut out = self.project_trash();
+        out.extend(self.vfx_trash());
         out.extend(self.sucher_trash());
         out.extend(self.light_trash());
 
         out
+    }
+
+    /// The deleted projects.
+    fn project_trash(&self) -> Vec<Trashed> {
+        let gone = self.heads().view().iter().filter_map(|p| {
+            Some(Trashed {
+                project: p.id,
+                project_name: p.name.v.clone(),
+                kind: head::Kind::Project.into(),
+                key: p.id.to_string(),
+                label: p.name.v.clone(),
+                day: None,
+                deleted: p.deleted.v?,
+                file: None,
+                keep_file: false,
+            })
+        });
+
+        gone.collect()
     }
 
     /// Every trash entry and every medium that is gone.
@@ -299,6 +327,7 @@ impl Session {
     /// The name of a kind of deleted entry: "Take".
     pub fn trash_kind_text(&self, kind: TrashKind) -> String {
         let key = match kind {
+            TrashKind::Shell(kind) => kind.key(),
             TrashKind::Vfx(kind) => vfx_kind_key(kind),
             TrashKind::Sucher(kind) => kind.key(),
             TrashKind::Light(kind) => kind.key(),
@@ -314,16 +343,22 @@ impl Session {
         kind: TrashKind,
         key: &str,
     ) -> Result<(), ServiceError> {
-        let kind = match kind {
-            TrashKind::Vfx(kind) => kind,
-            TrashKind::Sucher(_) => return self.sucher_restore(project, key),
-            TrashKind::Light(_) => return self.light_restore(key),
-        };
-        self.edit_in(project, |sheet, now| Ok(sheet.restore(kind, key, now)?))?;
-        if kind != VfxKind::Project {
-            return Ok(());
+        match kind {
+            TrashKind::Shell(_) => self.project_restore(project),
+            TrashKind::Vfx(kind) => {
+                self.edit_in(project, |sheet, now| Ok(sheet.restore(kind, key, now)?))
+            }
+            TrashKind::Sucher(_) => self.sucher_restore(project, key),
+            TrashKind::Light(_) => self.light_restore(key),
         }
+    }
 
+    fn project_restore(&mut self, project: Uuid) -> Result<(), ServiceError> {
+        let head = self.heads().of(project).ok_or(ServiceError::NoProject)?;
+        if !head.is_deleted() {
+            return Err(ServiceError::NoProject);
+        }
+        self.edit_head(project, |head, now| head.deleted = Reg::new(None, now.mark))?;
         self.set_current(Some(project));
         self.note_use(project, None);
 
