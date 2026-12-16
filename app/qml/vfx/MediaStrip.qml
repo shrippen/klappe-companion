@@ -225,6 +225,17 @@ ColumnLayout {
         }
     }
 
+    // Above the media: below many of them it would be out of sight of the button tapped.
+    Text {
+        objectName: "mediaNote"
+        visible: strip.note !== ""
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        text: strip.note
+        color: strip.refused ? KanteStyle.mutedTextColor : KanteStyle.negativeTextColor
+        font: KanteStyle.labelFont()
+    }
+
     Flow {
         Layout.fillWidth: true
         spacing: KanteStyle.unit(6)
@@ -275,16 +286,6 @@ ColumnLayout {
                 }
             }
         }
-    }
-
-    Text {
-        objectName: "mediaNote"
-        visible: strip.note !== ""
-        Layout.fillWidth: true
-        wrapMode: Text.WordWrap
-        text: strip.note
-        color: strip.refused ? KanteStyle.mutedTextColor : KanteStyle.negativeTextColor
-        font: KanteStyle.labelFont()
     }
 
     // The page with the strip is popped (it stays made, and visible, for good: the page cache and

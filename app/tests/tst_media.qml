@@ -751,4 +751,25 @@ TestCase {
         compare(note.text, "ui.error.mic_denied")
         verify(Qt.colorEqual(note.color, KanteStyle.mutedTextColor), note.color)
     }
+
+    // Under a long list of media the note lay out of sight of the button that was tapped.
+    function test_a_note_stands_between_the_buttons_and_the_media() {
+        const strip = make({ voice: true, media: [tc.photo, tc.voice] })
+        one(strip, "voiceButton").clicked()
+
+        Capture.failed("ui.error.mic_denied")
+
+        const note = one(strip, "mediaNote")
+        const chip = named(strip, "mediaChip", [])[0]
+        tryVerify(() => note.height > 0 && topOf(strip, note) >= bottomOf(strip, one(strip, "voiceButton")))
+        verify(bottomOf(strip, note) <= topOf(strip, chip), bottomOf(strip, note) + " > " + topOf(strip, chip))
+    }
+
+    function topOf(strip, item) {
+        return item.mapToItem(strip, 0, 0).y
+    }
+
+    function bottomOf(strip, item) {
+        return item.mapToItem(strip, 0, item.height).y
+    }
 }
