@@ -96,6 +96,8 @@ impl Session {
             seen,
             light,
         };
+        // Projects joined before may have left something behind.
+        session.follow_roots();
         // The project used last is open again, unless "Kein Projekt" was chosen.
         if !session.prefs.none {
             session.current = session.ordered().first().map(|s| s.id);
