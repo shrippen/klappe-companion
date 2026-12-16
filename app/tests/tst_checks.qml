@@ -100,6 +100,14 @@ TestCase {
         compare(Light.ownChecks.length, 3)
     }
 
+    // Review of #203: it went into the project chosen from here.
+    function test_a_new_name_stays_with_its_project() {
+        opened()
+        type(find("checkNew"), "Marker")
+        win.pages.open("shell/ProjectChoicePage")
+        tryVerify(() => Light.ownChecks?.some(c => c.name === "Marker") ?? false, 2000, "before another is chosen")
+    }
+
     function test_a_name_is_kept_while_typed() {
         opened()
         type(fields("checkName")[1], "Boden")
