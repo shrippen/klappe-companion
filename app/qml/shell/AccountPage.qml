@@ -56,6 +56,14 @@ ShellPage {
             page.result = key
         }
     }
+    // The keystore holds a password for the saved account; the field's hint says so only then.
+    property bool kept: false
+    Secret {
+        id: known
+
+        onGot: (password, key) => page.kept = key === page.view.secret_key
+        onFailed: page.kept = false
+    }
     // The entry whose deletion is out (sign-out); empty otherwise.
     property string deleting: ""
     // The account on offer that is being taken over, null when none.
@@ -91,6 +99,16 @@ ShellPage {
             page.fillAccount()
         }
         klappeSync.reload()
+        page.probe()
+    }
+
+    // Asks the keystore whether the saved account has a password.
+    function probe() {
+        if (page.view.secret_key === "") {
+            page.kept = false
+            return
+        }
+        known.fetch(page.view.secret_key)
     }
 
     // The saved account into the fields; what was typed goes.
@@ -265,12 +283,16 @@ ShellPage {
                 return
             }
             page.deleting = ""
+            page.kept = false
             if (status !== Platform.SecretStatus.Ok) {
                 page.result = "ui.account.keystore"
             }
         }
 
         function onSecretWritten(key, status) {
+            if (key === page.view.secret_key && status === Platform.SecretStatus.Ok) {
+                page.kept = true
+            }
             if (!page.waiting || key !== page.secretKey) {
                 return
             }
@@ -383,7 +405,7 @@ ShellPage {
                 Layout.fillWidth: true
                 echoMode: TextInput.Password
                 inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
-                placeholderText: Texts.t("ui.account.password_kept")
+                placeholderText: page.kept ? Texts.t("ui.account.password_kept") : ""
             }
             // Debug builds only: a test server with a self-signed certificate.
             KanteSwitch {

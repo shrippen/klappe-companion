@@ -625,6 +625,22 @@ TestCase {
         }
     }
 
+    // Handy test: the hint told of a kept password when there was none.
+    function test_the_password_hint_names_a_kept_password_only_if_there_is_one() {
+        Shell.account = { url: "https://cloud.example/dav/", user: "ayla", certificates: "roots" }
+        const page = openPage()
+        const fields = []
+        collect(page, fields)
+        const password = fields[2]
+
+        compare(password.placeholderText, "", "no password kept")
+
+        Platform.secrets["webdav ayla https://cloud.example/dav/"] = "geheim"
+        page.reload()
+
+        tryCompare(password, "placeholderText", "ui.account.password_kept")
+    }
+
     // QA Q4-09: the answer stood below the visible part of the page.
     function test_the_checks_answer_is_in_sight() {
         Shell.account = { url: "https://cloud.example/dav/", user: "ayla", certificates: "roots" }
