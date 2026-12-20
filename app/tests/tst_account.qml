@@ -626,19 +626,26 @@ TestCase {
     }
 
     // Handy test: the hint told of a kept password when there was none.
-    function test_the_password_hint_names_a_kept_password_only_if_there_is_one() {
-        Shell.account = { url: "https://cloud.example/dav/", user: "ayla", certificates: "roots" }
-        const page = openPage()
+    function passwordField(page) {
         const fields = []
         collect(page, fields)
-        const password = fields[2]
+        return fields[2]
+    }
 
-        compare(password.placeholderText, "", "no password kept")
+    function test_the_password_hint_is_empty_without_a_kept_password() {
+        Shell.account = { url: "https://cloud.example/dav/", user: "ayla", certificates: "roots" }
+        const page = openPage()
 
+        wait(100)
+        compare(passwordField(page).placeholderText, "", "no password kept")
+    }
+
+    function test_the_password_hint_names_a_kept_password() {
+        Shell.account = { url: "https://cloud.example/dav/", user: "ayla", certificates: "roots" }
         Platform.secrets["webdav ayla https://cloud.example/dav/"] = "geheim"
-        page.reload()
+        const page = openPage()
 
-        tryCompare(password, "placeholderText", "ui.account.password_kept")
+        tryCompare(passwordField(page), "placeholderText", "ui.account.password_kept")
     }
 
     // QA Q4-09: the answer stood below the visible part of the page.

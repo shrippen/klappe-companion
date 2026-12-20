@@ -58,6 +58,8 @@ ShellPage {
     }
     // The keystore holds a password for the saved account; the field's hint says so only then.
     property bool kept: false
+    // The entry `kept` was asked for last.
+    property string probed: ""
     Secret {
         id: known
 
@@ -102,13 +104,18 @@ ShellPage {
         page.probe()
     }
 
-    // Asks the keystore whether the saved account has a password.
+    // Asks the keystore whether the saved account has a password; once for each account.
     function probe() {
-        if (page.view.secret_key === "") {
+        const key = page.view.secret_key
+        if (key === page.probed) {
+            return
+        }
+        page.probed = key
+        if (key === "") {
             page.kept = false
             return
         }
-        known.fetch(page.view.secret_key)
+        known.fetch(key)
     }
 
     // The saved account into the fields; what was typed goes.
