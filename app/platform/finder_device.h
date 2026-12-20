@@ -19,9 +19,6 @@
 class FinderDevice
 {
 public:
-    // The catalogue key of why it does not run.
-    static constexpr auto KeyFailed = "ui.error.camera_failed";
-
     // Each picture, on a thread of the system or Qt's.
     using OnFrame = std::function<void(QVideoFrame)>;
     // The system took the camera, or it does not start or take an order.
@@ -32,10 +29,9 @@ public:
 
     // The back cameras, those with several lenses first.
     virtual std::vector<LensChoice::Camera> cameras() = 0;
-    // Opens `id` and sends its pictures; the key of the failure when it knows none
-    // such, else null; one that does not start is told as lost. One camera at a time: opening
-    // another closes this one.
-    virtual const char *open(const std::string &id, OnFrame frame, OnLost lost) = 0;
+    // Opens `id` and sends its pictures; false when it knows none such. One that does not start is
+    // told as lost. One camera at a time: opening another closes this one.
+    virtual bool open(const std::string &id, OnFrame frame, OnLost lost) = 0;
     // The zoom of the open camera, within its range.
     virtual void zoom(double ratio) = 0;
     // So many stops more or less light than the camera would choose; `Held` stands still at what it

@@ -56,7 +56,7 @@ qt_add_qml_module(companion_platform
         platform/meter_flow.h platform/meter_flow.cpp platform/traces.h platform/traces.cpp
         platform/trace_provider.h platform/trace_provider.cpp platform/trace_worker.h platform/paths.h
         platform/position.h platform/position.cpp
-        platform/finder.h platform/finder.cpp platform/finder_device.h platform/lens_choice.h platform/lens_choice.cpp)
+        platform/finder.h platform/finder.cpp platform/finder_device.h platform/automatic_light.h platform/lens_choice.h platform/lens_choice.cpp)
 target_include_directories(companion_platform PRIVATE platform)   # the generated registration includes <platform.h>
 target_link_libraries(companion_platform PRIVATE Qt6::Core Qt6::Qml Qt6Keychain::Qt6Keychain Qt6::Network Qt6::Multimedia Qt6::Gui Qt6::Quick phone_camera)
 if(ANDROID)
@@ -72,8 +72,12 @@ else()
     add_custom_command(TARGET photo_turn_test POST_BUILD COMMAND photo_turn_test)
     # And how the light meter finds its exposure.
     add_executable(meter_flow_test tests/meter_flow_test.cpp platform/meter_flow.cpp)
-    target_include_directories(meter_flow_test PRIVATE platform ../third_party/phone-camera/src)
+    target_include_directories(meter_flow_test PRIVATE platform)
     add_custom_command(TARGET meter_flow_test POST_BUILD COMMAND meter_flow_test)
+    # And what the viewfinder holds when it stands still.
+    add_executable(automatic_light_test tests/automatic_light_test.cpp)
+    target_include_directories(automatic_light_test PRIVATE platform)
+    add_custom_command(TARGET automatic_light_test POST_BUILD COMMAND automatic_light_test)
     # And which of the phone's cameras the viewfinder takes for a focal length.
     add_executable(lens_choice_test tests/lens_choice_test.cpp platform/lens_choice.cpp)
     target_include_directories(lens_choice_test PRIVATE platform)

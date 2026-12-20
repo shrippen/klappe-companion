@@ -2,10 +2,8 @@
 
 #include "camera_app.h"
 #include "paths.h"
-#include "permission.h"
 #include "screen.h"
 
-#include <QGuiApplication>
 #include <algorithm>
 
 using namespace PhoneCamera;
@@ -13,7 +11,7 @@ using namespace PhoneCamera;
 namespace {
 
 constexpr auto kKeyDenied = "ui.error.camera_denied";
-constexpr auto kKeyNone = "ui.error.camera_failed";
+constexpr auto kKeyFailed = "ui.error.camera_failed";
 // Super 35 until the page sets the project's format (FORMAT.md, `unterwegs/sucher/`).
 constexpr LensChoice::Format kSuper35{24.89, 18.66};
 
@@ -22,9 +20,8 @@ constexpr LensChoice::Format kSuper35{24.89, 18.66};
 Finder::Finder(QObject *parent)
     : QObject(parent)
     , m_format(kSuper35)
+    , m_flow({[this] { return openCamera(); }, [this] { closeCamera(); }, [this](CameraFlow::Fault fault) { tell(fault); }})
 {
-    // The system takes the camera from an app out of sight (camera_hold.h).
-    connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this] { hold(); });
 }
 
 Finder::~Finder() = default;
@@ -61,7 +58,7 @@ int Finder::reach() const
 
 double Finder::exposureReach() const
 {
-    return m_running && m_device ? m_device->exposureReach() : 0;
+    return m_device ? m_device->exposureReach() : 0;
 }
 
 bool Finder::ready() const
@@ -86,31 +83,12 @@ void Finder::setVideoSink(QVideoSink *sink)
 
 void Finder::open()
 {
-    if (m_wish) {
-        hold();     // back so soon that close() did not come: one that failed is tried anew
-        return;
-    }
-    m_wish = true;
-    m_error.clear();
-    Q_EMIT errorChanged();
-
-    PhoneCamera::ask(this, QCameraPermission{}, [this](bool granted) {
-        m_granted = granted;
-        if (!m_wish || m_running) {
-            return;
-        }
-        if (!granted) {
-            fail(kKeyDenied);
-            return;
-        }
-        hold();
-    });
+    m_flow.want();
 }
 
 void Finder::close()
 {
-    m_wish = false;
-    stop();
+    m_flow.drop();
 }
 
 void Finder::setFormat(double widthMm, double heightMm)
@@ -150,7 +128,7 @@ void Finder::setExposure(double stops, Meter meter)
 // A camera just opened must find its exposure before it may stand still.
 void Finder::expose()
 {
-    if (!m_running || !m_device) {
+    if (!m_device) {
         return;
     }
     const bool held = m_meter == Held && m_metering.done();
@@ -167,38 +145,16 @@ void Finder::setFocal(double mm)
     aim();
 }
 
-void Finder::hold()
-{
-    const auto wish = m_wish && m_granted ? CameraHold::Wish::Camera : CameraHold::Wish::None;
-    const auto device = m_running ? CameraHold::Device::Open : CameraHold::Device::Closed;
-    switch (CameraHold::next(CameraApp::place(), wish, device)) {
-    case CameraHold::Act::Start:
-        start();
-        return;
-    case CameraHold::Act::Stop:
-        stop();
-        return;
-    case CameraHold::Act::None:
-        return;
-    }
-}
-
-void Finder::start()
+bool Finder::openCamera()
 {
     m_device = FinderDevice::make();
     m_cameras = m_device->cameras();
     if (m_cameras.empty()) {
-        fail(kKeyNone);
-        return;
+        return false;
     }
     for (LensChoice::Camera &camera : m_cameras) {
         camera.focalMm *= m_scale;
     }
-    if (!m_error.isEmpty()) {
-        m_error.clear();
-        Q_EMIT errorChanged();
-    }
-    m_running = true;
     m_open.clear();
     CameraApp::keep(CameraApp::Display::StaysOn);
 
@@ -206,16 +162,11 @@ void Finder::start()
     if (m_wanted <= 0) {
         m_wanted = LensChoice::focalAt(m_cameras.front(), filmed(), 1);
     }
-    aim();
+    return point();
 }
 
-void Finder::stop()
+void Finder::closeCamera()
 {
-    if (!m_running) {
-        return;
-    }
-    ++m_run;
-    m_running = false;
     m_device.reset();
     m_open.clear();
     if (m_ready) {
@@ -225,62 +176,31 @@ void Finder::stop()
     CameraApp::keep(CameraApp::Display::GoesDark);
 }
 
-void Finder::fail(const char *key)
+void Finder::tell(CameraFlow::Fault fault)
 {
-    stop();
-    m_device.reset();
-    // open() works again: the person may have allowed the camera meanwhile.
-    m_wish = false;
-    m_error = QLatin1String(key);
+    m_error = fault == CameraFlow::Fault::None ? QString()
+        : QLatin1String(fault == CameraFlow::Fault::Denied ? kKeyDenied : kKeyFailed);
     Q_EMIT errorChanged();
 }
 
-void Finder::lose()
+void Finder::aim()
 {
-    const auto sent = m_ready ? CameraHold::Sent::Pictures : CameraHold::Sent::Nothing;
-    switch (CameraHold::lost(CameraApp::place(), sent)) {
-    case CameraHold::After::Again:
-        stop();
-        hold();
-        return;
-    case CameraHold::After::Tell:
-        // The page still wants it: once more when the app is back in front.
-        stop();
-        m_error = QLatin1String(FinderDevice::KeyFailed);
-        Q_EMIT errorChanged();
-        return;
-    case CameraHold::After::Wait:
-        stop();
-        return;
+    if (m_device && !point()) {
+        m_flow.fail(CameraFlow::Fault::Missing);
     }
 }
 
-// The camera and zoom for the focal length asked for; another camera is opened when needed.
-void Finder::aim()
+// The camera and zoom for the focal length asked for; another camera is opened when needed. False
+// if it does not open.
+bool Finder::point()
 {
-    if (!m_running) {
-        return;
-    }
     const LensChoice::Choice choice = LensChoice::choose(m_cameras, filmed(), m_wanted);
     if (choice.id != m_open) {
-        const int run = ++m_run;
-        const char *key = m_device->open(
-            choice.id,
-            [this, run](QVideoFrame frame) {
-                if (!m_backlog.enter()) {
-                    return;
-                }
-                QMetaObject::invokeMethod(this, [this, run, frame = std::move(frame)]() mutable {
-                    m_backlog.leave();
-                    if (run == m_run) {
-                        show(std::move(frame));
-                    }
-                }, Qt::QueuedConnection);
-            },
-            [this, run] { QMetaObject::invokeMethod(this, [this, run] { if (run == m_run) { lose(); } }, Qt::QueuedConnection); });
-        if (key) {
-            fail(key);
-            return;
+        m_flow.swap();
+        const bool opened = m_device->open(
+            choice.id, m_flow.hear(CameraFlow::What::Picture, [this](QVideoFrame frame) { show(std::move(frame)); }), m_flow.lost());
+        if (!opened) {
+            return false;
         }
         m_open = choice.id;
         m_metering = {};
@@ -295,15 +215,16 @@ void Finder::aim()
     m_share = choice.share;
     m_reach = Reach(choice.reach);
     Q_EMIT focalChanged();
+    return true;
 }
 
 // The picture turned as the screen stands, so it is upright however the phone is held.
 void Finder::show(QVideoFrame frame)
 {
     frame.setRotation(QtVideo::Rotation(Screen::upright(int(frame.rotation()))));
-    const int run = m_run;
+    const std::string before = m_open;
     learn(frame);
-    if (run != m_run) {
+    if (before != m_open) {
         return;     // its shape chose another camera: this picture is the old one's
     }
     if (m_metering.saw(m_device->settled())) {

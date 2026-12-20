@@ -5,13 +5,11 @@
 #include "camera_picture.h"
 #include "camera_app.h"
 #include "paths.h"
-#include "permission.h"
 #include "screen.h"
 #include "trace_provider.h"
 
 #include <QDateTime>
 #include <QDir>
-#include <QGuiApplication>
 #include <QVideoFrame>
 
 using namespace PhoneCamera;
@@ -19,6 +17,9 @@ using namespace PhoneCamera;
 namespace {
 
 constexpr auto kKeyDenied = "ui.error.camera_denied";
+constexpr auto kKeyFailed = "ui.error.camera_failed";
+// None that holds its exposure.
+constexpr auto kKeyFixed = "ui.error.camera_fixed";
 constexpr size_t kKept = 12;                // pictures waiting for their exposure
 
 // Written by hand: 2304 numbers five times a second.
@@ -74,11 +75,9 @@ Traces::WaveMode waveMode(const QString &name)
 
 FixedCamera::FixedCamera(QObject *parent)
     : QObject(parent)
-    , m_flow([this](double light) { return m_device->fix(light); })
+    , m_meter([this](double light) { return m_device->fix(light); })
+    , m_flow({[this] { return openCamera(); }, [this] { closeCamera(); }, [this](CameraFlow::Fault fault) { tell(fault); }})
 {
-    // The system takes the camera from an app out of sight; it starts again when the app is back.
-    // A signal only asks where the app is now: Qt's come late and out of order (camera_hold.h).
-    connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this] { hold(); });
 }
 
 FixedCamera::~FixedCamera() = default;
@@ -104,7 +103,7 @@ void FixedCamera::setMeasuring(bool measuring)
         return;
     }
     m_measuring = measuring;
-    m_flow.resume();
+    m_meter.resume();
     wantGrids();
     Q_EMIT measuringChanged();
 }
@@ -113,7 +112,7 @@ void FixedCamera::setMeasuring(bool measuring)
 void FixedCamera::wantGrids()
 {
     if (m_device) {
-        m_device->grid(m_measuring || m_flow.finding() ? CameraDevice::Grid::Each : CameraDevice::Grid::None);
+        m_device->grid(m_measuring || m_meter.finding() ? CameraDevice::Grid::Each : CameraDevice::Grid::None);
     }
 }
 
@@ -134,132 +133,65 @@ void FixedCamera::setVideoSink(QVideoSink *sink)
 
 void FixedCamera::open()
 {
-    if (!available() || m_wanted) {
-        return;
+    if (available()) {
+        m_flow.want();
     }
-    m_wanted = true;
-    m_error.clear();
-    Q_EMIT errorChanged();
-
-    PhoneCamera::ask(this, QCameraPermission{}, [this](bool granted) {
-        m_granted = granted;
-        // Back before the answer came: no camera.
-        if (!m_wanted || m_device) {
-            return;
-        }
-        if (!granted) {
-            fail(kKeyDenied);
-            return;
-        }
-        hold();
-    });
 }
 
 void FixedCamera::close()
 {
-    m_wanted = false;
-    stop();
+    m_flow.drop();
     // The page is kept: opened again, it must not show the last picture of before.
     if (m_sink) {
         m_sink->setVideoFrame(QVideoFrame());
     }
 }
 
-void FixedCamera::hold()
+bool FixedCamera::openCamera()
 {
-    const auto wish = m_wanted && m_granted ? CameraHold::Wish::Camera : CameraHold::Wish::None;
-    const auto device = m_device ? CameraHold::Device::Open : CameraHold::Device::Closed;
-    switch (CameraHold::next(CameraApp::place(), wish, device)) {
-    case CameraHold::Act::Start:
-        start();
-        return;
-    case CameraHold::Act::Stop:
-        stop();
-        return;
-    case CameraHold::Act::None:
-        return;
-    }
-}
+    using What = CameraFlow::What;
 
-void FixedCamera::start()
-{
-    const int run = ++m_run;
-    // From the system's threads to this one; what an earlier run still sends is dropped. A backlog
-    // drops what would pile up while Qt's event loop stands still.
-    const auto post = [this, run](CameraHold::Backlog *backlog, auto work) {
-        if (backlog && !backlog->enter()) {
-            return;
-        }
-        QMetaObject::invokeMethod(this, [this, run, backlog, work = std::move(work)]() mutable {
-            if (backlog) {
-                backlog->leave();
-            }
-            if (run == m_run) {
-                work();
-            }
-        }, Qt::QueuedConnection);
-    };
-
-    m_seen = false;
     m_device = std::make_unique<CameraDevice>();
-    const char *key = m_device->open(
+    const bool opened = m_device->open(
         Screen::rows(),
-        [this, post](qint64 time, CameraDevice::Picture picture) {
-            post(&m_pictureBacklog, [this, time, picture = std::move(picture)]() mutable { onPicture(time, std::move(picture)); });
-        },
-        [this, post](qint64 time, MeterFlow::Exposure exposure) {
-            post(&m_exposureBacklog, [this, time, exposure] { onExposure(time, exposure); });
-        },
-        [this, post] { post(nullptr, [this] { lose(); }); });
-    if (key) {
-        fail(key);
-        return;
+        m_flow.hear(What::Picture, [this](qint64 time, CameraDevice::Picture picture) { onPicture(time, std::move(picture)); }),
+        m_flow.hear(What::Detail, [this](qint64 time, MeterFlow::Exposure exposure) { onExposure(time, exposure); }),
+        m_flow.lost());
+    if (!opened) {
+        return false;
     }
-    m_error.clear();
-    Q_EMIT errorChanged();
     CameraApp::keep(CameraApp::Display::StaysOn);
-    relock();
+    lock();
+    return true;
 }
 
-void FixedCamera::stop()
+void FixedCamera::closeCamera()
 {
-    if (!m_device) {
-        return;
-    }
-    ++m_run;
     m_device.reset();
     m_cells.clear();
     m_exposures.clear();
     m_last = QVideoFrame();
-    m_flow.stop();
+    m_meter.stop();
     setLocked(false);
     CameraApp::keep(CameraApp::Display::GoesDark);
 }
 
-void FixedCamera::fail(const char *key)
+void FixedCamera::tell(CameraFlow::Fault fault)
 {
-    stop();
-    m_device.reset();
-    // open() works again: the person may have allowed the camera meanwhile.
-    m_wanted = false;
-    m_error = QLatin1String(key);
-    Q_EMIT errorChanged();
-}
-
-// Another app took the camera, which Android may say before it says that this one is out of sight:
-// it starts again when the app is back. Asleep Android takes it too and says so only on waking: a
-// camera that ran starts once more at once if the app is in front.
-void FixedCamera::lose()
-{
-    const bool ran = m_seen;
-    stop();
-    if (ran) {
-        hold();
+    switch (fault) {
+    case CameraFlow::Fault::None:
+        m_error.clear();
+        break;
+    case CameraFlow::Fault::Denied:
+        m_error = QLatin1String(kKeyDenied);
+        break;
+    case CameraFlow::Fault::Missing:
+        m_error = QLatin1String(kKeyFixed);
+        break;
+    case CameraFlow::Fault::Failed:
+        m_error = QLatin1String(kKeyFailed);
+        break;
     }
-    if (m_device) {
-        return;
-    }
-    m_error = QLatin1String(CameraDevice::KeyFailed);
     Q_EMIT errorChanged();
 }
 
@@ -276,19 +208,24 @@ void FixedCamera::relock()
 {
     // Lost and not back: the person asks for it again.
     if (!m_device) {
-        m_wanted = false;
         open();
         return;
     }
+    lock();
+}
+
+// Finds the exposure of the open camera.
+void FixedCamera::lock()
+{
     setLocked(false);
     m_device->automatic();
-    m_flow.begin();
+    m_meter.begin();
     wantGrids();
 }
 
 void FixedCamera::setExposure(double stops)
 {
-    m_flow.shift(stops);
+    m_meter.shift(stops);
     wantGrids();
 }
 
@@ -306,7 +243,6 @@ QString FixedCamera::takePicture()
 
 void FixedCamera::onPicture(qint64 time, CameraDevice::Picture picture)
 {
-    m_seen = true;
     m_last = picture.frame;
     drawTraces(picture.frame);
     if (m_sink) {
@@ -342,7 +278,7 @@ void FixedCamera::join(qint64 time)
     const MeterFlow::Exposure e = exposure->second;
     m_cells.erase(picture);
     m_exposures.erase(exposure);
-    tell(m_flow.take(cells, e, QDateTime::currentMSecsSinceEpoch()));
+    tell(m_meter.take(cells, e, QDateTime::currentMSecsSinceEpoch()));
     wantGrids();
 }
 
@@ -359,7 +295,7 @@ void FixedCamera::tell(const MeterFlow::Act &act)
         Q_EMIT frame(json(act.full));
         return;
     case MeterFlow::Act::Kind::Disobeyed:
-        fail(CameraDevice::KeyFixed);
+        m_flow.fail(CameraFlow::Fault::Missing);
     }
 }
 

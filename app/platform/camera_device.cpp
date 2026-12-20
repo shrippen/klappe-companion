@@ -23,12 +23,12 @@ constexpr int kRows = 24;
 class CameraDevice::System
 {
 public:
-    const char *open(int rows, OnPicture picture, OnExposure exposure, OnLost lost)
+    bool open(int rows, OnPicture picture, OnExposure exposure, OnLost lost)
     {
         m_rows = rows;
         const QByteArray id = find();
         if (id.isEmpty()) {
-            return KeyFixed;
+            return false;
         }
 
         CameraStream::Events events;
@@ -43,7 +43,7 @@ public:
         events.lost = std::move(lost);
 
         m_stream.open(id.constData(), {m_size}, std::move(events), setCurve);
-        return nullptr;
+        return true;
     }
 
     void automatic()
@@ -146,7 +146,7 @@ bool CameraDevice::available()
     return true;
 }
 
-const char *CameraDevice::open(int rows, OnPicture picture, OnExposure exposure, OnLost lost)
+bool CameraDevice::open(int rows, OnPicture picture, OnExposure exposure, OnLost lost)
 {
     return m_system->open(rows, std::move(picture), std::move(exposure), std::move(lost));
 }
@@ -178,9 +178,9 @@ bool CameraDevice::available()
     return false;
 }
 
-const char *CameraDevice::open(int, OnPicture, OnExposure, OnLost)
+bool CameraDevice::open(int, OnPicture, OnExposure, OnLost)
 {
-    return KeyFixed;
+    return false;
 }
 
 void CameraDevice::grid(Grid) { }
