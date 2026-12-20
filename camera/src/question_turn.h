@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+namespace PhoneCamera {
+
 // When Android's question for a permission is over, told by the focus of the app's window: it goes
 // as the question comes (also one Android refuses by itself) and is back with the answer.
 //
@@ -43,3 +45,5 @@ private:
     bool m_asking = false;
     int64_t m_waitedMs = 0;
 };
+
+} // namespace PhoneCamera

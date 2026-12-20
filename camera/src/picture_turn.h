@@ -2,6 +2,8 @@
 
 #include <Qt>
 
+namespace PhoneCamera {
+
 // How far a camera's picture is turned clockwise so it stands upright on the screen, however the
 // phone is held. Plain arithmetic without a device, so it is tested.
 //
@@ -36,3 +38,5 @@ constexpr int upright(int sensor, Qt::ScreenOrientation native, Qt::ScreenOrient
 }
 
 } // namespace PictureTurn
+
+} // namespace PhoneCamera

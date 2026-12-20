@@ -3,6 +3,8 @@
 #include <QThreadPool>
 #include <utility>
 
+namespace PhoneCamera {
+
 // The one thread that gives the system's camera its orders. Opening and closing take it 0.1 to 0.3 s
 // (Pixel 4), in which the page would stand still. One order after the other, so a camera opens only
 // once the one before is closed: the system gives it only to one.
@@ -35,3 +37,5 @@ public:
 private:
     QThreadPool m_thread;
 };
+
+} // namespace PhoneCamera

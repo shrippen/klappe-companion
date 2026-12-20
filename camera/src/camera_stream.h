@@ -11,10 +11,11 @@
 #include <functional>
 #include <memory>
 
+namespace PhoneCamera {
+
 // One camera of the system that sends pictures: opened, one request that repeats, closed. Android
-// only (camera2). What a picture is asked for (exposure, zoom, tone curve) is its users' part
-// (camera_device.cpp, finder_device_android.cpp, photo_camera.cpp), who write it into the
-// request (change()).
+// only (camera2). What a picture is asked for (exposure, zoom, tone curve) is its users'
+// part, who write it into the request (change()).
 //
 //   open ── device ── readers ── session ── repeat ──> picture, result ... lost
 //                                        └─ shoot ───> photo
@@ -72,3 +73,5 @@ private:
     std::shared_ptr<ACameraManager> m_manager;
     std::shared_ptr<Run> m_run;
 };
+
+} // namespace PhoneCamera

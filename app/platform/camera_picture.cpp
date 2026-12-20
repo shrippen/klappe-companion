@@ -14,8 +14,6 @@ constexpr double kGamma = 2.2;
 constexpr int kPoints = 64;
 constexpr float kByte = 255;
 constexpr float kNeutral = 128;
-// How far off Qt's rounding of the screen's size puts its rows (camera_picture.h).
-constexpr int kRowsRounded = 2;
 // Pixels read of a cell, each way: enough to average the noise out.
 constexpr int kReads = 12;
 
@@ -196,21 +194,6 @@ double light(double encoded)
     }
 
     return 1;
-}
-
-QSize sizeFor(const std::vector<QSize> &sizes, int rows)
-{
-    QSize best;
-    for (const QSize &size : sizes) {
-        const bool enough = size.height() >= rows - kRowsRounded;
-        const bool bestEnough = best.height() >= rows - kRowsRounded;
-        const bool better = enough && bestEnough ? size.height() < best.height() : size.height() > best.height();
-        if (!best.isValid() || better) {
-            best = size;
-        }
-    }
-
-    return best;
 }
 
 std::vector<double> grid(const QVideoFrame &frame, int columns, int rows)

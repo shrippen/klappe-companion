@@ -10,6 +10,8 @@
 #include <mutex>
 #include <optional>
 
+using namespace PhoneCamera;
+
 namespace {
 
 using AndroidCamera::entry;

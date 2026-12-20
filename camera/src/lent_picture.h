@@ -6,6 +6,8 @@
 #include <atomic>
 #include <functional>
 
+namespace PhoneCamera {
+
 // A picture shown from the camera's own memory, not from a copy. It is the camera's again once
 // nobody holds the frame. Plain Qt without a device, so it is tested (tests/lent_picture_test.cpp).
 //
@@ -37,3 +39,5 @@ private:
 };
 
 } // namespace LentPicture
+
+} // namespace PhoneCamera

@@ -1,31 +1,26 @@
 #include "photo_camera.h"
 
-#ifdef Q_OS_ANDROID
-
 #include "android_camera.h"
-#include "camera_picture.h"
 #include "camera_stream.h"
+#include "picture_size.h"
+
+namespace PhoneCamera {
 
 namespace {
 
 // When the camera offers no 4:3 size of its own.
 constexpr QSize kFallbackSize{640, 480};
-// A kept photo is at most 2048 pixels long (PHOTO_LONG_SIDE, crates/services/src/vfx/photo.rs);
-// more would only cost memory.
-constexpr int kPhotoRows = 1536;
 
 QSize sizeOf(const ACameraMetadata *facts, int32_t format, int rows)
 {
-    const QSize size = CameraPicture::sizeFor(AndroidCamera::sizes(facts, format), rows);
+    const QSize size = sizeFor(AndroidCamera::sizes(facts, format), rows);
     return size.isValid() ? size : kFallbackSize;
 }
 
-} // namespace
-
-class PhotoCamera::System
+class AndroidPhoto final : public PhotoCamera
 {
 public:
-    bool open(int rows, Events events)
+    bool open(Rows rows, Events events) override
     {
         if (!find(rows)) {
             return false;
@@ -44,11 +39,11 @@ public:
         return true;
     }
 
-    void shoot(int turn) { m_stream.shoot(turn); }
+    void shoot(int turn) override { m_stream.shoot(turn); }
 
 private:
     // The system's first back camera: its main one.
-    bool find(int rows)
+    bool find(Rows rows)
     {
         m_id.clear();
         m_stream.look([this, rows](const char *id, const ACameraMetadata *facts) {
@@ -57,8 +52,8 @@ private:
             }
             ACameraMetadata_const_entry turn{};
             m_id = id;
-            m_picture = sizeOf(facts, AIMAGE_FORMAT_YUV_420_888, rows);
-            m_photo = sizeOf(facts, AIMAGE_FORMAT_JPEG, kPhotoRows);
+            m_picture = sizeOf(facts, AIMAGE_FORMAT_YUV_420_888, rows.picture);
+            m_photo = sizeOf(facts, AIMAGE_FORMAT_JPEG, rows.photo);
             m_turn = AndroidCamera::entry(facts, ACAMERA_SENSOR_ORIENTATION, &turn) ? turn.data.i32[0] : 0;
             return CameraStream::Search::Found;
         });
@@ -73,45 +68,11 @@ private:
     CameraStream m_stream;
 };
 
-bool PhotoCamera::available()
+} // namespace
+
+std::unique_ptr<PhotoCamera> PhotoCamera::make()
 {
-    return true;
+    return std::make_unique<AndroidPhoto>();
 }
 
-bool PhotoCamera::open(int rows, Events events)
-{
-    return m_system->open(rows, std::move(events));
-}
-
-void PhotoCamera::shoot(int turn)
-{
-    m_system->shoot(turn);
-}
-
-#else
-
-// The desktop picks a file instead.
-class PhotoCamera::System
-{
-};
-
-bool PhotoCamera::available()
-{
-    return false;
-}
-
-bool PhotoCamera::open(int, Events)
-{
-    return false;
-}
-
-void PhotoCamera::shoot(int) { }
-
-#endif
-
-PhotoCamera::PhotoCamera()
-    : m_system(std::make_unique<System>())
-{
-}
-
-PhotoCamera::~PhotoCamera() = default;
+} // namespace PhoneCamera

@@ -126,6 +126,6 @@ private:
     double m_stops = 0;
     Meter m_meter = Automatic;
     // Of the open camera.
-    Metering m_metering;
-    CameraHold::Backlog m_backlog;
+    PhoneCamera::Metering m_metering;
+    PhoneCamera::CameraHold::Backlog m_backlog;
 };

@@ -1,5 +1,5 @@
 // Orders to the camera hold nobody up and are done one after the other
-// (platform/camera_thread.h). Built and run with the desktop app (CMakeLists.txt): a failure fails
+// (src/camera_thread.h). Built and run with the desktop app (CMakeLists.txt): a failure fails
 // the build.
 #include "camera_thread.h"
 
@@ -8,6 +8,8 @@
 #include <QThread>
 #include <atomic>
 #include <cstdio>
+
+using namespace PhoneCamera;
 
 namespace {
 

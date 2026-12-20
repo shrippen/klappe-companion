@@ -1,8 +1,10 @@
-// When Android's question for a permission is over (platform/question_turn.h). Built and run with
+// When Android's question for a permission is over (src/question_turn.h). Built and run with
 // the desktop app (CMakeLists.txt): a failure fails the build.
 #include "question_turn.h"
 
 #include <cstdio>
+
+using namespace PhoneCamera;
 
 namespace {
 

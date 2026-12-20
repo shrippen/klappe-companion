@@ -1,9 +1,11 @@
-// When the light meter's camera runs (platform/camera_hold.h), replayed with what the Pixel 4 did
+// When an app's camera runs (src/camera_hold.h), replayed with what the Pixel 4 did
 // on 14.12.2026. Built and run with the desktop app (CMakeLists.txt): a failure fails the build.
 #include "camera_hold.h"
 
 #include <cstdio>
 #include <vector>
+
+using namespace PhoneCamera;
 
 namespace {
 

@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <optional>
 
+namespace PhoneCamera {
+
 // How a camera's sensor gets a fixed amount of light: so long open, at so much gain. Plain numbers,
 // no device, so it is tested (tests/meter_flow_test.cpp).
 struct SensorLight {
@@ -92,3 +94,5 @@ private:
     int m_pictures = 0;
     bool m_done = false;
 };
+
+} // namespace PhoneCamera

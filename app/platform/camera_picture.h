@@ -21,11 +21,6 @@ std::vector<float> toneCurve();
 // Light, 0 to 1, of an encoded value, 0 to 1.
 double light(double encoded);
 
-// The smallest of `sizes` at least `rows` high, so each pixel of the screen gets one of the
-// camera; the largest if none is. Two rows short is enough: Qt rounds the screen's size, so 1080
-// rows at 2.75 read 1081. Invalid without sizes.
-QSize sizeFor(const std::vector<QSize> &sizes, int rows);
-
 // Means of an even grid in linear light, row by row, each Y, Cb, Cr (0 to 255, full range,
 // BT.601). The same number of pixels is read whatever the frame's size. Empty if it cannot be read.
 std::vector<double> grid(const QVideoFrame &frame, int columns, int rows);

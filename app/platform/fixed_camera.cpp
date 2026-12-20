@@ -3,6 +3,7 @@
 #include <QTransform>
 
 #include "camera_picture.h"
+#include "camera_app.h"
 #include "paths.h"
 #include "permission.h"
 #include "screen.h"
@@ -12,6 +13,8 @@
 #include <QDir>
 #include <QGuiApplication>
 #include <QVideoFrame>
+
+using namespace PhoneCamera;
 
 namespace {
 
@@ -138,7 +141,7 @@ void FixedCamera::open()
     m_error.clear();
     Q_EMIT errorChanged();
 
-    ::ask(this, QCameraPermission{}, [this](bool granted) {
+    PhoneCamera::ask(this, QCameraPermission{}, [this](bool granted) {
         m_granted = granted;
         // Back before the answer came: no camera.
         if (!m_wanted || m_device) {
@@ -166,7 +169,7 @@ void FixedCamera::hold()
 {
     const auto wish = m_wanted && m_granted ? CameraHold::Wish::Camera : CameraHold::Wish::None;
     const auto device = m_device ? CameraHold::Device::Open : CameraHold::Device::Closed;
-    switch (CameraHold::next(CameraHold::place(CameraDevice::importance()), wish, device)) {
+    switch (CameraHold::next(CameraApp::place(), wish, device)) {
     case CameraHold::Act::Start:
         start();
         return;
@@ -214,7 +217,7 @@ void FixedCamera::start()
     }
     m_error.clear();
     Q_EMIT errorChanged();
-    CameraDevice::keepScreenOn(true);
+    CameraApp::keep(CameraApp::Display::StaysOn);
     relock();
 }
 
@@ -230,7 +233,7 @@ void FixedCamera::stop()
     m_last = QVideoFrame();
     m_flow.stop();
     setLocked(false);
-    CameraDevice::keepScreenOn(false);
+    CameraApp::keep(CameraApp::Display::GoesDark);
 }
 
 void FixedCamera::fail(const char *key)
