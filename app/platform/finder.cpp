@@ -191,6 +191,10 @@ void Finder::start()
     for (LensChoice::Camera &camera : m_cameras) {
         camera.focalMm *= m_scale;
     }
+    if (!m_error.isEmpty()) {
+        m_error.clear();
+        Q_EMIT errorChanged();
+    }
     m_running = true;
     m_open.clear();
     CameraDevice::keepScreenOn(true);
@@ -237,7 +241,10 @@ void Finder::lose()
         hold();
         return;
     case CameraHold::After::Tell:
-        fail(FinderDevice::KeyFailed);
+        // The page still wants it: once more when the app is back in front.
+        stop();
+        m_error = QLatin1String(FinderDevice::KeyFailed);
+        Q_EMIT errorChanged();
         return;
     case CameraHold::After::Wait:
         stop();

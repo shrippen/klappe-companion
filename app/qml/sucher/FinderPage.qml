@@ -176,7 +176,7 @@ LivePage {
     }
     Component.onDestruction: Finder.close()
 
-    // Stopping the camera holds the app for a moment: once the page is out of sight.
+    // The picture goes only once the page is out of sight.
     Timer {
         id: closing
 

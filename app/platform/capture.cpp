@@ -241,7 +241,8 @@ void Capture::startCamera()
     };
     events.lost = [this, onQtThread] { onQtThread([this] { restart(); }); };
 
-    // How long the system holds the Qt thread to start the camera (NF-08, logcat).
+    // How long the start holds the Qt thread (NF-08, logcat); the system opens the camera beside it
+    // ("camera:opened", camera_stream.cpp).
     QElapsedTimer start;
     start.start();
     m_camera = std::make_unique<PhotoCamera>();

@@ -313,7 +313,10 @@ void CameraStream::open(const char *id, Sizes sizes, Events events, Prepare prep
     close();
     m_run = std::make_shared<Run>(m_manager, std::move(events));
     CameraThread::instance().run([run = m_run, id = std::string(id), sizes, prepare = std::move(prepare)] {
+        QElapsedTimer clock;
+        clock.start();
         run->check(run->open(id.c_str(), sizes, prepare));
+        qInfo().noquote() << "timing camera:opened" << clock.elapsed();
     });
 }
 
