@@ -164,6 +164,19 @@ TestCase {
         compare(named(body, "ISO").mapToItem(body, 0, 0).y, named(body, "FPS").mapToItem(body, 0, 0).y, "four in a row")
     }
 
+    // A template may keep one focus field: its number stands beside the button for infinity.
+    function test_a_distance_alone_is_whole() {
+        const focus = field("focus_start", "Fokus", "distance", "numbers", { reach: 2.4, unit: "m", unit_text: "m" },
+            { unit: "m", unit_text: "m" })
+        const body = findChild(pane([field("iso", "ISO", "number", "numbers", 800, {}), focus]), "takeFields").contentItem
+        tryVerify(() => named(body, "Fokus") !== null, 2000)
+        wait(100)
+
+        verify(!named(body, "Fokus").truncated, "the label")
+        const input = named(body, Texts.number(2.4))
+        verify(input.width >= input.contentWidth, "the number: " + input.contentWidth + " in " + input.width)
+    }
+
     // NF-04: tighter, but no target below 48 dp.
     function test_the_targets_stay_large() {
         const made = pane()

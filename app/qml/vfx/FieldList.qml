@@ -51,7 +51,8 @@ Flow {
         const one = Math.floor((list.width - (list.columns - 1) * list.spacing) / list.columns * pixels) / pixels
         // Two names cut at the same word read the same ("Focus ring…"): a long one takes two cells.
         const long = names.advanceWidth(row.short ?? row.label ?? "") > one - list.besideLabel
-        const small = long ? Math.min(list.columns, 2) : 1
+        // A distance has its button for infinity beside the number.
+        const small = long || row.kind.name === "distance" ? Math.min(list.columns, 2) : 1
         const cells = row.kind.whole_row ? list.columns : row.pair ? Math.min(list.columns, list.pairCells) : small
         return cells === list.columns ? list.width : cells * one + (cells - 1) * list.spacing
     }

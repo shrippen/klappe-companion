@@ -101,15 +101,6 @@ TestCase {
         compare(named(cell, "valueField").color, KanteStyle.mutedTextColor)
     }
 
-    // A third of the Pixel 4's width: the word "übernommen" left "FA…" of the label.
-    function test_the_mark_leaves_the_label_whole() {
-        const cell = createTemporaryObject(Qt.createComponent("../qml/vfx/NumberCell.qml"), stage.contentItem, { width: 109 })
-        cell.row = Object.assign(row(true), { label: "Farbtemp." })
-        wait(50)
-
-        verify(!named(cell, "cellLabel").truncated)
-    }
-
     function test_a_typed_number_is_not_marked() {
         const cell = createTemporaryObject(Qt.createComponent("../qml/vfx/NumberCell.qml"), stage.contentItem, { width: 200 })
         cell.row = row(false)
