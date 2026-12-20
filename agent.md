@@ -18,6 +18,7 @@ Mobile. Eine Hülle mit Modulen; erstes Modul: VFX-Datenblatt
 Bausteine, Schichten und wohin Neues gehört: `ARCHITECTURE.md`, nur dort.
 
 ## Bauen
+- Nach dem Klonen und in jedem neuen Worktree: `git submodule update --init` (`third_party/phone-camera`).
 - Desktop: `cmake -S app -B ~/.cache/claude/klappe-companion/build-desktop -G Ninja && cmake --build …`
   (System-Qt und System-Rust; dazu `qtkeychain-qt6` und `qt6-multimedia`).
 - Android: `scripts/build-android.sh [debug|release]` → `dist/android/`. Braucht Qt 6.11.3

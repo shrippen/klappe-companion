@@ -94,6 +94,8 @@ jobs:
           pacman -Syu --noconfirm --needed nodejs git base-devel clang cmake ninja rust \
             qt6-base qt6-declarative qt6-svg qt6-multimedia kirigami qtkeychain-qt6 noto-fonts
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive   # relative URL: the public mirror of phone-camera
       - uses: actions/cache@v4
         # Without the cache the job only takes longer.
         continue-on-error: true
