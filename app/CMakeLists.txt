@@ -191,6 +191,7 @@ qt_add_qml_module(companion
         qml/vfx/CameraPage.qml
         qml/vfx/CellFrame.qml
         qml/vfx/CheckCell.qml
+        qml/vfx/ChipLabel.qml
         qml/vfx/ChoiceCell.qml
         qml/vfx/ClosePage.qml
         qml/vfx/DayPage.qml

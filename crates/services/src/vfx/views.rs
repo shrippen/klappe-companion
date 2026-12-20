@@ -120,7 +120,7 @@ pub struct TakeRow {
     /// `time` to show: `21:40`, with the date before it when not today.
     pub time_text: String,
     pub incomplete: bool,
-    /// What changed against the previous take, "Blende 4 · Fokus von 3 m" (LF-12); empty
+    /// What changed against the previous take, "Blende 4 · Fokus 3 m" (LF-12); empty
     /// for the first take of a day or when nothing changed.
     pub changes: String,
 }

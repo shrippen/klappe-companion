@@ -74,17 +74,30 @@ CellFrame {
         field.focus = false
     }
 
-    implicitHeight: Math.max(KanteStyle.unit(big ? 72 : 52), labelTop + Math.ceil(labelMetrics.height) + touch)
+    rightMargin: infinity.width + KanteStyle.unit(6)
+    markMargin: rightMargin
     editor: field
     shownText: cell.oldText !== "" ? cell.oldText : cell.shown(cell.reach)
     labelName: "cellLabel"
     showCarried: true
     onDue: cell.save()
 
-    FontMetrics {
-        id: labelMetrics
+    // Beside the label, not below: the cell is no higher than a number's (LF-15).
+    side: KanteButton {
+        id: infinity
 
-        font: KanteStyle.labelFont()
+        objectName: "infinityButton"
+        anchors.right: parent.right
+        anchors.rightMargin: KanteStyle.unit(2)
+        anchors.verticalCenter: parent.verticalCenter
+        width: cell.touch
+        height: cell.touch
+        leftPadding: 0
+        rightPadding: 0
+        size: KanteButton.Size.Large
+        text: Data.INFINITE_SIGN
+        Accessible.name: Texts.t("ui.focus.infinite")
+        onClicked: cell.infinite()
     }
 
     RowLayout {
@@ -122,16 +135,6 @@ CellFrame {
             text: cell.unitText
             color: KanteStyle.mutedTextColor
             font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, false)
-        }
-        // NF-04: Large is 48 dp high; the cell grows to hold it below the label.
-        KanteButton {
-            objectName: "infinityButton"
-            Layout.preferredHeight: cell.touch
-            Layout.minimumWidth: cell.touch
-            size: KanteButton.Size.Large
-            text: Data.INFINITE_SIGN
-            Accessible.name: Texts.t("ui.focus.infinite")
-            onClicked: cell.infinite()
         }
     }
 }

@@ -178,12 +178,18 @@ impl Session {
         date: Date,
     ) -> FieldRow {
         let (changed, gaps) = marks;
+        let mut kind = self.kind_view(&field.kind);
+        // A shutter is a short number with its sign, also as the text it is kept as: it takes
+        // the little room of a number.
+        if field.has_decimals() {
+            kind.group = kinds::Group::Numbers;
+        }
 
         FieldRow {
             id: field.id.0.clone(),
             label: self.label_text(&field.label),
             short: self.short_text(&field.label),
-            kind: self.kind_view(&field.kind),
+            kind,
             value: self.sheet().read(field, values).map(|v| self.value_json(v)),
             default_date: (field.kind == Kind::Time).then(|| date.to_string()),
             changed: changed.contains(&field.id),

@@ -7,7 +7,7 @@ import "../shell/data.js" as Data
 import "../shell"
 
 // The filters of the take (LF-48): the ones chosen as chips (a tap removes one), "Keine Filter",
-// then the project's filters; two taps add one, the filter and its strength. The same filter may
+// then the project's filters, in one row; two taps add one, the filter and its strength. The same filter may
 // be added again. With no filter in the list a hint and a tap to the list.
 ColumnLayout {
     id: cell
@@ -50,17 +50,11 @@ ColumnLayout {
 
     spacing: KanteStyle.unit(4)
 
-    Text {
-        Layout.fillWidth: true
-        text: (cell.row.label ?? "") + (cell.row.changed ? "  Δ" : "")
-        elide: Text.ElideRight
-        color: cell.row.gap ? KanteStyle.warningColor : KanteStyle.mutedTextColor
-        font: KanteStyle.labelFont()
-    }
     Flow {
         Layout.fillWidth: true
         spacing: KanteStyle.unit(6)
 
+        ChipLabel { row: cell.row; marked: true }
         Repeater {
             model: cell.chosen
 
@@ -104,26 +98,6 @@ ColumnLayout {
                 font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize)
             }
         }
-    }
-    CutButton {
-        visible: cell.filters.length === 0
-        Layout.fillWidth: true
-        implicitHeight: KanteStyle.unit(52)
-        accessibleName: Texts.t("ui.filter.none")
-        onClicked: cell.Window.window.pages.open("vfx/FilterListPage", {})
-
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            x: KanteStyle.unit(12)
-            text: Texts.t("ui.filter.none") + "  ›"
-            color: KanteStyle.focusColor
-            font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize)
-        }
-    }
-    Flow {
-        Layout.fillWidth: true
-        spacing: KanteStyle.unit(6)
-
         Repeater {
             model: cell.filters
 
@@ -147,6 +121,23 @@ ColumnLayout {
                     color: KanteStyle.textColor
                     font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize)
                 }
+            }
+        }
+        CutButton {
+            objectName: "noFilter"
+            visible: cell.filters.length === 0
+            implicitHeight: KanteStyle.unit(48)
+            implicitWidth: hint.implicitWidth + KanteStyle.unit(28)
+            accessibleName: Texts.t("ui.filter.none")
+            onClicked: cell.Window.window.pages.open("vfx/FilterListPage", {})
+
+            Text {
+                id: hint
+
+                anchors.centerIn: parent
+                text: Texts.t("ui.filter.none") + "  ›"
+                color: KanteStyle.focusColor
+                font: KanteStyle.headingFont(KanteStyle.defaultFont.pointSize)
             }
         }
     }

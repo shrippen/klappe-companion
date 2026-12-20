@@ -29,7 +29,7 @@ TestCase {
         const day = {
             takes: [
                 { id: "a", slate: { label: "12/4 T1" }, time: "", incomplete: false, changes: "" },
-                { id: "b", slate: { label: "12/4 T2" }, time: "", incomplete: false, changes: "Blende f/4 · Fokus von 3 m" }
+                { id: "b", slate: { label: "12/4 T2" }, time: "", incomplete: false, changes: "Blende f/4 · Fokus 3 m" }
             ]
         }
 
@@ -39,7 +39,7 @@ TestCase {
         const lines = findAll(win.pageStack.currentItem, "changes", [])
         compare(lines.length, 2)
         // The list is newest first.
-        compare(lines[0].text, "Blende f/4 · Fokus von 3 m")
+        compare(lines[0].text, "Blende f/4 · Fokus 3 m")
         verify(lines[0].visible, "the changed take shows its line")
         verify(!lines[1].visible, "a take without a change shows no line")
     }

@@ -11,6 +11,8 @@ Item {
     property color edge: "transparent"
     property string mark: ""
     property color markColor: KanteStyle.focusColor
+    // Its distance from the right side: past a button that stands there.
+    property real markMargin: KanteStyle.unit(14)
     property bool tappable: true
     property string accessibleName: ""
     // The tile is kept and edited: the children are the content.
@@ -45,7 +47,7 @@ Item {
         anchors.top: parent.top
         anchors.right: parent.right
         anchors.topMargin: KanteStyle.unit(2)
-        anchors.rightMargin: KanteStyle.unit(14)
+        anchors.rightMargin: button.markMargin
         text: button.mark
         color: button.markColor
         font: KanteStyle.monoFont(KanteStyle.smallFont.pointSize, true)

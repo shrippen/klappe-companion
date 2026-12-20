@@ -21,7 +21,7 @@ CutButton {
     // "=": carried over from the take before, not typed here yet (QA Q4-12).
     property bool showCarried: false
     property real labelTop: KanteStyle.unit(6)
-    property real rightMargin: KanteStyle.unit(10)
+    property real rightMargin: KanteStyle.unit(8)
     readonly property bool focused: editor !== null && editor.activeFocus
     readonly property alias typing: typing
 
@@ -32,6 +32,8 @@ CutButton {
 
     signal due
 
+    // A button at the right end, as high as the cell; `rightMargin` leaves its room.
+    property alias side: beside.data
     // The children of a cell are the input below the label.
     default property alias input: column.data
 
@@ -46,7 +48,7 @@ CutButton {
             id: column
 
             anchors.fill: parent
-            anchors.leftMargin: KanteStyle.unit(10)
+            anchors.leftMargin: KanteStyle.unit(8)
             anchors.rightMargin: frame.rightMargin
             spacing: 0
 
@@ -59,6 +61,11 @@ CutButton {
                 color: frame.row.gap ? KanteStyle.warningColor : KanteStyle.mutedTextColor
                 font: KanteStyle.labelFont()
             }
+        },
+        Item {
+            id: beside
+
+            anchors.fill: parent
         },
         Binding {
             target: frame.editor

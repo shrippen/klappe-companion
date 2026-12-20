@@ -16,17 +16,11 @@ ColumnLayout {
 
     spacing: KanteStyle.unit(4)
 
-    Text {
-        Layout.fillWidth: true
-        text: cell.row.label ?? ""
-        elide: Text.ElideRight
-        color: cell.row.gap ? KanteStyle.warningColor : KanteStyle.mutedTextColor
-        font: KanteStyle.labelFont()
-    }
     Flow {
         Layout.fillWidth: true
         spacing: KanteStyle.unit(6)
 
+        ChipLabel { row: cell.row }
         Repeater {
             model: cell.options
 
