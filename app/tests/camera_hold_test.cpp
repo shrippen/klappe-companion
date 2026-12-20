@@ -79,11 +79,23 @@ void backlogIsBounded()
     check(backlog.enter(), "one taken, one more may wait");
 }
 
+// The system took the camera, or it never started.
+void aLostCamera()
+{
+    using After = CameraHold::After;
+    using Sent = CameraHold::Sent;
+    check(CameraHold::lost(Place::Front, Sent::Pictures) == After::Again, "it ran: once more");
+    check(CameraHold::lost(Place::Front, Sent::Nothing) == After::Tell, "it never did: it would only fail again, without end");
+    check(CameraHold::lost(Place::Away, Sent::Pictures) == After::Wait, "out of sight: when the app is back");
+    check(CameraHold::lost(Place::Away, Sent::Nothing) == After::Wait, "also just opened");
+}
+
 }
 
 int main()
 {
     sleepCloses();
+    aLostCamera();
     lateSignalKeepsCamera();
     noWishNoCamera();
     importance();

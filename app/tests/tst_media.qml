@@ -377,8 +377,8 @@ TestCase {
         compare(win.pageLayer.page, first)
     }
 
-    // Closing the camera takes 0.7 s on the Pixel 4: done while the page was still to be seen, it
-    // stood there empty with "Kamera startet" after every photo.
+    // Closed while the page was still to be seen, the camera left it there empty with "Kamera
+    // startet" after every photo.
     function test_the_camera_stops_once_the_page_is_out_of_sight() {
         const win = mainWindow()
         settle(win)

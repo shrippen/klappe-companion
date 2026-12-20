@@ -21,7 +21,7 @@ public:
     static constexpr int Columns = 32;
 
     struct Picture {
-        // Row by row, each Y, Cb, Cr, in linear light.
+        // Row by row, each Y, Cb, Cr, in linear light; empty while none is wanted (`grid`).
         std::vector<double> cells;
         QVideoFrame frame;
     };
@@ -41,10 +41,14 @@ public:
     // Nobody touches the phone while the lamps are moved; it must not go dark.
     static void keepScreenOn(bool on);
 
-    // Pictures at least `rows` high, if the camera has them. The key of the failure, null when it runs.
+    // Pictures at least `rows` high, if the camera has them. The key when none can
+    // do it, else null; one that does not start is told as lost.
     const char *open(int rows, OnPicture picture, OnExposure exposure, OnLost lost);
     // The automatic exposure and white balance, to start from.
     void automatic();
+    // Whether pictures come with their grid, which costs a sixth of a core (Pixel 4).
+    enum class Grid { Each, None };
+    void grid(Grid wanted);
     // A fixed exposure of about `light` (ms times ISO), the white balance as it is now. Returns the
     // one really asked for, within what the sensor can.
     double fix(double light);

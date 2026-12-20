@@ -40,10 +40,11 @@ public:
         own.photo = std::move(events.photo);
         own.lost = std::move(events.lost);
 
-        return m_stream.open(m_id.constData(), {m_picture, m_photo}, std::move(own), [](ACaptureRequest *) {});
+        m_stream.open(m_id.constData(), {m_picture, m_photo}, std::move(own), [](ACaptureRequest *) {});
+        return true;
     }
 
-    bool shoot(int turn) { return m_stream.shoot(turn); }
+    void shoot(int turn) { m_stream.shoot(turn); }
 
 private:
     // The system's first back camera: its main one.
@@ -68,7 +69,7 @@ private:
     QSize m_picture;
     QSize m_photo;
     int m_turn = 0;
-    // Last: it stops its threads first.
+    // Last: nothing more comes from it before the rest goes.
     CameraStream m_stream;
 };
 
@@ -82,9 +83,9 @@ bool PhotoCamera::open(int rows, Events events)
     return m_system->open(rows, std::move(events));
 }
 
-bool PhotoCamera::shoot(int turn)
+void PhotoCamera::shoot(int turn)
 {
-    return m_system->shoot(turn);
+    m_system->shoot(turn);
 }
 
 #else
@@ -104,10 +105,7 @@ bool PhotoCamera::open(int, Events)
     return false;
 }
 
-bool PhotoCamera::shoot(int)
-{
-    return false;
-}
+void PhotoCamera::shoot(int) { }
 
 #endif
 

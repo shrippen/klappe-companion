@@ -24,7 +24,7 @@ public:
 
     // Each picture, on a thread of the system or Qt's.
     using OnFrame = std::function<void(QVideoFrame)>;
-    // The system took the camera.
+    // The system took the camera, or it does not start or take an order.
     using OnLost = std::function<void()>;
 
     static std::unique_ptr<FinderDevice> make();
@@ -32,8 +32,9 @@ public:
 
     // The back cameras, those with several lenses first.
     virtual std::vector<LensChoice::Camera> cameras() = 0;
-    // Opens `id` and sends its pictures; the key of the failure, null when it runs. One camera at
-    // a time: opening another closes this one.
+    // Opens `id` and sends its pictures; the key of the failure when it knows none
+    // such, else null; one that does not start is told as lost. One camera at a time: opening
+    // another closes this one.
     virtual const char *open(const std::string &id, OnFrame frame, OnLost lost) = 0;
     // The zoom of the open camera, within its range.
     virtual void zoom(double ratio) = 0;

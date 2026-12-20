@@ -191,6 +191,10 @@ void Finder::start()
     for (LensChoice::Camera &camera : m_cameras) {
         camera.focalMm *= m_scale;
     }
+    if (!m_error.isEmpty()) {
+        m_error.clear();
+        Q_EMIT errorChanged();
+    }
     m_running = true;
     m_open.clear();
     CameraDevice::keepScreenOn(true);
@@ -228,11 +232,24 @@ void Finder::fail(const char *key)
     Q_EMIT errorChanged();
 }
 
-// Another app took the camera: it starts again when the app is back in front.
 void Finder::lose()
 {
-    stop();
-    hold();
+    const auto sent = m_ready ? CameraHold::Sent::Pictures : CameraHold::Sent::Nothing;
+    switch (CameraHold::lost(CameraHold::place(CameraDevice::importance()), sent)) {
+    case CameraHold::After::Again:
+        stop();
+        hold();
+        return;
+    case CameraHold::After::Tell:
+        // The page still wants it: once more when the app is back in front.
+        stop();
+        m_error = QLatin1String(FinderDevice::KeyFailed);
+        Q_EMIT errorChanged();
+        return;
+    case CameraHold::After::Wait:
+        stop();
+        return;
+    }
 }
 
 // The camera and zoom for the focal length asked for; another camera is opened when needed.

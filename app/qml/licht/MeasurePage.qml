@@ -14,8 +14,8 @@ import "../shell/views.js" as Views
 // a greenscreen: the wall's numbers and what is wrong on one line, the grey card, a green shutter
 // (owner, 15.12.2026: elsewhere the numbers say nothing). The shutter keeps the
 // camera's picture beside the view (`KeptView`), with a greenscreen beside the wall's colours. The
-// platform's camera holds its exposure and sends a frame five times a second; the session measures
-// it. The window turns with the phone here.
+// platform's camera holds its exposure and, with a greenscreen, sends a frame five times a second;
+// the session measures it. The window turns with the phone here.
 // The module's first page; "BILDER" opens the list of what was kept. Kept by PageCache: each opening
 // starts anew (`start`).
 LivePage {
@@ -149,10 +149,9 @@ LivePage {
         page.view = null
         page.change("greenscreen", on)
         page.expose("thirds", page.thirds)
-        if (page.thirds !== 0) {
-            page.frame = ""         // made with the exposure by hand: the wall waits for the next
-        }
-        page.measure()
+        // Of what the camera saw before the monitor, or made with the exposure by hand: the wall
+        // waits for the next.
+        page.frame = ""
     }
 
     // The wall in the last frame; nothing to say of a plain picture.
@@ -240,6 +239,13 @@ LivePage {
         FixedCamera.relock()
     }
 
+    // The monitor measures no wall.
+    Binding {
+        target: FixedCamera
+        property: "measuring"
+        value: page.greenscreen
+        when: page.opened
+    }
     Connections {
         target: FixedCamera
         enabled: page.opened

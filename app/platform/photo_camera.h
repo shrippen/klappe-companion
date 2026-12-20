@@ -17,7 +17,7 @@ public:
         // Its rotation holds how the sensor is turned in the phone.
         std::function<void(QVideoFrame)> picture;
         std::function<void(QByteArray jpeg)> photo;
-        // The system took the camera.
+        // The system took the camera, or it does not start or takes no photo.
         std::function<void()> lost;
     };
 
@@ -27,10 +27,10 @@ public:
     // A camera to take photos with: on a phone.
     static bool available();
 
-    // Pictures at least `rows` high, if the camera has them; false if it does not run.
+    // Pictures at least `rows` high, if the camera has them; false without a camera.
     bool open(int rows, Events events);
-    // A photo with the picture turned by `turn` degrees to stand upright; false if the camera takes none.
-    bool shoot(int turn);
+    // A photo with the picture turned by `turn` degrees to stand upright.
+    void shoot(int turn);
 
 private:
     class System;
