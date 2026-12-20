@@ -27,6 +27,8 @@ pub enum ServiceError {
     NewerFile { doc: &'static str, schema: u32 },
     #[error("the file is not text")]
     NotText,
+    #[error("the file is no backup this app reads")]
+    NotBackup,
     #[error("unknown {what} {name:?}")]
     Unknown { what: &'static str, name: String },
     #[error("there is no such project")]
@@ -41,6 +43,8 @@ pub enum ServiceError {
     NoFolder,
     #[error("the Klappe project's folder is not on the server")]
     NoKlappe,
+    #[error("no address given")]
+    NoAddress,
     #[error("no folder given")]
     NoFolderGiven,
     #[error("the project was linked to another Klappe project meanwhile")]
@@ -124,7 +128,19 @@ impl ServiceError {
             ServiceError::Photo(_) => Some("ui.error.photo"),
             ServiceError::NoPicture => Some("ui.error.no_picture"),
             ServiceError::NotExported => Some("ui.error.not_closed"),
-            _ => self.light_key().or_else(|| self.sucher_key()),
+            _ => self
+                .light_key()
+                .or_else(|| self.sucher_key())
+                .or_else(|| self.input_key()),
+        }
+    }
+
+    /// Keys of what the person gave: an address, a file.
+    fn input_key(&self) -> Option<&'static str> {
+        match self {
+            ServiceError::NoAddress => Some("ui.error.account_empty"),
+            ServiceError::NotBackup => Some("ui.error.backup"),
+            _ => None,
         }
     }
 

@@ -215,20 +215,23 @@ impl Session {
         Ok(Added::New(id))
     }
 
-    /// Deletes the project from this device's list; it stays in the data, hidden with all the
-    /// modules keep of it, until the trash lets it go (LF-63, `gone.rs`). No other device hears of it.
+    /// Deletes the project from this device's list (none is open after the open one is deleted);
+    /// it stays in the data, hidden with all the modules keep of it, until the trash lets it go
+    /// (LF-63, `gone.rs`). No other device hears of it.
     pub fn remove_project(&mut self, id: Uuid) -> Result<Removed, ServiceError> {
         self.shown_project(id)?;
         self.edit_head(id, |head, now| {
             head.deleted = Reg::new(Some(now.mark), now.mark);
         })?;
 
-        if self.current() == Some(id) {
-            let first = self.ordered().first().map(|s| s.id);
-            self.set_current(first);
+        // The open project is gone: "Kein Projekt", not another one the person did not choose.
+        let was_open = self.current() == Some(id);
+        if was_open {
+            self.set_current(None);
         }
 
         let mut next = self.prefs.clone();
+        next.none |= was_open;
         next.recent.retain(|p| *p != id);
         next.days.remove(&id);
         if let Err(e) = self.save_prefs(next) {

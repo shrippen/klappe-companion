@@ -21,6 +21,14 @@ impl Shell {
         self.show(Call::View, |s| Ok(s.backup_contents()))
     }
 
+    pub(super) fn check_backup(self: Pin<&mut Self>, file_name: &QString) -> bool {
+        let read = self.attempt(Call::Command, |s| {
+            Ok(s.check_backup(&file_name.to_string())?)
+        });
+
+        read.is_some()
+    }
+
     /// `{"off": [names], "offers": [...]}`: the fields an import switched off because their
     /// export key clashes, and the projects and days of one name that can be joined (LF-05).
     /// `mode` is `replace` or `merge`. Empty on failure.

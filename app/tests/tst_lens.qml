@@ -145,6 +145,30 @@ TestCase {
         verify(dialog.opened)
     }
 
+    // A locked OK says why (handy test: it named no reason).
+    function test_a_locked_ok_names_its_reason() {
+        const comp = Qt.createComponent("../qml/vfx/LensCell.qml")
+        const cell = createTemporaryObject(comp, stage.contentItem, {
+            width: 400, row: { label: "Objektiv", value: null, kind: { lenses: [] } }
+        })
+        const dialog = opened(cell)
+        const why = findChild(dialog.contentItem, "lensReason")
+        verify(why, "reason line")
+
+        verify(why.visible)
+        compare(why.text, "ui.field.empty")
+
+        dialog.name = "Anamorphic"
+        verify(!why.visible)
+
+        fields(dialog.contentItem, [])[1].text = "50mm"
+        verify(why.visible)
+        compare(why.text, "ui.lens.focal_bad")
+
+        fields(dialog.contentItem, [])[1].text = "50"
+        verify(!why.visible)
+    }
+
     // A bad squeeze typed, then another optics chosen: the hidden field blocks nothing.
     function test_a_hidden_squeeze_does_not_block() {
         const comp = Qt.createComponent("../qml/vfx/LensCell.qml")

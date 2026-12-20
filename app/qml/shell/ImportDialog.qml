@@ -16,6 +16,9 @@ Item {
     // The picked file's name in the outbox (from Platform.copyIn).
     property string file: ""
 
+    // The dialog once it is made, else null.
+    readonly property var dialog: loader.item
+
     // Before the data is changed: pages that show it step back.
     signal aboutToRun()
     // The bridge's answer ({ off: [names of fields off by a key clash] }), null when it failed.
@@ -36,6 +39,11 @@ Item {
 
             function run(mode) {
                 dialog.close()
+                // A file that is no backup: the bridge says so, the pages stay as they are.
+                if (!Shell.checkBackup(root.file)) {
+                    return
+                }
+
                 root.aboutToRun()
                 root.done(Data.parse(Shell.importFile(root.file, mode)))
             }
