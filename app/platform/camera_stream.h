@@ -9,15 +9,17 @@
 #include <camera/NdkCameraManager.h>
 #include <camera/NdkCameraMetadata.h>
 #include <functional>
-#include <media/NdkImageReader.h>
-#include <mutex>
+#include <memory>
 
 // One camera of the system that sends pictures: opened, one request that repeats, closed. Android
 // only (camera2). What a picture is asked for (exposure, zoom, tone curve) is its users' part
-// (camera_device.cpp, finder_device_android.cpp, photo_camera.cpp), who write it into request().
+// (camera_device.cpp, finder_device_android.cpp, photo_camera.cpp), who write it into the
+// request (change()).
 //
 //   open ── device ── readers ── session ── repeat ──> picture, result ... lost
 //                                        └─ shoot ───> photo
+//
+// A picture is shown from the camera's own memory (lent_picture.h), copied only when too many are out.
 class CameraStream
 {
 public:
@@ -29,10 +31,10 @@ public:
         std::function<void(const ACameraMetadata *result)> result;
         // What shoot() asked for, in that order; only with a photo size.
         std::function<void(QByteArray jpeg)> photo;
-        // The system took the camera.
+        // The system took the camera, or does not do what was ordered.
         std::function<void()> lost;
     };
-    // Writes into the request before it first runs.
+    // Writes into the request that repeats.
     using Prepare = std::function<void(ACaptureRequest *)>;
 
     CameraStream();
@@ -49,47 +51,24 @@ public:
         // None: no photos.
         QSize photo;
     };
-    // Opens `id`; false if it does not run. One opened before is closed.
-    bool open(const char *id, Sizes sizes, Events events, const Prepare &prepare);
+    // All of these only order it and return at once; the system does it in that order
+    // (camera_thread.h). What fails is told as `lost`.
+    //
+    // Opens `id`. One opened before is closed.
+    void open(const char *id, Sizes sizes, Events events, Prepare prepare);
+    // Nothing more comes once this returns.
     void close();
-
-    // The request that repeats, null when closed. A change runs from the next repeat() on.
-    ACaptureRequest *request() const { return m_request; }
-    bool repeat();
-    // One photo, its picture turned by `turn` degrees to stand upright; false if none will come.
-    bool shoot(int turn);
+    bool isOpen() const { return m_run != nullptr; }
+    // Writes into the request that repeats; from the next picture on. On the camera's thread: what
+    // it needs it holds itself.
+    void change(Prepare change);
+    // One photo, its picture turned by `turn` degrees to stand upright.
+    void shoot(int turn);
 
 private:
-    // Where the camera writes one kind of picture.
-    struct Output {
-        AImageReader *reader = nullptr;
-        ACaptureSessionOutput *output = nullptr;
-        ACameraOutputTarget *target = nullptr;
-        // The system keeps a pointer to it.
-        AImageReader_ImageListener events{};
-    };
+    // The camera while it is open, with all the system holds pointers to.
+    struct Run;
 
-    bool connect(Output &output, QSize size, int32_t format);
-    static void free(Output &output);
-    bool connectSession(const Prepare &prepare);
-    void onImage(AImageReader *reader);
-    void onPicture(AImage *image);
-    void onPhoto(AImage *image);
-    void free();
-
-    // Held while a picture is read; see close().
-    std::mutex m_reading;
-    bool m_closing = false;
-    Events m_events;
-    Sizes m_sizes;
-    ACameraManager *m_manager = nullptr;
-    ACameraDevice *m_device = nullptr;
-    ACaptureSessionOutputContainer *m_outputs = nullptr;
-    Output m_pictures;
-    Output m_photos;
-    ACaptureRequest *m_request = nullptr;
-    ACameraCaptureSession *m_session = nullptr;
-    // The system keeps pointers to these.
-    ACameraDevice_StateCallbacks m_deviceEvents{};
-    ACameraCaptureSession_stateCallbacks m_sessionEvents{};
+    std::shared_ptr<ACameraManager> m_manager;
+    std::shared_ptr<Run> m_run;
 };

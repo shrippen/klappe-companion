@@ -2,8 +2,10 @@
 
 #include "sensor_light.h"
 
+#include <QAbstractVideoBuffer>
 #include <QSize>
 #include <QVideoFrame>
+#include <QVideoFrameFormat>
 #include <camera/NdkCameraMetadata.h>
 #include <camera/NdkCaptureRequest.h>
 #include <media/NdkImage.h>
@@ -28,9 +30,21 @@ bool sensorLight(const ACameraMetadata *facts, SensorLight *sensor);
 // Asks for an exposure of ours in place of the automatic one.
 void setLight(ACaptureRequest *request, const SensorLight::Split &split);
 
-// The picture as Qt shows it: Y, then Cb and Cr as the camera lays them out. Two lie in turn in one
-// plane on most phones (NV21 or NV12), copied row by row; else each is gathered. Invalid if it
-// cannot be read.
-QVideoFrame frame(AImage *image, QSize size);
+// A picture as the camera laid it out: Y, then Cb and Cr. They lie in turn in one plane on most
+// phones (NV21 or NV12); on others apart, and those Qt cannot show as they lie unless they are
+// dense. Without planes if it cannot be read.
+struct Planes {
+    QVideoFrameFormat format;
+    QAbstractVideoBuffer::MapData data;
+    // From one chroma sample to the next.
+    int chromaStep = 0;
+
+    // Qt shows it as it lies.
+    bool direct() const { return data.planeCount == 2 || (data.planeCount == 3 && chromaStep == 1); }
+};
+Planes planes(AImage *image, QSize size);
+
+// A picture of our own, copied from `planes`. Invalid if there is nothing to copy.
+QVideoFrame copy(const Planes &planes);
 
 } // namespace AndroidCamera

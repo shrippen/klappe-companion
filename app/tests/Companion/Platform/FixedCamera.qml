@@ -10,6 +10,7 @@ QtObject {
     readonly property bool hasPreview: false
     property bool locked: false
     property var videoSink: null
+    property bool measuring: true
     property string error: ""
     // What the pages asked for, in order.
     property var calls: []

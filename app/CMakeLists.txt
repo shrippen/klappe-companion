@@ -61,7 +61,8 @@ if(ANDROID)
     target_link_libraries(companion_platform PRIVATE camera2ndk mediandk)
     # The Sucher's cameras: camera2, every lens (finder_device.h).
     target_sources(companion_platform PRIVATE platform/finder_device_android.cpp
-        platform/android_camera.h platform/android_camera.cpp platform/camera_stream.h platform/camera_stream.cpp)
+        platform/android_camera.h platform/android_camera.cpp platform/camera_stream.h platform/camera_stream.cpp
+        platform/camera_thread.h platform/lent_picture.h platform/lent_picture.cpp)
 else()
     # The Sucher's cameras elsewhere: Qt Multimedia (finder_device.h).
     target_sources(companion_platform PRIVATE platform/finder_device_qt.cpp)
@@ -78,6 +79,15 @@ else()
     add_executable(camera_hold_test tests/camera_hold_test.cpp)
     target_include_directories(camera_hold_test PRIVATE platform)
     add_custom_command(TARGET camera_hold_test POST_BUILD COMMAND camera_hold_test)
+    # And that its pictures are shown without a copy, and orders to it hold nobody up.
+    add_executable(lent_picture_test tests/lent_picture_test.cpp platform/lent_picture.cpp)
+    target_include_directories(lent_picture_test PRIVATE platform)
+    target_link_libraries(lent_picture_test PRIVATE Qt6::Multimedia)
+    add_custom_command(TARGET lent_picture_test POST_BUILD COMMAND lent_picture_test)
+    add_executable(camera_thread_test tests/camera_thread_test.cpp)
+    target_include_directories(camera_thread_test PRIVATE platform)
+    target_link_libraries(camera_thread_test PRIVATE Qt6::Core)
+    add_custom_command(TARGET camera_thread_test POST_BUILD COMMAND camera_thread_test)
     # And when Android's question for a permission is over.
     add_executable(question_turn_test tests/question_turn_test.cpp)
     target_include_directories(question_turn_test PRIVATE platform)

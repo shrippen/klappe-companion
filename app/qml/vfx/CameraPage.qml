@@ -46,8 +46,8 @@ ShellPage {
     }
     Component.onDestruction: Capture.closeCamera()
 
-    // Stopping the camera holds the app for 0.7 s (Pixel 4), so only once the page is out of
-    // sight: as long as PageCache waits before it parks the page.
+    // The picture goes only once the page is out of sight: as long as PageCache waits before it
+    // parks the page.
     Timer {
         id: closing
 

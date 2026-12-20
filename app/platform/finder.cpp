@@ -228,9 +228,14 @@ void Finder::fail(const char *key)
     Q_EMIT errorChanged();
 }
 
-// Another app took the camera: it starts again when the app is back in front.
+// Another app took the camera: it starts again when the app is back in front. One that never sent a
+// picture would only fail again.
 void Finder::lose()
 {
+    if (!m_ready) {
+        fail(FinderDevice::KeyFailed);
+        return;
+    }
     stop();
     hold();
 }

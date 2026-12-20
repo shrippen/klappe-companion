@@ -57,6 +57,13 @@ void MeterFlow::shift(double stops)
     }
 }
 
+void MeterFlow::resume()
+{
+    if (m_phase == Phase::Run) {
+        enter(Phase::Run);
+    }
+}
+
 // The step the phase is at.
 MeterFlow::Act MeterFlow::take(const std::vector<double> &cells, const Exposure &exposure, std::int64_t now)
 {

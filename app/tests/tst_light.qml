@@ -347,6 +347,14 @@ LightCase {
         tryCompare(Platform, "turning", Platform.Turning.Upright, 2000)
     }
 
+    function test_the_wall_is_measured_only_for_the_greenscreen() {
+        openMeter()
+        verify(FixedCamera.measuring)
+        Light.lookValue = Object.assign({}, Light.lookValue, { greenscreen: false })
+        findChild(win, "measurePage").readLook()
+        verify(!FixedCamera.measuring, "the monitor shows no wall")
+    }
+
     function test_the_card_takes_the_last_frame() {
         openMeter()
         FixedCamera.locked = true

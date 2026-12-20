@@ -90,6 +90,30 @@ bool FixedCamera::locked() const
     return m_locked;
 }
 
+bool FixedCamera::measuring() const
+{
+    return m_measuring;
+}
+
+void FixedCamera::setMeasuring(bool measuring)
+{
+    if (m_measuring == measuring) {
+        return;
+    }
+    m_measuring = measuring;
+    m_flow.resume();
+    wantGrids();
+    Q_EMIT measuringChanged();
+}
+
+// Finding the exposure needs them, and whoever measures.
+void FixedCamera::wantGrids()
+{
+    if (m_device) {
+        m_device->grid(m_measuring || m_flow.finding() ? CameraDevice::Grid::Each : CameraDevice::Grid::None);
+    }
+}
+
 QString FixedCamera::error() const
 {
     return m_error;
@@ -256,6 +280,7 @@ void FixedCamera::relock()
     setLocked(false);
     m_device->automatic();
     m_flow.begin();
+    wantGrids();
 }
 
 void FixedCamera::setExposure(double stops)
@@ -282,6 +307,9 @@ void FixedCamera::onPicture(qint64 time, CameraDevice::Picture picture)
     drawTraces(picture.frame);
     if (m_sink) {
         m_sink->setVideoFrame(picture.frame);
+    }
+    if (picture.cells.empty()) {
+        return;
     }
     m_cells.insert_or_assign(time, std::move(picture.cells));
     join(time);
@@ -321,6 +349,7 @@ void FixedCamera::tell(const MeterFlow::Act &act)
     case MeterFlow::Act::Kind::Checked:
         Q_EMIT response(json(act.full), json(act.half));
         setLocked(true);
+        wantGrids();
         return;
     case MeterFlow::Act::Kind::Frame:
         Q_EMIT frame(json(act.full));

@@ -354,6 +354,20 @@ void itMeasuresFiveTimesASecond()
     check(act.kind == Kind::Frame && near(act.full.cells[0], 80), "then the mean");
 }
 
+void aPauseStartsTheMeanAnew()
+{
+    Scene s;
+    s.begin();
+    check(s.flow.finding(), "the exposure is looked for");
+    s.next(60);
+    check(!s.flow.finding(), "and found");
+    s.next(3);
+    s.bright *= 2;
+    s.flow.resume();
+    const auto act = s.next(10);
+    check(act.kind == Kind::Frame && near(act.full.cells[0], 160), "only what came after the pause");
+}
+
 void stoppedItStaysQuiet()
 {
     Scene s;
@@ -387,6 +401,7 @@ int main()
     aLatePictureDoesNotCount();
     anAutomaticPictureDoesNotCount();
     itMeasuresFiveTimesASecond();
+    aPauseStartsTheMeanAnew();
     stoppedItStaysQuiet();
     return failures == 0 ? 0 : 1;
 }

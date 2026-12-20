@@ -59,6 +59,10 @@ public:
     // Measures from now on with so many stops more (or less) light than it found; stays for the next
     // begin(). The exposure is found and checked without it.
     void shift(double stops);
+    // Pictures come again after a pause: what was gathered before it does not count.
+    void resume();
+    // It looks for or checks the exposure: every picture counts.
+    bool finding() const { return m_phase != Phase::Off && m_phase != Phase::Run; }
     // One picture with its exposure; `now` in ms.
     Act take(const std::vector<double> &cells, const Exposure &exposure, std::int64_t now);
 

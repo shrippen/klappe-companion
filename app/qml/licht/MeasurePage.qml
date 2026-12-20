@@ -240,6 +240,13 @@ LivePage {
         FixedCamera.relock()
     }
 
+    // The monitor measures no wall.
+    Binding {
+        target: FixedCamera
+        property: "measuring"
+        value: page.greenscreen
+        when: page.opened
+    }
     Connections {
         target: FixedCamera
         enabled: page.opened
