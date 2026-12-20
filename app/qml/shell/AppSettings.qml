@@ -73,11 +73,17 @@ ColumnLayout {
     ImportDialog {
         id: importing
 
+        objectName: "importDialog"
+
         // The ids of the pages open now may not exist after: back to the start page first.
         onAboutToRun: section.app.resetData()
         onDone: result => {
             section.note = section.importNote(result)
             section.joinable = result ? result.offers : []
+            // The step back to the start page closed this page: the window tells.
+            if (result) {
+                section.app.tell(section.note)
+            }
         }
     }
 
