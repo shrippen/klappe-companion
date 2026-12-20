@@ -286,6 +286,7 @@ void FixedCamera::relock()
 void FixedCamera::setExposure(double stops)
 {
     m_flow.shift(stops);
+    wantGrids();
 }
 
 QString FixedCamera::takePicture()
@@ -339,6 +340,7 @@ void FixedCamera::join(qint64 time)
     m_cells.erase(picture);
     m_exposures.erase(exposure);
     tell(m_flow.take(cells, e, QDateTime::currentMSecsSinceEpoch()));
+    wantGrids();
 }
 
 void FixedCamera::tell(const MeterFlow::Act &act)
@@ -349,7 +351,6 @@ void FixedCamera::tell(const MeterFlow::Act &act)
     case MeterFlow::Act::Kind::Checked:
         Q_EMIT response(json(act.full), json(act.half));
         setLocked(true);
-        wantGrids();
         return;
     case MeterFlow::Act::Kind::Frame:
         Q_EMIT frame(json(act.full));

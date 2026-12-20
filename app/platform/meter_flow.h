@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <vector>
 
 // How the light meter finds its exposure and then measures. Only the steps, no device: it gets each
@@ -61,8 +62,9 @@ public:
     void shift(double stops);
     // Pictures come again after a pause: what was gathered before it does not count.
     void resume();
-    // It looks for or checks the exposure: every picture counts.
-    bool finding() const { return m_phase != Phase::Off && m_phase != Phase::Run; }
+    // It looks for or checks the exposure, or waits for the sensor to take the one asked for:
+    // every picture counts.
+    bool finding() const { return m_phase != Phase::Off && (m_phase != Phase::Run || !m_taken); }
     // One picture with its exposure; `now` in ms.
     Act take(const std::vector<double> &cells, const Exposure &exposure, std::int64_t now);
 
@@ -84,6 +86,8 @@ private:
     int m_frames = 0;
     int m_tries = 0;
     double m_asked = 0;
+    // The sensor took it.
+    bool m_taken = false;
     // The exposure it found, and how far the person moved it, in stops.
     double m_found = 0;
     double m_shift = 0;
@@ -92,6 +96,7 @@ private:
     int m_count = 0;
     double m_light = 0;
     std::int64_t m_now = 0;
-    std::int64_t m_since = 0;
+    // Since the phase began; none before the first picture after a pause.
+    std::optional<std::int64_t> m_since;
     Reading m_full;
 };

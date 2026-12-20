@@ -61,6 +61,7 @@ void MeterFlow::resume()
 {
     if (m_phase == Phase::Run) {
         enter(Phase::Run);
+        m_since.reset();
     }
 }
 
@@ -80,6 +81,7 @@ MeterFlow::Act MeterFlow::take(const std::vector<double> &cells, const Exposure 
         const bool never = m_frames > kMissedMax && m_count == 0;
         return {never ? Act::Kind::Disobeyed : Act::Kind::None, {}, {}};
     }
+    m_taken = true;
 
     switch (m_phase) {
     case Phase::Aim:
@@ -108,7 +110,8 @@ MeterFlow::Act MeterFlow::take(const std::vector<double> &cells, const Exposure 
     }
 
     gather(cells, exposure, 0);
-    if (m_now - m_since < kFrameMs) {
+    m_since = m_since.value_or(m_now);
+    if (m_now - *m_since < kFrameMs) {
         return {};
     }
     Act act{Act::Kind::Frame, reading(), {}};
@@ -129,6 +132,7 @@ void MeterFlow::enter(Phase phase)
 void MeterFlow::ask(double light)
 {
     m_asked = m_ask(light);
+    m_taken = false;
 }
 
 // Waits for the automatic exposure and starts from what it found.

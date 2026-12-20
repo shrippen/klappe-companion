@@ -228,16 +228,21 @@ void Finder::fail(const char *key)
     Q_EMIT errorChanged();
 }
 
-// Another app took the camera: it starts again when the app is back in front. One that never sent a
-// picture would only fail again.
 void Finder::lose()
 {
-    if (!m_ready) {
+    const auto sent = m_ready ? CameraHold::Sent::Pictures : CameraHold::Sent::Nothing;
+    switch (CameraHold::lost(CameraHold::place(CameraDevice::importance()), sent)) {
+    case CameraHold::After::Again:
+        stop();
+        hold();
+        return;
+    case CameraHold::After::Tell:
         fail(FinderDevice::KeyFailed);
         return;
+    case CameraHold::After::Wait:
+        stop();
+        return;
     }
-    stop();
-    hold();
 }
 
 // The camera and zoom for the focal length asked for; another camera is opened when needed.
