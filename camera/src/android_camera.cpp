@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cstring>
 
+namespace PhoneCamera {
+
 namespace AndroidCamera {
 
 namespace {
@@ -156,3 +158,5 @@ QVideoFrame copy(const Planes &planes)
 }
 
 } // namespace AndroidCamera
+
+} // namespace PhoneCamera

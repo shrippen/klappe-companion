@@ -1,5 +1,5 @@
 // The camera's pictures are shown without a copy, and go back to it once
-// (platform/lent_picture.h). Built and run with the desktop app (CMakeLists.txt): a failure fails
+// (src/lent_picture.h). Built and run with the desktop app (CMakeLists.txt): a failure fails
 // the build.
 #include "lent_picture.h"
 
@@ -7,6 +7,8 @@
 #include <cstdio>
 #include <thread>
 #include <vector>
+
+using namespace PhoneCamera;
 
 namespace {
 

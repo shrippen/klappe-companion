@@ -1,12 +1,10 @@
 #pragma once
 
-#include "camera_hold.h"
-#include "photo_camera.h"
+#include "live_camera.h"
 #include "photo_turn.h"
 
 #include <QElapsedTimer>
 #include <QObject>
-#include <QPointer>
 #include <QString>
 #include <QTimer>
 #include <QVideoSink>
@@ -25,7 +23,7 @@ class QAudioInput;
 //         openCamera() / takePhoto()                 voiceTaken(file)       ──► page
 //         startVoice() / stopVoice()                 failed(key)            ──► page
 //
-// The photo's camera is `PhotoCamera` (camera2); the voice note is Qt Multimedia's Android backend
+// The photo's camera is `LiveCamera` (camera/); the voice note is Qt Multimedia's Android backend
 // (QT_MEDIA_BACKEND=android, main.cpp).
 class Capture : public QObject
 {
@@ -102,12 +100,9 @@ Q_SIGNALS:
 
 private:
     void ensureSession();
-    void cameraFailed(const char *key);
-    void hold();
-    void startCamera();
-    void stopCamera();
-    void restart();
-    void show(QVideoFrame frame);
+    void cameraChanged();
+    void askWhere();
+    void losePhoto();
     void keepPhoto(const QByteArray &jpeg);
     void beginVoice();
     void endVoice();
@@ -116,7 +111,6 @@ private:
     std::unique_ptr<QMediaCaptureSession> m_session;
     std::unique_ptr<QMediaRecorder> m_recorder;
     std::unique_ptr<QAudioInput> m_audio;
-    QPointer<QVideoSink> m_sink;
     QTimer m_clock;
     // From the tap to the recorder running: `timing voice:start <ms>` (NF-08, logcat).
     QElapsedTimer m_voiceStart;
@@ -126,24 +120,13 @@ private:
     bool m_voiceWanted = false;
     // Permission requests started, so an older request's late answer is ignored.
     int m_voiceAsks = 0;
-    int m_cameraAsks = 0;
     QString m_voiceOwner;
     QString m_voiceAsked;
     bool m_whereAsked = false;
-    // The camera's permission.
-    bool m_granted = false;
     PhotoTurn m_turn;
-    // Runs out when a photo did not come.
-    QTimer m_photoWait;
     int m_requests = 0;
-    // Counts the starts of the camera: what an earlier one still sends is dropped.
-    int m_run = 0;
-    // The degrees the open camera's sensor is turned in the phone.
-    int m_sensorTurn = 0;
-    CameraHold::Backlog m_backlog;
     int m_seconds = 0;
     int m_count = 0;
-    bool m_ready = false;
     // Last: it stops its threads first.
-    std::unique_ptr<PhotoCamera> m_camera;
+    PhoneCamera::LiveCamera m_camera;
 };

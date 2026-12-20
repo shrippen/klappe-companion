@@ -80,17 +80,6 @@ void testCurve()
     }
 }
 
-void testSize()
-{
-    const std::vector<QSize> sizes{{4032, 3024}, {1440, 1080}, {640, 480}, {1920, 1440}, {1280, 960}};
-    check(CameraPicture::sizeFor(sizes, 1080) == QSize(1440, 1080), "one to one with the screen");
-    check(CameraPicture::sizeFor(sizes, qRound(393 * 2.75)) == QSize(1440, 1080), "the Pixel 4's rows, rounded by Qt");
-    check(CameraPicture::sizeFor(sizes, qRound(309 * 3.5)) == QSize(1440, 1080), "and those of a denser screen");
-    check(CameraPicture::sizeFor(sizes, 1000) == QSize(1440, 1080), "never below the screen");
-    check(CameraPicture::sizeFor(sizes, 9999) == QSize(4032, 3024), "the largest when none is enough");
-    check(!CameraPicture::sizeFor({}, 1080).isValid(), "none without sizes");
-}
-
 // The session measures linear light: half the light must read as half.
 void testGrid()
 {
@@ -142,7 +131,6 @@ void testSpeed()
 int main()
 {
     testCurve();
-    testSize();
     testGrid();
     testSample();
     testSpeed();

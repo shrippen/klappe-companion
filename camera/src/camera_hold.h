@@ -2,7 +2,9 @@
 
 #include <atomic>
 
-// When the light meter's camera runs. On Android Qt stops its event loop before the app hears
+namespace PhoneCamera {
+
+// When an app's camera runs. On Android Qt stops its event loop before the app hears
 // "suspended", so that signal can come only on waking, after "active" (Pixel 4, 14.12.2026: the
 // camera closed on unlock and never came back), and "inactive" came after "suspended". So a signal
 // only asks the system where the app is now (`place`), and this decides from that.
@@ -10,7 +12,7 @@
 //   in front, a page wants it, closed ─► Start
 //   away (asleep, behind another app), open ─► Stop
 //
-// Only the rule, no device: `FixedCamera` does what it says.
+// Only the rule, no device: its users do what it says.
 class CameraHold
 {
 public:
@@ -68,3 +70,5 @@ public:
         std::atomic<int> m_waiting{0};
     };
 };
+
+} // namespace PhoneCamera

@@ -3,6 +3,8 @@
 
 #include <cstdio>
 
+using namespace PhoneCamera;
+
 namespace {
 
 int failed = 0;

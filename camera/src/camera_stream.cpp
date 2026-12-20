@@ -10,6 +10,8 @@
 #include <mutex>
 #include <string>
 
+namespace PhoneCamera {
+
 namespace {
 
 // Those lent, the newest taken and one the camera writes.
@@ -350,3 +352,5 @@ void CameraStream::shoot(int turn)
     }
     CameraThread::instance().run([run = m_run, turn] { run->check(run->session && run->shoot(turn)); });
 }
+
+} // namespace PhoneCamera

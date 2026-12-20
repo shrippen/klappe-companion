@@ -7,6 +7,8 @@
 #include <QJniArray>
 #include <QJniObject>
 
+namespace PhoneCamera {
+
 namespace {
 
 // Ours alone: Qt lets the answer to a number it does not know pass.
@@ -53,4 +55,7 @@ void askAndroid(QObject *context, const QStringList &names, std::function<bool()
         activity.callMethod<void>("requestPermissions", QJniArray<QString>(names), kRequest);
     });
 }
+
+} // namespace PhoneCamera
+
 #endif

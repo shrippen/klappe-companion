@@ -1,12 +1,14 @@
 #include "finder.h"
 
-#include "camera_device.h"
+#include "camera_app.h"
 #include "paths.h"
 #include "permission.h"
 #include "screen.h"
 
 #include <QGuiApplication>
 #include <algorithm>
+
+using namespace PhoneCamera;
 
 namespace {
 
@@ -91,7 +93,7 @@ void Finder::open()
     m_error.clear();
     Q_EMIT errorChanged();
 
-    ::ask(this, QCameraPermission{}, [this](bool granted) {
+    PhoneCamera::ask(this, QCameraPermission{}, [this](bool granted) {
         m_granted = granted;
         if (!m_wish || m_running) {
             return;
@@ -168,7 +170,7 @@ void Finder::hold()
 {
     const auto wish = m_wish && m_granted ? CameraHold::Wish::Camera : CameraHold::Wish::None;
     const auto device = m_running ? CameraHold::Device::Open : CameraHold::Device::Closed;
-    switch (CameraHold::next(CameraHold::place(CameraDevice::importance()), wish, device)) {
+    switch (CameraHold::next(CameraApp::place(), wish, device)) {
     case CameraHold::Act::Start:
         start();
         return;
@@ -197,7 +199,7 @@ void Finder::start()
     }
     m_running = true;
     m_open.clear();
-    CameraDevice::keepScreenOn(true);
+    CameraApp::keep(CameraApp::Display::StaysOn);
 
     // At first the main lens as it is: the focal length it shows on the format.
     if (m_wanted <= 0) {
@@ -219,7 +221,7 @@ void Finder::stop()
         m_ready = false;
         Q_EMIT readyChanged();
     }
-    CameraDevice::keepScreenOn(false);
+    CameraApp::keep(CameraApp::Display::GoesDark);
 }
 
 void Finder::fail(const char *key)
@@ -235,7 +237,7 @@ void Finder::fail(const char *key)
 void Finder::lose()
 {
     const auto sent = m_ready ? CameraHold::Sent::Pictures : CameraHold::Sent::Nothing;
-    switch (CameraHold::lost(CameraHold::place(CameraDevice::importance()), sent)) {
+    switch (CameraHold::lost(CameraApp::place(), sent)) {
     case CameraHold::After::Again:
         stop();
         hold();

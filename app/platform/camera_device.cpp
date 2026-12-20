@@ -1,16 +1,15 @@
 #include "camera_device.h"
 
-#include "camera_hold.h"
-
 #ifdef Q_OS_ANDROID
 
 #include "android_camera.h"
 #include "camera_picture.h"
 #include "camera_stream.h"
+#include "picture_size.h"
 
-#include <QCoreApplication>
-#include <QJniObject>
 #include <atomic>
+
+using namespace PhoneCamera;
 
 namespace {
 
@@ -94,7 +93,7 @@ private:
         if (!fit) {
             return false;
         }
-        const QSize size = CameraPicture::sizeFor(AndroidCamera::sizes(facts, AIMAGE_FORMAT_YUV_420_888), m_rows);
+        const QSize size = sizeFor(AndroidCamera::sizes(facts, AIMAGE_FORMAT_YUV_420_888), m_rows);
         m_size = size.isValid() ? size : kFallbackSize;
         return true;
     }
@@ -147,26 +146,6 @@ bool CameraDevice::available()
     return true;
 }
 
-int CameraDevice::importance()
-{
-    const QJniObject info("android/app/ActivityManager$RunningAppProcessInfo");
-    QJniObject::callStaticMethod<void>("android/app/ActivityManager", "getMyMemoryState",
-                                       "(Landroid/app/ActivityManager$RunningAppProcessInfo;)V", info.object());
-    return info.getField<jint>("importance");
-}
-
-void CameraDevice::keepScreenOn(bool on)
-{
-    static constexpr jint kFlagKeepScreenOn = 0x80;     // WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-    QNativeInterface::QAndroidApplication::runOnAndroidMainThread([on] {
-        const QJniObject activity = QNativeInterface::QAndroidApplication::context();
-        const QJniObject window = activity.callObjectMethod("getWindow", "()Landroid/view/Window;");
-        if (window.isValid()) {
-            window.callMethod<void>(on ? "addFlags" : "clearFlags", "(I)V", kFlagKeepScreenOn);
-        }
-    });
-}
-
 const char *CameraDevice::open(int rows, OnPicture picture, OnExposure exposure, OnLost lost)
 {
     return m_system->open(rows, std::move(picture), std::move(exposure), std::move(lost));
@@ -198,14 +177,6 @@ bool CameraDevice::available()
 {
     return false;
 }
-
-// Always in front: there is no camera to hold anyway.
-int CameraDevice::importance()
-{
-    return CameraHold::Foreground;
-}
-
-void CameraDevice::keepScreenOn(bool) { }
 
 const char *CameraDevice::open(int, OnPicture, OnExposure, OnLost)
 {

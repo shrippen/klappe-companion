@@ -39,30 +39,26 @@ cxx_qt_import_qml_module(companion_bridge_qml
     URI "Companion.Bridge"
     SOURCE_CRATE companion_bridge)
 
+# The phone's camera, by itself and for other apps too.
+add_subdirectory(../camera ${CMAKE_BINARY_DIR}/camera)
+
 # OS access (folders, share, save/import) as the QML module Companion.Platform.
 qt_add_qml_module(companion_platform
     URI Companion.Platform
     VERSION 1.0
     STATIC
     SOURCES platform/platform.h platform/platform.cpp platform/capture.h platform/capture.cpp platform/photo_turn.h
-        platform/photo_camera.h platform/photo_camera.cpp platform/screen.h
-        platform/camera_hold.h platform/camera_picture.h platform/camera_picture.cpp
+        platform/camera_picture.h platform/camera_picture.cpp
         platform/fixed_camera.h platform/fixed_camera.cpp platform/camera_device.h platform/camera_device.cpp
-        platform/meter_flow.h platform/meter_flow.cpp platform/sensor_light.h platform/traces.h platform/traces.cpp
+        platform/meter_flow.h platform/meter_flow.cpp platform/traces.h platform/traces.cpp
         platform/trace_provider.h platform/trace_provider.cpp platform/trace_worker.h platform/paths.h
-        platform/permission.h platform/permission.cpp platform/question_turn.h
         platform/position.h platform/position.cpp
-        platform/finder.h platform/finder.cpp platform/finder_device.h platform/lens_choice.h platform/lens_choice.cpp
-        platform/picture_turn.h)
+        platform/finder.h platform/finder.cpp platform/finder_device.h platform/lens_choice.h platform/lens_choice.cpp)
 target_include_directories(companion_platform PRIVATE platform)   # the generated registration includes <platform.h>
-target_link_libraries(companion_platform PRIVATE Qt6::Core Qt6::Qml Qt6Keychain::Qt6Keychain Qt6::Network Qt6::Multimedia Qt6::Gui Qt6::Quick)
+target_link_libraries(companion_platform PRIVATE Qt6::Core Qt6::Qml Qt6Keychain::Qt6Keychain Qt6::Network Qt6::Multimedia Qt6::Gui Qt6::Quick phone_camera)
 if(ANDROID)
-    # The system's camera, held at a fixed exposure (camera_device.cpp).
-    target_link_libraries(companion_platform PRIVATE camera2ndk mediandk)
     # The Sucher's cameras: camera2, every lens (finder_device.h).
-    target_sources(companion_platform PRIVATE platform/finder_device_android.cpp
-        platform/android_camera.h platform/android_camera.cpp platform/camera_stream.h platform/camera_stream.cpp
-        platform/camera_thread.h platform/lent_picture.h platform/lent_picture.cpp)
+    target_sources(companion_platform PRIVATE platform/finder_device_android.cpp)
 else()
     # The Sucher's cameras elsewhere: Qt Multimedia (finder_device.h).
     target_sources(companion_platform PRIVATE platform/finder_device_qt.cpp)
@@ -73,34 +69,12 @@ else()
     add_custom_command(TARGET photo_turn_test POST_BUILD COMMAND photo_turn_test)
     # And how the light meter finds its exposure.
     add_executable(meter_flow_test tests/meter_flow_test.cpp platform/meter_flow.cpp)
-    target_include_directories(meter_flow_test PRIVATE platform)
+    target_include_directories(meter_flow_test PRIVATE platform ../camera/src)
     add_custom_command(TARGET meter_flow_test POST_BUILD COMMAND meter_flow_test)
-    # And when the light meter's camera runs.
-    add_executable(camera_hold_test tests/camera_hold_test.cpp)
-    target_include_directories(camera_hold_test PRIVATE platform)
-    add_custom_command(TARGET camera_hold_test POST_BUILD COMMAND camera_hold_test)
-    # And that its pictures are shown without a copy, and orders to it hold nobody up.
-    add_executable(lent_picture_test tests/lent_picture_test.cpp platform/lent_picture.cpp)
-    target_include_directories(lent_picture_test PRIVATE platform)
-    target_link_libraries(lent_picture_test PRIVATE Qt6::Multimedia)
-    add_custom_command(TARGET lent_picture_test POST_BUILD COMMAND lent_picture_test)
-    add_executable(camera_thread_test tests/camera_thread_test.cpp)
-    target_include_directories(camera_thread_test PRIVATE platform)
-    target_link_libraries(camera_thread_test PRIVATE Qt6::Core)
-    add_custom_command(TARGET camera_thread_test POST_BUILD COMMAND camera_thread_test)
-    # And when Android's question for a permission is over.
-    add_executable(question_turn_test tests/question_turn_test.cpp)
-    target_include_directories(question_turn_test PRIVATE platform)
-    add_custom_command(TARGET question_turn_test POST_BUILD COMMAND question_turn_test)
     # And which of the phone's cameras the viewfinder takes for a focal length.
     add_executable(lens_choice_test tests/lens_choice_test.cpp platform/lens_choice.cpp)
     target_include_directories(lens_choice_test PRIVATE platform)
     add_custom_command(TARGET lens_choice_test POST_BUILD COMMAND lens_choice_test)
-    # And how far the Sucher's picture is turned for the person.
-    add_executable(picture_turn_test tests/picture_turn_test.cpp)
-    target_include_directories(picture_turn_test PRIVATE platform)
-    target_link_libraries(picture_turn_test PRIVATE Qt6::Core)
-    add_custom_command(TARGET picture_turn_test POST_BUILD COMMAND picture_turn_test)
     # And the light meter's picture: its curve, grid and size.
     add_executable(camera_picture_test tests/camera_picture_test.cpp platform/camera_picture.cpp)
     target_include_directories(camera_picture_test PRIVATE platform)

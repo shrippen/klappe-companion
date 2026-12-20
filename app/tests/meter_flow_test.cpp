@@ -8,6 +8,8 @@
 #include <cstdio>
 #include <vector>
 
+using namespace PhoneCamera;
+
 namespace {
 
 using Kind = MeterFlow::Act::Kind;

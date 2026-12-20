@@ -11,8 +11,9 @@
 #include <media/NdkImage.h>
 #include <vector>
 
-// How the users of camera2 read and write its data (camera_stream.cpp, camera_device.cpp,
-// finder_device_android.cpp). Android only.
+namespace PhoneCamera {
+
+// How the users of camera2 read and write its data (camera_stream.h). Android only.
 namespace AndroidCamera {
 
 // The entry of a tag; false without one.
@@ -48,3 +49,5 @@ Planes planes(AImage *image, QSize size);
 QVideoFrame copy(const Planes &planes);
 
 } // namespace AndroidCamera
+
+} // namespace PhoneCamera

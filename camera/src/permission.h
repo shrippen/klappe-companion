@@ -7,6 +7,8 @@
 #include <QTimer>
 #include <functional>
 
+namespace PhoneCamera {
+
 // What the manifest calls a permission.
 inline QStringList permissionNames(const QCameraPermission &)
 {
@@ -52,3 +54,5 @@ void ask(QObject *context, const Permission &permission, std::function<void(bool
                             [done](const QPermission &answer) { done(answer.status() == Qt::PermissionStatus::Granted); });
 #endif
 }
+
+} // namespace PhoneCamera

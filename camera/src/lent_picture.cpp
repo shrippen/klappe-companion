@@ -3,6 +3,8 @@
 #include <memory>
 #include <utility>
 
+namespace PhoneCamera {
+
 namespace LentPicture {
 
 namespace {
@@ -36,3 +38,5 @@ QVideoFrame frame(const QVideoFrameFormat &format, const QAbstractVideoBuffer::M
 }
 
 } // namespace LentPicture
+
+} // namespace PhoneCamera

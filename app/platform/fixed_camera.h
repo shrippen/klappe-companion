@@ -117,8 +117,8 @@ private:
     bool m_granted = false;
     // A picture came since the start.
     bool m_seen = false;
-    CameraHold::Backlog m_pictureBacklog;
-    CameraHold::Backlog m_exposureBacklog;
+    PhoneCamera::CameraHold::Backlog m_pictureBacklog;
+    PhoneCamera::CameraHold::Backlog m_exposureBacklog;
     // A picture and what the sensor did for it come apart, in either order, under one time.
     std::map<qint64, std::vector<double>> m_cells;
     std::map<qint64, MeterFlow::Exposure> m_exposures;

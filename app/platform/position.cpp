@@ -181,7 +181,7 @@ void Position::ask()
     if (!approximate()) {
         where.setAccuracy(QLocationPermission::Precise);
     }
-    ::ask(this, where, [this, approximate](bool asAsked) {
+    PhoneCamera::ask(this, where, [this, approximate](bool asAsked) {
         // Only the approximate one given is a refusal for Qt, but the position comes all the same.
         const bool granted = asAsked || approximate();
 #ifdef Q_OS_ANDROID

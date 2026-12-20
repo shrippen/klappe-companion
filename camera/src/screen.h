@@ -6,6 +6,8 @@
 #include <QScreen>
 #include <algorithm>
 
+namespace PhoneCamera {
+
 // What the screen asks of a camera's picture.
 namespace Screen {
 
@@ -29,3 +31,5 @@ inline int upright(int sensor)
 }
 
 } // namespace Screen
+
+} // namespace PhoneCamera
