@@ -343,6 +343,20 @@ TestCase {
         settle(win)
     }
 
+    // Back right after the shutter and "Foto" at another take: were the first photo lost on its way,
+    // the second would be taken for it and kept at the wrong take.
+    function test_the_shutter_waits_for_the_photo_before() {
+        const win = mainWindow()
+        Capture.photoWaiting = true
+        openCamera(win)
+        const shutter = one(win.pageLayer.page, "shutter")
+        compare(shutter.enabled, false)
+
+        Capture.photoWaiting = false
+        compare(shutter.enabled, true)
+        settle(win)
+    }
+
     // The page, with its preview, is kept for the whole run (PageCache).
     function test_the_camera_page_and_its_preview_stay() {
         const win = mainWindow()

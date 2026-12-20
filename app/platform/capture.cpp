@@ -108,6 +108,11 @@ bool Capture::cameraReady() const
     return m_ready;
 }
 
+bool Capture::photoWaiting() const
+{
+    return m_turn.waiting();
+}
+
 QVideoSink *Capture::videoSink() const
 {
     return m_sink;
@@ -261,8 +266,9 @@ void Capture::stopCamera()
     if (std::exchange(m_ready, false)) {
         Q_EMIT cameraReadyChanged();
     }
-    for (const PhotoTurn::Photo &photo : m_turn.lost()) {
-        Q_EMIT photoLost(photo.owner);
+    if (const auto photo = m_turn.lost()) {
+        Q_EMIT photoWaitingChanged();
+        Q_EMIT photoLost(photo->owner);
     }
 }
 
@@ -296,12 +302,13 @@ void Capture::closeCamera()
 
 int Capture::takePhoto()
 {
-    if (!m_camera || !m_ready || !m_camera->shoot(Screen::upright(m_sensorTurn))) {
+    if (!m_camera || !m_ready || m_turn.waiting() || !m_camera->shoot(Screen::upright(m_sensorTurn))) {
         Q_EMIT photoLost(m_photoOwner);
         return kNoRequest;
     }
     const int request = ++m_requests;
     m_turn.asked({request, m_photoOwner, newFile(kPhotoStem, kPhotoExt)});
+    Q_EMIT photoWaitingChanged();
     m_photoWait.start();
     return request;
 }
@@ -312,9 +319,8 @@ void Capture::keepPhoto(const QByteArray &jpeg)
         return;
     }
     const auto [photo, camera] = m_turn.came();
-    if (!m_turn.waiting()) {
-        m_photoWait.stop();
-    }
+    Q_EMIT photoWaitingChanged();
+    m_photoWait.stop();
 
     QFile file(outboxFolder() + QLatin1Char('/') + photo.file);
     if (file.open(QIODevice::WriteOnly) && file.write(jpeg) == jpeg.size() && file.flush()) {
@@ -328,6 +334,7 @@ void Capture::keepPhoto(const QByteArray &jpeg)
         Q_EMIT photoTaken(photo.file, QString::fromUtf8(QJsonDocument(meta).toJson(QJsonDocument::Compact)),
                           photo.owner, photo.request);
     } else {
+        file.remove();
         Q_EMIT photoLost(photo.owner);
     }
 

@@ -39,6 +39,7 @@ class Capture : public QObject
     Q_PROPERTY(QString voiceOwner READ voiceOwner NOTIFY recordingChanged)
     Q_PROPERTY(int seconds READ seconds NOTIFY secondsChanged)
     Q_PROPERTY(bool cameraReady READ cameraReady NOTIFY cameraReadyChanged)
+    Q_PROPERTY(bool photoWaiting READ photoWaiting NOTIFY photoWaitingChanged)
     Q_PROPERTY(QVideoSink *videoSink READ videoSink WRITE setVideoSink)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
 
@@ -57,6 +58,8 @@ public:
     int seconds() const;
     // The preview shows frames; the shutter works.
     bool cameraReady() const;
+    // A photo is on its way; until it is here or lost there is no other.
+    bool photoWaiting() const;
 
     // The catalogue key of why the camera does not work, empty while it does. A page opened
     // after the failure still reads it.
@@ -94,6 +97,7 @@ Q_SIGNALS:
     void recordingChanged();
     void secondsChanged();
     void cameraReadyChanged();
+    void photoWaitingChanged();
     void errorChanged();
 
 private:

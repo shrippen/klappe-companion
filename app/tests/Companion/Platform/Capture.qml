@@ -15,6 +15,7 @@ QtObject {
     // The camera page makes its VideoOutput if this is true; that hangs offscreen, so it is false.
     readonly property bool hasPreview: false
     property bool cameraReady: false
+    property bool photoWaiting: false
     property var videoSink: null
     // The key of why the camera fails; empty while it works.
     property string error: ""

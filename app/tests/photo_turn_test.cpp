@@ -48,29 +48,14 @@ void anOpenPageKeepsTheCamera()
     check(turn.came().camera == Camera::Stay, "the page is open: its camera stays");
 }
 
-// Back right after the shutter and "Foto" at another take: two are on their way.
-void photosKeepTheirOrder()
-{
-    PhotoTurn turn = opened();
-    turn.asked({1, "first", "a.jpg"});
-    turn.close();
-    turn.open();
-    turn.asked({2, "second", "b.jpg"});
-    check(turn.close() == Camera::Stay, "both are waited for");
-    const PhotoTurn::Came first = turn.came();
-    check(first.photo.owner == "first" && first.camera == Camera::Stay, "the first is the first take's");
-    const PhotoTurn::Came second = turn.came();
-    check(second.photo.owner == "second" && second.camera == Camera::Stop, "the second the other's");
-}
-
 // Review of #157: the phone locked right after the shutter, the photo never came.
 void aLostPhotoIsNotWaitedFor()
 {
     PhotoTurn turn = opened();
     turn.asked({1, "take", "a.jpg"});
     turn.close();
-    const std::vector<PhotoTurn::Photo> lost = turn.lost();
-    check(lost.size() == 1 && lost.front().owner == "take", "the take hears of it");
+    const std::optional<PhotoTurn::Photo> lost = turn.lost();
+    check(lost && lost->owner == "take", "the take hears of it");
     check(!turn.waiting(), "nothing is waited for");
     turn.open();
     check(turn.close() == Camera::Stop, "the next page leaves as ever");
@@ -83,7 +68,6 @@ int main()
     aPageLeftStopsTheCamera();
     aPhotoOnItsWayKeepsTheCamera();
     anOpenPageKeepsTheCamera();
-    photosKeepTheirOrder();
     aLostPhotoIsNotWaitedFor();
     return failures == 0 ? 0 : 1;
 }

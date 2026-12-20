@@ -135,7 +135,7 @@ ShellPage {
             height: KanteStyle.unit(64)
             size: KanteButton.Size.Large
             emphasis: KanteButton.Emphasis.Primary
-            enabled: Capture.cameraReady && !page.busy
+            enabled: Capture.cameraReady && !Capture.photoWaiting && !page.busy
             text: Texts.t("ui.capture.shutter")
             onClicked: {
                 page.busy = true
