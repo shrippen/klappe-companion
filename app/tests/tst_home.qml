@@ -118,6 +118,15 @@ TestCase {
         Vfx.takeViewJson = "null"
     }
 
+    // The signs of Android's status bar follow it: dark on dark with the phone in light mode.
+    // The offscreen platform has no scheme to set, so the window's own value is looked at.
+    function test_the_system_hears_the_apps_theme() {
+        start(null)
+        compare(win.systemScheme, Qt.ColorScheme.Dark)
+        win.prefs = { theme: "light" }
+        compare(win.systemScheme, Qt.ColorScheme.Light)
+    }
+
     function test_the_tile_shows_the_day_and_opens_it() {
         dayWith(takes)
         start(resume(3))

@@ -9,7 +9,7 @@ use super::{NO_SPLAT_KEY, SPLAT_LABEL_KEY, UNIT_FIRST_END};
 use crate::error::ServiceError;
 use crate::session::Session;
 
-/// Between two changed fields: "Blende 4 · Fokus von 3 m".
+/// Between two changed fields: "Blende 4 · Fokus 3 m".
 const FIELD_SEPARATOR: &str = " · ";
 /// Between a field's name and its value.
 const NAME_SEPARATOR: &str = " ";

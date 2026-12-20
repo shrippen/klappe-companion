@@ -237,10 +237,7 @@ fn a_standard_field_has_a_short_name_where_the_long_one_is_long() {
 
     let view = session.take_view(take).unwrap();
 
-    assert_eq!(
-        row(&view.fields, "kelvin").short.as_deref(),
-        Some("Farbtemp.")
-    );
+    assert_eq!(row(&view.fields, "kelvin").short.as_deref(), Some("Kelvin"));
     assert_eq!(row(&view.fields, "iso").short, None);
 }
 

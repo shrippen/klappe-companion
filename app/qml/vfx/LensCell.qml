@@ -25,17 +25,11 @@ ColumnLayout {
         onMade: id => cell.commit(id)
     }
 
-    Text {
-        Layout.fillWidth: true
-        text: (cell.row.label ?? "") + (cell.row.changed ? "  Δ" : "")
-        elide: Text.ElideRight
-        color: cell.row.gap ? KanteStyle.warningColor : KanteStyle.mutedTextColor
-        font: KanteStyle.labelFont()
-    }
     Flow {
         Layout.fillWidth: true
         spacing: KanteStyle.unit(6)
 
+        ChipLabel { row: cell.row; marked: true }
         Repeater {
             model: cell.lenses
 

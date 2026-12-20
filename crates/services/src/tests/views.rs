@@ -117,7 +117,7 @@ fn a_field_view_says_where_a_field_goes_and_what_it_takes() {
         ("ring", Group::Choices, true, false),
         ("iso", Group::Numbers, false, true),
         ("focus_start", Group::Numbers, false, false),
-        ("shutter", Group::Texts, false, true),
+        ("shutter", Group::Numbers, false, true),
     ];
     for (id, group, whole_row, suggests) in expected {
         let kind = &row(&view.fields, id).kind;
@@ -617,7 +617,7 @@ fn a_take_row_names_what_changed_against_the_previous_take() {
 
     assert_eq!(rows[0].id, first);
     assert_eq!(rows[0].changes, "", "the first take has nothing before it");
-    assert_eq!(rows[1].changes, "ISO – · Blende f/4 · Fokus von 3 m");
+    assert_eq!(rows[1].changes, "ISO – · Blende f/4 · Fokus 3 m");
 }
 
 #[test]

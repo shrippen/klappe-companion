@@ -416,6 +416,14 @@ Kirigami.ApplicationWindow {
         property: "preferLight"
         value: root.prefs.theme === "light"
     }
+    // The system's signs in the status bar follow the app's ground, not the system's mode: they
+    // were dark on dark while the phone was in light mode.
+    readonly property int systemScheme: root.prefs.theme === "light" ? Qt.ColorScheme.Light : Qt.ColorScheme.Dark
+    Binding {
+        target: Application.styleHints
+        property: "colorScheme"
+        value: root.systemScheme
+    }
     // Dialogs, toasts and menus cover the page fully: busy take pages read through them in daylight.
     Binding {
         target: KanteStyle

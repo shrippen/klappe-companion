@@ -31,6 +31,8 @@ Item {
     property var view: null
     readonly property string takeId: start.shownTake
     readonly property int changedCount: view ? view.changed_count : 0
+    // Four numbers in a row of a phone held upright, "5600 K" still fits.
+    readonly property int numberColumns: 4
     // A number carried over stands in the take: the line of signs explains its "=".
     readonly property bool carries: view ? view.fields.some(f => f.carried === true || f.pair?.carried === true) : false
 
@@ -222,13 +224,13 @@ Item {
                 anchors.fill: parent
                 anchors.margins: KanteStyle.unit(2)
                 barColor: KanteStyle.warningColor
-                implicitHeight: slateRow.implicitHeight + KanteStyle.unit(8)
+                implicitHeight: slateRow.implicitHeight + KanteStyle.unit(10)
 
                 RowLayout {
                     id: slateRow
 
                     anchors.fill: parent
-                    anchors.topMargin: KanteStyle.unit(4)
+                    anchors.topMargin: KanteStyle.unit(6)
                     anchors.bottomMargin: KanteStyle.unit(4)
                     anchors.leftMargin: KanteStyle.unit(16)
                     anchors.rightMargin: KanteStyle.unit(8)
@@ -237,7 +239,7 @@ Item {
                     component Figure: ColumnLayout {
                         property string label: ""
                         property string value: ""
-                        property bool tappable: false
+                        property color color: KanteStyle.strongTextColor
                         signal tapped()
 
                         Layout.fillWidth: true
@@ -254,11 +256,10 @@ Item {
                         Text {
                             Layout.alignment: Qt.AlignHCenter
                             text: parent.value
-                            color: KanteStyle.strongTextColor
+                            color: parent.color
                             font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 2)
-
-                            TapHandler { onTapped: parent.parent.tapped() }
                         }
+                        TapHandler { onTapped: parent.tapped() }
                     }
 
                     Figure {
@@ -274,73 +275,63 @@ Item {
                         value: pane.view ? pane.view.slate.setup : ""
                         onTapped: setupDialog.openWith(pane.view.slate.setup)
                     }
-                    ColumnLayout {
+                    RowLayout {
                         Layout.fillWidth: false
-                        spacing: 0
+                        spacing: KanteStyle.unit(2)
 
-                        Text {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: Texts.t("ui.slate.take")
-                            color: KanteStyle.mutedTextColor
-                            font: KanteStyle.labelFont()
-                        }
-                        RowLayout {
-                            Layout.alignment: Qt.AlignHCenter
-                            spacing: KanteStyle.unit(2)
+                        CutButton {
+                            implicitWidth: KanteStyle.unit(48)
+                            implicitHeight: KanteStyle.unit(48)
+                            color: KanteStyle.tint1Color
+                            accessibleName: Texts.t("ui.take.down")
+                            objectName: "takePrevious"
+                            tappable: pane.view !== null && pane.view.previous !== null
+                            onClicked: pane.openTake(pane.view.previous)
 
-                            CutButton {
-                                implicitWidth: KanteStyle.unit(48)
-                                implicitHeight: KanteStyle.unit(48)
-                                color: KanteStyle.tint1Color
-                                accessibleName: Texts.t("ui.take.down")
-                                objectName: "takePrevious"
-                                tappable: pane.view !== null && pane.view.previous !== null
-                                onClicked: pane.openTake(pane.view.previous)
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    opacity: parent.tappable ? 1 : 0.4
-                                    text: "‹"
-                                    color: parent.tappable ? KanteStyle.focusColor : KanteStyle.textColor
-                                    font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 2)
-                                }
-                            }
                             Text {
-                                objectName: "takeNumber"
-                                // A tap renumbers: 48 dp like the arrows (NF-04).
-                                Layout.minimumWidth: KanteStyle.unit(48)
-                                Layout.minimumHeight: KanteStyle.unit(48)
-                                verticalAlignment: Text.AlignVCenter
-                                horizontalAlignment: Text.AlignHCenter
-                                text: pane.view ? pane.view.slate.take : ""
-                                color: KanteStyle.warningColor
+                                anchors.centerIn: parent
+                                opacity: parent.tappable ? 1 : 0.4
+                                text: "‹"
+                                color: parent.tappable ? KanteStyle.focusColor : KanteStyle.textColor
                                 font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 2)
-                                Accessible.role: Accessible.Button
-                                Accessible.name: Texts.t("ui.take.number")
+                            }
+                        }
+                        // A tap renumbers: 48 dp like the arrows (NF-04).
+                        Item {
+                            objectName: "takeNumber"
+                            implicitWidth: KanteStyle.unit(48)
+                            implicitHeight: KanteStyle.unit(48)
+                            Accessible.role: Accessible.Button
+                            Accessible.name: Texts.t("ui.take.number")
 
-                                TapHandler {
-                                    onTapped: {
-                                        numberDialog.name = String(pane.view.slate.take)
-                                        numberDialog.open()
-                                    }
+                            Figure {
+                                anchors.centerIn: parent
+                                label: Texts.t("ui.slate.take")
+                                value: pane.view ? pane.view.slate.take : ""
+                                color: KanteStyle.warningColor
+                            }
+                            TapHandler {
+                                onTapped: {
+                                    numberDialog.name = String(pane.view.slate.take)
+                                    numberDialog.open()
                                 }
                             }
-                            CutButton {
-                                implicitWidth: KanteStyle.unit(48)
-                                implicitHeight: KanteStyle.unit(48)
-                                color: KanteStyle.tint1Color
-                                accessibleName: Texts.t("ui.take.up")
-                                objectName: "takeNext"
-                                tappable: pane.view !== null && pane.view.next !== null
-                                onClicked: pane.openTake(pane.view.next)
+                        }
+                        CutButton {
+                            implicitWidth: KanteStyle.unit(48)
+                            implicitHeight: KanteStyle.unit(48)
+                            color: KanteStyle.tint1Color
+                            accessibleName: Texts.t("ui.take.up")
+                            objectName: "takeNext"
+                            tappable: pane.view !== null && pane.view.next !== null
+                            onClicked: pane.openTake(pane.view.next)
 
-                                Text {
-                                    anchors.centerIn: parent
-                                    opacity: parent.tappable ? 1 : 0.4
-                                    text: "›"
-                                    color: parent.tappable ? KanteStyle.focusColor : KanteStyle.textColor
-                                    font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 2)
-                                }
+                            Text {
+                                anchors.centerIn: parent
+                                opacity: parent.tappable ? 1 : 0.4
+                                text: "›"
+                                color: parent.tappable ? KanteStyle.focusColor : KanteStyle.textColor
+                                font: KanteStyle.titleFont(KanteStyle.defaultFont.pointSize * 2)
                             }
                         }
                     }
@@ -396,45 +387,51 @@ Item {
                     font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, true)
                 }
             }
-            Text {
-                objectName: "takeLike"
+            ColumnLayout {
                 Layout.fillWidth: true
-                elide: Text.ElideRight
-                // "Wie Take 4", or "Wie 12/1 T4" from another picture or setup: as the session words it.
-                text: pane.view && pane.view.previous
-                    ? pane.view.like
-                    : Texts.t("ui.take.first")
-                color: KanteStyle.mutedTextColor
-                font: KanteStyle.labelFont()
-            }
-            Text {
-                visible: pane.view !== null && pane.view.previous !== null
-                text: pane.changedCount === 0
-                    ? Texts.t("ui.take.unchanged")
-                    : Texts.t("ui.take.changed").replace("%1", pane.changedCount)
-                color: KanteStyle.focusColor
-                font: KanteStyle.labelFont()
-            }
-        }
-        WhoLine {
-            Layout.fillWidth: true
-            Layout.leftMargin: KanteStyle.unit(12)
-            Layout.rightMargin: KanteStyle.unit(12)
-            line: pane.view && !pane.start.typing ? pane.view.changed_by ?? "" : ""
-        }
-        // The day was closed and the data changed since (LF-76): said where the change is made.
-        Text {
-            objectName: "closedChanged"
-            readonly property var close: pane.start.day ? pane.start.day.close : null
+                spacing: 0
 
-            visible: close !== null && close.state === "changed" && !pane.start.typing
-            Layout.fillWidth: true
-            Layout.leftMargin: KanteStyle.unit(12)
-            Layout.rightMargin: KanteStyle.unit(12)
-            elide: Text.ElideRight
-            text: close ? close.text : ""
-            color: KanteStyle.warningColor
-            font: KanteStyle.smallFont
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: KanteStyle.unit(8)
+
+                    Text {
+                        objectName: "takeLike"
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        // "Wie Take 4", or "Wie 12/1 T4" from another picture or setup: as the session words it.
+                        text: pane.view && pane.view.previous
+                            ? pane.view.like
+                            : Texts.t("ui.take.first")
+                        color: KanteStyle.mutedTextColor
+                        font: KanteStyle.labelFont()
+                    }
+                    Text {
+                        visible: pane.view !== null && pane.view.previous !== null
+                        text: pane.changedCount === 0
+                            ? Texts.t("ui.take.unchanged")
+                            : Texts.t("ui.take.changed").replace("%1", pane.changedCount)
+                        color: KanteStyle.focusColor
+                        font: KanteStyle.labelFont()
+                    }
+                }
+                WhoLine {
+                    Layout.fillWidth: true
+                    line: pane.view ? pane.view.changed_by ?? "" : ""
+                }
+                // The day was closed and the data changed since (LF-76): said where the change is made.
+                Text {
+                    objectName: "closedChanged"
+                    readonly property var close: pane.start.day ? pane.start.day.close : null
+
+                    visible: close !== null && close.state === "changed" && !pane.start.typing
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    text: close ? close.text : ""
+                    color: KanteStyle.warningColor
+                    font: KanteStyle.smallFont
+                }
+            }
         }
         // The fields scroll under this edge (QA Q4-15).
         Rectangle {
@@ -487,22 +484,16 @@ Item {
                 Repeater {
                     model: pane.view ? pane.view.warnings : []
 
-                    KanteCallout {
+                    // A line each: as cards two of them took a third of the fields' room (LF-15).
+                    Text {
                         required property string modelData
 
                         Layout.fillWidth: true
-                        kind: KanteCallout.Kind.Warn
-                        autoHide: false
-                        text: modelData
+                        wrapMode: Text.Wrap
+                        text: "!  " + modelData
+                        color: KanteStyle.warningColor
+                        font: KanteStyle.smallFont
                     }
-                }
-                Text {
-                    Layout.fillWidth: true
-                    wrapMode: Text.WordWrap
-                    objectName: "signs"
-                    text: pane.carries ? Texts.t("ui.take.legend") + " · " + Texts.t("ui.take.legend_carried") : Texts.t("ui.take.legend")
-                    color: KanteStyle.mutedTextColor
-                    font: KanteStyle.labelFont()
                 }
                 FieldList {
                     Layout.fillWidth: true
@@ -539,7 +530,7 @@ Item {
                     entityKind: "take"
                     onSaved: (field, target) => pane.offerFill(field, target)
                     entityId: pane.takeId
-                    columns: 3
+                    columns: pane.numberColumns
                     onSuggesting: (row, cell, focused) => chips.follow(row, cell, focused)
                 }
                 FieldList {
@@ -566,6 +557,15 @@ Item {
                     owner: pane.takeId
                     onEdited: (field, value, owner) => Vfx.setShot(owner, value)
                     onSuggesting: (row, cell, focused) => chips.follow(row, cell, focused)
+                }
+                // What the signs say, once the fields are read.
+                Text {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    objectName: "signs"
+                    text: pane.carries ? Texts.t("ui.take.legend") + " · " + Texts.t("ui.take.legend_carried") : Texts.t("ui.take.legend")
+                    color: KanteStyle.mutedTextColor
+                    font: KanteStyle.labelFont()
                 }
                 // Photos and voice notes (LF-79), at the end: nothing between the fields and the
                 // main buttons.

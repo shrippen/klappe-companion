@@ -15,8 +15,12 @@ Flow {
     // Whom the inputs are for in a list without `entityId`: `edited` names the owner a value was
     // typed for, also when the list moved on to another one meanwhile.
     property string owner: ""
-    // Cells per row for the small kinds; a kind with `whole_row` takes a whole row.
+    // Cells per row for the small kinds; a kind with `whole_row` takes a whole row, a pair up to
+    // three cells (a fourth field stands beside it).
     property int columns: 1
+    readonly property int pairCells: 3
+    // What a small cell keeps beside its label: the margin before it and the sign (CellFrame).
+    readonly property real besideLabel: KanteStyle.unit(24)
     // Large tap targets (reminders, the questions of a new setup).
     property bool big: false
 
@@ -42,10 +46,22 @@ Flow {
     spacing: KanteStyle.unit(6)
 
     function cellWidth(row) {
-        const n = row.pair || row.kind.whole_row ? 1 : list.columns
-        return Math.floor((list.width - (n - 1) * list.spacing) / n)
+        // Down to a pixel of the screen, so the last cell ends where the rows above do.
+        const pixels = Screen.devicePixelRatio
+        const one = Math.floor((list.width - (list.columns - 1) * list.spacing) / list.columns * pixels) / pixels
+        // Two names cut at the same word read the same ("Focus ring…"): a long one takes two cells.
+        const long = names.advanceWidth(row.short ?? row.label ?? "") > one - list.besideLabel
+        // A distance has its button for infinity beside the number.
+        const small = long || row.kind.name === "distance" ? Math.min(list.columns, 2) : 1
+        const cells = row.kind.whole_row ? list.columns : row.pair ? Math.min(list.columns, list.pairCells) : small
+        return cells === list.columns ? list.width : cells * one + (cells - 1) * list.spacing
     }
 
+    FontMetrics {
+        id: names
+
+        font: KanteStyle.labelFont()
+    }
     Repeater {
         model: list.fields.model
 

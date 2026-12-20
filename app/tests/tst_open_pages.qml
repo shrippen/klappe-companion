@@ -119,7 +119,7 @@ TestCase {
 
     function test_the_empty_filter_cell_opens_the_filter_list() {
         const cell = made("FilterCell.qml", { width: 400, row: { kind: { filters: [] }, value: [] } })
-        const none = cell.children.find(c => c.accessibleName === Texts.t("ui.filter.none"))
+        const none = findNamed(cell, "noFilter")
         verify(none, "button")
         none.clicked()
 

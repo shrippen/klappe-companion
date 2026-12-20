@@ -31,6 +31,8 @@ CellFrame {
 
     editor: field
     shownText: shown
+    labelName: "cellLabel"
+    showCarried: true
     onDue: cell.save()
 
     QQC2.TextField {
@@ -39,8 +41,12 @@ CellFrame {
         Layout.fillWidth: true
         Layout.fillHeight: true
         leftPadding: 0
+        // Android's style keeps room above and below, which cut the value.
+        topPadding: 0
+        bottomPadding: 0
         background: null
-        color: KanteStyle.strongTextColor
+        // A carried value is paler until it is typed in.
+        color: cell.row.carried === true && !activeFocus ? KanteStyle.mutedTextColor : KanteStyle.strongTextColor
         font: KanteStyle.monoFont(KanteStyle.defaultFont.pointSize, false)
         Accessible.name: cell.row.label ?? ""
         EnterKey.type: Qt.EnterKeyDone

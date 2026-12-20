@@ -118,13 +118,16 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   ISO, FPS, Shutter, Farbtemperatur, Kamerahöhe (wenn sichtbar). Die Reihenfolge der Standardvorlage ist
   die des Beispiels in 6.1; der Take-Bildschirm gruppiert nach Art (Haken und Ja/Nein oben, dann
   Objektiv, Auswahl, Zahlen, Texte und Uhrzeiten) und hält innerhalb einer Gruppe die Reihenfolge der
-  Vorlage. Shutter ist ein Text (Winkel oder Zeit, `"180°"`), Fokusring eine Auswahl. Einheiten am
+  Vorlage. Shutter ist ein Text (Winkel oder Zeit, `"180°"`), steht auf dem Bildschirm aber bei den
+  Zahlen; Fokusring eine Auswahl. Einheiten am
   Feld (nur angezeigt): ISO ohne, Blende `f/`, FPS `fps`, Farbtemperatur `K`, Höhe `cm`. Shutter
   speichert sein Zeichen mit: eine reine Zahl bekommt `°` (`180` wird `"180°"`), eine Zeit wie `1/50`
   bleibt, wie sie ist; das Dezimalzeichen ist im gespeicherten Wert immer ein Punkt (`"172.8°"`), in
   der deutschen Anzeige ein Komma.
 - **LF-15 Muss** Ein Take passt ohne Scrollen auf einen Handybildschirm, solange die Vorlage nicht mehr
-  als die Standardfelder hat; Hauptaktionen unten.
+  als die Standardfelder hat; Hauptaktionen unten. Ausnahmen (Eigentümer, 20.12.2026): Mit Stativ
+  liegt die HDRI-Frage der Einstellung unter dem Rand, und jede Warnung nimmt eine Zeile; dann wird
+  etwas gescrollt.
 - **LF-17 Muss** Scan je Take: Der Take nennt den Splat, zu dem er gehört (`splat: "S3"`, Klecks baut
   daraus seine Szenen). Beim Anlegen ist der letzte Splat des Drehtags vor der Uhrzeit des Takes
   vorbelegt, sonst keiner; änderbar, auch auf „kein Scan“. Wird der Splat erst nach den Takes gedreht,
