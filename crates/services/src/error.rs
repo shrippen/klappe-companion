@@ -27,6 +27,8 @@ pub enum ServiceError {
     NewerFile { doc: &'static str, schema: u32 },
     #[error("the file is not text")]
     NotText,
+    #[error("the file is no backup this app reads")]
+    NotBackup,
     #[error("unknown {what} {name:?}")]
     Unknown { what: &'static str, name: String },
     #[error("there is no such project")]
@@ -105,6 +107,7 @@ impl ServiceError {
             ServiceError::Remote(RemoteError::Status { .. } | RemoteError::Answer(_)) => {
                 "ui.error.server"
             }
+            ServiceError::NotBackup => "ui.error.backup",
             ServiceError::NoKlappe => "ui.error.klappe_missing",
             ServiceError::Klappe(klappe_store::StoreError::NewerFormat { .. }) => {
                 "ui.error.klappe_newer"

@@ -289,6 +289,10 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "backupContents"]
         fn backup_contents(self: Pin<&mut Shell>) -> QString;
+        /// Whether the picked file is a backup; if not, the error is reported and nothing changed.
+        #[qinvokable]
+        #[cxx_name = "checkBackup"]
+        fn check_backup(self: Pin<&mut Shell>, file_name: &QString) -> bool;
         #[qinvokable]
         #[cxx_name = "importFile"]
         fn import_file(self: Pin<&mut Shell>, file_name: &QString, mode: &QString) -> QString;

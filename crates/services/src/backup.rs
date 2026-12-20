@@ -73,8 +73,12 @@ pub(crate) struct Backup {
 impl Backup {
     /// Reads all of it or refuses it: half a backup never becomes the data.
     pub(crate) fn read(text: &str) -> Result<Self, ServiceError> {
-        let raw: Raw = serde_json::from_str(text)?;
-        if form(raw.backup, raw.schema)? == Form::Sheets {
+        let raw: Raw = serde_json::from_str(text).map_err(|_| ServiceError::NotBackup)?;
+        let form = form(raw.backup, raw.schema).map_err(|e| match e {
+            ServiceError::Vfx(VfxError::NoSchema) => ServiceError::NotBackup,
+            other => other,
+        })?;
+        if form == Form::Sheets {
             return old_backup(raw.projects);
         }
 
