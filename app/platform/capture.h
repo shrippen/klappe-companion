@@ -23,7 +23,7 @@ class QAudioInput;
 //         openCamera() / takePhoto()                 voiceTaken(file)       ──► page
 //         startVoice() / stopVoice()                 failed(key)            ──► page
 //
-// The photo's camera is `LiveCamera` (camera/); the voice note is Qt Multimedia's Android backend
+// The photo's camera is `LiveCamera` (phone-camera); the voice note is Qt Multimedia's Android backend
 // (QT_MEDIA_BACKEND=android, main.cpp).
 class Capture : public QObject
 {

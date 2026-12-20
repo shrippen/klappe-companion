@@ -39,8 +39,11 @@ cxx_qt_import_qml_module(companion_bridge_qml
     URI "Companion.Bridge"
     SOURCE_CRATE companion_bridge)
 
-# The phone's camera, by itself and for other apps too.
-add_subdirectory(../camera ${CMAKE_BINARY_DIR}/camera)
+# The phone's camera, a repository of its own, shared with Mitori.
+if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/phone-camera/CMakeLists.txt)
+    message(FATAL_ERROR "third_party/phone-camera is empty: git submodule update --init")
+endif()
+add_subdirectory(../third_party/phone-camera ${CMAKE_BINARY_DIR}/phone-camera)
 
 # OS access (folders, share, save/import) as the QML module Companion.Platform.
 qt_add_qml_module(companion_platform
@@ -69,7 +72,7 @@ else()
     add_custom_command(TARGET photo_turn_test POST_BUILD COMMAND photo_turn_test)
     # And how the light meter finds its exposure.
     add_executable(meter_flow_test tests/meter_flow_test.cpp platform/meter_flow.cpp)
-    target_include_directories(meter_flow_test PRIVATE platform ../camera/src)
+    target_include_directories(meter_flow_test PRIVATE platform ../third_party/phone-camera/src)
     add_custom_command(TARGET meter_flow_test POST_BUILD COMMAND meter_flow_test)
     # And which of the phone's cameras the viewfinder takes for a focal length.
     add_executable(lens_choice_test tests/lens_choice_test.cpp platform/lens_choice.cpp)
