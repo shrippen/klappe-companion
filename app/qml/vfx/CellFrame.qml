@@ -22,6 +22,8 @@ CutButton {
     property bool showCarried: false
     property real labelTop: KanteStyle.unit(6)
     property real rightMargin: KanteStyle.unit(8)
+    // The sign stands close to the side, so the label keeps its room in a narrow cell.
+    markMargin: KanteStyle.unit(6)
     readonly property bool focused: editor !== null && editor.activeFocus
     readonly property alias typing: typing
 
@@ -37,7 +39,7 @@ CutButton {
     // The children of a cell are the input below the label.
     default property alias input: column.data
 
-    implicitHeight: KanteStyle.unit(big ? 72 : 52)
+    implicitHeight: KanteStyle.unit(big ? 72 : 48)
     tappable: false
     edge: row.gap ? KanteStyle.warningColor : (row.changed ? KanteStyle.focusColor : "transparent")
     mark: row.changed ? "Δ" : (showCarried && row.carried === true ? "=" : "")
@@ -56,6 +58,7 @@ CutButton {
                 objectName: frame.labelName
                 Layout.fillWidth: true
                 Layout.topMargin: frame.labelTop
+                Layout.rightMargin: frame.mark !== "" ? Math.max(0, frame.markMargin + KanteStyle.unit(10) - frame.rightMargin) : 0
                 text: frame.row.short ?? frame.row.label ?? ""
                 elide: Text.ElideRight
                 color: frame.row.gap ? KanteStyle.warningColor : KanteStyle.mutedTextColor

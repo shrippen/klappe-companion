@@ -19,6 +19,8 @@ Flow {
     // three cells (a fourth field stands beside it).
     property int columns: 1
     readonly property int pairCells: 3
+    // What a small cell keeps beside its label: the margin before it and the sign (CellFrame).
+    readonly property real besideLabel: KanteStyle.unit(24)
     // Large tap targets (reminders, the questions of a new setup).
     property bool big: false
 
@@ -47,10 +49,18 @@ Flow {
         // Down to a pixel of the screen, so the last cell ends where the rows above do.
         const pixels = Screen.devicePixelRatio
         const one = Math.floor((list.width - (list.columns - 1) * list.spacing) / list.columns * pixels) / pixels
-        const cells = row.kind.whole_row ? list.columns : row.pair ? Math.min(list.columns, list.pairCells) : 1
+        // Two names cut at the same word read the same ("Focus ring…"): a long one takes two cells.
+        const long = names.advanceWidth(row.short ?? row.label ?? "") > one - list.besideLabel
+        const small = long ? Math.min(list.columns, 2) : 1
+        const cells = row.kind.whole_row ? list.columns : row.pair ? Math.min(list.columns, list.pairCells) : small
         return cells === list.columns ? list.width : cells * one + (cells - 1) * list.spacing
     }
 
+    FontMetrics {
+        id: names
+
+        font: KanteStyle.labelFont()
+    }
     Repeater {
         model: list.fields.model
 

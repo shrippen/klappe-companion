@@ -118,7 +118,8 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   ISO, FPS, Shutter, Farbtemperatur, Kamerahöhe (wenn sichtbar). Die Reihenfolge der Standardvorlage ist
   die des Beispiels in 6.1; der Take-Bildschirm gruppiert nach Art (Haken und Ja/Nein oben, dann
   Objektiv, Auswahl, Zahlen, Texte und Uhrzeiten) und hält innerhalb einer Gruppe die Reihenfolge der
-  Vorlage. Shutter ist ein Text (Winkel oder Zeit, `"180°"`), Fokusring eine Auswahl. Einheiten am
+  Vorlage. Shutter ist ein Text (Winkel oder Zeit, `"180°"`), steht auf dem Bildschirm aber bei den
+  Zahlen; Fokusring eine Auswahl. Einheiten am
   Feld (nur angezeigt): ISO ohne, Blende `f/`, FPS `fps`, Farbtemperatur `K`, Höhe `cm`. Shutter
   speichert sein Zeichen mit: eine reine Zahl bekommt `°` (`180` wird `"180°"`), eine Zeit wie `1/50`
   bleibt, wie sie ist; das Dezimalzeichen ist im gespeicherten Wert immer ein Punkt (`"172.8°"`), in

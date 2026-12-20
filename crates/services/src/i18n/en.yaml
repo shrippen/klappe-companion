@@ -1,6 +1,6 @@
 vfx.field.iso: "ISO"
 vfx.field.kelvin: "Colour temperature"
-vfx.field.kelvin.short: "Colour temp."
+vfx.field.kelvin.short: "Kelvin"
 vfx.field.fps: "FPS"
 vfx.field.shutter: "Shutter (angle or time)"
 vfx.field.shutter.short: "Shutter"
