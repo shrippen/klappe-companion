@@ -109,8 +109,6 @@ impl ServiceError {
             ServiceError::Remote(RemoteError::Status { .. } | RemoteError::Answer(_)) => {
                 "ui.error.server"
             }
-            ServiceError::NoAddress => "ui.error.account_empty",
-            ServiceError::NotBackup => "ui.error.backup",
             ServiceError::NoKlappe => "ui.error.klappe_missing",
             ServiceError::Klappe(klappe_store::StoreError::NewerFormat { .. }) => {
                 "ui.error.klappe_newer"
@@ -130,7 +128,19 @@ impl ServiceError {
             ServiceError::Photo(_) => Some("ui.error.photo"),
             ServiceError::NoPicture => Some("ui.error.no_picture"),
             ServiceError::NotExported => Some("ui.error.not_closed"),
-            _ => self.light_key().or_else(|| self.sucher_key()),
+            _ => self
+                .light_key()
+                .or_else(|| self.sucher_key())
+                .or_else(|| self.input_key()),
+        }
+    }
+
+    /// Keys of what the person gave: an address, a file.
+    fn input_key(&self) -> Option<&'static str> {
+        match self {
+            ServiceError::NoAddress => Some("ui.error.account_empty"),
+            ServiceError::NotBackup => Some("ui.error.backup"),
+            _ => None,
         }
     }
 
