@@ -125,7 +125,9 @@ Kennung LF-nn; „Muss“ für diese Fassung, „Soll“ danach.
   bleibt, wie sie ist; das Dezimalzeichen ist im gespeicherten Wert immer ein Punkt (`"172.8°"`), in
   der deutschen Anzeige ein Komma.
 - **LF-15 Muss** Ein Take passt ohne Scrollen auf einen Handybildschirm, solange die Vorlage nicht mehr
-  als die Standardfelder hat; Hauptaktionen unten.
+  als die Standardfelder hat; Hauptaktionen unten. Ausnahmen (Eigentümer, 20.12.2026): Mit Stativ
+  liegt die HDRI-Frage der Einstellung unter dem Rand, und jede Warnung nimmt eine Zeile; dann wird
+  etwas gescrollt.
 - **LF-17 Muss** Scan je Take: Der Take nennt den Splat, zu dem er gehört (`splat: "S3"`, Klecks baut
   daraus seine Szenen). Beim Anlegen ist der letzte Splat des Drehtags vor der Uhrzeit des Takes
   vorbelegt, sonst keiner; änderbar, auch auf „kein Scan“. Wird der Splat erst nach den Takes gedreht,
