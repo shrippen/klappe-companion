@@ -19,8 +19,8 @@ bool entry(const ACameraMetadata *facts, uint32_t tag, ACameraMetadata_const_ent
 // Whether `value` is one of those of a tag.
 bool has(const ACameraMetadata *facts, uint32_t tag, uint8_t value);
 
-// The 4:3 sizes in which the camera gives YUV pictures.
-std::vector<QSize> sizes(const ACameraMetadata *facts);
+// The 4:3 sizes in which the camera gives pictures of `format` (AIMAGE_FORMATS).
+std::vector<QSize> sizes(const ACameraMetadata *facts, int32_t format);
 
 // What the sensor can, for an exposure of ours; false for a camera that takes none.
 bool sensorLight(const ACameraMetadata *facts, SensorLight *sensor);

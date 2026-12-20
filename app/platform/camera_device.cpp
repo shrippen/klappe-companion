@@ -39,7 +39,7 @@ public:
         events.result = [exposure = std::move(exposure)](const ACameraMetadata *result) { onResult(result, exposure); };
         events.lost = std::move(lost);
 
-        return m_stream.open(id.constData(), m_size, std::move(events), setCurve) ? nullptr : KeyFailed;
+        return m_stream.open(id.constData(), {m_size}, std::move(events), setCurve) ? nullptr : KeyFailed;
     }
 
     bool automatic()
@@ -87,7 +87,7 @@ private:
         if (!fit) {
             return false;
         }
-        const QSize size = CameraPicture::sizeFor(AndroidCamera::sizes(facts), m_rows);
+        const QSize size = CameraPicture::sizeFor(AndroidCamera::sizes(facts, AIMAGE_FORMAT_YUV_420_888), m_rows);
         m_size = size.isValid() ? size : kFallbackSize;
         return true;
     }

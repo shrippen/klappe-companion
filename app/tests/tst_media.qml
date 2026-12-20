@@ -343,8 +343,21 @@ TestCase {
         settle(win)
     }
 
-    // QA Q4-02: Qt 6.11.3 keeps a pointer to a preview that is gone and uses it, as the page closes
-    // and at the next opening; now and then the app crashed. So the page, with its preview, stays.
+    // Back right after the shutter and "Foto" at another take: were the first photo lost on its way,
+    // the second would be taken for it and kept at the wrong take.
+    function test_the_shutter_waits_for_the_photo_before() {
+        const win = mainWindow()
+        Capture.photoWaiting = true
+        openCamera(win)
+        const shutter = one(win.pageLayer.page, "shutter")
+        compare(shutter.enabled, false)
+
+        Capture.photoWaiting = false
+        compare(shutter.enabled, true)
+        settle(win)
+    }
+
+    // The page, with its preview, is kept for the whole run (PageCache).
     function test_the_camera_page_and_its_preview_stay() {
         const win = mainWindow()
         settle(win)
@@ -401,8 +414,7 @@ TestCase {
         settle(win)
     }
 
-    // Review of #157: camera and microphone share one session in Qt. A note begun while the camera
-    // still ran ended with it, unnoticed.
+    // The page frees the camera only a moment after it is gone; a note does not wait for that.
     function test_a_note_right_after_the_photo_waits_for_no_camera() {
         const win = mainWindow()
         settle(win)
@@ -417,7 +429,7 @@ TestCase {
         settle(win)
     }
 
-    // Review of #157: a note waiting for the camera to close began after the next photo, long
+    // Review of #157: a note still waiting (for the permission) began after the next photo, long
     // after it was asked for.
     function test_the_next_photo_drops_a_waiting_note() {
         const win = mainWindow()

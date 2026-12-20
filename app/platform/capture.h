@@ -1,10 +1,10 @@
 #pragma once
 
-#include "camera_turn.h"
+#include "camera_hold.h"
+#include "photo_camera.h"
+#include "photo_turn.h"
 
 #include <QElapsedTimer>
-#include <QHash>
-#include <QJsonObject>
 #include <QObject>
 #include <QPointer>
 #include <QString>
@@ -13,8 +13,6 @@
 #include <QtQml/qqmlregistration.h>
 #include <memory>
 
-class QCamera;
-class QImageCapture;
 class QMediaCaptureSession;
 class QMediaRecorder;
 class QAudioInput;
@@ -27,7 +25,8 @@ class QAudioInput;
 //         openCamera() / takePhoto()                 voiceTaken(file)       ──► page
 //         startVoice() / stopVoice()                 failed(key)            ──► page
 //
-// Qt Multimedia's Android backend does the work (QT_MEDIA_BACKEND=android, main.cpp).
+// The photo's camera is `PhotoCamera` (camera2); the voice note is Qt Multimedia's Android backend
+// (QT_MEDIA_BACKEND=android, main.cpp).
 class Capture : public QObject
 {
     Q_OBJECT
@@ -40,6 +39,7 @@ class Capture : public QObject
     Q_PROPERTY(QString voiceOwner READ voiceOwner NOTIFY recordingChanged)
     Q_PROPERTY(int seconds READ seconds NOTIFY secondsChanged)
     Q_PROPERTY(bool cameraReady READ cameraReady NOTIFY cameraReadyChanged)
+    Q_PROPERTY(bool photoWaiting READ photoWaiting NOTIFY photoWaitingChanged)
     Q_PROPERTY(QVideoSink *videoSink READ videoSink WRITE setVideoSink)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
 
@@ -58,6 +58,8 @@ public:
     int seconds() const;
     // The preview shows frames; the shutter works.
     bool cameraReady() const;
+    // A photo is on its way; until it is here or lost there is no other.
+    bool photoWaiting() const;
 
     // The catalogue key of why the camera does not work, empty while it does. A page opened
     // after the failure still reads it.
@@ -95,21 +97,23 @@ Q_SIGNALS:
     void recordingChanged();
     void secondsChanged();
     void cameraReadyChanged();
+    void photoWaitingChanged();
     void errorChanged();
 
 private:
     void ensureSession();
     void cameraFailed(const char *key);
+    void hold();
     void startCamera();
-    void follow(CameraTurn::Act act);
-    void losePhoto(int request);
+    void stopCamera();
+    void restart();
+    void show(QVideoFrame frame);
+    void keepPhoto(const QByteArray &jpeg);
     void beginVoice();
     void endVoice();
     QString newFile(const char *stem, const char *ext);
 
     std::unique_ptr<QMediaCaptureSession> m_session;
-    std::unique_ptr<QCamera> m_camera;
-    std::unique_ptr<QImageCapture> m_image;
     std::unique_ptr<QMediaRecorder> m_recorder;
     std::unique_ptr<QAudioInput> m_audio;
     QPointer<QVideoSink> m_sink;
@@ -119,22 +123,27 @@ private:
     QString m_voiceFile;
     QString m_error;
     QString m_photoOwner;
-    // Whom each capture in flight is for: back and another "Foto" may come before it is saved.
-    QHash<int, QString> m_captureOwners;
     bool m_voiceWanted = false;
     // Permission requests started, so an older request's late answer is ignored.
     int m_voiceAsks = 0;
     int m_cameraAsks = 0;
     QString m_voiceOwner;
     QString m_voiceAsked;
-    bool m_wanted = false;
     bool m_whereAsked = false;
-    CameraTurn m_turn;
+    // The camera's permission.
+    bool m_granted = false;
+    PhotoTurn m_turn;
     // Runs out when a photo did not come.
     QTimer m_photoWait;
-    int m_photoRequest = -1;
-    QJsonObject m_meta;
+    int m_requests = 0;
+    // Counts the starts of the camera: what an earlier one still sends is dropped.
+    int m_run = 0;
+    // The degrees the open camera's sensor is turned in the phone.
+    int m_sensorTurn = 0;
+    CameraHold::Backlog m_backlog;
     int m_seconds = 0;
     int m_count = 0;
     bool m_ready = false;
+    // Last: it stops its threads first.
+    std::unique_ptr<PhotoCamera> m_camera;
 };

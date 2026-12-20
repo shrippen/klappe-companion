@@ -9,13 +9,8 @@ import "../shell"
 
 // The camera (LF-79): the back camera's picture over the whole page and the shutter below it.
 // The picture is kept as a photo of the take or splat `owner` and the page closes; the person
-// is back where they were, with the photo in the list. Qt Multimedia's Android backend shows
-// the picture (the platform's `Capture`); this page owns the VideoOutput, the platform the camera.
-//
-// Kept by PageCache for the whole run, never made twice: Qt 6.11.3 holds a bare pointer to a
-// preview that is gone and uses it as the page closes and at the next opening
-// (QAndroidTextureVideoOutput::m_sink, QAndroidCameraSession::m_videoOutput). The app crashed
-// now and then 1 to 2 s after a photo (QA Q4-02).
+// is back where they were, with the photo in the list. This page owns the VideoOutput, the
+// platform's `Capture` the camera. Kept by PageCache for the whole run.
 ShellPage {
     id: page
 
@@ -140,7 +135,7 @@ ShellPage {
             height: KanteStyle.unit(64)
             size: KanteButton.Size.Large
             emphasis: KanteButton.Emphasis.Primary
-            enabled: Capture.cameraReady && !page.busy
+            enabled: Capture.cameraReady && !Capture.photoWaiting && !page.busy
             text: Texts.t("ui.capture.shutter")
             onClicked: {
                 page.busy = true

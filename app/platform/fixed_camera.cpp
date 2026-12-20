@@ -5,12 +5,12 @@
 #include "camera_picture.h"
 #include "paths.h"
 #include "permission.h"
+#include "screen.h"
 #include "trace_provider.h"
 
 #include <QDateTime>
 #include <QDir>
 #include <QGuiApplication>
-#include <QScreen>
 #include <QVideoFrame>
 
 namespace {
@@ -41,15 +41,6 @@ constexpr int kScopeSize = 256;
 constexpr int kDoubleGain = 2;
 // Pixels across that the traces count: more only cost.
 constexpr int kTraceWidth = 320;
-
-// The pixels of the screen's short side: the height of a picture that fills it, turned either way.
-int screenRows()
-{
-    const QScreen *screen = QGuiApplication::primaryScreen();
-    const QSize size = screen->size();
-
-    return qRound(std::min(size.width(), size.height()) * screen->devicePixelRatio());
-}
 
 QColor colorOf(const QVariantMap &colors, const char *key, const QColor &fallback)
 {
@@ -185,7 +176,7 @@ void FixedCamera::start()
     m_seen = false;
     m_device = std::make_unique<CameraDevice>();
     const char *key = m_device->open(
-        screenRows(),
+        Screen::rows(),
         [this, post](qint64 time, CameraDevice::Picture picture) {
             post(&m_pictureBacklog, [this, time, picture = std::move(picture)]() mutable { onPicture(time, std::move(picture)); });
         },

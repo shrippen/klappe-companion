@@ -37,18 +37,25 @@ void CameraStream::look(const std::function<Search(const char *, const ACameraMe
     ACameraManager_deleteCameraIdList(ids);
 }
 
-bool CameraStream::open(const char *id, QSize size, Events events, const Prepare &prepare)
+bool CameraStream::open(const char *id, Sizes sizes, Events events, const Prepare &prepare)
 {
     close();
     m_events = std::move(events);
-    m_size = size;
+    m_sizes = sizes;
 
     m_deviceEvents = {this, [](void *self, ACameraDevice *) { static_cast<CameraStream *>(self)->m_events.lost(); },
                       [](void *self, ACameraDevice *, int) { static_cast<CameraStream *>(self)->m_events.lost(); }};
-    if (ACameraManager_openCamera(m_manager, id, &m_deviceEvents, &m_device) != ACAMERA_OK) {
+    if (ACameraManager_openCamera(m_manager, id, &m_deviceEvents, &m_device) != ACAMERA_OK
+        || ACaptureSessionOutputContainer_create(&m_outputs) != ACAMERA_OK) {
         return false;
     }
-    return connectReader() && connectSession(prepare) && repeat();
+    if (!connect(m_pictures, sizes.picture, AIMAGE_FORMAT_YUV_420_888)) {
+        return false;
+    }
+    if (sizes.photo.isValid() && !connect(m_photos, sizes.photo, AIMAGE_FORMAT_JPEG)) {
+        return false;
+    }
+    return connectSession(prepare) && repeat();
 }
 
 void CameraStream::close()
@@ -82,26 +89,39 @@ bool CameraStream::repeat()
     return ACameraCaptureSession_setRepeatingRequest(m_session, &events, 1, &m_request, nullptr) == ACAMERA_OK;
 }
 
-bool CameraStream::connectReader()
+bool CameraStream::shoot(int turn)
 {
-    if (AImageReader_new(m_size.width(), m_size.height(), AIMAGE_FORMAT_YUV_420_888, kReaderImages, &m_reader)
-        != AMEDIA_OK) {
+    ACaptureRequest *request = nullptr;
+    if (!m_session || !m_photos.target
+        || ACameraDevice_createCaptureRequest(m_device, TEMPLATE_STILL_CAPTURE, &request) != ACAMERA_OK) {
         return false;
     }
-    m_imageEvents = {this, [](void *self, AImageReader *reader) { static_cast<CameraStream *>(self)->onImage(reader); }};
-    return AImageReader_setImageListener(m_reader, &m_imageEvents) == AMEDIA_OK;
+    const int32_t degrees = turn;
+    const bool asked = ACaptureRequest_addTarget(request, m_photos.target) == ACAMERA_OK
+        && ACaptureRequest_setEntry_i32(request, ACAMERA_JPEG_ORIENTATION, 1, &degrees) == ACAMERA_OK
+        && ACameraCaptureSession_capture(m_session, nullptr, 1, &request, nullptr) == ACAMERA_OK;
+    ACaptureRequest_free(request);
+    return asked;
+}
+
+bool CameraStream::connect(Output &output, QSize size, int32_t format)
+{
+    if (AImageReader_new(size.width(), size.height(), format, kReaderImages, &output.reader) != AMEDIA_OK) {
+        return false;
+    }
+    output.events = {this, [](void *self, AImageReader *reader) { static_cast<CameraStream *>(self)->onImage(reader); }};
+    ANativeWindow *window = nullptr;
+    return AImageReader_setImageListener(output.reader, &output.events) == AMEDIA_OK
+        && AImageReader_getWindow(output.reader, &window) == AMEDIA_OK
+        && ACaptureSessionOutput_create(window, &output.output) == ACAMERA_OK
+        && ACaptureSessionOutputContainer_add(m_outputs, output.output) == ACAMERA_OK
+        && ACameraOutputTarget_create(window, &output.target) == ACAMERA_OK;
 }
 
 bool CameraStream::connectSession(const Prepare &prepare)
 {
-    ANativeWindow *window = nullptr;
-    const bool made = AImageReader_getWindow(m_reader, &window) == AMEDIA_OK
-        && ACaptureSessionOutputContainer_create(&m_outputs) == ACAMERA_OK
-        && ACaptureSessionOutput_create(window, &m_output) == ACAMERA_OK
-        && ACaptureSessionOutputContainer_add(m_outputs, m_output) == ACAMERA_OK
-        && ACameraOutputTarget_create(window, &m_target) == ACAMERA_OK
-        && ACameraDevice_createCaptureRequest(m_device, TEMPLATE_PREVIEW, &m_request) == ACAMERA_OK
-        && ACaptureRequest_addTarget(m_request, m_target) == ACAMERA_OK;
+    const bool made = ACameraDevice_createCaptureRequest(m_device, TEMPLATE_PREVIEW, &m_request) == ACAMERA_OK
+        && ACaptureRequest_addTarget(m_request, m_pictures.target) == ACAMERA_OK;
     if (!made) {
         return false;
     }
@@ -118,17 +138,52 @@ void CameraStream::onImage(AImageReader *reader)
     if (m_closing) {
         return;
     }
+    // Of the pictures only the latest; that would drop a photo.
+    const bool photo = reader == m_photos.reader;
+    const auto acquire = photo ? AImageReader_acquireNextImage : AImageReader_acquireLatestImage;
     AImage *image = nullptr;
-    if (AImageReader_acquireLatestImage(reader, &image) != AMEDIA_OK || !image) {
+    if (acquire(reader, &image) != AMEDIA_OK || !image) {
         return;
     }
+    if (photo) {
+        onPhoto(image);
+    } else {
+        onPicture(image);
+    }
+    AImage_delete(image);
+}
+
+void CameraStream::onPicture(AImage *image)
+{
     int64_t time = 0;
     const bool timed = AImage_getTimestamp(image, &time) == AMEDIA_OK;
-    QVideoFrame frame = AndroidCamera::frame(image, m_size);
-    AImage_delete(image);
+    QVideoFrame frame = AndroidCamera::frame(image, m_sizes.picture);
     if (timed && frame.isValid()) {
         m_events.picture(time, std::move(frame));
     }
+}
+
+void CameraStream::onPhoto(AImage *image)
+{
+    uint8_t *bytes = nullptr;
+    int count = 0;
+    if (AImage_getPlaneData(image, 0, &bytes, &count) == AMEDIA_OK) {
+        m_events.photo(QByteArray(reinterpret_cast<const char *>(bytes), count));
+    }
+}
+
+void CameraStream::free(Output &output)
+{
+    if (output.target) {
+        ACameraOutputTarget_free(output.target);
+    }
+    if (output.output) {
+        ACaptureSessionOutput_free(output.output);
+    }
+    if (output.reader) {
+        AImageReader_delete(output.reader);
+    }
+    output = {};
 }
 
 void CameraStream::free()
@@ -136,23 +191,13 @@ void CameraStream::free()
     if (m_request) {
         ACaptureRequest_free(m_request);
     }
-    if (m_target) {
-        ACameraOutputTarget_free(m_target);
-    }
     if (m_outputs) {
         ACaptureSessionOutputContainer_free(m_outputs);
     }
-    if (m_output) {
-        ACaptureSessionOutput_free(m_output);
-    }
-    if (m_reader) {
-        AImageReader_delete(m_reader);
-    }
+    free(m_pictures);
+    free(m_photos);
     m_session = nullptr;
     m_device = nullptr;
     m_request = nullptr;
-    m_target = nullptr;
     m_outputs = nullptr;
-    m_output = nullptr;
-    m_reader = nullptr;
 }

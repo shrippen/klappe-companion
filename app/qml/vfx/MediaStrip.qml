@@ -65,7 +65,7 @@ ColumnLayout {
             picker.open()
             return
         }
-        // A note still waiting (for the permission, or for the camera to close) is not wanted now.
+        // A note still waiting (for the permission) is not wanted now.
         strip.endNote()
         Capture.openCamera(strip.ownerKey)
         strip.Window.window.pages.open("vfx/CameraPage", { owner: strip.owner, ownerName: strip.ownerName })
@@ -75,8 +75,7 @@ ColumnLayout {
         strip.note = ""
         strip.voiceAsked = true
         strip.askedFor = strip.owner
-        // A camera page just left closes it a moment later (CameraPage); the note must not run
-        // in the same session then.
+        // A camera page just left closes it a moment later (CameraPage); no need to wait for that.
         Capture.closeCamera()
         Capture.startVoice(strip.ownerKey)
     }

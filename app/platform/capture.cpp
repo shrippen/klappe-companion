@@ -1,22 +1,22 @@
 #include "capture.h"
 
+#include "camera_device.h"
 #include "paths.h"
 #include "permission.h"
 #include "position.h"
+#include "screen.h"
 
 #include <QAudioInput>
-#include <QCamera>
-#include <QCoreApplication>
 #include <QGuiApplication>
 #include <memory>
 #include <QDateTime>
 #include <QDebug>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
-#include <QImageCapture>
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QMediaCaptureSession>
-#include <QMediaDevices>
 #include <QMediaFormat>
 #include <QMediaRecorder>
 #include <QSysInfo>
@@ -35,8 +35,7 @@ constexpr int kVoiceSampleRate = 22050;
 constexpr int kVoiceChannels = 1;
 constexpr int kSecond = 1000;
 constexpr int kNoRequest = -1;
-// A photo comes within a second; the app locked or left right after the shutter loses it, and Qt
-// tells neither a photo nor an error then.
+// A photo comes within a second; a camera that sends none by then is opened anew.
 constexpr int kPhotoWaitMs = 5000;
 constexpr qint64 kFixMaxAgeMs = 30 * 60 * 1000;     // an older last known position is none
 constexpr auto kPhotoStem = "photo";
@@ -67,17 +66,6 @@ QJsonObject deviceMeta()
     return meta;
 }
 
-QCameraDevice backCamera()
-{
-    const auto devices = QMediaDevices::videoInputs();
-    for (const QCameraDevice &device : devices) {
-        if (device.position() == QCameraDevice::BackFace) {
-            return device;
-        }
-    }
-    return QMediaDevices::defaultVideoInput();
-}
-
 } // namespace
 
 Capture::Capture(QObject *parent)
@@ -85,7 +73,9 @@ Capture::Capture(QObject *parent)
 {
     m_photoWait.setInterval(kPhotoWaitMs);
     m_photoWait.setSingleShot(true);
-    connect(&m_photoWait, &QTimer::timeout, this, [this] { losePhoto(m_photoRequest); });
+    connect(&m_photoWait, &QTimer::timeout, this, [this] { restart(); });
+    // The system takes the camera from an app out of sight (camera_hold.h).
+    connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this] { hold(); });
     m_clock.setInterval(kSecond);
     connect(&m_clock, &QTimer::timeout, this, [this] {
         ++m_seconds;
@@ -100,11 +90,7 @@ Capture::~Capture() = default;
 
 bool Capture::canCapture() const
 {
-#ifdef Q_OS_ANDROID
-    return true;
-#else
-    return false;
-#endif
+    return PhotoCamera::available();
 }
 
 bool Capture::recording() const
@@ -122,6 +108,11 @@ bool Capture::cameraReady() const
     return m_ready;
 }
 
+bool Capture::photoWaiting() const
+{
+    return m_turn.waiting();
+}
+
 QVideoSink *Capture::videoSink() const
 {
     return m_sink;
@@ -130,9 +121,6 @@ QVideoSink *Capture::videoSink() const
 void Capture::setVideoSink(QVideoSink *sink)
 {
     m_sink = sink;
-    if (m_session) {
-        m_session->setVideoSink(sink);
-    }
 }
 
 QString Capture::newFile(const char *stem, const char *ext)
@@ -152,7 +140,6 @@ void Capture::ensureSession()
         return;
     }
     m_session = std::make_unique<QMediaCaptureSession>();
-    m_session->setVideoSink(m_sink);
 }
 
 QString Capture::error() const
@@ -181,26 +168,26 @@ void Capture::openCamera(const QString &owner)
 {
     m_error.clear();
     m_photoOwner = owner;
-    m_wanted = true;
-    m_turn.wanted();
+    m_turn.open();
     Q_EMIT errorChanged();
 
     // Back and open again while asking: only the newest request's answer counts.
     const int asked = ++m_cameraAsks;
     ask(this, QCameraPermission{}, [this, asked](bool granted) {
         // Back before the answer came: no camera.
-        if (!m_wanted || asked != m_cameraAsks) {
+        if (!m_turn.wanted() || asked != m_cameraAsks) {
             return;
         }
+        m_granted = granted;
         if (!granted) {
             cameraFailed(kKeyCameraDenied);
             return;
         }
-        startCamera();
+        hold();
 
         // The position is for the EXIF only: its refusal is no failure. Asked after the camera,
         // one request at a time, and once a run: each request takes the app to the back for a
-        // moment, even one Android refuses by itself, and Qt restarts the camera then.
+        // moment, even one Android refuses by itself, and the camera starts again then.
         if (std::exchange(m_whereAsked, true)) {
             return;
         }
@@ -210,100 +197,156 @@ void Capture::openCamera(const QString &owner)
     });
 }
 
+void Capture::hold()
+{
+    const auto wish = m_turn.wanted() && m_granted ? CameraHold::Wish::Camera : CameraHold::Wish::None;
+    const auto device = m_camera ? CameraHold::Device::Open : CameraHold::Device::Closed;
+    switch (CameraHold::next(CameraHold::place(CameraDevice::importance()), wish, device)) {
+    case CameraHold::Act::Start:
+        startCamera();
+        return;
+    case CameraHold::Act::Stop:
+        stopCamera();
+        return;
+    case CameraHold::Act::None:
+        return;
+    }
+}
+
 void Capture::startCamera()
 {
-    ensureSession();
-    if (!m_camera) {
-        m_camera = std::make_unique<QCamera>(backCamera());
-        m_image = std::make_unique<QImageCapture>();
-        m_session->setCamera(m_camera.get());
-        m_session->setImageCapture(m_image.get());
-
-        connect(m_camera.get(), &QCamera::errorOccurred, this,
-                [this] { cameraFailed(kKeyCameraFailed); });
-        connect(m_camera.get(), &QCamera::activeChanged, this, [this] {
-            m_ready = m_camera->isActive();
-            Q_EMIT cameraReadyChanged();
-            // Closed while the app was away: Qt starts the camera again as it comes back.
-            if (m_ready && !m_wanted) {
-                QTimer::singleShot(0, this, [this] {
-                    if (!m_wanted) {
-                        m_camera->stop();
-                    }
-                });
+    // What an earlier camera still sends is dropped.
+    const int run = ++m_run;
+    const auto onQtThread = [this, run](auto act) {
+        QMetaObject::invokeMethod(this, [this, run, act = std::move(act)]() mutable {
+            if (run == m_run) {
+                act();
             }
-        });
-        connect(m_image.get(), &QImageCapture::errorOccurred, this, [this](int id) {
-            losePhoto(id);
-            m_captureOwners.remove(id);
-        });
-        connect(m_image.get(), &QImageCapture::imageSaved, this,
-                [this](int id, const QString &path) {
-                    QJsonObject meta = m_meta;
-                    // No permission or no position: a photo without GPS is fine.
-                    if (const auto fix = lastFix(kFixMaxAgeMs)) {
-                        meta.insert(QStringLiteral("lat"), fix->lat);
-                        meta.insert(QStringLiteral("lon"), fix->lon);
-                    }
-                    m_photoWait.stop();
-                    Q_EMIT photoTaken(QFileInfo(path).fileName(),
-                                      QString::fromUtf8(QJsonDocument(meta).toJson(QJsonDocument::Compact)),
-                                      m_captureOwners.take(id), id);
-                    follow(m_turn.photoDone());
-                });
-    }
-    m_meta = deviceMeta();
-    m_turn.started();
+        }, Qt::QueuedConnection);
+    };
+    PhotoCamera::Events events;
+    events.picture = [this, run](QVideoFrame frame) {
+        if (!m_backlog.enter()) {
+            return;
+        }
+        QMetaObject::invokeMethod(this, [this, run, frame = std::move(frame)] {
+            m_backlog.leave();
+            if (run == m_run) {
+                show(frame);
+            }
+        }, Qt::QueuedConnection);
+    };
+    events.photo = [this, onQtThread](QByteArray jpeg) {
+        onQtThread([this, jpeg = std::move(jpeg)] { keepPhoto(jpeg); });
+    };
+    events.lost = [this, onQtThread] { onQtThread([this] { restart(); }); };
 
     // How long the system holds the Qt thread to start the camera (NF-08, logcat).
     QElapsedTimer start;
     start.start();
-    m_camera->start();
+    m_camera = std::make_unique<PhotoCamera>();
+    if (!m_camera->open(Screen::rows(), std::move(events))) {
+        stopCamera();
+        cameraFailed(kKeyCameraFailed);
+        return;
+    }
     qInfo().noquote() << "timing camera:start" << start.elapsed();
+    if (!m_error.isEmpty()) {
+        m_error.clear();
+        Q_EMIT errorChanged();
+    }
+}
+
+// A photo it had not sent yet is lost with it.
+void Capture::stopCamera()
+{
+    ++m_run;
+    m_camera.reset();
+    m_photoWait.stop();
+    if (std::exchange(m_ready, false)) {
+        Q_EMIT cameraReadyChanged();
+    }
+    if (const auto photo = m_turn.lost()) {
+        Q_EMIT photoWaitingChanged();
+        Q_EMIT photoLost(photo->owner);
+    }
+}
+
+// Another app took the camera, or it sends no photo. One that never sent a picture would only fail
+// again.
+void Capture::restart()
+{
+    const bool ran = m_ready;
+    stopCamera();
+    if (!ran) {
+        cameraFailed(kKeyCameraFailed);
+        return;
+    }
+    hold();
+}
+
+void Capture::show(QVideoFrame frame)
+{
+    m_sensorTurn = int(frame.rotation());
+    frame.setRotation(QtVideo::Rotation(Screen::upright(m_sensorTurn)));
+    if (m_sink) {
+        m_sink->setVideoFrame(frame);
+    }
+    if (!std::exchange(m_ready, true)) {
+        Q_EMIT cameraReadyChanged();
+    }
 }
 
 // Back from the camera page: the camera stops, but not before a photo that was just taken is
-// written (back right after the shutter must not lose it).
+// there (back right after the shutter must not lose it).
 void Capture::closeCamera()
 {
-    m_wanted = false;
-    follow(m_turn.close());
-}
-
-void Capture::follow(CameraTurn::Act act)
-{
-    if (act.stopCamera) {
-        m_camera->stop();
+    if (m_turn.close() == PhotoTurn::Camera::Stop) {
+        stopCamera();
     }
-    if (act.beginNote) {
-        beginVoice();
-    }
-}
-
-// Its owner stays noted: a photo that comes after all is still kept for the right take. A camera
-// that is not ready refuses inside captureToFile(), before the request has its number.
-void Capture::losePhoto(int request)
-{
-    m_photoWait.stop();
-    Q_EMIT photoLost(m_captureOwners.value(request, m_photoOwner));
-    follow(m_turn.photoDone());
 }
 
 int Capture::takePhoto()
 {
-    if (!m_image || !m_ready) {
+    if (!m_camera || !m_ready || m_turn.waiting() || !m_camera->shoot(Screen::upright(m_sensorTurn))) {
+        Q_EMIT photoLost(m_photoOwner);
         return kNoRequest;
     }
-    const QString name = newFile(kPhotoStem, kPhotoExt);
-    m_turn.photoAsked();
+    const int request = ++m_requests;
+    m_turn.asked({request, m_photoOwner, newFile(kPhotoStem, kPhotoExt)});
+    Q_EMIT photoWaitingChanged();
     m_photoWait.start();
-    const int id = m_image->captureToFile(outboxFolder() + QLatin1Char('/') + name);
-    if (id == kNoRequest) {
-        return kNoRequest;
+    return request;
+}
+
+void Capture::keepPhoto(const QByteArray &jpeg)
+{
+    if (!m_turn.waiting()) {
+        return;
     }
-    m_captureOwners.insert(id, m_photoOwner);
-    m_photoRequest = id;
-    return id;
+    const auto [photo, camera] = m_turn.came();
+    Q_EMIT photoWaitingChanged();
+    m_photoWait.stop();
+
+    QFile file(outboxFolder() + QLatin1Char('/') + photo.file);
+    if (file.open(QIODevice::WriteOnly) && file.write(jpeg) == jpeg.size() && file.flush()) {
+        file.close();
+        QJsonObject meta = deviceMeta();
+        // No permission or no position: a photo without GPS is fine.
+        if (const auto fix = lastFix(kFixMaxAgeMs)) {
+            meta.insert(QStringLiteral("lat"), fix->lat);
+            meta.insert(QStringLiteral("lon"), fix->lon);
+        }
+        Q_EMIT photoTaken(photo.file, QString::fromUtf8(QJsonDocument(meta).toJson(QJsonDocument::Compact)),
+                          photo.owner, photo.request);
+    } else {
+        file.remove();
+        Q_EMIT photoLost(photo.owner);
+    }
+
+    if (camera == PhotoTurn::Camera::Stop) {
+        stopCamera();
+    }
 }
 
 void Capture::startVoice(const QString &owner)
@@ -333,10 +376,6 @@ void Capture::startVoice(const QString &owner)
 
 void Capture::beginVoice()
 {
-    if (!m_turn.noteAsked()) {
-        return;
-    }
-
     ensureSession();
     if (!m_recorder) {
         m_audio = std::make_unique<QAudioInput>();
@@ -387,7 +426,6 @@ void Capture::beginVoice()
 void Capture::stopVoice()
 {
     m_voiceWanted = false;
-    m_turn.noteDropped();
     if (!recording()) {
         return;
     }
