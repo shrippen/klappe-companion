@@ -32,7 +32,7 @@ public:
         return found;
     }
 
-    const char *open(const std::string &id, OnFrame frame, OnLost lost) override
+    bool open(const std::string &id, OnFrame frame, OnLost lost) override
     {
         close();
         const QByteArray wanted = QByteArray::fromStdString(id);
@@ -41,7 +41,7 @@ public:
                 return start(device, std::move(frame), std::move(lost));
             }
         }
-        return KeyFailed;
+        return false;
     }
 
     void zoom(double ratio) override
@@ -79,7 +79,7 @@ public:
     }
 
 private:
-    const char *start(const QCameraDevice &device, OnFrame frame, OnLost lost)
+    bool start(const QCameraDevice &device, OnFrame frame, OnLost lost)
     {
         m_camera = std::make_unique<QCamera>(device);
         m_sink = std::make_unique<QVideoSink>();
@@ -97,7 +97,7 @@ private:
                          });
         m_camera->start();
 
-        return m_camera->isAvailable() ? nullptr : KeyFailed;
+        return m_camera->isAvailable();
     }
 
     std::unique_ptr<QCamera> m_camera;

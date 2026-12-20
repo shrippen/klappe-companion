@@ -14,11 +14,11 @@ class MadeUp final : public FinderDevice
 {
 public:
     std::vector<LensChoice::Camera> cameras() override { return {{"0", 5.6, 4.4, 1, 8}}; }
-    const char *open(const std::string &, OnFrame, OnLost told) override
+    bool open(const std::string &, OnFrame, OnLost told) override
     {
         ++opened;
         lost = std::move(told);
-        return nullptr;
+        return true;
     }
     void zoom(double) override { }
     void expose(double, Meter) override { }

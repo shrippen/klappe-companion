@@ -1,6 +1,7 @@
 #include "finder_device.h"
 
 #include "android_camera.h"
+#include "automatic_light.h"
 #include "camera_stream.h"
 
 #include <QSize>
@@ -80,7 +81,7 @@ public:
         return many;
     }
 
-    const char *open(const std::string &id, OnFrame frame, OnLost lost) override
+    bool open(const std::string &id, OnFrame frame, OnLost lost) override
     {
         close();
 
@@ -94,7 +95,7 @@ public:
             return CameraStream::Search::Found;
         });
         if (!known) {
-            return KeyFailed;
+            return false;
         }
 
         CameraStream::Events events;
@@ -105,7 +106,7 @@ public:
         events.result = [this](const ACameraMetadata *result) { onResult(result); };
         events.lost = std::move(lost);
         m_stream.open(id.c_str(), {m_size}, std::move(events), zoomed());
-        return nullptr;
+        return true;
     }
 
     void zoom(double ratio) override

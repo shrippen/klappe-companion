@@ -1,9 +1,9 @@
 #pragma once
 
-#include "camera_hold.h"
+#include "automatic_light.h"
+#include "camera_flow.h"
 #include "finder_device.h"
 #include "lens_choice.h"
-#include "sensor_light.h"
 
 #include <QObject>
 #include <QPointer>
@@ -88,19 +88,17 @@ Q_SIGNALS:
     void errorChanged();
 
 private:
-    void hold();
-    void start();
-    void stop();
-    void fail(const char *key);
-    void lose();
+    bool openCamera();
+    void closeCamera();
+    void tell(PhoneCamera::CameraFlow::Fault fault);
     void aim();
+    bool point();
     void expose();
     void learn(const QVideoFrame &frame);
     LensChoice::Format filmed() const;
     void show(QVideoFrame frame);
     const LensChoice::Camera *camera(const std::string &id) const;
 
-    std::unique_ptr<FinderDevice> m_device;
     std::vector<LensChoice::Camera> m_cameras;
     LensChoice::Format m_format;
     std::string m_open;
@@ -117,15 +115,13 @@ private:
     bool m_chosen = false;
     double m_focal = 0;
     Reach m_reach = Within;
-    // Counts the starts: what an earlier camera still sends is dropped.
-    int m_run = 0;
-    bool m_wish = false;
-    bool m_granted = false;
-    bool m_running = false;
     bool m_ready = false;
     double m_stops = 0;
     Meter m_meter = Automatic;
     // Of the open camera.
-    PhoneCamera::Metering m_metering;
-    PhoneCamera::CameraHold::Backlog m_backlog;
+    Metering m_metering;
+    // When the camera runs.
+    PhoneCamera::CameraFlow m_flow;
+    // While it is open. Last: it stops its threads first.
+    std::unique_ptr<FinderDevice> m_device;
 };

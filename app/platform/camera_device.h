@@ -13,10 +13,6 @@
 class CameraDevice
 {
 public:
-    // The catalogue keys of why it does not run.
-    static constexpr auto KeyFailed = "ui.error.camera_failed";
-    static constexpr auto KeyFixed = "ui.error.camera_fixed";
-
     // The grid of a picture: so many cells in a row.
     static constexpr int Columns = 32;
 
@@ -37,9 +33,9 @@ public:
     // A camera this can hold: on a phone.
     static bool available();
 
-    // Pictures at least `rows` high, if the camera has them. The key when none can
-    // do it, else null; one that does not start is told as lost.
-    const char *open(int rows, OnPicture picture, OnExposure exposure, OnLost lost);
+    // Pictures at least `rows` high, if the camera has them. False when none can do it; one that does
+    // not start is told as lost.
+    bool open(int rows, OnPicture picture, OnExposure exposure, OnLost lost);
     // The automatic exposure and white balance, to start from.
     void automatic();
     // Whether pictures come with their grid, which costs a sixth of a core (Pixel 4).

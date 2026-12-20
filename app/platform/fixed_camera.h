@@ -1,7 +1,7 @@
 #pragma once
 
 #include "camera_device.h"
-#include "camera_hold.h"
+#include "camera_flow.h"
 #include "meter_flow.h"
 #include "trace_worker.h"
 #include "traces.h"
@@ -88,11 +88,10 @@ Q_SIGNALS:
     void tracesChanged();
 
 private:
-    void hold();
-    void start();
-    void stop();
-    void fail(const char *key);
-    void lose();
+    bool openCamera();
+    void closeCamera();
+    void tell(PhoneCamera::CameraFlow::Fault fault);
+    void lock();
     void setLocked(bool locked);
     void onPicture(qint64 time, CameraDevice::Picture picture);
     void onExposure(qint64 time, MeterFlow::Exposure exposure);
@@ -101,27 +100,22 @@ private:
     void tell(const MeterFlow::Act &act);
     void wantGrids();
 
-    std::unique_ptr<CameraDevice> m_device;
-    MeterFlow m_flow;
+    MeterFlow m_meter;
     QPointer<QVideoSink> m_sink;
     QVideoFrame m_last;
     QString m_error;
     QVariantMap m_traces;
     int m_traceNumber = 0;
 
-    // Counts the starts: what an earlier camera still sends is dropped.
-    int m_run = 0;
-    bool m_wanted = false;
     bool m_locked = false;
     bool m_measuring = true;
-    bool m_granted = false;
-    // A picture came since the start.
-    bool m_seen = false;
-    PhoneCamera::CameraHold::Backlog m_pictureBacklog;
-    PhoneCamera::CameraHold::Backlog m_exposureBacklog;
     // A picture and what the sensor did for it come apart, in either order, under one time.
     std::map<qint64, std::vector<double>> m_cells;
     std::map<qint64, MeterFlow::Exposure> m_exposures;
+    // When the camera runs.
+    PhoneCamera::CameraFlow m_flow;
+    // While it is open; goes before what it calls.
+    std::unique_ptr<CameraDevice> m_device;
     // Declared last: it goes first and waits for a drawing that still runs.
     TraceWorker m_traceWorker;
 };
