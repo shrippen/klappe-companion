@@ -50,7 +50,12 @@ Item {
             rejectText: Texts.t("ui.cancel")
             acceptEnabled: field.text.trim() !== ""
             onAccepted: root.chosen(field.text.trim())
-            onAboutToShow: field.forceActiveFocus()
+            // Focus once the dialog stands (before, another item takes it back) and mark the old
+            // name, so the first key replaces it.
+            onOpened: {
+                field.forceActiveFocus()
+                field.selectAll()
+            }
 
             ColumnLayout {
                 width: parent.width
@@ -69,6 +74,15 @@ Item {
                     }
                     Accessible.name: root.label
                     onAccepted: dialog.accept()
+                }
+                // Why OK is locked.
+                QQC2.Label {
+                    objectName: "nameReason"
+                    Layout.fillWidth: true
+                    visible: !dialog.acceptEnabled
+                    text: Texts.t("ui.field.empty")
+                    wrapMode: Text.Wrap
+                    color: KanteStyle.mutedTextColor
                 }
                 Loader {
                     Layout.fillWidth: true

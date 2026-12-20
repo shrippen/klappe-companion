@@ -124,6 +124,14 @@ QtObject {
     // What a backup holds and lacks, as the session words it.
     property var contents: ({ has: "1 Projekt, 1 Drehtag, 1 Take", without: ["Ohne die Dateien der Fotos, Sucherbilder und Sprachnotizen", "Ohne Lichtmessungen"] })
     function backupContents() { return JSON.stringify(shell.contents) }
+    // A picked file: whether it is a backup, and how often it was taken in.
+    property bool backupReadable: true
+    property int imported: 0
+    function checkBackup(file) { return shell.backupReadable }
+    function importFile(file, mode) {
+        shell.imported++
+        return JSON.stringify({ off: [], offers: [] })
+    }
 
     // The device language the shell handed over at the start.
     property string deviceLang: ""

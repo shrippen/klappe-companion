@@ -276,7 +276,7 @@ fn a_rename_changes_the_name_only() {
 }
 
 #[test]
-fn deleting_a_project_hides_it_keeps_its_file_and_moves_on() {
+fn deleting_a_project_hides_it_and_keeps_its_file() {
     let dir = TempDir::new().unwrap();
     let mut session = open_bare(dir.path(), NOW);
     let a = session.add_project("A").unwrap().id();
@@ -286,7 +286,7 @@ fn deleting_a_project_hides_it_keeps_its_file_and_moves_on() {
     session.remove_project(b).unwrap();
 
     assert_eq!(names(&session), ["A"]);
-    assert_eq!(session.sheet().id, a);
+    assert_eq!(session.home_view().open, None);
     assert_eq!(project_files(&dir).len(), 2);
     assert!(session.open_project(b).is_err());
     assert!(session.remove_project(b).is_err());
@@ -299,6 +299,26 @@ fn deleting_a_project_hides_it_keeps_its_file_and_moves_on() {
     drop(session);
     let again = open_bare(dir.path(), NOW);
     assert!(names(&again).is_empty());
+}
+
+#[test]
+fn deleting_the_open_project_leaves_none_open_and_undo_opens_it_again() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open_bare(dir.path(), NOW);
+    let a = session.add_project("A").unwrap().id();
+    let b = session.add_project("B").unwrap().id();
+
+    let gone = session.remove_project(b).unwrap();
+
+    assert_eq!(session.home_view().open, None);
+    drop(session);
+    let mut again = open_bare(dir.path(), NOW);
+    assert_eq!(again.home_view().open, None, "also after a restart");
+    assert_eq!(names(&again), ["A"]);
+
+    again.restore(gone.project, gone.kind, &gone.key).unwrap();
+    assert_eq!(again.home_view().open, Some(b));
+    assert_ne!(a, b);
 }
 
 #[test]
@@ -589,16 +609,16 @@ fn a_failing_prefs_write_does_not_fail_what_was_saved() {
 }
 
 #[test]
-fn deleting_a_project_with_a_failing_prefs_write_still_moves_on() {
+fn deleting_a_project_with_a_failing_prefs_write_still_closes_it() {
     let dir = TempDir::new().unwrap();
     let mut session = open_bare(dir.path(), NOW);
-    let a = session.add_project("A").unwrap().id();
+    session.add_project("A").unwrap().id();
     let b = session.add_project("B").unwrap().id();
     break_prefs(&dir);
 
     session.remove_project(b).unwrap();
 
-    assert_eq!(session.sheet().id, a);
+    assert_eq!(session.home_view().open, None);
     assert_eq!(names(&session), ["A"]);
 }
 

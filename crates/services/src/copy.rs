@@ -119,14 +119,27 @@ impl Session {
     /// Reads a backup the platform copied into the outbox: it replaces all projects, or is
     /// merged into them (LF-61).
     pub fn import(&mut self, file: &str, mode: &str) -> Result<Imported, ServiceError> {
-        let bytes = self.store().read_outbox(file)?;
-        let text = String::from_utf8(bytes).map_err(|_| ServiceError::NotText)?;
+        let text = self.outbox_text(file)?;
         let off = self.join_backup(&text, import_mode(mode)?)?;
 
         Ok(Imported {
             off,
             offers: self.join_offers(),
         })
+    }
+
+    /// Fails as `import` does when the file is no backup this app reads; changes nothing. The page
+    /// asks before it steps back to the start page.
+    pub fn check_backup(&self, file: &str) -> Result<(), ServiceError> {
+        Backup::read(&self.outbox_text(file)?)?;
+
+        Ok(())
+    }
+
+    fn outbox_text(&self, file: &str) -> Result<String, ServiceError> {
+        let bytes = self.store().read_outbox(file)?;
+
+        String::from_utf8(bytes).map_err(|_| ServiceError::NotBackup)
     }
 
     /// Joins a safety copy of the `auto/` folder into the data, as an import in merge mode

@@ -110,6 +110,36 @@ fn an_import_of_garbage_or_a_missing_file_is_an_error() {
     assert!(session.import("../x", "replace").is_err());
 }
 
+#[test]
+fn a_file_that_is_no_backup_is_named_so_and_nothing_changes() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, _, _) = with_take(&dir);
+    let before = session.sheet().clone();
+
+    for (file, bytes) in [
+        ("bin.json", b"\xff\xfe".to_vec()),
+        ("text.json", b"no json".to_vec()),
+        ("other.json", b"{}".to_vec()),
+        ("head.json", br#"{"backup":1,"projects":[{}]}"#.to_vec()),
+        ("sheet.json", br#"{"schema":8,"projects":[{}]}"#.to_vec()),
+        (
+            "part.json",
+            br#"{"backup":1,"projects":[],"vfx":{"a7c1f0de-0000-4000-8000-000000000001":{}}}"#
+                .to_vec(),
+        ),
+    ] {
+        std::fs::write(dir.path().join("out").join(file), bytes).unwrap();
+
+        let import = session.import(file, "replace").unwrap_err();
+        let check = session.check_backup(file).unwrap_err();
+
+        assert_eq!(import.key(), "ui.error.backup", "{file}");
+        assert_eq!(check.key(), "ui.error.backup", "{file}");
+    }
+
+    assert_eq!(session.sheet(), &before);
+}
+
 /// The device id stored beside the sheet.
 fn device_of(dir: &TempDir) -> String {
     let text = std::fs::read_to_string(dir.path().join("data/geraet-id.yaml")).unwrap();
