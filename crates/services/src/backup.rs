@@ -13,9 +13,9 @@
 
 use std::collections::BTreeMap;
 
-use companion_licht::Material;
+use companion_licht::{Material, MaterialError};
 use klappe_datenblatt::VfxError;
-use klappe_sucher::Sheet as Stills;
+use klappe_sucher::{Sheet as Stills, SucherError};
 use klappe_unterwegs::Entity;
 use serde::{Deserialize, Serialize};
 use serde_norway::Value;
@@ -73,12 +73,15 @@ pub(crate) struct Backup {
 impl Backup {
     /// Reads all of it or refuses it: half a backup never becomes the data.
     pub(crate) fn read(text: &str) -> Result<Self, ServiceError> {
-        let raw: Raw = serde_json::from_str(text).map_err(|_| ServiceError::NotBackup)?;
-        let form = form(raw.backup, raw.schema).map_err(|e| match e {
-            ServiceError::Vfx(VfxError::NoSchema) => ServiceError::NotBackup,
-            other => other,
-        })?;
-        if form == Form::Sheets {
+        Self::parts(text).map_err(|e| match e {
+            e if of_another_app_version(&e) => e,
+            _ => ServiceError::NotBackup,
+        })
+    }
+
+    fn parts(text: &str) -> Result<Self, ServiceError> {
+        let raw: Raw = serde_json::from_str(text)?;
+        if form(raw.backup, raw.schema)? == Form::Sheets {
             return old_backup(raw.projects);
         }
 
@@ -99,6 +102,17 @@ impl Backup {
             material: raw.material.map(files).transpose()?,
         })
     }
+}
+
+/// The file is whole, but not of an app version this one reads.
+fn of_another_app_version(error: &ServiceError) -> bool {
+    matches!(
+        error,
+        ServiceError::NewerFile { .. }
+            | ServiceError::Vfx(VfxError::SchemaTooNew { .. } | VfxError::SchemaTooOld { .. })
+            | ServiceError::Sucher(SucherError::SchemaTooNew { .. })
+            | ServiceError::Material(MaterialError::SchemaTooNew { .. })
+    )
 }
 
 /// How a backup is built.

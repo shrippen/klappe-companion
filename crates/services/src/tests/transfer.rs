@@ -120,6 +120,13 @@ fn a_file_that_is_no_backup_is_named_so_and_nothing_changes() {
         ("bin.json", b"\xff\xfe".to_vec()),
         ("text.json", b"no json".to_vec()),
         ("other.json", b"{}".to_vec()),
+        ("head.json", br#"{"backup":1,"projects":[{}]}"#.to_vec()),
+        ("sheet.json", br#"{"schema":8,"projects":[{}]}"#.to_vec()),
+        (
+            "part.json",
+            br#"{"backup":1,"projects":[],"vfx":{"a7c1f0de-0000-4000-8000-000000000001":{}}}"#
+                .to_vec(),
+        ),
     ] {
         std::fs::write(dir.path().join("out").join(file), bytes).unwrap();
 

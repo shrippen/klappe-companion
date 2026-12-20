@@ -99,8 +99,9 @@ Item {
                 squeezeField.text = ""
                 dialog.focalTyped = false
                 dialog.optics = null
-                nameField.forceActiveFocus()
             }
+            // Focus once the dialog stands (before, another item takes it back).
+            onOpened: nameField.forceActiveFocus()
             // Name and details in one call: the session saves them in one step.
             onAccepted: {
                 const id = Vfx.addLens(nameField.text.trim(), JSON.stringify(dialog.details()))

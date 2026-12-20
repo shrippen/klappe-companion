@@ -13,11 +13,6 @@ import "../shell"
 Kirigami.Page {
     id: start
 
-    // A screen reader reads it only while it is in sight, not kept in the pool or with a page above.
-    readonly property bool readOut: start.opened && Kirigami.ColumnView.inViewport
-        && !start.Window.window?.pageLayer?.page
-    Accessible.ignored: !start.readOut
-
     // The project the day belongs to (the current one); set by the page that opens the day.
     property string projectId: ""
     // What the person chose; an id that is no longer there falls back to the newest.
