@@ -272,10 +272,16 @@ void Capture::stopCamera()
     }
 }
 
-// Another app took the camera, or it sends no photo.
+// Another app took the camera, or it sends no photo. One that never sent a picture would only fail
+// again.
 void Capture::restart()
 {
+    const bool ran = m_ready;
     stopCamera();
+    if (!ran) {
+        cameraFailed(kKeyCameraFailed);
+        return;
+    }
     hold();
 }
 

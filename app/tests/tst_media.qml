@@ -414,8 +414,7 @@ TestCase {
         settle(win)
     }
 
-    // Review of #157: camera and microphone share one session in Qt. A note begun while the camera
-    // still ran ended with it, unnoticed.
+    // The page frees the camera only a moment after it is gone; a note does not wait for that.
     function test_a_note_right_after_the_photo_waits_for_no_camera() {
         const win = mainWindow()
         settle(win)
@@ -430,7 +429,7 @@ TestCase {
         settle(win)
     }
 
-    // Review of #157: a note waiting for the camera to close began after the next photo, long
+    // Review of #157: a note still waiting (for the permission) began after the next photo, long
     // after it was asked for.
     function test_the_next_photo_drops_a_waiting_note() {
         const win = mainWindow()
