@@ -64,7 +64,7 @@ bool sensorLight(const ACameraMetadata *facts, SensorLight *sensor)
     return true;
 }
 
-std::vector<QSize> sizes(const ACameraMetadata *facts)
+std::vector<QSize> sizes(const ACameraMetadata *facts, int32_t format)
 {
     std::vector<QSize> found;
     ACameraMetadata_const_entry e{};
@@ -74,7 +74,7 @@ std::vector<QSize> sizes(const ACameraMetadata *facts)
     for (uint32_t i = 0; i + kConfigParts <= e.count; i += kConfigParts) {
         const int32_t *c = e.data.i32 + i;
         const bool output = c[3] == ACAMERA_SCALER_AVAILABLE_STREAM_CONFIGURATIONS_OUTPUT;
-        if (c[0] == AIMAGE_FORMAT_YUV_420_888 && output && c[1] * 3 == c[2] * 4) {
+        if (c[0] == format && output && c[1] * 3 == c[2] * 4) {
             found.emplace_back(c[1], c[2]);
         }
     }

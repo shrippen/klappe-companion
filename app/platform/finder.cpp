@@ -3,10 +3,9 @@
 #include "camera_device.h"
 #include "paths.h"
 #include "permission.h"
-#include "picture_turn.h"
+#include "screen.h"
 
 #include <QGuiApplication>
-#include <QScreen>
 #include <algorithm>
 
 namespace {
@@ -15,16 +14,6 @@ constexpr auto kKeyDenied = "ui.error.camera_denied";
 constexpr auto kKeyNone = "ui.error.camera_failed";
 // Super 35 until the page sets the project's format (FORMAT.md, `unterwegs/sucher/`).
 constexpr LensChoice::Format kSuper35{24.89, 18.66};
-
-// The degrees the sensor's picture is turned for the person, as the screen stands now.
-int uprightTurn(int sensor)
-{
-    const QScreen *screen = QGuiApplication::primaryScreen();
-    if (!screen) {
-        return sensor;
-    }
-    return PictureTurn::upright(sensor, screen->nativeOrientation(), screen->orientation());
-}
 
 } // namespace
 
@@ -291,7 +280,7 @@ void Finder::aim()
 // The picture turned as the screen stands, so it is upright however the phone is held.
 void Finder::show(QVideoFrame frame)
 {
-    frame.setRotation(QtVideo::Rotation(uprightTurn(int(frame.rotation()))));
+    frame.setRotation(QtVideo::Rotation(Screen::upright(int(frame.rotation()))));
     const int run = m_run;
     learn(frame);
     if (run != m_run) {

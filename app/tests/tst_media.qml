@@ -343,8 +343,7 @@ TestCase {
         settle(win)
     }
 
-    // QA Q4-02: Qt 6.11.3 keeps a pointer to a preview that is gone and uses it, as the page closes
-    // and at the next opening; now and then the app crashed. So the page, with its preview, stays.
+    // The page, with its preview, is kept for the whole run (PageCache).
     function test_the_camera_page_and_its_preview_stay() {
         const win = mainWindow()
         settle(win)

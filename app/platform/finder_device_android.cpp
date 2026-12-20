@@ -48,7 +48,7 @@ double focalOf(const ACameraMetadata *facts, double nominalMm, double widthMm)
 QSize readerSize(const ACameraMetadata *facts)
 {
     QSize best;
-    for (const QSize &size : AndroidCamera::sizes(facts)) {
+    for (const QSize &size : AndroidCamera::sizes(facts, AIMAGE_FORMAT_YUV_420_888)) {
         if (size.width() <= kWidestWanted && size.width() > best.width()) {
             best = size;
         }
@@ -103,7 +103,7 @@ public:
         events.lost = std::move(lost);
         const auto prepare = [this](ACaptureRequest *request) { setZoom(request); };
 
-        return m_stream.open(id.c_str(), m_size, std::move(events), prepare) ? nullptr : KeyFailed;
+        return m_stream.open(id.c_str(), {m_size}, std::move(events), prepare) ? nullptr : KeyFailed;
     }
 
     void zoom(double ratio) override

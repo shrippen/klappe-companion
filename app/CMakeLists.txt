@@ -12,8 +12,8 @@ find_package(Qt6Keychain REQUIRED)
 # Qt Network: whether the device is online (QNetworkInformation) and, on the desktop, the
 # system's certificates; Android asks AndroidCAStore for those.
 find_package(Qt6 6.10 REQUIRED COMPONENTS Network)
-# Camera and microphone for photos and voice notes (app/platform/capture.cpp); the preview is a
-# QML VideoOutput. On Android its Android backend, without FFmpeg (android/build.gradle).
+# The microphone for voice notes (app/platform/capture.cpp) and the previews, each a QML
+# VideoOutput. On Android its Android backend, without FFmpeg (android/build.gradle).
 find_package(Qt6 6.10 REQUIRED COMPONENTS Multimedia)
 qt_standard_project_setup(REQUIRES 6.10)
 
@@ -44,7 +44,8 @@ qt_add_qml_module(companion_platform
     URI Companion.Platform
     VERSION 1.0
     STATIC
-    SOURCES platform/platform.h platform/platform.cpp platform/capture.h platform/capture.cpp platform/camera_turn.h
+    SOURCES platform/platform.h platform/platform.cpp platform/capture.h platform/capture.cpp platform/photo_turn.h
+        platform/photo_camera.h platform/photo_camera.cpp platform/screen.h
         platform/camera_hold.h platform/camera_picture.h platform/camera_picture.cpp
         platform/fixed_camera.h platform/fixed_camera.cpp platform/camera_device.h platform/camera_device.cpp
         platform/meter_flow.h platform/meter_flow.cpp platform/sensor_light.h platform/traces.h platform/traces.cpp
@@ -64,10 +65,11 @@ if(ANDROID)
 else()
     # The Sucher's cameras elsewhere: Qt Multimedia (finder_device.h).
     target_sources(companion_platform PRIVATE platform/finder_device_qt.cpp)
-    # Runs with every build: the order of camera and voice note.
-    add_executable(camera_turn_test tests/camera_turn_test.cpp)
-    target_include_directories(camera_turn_test PRIVATE platform)
-    add_custom_command(TARGET camera_turn_test POST_BUILD COMMAND camera_turn_test)
+    # Runs with every build: whose photo comes and when its camera stops.
+    add_executable(photo_turn_test tests/photo_turn_test.cpp)
+    target_include_directories(photo_turn_test PRIVATE platform)
+    target_link_libraries(photo_turn_test PRIVATE Qt6::Core)
+    add_custom_command(TARGET photo_turn_test POST_BUILD COMMAND photo_turn_test)
     # And how the light meter finds its exposure.
     add_executable(meter_flow_test tests/meter_flow_test.cpp platform/meter_flow.cpp)
     target_include_directories(meter_flow_test PRIVATE platform)
