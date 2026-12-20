@@ -75,11 +75,16 @@ else()
     add_executable(lens_choice_test tests/lens_choice_test.cpp platform/lens_choice.cpp)
     target_include_directories(lens_choice_test PRIVATE platform)
     add_custom_command(TARGET lens_choice_test POST_BUILD COMMAND lens_choice_test)
-    # And the light meter's picture: its curve, grid and size.
+    # And the light meter's picture: its curve and grid.
     add_executable(camera_picture_test tests/camera_picture_test.cpp platform/camera_picture.cpp)
     target_include_directories(camera_picture_test PRIVATE platform)
     target_link_libraries(camera_picture_test PRIVATE Qt6::Multimedia)
     add_custom_command(TARGET camera_picture_test POST_BUILD COMMAND camera_picture_test)
+    # And the viewfinder's camera after a start that failed, with one made up.
+    add_executable(finder_test tests/finder_test.cpp platform/finder.h platform/finder.cpp platform/lens_choice.cpp)
+    target_include_directories(finder_test PRIVATE platform)
+    target_link_libraries(finder_test PRIVATE Qt6::Qml Qt6::Multimedia phone_camera)
+    add_custom_command(TARGET finder_test POST_BUILD COMMAND finder_test)
     # And the waveform and vectorscope of a picture.
     add_executable(traces_test tests/traces_test.cpp platform/traces.cpp)
     target_include_directories(traces_test PRIVATE platform)
