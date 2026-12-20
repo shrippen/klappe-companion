@@ -156,6 +156,12 @@ Kirigami.ApplicationWindow {
         undoToast.tell()
     }
 
+    // A short message of what happened, over every page.
+    function tell(text) {
+        doneToast.text = text
+        doneToast.tell()
+    }
+
     // On top of the current page, so back returns to where the person came from.
     function showPage(name, props) {
         drawer.close()
@@ -620,11 +626,21 @@ Kirigami.ApplicationWindow {
         actionText: Texts.t("ui.trash.undo")
         onActionTriggered: Shell.restore(root.undo.project, root.undo.kind, root.undo.key)
     }
+    PageToast {
+        id: doneToast
+        objectName: "doneToast"
+
+        parent: root.overlay
+        above: root.pageStack.currentItem?.lowButtons ?? root.pageStack.currentItem?.footer ?? null
+    }
     // Whoever opens the next page has gone on, and a camera has its buttons where the message is;
     // the entry is still in the trash.
     Connections {
         target: root.pageStack
-        function onPagePushed() { undoToast.hide() }
+        function onPagePushed() {
+            undoToast.hide()
+            doneToast.hide()
+        }
     }
 
     // Android's Back closes the window when nothing took the key; with the drawer open it only
