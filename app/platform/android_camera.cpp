@@ -82,18 +82,20 @@ std::vector<QSize> sizes(const ACameraMetadata *facts, int32_t format)
     return found;
 }
 
-QVideoFrame frame(AImage *image, QSize size)
+Planes planes(AImage *image, QSize size)
 {
     uint8_t *y = nullptr;
     uint8_t *u = nullptr;
     uint8_t *v = nullptr;
-    int bytes = 0;
+    int yBytes = 0;
+    int uBytes = 0;
+    int vBytes = 0;
     int32_t yRow = 0;
     int32_t uvRow = 0;
     int32_t uvStep = 0;
-    const bool whole = AImage_getPlaneData(image, 0, &y, &bytes) == AMEDIA_OK
-        && AImage_getPlaneData(image, 1, &u, &bytes) == AMEDIA_OK
-        && AImage_getPlaneData(image, 2, &v, &bytes) == AMEDIA_OK
+    const bool whole = AImage_getPlaneData(image, 0, &y, &yBytes) == AMEDIA_OK
+        && AImage_getPlaneData(image, 1, &u, &uBytes) == AMEDIA_OK
+        && AImage_getPlaneData(image, 2, &v, &vBytes) == AMEDIA_OK
         && AImage_getPlaneRowStride(image, 0, &yRow) == AMEDIA_OK
         && AImage_getPlaneRowStride(image, 1, &uvRow) == AMEDIA_OK
         && AImage_getPlanePixelStride(image, 1, &uvStep) == AMEDIA_OK;
@@ -106,22 +108,47 @@ QVideoFrame frame(AImage *image, QSize size)
     const auto kind = nv21 ? QVideoFrameFormat::Format_NV21
         : nv12             ? QVideoFrameFormat::Format_NV12
                            : QVideoFrameFormat::Format_YUV420P;
-    QVideoFrameFormat format(size, kind);
-    format.setColorSpace(QVideoFrameFormat::ColorSpace_BT601);
-    format.setColorRange(QVideoFrameFormat::ColorRange_Full);
-    QVideoFrame made(format);
-    if (!made.map(QVideoFrame::WriteOnly)) {
+    Planes found{QVideoFrameFormat(size, kind), {}, uvStep};
+    found.format.setColorSpace(QVideoFrameFormat::ColorSpace_BT601);
+    found.format.setColorRange(QVideoFrameFormat::ColorRange_Full);
+
+    QAbstractVideoBuffer::MapData &data = found.data;
+    data.data[0] = y;
+    data.dataSize[0] = yBytes;
+    data.bytesPerLine[0] = yRow;
+    data.bytesPerLine[1] = uvRow;
+    if (nv21 || nv12) {
+        data.planeCount = 2;
+        data.data[1] = nv21 ? v : u;
+        // Counted from the first of a pair, so the last one's partner is left out.
+        data.dataSize[1] = (nv21 ? vBytes : uBytes) + 1;
+        return found;
+    }
+    data.planeCount = 3;
+    data.data[1] = u;
+    data.data[2] = v;
+    data.dataSize[1] = uBytes;
+    data.dataSize[2] = vBytes;
+    data.bytesPerLine[2] = uvRow;
+    return found;
+}
+
+QVideoFrame copy(const Planes &planes)
+{
+    QVideoFrame made(planes.format);
+    if (planes.data.planeCount == 0 || !made.map(QVideoFrame::WriteOnly)) {
         return {};
     }
 
-    const int w = size.width();
-    const int h = size.height();
-    rows(y, yRow, made.bits(0), made.bytesPerLine(0), w, h);
-    if (nv21 || nv12) {
-        rows(nv21 ? v : u, uvRow, made.bits(1), made.bytesPerLine(1), w, h / 2);
+    const auto &[count, row, data, size] = planes.data;
+    const int w = made.width();
+    const int h = made.height();
+    rows(data[0], row[0], made.bits(0), made.bytesPerLine(0), w, h);
+    if (count == 2) {
+        rows(data[1], row[1], made.bits(1), made.bytesPerLine(1), w, h / 2);
     } else {
-        gather(u, uvRow, uvStep, made.bits(1), made.bytesPerLine(1), w / 2, h / 2);
-        gather(v, uvRow, uvStep, made.bits(2), made.bytesPerLine(2), w / 2, h / 2);
+        gather(data[1], row[1], planes.chromaStep, made.bits(1), made.bytesPerLine(1), w / 2, h / 2);
+        gather(data[2], row[2], planes.chromaStep, made.bits(2), made.bytesPerLine(2), w / 2, h / 2);
     }
     made.unmap();
 

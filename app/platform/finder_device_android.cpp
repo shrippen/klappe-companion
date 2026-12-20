@@ -5,6 +5,7 @@
 
 #include <QSize>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <mutex>
 #include <optional>
@@ -101,24 +102,19 @@ public:
         };
         events.result = [this](const ACameraMetadata *result) { onResult(result); };
         events.lost = std::move(lost);
-        const auto prepare = [this](ACaptureRequest *request) { setZoom(request); };
-
-        return m_stream.open(id.c_str(), {m_size}, std::move(events), prepare) ? nullptr : KeyFailed;
+        m_stream.open(id.c_str(), {m_size}, std::move(events), zoomed());
+        return nullptr;
     }
 
     void zoom(double ratio) override
     {
-        if (!m_stream.request()) {
-            return;
-        }
         m_ratio = std::clamp(ratio, m_zoomMin, m_zoomMax);
-        setZoom(m_stream.request());
-        m_stream.repeat();
+        m_stream.change(zoomed());
     }
 
     void expose(double stops, Meter meter) override
     {
-        if (!m_stream.request() || m_exposureStep <= 0) {
+        if (!m_stream.isOpen() || m_exposureStep <= 0) {
             return;
         }
         if (meter == Meter::Held && m_byHand && (m_held.light || hold())) {
@@ -126,7 +122,6 @@ public:
         } else {
             moveAutomatic(stops, meter);
         }
-        m_stream.repeat();
     }
 
     bool settled() const override
@@ -151,9 +146,11 @@ private:
         const int32_t steps = std::clamp(int32_t(std::lround(stops / m_exposureStep)), -m_exposureSteps, m_exposureSteps);
         const uint8_t on = ACAMERA_CONTROL_AE_MODE_ON;
         const uint8_t lock = meter == Meter::Held ? ACAMERA_CONTROL_AE_LOCK_ON : ACAMERA_CONTROL_AE_LOCK_OFF;
-        ACaptureRequest_setEntry_u8(m_stream.request(), ACAMERA_CONTROL_AE_MODE, 1, &on);
-        ACaptureRequest_setEntry_i32(m_stream.request(), ACAMERA_CONTROL_AE_EXPOSURE_COMPENSATION, 1, &steps);
-        ACaptureRequest_setEntry_u8(m_stream.request(), ACAMERA_CONTROL_AE_LOCK, 1, &lock);
+        m_stream.change([steps, on, lock](ACaptureRequest *request) {
+            ACaptureRequest_setEntry_u8(request, ACAMERA_CONTROL_AE_MODE, 1, &on);
+            ACaptureRequest_setEntry_i32(request, ACAMERA_CONTROL_AE_EXPOSURE_COMPENSATION, 1, &steps);
+            ACaptureRequest_setEntry_u8(request, ACAMERA_CONTROL_AE_LOCK, 1, &lock);
+        });
     }
 
     // Takes over what the camera chose last, without the stops it was moved; false before a picture.
@@ -167,12 +164,13 @@ private:
     void fix(double light)
     {
         const SensorLight::Split split = m_sensor.split(light);
-        const int32_t boost = m_held.boost;
-        AndroidCamera::setLight(m_stream.request(), split);
-        // The camera brightens the picture after the sensor too, which time and gain do not tell.
-        if (boost > 0) {
-            ACaptureRequest_setEntry_i32(m_stream.request(), ACAMERA_CONTROL_POST_RAW_SENSITIVITY_BOOST, 1, &boost);
-        }
+        m_stream.change([split, boost = m_held.boost](ACaptureRequest *request) {
+            AndroidCamera::setLight(request, split);
+            // The camera brightens the picture after the sensor too, which time and gain do not tell.
+            if (boost > 0) {
+                ACaptureRequest_setEntry_i32(request, ACAMERA_CONTROL_POST_RAW_SENSITIVITY_BOOST, 1, &boost);
+            }
+        });
     }
 
     // What the automatic exposure did for a picture, for hold().
@@ -244,20 +242,22 @@ private:
     }
 
     // The ratio switches the lenses of a camera that has several; an older one crops the sensor.
-    void setZoom(ACaptureRequest *request) const
+    CameraStream::Prepare zoomed() const
     {
         if (m_byRatio) {
-            const float ratio = float(m_ratio);
-            ACaptureRequest_setEntry_float(request, ACAMERA_CONTROL_ZOOM_RATIO, 1, &ratio);
-            return;
+            return [ratio = float(m_ratio)](ACaptureRequest *request) {
+                ACaptureRequest_setEntry_float(request, ACAMERA_CONTROL_ZOOM_RATIO, 1, &ratio);
+            };
         }
         if (!m_active.isValid()) {
-            return;
+            return [](ACaptureRequest *) {};
         }
         const int width = int(m_active.width() / m_ratio);
         const int height = int(m_active.height() / m_ratio);
-        const int32_t crop[4] = {(m_active.width() - width) / 2, (m_active.height() - height) / 2, width, height};
-        ACaptureRequest_setEntry_i32(request, ACAMERA_SCALER_CROP_REGION, 4, crop);
+        const std::array<int32_t, 4> crop{(m_active.width() - width) / 2, (m_active.height() - height) / 2, width, height};
+        return [crop](ACaptureRequest *request) {
+            ACaptureRequest_setEntry_i32(request, ACAMERA_SCALER_CROP_REGION, crop.size(), crop.data());
+        };
     }
 
     QSize m_size;
@@ -282,7 +282,7 @@ private:
     AutomaticLight m_automatic;
     int32_t m_boost = 0;
     int m_turn = 0;
-    // Last: it stops its threads first.
+    // Last: nothing more comes from it before the rest goes.
     CameraStream m_stream;
 };
 

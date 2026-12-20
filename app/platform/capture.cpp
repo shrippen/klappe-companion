@@ -241,7 +241,8 @@ void Capture::startCamera()
     };
     events.lost = [this, onQtThread] { onQtThread([this] { restart(); }); };
 
-    // How long the system holds the Qt thread to start the camera (NF-08, logcat).
+    // How long the start holds the Qt thread (NF-08, logcat); the system opens the camera beside it
+    // ("camera:opened", camera_stream.cpp).
     QElapsedTimer start;
     start.start();
     m_camera = std::make_unique<PhotoCamera>();
@@ -308,12 +309,13 @@ void Capture::closeCamera()
 
 int Capture::takePhoto()
 {
-    if (!m_camera || !m_ready || m_turn.waiting() || !m_camera->shoot(Screen::upright(m_sensorTurn))) {
+    if (!m_camera || !m_ready || m_turn.waiting()) {
         Q_EMIT photoLost(m_photoOwner);
         return kNoRequest;
     }
     const int request = ++m_requests;
     m_turn.asked({request, m_photoOwner, newFile(kPhotoStem, kPhotoExt)});
+    m_camera->shoot(Screen::upright(m_sensorTurn));
     Q_EMIT photoWaitingChanged();
     m_photoWait.start();
     return request;

@@ -354,6 +354,38 @@ void itMeasuresFiveTimesASecond()
     check(act.kind == Kind::Frame && near(act.full.cells[0], 80), "then the mean");
 }
 
+void aPauseStartsTheMeanAnew()
+{
+    Scene s;
+    s.begin();
+    check(s.flow.finding(), "the exposure is looked for");
+    s.next(60);
+    s.picture();
+    check(!s.flow.finding(), "and found");
+    s.next(3);
+    s.bright *= 2;
+    s.flow.resume();
+    s.pictures += 30;
+    check(s.picture().kind == Kind::None, "one picture is no mean, however long the pause was");
+    const auto act = s.next(10);
+    check(act.kind == Kind::Frame && near(act.full.cells[0], 160), "only what came after the pause");
+}
+
+// Nobody measures, and the person moves the exposure: the sensor must still be seen to take it.
+void aMovedExposureIsChecked()
+{
+    Scene s;
+    s.begin();
+    s.next(60);
+    s.flow.shift(1);
+    check(s.flow.finding(), "until the sensor took it");
+    s.picture();
+    check(!s.flow.finding(), "it did");
+    s.obeys = false;
+    s.flow.shift(2);
+    check(s.next(100).kind == Kind::Disobeyed, "or never did");
+}
+
 void stoppedItStaysQuiet()
 {
     Scene s;
@@ -387,6 +419,8 @@ int main()
     aLatePictureDoesNotCount();
     anAutomaticPictureDoesNotCount();
     itMeasuresFiveTimesASecond();
+    aPauseStartsTheMeanAnew();
+    aMovedExposureIsChecked();
     stoppedItStaysQuiet();
     return failures == 0 ? 0 : 1;
 }

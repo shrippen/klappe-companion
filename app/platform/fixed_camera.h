@@ -39,6 +39,7 @@ class FixedCamera : public QObject
     Q_PROPERTY(bool locked READ locked NOTIFY lockedChanged)
     Q_PROPERTY(QVideoSink *videoSink READ videoSink WRITE setVideoSink)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
+    Q_PROPERTY(bool measuring READ measuring WRITE setMeasuring NOTIFY measuringChanged)
     Q_PROPERTY(int traceNumber READ traceNumber NOTIFY tracesChanged)
 
 public:
@@ -51,6 +52,9 @@ public:
     bool locked() const;
     // The catalogue key of why it does not work, empty while it does.
     QString error() const;
+    // Somebody reads `frame`. While nobody does, only the exposure is found.
+    bool measuring() const;
+    void setMeasuring(bool measuring);
     QVideoSink *videoSink() const;
     void setVideoSink(QVideoSink *sink);
 
@@ -79,6 +83,7 @@ Q_SIGNALS:
     // Two frames of the same picture, the second with less exposure.
     void response(const QString &full, const QString &half);
     void lockedChanged();
+    void measuringChanged();
     void errorChanged();
     void tracesChanged();
 
@@ -94,6 +99,7 @@ private:
     void join(qint64 time);
     void drawTraces(const QVideoFrame &frame);
     void tell(const MeterFlow::Act &act);
+    void wantGrids();
 
     std::unique_ptr<CameraDevice> m_device;
     MeterFlow m_flow;
@@ -107,6 +113,7 @@ private:
     int m_run = 0;
     bool m_wanted = false;
     bool m_locked = false;
+    bool m_measuring = true;
     bool m_granted = false;
     // A picture came since the start.
     bool m_seen = false;

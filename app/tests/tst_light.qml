@@ -347,6 +347,31 @@ LightCase {
         tryCompare(Platform, "turning", Platform.Turning.Upright, 2000)
     }
 
+    function test_the_wall_is_measured_only_for_the_greenscreen() {
+        openMeter()
+        verify(FixedCamera.measuring)
+        Light.lookValue = Object.assign({}, Light.lookValue, { greenscreen: false })
+        findChild(win, "measurePage").readLook()
+        verify(!FixedCamera.measuring, "the monitor shows no wall")
+    }
+
+    // The monitor gets no frames: the last one is of the wall seen before it.
+    function test_the_greenscreen_waits_for_a_new_frame() {
+        openMeter()
+        const page = findChild(win, "measurePage")
+        FixedCamera.locked = true
+        FixedCamera.frame("wall A")
+        verify(page.view !== null)
+
+        page.turnGreen(false)
+        page.turnGreen(true)
+        compare(page.frame, "")
+        compare(page.view, null, "nothing to keep of the wall before")
+
+        FixedCamera.frame("wall B")
+        verify(page.view !== null)
+    }
+
     function test_the_card_takes_the_last_frame() {
         openMeter()
         FixedCamera.locked = true

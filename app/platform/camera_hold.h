@@ -33,6 +33,18 @@ public:
         return wish == Wish::Camera && device == Device::Closed ? Act::Start : Act::None;
     }
 
+    // The system took the camera, or it did not start. One that never sent a picture would only
+    // fail again, without end. Out of sight it waits for the app to be back.
+    enum class Sent { Pictures, Nothing };
+    enum class After { Again, Tell, Wait };
+    static After lost(Place place, Sent sent)
+    {
+        if (place == Place::Away) {
+            return After::Wait;
+        }
+        return sent == Sent::Pictures ? After::Again : After::Tell;
+    }
+
     // Pictures on their way to the Qt thread. While its event loop stands still they would pile up
     // (1.9 GB in a minute asleep): past `Most` the camera's picture is dropped.
     class Backlog

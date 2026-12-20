@@ -151,8 +151,9 @@ LightCase {
         waitForRendering(win.contentItem)
         findChild(sheet.contentItem, "mode_greenscreen").clicked()
         tryVerify(() => !sheet.visible, 2000)
+        FixedCamera.frame("f3")
         waitForRendering(win.contentItem)
-        compare(visibleNamed("evenFigure").length, 1, "at once, from the last frame")
+        compare(visibleNamed("evenFigure").length, 1, "with the first frame of its own")
     }
 
     // Owner, 15.12.2026: a picture can be kept without a greenscreen too, the camera's beside the

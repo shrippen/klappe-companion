@@ -10,6 +10,7 @@
 
 #include <QCoreApplication>
 #include <QJniObject>
+#include <atomic>
 
 namespace {
 
@@ -32,37 +33,43 @@ public:
         }
 
         CameraStream::Events events;
-        events.picture = [picture = std::move(picture)](qint64 time, QVideoFrame frame) {
-            std::vector<double> cells = CameraPicture::grid(frame, Columns, kRows);
+        events.picture = [this, picture = std::move(picture)](qint64 time, QVideoFrame frame) {
+            std::vector<double> cells;
+            if (m_grid == Grid::Each) {
+                cells = CameraPicture::grid(frame, Columns, kRows);
+            }
             picture(time, Picture{std::move(cells), std::move(frame)});
         };
         events.result = [exposure = std::move(exposure)](const ACameraMetadata *result) { onResult(result, exposure); };
         events.lost = std::move(lost);
 
-        return m_stream.open(id.constData(), {m_size}, std::move(events), setCurve) ? nullptr : KeyFailed;
+        m_stream.open(id.constData(), {m_size}, std::move(events), setCurve);
+        return nullptr;
     }
 
-    bool automatic()
+    void automatic()
     {
-        const uint8_t on = ACAMERA_CONTROL_AE_MODE_ON;
-        const uint8_t unlocked = ACAMERA_CONTROL_AWB_LOCK_OFF;
-        ACaptureRequest_setEntry_u8(m_stream.request(), ACAMERA_CONTROL_AE_MODE, 1, &on);
-        ACaptureRequest_setEntry_u8(m_stream.request(), ACAMERA_CONTROL_AWB_LOCK, 1, &unlocked);
-        return m_stream.repeat();
+        m_stream.change([](ACaptureRequest *request) {
+            const uint8_t on = ACAMERA_CONTROL_AE_MODE_ON;
+            const uint8_t unlocked = ACAMERA_CONTROL_AWB_LOCK_OFF;
+            ACaptureRequest_setEntry_u8(request, ACAMERA_CONTROL_AE_MODE, 1, &on);
+            ACaptureRequest_setEntry_u8(request, ACAMERA_CONTROL_AWB_LOCK, 1, &unlocked);
+        });
     }
 
-    bool fix(double light)
+    // Returns the exposure really asked for, within what the sensor can.
+    double fix(double light)
     {
         const SensorLight::Split split = m_sensor.split(light);
-        const uint8_t locked = ACAMERA_CONTROL_AWB_LOCK_ON;
-        AndroidCamera::setLight(m_stream.request(), split);
-        ACaptureRequest_setEntry_u8(m_stream.request(), ACAMERA_CONTROL_AWB_LOCK, 1, &locked);
-        m_fixed = split.light();
-        return m_stream.repeat();
+        m_stream.change([split](ACaptureRequest *request) {
+            const uint8_t locked = ACAMERA_CONTROL_AWB_LOCK_ON;
+            AndroidCamera::setLight(request, split);
+            ACaptureRequest_setEntry_u8(request, ACAMERA_CONTROL_AWB_LOCK, 1, &locked);
+        });
+        return split.light();
     }
 
-    // The exposure fix() really asked for, within what the sensor can.
-    double fixed() const { return m_fixed; }
+    void grid(Grid wanted) { m_grid = wanted; }
 
 private:
     // The first back camera that takes a fixed exposure and a tone curve of ours.
@@ -129,8 +136,9 @@ private:
     int m_rows = 0;
     QSize m_size;
     SensorLight m_sensor;
-    double m_fixed = 0;
-    // Last: it stops its threads first.
+    // Read on the camera's thread.
+    std::atomic<Grid> m_grid{Grid::Each};
+    // Last: nothing more comes from it before the rest goes.
     CameraStream m_stream;
 };
 
@@ -171,8 +179,12 @@ void CameraDevice::automatic()
 
 double CameraDevice::fix(double light)
 {
-    m_system->fix(light);
-    return m_system->fixed();
+    return m_system->fix(light);
+}
+
+void CameraDevice::grid(Grid wanted)
+{
+    m_system->grid(wanted);
 }
 
 #else
@@ -199,6 +211,8 @@ const char *CameraDevice::open(int, OnPicture, OnExposure, OnLost)
 {
     return KeyFixed;
 }
+
+void CameraDevice::grid(Grid) { }
 
 void CameraDevice::automatic() { }
 
