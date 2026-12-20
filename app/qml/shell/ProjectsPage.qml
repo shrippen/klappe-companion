@@ -24,6 +24,10 @@ import "data.js" as Data
 Kirigami.Page {
     id: home
 
+    // A screen reader reads it only while it is in sight, not with a page above it.
+    readonly property bool readOut: Kirigami.ColumnView.inViewport && !home.Window.window?.pageLayer?.page
+    Accessible.ignored: !home.readOut
+
     // What the bridge's `homeView` gave: `{resume, projects}`.
     property var view: ({ open: null, resume: null, projects: [], unreadable: [], unmoved: [] })
     readonly property var resume: home.view.resume

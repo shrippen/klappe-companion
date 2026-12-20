@@ -89,6 +89,11 @@ Kirigami.ScrollablePage {
     // Shown over the page stack instead of in it (PageLayer).
     property bool inLayer: false
 
+    // A screen reader reads only the page in sight: not one kept in the pool, not one below.
+    readonly property bool readOut: page.opened
+        && (page.inLayer || (Kirigami.ColumnView.inViewport && !page.Window.window?.pageLayer?.page))
+    Accessible.ignored: !page.readOut
+
     // Back to the page below.
     function close() {
         if (page.inLayer) {
