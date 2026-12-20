@@ -44,6 +44,17 @@ Item {
             ]
             property alias name: nameField.text
             property var optics: null
+            // Why OK is locked, empty when it is not.
+            readonly property string reason: {
+                if (nameField.text.trim() === "") {
+                    return "ui.field.empty"
+                }
+                if (dialog.focal === undefined) {
+                    return "ui.lens.focal_bad"
+                }
+                return dialog.optics === dialog.customSqueeze && dialog.squeeze === undefined
+                    ? "ui.lens.squeeze_bad" : ""
+            }
             property bool focalTyped: false
             readonly property var focal: Data.toNumber(focalField.text)
             readonly property var squeeze: Data.toNumber(squeezeField.text)
@@ -115,6 +126,14 @@ Item {
                             dialog.accept()
                         }
                     }
+                }
+                QQC2.Label {
+                    objectName: "lensReason"
+                    Layout.fillWidth: true
+                    visible: dialog.reason !== ""
+                    text: Texts.t(dialog.reason)
+                    wrapMode: Text.Wrap
+                    color: KanteStyle.mutedTextColor
                 }
                 Text {
                     text: Texts.t("ui.lens.focal") + " (" + Texts.t("ui.unit.mm") + ")"

@@ -38,4 +38,21 @@ TestCase {
         compare(f.text, "7")
         box.dialog.close()
     }
+
+    // The locked OK says why (handy test: it named no reason).
+    function test_an_empty_field_says_why_ok_is_locked() {
+        const box = createTemporaryObject(make, this, { name: "" })
+        box.open()
+        tryVerify(() => box.dialog.opened, 2000)
+        const why = findChild(box.dialog, "nameReason")
+        verify(why, "reason line")
+
+        verify(why.visible)
+        compare(why.text, "ui.field.empty")
+
+        keyClick(Qt.Key_5)
+
+        verify(!why.visible)
+        box.dialog.close()
+    }
 }
