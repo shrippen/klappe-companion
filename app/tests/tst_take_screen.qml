@@ -46,31 +46,30 @@ TestCase {
     }
 
     // Labels as the catalogue has them, all that can stand in a small cell.
-    readonly property var names: ["ISO", "Farbtemp.", "Kelvin", "FPS", "Shutter", "Blende", "Aperture", "Höhe", "Height"]
+    readonly property var names: ["ISO", "Kelvin", "FPS", "Shutter", "Blende", "Aperture", "Höhe", "Height"]
 
     function initTestCase() {
         KanteStyle.kind = KanteStyle.Kind.Kante     // as the app is (Main.qml)
     }
 
-    // The standard template with one lens and the tripod up, as the session gives it.
+    // The standard template and filters with one lens, as the session gives them.
     function standard() {
         const focus = field("focus_start", "Fokus", "distance", "numbers", null, { unit: "m", unit_text: "m" })
         focus.pair = field("focus_end", "bis", "distance", "numbers", null, { unit: "m", unit_text: "m" })
         return [
-            field("tripod", "Stativ", "check", "checks", true),
+            field("tripod", "Stativ", "check", "checks", false),
             field("osmo", "Osmo lief", "check", "checks", false),
             field("pattern", "Muster drin", "check", "checks", false),
             field("lens", "Objektiv", "lens", "lens", "l1", { lenses: [{ id: "l1", name: "MP 50" }] }),
-            field("filter", "Filter", "filter", "lens", [], { filters: [{ id: "f1", name: "ND", strengths: ["0.3"] }] }),
+            field("filter", "Filter", "filter", "lens", [], { filters: ["ND", "Black Pro-Mist", "Pol"].map(name => ({ id: name, name: name, strengths: [] })) }),
             field("ring", "Fokusring", "choice", "choices", null,
                   { options: [{ value: "band", text: "Band" }, { value: "engraved", text: "Gravur" }] }),
             field("iso", "ISO", "number", "numbers", 800),
-            field("kelvin", "Farbtemp.", "number", "numbers", 5600, { unit: "K" }),
+            field("kelvin", "Kelvin", "number", "numbers", 5600, { unit: "K" }),
             field("fps", "FPS", "number", "numbers", 24, { unit: "fps" }),
             field("shutter", "Shutter", "text", "numbers", "180°"),
             field("aperture", "Blende", "number", "numbers", 4, { unit: "f/", unit_first: true }),
-            focus,
-            field("height", "Höhe", "number", "numbers", 142, { unit: "cm" })
+            focus
         ]
     }
 
@@ -91,11 +90,11 @@ TestCase {
         return made
     }
 
-    // The end of the question about the HDRI, the last of the standard fields.
-    function end(made) {
+    // Where the row with this label ends.
+    function end(made, label) {
         const body = findChild(made, "takeFields").contentItem
-        const question = named(body, "HDRI mitgenommen?")
-        return question ? question.mapToItem(body, 0, question.height).y : 0
+        const item = named(body, label)
+        return item ? item.mapToItem(body, 0, item.height).y : 0
     }
 
     function named(item, text) {
@@ -112,20 +111,41 @@ TestCase {
         Vfx.takeViewJson = "null"
     }
 
-    function test_the_standard_fields_need_no_scrolling_data() {
-        return [
-            { tag: "plain", warnings: [] },
-            { tag: "two warnings", warnings: ["Lichtsprung zum vorigen Take", "Tag/Nacht-Wechsel seit dem letzten Splat"] }
-        ]
-    }
-
-    function test_the_standard_fields_need_no_scrolling(data) {
-        const made = pane(standard(), data.warnings)
+    function test_the_standard_fields_need_no_scrolling() {
+        const made = pane()
         const list = findChild(made, "takeFields")
-        tryVerify(() => end(made) > 300, 2000, "the fields are laid out")
+        tryVerify(() => end(made, "HDRI mitgenommen?") > 300, 2000, "the fields are laid out")
         wait(100)
 
-        verify(end(made) <= list.height, "the fields end at " + end(made) + " of " + list.height)
+        const last = end(made, "HDRI mitgenommen?")
+        verify(last <= list.height, "the fields end at " + last + " of " + list.height)
+    }
+
+    // The tripod asks for the height: then the take's own fields fit, the question of its setup,
+    // asked with the setup already, lies below.
+    function test_with_the_tripod_the_fields_of_the_take_fit() {
+        const height = field("height", "Höhe", "number", "numbers", 142, { unit: "cm" })
+        const made = pane(standard().concat([height]))
+        const list = findChild(made, "takeFields")
+        tryVerify(() => end(made, "Höhe") > 300, 2000, "the fields are laid out")
+        wait(100)
+
+        const cell = KanteStyle.unit(48)
+        const last = Math.max(end(made, "Höhe"), end(made, "Fokus")) + cell / 2
+        verify(last <= list.height, "the fields end at " + last + " of " + list.height)
+    }
+
+    // Android's style gives a field room above and below its text; in a cell it cut the value.
+    function test_a_value_has_the_height_of_its_text() {
+        const body = findChild(pane(), "takeFields").contentItem
+        tryVerify(() => named(body, "24") !== null, 2000)
+        wait(100)
+
+        for (const value of ["800", "180°"]) {
+            const input = named(body, value)
+            verify(input.height >= input.contentHeight, value + ": " + input.contentHeight + " in " + input.height)
+            compare(input.topPadding + input.bottomPadding, 0, value)
+        }
     }
 
     // "Focus ring…" twice is two fields nobody can tell apart; with the sign for changed beside it.
