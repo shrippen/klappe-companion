@@ -50,6 +50,19 @@ fn password_key_follows_address_and_user() {
 }
 
 #[test]
+fn an_empty_address_has_its_own_text() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+
+    for url in ["", "  "] {
+        let error = session.set_account(url, "anna").unwrap_err();
+
+        assert_eq!(error.key(), "ui.error.account_empty", "{url:?}");
+    }
+    assert_eq!(session.account().unwrap(), crate::Account::default());
+}
+
+#[test]
 fn plain_http_address_is_refused() {
     let dir = TempDir::new().unwrap();
     let mut session = open(&dir);

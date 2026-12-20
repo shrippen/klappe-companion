@@ -277,6 +277,9 @@ impl Session {
     /// Saves address and user. Only an `https://` address is taken.
     pub fn set_account(&mut self, url: &str, user: &str) -> Result<(), ServiceError> {
         let url = url.trim();
+        if url.is_empty() {
+            return Err(ServiceError::NoAddress);
+        }
         if !url.starts_with(HTTPS) {
             return Err(RemoteError::Address(url.to_string()).into());
         }

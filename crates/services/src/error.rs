@@ -43,6 +43,8 @@ pub enum ServiceError {
     NoFolder,
     #[error("the Klappe project's folder is not on the server")]
     NoKlappe,
+    #[error("no address given")]
+    NoAddress,
     #[error("no folder given")]
     NoFolderGiven,
     #[error("the project was linked to another Klappe project meanwhile")]
@@ -107,6 +109,7 @@ impl ServiceError {
             ServiceError::Remote(RemoteError::Status { .. } | RemoteError::Answer(_)) => {
                 "ui.error.server"
             }
+            ServiceError::NoAddress => "ui.error.account_empty",
             ServiceError::NotBackup => "ui.error.backup",
             ServiceError::NoKlappe => "ui.error.klappe_missing",
             ServiceError::Klappe(klappe_store::StoreError::NewerFormat { .. }) => {
