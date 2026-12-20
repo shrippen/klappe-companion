@@ -14,17 +14,17 @@ companion-licht = { path = "crates/licht" }
 companion-services = { path = "crates/services" }
 companion-store = { path = "crates/store" }
 # The data sheet lives in Klappe (E-22); the GitHub mirror is public, Gitea is not.
-klappe-datenblatt = { git = "https://github.com/shrippen/klappe.git", rev = "12a123fdf6d7bd8c4df2324f677e53da6f84ea0a" }
+klappe-datenblatt = { git = "https://github.com/shrippen/klappe.git", rev = "7296c142cc227a80028e9b798a1a18cf188cf1ca" }
 # The only door to a server (WebDAV, Nextcloud's login), shared with Klappe (D-73).
-klappe-remote = { git = "https://github.com/shrippen/klappe.git", rev = "12a123fdf6d7bd8c4df2324f677e53da6f84ea0a" }
+klappe-remote = { git = "https://github.com/shrippen/klappe.git", rev = "7296c142cc227a80028e9b798a1a18cf188cf1ca" }
 # Reading a Klappe project (shots, scenes) from its copy on the device, never writing it (E-22).
-klappe-store = { git = "https://github.com/shrippen/klappe.git", rev = "12a123fdf6d7bd8c4df2324f677e53da6f84ea0a" }
+klappe-store = { git = "https://github.com/shrippen/klappe.git", rev = "7296c142cc227a80028e9b798a1a18cf188cf1ca" }
 # The Sucher's stills and rules (E-30), shared with Klappe.
-klappe-sucher = { git = "https://github.com/shrippen/klappe.git", rev = "12a123fdf6d7bd8c4df2324f677e53da6f84ea0a" }
+klappe-sucher = { git = "https://github.com/shrippen/klappe.git", rev = "7296c142cc227a80028e9b798a1a18cf188cf1ca" }
 # Marks and registers of the device files in `unterwegs/`, as every module writes them (E-19).
-klappe-unterwegs = { git = "https://github.com/shrippen/klappe.git", rev = "12a123fdf6d7bd8c4df2324f677e53da6f84ea0a" }
+klappe-unterwegs = { git = "https://github.com/shrippen/klappe.git", rev = "7296c142cc227a80028e9b798a1a18cf188cf1ca" }
 # The day's PDF (tables_pdf), bytes only.
-klappe-export = { git = "https://github.com/shrippen/klappe.git", rev = "12a123fdf6d7bd8c4df2324f677e53da6f84ea0a" }
+klappe-export = { git = "https://github.com/shrippen/klappe.git", rev = "7296c142cc227a80028e9b798a1a18cf188cf1ca" }
 # Photos: JPEG decode, resize, encode (no other format, no default features).
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 thiserror = "2"
