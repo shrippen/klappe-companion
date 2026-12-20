@@ -88,6 +88,12 @@ else()
     target_include_directories(finder_test PRIVATE platform)
     target_link_libraries(finder_test PRIVATE Qt6::Qml Qt6::Multimedia phone_camera)
     add_custom_command(TARGET finder_test POST_BUILD COMMAND finder_test)
+    # And when the light meter's camera runs, with one made up.
+    add_executable(fixed_camera_test tests/fixed_camera_test.cpp platform/fixed_camera.h platform/fixed_camera.cpp
+        platform/meter_flow.cpp platform/camera_picture.cpp platform/traces.cpp platform/trace_provider.cpp platform/trace_provider.h)
+    target_include_directories(fixed_camera_test PRIVATE platform)
+    target_link_libraries(fixed_camera_test PRIVATE Qt6::Qml Qt6::Quick Qt6::Multimedia phone_camera)
+    add_custom_command(TARGET fixed_camera_test POST_BUILD COMMAND fixed_camera_test)
     # And the waveform and vectorscope of a picture.
     add_executable(traces_test tests/traces_test.cpp platform/traces.cpp)
     target_include_directories(traces_test PRIVATE platform)
