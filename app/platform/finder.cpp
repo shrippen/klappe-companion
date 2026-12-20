@@ -87,6 +87,7 @@ void Finder::setVideoSink(QVideoSink *sink)
 void Finder::open()
 {
     if (m_wish) {
+        hold();     // back so soon that close() did not come: one that failed is tried anew
         return;
     }
     m_wish = true;
