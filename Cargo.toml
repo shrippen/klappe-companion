@@ -17,7 +17,8 @@ companion-store = { path = "crates/store" }
 klappe-datenblatt = { git = "https://github.com/shrippen/klappe.git", rev = "80be4408c0fa2b97145225d882d086375cef025a" }
 # The only door to a server (WebDAV, Nextcloud's login), shared with Klappe (D-73).
 klappe-remote = { git = "https://github.com/shrippen/klappe.git", rev = "80be4408c0fa2b97145225d882d086375cef025a" }
-# Reading a Klappe project (shots, scenes) from its copy on the device, never writing it (E-22).
+# Reading a Klappe project (shots, scenes) from its copy on the device (E-22). The copy is
+# written only to convert it; the server's files never.
 klappe-store = { git = "https://github.com/shrippen/klappe.git", rev = "80be4408c0fa2b97145225d882d086375cef025a" }
 # The Sucher's stills and rules (E-30), shared with Klappe.
 klappe-sucher = { git = "https://github.com/shrippen/klappe.git", rev = "80be4408c0fa2b97145225d882d086375cef025a" }

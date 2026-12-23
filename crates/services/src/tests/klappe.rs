@@ -13,6 +13,10 @@ const EXAMPLE: &str = "testdata/beispiel.klappe";
 
 const AGENCY_PEOPLE: &str = "[[person]]\nid = \"p1\"\nname = \"Ada\"\nagency = \"Nordlicht\"\n";
 
+/// `AGENCY_PEOPLE`'s text as the conversion writes it.
+const AGENCY_CONTACTS: &str = "[[kontakt]]\nperson = \"p1\"\nagency = \"a1\"\n\n\
+    [[agentur]]\nid = \"a1\"\nname = \"Nordlicht\"\n";
+
 /// Every file of a folder, as `fetch_tree` hands them over.
 fn fetched(dir: &Path) -> Vec<Fetched> {
     let mut files = Vec::new();
@@ -246,23 +250,35 @@ fn copy_of_format_5_from_before_the_update_is_read() {
     assert_eq!(session.shot_choices().unwrap().len(), 5);
 }
 
-#[test]
-fn fetched_format_5_with_an_agency_text_is_converted() {
-    let dir = TempDir::new().unwrap();
-    let session = linked(&dir);
-    let link = session.klappe_link().unwrap().unwrap();
-    let files = with_file(example(), "personen.toml", AGENCY_PEOPLE);
-
-    session.keep_klappe(KlappeFiles::new(&link, files)).unwrap();
-
+/// Reads the lying copy and checks that it is of format 6 now, with the one agency.
+fn assert_converted(session: &Session, copy: &Path) {
     assert_eq!(session.shot_choices().unwrap().len(), 5);
-    let copy = dir
-        .path()
-        .join("data/klappe")
-        .join(link.project.to_string());
     let read = |file: &str| std::fs::read_to_string(copy.join(file)).unwrap();
     assert!(read("projekt.toml").contains("format_version = 6"));
+    assert_eq!(read("kontakte.toml").matches("[[agentur]]").count(), 1);
     assert!(read("kontakte.toml").contains("Nordlicht"));
+}
+
+#[test]
+fn copy_with_an_agency_text_is_converted() {
+    let dir = TempDir::new().unwrap();
+    let files = with_file(example(), "personen.toml", AGENCY_PEOPLE);
+
+    let (session, copy) = lying(&dir, &files);
+
+    assert_converted(&session, &copy);
+}
+
+// Cut off after `kontakte.toml`: the text and `projekt.toml` are still of format 5.
+#[test]
+fn conversion_cut_short_adds_no_second_agency() {
+    let dir = TempDir::new().unwrap();
+    let files = with_file(example(), "personen.toml", AGENCY_PEOPLE);
+    let files = with_file(files, "kontakte.toml", AGENCY_CONTACTS);
+
+    let (session, copy) = lying(&dir, &files);
+
+    assert_converted(&session, &copy);
 }
 
 #[test]
@@ -270,7 +286,12 @@ fn failed_conversion_keeps_the_last_copy() {
     let dir = TempDir::new().unwrap();
     let session = linked(&dir);
     let link = session.klappe_link().unwrap().unwrap();
-    let files = with_file(example(), "personen.toml", "[[person]\n");
+    let mut files = example();
+    for file in &mut files {
+        if file.path == "projekt.toml" {
+            file.bytes = b"format_version = 5\n".to_vec();
+        }
+    }
 
     let error = session
         .keep_klappe(KlappeFiles::new(&link, files))
