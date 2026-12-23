@@ -8,7 +8,10 @@ use klappe_remote::Fetched;
 use super::*;
 use crate::{KlappeFiles, KlappeView, ServiceError};
 
+/// Of format 5, as 0.1.0 kept it.
 const EXAMPLE: &str = "testdata/beispiel.klappe";
+
+const AGENCY_PEOPLE: &str = "[[person]]\nid = \"p1\"\nname = \"Ada\"\nagency = \"Nordlicht\"\n";
 
 /// Every file of a folder, as `fetch_tree` hands them over.
 fn fetched(dir: &Path) -> Vec<Fetched> {
@@ -180,6 +183,114 @@ fn newer_klappe_project_is_named_and_refused() {
 
     assert!(matches!(error, ServiceError::Klappe(_)));
     assert_eq!(error.key(), "ui.error.klappe_newer");
+    assert_eq!(session.shot_choices().unwrap().len(), 5);
+}
+
+/// The example with `projekt.toml` saying `version`.
+fn example_of(version: u32) -> Vec<Fetched> {
+    let mut files = example();
+    let header = format!("format_version = {version}\ntitle = \"x\"\n");
+    for file in &mut files {
+        if file.path == "projekt.toml" {
+            file.bytes = header.clone().into_bytes();
+        }
+    }
+
+    files
+}
+
+fn with_file(mut files: Vec<Fetched>, path: &str, text: &str) -> Vec<Fetched> {
+    files.push(Fetched {
+        path: path.to_string(),
+        bytes: text.as_bytes().to_vec(),
+    });
+
+    files
+}
+
+/// A linked session whose copy on the device is `files` as they are: kept by an earlier app.
+fn lying(dir: &TempDir, files: &[Fetched]) -> (Session, PathBuf) {
+    let mut session = open(dir);
+    session.link_klappe("Filme/Wartburg.klappe").unwrap();
+    let project = session.klappe_link().unwrap().unwrap().project;
+    let copy = dir.path().join("data/klappe").join(project.to_string());
+    for file in files {
+        let target = copy.join(&file.path);
+        std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+        std::fs::write(target, &file.bytes).unwrap();
+    }
+
+    (session, copy)
+}
+
+#[test]
+fn project_of_format_6_is_kept() {
+    let dir = TempDir::new().unwrap();
+    let mut session = open(&dir);
+    session.link_klappe("Filme/Wartburg.klappe").unwrap();
+    let link = session.klappe_link().unwrap().unwrap();
+
+    session
+        .keep_klappe(KlappeFiles::new(&link, example_of(6)))
+        .unwrap();
+
+    assert_eq!(session.shot_choices().unwrap().len(), 5);
+}
+
+#[test]
+fn copy_of_format_5_from_before_the_update_is_read() {
+    let dir = TempDir::new().unwrap();
+
+    let (session, _) = lying(&dir, &example());
+
+    assert_eq!(session.shot_choices().unwrap().len(), 5);
+}
+
+#[test]
+fn fetched_format_5_with_an_agency_text_is_converted() {
+    let dir = TempDir::new().unwrap();
+    let session = linked(&dir);
+    let link = session.klappe_link().unwrap().unwrap();
+    let files = with_file(example(), "personen.toml", AGENCY_PEOPLE);
+
+    session.keep_klappe(KlappeFiles::new(&link, files)).unwrap();
+
+    assert_eq!(session.shot_choices().unwrap().len(), 5);
+    let copy = dir
+        .path()
+        .join("data/klappe")
+        .join(link.project.to_string());
+    let read = |file: &str| std::fs::read_to_string(copy.join(file)).unwrap();
+    assert!(read("projekt.toml").contains("format_version = 6"));
+    assert!(read("kontakte.toml").contains("Nordlicht"));
+}
+
+#[test]
+fn failed_conversion_keeps_the_last_copy() {
+    let dir = TempDir::new().unwrap();
+    let session = linked(&dir);
+    let link = session.klappe_link().unwrap().unwrap();
+    let files = with_file(example(), "personen.toml", "[[person]\n");
+
+    let error = session
+        .keep_klappe(KlappeFiles::new(&link, files))
+        .unwrap_err();
+
+    assert_eq!(error.key(), "ui.error.klappe");
+    assert_eq!(session.shot_choices().unwrap().len(), 5);
+}
+
+#[test]
+fn klappe_project_of_format_4_is_refused() {
+    let dir = TempDir::new().unwrap();
+    let session = linked(&dir);
+    let link = session.klappe_link().unwrap().unwrap();
+
+    let error = session
+        .keep_klappe(KlappeFiles::new(&link, example_of(4)))
+        .unwrap_err();
+
+    assert_eq!(error.key(), "ui.error.klappe");
     assert_eq!(session.shot_choices().unwrap().len(), 5);
 }
 

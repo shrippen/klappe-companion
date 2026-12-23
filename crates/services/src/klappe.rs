@@ -7,8 +7,12 @@
 //!  (session)               (beside the pages)                       (session: store stages,
 //!                                                                    klappe-store reads, kept)
 //! ```
+//!
+//! A copy of the format before (fetched, or lying since an earlier app) is converted where it
+//! lies before it is read, as Klappe does when it opens a project; the server's files stay.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use klappe_remote::Fetched;
 use klappe_store::Loaded;
@@ -20,9 +24,17 @@ use crate::error::ServiceError;
 use crate::memo::{self, Memo};
 use crate::session::Session;
 
-/// What the Companion never reads of a Klappe project: images, locked script versions and
-/// the set data (synced on its own). Hidden ones (Klappe's backups) are left out too.
-const SKIP: [&str; 3] = ["bilder", "drehbuch/fassungen", "unterwegs"];
+/// What the Companion never reads of a Klappe project: images and photos, the team (personal
+/// data), locked script versions and the set data (synced on its own). Hidden ones (Klappe's
+/// backups) are left out too.
+const SKIP: [&str; 6] = [
+    "bilder",
+    "fotos",
+    "personen.toml",
+    "kontakte.toml",
+    "drehbuch/fassungen",
+    "unterwegs",
+];
 
 /// The Klappe folder of each linked project, by project id.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -137,7 +149,7 @@ impl Session {
             .collect();
 
         let staged = self.store().stage_klappe(&id, &files)?;
-        if let Err(e) = klappe_store::load(&staged) {
+        if let Err(e) = read_copy(&staged) {
             self.store().unstage_klappe(&id)?;
             return Err(e.into());
         }
@@ -150,7 +162,7 @@ impl Session {
         let Some(dir) = self.store().klappe_dir(&project.to_string())? else {
             return Ok(None);
         };
-        Ok(Some(klappe_store::load(&dir)?))
+        Ok(Some(read_copy(&dir)?))
     }
 
     /// The copy of the linked Klappe project, or `None` without a link, before the first fetch
@@ -195,6 +207,12 @@ impl Connection {
             files,
         })
     }
+}
+
+/// Reads the copy in `dir`, bringing one of the format before into today's first.
+fn read_copy(dir: &Path) -> Result<Loaded, klappe_store::StoreError> {
+    klappe_store::convert_older(dir)?;
+    klappe_store::load(dir)
 }
 
 /// Whether a path in a Klappe project (`bilder`, `szenen/a.json`) is left out of the copy.
@@ -246,6 +264,9 @@ mod tests {
             "bilder",
             "drehbuch/fassungen",
             "unterwegs",
+            "fotos",
+            "personen.toml",
+            "kontakte.toml",
             ".sicherung",
             "a/.x",
         ] {
